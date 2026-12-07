@@ -1,0 +1,182 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	urfave "github.com/urfave/cli/v3"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/download"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
+)
+
+func oneKeyInstallCommand() *urfave.Command {
+	flags := providerFlags()
+	flags = append(flags,
+		&urfave.StringFlag{Name: "release", Usage: "offline release JSON (skips resolve)"},
+		&urfave.StringFlag{Name: "artifact", Usage: "downloaded archive path (absolute)"},
+		&urfave.BoolFlag{Name: "force", Usage: "replace an existing install directory"},
+		&urfave.BoolFlag{Name: "dry-run", Usage: "preview changes without downloading, installing, or modifying environment"},
+		&urfave.BoolFlag{Name: "no-env", Usage: "skip PATH, variable, shim and shell rc updates"},
+		&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during environment setup"},
+		&urfave.BoolFlag{Name: "no-variables", Usage: "do not set ONE_MORE_FFMPEG_* variables"},
+		&urfave.BoolFlag{Name: "no-shell-rc", Usage: "do not update shell profile on Unix"},
+		&urfave.BoolFlag{Name: "lae-compat", Usage: "also set legacy LiveArchiveEncoder FFmpeg variables"},
+		&urfave.BoolFlag{Name: "system", Usage: "write system environment scope (requires elevation)"},
+		&urfave.BoolFlag{Name: "authorize-system", Usage: "permit system-scope dry-run preview when not elevated"},
+	)
+	return &urfave.Command{
+		Name:  "one-key-install-ffmpeg",
+		Usage: "[experimental] resolve, download, install FFmpeg and configure environment in one command",
+		Flags: flags,
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectExtraArgs(cmd); err != nil {
+				return err
+			}
+			if err := rejectOfflineResolveFlags(cmd); err != nil {
+				return err
+			}
+			var release model.Release
+			var err error
+			if path := strings.TrimSpace(cmd.String("release")); path != "" {
+				release, err = loadReleaseFile(path)
+			} else {
+				release, err = resolveRelease(ctx, cmd)
+			}
+			if err != nil {
+				return err
+			}
+			dataRoot, err := paths.DataRoot()
+			if err != nil {
+				return err
+			}
+			cfg := configFrom(ctx)
+			downloadDir := strings.TrimSpace(cfg.Download.Dir)
+			if downloadDir == "" && strings.TrimSpace(cmd.String("artifact")) == "" {
+				downloadDir, err = paths.DownloadsDir()
+				if err != nil {
+					return err
+				}
+			}
+			timeout, _ := time.ParseDuration(cfg.Network.Timeout)
+			var progress download.ProgressFactory
+			if !jsonEnabled(cmd) {
+				stderr := stderrFrom(ctx)
+				progress = func(label string, total int64) download.Progress {
+					return output.NewProgress(stderr, label, total)
+				}
+			}
+			apply := !cmd.Bool("dry-run")
+			res, err := app.OneKeyInstall(ctx, app.OneKeyInstallRequest{
+				Install: app.InstallRequest{
+					DataRoot:     dataRoot,
+					Release:      release,
+					ArtifactPath: strings.TrimSpace(cmd.String("artifact")),
+					DownloadDir:  downloadDir,
+					MaxBytes:     cfg.Download.MaxBytes,
+					MaxRedirects: cfg.Download.MaxRedirects,
+					Timeout:      timeout,
+					Apply:        apply,
+					Force:        cmd.Bool("force"),
+					AllowNonfree: cmd.Bool("allow-nonfree"),
+					Warn:         warnToStderr(ctx),
+					Progress:     progress,
+					Runner:       newInstallRunner(),
+				},
+				NoEnv:           cmd.Bool("no-env"),
+				NoPath:          cmd.Bool("no-path"),
+				NoVariables:     cmd.Bool("no-variables"),
+				NoShellRC:       cmd.Bool("no-shell-rc"),
+				LAECompat:       cmd.Bool("lae-compat"),
+				System:          cmd.Bool("system"),
+				AuthorizeSystem: cmd.Bool("authorize-system"),
+			})
+			if err != nil {
+				return err
+			}
+			var human strings.Builder
+			human.WriteString("[experimental] one-key-install-ffmpeg\n")
+			if res.Install.DryRun {
+				human.WriteString("dry-run (omit --dry-run to apply)\n")
+			}
+			fmt.Fprintf(&human, "root: %s\ncurrent: %s\ninstallation: %s\n",
+				res.Install.RootDir, res.Install.CurrentPointer, res.Install.InstallationID)
+			if res.EnvSkipped {
+				human.WriteString("env: skipped (--no-env)\n")
+			} else {
+				fmt.Fprintf(&human, "env: applied=%v journal=%s\n", res.Env.Applied, emptyAs(res.Env.JournalID, "-"))
+				for _, op := range res.Env.Operations {
+					human.WriteString("- " + op + "\n")
+				}
+				if res.Env.Applied {
+					human.WriteString("open a new terminal to use ffmpeg\n")
+				}
+			}
+			return writeResult(cmd, "one-key-install-ffmpeg", res.Install, human.String())
+		},
+	}
+}
+
+func oneKeyUninstallCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:  "one-key-uninstall-ffmpeg",
+		Usage: "[experimental] unset environment and uninstall the active managed FFmpeg in one command",
+		Flags: []urfave.Flag{
+			&urfave.StringFlag{Name: "root", Usage: "explicit installation root under <data-root>/apps (defaults to current or sole install)"},
+			&urfave.BoolFlag{Name: "dry-run", Usage: "preview environment cleanup and uninstall without modifying files"},
+			&urfave.BoolFlag{Name: "no-env", Usage: "skip removing PATH, variables, shims and shell rc entries"},
+			&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during cleanup"},
+			&urfave.BoolFlag{Name: "no-variables", Usage: "do not unset ONE_MORE_FFMPEG_* variables"},
+			&urfave.BoolFlag{Name: "no-shell-rc", Usage: "do not update shell profile on Unix"},
+			&urfave.BoolFlag{Name: "lae-compat", Usage: "also unset legacy LiveArchiveEncoder FFmpeg variables"},
+			&urfave.BoolFlag{Name: "system", Usage: "remove system environment scope (requires elevation)"},
+			&urfave.BoolFlag{Name: "authorize-system", Usage: "permit system-scope dry-run preview when not elevated"},
+		},
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectExtraArgs(cmd); err != nil {
+				return err
+			}
+			dataRoot, err := paths.DataRoot()
+			if err != nil {
+				return err
+			}
+			res, err := app.OneKeyUninstall(ctx, app.OneKeyUninstallRequest{
+				DataRoot:        dataRoot,
+				Root:            strings.TrimSpace(cmd.String("root")),
+				Apply:           !cmd.Bool("dry-run"),
+				NoEnv:           cmd.Bool("no-env"),
+				NoPath:          cmd.Bool("no-path"),
+				NoVariables:     cmd.Bool("no-variables"),
+				NoShellRC:       cmd.Bool("no-shell-rc"),
+				LAECompat:       cmd.Bool("lae-compat"),
+				System:          cmd.Bool("system"),
+				AuthorizeSystem: cmd.Bool("authorize-system"),
+			})
+			if err != nil {
+				return err
+			}
+			var human strings.Builder
+			human.WriteString("[experimental] one-key-uninstall-ffmpeg\n")
+			if res.Uninstall.DryRun {
+				fmt.Fprintf(&human, "dry-run (omit --dry-run to apply)\nroot: %s\n", res.Uninstall.RootDir)
+			} else {
+				fmt.Fprintf(&human, "quarantined %s (rollback: journal rollback --journal %s --apply)\n",
+					res.Uninstall.RootDir, res.Uninstall.JournalID)
+			}
+			if res.EnvSkipped {
+				human.WriteString("env: skipped (--no-env)\n")
+			} else {
+				fmt.Fprintf(&human, "env: applied=%v journal=%s\n", res.Env.Applied, emptyAs(res.Env.JournalID, "-"))
+				for _, op := range res.Env.Operations {
+					human.WriteString("- " + op + "\n")
+				}
+			}
+			return writeResult(cmd, "one-key-uninstall-ffmpeg", res.Uninstall, human.String())
+		},
+	}
+}

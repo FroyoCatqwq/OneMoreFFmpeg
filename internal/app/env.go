@@ -23,6 +23,7 @@ type EnvWriteRequest struct {
 	LAECompat       bool
 	System          bool
 	AuthorizeSystem bool
+	Store           platform.EnvStore
 }
 
 // WriteEnv authorizes system scope when needed, acquires the single DataRoot
@@ -41,6 +42,7 @@ func WriteEnv(ctx context.Context, req EnvWriteRequest) (model.EnvSetData, error
 		NoShellRC:   req.NoShellRC,
 		LAECompat:   req.LAECompat,
 		System:      req.System,
+		Store:       req.Store,
 	}
 	if options.Apply {
 		unlock, err := lock.DataRoot(req.DataRoot)

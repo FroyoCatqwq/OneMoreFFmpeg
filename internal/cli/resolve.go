@@ -70,7 +70,7 @@ func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, er
 	if raw.Provider == official.ProviderID || raw.Provider == "" {
 		officialReq := official.Request{
 			Target: raw.Target, Variant: raw.Variant, Linkage: raw.Linkage,
-			Line: raw.ReleaseLine, // empty => master snapshot
+			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree, // empty => master snapshot
 		}
 		hc := &http.Client{}
 		if timeout, err := time.ParseDuration(cfg.Network.Timeout); err == nil {

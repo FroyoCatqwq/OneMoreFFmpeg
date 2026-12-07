@@ -1,0 +1,182 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/install"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
+)
+
+// OneKeyInstallRequest configures the experimental one-key install flow:
+// download + install + optional environment setup.
+type OneKeyInstallRequest struct {
+	Install         InstallRequest
+	NoEnv           bool
+	NoPath          bool
+	NoVariables     bool
+	NoShellRC       bool
+	LAECompat       bool
+	System          bool
+	AuthorizeSystem bool
+	EnvStore        platform.EnvStore
+}
+
+// OneKeyInstallResult captures both the installation result and optional env update.
+type OneKeyInstallResult struct {
+	Install    model.InstallData
+	Env        model.EnvSetData
+	EnvSkipped bool
+}
+
+// OneKeyInstall performs InstallRelease followed by WriteEnv (unless NoEnv is true).
+func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstallResult, error) {
+	installed, err := InstallRelease(ctx, req.Install)
+	if err != nil {
+		return OneKeyInstallResult{}, err
+	}
+	res := OneKeyInstallResult{Install: installed, EnvSkipped: req.NoEnv}
+	if req.NoEnv {
+		return res, nil
+	}
+	envRes, err := WriteEnv(ctx, EnvWriteRequest{
+		DataRoot:        req.Install.DataRoot,
+		Add:             true,
+		Apply:           req.Install.Apply,
+		NoPath:          req.NoPath,
+		NoVariables:     req.NoVariables,
+		NoShellRC:       req.NoShellRC,
+		LAECompat:       req.LAECompat,
+		System:          req.System,
+		AuthorizeSystem: req.AuthorizeSystem,
+		Store:           req.EnvStore,
+	})
+	if err != nil {
+		return OneKeyInstallResult{}, err
+	}
+	res.Env = envRes
+	return res, nil
+}
+
+// OneKeyUninstallRequest configures the experimental one-key uninstall flow:
+// resolve target automatically (active current or sole managed install) + unset env + uninstall.
+type OneKeyUninstallRequest struct {
+	DataRoot        string
+	Root            string
+	Apply           bool
+	NoEnv           bool
+	NoPath          bool
+	NoVariables     bool
+	NoShellRC       bool
+	LAECompat       bool
+	System          bool
+	AuthorizeSystem bool
+	EnvStore        platform.EnvStore
+}
+
+// OneKeyUninstallResult captures both env cleanup and installation quarantine results.
+type OneKeyUninstallResult struct {
+	Uninstall  model.UninstallData
+	Env        model.EnvSetData
+	EnvSkipped bool
+}
+
+// ResolveOneKeyUninstallRoot locates the managed FFmpeg directory to uninstall:
+// explicitRoot first, then active `current` symlink/junction/pointer, then the
+// sole managed installation containing install.json under <data-root>/apps.
+func ResolveOneKeyUninstallRoot(dataRoot, explicitRoot string) (string, error) {
+	if trimmed := strings.TrimSpace(explicitRoot); trimmed != "" {
+		return trimmed, nil
+	}
+	if _, target := install.InspectCurrent(dataRoot); target != "" {
+		if _, err := os.Stat(filepath.Join(target, "install.json")); err == nil {
+			return target, nil
+		}
+	}
+	appsRoot := filepath.Join(dataRoot, "apps")
+	var roots []string
+	walkErr := filepath.WalkDir(appsRoot, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if entry.IsDir() || entry.Name() != "install.json" {
+			return nil
+		}
+		roots = append(roots, filepath.Dir(path))
+		return filepath.SkipDir
+	})
+	if walkErr != nil {
+		return "", apperrors.New(apperrors.E5009, "managed installations cannot be scanned").WithCause(walkErr.Error())
+	}
+	slices.Sort(roots)
+	roots = slices.Compact(roots)
+	switch len(roots) {
+	case 0:
+		return "", apperrors.New(apperrors.E1002, "no managed FFmpeg installation found to uninstall").
+			WithDetails(map[string]any{"apps_root": appsRoot})
+	case 1:
+		return roots[0], nil
+	default:
+		return "", apperrors.New(apperrors.E7001, "multiple managed FFmpeg installations found and no active current pointer; pass --root").
+			WithDetails(map[string]any{"roots": roots})
+	}
+}
+
+// OneKeyUninstall resolves the installation to remove, validates uninstall bounds
+// fail-closed, unsets managed env entries (unless NoEnv), and quarantines the installation.
+func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUninstallResult, error) {
+	root, err := ResolveOneKeyUninstallRoot(req.DataRoot, req.Root)
+	if err != nil {
+		return OneKeyUninstallResult{}, err
+	}
+	dryData, err := Uninstall(UninstallRequest{
+		DataRoot: req.DataRoot,
+		Root:     root,
+		Apply:    false,
+	})
+	if err != nil {
+		return OneKeyUninstallResult{}, err
+	}
+	res := OneKeyUninstallResult{Uninstall: dryData, EnvSkipped: req.NoEnv}
+	if !req.NoEnv {
+		envRes, err := WriteEnv(ctx, EnvWriteRequest{
+			DataRoot:        req.DataRoot,
+			Add:             false,
+			Apply:           req.Apply,
+			NoPath:          req.NoPath,
+			NoVariables:     req.NoVariables,
+			NoShellRC:       req.NoShellRC,
+			LAECompat:       req.LAECompat,
+			System:          req.System,
+			AuthorizeSystem: req.AuthorizeSystem,
+			Store:           req.EnvStore,
+		})
+		if err != nil {
+			return OneKeyUninstallResult{}, err
+		}
+		res.Env = envRes
+	}
+	if !req.Apply {
+		return res, nil
+	}
+	uninstalled, err := Uninstall(UninstallRequest{
+		DataRoot: req.DataRoot,
+		Root:     root,
+		Apply:    true,
+	})
+	if err != nil {
+		return OneKeyUninstallResult{}, err
+	}
+	res.Uninstall = uninstalled
+	return res, nil
+}

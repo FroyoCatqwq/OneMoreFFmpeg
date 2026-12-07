@@ -20,6 +20,7 @@ import (
 var frozenCommands = []string{
 	"capabilities", "detect", "doctor", "download", "env.rollback", "env.set",
 	"env.status", "env.unset", "install", "journal.list", "journal.rollback",
+	"one-key-install-ffmpeg", "one-key-uninstall-ffmpeg",
 	"provider.add", "provider.list", "resolve", "uninstall",
 	"update", "validate", "version",
 }

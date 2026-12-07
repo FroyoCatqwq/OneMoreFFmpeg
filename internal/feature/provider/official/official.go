@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"runtime"
 	"strings"
 	"text/template"
 	"time"
@@ -65,16 +66,38 @@ func DefaultRules() Rules {
 
 // Request selects one asset from the official release.
 type Request struct {
-	Target  string // win64 | linux64
-	Variant string // gpl | lgpl | nonfree
-	Linkage string // static | shared
-	Line    string // "" => snapshot (master); nX.Y => stable (rejected)
+	Target       string // "" => current platform (win64|linux64)
+	Variant      string // gpl | lgpl | nonfree
+	Linkage      string // static | shared
+	Line         string // "" => snapshot (master); nX.Y => stable (rejected)
+	AllowNonfree bool
 }
 
-// Normalize validates and applies defaults (gpl + static + snapshot).
+func defaultTarget() (string, error) {
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "windows/amd64":
+		return "win64", nil
+	case "linux/amd64":
+		return "linux64", nil
+	default:
+		return "", apperrors.New(apperrors.E3003, "official provider supports x86_64 only (win64|linux64)").
+			WithDetails(map[string]any{"os": runtime.GOOS, "arch": runtime.GOARCH})
+	}
+}
+
+// Normalize validates and applies defaults (current platform + gpl + static + snapshot).
 func (r Request) Normalize() (Request, error) {
-	r.Variant = cmp.Or(r.Variant, "gpl")
-	r.Linkage = cmp.Or(r.Linkage, "static")
+	r.Target = strings.ToLower(strings.TrimSpace(r.Target))
+	if r.Target == "" {
+		target, err := defaultTarget()
+		if err != nil {
+			return Request{}, err
+		}
+		r.Target = target
+	}
+	r.Variant = cmp.Or(strings.ToLower(strings.TrimSpace(r.Variant)), "gpl")
+	r.Linkage = cmp.Or(strings.ToLower(strings.TrimSpace(r.Linkage)), "static")
+	r.Line = strings.TrimSpace(r.Line)
 	// Default line is applied in Resolve using rules.SnapshotLine (configurable).
 	if r.Target != "win64" && r.Target != "linux64" {
 		return Request{}, apperrors.New(apperrors.E3003, "official provider supports x86_64 only (win64|linux64)").
@@ -176,6 +199,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 	if err != nil {
 		return model.Release{}, err
 	}
+	if req.Variant == "nonfree" && !req.AllowNonfree {
+		return model.Release{}, apperrors.New(apperrors.E7001, "nonfree binaries require --allow-nonfree").
+			WithDetails(map[string]any{"provider": ProviderID, "variant": req.Variant})
+	}
 	rules := r.rules()
 	if req.Line == "" {
 		req.Line = rules.SnapshotLine // configurable default
@@ -251,5 +278,12 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 	}
 	// System requirements are derived from the upstream README, not hardcoded.
 	out.Warnings = r.requirementsWarning()
+	if req.Variant == "nonfree" {
+		out.Warnings = append(out.Warnings, model.Warning{
+			Code:    string(apperrors.W1006),
+			Message: "nonfree build is for local use only and is not redistributable",
+			Details: map[string]any{"provider": ProviderID, "variant": req.Variant},
+		})
+	}
 	return out, nil
 }

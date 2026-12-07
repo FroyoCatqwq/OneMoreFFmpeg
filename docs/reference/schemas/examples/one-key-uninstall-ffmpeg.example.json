@@ -1,0 +1,12 @@
+{
+  "schema": "onemoreffmpeg.result/v1",
+  "ok": true,
+  "command": "one-key-uninstall-ffmpeg",
+  "data": {
+    "schema": "onemoreffmpeg.uninstall/v1",
+    "root_dir": "D:/OneMoreFFmpeg/apps/official/latest/0123456789abcdef",
+    "dry_run": false,
+    "applied": true,
+    "journal_id": "journal-0123456789abcdef"
+  }
+}

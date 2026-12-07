@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -100,4 +101,44 @@ func TestRulesNotHardcodedInLogic(t *testing.T) {
 	rules.Repo = "OtherRepo"
 	require.Equal(t, "OtherOrg/OtherRepo",
 		strings.TrimSpace(rules.Owner+"/"+rules.Repo))
+}
+
+func TestResolveDefaultsTargetFromCurrentPlatform(t *testing.T) {
+	expectedTarget, assetName := "", ""
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "windows/amd64":
+		expectedTarget = "win64"
+		assetName = "ffmpeg-master-latest-win64-gpl.zip"
+	case "linux/amd64":
+		expectedTarget = "linux64"
+		assetName = "ffmpeg-master-latest-linux64-gpl.tar.xz"
+	default:
+		t.Skipf("unsupported host %s/%s", runtime.GOOS, runtime.GOARCH)
+	}
+	client := mockClient(t, releaseBody(assetName, testDigest))
+	res := &Resolver{Client: client}
+	release, err := res.Resolve(t.Context(), Request{})
+	require.NoError(t, err)
+	require.Equal(t, expectedTarget, release.Target)
+	require.Equal(t, assetName, release.AssetName)
+}
+
+func TestResolveOfficialNonfreeRequiresConsent(t *testing.T) {
+	client := mockClient(t, releaseBody("ffmpeg-master-latest-win64-nonfree.zip", testDigest))
+	res := &Resolver{Client: client}
+
+	_, err := res.Resolve(t.Context(), Request{Target: "win64", Variant: "nonfree"})
+	require.Error(t, err)
+	typed, ok := apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E7001, typed.Code)
+
+	release, err := res.Resolve(t.Context(), Request{Target: "win64", Variant: "nonfree", AllowNonfree: true})
+	require.NoError(t, err)
+	require.False(t, release.Redistributable)
+	var codes []string
+	for _, w := range release.Warnings {
+		codes = append(codes, w.Code)
+	}
+	require.Contains(t, codes, string(apperrors.W1006))
 }

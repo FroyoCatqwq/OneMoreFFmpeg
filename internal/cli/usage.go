@@ -37,6 +37,10 @@ PROVIDERS / DOWNLOAD / INSTALL
   uninstall --root <abs-install-dir> --apply --json
   uninstall --release release.json --apply --json
 
+ONE-KEY (EXPERIMENTAL)
+  one-key-install-ffmpeg [--dry-run] [--json]
+  one-key-uninstall-ffmpeg [--dry-run] [--json]
+
 ENVIRONMENT / HEALTH
   env status --json                       current pointer, PATH, variables
   env set --json                          dry-run plan

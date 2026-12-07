@@ -34,11 +34,13 @@ var knownCommands = map[string]struct{}{
 	"env.set":          {},
 	"env.unset":        {},
 	"env.rollback":     {},
-	"doctor":           {},
-	"uninstall":        {},
-	"journal.list":     {},
-	"journal.rollback": {},
-	"update":           {},
+	"doctor":                   {},
+	"uninstall":                {},
+	"one-key-install-ffmpeg":   {},
+	"one-key-uninstall-ffmpeg": {},
+	"journal.list":             {},
+	"journal.rollback":         {},
+	"update":                   {},
 }
 
 // commandDataSchemas is the authoritative command -> allowed data.schema map.
@@ -58,11 +60,13 @@ var commandDataSchemas = map[string][]string{
 	"env.set":          {model.EnvSetSchema},
 	"env.unset":        {model.EnvSetSchema},
 	"env.rollback":     {model.EnvSetSchema},
-	"doctor":           {model.DoctorSchema},
-	"uninstall":        {model.UninstallSchema},
-	"journal.list":     {model.JournalListSchema},
-	"journal.rollback": {model.JournalActionSchema},
-	"update":           {model.UpdateSchema},
+	"doctor":                   {model.DoctorSchema},
+	"uninstall":                {model.UninstallSchema},
+	"one-key-install-ffmpeg":   {model.InstallSchema},
+	"one-key-uninstall-ffmpeg": {model.UninstallSchema},
+	"journal.list":             {model.JournalListSchema},
+	"journal.rollback":         {model.JournalActionSchema},
+	"update":                   {model.UpdateSchema},
 }
 
 // CommandDataSchemas returns a deep copy of the command -> allowed data.schema map.
