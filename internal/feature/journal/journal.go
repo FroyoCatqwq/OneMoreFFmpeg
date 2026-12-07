@@ -4,14 +4,16 @@ package journal
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -111,7 +113,7 @@ func Read(dir, id string) (Record, error) {
 func List(dir string) ([]Record, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, os.ErrNotExist) {
 			return []Record{}, nil
 		}
 		return nil, apperrors.New(apperrors.E6005, "journal directory cannot be read").WithCause(err.Error())
@@ -133,7 +135,7 @@ func List(dir string) ([]Record, error) {
 		}
 		records = append(records, record)
 	}
-	sort.Slice(records, func(i, j int) bool { return records[i].CreatedAt < records[j].CreatedAt })
+	slices.SortFunc(records, func(a, b Record) int { return cmp.Compare(a.CreatedAt, b.CreatedAt) })
 	return records, nil
 }
 

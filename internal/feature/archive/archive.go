@@ -3,6 +3,7 @@
 package archive
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"os"
@@ -99,11 +100,7 @@ func globalExpansionCap(compressed int64) int64 {
 	if compressed <= 0 || compressed > int64(maxTotal)/maxRatio {
 		return maxTotal
 	}
-	cap := compressed * maxRatio
-	if cap > maxTotal {
-		return maxTotal
-	}
-	return cap
+	return min(compressed*maxRatio, maxTotal)
 }
 
 func entryWriteBudget(compressed, globalCap, total int64, entryName string) (int64, error) {
@@ -112,10 +109,7 @@ func entryWriteBudget(compressed, globalCap, total int64, entryName string) (int
 	if remaining <= 0 {
 		return 0, apperrors.New(apperrors.E5002, "archive exceeds expansion ratio limit").WithDetails(map[string]any{"entry": entryName})
 	}
-	if limit > remaining {
-		limit = remaining
-	}
-	return limit, nil
+	return min(limit, remaining), nil
 }
 
 func ensureEmptyDir(dir string) error {
@@ -130,37 +124,43 @@ func ensureEmptyDir(dir string) error {
 }
 
 func writeFile(target string, source io.Reader, mode os.FileMode, limit int64) (int64, error) {
-	if mode == 0 {
-		mode = 0o644
+	root, err := os.OpenRoot(filepath.Dir(target))
+	if err != nil {
+		return 0, apperrors.New(apperrors.E5009, "archive destination cannot be opened").WithCause(err.Error())
 	}
+	defer root.Close()
+	return writeFileInRoot(root, filepath.Base(target), source, mode, limit)
+}
+
+func writeFileInRoot(root *os.Root, rel string, source io.Reader, mode os.FileMode, limit int64) (int64, error) {
+	mode = cmp.Or(mode, os.FileMode(0o644))
 	if limit <= 0 || limit > maxFileSize {
 		limit = maxFileSize
 	}
-	file, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	file, err := root.OpenFile(rel, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return 0, apperrors.New(apperrors.E5009, "archive file cannot be written").WithCause(err.Error())
 	}
 	written, copyErr := io.Copy(file, io.LimitReader(source, limit+1))
 	closeErr := file.Close()
 	if copyErr != nil {
-		_ = os.Remove(target)
+		_ = root.Remove(rel)
 		return written, apperrors.New(apperrors.E5009, "archive file cannot be written").WithCause(copyErr.Error())
 	}
 	if closeErr != nil {
-		_ = os.Remove(target)
+		_ = root.Remove(rel)
 		return written, apperrors.New(apperrors.E5009, "archive file cannot be closed").WithCause(closeErr.Error())
 	}
 	if written > limit {
-		_ = os.Remove(target)
-		return written, apperrors.New(apperrors.E5002, "archive entry exceeds size or expansion limit").WithDetails(map[string]any{"file": filepath.Base(target), "limit": limit})
+		_ = root.Remove(rel)
+		return written, apperrors.New(apperrors.E5002, "archive entry exceeds size or expansion limit").WithDetails(map[string]any{"file": filepath.Base(rel), "limit": limit})
 	}
 	return written, nil
 }
 
-// safePath joins name under destDir and rejects escapes, absolute paths and
-// Windows-specific tricks (drive letters, NTFS alternate data streams, reserved
-// device names, trailing dot/space aliases).
-func safePath(destDir, name string) (string, error) {
+// safeRelPath validates an archive entry name and returns a relative OS path,
+// rejecting escapes, absolute paths and Windows-specific tricks.
+func safeRelPath(name string) (string, error) {
 	if name == "" {
 		return "", apperrors.New(apperrors.E5002, "archive entry has an empty name")
 	}
@@ -177,7 +177,17 @@ func safePath(destDir, name string) (string, error) {
 			return "", apperrors.New(apperrors.E5002, "archive entry has an unsafe path").WithDetails(map[string]any{"entry": name})
 		}
 	}
-	relative := filepath.FromSlash(cleaned)
+	return filepath.FromSlash(cleaned), nil
+}
+
+// safePath joins name under destDir and rejects escapes, absolute paths and
+// Windows-specific tricks (drive letters, NTFS alternate data streams, reserved
+// device names, trailing dot/space aliases).
+func safePath(destDir, name string) (string, error) {
+	relative, err := safeRelPath(name)
+	if err != nil {
+		return "", err
+	}
 	target := filepath.Join(destDir, relative)
 	root, err := filepath.Abs(destDir)
 	if err != nil {
@@ -197,10 +207,7 @@ func safePath(destDir, name string) (string, error) {
 // isWindowsReservedName reports legacy DOS device names that Windows resolves
 // specially regardless of extension (e.g. NUL, NUL.txt, COM1.log).
 func isWindowsReservedName(part string) bool {
-	base := strings.ToUpper(part)
-	if dot := strings.IndexByte(base, '.'); dot >= 0 {
-		base = base[:dot]
-	}
+	base, _, _ := strings.Cut(strings.ToUpper(part), ".")
 	switch base {
 	case "CON", "PRN", "AUX", "NUL":
 		return true

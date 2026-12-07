@@ -4,6 +4,7 @@ package download
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -110,7 +111,7 @@ func (d *Downloader) Fetch(ctx context.Context, release model.Release) (model.Ar
 			"download path contains a symbolic link").WithDetails(map[string]any{"dir": targetDir})
 	}
 	_, statErr := os.Stat(targetDir)
-	createdDir := os.IsNotExist(statErr)
+	createdDir := errors.Is(statErr, os.ErrNotExist)
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return model.Artifact{}, apperrors.New(apperrors.E4005, "cannot create download directory").WithCause(err.Error())
 	}

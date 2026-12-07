@@ -2,8 +2,9 @@ package capabilities
 
 import (
 	"bufio"
+	"cmp"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -222,24 +223,15 @@ func skipCapabilityLine(line string) bool {
 }
 
 func normalizeEntries(entries []model.CapabilityEntry) []model.CapabilityEntry {
-	seen := map[string]bool{}
-	out := make([]model.CapabilityEntry, 0, len(entries))
-	for _, entry := range entries {
-		key := entry.Name + "\x00" + entry.Flags + "\x00" + entry.Description
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		out = append(out, entry)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		if out[i].Flags != out[j].Flags {
-			return out[i].Flags < out[j].Flags
-		}
-		return out[i].Description < out[j].Description
+	out := slices.Clone(entries)
+	slices.SortStableFunc(out, func(a, b model.CapabilityEntry) int {
+		return cmp.Or(
+			cmp.Compare(a.Name, b.Name),
+			cmp.Compare(a.Flags, b.Flags),
+			cmp.Compare(a.Description, b.Description),
+		)
 	})
-	return out
+	return slices.CompactFunc(out, func(a, b model.CapabilityEntry) bool {
+		return a.Name == b.Name && a.Flags == b.Flags && a.Description == b.Description
+	})
 }

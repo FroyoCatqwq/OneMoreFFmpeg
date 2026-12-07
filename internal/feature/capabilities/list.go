@@ -135,10 +135,10 @@ func readListCache(cacheDir, cacheKey, kind, fingerprint string) (model.Capabili
 func writeListCache(cacheDir, cacheKey string, value model.CapabilityListData) *model.Warning {
 	store, err := cache.New[string, model.CapabilityListData](cache.Options{Dir: cacheDir, MaxSize: 16})
 	if err != nil {
-		return warningPtr(apperrors.W1007, "cannot write capability list cache", map[string]any{"dir": cacheDir, "cause": err.Error()})
+		return new(newWarning(apperrors.W1007, "cannot write capability list cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
 	if err := store.Set(cacheKey, value); err != nil {
-		return warningPtr(apperrors.W1007, "cannot write capability list cache", map[string]any{"dir": cacheDir, "cause": err.Error()})
+		return new(newWarning(apperrors.W1007, "cannot write capability list cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
 	return nil
 }

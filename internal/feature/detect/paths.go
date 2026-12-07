@@ -2,6 +2,7 @@ package detect
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -131,9 +132,9 @@ func hashFile(ctx context.Context, path string) (string, error) {
 // every unreadable path as "does not exist".
 func pathError(err error) (apperrors.Code, string) {
 	switch {
-	case os.IsNotExist(err):
+	case errors.Is(err, os.ErrNotExist):
 		return apperrors.E1001, "source path does not exist"
-	case os.IsPermission(err):
+	case errors.Is(err, os.ErrPermission):
 		return apperrors.E1005, "source path is not readable"
 	default:
 		return apperrors.E1009, "source path is invalid or unreadable"

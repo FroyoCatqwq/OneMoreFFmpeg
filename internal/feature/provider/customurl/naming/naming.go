@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -47,8 +46,11 @@ var (
 )
 
 func sortedCopy(values []string) []string {
-	out := append([]string(nil), values...)
-	sort.Strings(out)
+	out := slices.Clone(values)
+	if out == nil {
+		return []string{}
+	}
+	slices.Sort(out)
 	return out
 }
 

@@ -298,7 +298,7 @@ func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, o
 	if err := writeState(ops, o.Executable, state); err != nil {
 		logging.FromContext(ctx).Warn("update commit state write failed", "err", err)
 	}
-	if err := ops.Remove(backup); err != nil && !os.IsNotExist(err) {
+	if err := ops.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
 		logging.FromContext(ctx).Warn("update backup cleanup failed", "backup", backup, "err", err)
 	}
 	return nil

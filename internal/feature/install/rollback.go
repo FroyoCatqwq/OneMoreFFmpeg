@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,10 +237,10 @@ func removeCurrent(dataRoot string) error {
 		if err := platform.RemoveLink(current); err != nil {
 			return err
 		}
-	} else if !os.IsNotExist(err) {
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := os.Remove(filepath.Join(dataRoot, "current.pointer")); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(filepath.Join(dataRoot, "current.pointer")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil

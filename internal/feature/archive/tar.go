@@ -54,6 +54,12 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 	}
 
 	tarReader := tar.NewReader(reader)
+	destRoot, err := os.OpenRoot(destDir)
+	if err != nil {
+		return apperrors.New(apperrors.E5009, "archive destination cannot be opened").WithCause(err.Error())
+	}
+	defer destRoot.Close()
+
 	globalCap := globalExpansionCap(compressed)
 	var total int64
 	entries := 0
@@ -72,6 +78,10 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 		if entries > maxEntries {
 			return apperrors.New(apperrors.E5002, "archive has too many entries").WithDetails(map[string]any{"entries": entries})
 		}
+		rel, relErr := safeRelPath(header.Name)
+		if relErr != nil {
+			return relErr
+		}
 		target, pathErr := safePath(destDir, header.Name)
 		if pathErr != nil {
 			return pathErr
@@ -79,10 +89,13 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 		if !platform.NoSymlinkComponents(destDir, target) {
 			return apperrors.New(apperrors.E5002, "archive path contains a symbolic link").WithDetails(map[string]any{"entry": header.Name})
 		}
+		cleanRel := filepath.Clean(rel)
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
-				return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
+			if cleanRel != "." {
+				if err := destRoot.MkdirAll(cleanRel, 0o755); err != nil {
+					return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
+				}
 			}
 		case tar.TypeReg:
 			if header.Size > maxFileSize || total+header.Size > maxTotal {
@@ -91,14 +104,16 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 			if err := checkDiskSpace(destDir, header.Size); err != nil {
 				return err
 			}
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
+			if parent := filepath.Dir(cleanRel); parent != "." {
+				if err := destRoot.MkdirAll(parent, 0o755); err != nil {
+					return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
+				}
 			}
 			limit, budgetErr := entryWriteBudget(compressed, globalCap, total, header.Name)
 			if budgetErr != nil {
 				return budgetErr
 			}
-			written, writeErr := writeFile(target, tarReader, os.FileMode(header.Mode).Perm(), limit)
+			written, writeErr := writeFileInRoot(destRoot, cleanRel, tarReader, os.FileMode(header.Mode).Perm(), limit)
 			total += written
 			if writeErr != nil {
 				return writeErr

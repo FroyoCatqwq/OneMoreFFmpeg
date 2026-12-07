@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -130,8 +131,5 @@ func formatWarnings(release model.Release) string {
 }
 
 func emptyAs(value, fallback string) string {
-	if strings.TrimSpace(value) == "" {
-		return fallback
-	}
-	return value
+	return cmp.Or(strings.TrimSpace(value), fallback)
 }

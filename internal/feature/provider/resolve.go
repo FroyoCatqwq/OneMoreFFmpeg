@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"cmp"
 	"context"
 	"runtime"
 	"strings"
@@ -69,10 +70,7 @@ func NormalizeRequest(req Request) (Request, error) {
 	if req.Provider == "" {
 		return Request{}, apperrors.New(apperrors.E7001, "provider id is required; add one with `provider add`")
 	}
-	if strings.TrimSpace(req.Channel) == "" {
-		req.Channel = ChannelDaily
-	}
-	req.Channel = strings.ToLower(strings.TrimSpace(req.Channel))
+	req.Channel = strings.ToLower(cmp.Or(strings.TrimSpace(req.Channel), ChannelDaily))
 	if req.Channel != ChannelDaily {
 		return Request{}, apperrors.New(apperrors.E3004, "custom providers only support the daily channel").
 			WithDetails(map[string]any{"channel": req.Channel})
@@ -88,14 +86,8 @@ func NormalizeRequest(req Request) (Request, error) {
 	if req.Target != "win64" && req.Target != "linux64" {
 		return Request{}, apperrors.New(apperrors.E3003, "unsupported target").WithDetails(map[string]any{"target": req.Target})
 	}
-	req.Variant = strings.ToLower(strings.TrimSpace(req.Variant))
-	if req.Variant == "" {
-		req.Variant = "gpl"
-	}
-	req.Linkage = strings.ToLower(strings.TrimSpace(req.Linkage))
-	if req.Linkage == "" {
-		req.Linkage = "static"
-	}
+	req.Variant = cmp.Or(strings.ToLower(strings.TrimSpace(req.Variant)), "gpl")
+	req.Linkage = cmp.Or(strings.ToLower(strings.TrimSpace(req.Linkage)), "static")
 	if req.Variant != "gpl" && req.Variant != "lgpl" && req.Variant != "nonfree" {
 		return Request{}, apperrors.New(apperrors.E7001, "unsupported variant").WithDetails(map[string]any{"variant": req.Variant})
 	}

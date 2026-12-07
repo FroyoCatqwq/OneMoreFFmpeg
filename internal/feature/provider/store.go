@@ -131,14 +131,14 @@ func commitProvidersFile(tmpPath, path string) error {
 		return err
 	}
 	if err := os.Rename(path, backup); err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, os.ErrNotExist) {
 			return os.Rename(tmpPath, path)
 		}
 		return err
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
 		removeErr := os.Remove(path)
-		if removeErr != nil && !os.IsNotExist(removeErr) {
+		if removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 			return apperrors.New(apperrors.E7007, "providers file commit failed and could not be rolled back").
 				WithDetails(map[string]any{"backup": backup}).WithCause(removeErr.Error())
 		}

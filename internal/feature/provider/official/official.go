@@ -5,6 +5,7 @@ package official
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -72,12 +73,8 @@ type Request struct {
 
 // Normalize validates and applies defaults (gpl + static + snapshot).
 func (r Request) Normalize() (Request, error) {
-	if r.Variant == "" {
-		r.Variant = "gpl"
-	}
-	if r.Linkage == "" {
-		r.Linkage = "static"
-	}
+	r.Variant = cmp.Or(r.Variant, "gpl")
+	r.Linkage = cmp.Or(r.Linkage, "static")
 	// Default line is applied in Resolve using rules.SnapshotLine (configurable).
 	if r.Target != "win64" && r.Target != "linux64" {
 		return Request{}, apperrors.New(apperrors.E3003, "official provider supports x86_64 only (win64|linux64)").
@@ -113,33 +110,19 @@ func (r *Resolver) rules() Rules {
 		return out
 	}
 	c := r.Rules
-	if c.Owner != "" {
-		out.Owner = c.Owner
-	}
-	if c.Repo != "" {
-		out.Repo = c.Repo
-	}
-	if c.Tag != "" {
-		out.Tag = c.Tag
-	}
-	if c.APIBase != "" {
-		out.APIBase = c.APIBase
-	}
-	if c.AssetTemplate != "" {
-		out.AssetTemplate = c.AssetTemplate
-	}
+	out.Owner = cmp.Or(c.Owner, out.Owner)
+	out.Repo = cmp.Or(c.Repo, out.Repo)
+	out.Tag = cmp.Or(c.Tag, out.Tag)
+	out.APIBase = cmp.Or(c.APIBase, out.APIBase)
+	out.AssetTemplate = cmp.Or(c.AssetTemplate, out.AssetTemplate)
 	if len(c.TargetDir) > 0 {
 		out.TargetDir = c.TargetDir
 	}
 	if len(c.Extensions) > 0 {
 		out.Extensions = c.Extensions
 	}
-	if c.SnapshotLine != "" {
-		out.SnapshotLine = c.SnapshotLine
-	}
-	if c.StableLinePattern != "" {
-		out.StableLinePattern = c.StableLinePattern
-	}
+	out.SnapshotLine = cmp.Or(c.SnapshotLine, out.SnapshotLine)
+	out.StableLinePattern = cmp.Or(c.StableLinePattern, out.StableLinePattern)
 	return out
 }
 

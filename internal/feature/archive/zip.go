@@ -35,6 +35,11 @@ func extractZip(ctx context.Context, archivePath, destDir string, compressed int
 	if err := checkDiskSpace(destDir, declared); err != nil {
 		return err
 	}
+	destRoot, err := os.OpenRoot(destDir)
+	if err != nil {
+		return apperrors.New(apperrors.E5009, "archive destination cannot be opened").WithCause(err.Error())
+	}
+	defer destRoot.Close()
 	var total int64
 	for _, entry := range reader.File {
 		if err := ctx.Err(); err != nil {
@@ -49,6 +54,10 @@ func extractZip(ctx context.Context, archivePath, destDir string, compressed int
 		if entry.Mode()&os.ModeSymlink != 0 {
 			return apperrors.New(apperrors.E5002, "archive symlink is not allowed").WithDetails(map[string]any{"entry": entry.Name})
 		}
+		rel, err := safeRelPath(entry.Name)
+		if err != nil {
+			return err
+		}
 		target, err := safePath(destDir, entry.Name)
 		if err != nil {
 			return err
@@ -59,8 +68,11 @@ func extractZip(ctx context.Context, archivePath, destDir string, compressed int
 		if entry.UncompressedSize64 > maxFileSize || total+int64(entry.UncompressedSize64) > maxTotal {
 			return apperrors.New(apperrors.E5002, "archive exceeds extraction size limit").WithDetails(map[string]any{"entry": entry.Name})
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
+		cleanRel := filepath.Clean(rel)
+		if parent := filepath.Dir(cleanRel); parent != "." {
+			if err := destRoot.MkdirAll(parent, 0o755); err != nil {
+				return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
+			}
 		}
 		limit, budgetErr := entryWriteBudget(compressed, globalCap, total, entry.Name)
 		if budgetErr != nil {
@@ -70,7 +82,7 @@ func extractZip(ctx context.Context, archivePath, destDir string, compressed int
 		if err != nil {
 			return apperrors.New(apperrors.E5001, "archive entry cannot be read").WithCause(err.Error())
 		}
-		written, copyErr := writeFile(target, source, entry.Mode().Perm(), limit)
+		written, copyErr := writeFileInRoot(destRoot, cleanRel, source, entry.Mode().Perm(), limit)
 		_ = source.Close()
 		total += written
 		if copyErr != nil {

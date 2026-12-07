@@ -108,7 +108,7 @@ func main() {
 		}
 	}
 	if s := os.Getenv("OMF_FAKE_FAIL_ARGS"); s != "" {
-		for _, candidate := range strings.Split(s, ",") {
+		for candidate := range strings.SplitSeq(s, ",") {
 			if strings.TrimSpace(candidate) == arg {
 				os.Exit(3)
 			}

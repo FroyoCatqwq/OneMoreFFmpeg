@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -337,7 +338,7 @@ func loadConfig(cmd *urfave.Command) (config.Config, string, error) {
 		}
 		return config.Config{}, "", err
 	}
-	if _, err := os.Stat(path); err != nil && os.IsNotExist(err) {
+	if _, err := os.Stat(path); err != nil && errors.Is(err, os.ErrNotExist) {
 		return config.Default(), "", nil
 	}
 	cfg, err := config.LoadOptional(path)

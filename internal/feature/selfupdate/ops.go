@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -111,7 +112,7 @@ func (o Options) Recover() (string, error) {
 	}
 	state, err := readState(ops, o.Executable)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, os.ErrNotExist) {
 			return "none", nil
 		}
 		if _, ok := apperrors.As(err); ok {
@@ -128,7 +129,7 @@ func (o Options) Recover() (string, error) {
 		// after the irreversible rename. Commit it: drop the old backup and
 		// the state file. Rolling back here would discard a complete update.
 		if state.Backup != "" {
-			if err := ops.Remove(state.Backup); err != nil && !os.IsNotExist(err) {
+			if err := ops.Remove(state.Backup); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return "", apperrors.New(apperrors.E5009, "remove stale update backup failed").
 					WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
 			}

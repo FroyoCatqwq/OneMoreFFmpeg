@@ -2,13 +2,14 @@
 package detect
 
 import (
+	"cmp"
 	"context"
 	stderrors "errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -242,24 +243,13 @@ func (d *Detector) Detect(ctx context.Context, opts Options) (Result, error) {
 		s.errors = append(s.errors, newDetectError(apperrors.E1008, "detection timeout", nil))
 	}
 
-	keys := make([]string, 0, len(s.candidates))
-	for key := range s.candidates {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-
-	result := Result{
-		Installations: []model.Installation{},
-		Errors:        []model.DetectError{},
-		Reports:       map[string]model.ValidateData{},
-	}
 	type ordered struct {
 		installation model.Installation
 		report       model.ValidateData
 		priority     int
 	}
-	items := make([]ordered, 0, len(keys))
-	for _, key := range keys {
+	items := make([]ordered, 0, len(s.candidates))
+	for _, key := range slices.Sorted(maps.Keys(s.candidates)) {
 		candidate := s.candidates[key]
 		// Probing has its own per-process timeout, so it must not inherit the
 		// scanning budget: an exhausted scan budget used to mark healthy
@@ -278,17 +268,25 @@ func (d *Detector) Detect(ctx context.Context, opts Options) (Result, error) {
 		}
 		return Result{}, apperrors.New(apperrors.E1006, "detection timed out").WithCause(err.Error())
 	}
-	sort.Slice(items, func(i, j int) bool {
-		iHasFFmpeg := items[i].installation.FFmpeg != ""
-		jHasFFmpeg := items[j].installation.FFmpeg != ""
-		if iHasFFmpeg != jHasFFmpeg {
-			return iHasFFmpeg
+	slices.SortFunc(items, func(a, b ordered) int {
+		aHasFFmpeg := a.installation.FFmpeg != ""
+		bHasFFmpeg := b.installation.FFmpeg != ""
+		if aHasFFmpeg != bHasFFmpeg {
+			if aHasFFmpeg {
+				return -1
+			}
+			return 1
 		}
-		if items[i].priority != items[j].priority {
-			return items[i].priority < items[j].priority
-		}
-		return items[i].installation.RootDir < items[j].installation.RootDir
+		return cmp.Or(
+			cmp.Compare(a.priority, b.priority),
+			cmp.Compare(a.installation.RootDir, b.installation.RootDir),
+		)
 	})
+	result := Result{
+		Installations: make([]model.Installation, 0, len(items)),
+		Errors:        []model.DetectError{},
+		Reports:       make(map[string]model.ValidateData, len(items)),
+	}
 	for _, item := range items {
 		result.Installations = append(result.Installations, item.installation)
 		result.Reports[item.installation.ID] = item.report

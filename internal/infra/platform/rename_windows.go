@@ -16,17 +16,18 @@ import (
 // on an otherwise valid rename.
 func RenamePath(oldPath, newPath string) error {
 	const attempts = 5
-	for attempt := 0; ; attempt++ {
+	for attempt := range attempts {
 		err := os.Rename(oldPath, newPath)
 		if err == nil {
 			return nil
 		}
-		var linkErr *os.LinkError
-		if attempt >= attempts-1 || !errors.As(err, &linkErr) || !retryableRenameError(linkErr.Err) {
+		linkErr, ok := errors.AsType[*os.LinkError](err)
+		if attempt >= attempts-1 || !ok || !retryableRenameError(linkErr.Err) {
 			return err
 		}
 		time.Sleep(time.Duration(attempt+1) * 100 * time.Millisecond)
 	}
+	return nil
 }
 
 func retryableRenameError(err error) bool {

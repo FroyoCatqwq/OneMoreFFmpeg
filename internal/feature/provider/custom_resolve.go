@@ -2,6 +2,7 @@ package provider
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -17,10 +18,7 @@ func (r *Resolver) resolveCustom(ctx context.Context, req Request, entry Custom)
 	if req.ReleaseTag != "" || req.ReleaseLine != "" {
 		return model.Release{}, apperrors.New(apperrors.E7001, "custom providers do not accept --release-tag or --release-line").WithDetails(map[string]any{"provider": entry.ID})
 	}
-	licenseHint := entry.LicenseHint
-	if licenseHint == "" {
-		licenseHint = "custom"
-	}
+	licenseHint := cmp.Or(entry.LicenseHint, "custom")
 	summary := CustomSummary(entry)
 	if !slices.Contains(summary.Channels, req.Channel) {
 		return model.Release{}, apperrors.New(apperrors.E3004, "provider does not support the requested channel").WithDetails(map[string]any{

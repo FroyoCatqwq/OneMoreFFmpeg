@@ -3,6 +3,7 @@ package capabilities
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -57,10 +58,10 @@ func readCache(cacheDir, fingerprint string, specs []commandSpec, topic, install
 func writeCache(cacheDir, fingerprint string, set model.CapabilitySet) *model.Warning {
 	store, err := cache.New[string, model.CapabilitySet](cache.Options{Dir: cacheDir, MaxSize: 16})
 	if err != nil {
-		return warningPtr(apperrors.W1007, "cannot write capability cache", map[string]any{"dir": cacheDir, "cause": err.Error()})
+		return new(newWarning(apperrors.W1007, "cannot write capability cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
 	if err := store.Set(fingerprint, set); err != nil {
-		return warningPtr(apperrors.W1007, "cannot write capability cache", map[string]any{"dir": cacheDir, "cause": err.Error()})
+		return new(newWarning(apperrors.W1007, "cannot write capability cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
 	return nil
 }
@@ -80,17 +81,10 @@ func newWarning(code apperrors.Code, message string, details map[string]any) mod
 	return model.Warning{Code: string(code), Message: message, Details: details}
 }
 
-func warningPtr(code apperrors.Code, message string, details map[string]any) *model.Warning {
-	warning := newWarning(code, message, details)
-	return &warning
-}
-
 func ensureWarning(warnings []model.Warning, warning model.Warning) []model.Warning {
 	key := warningKey(warning)
-	for _, existing := range warnings {
-		if warningKey(existing) == key {
-			return warnings
-		}
+	if slices.ContainsFunc(warnings, func(existing model.Warning) bool { return warningKey(existing) == key }) {
+		return warnings
 	}
 	return append(warnings, warning)
 }

@@ -4,6 +4,7 @@ package install
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -186,7 +187,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		// the old version sat in quarantine/ forever and `current` kept pointing
 		// at a directory that no longer exists.
 		if quarantine != "" && quarantineOriginal != "" {
-			if _, statErr := os.Stat(quarantineOriginal); os.IsNotExist(statErr) {
+			if _, statErr := os.Stat(quarantineOriginal); errors.Is(statErr, os.ErrNotExist) {
 				if _, qErr := os.Stat(quarantine); qErr == nil {
 					_ = os.MkdirAll(filepath.Dir(quarantineOriginal), 0o755)
 					_ = platform.RenamePath(quarantine, quarantineOriginal)
@@ -209,7 +210,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 			_ = os.RemoveAll(targetDir)
 		}
 		if quarantine != "" {
-			if _, err := os.Stat(restoreTarget); os.IsNotExist(err) {
+			if _, err := os.Stat(restoreTarget); errors.Is(err, os.ErrNotExist) {
 				if _, qErr := os.Stat(quarantine); qErr == nil {
 					_ = os.MkdirAll(filepath.Dir(restoreTarget), 0o755)
 					_ = platform.RenamePath(quarantine, restoreTarget)

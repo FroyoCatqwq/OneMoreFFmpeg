@@ -272,7 +272,7 @@ func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) 
 					if exists {
 						return writeFileAtomic(shim, body, 0o755)
 					}
-					if err := os.Remove(shim); err != nil && !os.IsNotExist(err) {
+					if err := os.Remove(shim); err != nil && !errors.Is(err, os.ErrNotExist) {
 						return err
 					}
 					return nil
@@ -455,7 +455,7 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 				}
 				operations = append(operations, "restore "+shim)
 			} else {
-				if err := os.Remove(shim); err != nil && !os.IsNotExist(err) {
+				if err := os.Remove(shim); err != nil && !errors.Is(err, os.ErrNotExist) {
 					return model.EnvSetData{}, err
 				}
 				operations = append(operations, "remove "+shim)

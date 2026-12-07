@@ -1,6 +1,7 @@
 package env
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -81,7 +82,7 @@ func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'
 
 func readShellRC(profile string) (bool, string, error) {
 	body, err := os.ReadFile(profile)
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return false, "", apperrors.New(apperrors.E5009, "shell rc cannot be read").WithCause(err.Error())
 	}
 	return strings.Contains(string(body), shellRCMarkerStart), string(body), nil
@@ -156,13 +157,14 @@ func writeShim(path, target string) error {
 // a single quoted exec target is accepted.
 func validManagedShimBody(body string) bool {
 	prefix := "#!/bin/sh\n" + shimMarker + "\nexec "
-	if !strings.HasPrefix(body, prefix) {
+	afterPrefix, ok := strings.CutPrefix(body, prefix)
+	if !ok {
 		return false
 	}
-	if !strings.HasSuffix(body, " \"$@\"\n") {
+	middle, ok := strings.CutSuffix(afterPrefix, " \"$@\"\n")
+	if !ok {
 		return false
 	}
-	middle := strings.TrimSuffix(strings.TrimPrefix(body, prefix), " \"$@\"\n")
 	if len(middle) < 2 || middle[0] != '\'' || middle[len(middle)-1] != '\'' {
 		return false
 	}
@@ -171,11 +173,11 @@ func validManagedShimBody(body string) bool {
 	}
 	inner := middle[1 : len(middle)-1]
 	for inner != "" {
-		idx := strings.Index(inner, `'\''`)
-		if idx < 0 {
+		_, rest, found := strings.Cut(inner, `'\''`)
+		if !found {
 			return !strings.Contains(inner, "'") && !strings.Contains(inner, "\x00")
 		}
-		inner = inner[idx+4:]
+		inner = rest
 	}
 	return true
 }
@@ -187,9 +189,10 @@ func writeFileAtomic(path string, payload []byte, mode os.FileMode) error {
 // --- small helpers --------------------------------------------------------
 
 func copyDetails(source map[string]string) map[string]string {
-	out := make(map[string]string, len(source))
-	maps.Copy(out, source)
-	return out
+	if source == nil {
+		return map[string]string{}
+	}
+	return maps.Clone(source)
 }
 
 func boolString(value bool) string {

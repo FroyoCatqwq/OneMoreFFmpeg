@@ -1,14 +1,16 @@
 package detect
 
 import (
+	"cmp"
 	"context"
 	stderrors "errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -30,10 +32,12 @@ func scanRoots(ctx context.Context, opts Options, add addCandidate, errs *[]mode
 	}
 	// Scan shallower roots first so a parent is visited before its children;
 	// isUnderAny then skips the nested child regardless of user-supplied order.
-	roots = append([]string(nil), roots...)
-	sort.SliceStable(roots, func(i, j int) bool {
-		return strings.Count(filepath.Clean(roots[i]), string(filepath.Separator)) <
-			strings.Count(filepath.Clean(roots[j]), string(filepath.Separator))
+	roots = slices.Clone(roots)
+	slices.SortStableFunc(roots, func(a, b string) int {
+		return cmp.Compare(
+			strings.Count(filepath.Clean(a), string(filepath.Separator)),
+			strings.Count(filepath.Clean(b), string(filepath.Separator)),
+		)
 	})
 	if budget == nil {
 		budget = new(int)
@@ -70,7 +74,7 @@ func scanRoots(ctx context.Context, opts Options, add addCandidate, errs *[]mode
 				emit(newDetectError(apperrors.E1008, "scan limit exceeded", map[string]any{"root": root, "max_files": opts.MaxFiles}))
 			case ctx.Err() != nil:
 				return
-			case os.IsPermission(err):
+			case stderrors.Is(err, os.ErrPermission):
 				emit(newDetectError(apperrors.E1005, "scan permission denied", map[string]any{"root": root}))
 			default:
 				emit(newDetectError(apperrors.E1009, "scan root invalid or unreadable", map[string]any{"root": root, "cause": err.Error()}))
@@ -94,7 +98,7 @@ func scanOne(ctx context.Context, root string, opts Options, add addCandidate, e
 			return ctx.Err()
 		}
 		if walkErr != nil {
-			if os.IsPermission(walkErr) {
+			if stderrors.Is(walkErr, os.ErrPermission) {
 				emit(newDetectError(apperrors.E1005, "scan permission denied", map[string]any{"path": path}))
 				return nil
 			}
@@ -208,13 +212,8 @@ func isUnderAny(roots []string, candidate string) bool {
 }
 
 func joinDetails(details map[string]any) string {
-	keys := make([]string, 0, len(details))
-	for key := range details {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
+	parts := make([]string, 0, len(details))
+	for _, key := range slices.Sorted(maps.Keys(details)) {
 		parts = append(parts, key+"="+strings.TrimSpace(fmt.Sprint(details[key])))
 	}
 	return strings.Join(parts, ",")

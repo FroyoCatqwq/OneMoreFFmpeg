@@ -5,10 +5,11 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -404,12 +405,7 @@ func (c *Collector) capabilityFingerprint(installation model.Installation, topic
 		"max_output_bytes=" + fmt.Sprint(maxOutputBytes),
 		"wait_delay=" + waitDelay.String(),
 	}
-	keys := make([]string, 0, len(installation.BinarySHA))
-	for key := range installation.BinarySHA {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
+	for _, key := range slices.Sorted(maps.Keys(installation.BinarySHA)) {
 		parts = append(parts, "binary_sha256["+key+"]="+installation.BinarySHA[key])
 	}
 	specKeys := make([]string, 0, len(specs))

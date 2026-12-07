@@ -1,9 +1,11 @@
 package detect
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -180,26 +182,17 @@ func versionsConsistent(ffmpegVersion, ffprobeVersion, ffplayVersion string, ffp
 }
 
 func detailPath(path string) string {
-	if path == "" {
-		return "missing"
-	}
-	return path
+	return cmp.Or(path, "missing")
 }
 
 func buildFingerprint(root string, hashes map[string]string, version string) string {
-	keys := make([]string, 0, len(hashes))
-	for key := range hashes {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	parts := []string{rootKey(root)}
-	for _, key := range keys {
+	parts := make([]string, 0, len(hashes)+2)
+	parts = append(parts, rootKey(root))
+	for _, key := range slices.Sorted(maps.Keys(hashes)) {
 		parts = append(parts, key+"="+hashes[key])
 	}
-	if version == "" {
-		// Keep the ID stable when validation was skipped or timed out.
-		version = "unavailable"
-	}
+	// Keep the ID stable when validation was skipped or timed out.
+	version = cmp.Or(version, "unavailable")
 	parts = append(parts, "version="+version)
 	return checksum.SumHex([]byte(strings.Join(parts, "\n")))
 }

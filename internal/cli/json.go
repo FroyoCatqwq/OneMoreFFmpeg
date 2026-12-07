@@ -30,7 +30,7 @@ func wantsJSON(args []string) bool {
 		case arg == "--json" || arg == "-json":
 			value = true
 		case strings.HasPrefix(arg, "--json=") || strings.HasPrefix(arg, "-json="):
-			raw := arg[strings.IndexByte(arg, '=')+1:]
+			_, raw, _ := strings.Cut(arg, "=")
 			parsed, err := strconv.ParseBool(raw)
 			if err == nil {
 				value = parsed
