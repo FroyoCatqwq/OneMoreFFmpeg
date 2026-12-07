@@ -1,7 +1,6 @@
 package netpolicy_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -159,7 +158,7 @@ func TestFetchLimitedBoundsResponseAndPreservesClient(t *testing.T) {
 	client := srv.Client()
 	origCheck := client.CheckRedirect
 
-	body, err := netpolicy.FetchLimited(context.Background(), srv.URL+"/ok", netpolicy.FetchOptions{
+	body, err := netpolicy.FetchLimited(t.Context(), srv.URL+"/ok", netpolicy.FetchOptions{
 		Client:   client,
 		MaxBytes: 64,
 	})
@@ -168,7 +167,7 @@ func TestFetchLimitedBoundsResponseAndPreservesClient(t *testing.T) {
 	require.Nil(t, origCheck)
 	require.Nil(t, client.CheckRedirect, "FetchLimited must not mutate caller client")
 
-	_, err = netpolicy.FetchLimited(context.Background(), srv.URL+"/big", netpolicy.FetchOptions{
+	_, err = netpolicy.FetchLimited(t.Context(), srv.URL+"/big", netpolicy.FetchOptions{
 		Client:   client,
 		MaxBytes: 64,
 	})

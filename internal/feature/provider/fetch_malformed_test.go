@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,7 +19,7 @@ func TestFetchURLMalformedNoPanic(t *testing.T) {
 	} {
 		t.Run(raw, func(t *testing.T) {
 			require.NotPanics(t, func() {
-				_, err := fetchURL(context.Background(), raw, 5, 0)
+				_, err := fetchURL(t.Context(), raw, 5, 0)
 				typed, ok := apperrors.As(err)
 				require.True(t, ok)
 				require.Equal(t, apperrors.E3008, typed.Code)

@@ -2,7 +2,7 @@ package app_test
 
 import (
 	"archive/zip"
-	"context"
+
 	"os"
 	"path/filepath"
 	"testing"
@@ -69,7 +69,7 @@ func TestInstallDryRunThenApplyUninstallAndJournalRollback(t *testing.T) {
 	runner := ffexec.Runner{Timeout: 5 * time.Second, Env: fake.VersionEnv("n9.0.2", "n9.0.2", "n9.0.2")}
 
 	// Dry-run succeeds without taking lock or creating installation dir.
-	dry, err := app.InstallRelease(context.Background(), app.InstallRequest{
+	dry, err := app.InstallRelease(t.Context(), app.InstallRequest{
 		DataRoot:     dataRoot,
 		Release:      release,
 		ArtifactPath: archivePath,
@@ -81,7 +81,7 @@ func TestInstallDryRunThenApplyUninstallAndJournalRollback(t *testing.T) {
 	require.NoDirExists(t, dry.RootDir)
 
 	// Apply installs and journals the transaction.
-	applied, err := app.InstallRelease(context.Background(), app.InstallRequest{
+	applied, err := app.InstallRelease(t.Context(), app.InstallRequest{
 		DataRoot:     dataRoot,
 		Release:      release,
 		ArtifactPath: archivePath,
@@ -114,7 +114,7 @@ func TestInstallDryRunThenApplyUninstallAndJournalRollback(t *testing.T) {
 	require.NoDirExists(t, applied.RootDir)
 
 	// Roll back the uninstall via RollbackJournal.
-	rolledBack, err := app.RollbackJournal(context.Background(), dataRoot, uninstalled.JournalID, true)
+	rolledBack, err := app.RollbackJournal(t.Context(), dataRoot, uninstalled.JournalID, true)
 	require.NoError(t, err)
 	require.True(t, rolledBack.Applied)
 	require.DirExists(t, applied.RootDir)
@@ -152,7 +152,7 @@ func TestDryRunWorksWhenDataRootIsLocked(t *testing.T) {
 	defer unlock()
 
 	// Dry-run env write must not contend on DataRoot lock.
-	res, err := app.WriteEnv(context.Background(), app.EnvWriteRequest{
+	res, err := app.WriteEnv(t.Context(), app.EnvWriteRequest{
 		DataRoot:  dataRoot,
 		Add:       true,
 		Apply:     false,

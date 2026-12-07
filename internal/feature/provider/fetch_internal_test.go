@@ -10,7 +10,7 @@ import (
 )
 
 func TestChecksumsFetchCanceledContext(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	_, err := (&Resolver{}).fetch(ctx, "https://example.invalid/checksums.sha256")

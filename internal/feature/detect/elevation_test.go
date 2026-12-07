@@ -1,7 +1,6 @@
 package detect
 
 import (
-	"context"
 	"runtime"
 	"testing"
 
@@ -19,7 +18,7 @@ func elevatedDetector(elevated bool) *Detector {
 func TestFullScanRequiresElevation(t *testing.T) {
 	opts := DefaultOptions()
 	opts.Scan = true // no explicit Roots -> full scan
-	_, err := elevatedDetector(false).Detect(context.Background(), opts)
+	_, err := elevatedDetector(false).Detect(t.Context(), opts)
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
@@ -37,7 +36,7 @@ func TestFullScanAllowedWhenElevated(t *testing.T) {
 	opts.NoCommon = true
 	opts.NoValidate = true
 	// With elevation the scan proceeds (may find nothing; must not be E6003).
-	_, err := elevatedDetector(true).Detect(context.Background(), opts)
+	_, err := elevatedDetector(true).Detect(t.Context(), opts)
 	if err != nil {
 		typed, ok := apperrors.As(err)
 		if ok {
@@ -55,7 +54,7 @@ func TestScopedScanDoesNotRequireElevation(t *testing.T) {
 	opts.NoEnv = true
 	opts.NoCommon = true
 	opts.NoValidate = true
-	_, err := elevatedDetector(false).Detect(context.Background(), opts)
+	_, err := elevatedDetector(false).Detect(t.Context(), opts)
 	require.NoError(t, err, "explicit roots are a scoped scan, no elevation required")
 }
 
@@ -67,7 +66,7 @@ func TestRecursiveDirAtFilesystemRootRequiresElevation(t *testing.T) {
 	opts := DefaultOptions()
 	opts.Dir = root
 	opts.Recursive = true
-	_, err := elevatedDetector(false).Detect(context.Background(), opts)
+	_, err := elevatedDetector(false).Detect(t.Context(), opts)
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)

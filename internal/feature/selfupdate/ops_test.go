@@ -61,7 +61,7 @@ func TestRecoverReplacedCommitsNewBinary(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "new", string(data), "a completed update must not be rolled back")
 	_, err = os.Stat(backup)
-	require.True(t, os.IsNotExist(err), "backup should be cleaned after commit")
+	require.ErrorIs(t, err, os.ErrNotExist, "backup should be cleaned after commit")
 }
 
 func TestRecoverCleansStaging(t *testing.T) {
@@ -77,7 +77,7 @@ func TestRecoverCleansStaging(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "cleaned-staging", out)
 	_, err = os.Stat(staging)
-	require.True(t, os.IsNotExist(err))
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
 func TestErrorsJoinOnDoubleFailure(t *testing.T) {

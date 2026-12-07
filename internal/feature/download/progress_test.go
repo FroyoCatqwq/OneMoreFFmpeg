@@ -67,7 +67,7 @@ func TestFetchProgressCompleteOnSuccess(t *testing.T) {
 	var rec *recordingProgress
 	instance, err := download.New(download.Options{Dir: dir, MaxBytes: 1 << 20, Progress: newRecorderFactory(&rec)})
 	require.NoError(t, err)
-	_, err = instance.Fetch(context.Background(), fixture.release())
+	_, err = instance.Fetch(t.Context(), fixture.release())
 	require.NoError(t, err)
 	require.NotNil(t, rec)
 	require.Equal(t, 1, rec.completed)
@@ -86,7 +86,7 @@ func TestFetchProgressFailureNeverShowsComplete(t *testing.T) {
 	var rec *recordingProgress
 	instance, err := download.New(download.Options{Dir: dir, MaxBytes: 1 << 20, Progress: newRecorderFactory(&rec)})
 	require.NoError(t, err)
-	_, err = instance.Fetch(context.Background(), release)
+	_, err = instance.Fetch(t.Context(), release)
 	require.Error(t, err)
 	require.NotNil(t, rec)
 	require.Equal(t, 1, rec.failed)
@@ -101,7 +101,7 @@ func TestFetchProgressCancelNeverShowsComplete(t *testing.T) {
 	var rec *recordingProgress
 	instance, err := download.New(download.Options{Dir: dir, MaxBytes: 1 << 20, Progress: newRecorderFactory(&rec)})
 	require.NoError(t, err)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel() // cancel before fetch
 	_, err = instance.Fetch(ctx, fixture.release())
 	require.Error(t, err)

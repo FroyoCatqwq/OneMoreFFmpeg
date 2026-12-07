@@ -1,7 +1,6 @@
 package env_test
 
 import (
-	"context"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -46,7 +45,7 @@ func TestApplyDryRunDoesNotWrite(t *testing.T) {
 	store := &fakeStore{values: map[string]string{"PATH": `C:\Windows`}}
 	root := t.TempDir()
 
-	result, err := appenv.Apply(context.Background(), appenv.ApplyOptions{DataRoot: root, Store: store})
+	result, err := appenv.Apply(t.Context(), appenv.ApplyOptions{DataRoot: root, Store: store})
 	require.NoError(t, err)
 	require.True(t, result.DryRun)
 	require.False(t, result.Applied)
@@ -62,7 +61,7 @@ func TestApplyWritesAndJournals(t *testing.T) {
 	store := &fakeStore{values: map[string]string{"PATH": `C:\Windows`}}
 	root := t.TempDir()
 
-	result, err := appenv.Apply(context.Background(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true})
+	result, err := appenv.Apply(t.Context(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true})
 	require.NoError(t, err)
 	require.True(t, result.Applied)
 	require.NotEmpty(t, result.JournalID)
@@ -73,7 +72,7 @@ func TestApplyWritesAndJournals(t *testing.T) {
 	require.Equal(t, journal.StatusCommitted, record.Status)
 	require.NotEmpty(t, record.Details["path_previous"])
 
-	_, err = appenv.RollbackWithStore(context.Background(), root, result.JournalID, store)
+	_, err = appenv.RollbackWithStore(t.Context(), root, result.JournalID, store)
 	require.NoError(t, err)
 	require.Equal(t, `C:\Windows`, store.values["PATH"])
 	_, exists := store.values["ONE_MORE_FFMPEG_DIR"]
@@ -90,7 +89,7 @@ func TestApplyFailureWritesFailedJournalAndUndoes(t *testing.T) {
 	}
 	root := t.TempDir()
 
-	_, err := appenv.Apply(context.Background(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true})
+	_, err := appenv.Apply(t.Context(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true})
 	require.Error(t, err)
 	require.Equal(t, `C:\Windows`, store.values["PATH"])
 
@@ -113,7 +112,7 @@ func TestApplyFailureUndoesNothingWhenNoActionApplied(t *testing.T) {
 	}
 	root := t.TempDir()
 
-	_, err := appenv.Apply(context.Background(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true, NoPath: true})
+	_, err := appenv.Apply(t.Context(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true, NoPath: true})
 	require.Error(t, err)
 	require.Equal(t, 0, store.sets, "no action applied, so undo must not write")
 	require.Equal(t, "keep", store.values["FFMPEG_DIR"])
@@ -133,7 +132,7 @@ func TestApplyFailureUndoesOnlyAppliedActions(t *testing.T) {
 	}
 	root := t.TempDir()
 
-	_, err := appenv.Apply(context.Background(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true, NoPath: true})
+	_, err := appenv.Apply(t.Context(), appenv.ApplyOptions{DataRoot: root, Store: store, Apply: true, NoPath: true})
 	require.Error(t, err)
 	// ONE_MORE_FFMPEG_DIR applied then was undone; FFMPEG_DIR never applied.
 	_, exists := store.values["ONE_MORE_FFMPEG_DIR"]

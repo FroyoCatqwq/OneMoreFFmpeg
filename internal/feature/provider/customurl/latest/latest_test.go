@@ -1,7 +1,6 @@
 package latest
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,7 +55,7 @@ func TestReadSuccessAndEdgeCases(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		got, err := Read(context.Background(), srv.Client(), srv.URL+"/latest.txt")
+		got, err := Read(t.Context(), srv.Client(), srv.URL+"/latest.txt")
 		require.NoError(t, err)
 		require.Equal(t, "20261120T153000Z", got)
 	})
@@ -67,7 +66,7 @@ func TestReadSuccessAndEdgeCases(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		_, err := Read(context.Background(), srv.Client(), srv.URL)
+		_, err := Read(t.Context(), srv.Client(), srv.URL)
 		typed, ok := apperrors.As(err)
 		require.True(t, ok)
 		require.Equal(t, apperrors.E3007, typed.Code)
@@ -79,7 +78,7 @@ func TestReadSuccessAndEdgeCases(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		_, err := Read(context.Background(), srv.Client(), srv.URL)
+		_, err := Read(t.Context(), srv.Client(), srv.URL)
 		typed, ok := apperrors.As(err)
 		require.True(t, ok)
 		require.Equal(t, apperrors.E4004, typed.Code)
@@ -91,7 +90,7 @@ func TestReadSuccessAndEdgeCases(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		_, err := Read(context.Background(), srv.Client(), srv.URL)
+		_, err := Read(t.Context(), srv.Client(), srv.URL)
 		typed, ok := apperrors.As(err)
 		require.True(t, ok)
 		require.Equal(t, apperrors.E7003, typed.Code)
@@ -102,14 +101,14 @@ func TestReadSuccessAndEdgeCases(t *testing.T) {
 		url := srv.URL
 		srv.Close()
 
-		_, err := Read(context.Background(), nil, url)
+		_, err := Read(t.Context(), nil, url)
 		typed, ok := apperrors.As(err)
 		require.True(t, ok)
 		require.Equal(t, apperrors.E3007, typed.Code)
 	})
 
 	t.Run("invalid request url", func(t *testing.T) {
-		_, err := Read(context.Background(), nil, "http://\x7f")
+		_, err := Read(t.Context(), nil, "http://\x7f")
 		require.Error(t, err)
 	})
 }

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -20,7 +19,7 @@ func TestSanitizePanicDropsValue(t *testing.T) {
 
 func TestWarnToStderrUsesInjectedWriter(t *testing.T) {
 	var buf strings.Builder
-	ctx := withStderr(context.Background(), &buf)
+	ctx := withStderr(t.Context(), &buf)
 	warnToStderr(ctx)("degraded")
 	require.Contains(t, buf.String(), "warning: degraded")
 }

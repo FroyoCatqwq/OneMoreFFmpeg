@@ -1,7 +1,6 @@
 package detect_test
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -34,7 +33,7 @@ func TestValidateDirFindsBinSubdirectory(t *testing.T) {
 	fake := testutil.NewFakeFFmpegAt(t, filepath.Join(root, "bin"))
 	detector := newDetector(t, fake)
 
-	report, err := detector.ValidateDir(context.Background(), root, isolatedOptions())
+	report, err := detector.ValidateDir(t.Context(), root, isolatedOptions())
 	require.NoError(t, err)
 	require.Equal(t, "healthy", report.Status)
 
@@ -52,7 +51,7 @@ func TestValidateDirWithoutBinariesFails(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "readme.txt"), []byte("nothing"), 0o644))
 	detector := appdetect.New()
 
-	_, err := detector.ValidateDir(context.Background(), root, isolatedOptions())
+	_, err := detector.ValidateDir(t.Context(), root, isolatedOptions())
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E1002, typed.Code)
@@ -67,7 +66,7 @@ func TestDetectDropsCandidatesWithoutBinaries(t *testing.T) {
 	opts.NoEnv = false
 	opts.NoValidate = true
 
-	result, err := appdetect.New().Detect(context.Background(), opts)
+	result, err := appdetect.New().Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Empty(t, result.Installations)
 	require.Empty(t, result.Reports)
@@ -83,7 +82,7 @@ func TestDetectValidationIsNotCanceledByScanBudget(t *testing.T) {
 	opts.Timeout = time.Nanosecond
 	opts.ProbeTimeout = 5 * time.Second
 
-	result, err := detector.Detect(context.Background(), opts)
+	result, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Len(t, result.Installations, 1)
 	require.Equal(t, "healthy", result.Installations[0].Status)
@@ -102,7 +101,7 @@ func TestScanMaxFilesIsGlobalAcrossRoots(t *testing.T) {
 	opts.MaxFiles = 1
 	opts.MaxDepth = 4
 
-	result, err := appdetect.New().Detect(context.Background(), opts)
+	result, err := appdetect.New().Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Empty(t, result.Installations)
 
@@ -122,9 +121,9 @@ func TestDetectInstallationIDStableWithoutValidation(t *testing.T) {
 	opts.Dir = fake.Dir
 	opts.NoValidate = true
 
-	first, err := detector.Detect(context.Background(), opts)
+	first, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
-	second, err := detector.Detect(context.Background(), opts)
+	second, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Len(t, first.Installations, 1)
 	require.Len(t, second.Installations, 1)

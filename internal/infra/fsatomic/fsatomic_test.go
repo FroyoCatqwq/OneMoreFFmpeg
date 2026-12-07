@@ -58,5 +58,5 @@ func TestReservePathProducesUniqueNonExistentPath(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, p1, p2)
 	_, err = os.Lstat(p1)
-	require.True(t, os.IsNotExist(err))
+	require.ErrorIs(t, err, os.ErrNotExist)
 }

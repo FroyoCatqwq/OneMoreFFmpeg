@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -33,7 +32,7 @@ func TestResolveDirectoryLatestSnapshot(t *testing.T) {
 
 	entry := Custom{ID: "my-dir", URL: srv.URL + "/ffmpeg", Mode: "directory", Name: "ffmpeg", LicenseHint: "gpl"}
 	req := Request{Provider: "my-dir", Channel: "daily", Target: "linux64", Variant: "gpl", Linkage: "static"}
-	rel, err := ResolveDirectory(context.Background(), entry, req, entry.URL, DirectoryOptions{
+	rel, err := ResolveDirectory(t.Context(), entry, req, entry.URL, DirectoryOptions{
 		MaxRedirects: 5, Now: func() time.Time { return time.Unix(0, 0).UTC() },
 	})
 	require.NoError(t, err)
@@ -58,7 +57,7 @@ func TestResolveDirectoryExplicitVersion(t *testing.T) {
 	defer srv.Close()
 	entry := Custom{ID: "d", URL: srv.URL + "/ffmpeg", Mode: "directory", Name: "ffmpeg", LicenseHint: "gpl"}
 	req := Request{Provider: "d", Channel: "daily", Target: "win64", Variant: "gpl", Linkage: "static", ReleaseLine: "8.1.0"}
-	rel, err := ResolveDirectory(context.Background(), entry, req, entry.URL, DirectoryOptions{MaxRedirects: 5})
+	rel, err := ResolveDirectory(t.Context(), entry, req, entry.URL, DirectoryOptions{MaxRedirects: 5})
 	require.NoError(t, err)
 	require.Equal(t, asset, rel.AssetName)
 	require.Equal(t, "8.1.0", rel.ReleaseTag)

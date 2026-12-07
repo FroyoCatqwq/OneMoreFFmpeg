@@ -2,7 +2,7 @@ package doctor_test
 
 import (
 	"archive/zip"
-	"context"
+
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -27,7 +27,7 @@ func TestDoctorReportsUnhealthyWithoutCurrent(t *testing.T) {
 		ID: "journal-pending", Action: "install", Status: journal.StatusPending,
 	}))
 
-	report, err := doctor.Run(context.Background(), doctor.Options{DataRoot: root, Env: []string{"PATH=/usr/bin"}})
+	report, err := doctor.Run(t.Context(), doctor.Options{DataRoot: root, Env: []string{"PATH=/usr/bin"}})
 	require.NoError(t, err)
 	require.False(t, report.Healthy)
 	require.Len(t, report.Checks, 5)
@@ -73,7 +73,7 @@ func installFakeTrio(t *testing.T, root string, fake *testutil.FakeFFmpeg) strin
 		AssetURL: "https://example.invalid/ffmpeg.zip", AssetSHA256: hex.EncodeToString(sum[:]),
 		Variant: "gpl", Linkage: "static", Target: "win64", LicenseHint: "gpl", Redistributable: true,
 	}
-	data, err := install.Run(context.Background(), install.Options{
+	data, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: release, ArchivePath: archivePath, Apply: true,
 	})
 	require.NoError(t, err)
@@ -116,7 +116,7 @@ func TestDoctorTrioHealthyWithFFplay(t *testing.T) {
 	rootDir := installFakeTrio(t, root, fake)
 	ensureCurrentLink(t, root, rootDir)
 
-	report, err := doctor.Run(context.Background(), doctor.Options{
+	report, err := doctor.Run(t.Context(), doctor.Options{
 		DataRoot: root,
 		Env:      []string{"PATH=" + filepath.Join(root, "current", "bin")},
 		Runner:   ffexec.Runner{Timeout: 5 * time.Second},
@@ -138,7 +138,7 @@ func TestDoctorTrioWarnsWhenFFplayMissing(t *testing.T) {
 	ensureCurrentLink(t, root, rootDir)
 	require.NoError(t, os.Remove(filepath.Join(rootDir, "bin", filepath.Base(fake.FFplayPath))))
 
-	report, err := doctor.Run(context.Background(), doctor.Options{
+	report, err := doctor.Run(t.Context(), doctor.Options{
 		DataRoot: root,
 		Env:      []string{"PATH=" + filepath.Join(root, "current", "bin")},
 		Runner:   ffexec.Runner{Timeout: 5 * time.Second},

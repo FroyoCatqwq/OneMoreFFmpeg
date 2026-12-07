@@ -1,7 +1,6 @@
 package download_test
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,7 +26,7 @@ func TestFetchRejectsSymlinkTargetDir(t *testing.T) {
 
 	instance, err := download.New(download.Options{Dir: dir, MaxBytes: 1 << 20})
 	require.NoError(t, err)
-	_, err = instance.Fetch(context.Background(), fixture.release())
+	_, err = instance.Fetch(t.Context(), fixture.release())
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "symbolic link")
 	entries, err := os.ReadDir(outside)

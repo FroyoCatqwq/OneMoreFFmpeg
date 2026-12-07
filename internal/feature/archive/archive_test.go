@@ -3,7 +3,7 @@ package archive_test
 import (
 	"archive/tar"
 	"archive/zip"
-	"context"
+
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,7 +58,7 @@ func TestExtractZip(t *testing.T) {
 	destination := filepath.Join(dir, "out")
 	require.NoError(t, os.MkdirAll(destination, 0o755))
 
-	require.NoError(t, archive.Extract(context.Background(), archivePath, destination))
+	require.NoError(t, archive.Extract(t.Context(), archivePath, destination))
 	body, err := os.ReadFile(filepath.Join(destination, "ffmpeg-9.0", "bin", "ffmpeg"))
 	require.NoError(t, err)
 	require.Equal(t, "ffmpeg-bytes", string(body))
@@ -71,7 +71,7 @@ func TestExtractTarXZ(t *testing.T) {
 	destination := filepath.Join(dir, "out")
 	require.NoError(t, os.MkdirAll(destination, 0o755))
 
-	require.NoError(t, archive.Extract(context.Background(), archivePath, destination))
+	require.NoError(t, archive.Extract(t.Context(), archivePath, destination))
 	_, err := os.Stat(filepath.Join(destination, "pkg", "bin", "ffmpeg"))
 	require.NoError(t, err)
 }
@@ -84,7 +84,7 @@ func TestExtractRejectsZipSlip(t *testing.T) {
 		destination := filepath.Join(dir, "out")
 		require.NoError(t, os.MkdirAll(destination, 0o755))
 
-		err := archive.Extract(context.Background(), archivePath, destination)
+		err := archive.Extract(t.Context(), archivePath, destination)
 		typed, ok := apperrors.As(err)
 		require.True(t, ok, name)
 		require.Equal(t, apperrors.E5002, typed.Code, name)
@@ -108,7 +108,7 @@ func TestExtractRejectsSymlink(t *testing.T) {
 
 	destination := filepath.Join(dir, "out")
 	require.NoError(t, os.MkdirAll(destination, 0o755))
-	err = archive.Extract(context.Background(), archivePath, destination)
+	err = archive.Extract(t.Context(), archivePath, destination)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E5002, typed.Code)
@@ -121,7 +121,7 @@ func TestExtractRejectsUnsupportedFormat(t *testing.T) {
 	destination := filepath.Join(dir, "out")
 	require.NoError(t, os.MkdirAll(destination, 0o755))
 
-	err := archive.Extract(context.Background(), path, destination)
+	err := archive.Extract(t.Context(), path, destination)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E5001, typed.Code)

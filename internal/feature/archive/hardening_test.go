@@ -1,7 +1,6 @@
 package archive_test
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -41,7 +40,7 @@ func assertRejected(t *testing.T, archivePath, dir string) {
 	t.Helper()
 	dest := filepath.Join(dir, "out")
 	require.NoError(t, os.Mkdir(dest, 0o755))
-	err := archive.Extract(context.Background(), archivePath, dest)
+	err := archive.Extract(t.Context(), archivePath, dest)
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)

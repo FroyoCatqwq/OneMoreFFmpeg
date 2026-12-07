@@ -29,7 +29,7 @@ func customEntry() provider.Custom {
 }
 
 func TestResolveCustomProvider(t *testing.T) {
-	result, err := customResolver(nil).Resolve(context.Background(), nil, provider.Request{
+	result, err := customResolver(nil).Resolve(t.Context(), nil, provider.Request{
 		Provider: "my-ffmpeg", Channel: "daily", Target: "win64", Variant: "gpl",
 	}, []provider.Custom{customEntry()})
 	require.NoError(t, err)
@@ -69,7 +69,7 @@ func TestNormalizeRequestRejectsPinOptions(t *testing.T) {
 }
 
 func TestResolveCustomRejectsUnknownProvider(t *testing.T) {
-	_, err := customResolver(nil).Resolve(context.Background(), nil, provider.Request{
+	_, err := customResolver(nil).Resolve(t.Context(), nil, provider.Request{
 		Provider: "missing", Channel: "daily", Target: "win64",
 	}, []provider.Custom{customEntry()})
 	typed, ok := apperrors.As(err)
@@ -83,7 +83,7 @@ func TestResolveCustomVerifiesChecksumsFile(t *testing.T) {
 	}
 	entry := customEntry()
 	entry.ChecksumsURL = "https://example.invalid/checksums.sha256"
-	result, err := customResolver(fetch).Resolve(context.Background(), nil, provider.Request{
+	result, err := customResolver(fetch).Resolve(t.Context(), nil, provider.Request{
 		Provider: entry.ID, Channel: "daily", Target: "win64",
 	}, []provider.Custom{entry})
 	require.NoError(t, err)
@@ -96,7 +96,7 @@ func TestResolveCustomChecksumsMismatch(t *testing.T) {
 	}
 	entry := customEntry()
 	entry.ChecksumsURL = "https://example.invalid/checksums.sha256"
-	_, err := customResolver(fetch).Resolve(context.Background(), nil, provider.Request{
+	_, err := customResolver(fetch).Resolve(t.Context(), nil, provider.Request{
 		Provider: entry.ID, Channel: "daily", Target: "win64",
 	}, []provider.Custom{entry})
 	typed, ok := apperrors.As(err)
@@ -108,7 +108,7 @@ func TestResolveCustomFetchError(t *testing.T) {
 	fetch := func(context.Context, string) ([]byte, error) { return nil, errors.New("network down") }
 	entry := customEntry()
 	entry.ChecksumsURL = "https://example.invalid/checksums.sha256"
-	_, err := customResolver(fetch).Resolve(context.Background(), nil, provider.Request{
+	_, err := customResolver(fetch).Resolve(t.Context(), nil, provider.Request{
 		Provider: entry.ID, Channel: "daily", Target: "win64",
 	}, []provider.Custom{entry})
 	require.Error(t, err)

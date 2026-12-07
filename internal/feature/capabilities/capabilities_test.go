@@ -46,7 +46,7 @@ func newCollector(fake *testutil.FakeFFmpeg) *appcaps.Collector {
 func TestCollectAllCommands(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
-	set, err := collector.Collect(context.Background(), appcaps.Options{
+	set, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: testInstallation(fake),
 		HelpTopic:    "full",
 		NoCache:      true,
@@ -88,7 +88,7 @@ func TestCollectFFplayMissingWarning(t *testing.T) {
 	collector := newCollector(fake)
 	installation := testInstallation(fake)
 	installation.FFplay = ""
-	set, err := collector.Collect(context.Background(), appcaps.Options{
+	set, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: installation,
 		HelpTopic:    "full",
 		NoCache:      true,
@@ -101,7 +101,7 @@ func TestCollectFFplayMissingWarning(t *testing.T) {
 func TestInvalidHelpTopic(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
-	_, err := collector.Collect(context.Background(), appcaps.Options{
+	_, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: testInstallation(fake),
 		HelpTopic:    "decoder=../evil",
 		NoCache:      true,
@@ -115,7 +115,7 @@ func TestInvalidHelpTopic(t *testing.T) {
 // help topic (E2005).
 func TestCollectListRejectsUnsupportedKindWithInvalidValue(t *testing.T) {
 	collector := appcaps.New()
-	_, err := collector.CollectList(context.Background(), appcaps.Options{NoCache: true}, "bogus")
+	_, err := collector.CollectList(t.Context(), appcaps.Options{NoCache: true}, "bogus")
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E7005, typed.Code)
@@ -132,7 +132,7 @@ func TestCacheHitRefreshAndCorruption(t *testing.T) {
 		CacheDir:     cacheDir,
 	}
 
-	first, err := collector.Collect(context.Background(), opts)
+	first, err := collector.Collect(t.Context(), opts)
 	require.NoError(t, err)
 	require.False(t, first.CacheHit)
 	files, err := os.ReadDir(cacheDir)
@@ -140,14 +140,14 @@ func TestCacheHitRefreshAndCorruption(t *testing.T) {
 	require.Len(t, files, 1)
 
 	collector.Runner.Env = append(fake.CapabilityEnv(), "OMF_FAKE_FAIL_ARGS=-decoders")
-	second, err := collector.Collect(context.Background(), opts)
+	second, err := collector.Collect(t.Context(), opts)
 	require.NoError(t, err)
 	require.True(t, second.CacheHit)
 	require.NotEmpty(t, second.Decoders)
 
 	refreshOpts := opts
 	refreshOpts.Refresh = true
-	third, err := collector.Collect(context.Background(), refreshOpts)
+	third, err := collector.Collect(t.Context(), refreshOpts)
 	require.NoError(t, err)
 	require.False(t, third.CacheHit)
 	require.False(t, third.Commands["-decoders"].OK)
@@ -158,7 +158,7 @@ func TestCacheHitRefreshAndCorruption(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(cacheDir, files[0].Name()), []byte("{corrupt"), 0o644))
 
 	collector.Runner.Env = fake.CapabilityEnv()
-	fourth, err := collector.Collect(context.Background(), opts)
+	fourth, err := collector.Collect(t.Context(), opts)
 	require.NoError(t, err)
 	require.False(t, fourth.CacheHit)
 	require.True(t, fourth.Commands["-decoders"].OK)
@@ -175,7 +175,7 @@ func TestSingleCommandFailureKeepsOtherResults(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
 	collector.Runner.Env = append(fake.CapabilityEnv(), "OMF_FAKE_FAIL_ARGS=-decoders")
-	set, err := collector.Collect(context.Background(), appcaps.Options{
+	set, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: testInstallation(fake),
 		HelpTopic:    "full",
 		NoCache:      true,
@@ -198,7 +198,7 @@ func TestAllCommandFailureReturnsErrorAndSkipsCache(t *testing.T) {
 	collector := newCollector(fake)
 	cacheDir := t.TempDir()
 	collector.Runner.Env = append(fake.CapabilityEnv(), "OMF_FAKE_EXIT=3")
-	_, err := collector.Collect(context.Background(), appcaps.Options{
+	_, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: testInstallation(fake),
 		HelpTopic:    "full",
 		CacheDir:     cacheDir,
@@ -217,7 +217,7 @@ func TestHelpTopicNotFoundIsReported(t *testing.T) {
 	collector := newCollector(fake)
 	collector.Runner.Env = append(fake.CapabilityEnv(),
 		"OMF_FAKE_STDOUT_HELP=Codec 'nope' is not recognized by FFmpeg.\n\nExiting with exit code 0\n")
-	set, err := collector.Collect(context.Background(), appcaps.Options{
+	set, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: testInstallation(fake),
 		HelpTopic:    "decoder=nope",
 		NoCache:      true,
@@ -241,7 +241,7 @@ func TestNoCacheDoesNotRequireResolvableDataRoot(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
 
-	set, err := collector.Collect(context.Background(), appcaps.Options{
+	set, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: testInstallation(fake),
 		HelpTopic:    "full",
 		NoCache:      true,
@@ -261,17 +261,17 @@ func TestCacheKeyIncludesCommandTimeout(t *testing.T) {
 		CommandTimeout: 2 * time.Second,
 	}
 
-	first, err := collector.Collect(context.Background(), base)
+	first, err := collector.Collect(t.Context(), base)
 	require.NoError(t, err)
 	require.False(t, first.CacheHit)
 
-	again, err := collector.Collect(context.Background(), base)
+	again, err := collector.Collect(t.Context(), base)
 	require.NoError(t, err)
 	require.True(t, again.CacheHit)
 
 	slower := base
 	slower.CommandTimeout = 3 * time.Second
-	third, err := collector.Collect(context.Background(), slower)
+	third, err := collector.Collect(t.Context(), slower)
 	require.NoError(t, err)
 	require.False(t, third.CacheHit, "a different effective timeout must not reuse the cache")
 
@@ -288,12 +288,12 @@ func TestCollectListUsesCache(t *testing.T) {
 		Installation: testInstallation(fake),
 		CacheDir:     cacheDir,
 	}
-	first, err := collector.CollectList(context.Background(), opts, "encoders")
+	first, err := collector.CollectList(t.Context(), opts, "encoders")
 	require.NoError(t, err)
 	require.NotEmpty(t, first.Entries)
 
 	collector.Runner.Env = append(fake.CapabilityEnv(), "OMF_FAKE_FAIL_ARGS=-encoders")
-	second, err := collector.CollectList(context.Background(), opts, "encoders")
+	second, err := collector.CollectList(t.Context(), opts, "encoders")
 	require.NoError(t, err, "second call must be served from cache")
 	require.Equal(t, first.Fingerprint, second.Fingerprint)
 	require.Equal(t, first.Entries, second.Entries)
@@ -307,7 +307,7 @@ func TestCommandTimeoutOverrideAppliesToEveryCommand(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
 	collector.Runner.Env = append(fake.CapabilityEnv(), "OMF_FAKE_SLEEP_MS=300")
-	_, err := collector.Collect(context.Background(), appcaps.Options{
+	_, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation:   testInstallation(fake),
 		HelpTopic:      "full",
 		NoCache:        true,
@@ -328,7 +328,7 @@ func TestCacheWithoutHelpEntryIsRejected(t *testing.T) {
 		CacheDir:     cacheDir,
 	}
 
-	first, err := collector.Collect(context.Background(), opts)
+	first, err := collector.Collect(t.Context(), opts)
 	require.NoError(t, err)
 	require.False(t, first.CacheHit)
 
@@ -350,12 +350,12 @@ func TestCacheWithoutHelpEntryIsRejected(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, broken, 0o644))
 
-	second, err := collector.Collect(context.Background(), opts)
+	second, err := collector.Collect(t.Context(), opts)
 	require.NoError(t, err)
 	require.False(t, second.CacheHit)
 	require.Contains(t, second.Help, "full")
 
-	third, err := collector.Collect(context.Background(), opts)
+	third, err := collector.Collect(t.Context(), opts)
 	require.NoError(t, err)
 	require.True(t, third.CacheHit)
 }
@@ -364,7 +364,7 @@ func TestCanceledContextDoesNotWriteCache(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
 	cacheDir := t.TempDir()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := collector.Collect(ctx, appcaps.Options{
 		Installation: testInstallation(fake),
@@ -384,7 +384,7 @@ func TestNoCacheDoesNotWrite(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
 	cacheDir := t.TempDir()
-	_, err := collector.Collect(context.Background(), appcaps.Options{
+	_, err := collector.Collect(t.Context(), appcaps.Options{
 		Installation: testInstallation(fake),
 		HelpTopic:    "full",
 		CacheDir:     cacheDir,

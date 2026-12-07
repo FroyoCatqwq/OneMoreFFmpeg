@@ -1,7 +1,6 @@
 package selfupdate
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -61,7 +60,7 @@ func applyFixture(t *testing.T, payload []byte, hook func(from, to string) error
 func TestApplySuccessReplacesExecutable(t *testing.T) {
 	payload := []byte("new-binary")
 	o, u, _ := applyFixture(t, payload, nil)
-	require.NoError(t, o.Apply(context.Background(), u))
+	require.NoError(t, o.Apply(t.Context(), u))
 	data, err := os.ReadFile(o.Executable)
 	require.NoError(t, err)
 	require.Equal(t, payload, data)
@@ -72,7 +71,7 @@ func TestApplyPreservesExecutableMode(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		require.NoError(t, os.Chmod(o.Executable, 0o750))
 	}
-	require.NoError(t, o.Apply(context.Background(), u))
+	require.NoError(t, o.Apply(t.Context(), u))
 	info, err := os.Stat(o.Executable)
 	require.NoError(t, err)
 	if runtime.GOOS != "windows" {
@@ -91,7 +90,7 @@ func TestApplyInstallFailureRestoresBackup(t *testing.T) {
 		}
 		return nil
 	})
-	err := o.Apply(context.Background(), u)
+	err := o.Apply(t.Context(), u)
 	require.Error(t, err)
 	data, readErr := os.ReadFile(o.Executable)
 	require.NoError(t, readErr)
@@ -110,7 +109,7 @@ func TestApplyDoubleFailureRetainsBackup(t *testing.T) {
 		}
 		return nil
 	})
-	err := o.Apply(context.Background(), u)
+	err := o.Apply(t.Context(), u)
 	require.Error(t, err)
 	msg := err.Error()
 	require.Contains(t, msg, "install updated executable")
@@ -123,7 +122,7 @@ func TestApplyDoubleFailureRetainsBackup(t *testing.T) {
 func TestApplyRejectsExistingBackup(t *testing.T) {
 	o, u, _ := applyFixture(t, []byte("new"), nil)
 	require.NoError(t, os.WriteFile(o.Executable+".old", []byte("previous"), 0o755))
-	err := o.Apply(context.Background(), u)
+	err := o.Apply(t.Context(), u)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "backup still exists")
 }

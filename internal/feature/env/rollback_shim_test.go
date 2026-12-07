@@ -3,7 +3,6 @@
 package env_test
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,7 +20,7 @@ func TestUserScopeShimRollbackIsAllowed(t *testing.T) {
 	t.Setenv("HOME", home)
 	root := t.TempDir()
 
-	res, err := appenv.Apply(context.Background(), appenv.ApplyOptions{
+	res, err := appenv.Apply(t.Context(), appenv.ApplyOptions{
 		DataRoot: root, Apply: true, NoVariables: true, NoShellRC: true,
 	})
 	require.NoError(t, err)
@@ -30,9 +29,9 @@ func TestUserScopeShimRollbackIsAllowed(t *testing.T) {
 	_, err = os.Stat(shim)
 	require.NoError(t, err, "shim must be created by apply")
 
-	back, err := appenv.Rollback(context.Background(), root, res.JournalID)
+	back, err := appenv.Rollback(t.Context(), root, res.JournalID)
 	require.NoError(t, err, "rollback must accept the ~/.local/bin shim directory")
 	require.True(t, back.Applied)
 	_, err = os.Stat(shim)
-	require.True(t, os.IsNotExist(err), "rollback must remove the created shim")
+	require.ErrorIs(t, err, os.ErrNotExist, "rollback must remove the created shim")
 }

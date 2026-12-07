@@ -50,7 +50,7 @@ func TestListReleasesParsesAssets(t *testing.T) {
 	}))
 	defer server.Close()
 
-	releases, err := newClient(t, server).ListReleases(context.Background(), "FFmpeg-Builds", "FFmpeg-Builds", 30)
+	releases, err := newClient(t, server).ListReleases(t.Context(), "FFmpeg-Builds", "FFmpeg-Builds", 30)
 	require.NoError(t, err)
 	require.Len(t, releases, 1)
 	release := releases[0]
@@ -69,7 +69,7 @@ func TestListReleasesEscapesOwnerRepo(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newClient(t, server).ListReleases(context.Background(), "o / x", "r / y", 30)
+	_, err := newClient(t, server).ListReleases(t.Context(), "o / x", "r / y", 30)
 	require.NoError(t, err)
 	require.Equal(t, "/repos/o%20%2F%20x/r%20%2F%20y/releases", seen)
 }
@@ -80,7 +80,7 @@ func TestReleaseNotFound(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newClient(t, server).ListReleases(context.Background(), "o", "r", 30)
+	_, err := newClient(t, server).ListReleases(t.Context(), "o", "r", 30)
 	require.Equal(t, apperrors.E3002, errCode(t, err))
 }
 
@@ -94,7 +94,7 @@ func TestRateLimitedWithoutRetryAfter(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newClient(t, server).ListReleases(context.Background(), "o", "r", 30)
+	_, err := newClient(t, server).ListReleases(t.Context(), "o", "r", 30)
 	require.Equal(t, apperrors.E3006, errCode(t, err))
 	require.EqualValues(t, 1, hits.Load(), "rate limit must not be retried without Retry-After")
 }
@@ -108,7 +108,7 @@ func TestRateLimitedRejectsHugeRetryAfter(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newClient(t, server).ListReleases(context.Background(), "o", "r", 30)
+	_, err := newClient(t, server).ListReleases(t.Context(), "o", "r", 30)
 	require.Equal(t, apperrors.E3006, errCode(t, err))
 	require.EqualValues(t, 1, hits.Load(), "huge Retry-After must fail fast")
 }
@@ -131,7 +131,7 @@ func TestRateLimitedHonorsRetryAfter(t *testing.T) {
 		slept = delay
 		return nil
 	}
-	_, err := client.ListReleases(context.Background(), "o", "r", 30)
+	_, err := client.ListReleases(t.Context(), "o", "r", 30)
 	require.NoError(t, err)
 	require.Equal(t, 2*time.Second, slept)
 	require.EqualValues(t, 2, hits.Load())
@@ -147,7 +147,7 @@ func TestServerErrorsAreRetried(t *testing.T) {
 
 	client := newClient(t, server)
 	client.RetryBase = time.Millisecond
-	_, err := client.ListReleases(context.Background(), "o", "r", 30)
+	_, err := client.ListReleases(t.Context(), "o", "r", 30)
 	require.Equal(t, apperrors.E3007, errCode(t, err))
 	require.EqualValues(t, 3, hits.Load())
 }
@@ -160,7 +160,7 @@ func TestResponseSizeLimit(t *testing.T) {
 
 	client := newClient(t, server)
 	client.MaxResponseBytes = 1024
-	_, err := client.ListReleases(context.Background(), "o", "r", 30)
+	_, err := client.ListReleases(t.Context(), "o", "r", 30)
 	require.Equal(t, apperrors.E3007, errCode(t, err))
 }
 
@@ -170,7 +170,7 @@ func TestRedirectLimit(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newClient(t, server).ListReleases(context.Background(), "o", "r", 30)
+	_, err := newClient(t, server).ListReleases(t.Context(), "o", "r", 30)
 	require.Equal(t, apperrors.E4003, errCode(t, err))
 }
 
@@ -207,7 +207,7 @@ func TestClientHonorsTimeoutAfterRebuild(t *testing.T) {
 	client.RebuildHTTPClient()
 
 	start := time.Now()
-	_, err := client.ListReleases(context.Background(), "o", "r", 30)
+	_, err := client.ListReleases(t.Context(), "o", "r", 30)
 	require.Equal(t, apperrors.E3007, errCode(t, err))
 	require.Less(t, time.Since(start), 250*time.Millisecond)
 }
@@ -218,7 +218,7 @@ func TestCanceledContext(t *testing.T) {
 	}))
 	defer server.Close()
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := newClient(t, server).ListReleases(ctx, "o", "r", 30)
 	require.Equal(t, apperrors.E9004, errCode(t, err))
@@ -236,7 +236,7 @@ func TestTokenIsNotLeaked(t *testing.T) {
 	client, err := github.NewClient(server.URL, token)
 	require.NoError(t, err)
 	client.Sleep = func(context.Context, time.Duration) error { return nil }
-	_, err = client.ListReleases(context.Background(), "o", "r", 30)
+	_, err = client.ListReleases(t.Context(), "o", "r", 30)
 	require.True(t, authorized)
 	require.Equal(t, apperrors.E3007, errCode(t, err))
 	typed, _ := apperrors.As(err)

@@ -31,14 +31,14 @@ func (failingReader) Read([]byte) (int, error) {
 }
 
 func TestStreamSHA256(t *testing.T) {
-	digest, size, err := checksum.StreamSHA256(context.Background(), strings.NewReader("hello\n"))
+	digest, size, err := checksum.StreamSHA256(t.Context(), strings.NewReader("hello\n"))
 	require.NoError(t, err)
 	require.Equal(t, int64(6), size)
 	require.Equal(t, "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03", digest)
 }
 
 func TestStreamSHA256LimitExceeded(t *testing.T) {
-	_, size, err := checksum.StreamSHA256Limit(context.Background(), strings.NewReader("0123456789"), 5)
+	_, size, err := checksum.StreamSHA256Limit(t.Context(), strings.NewReader("0123456789"), 5)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4004, typed.Code)
@@ -46,7 +46,7 @@ func TestStreamSHA256LimitExceeded(t *testing.T) {
 }
 
 func TestStreamSHA256Canceled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, _, err := checksum.StreamSHA256(ctx, strings.NewReader("data"))
 	typed, ok := apperrors.As(err)
@@ -55,7 +55,7 @@ func TestStreamSHA256Canceled(t *testing.T) {
 }
 
 func TestStreamSHA256DeadlineIsDownloadFailure(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
 	_, _, err := checksum.StreamSHA256(ctx, strings.NewReader("data"))
 	typed, ok := apperrors.As(err)
@@ -64,7 +64,7 @@ func TestStreamSHA256DeadlineIsDownloadFailure(t *testing.T) {
 }
 
 func TestStreamSHA256Deadline(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
 	_, _, err := checksum.StreamSHA256(ctx, strings.NewReader("data"))
 	typed, ok := apperrors.As(err)
@@ -73,7 +73,7 @@ func TestStreamSHA256Deadline(t *testing.T) {
 }
 
 func TestStreamSHA256ReaderError(t *testing.T) {
-	_, _, err := checksum.StreamSHA256(context.Background(), failingReader{})
+	_, _, err := checksum.StreamSHA256(t.Context(), failingReader{})
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4001, typed.Code)

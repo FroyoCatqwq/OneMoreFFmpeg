@@ -1,7 +1,6 @@
 package official
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -44,7 +43,7 @@ const testDigest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab
 func TestResolveDefaultsGPLStaticSnapshot(t *testing.T) {
 	client := mockClient(t, releaseBody("ffmpeg-master-latest-win64-gpl.zip", testDigest))
 	res := &Resolver{Client: client}
-	release, err := res.Resolve(context.Background(), Request{Target: "win64"})
+	release, err := res.Resolve(t.Context(), Request{Target: "win64"})
 	require.NoError(t, err)
 	require.Equal(t, "gpl", release.Variant)
 	require.Equal(t, "static", release.Linkage)
@@ -57,7 +56,7 @@ func TestResolveDefaultsGPLStaticSnapshot(t *testing.T) {
 func TestResolveRejectsStableLine(t *testing.T) {
 	client := mockClient(t, releaseBody("x", testDigest))
 	res := &Resolver{Client: client}
-	_, err := res.Resolve(context.Background(), Request{Target: "win64", Line: "n9.0"})
+	_, err := res.Resolve(t.Context(), Request{Target: "win64", Line: "n9.0"})
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
@@ -67,7 +66,7 @@ func TestResolveRejectsStableLine(t *testing.T) {
 func TestResolveRejectsNonX8664(t *testing.T) {
 	client := mockClient(t, releaseBody("x", testDigest))
 	res := &Resolver{Client: client}
-	_, err := res.Resolve(context.Background(), Request{Target: "linuxarm64"})
+	_, err := res.Resolve(t.Context(), Request{Target: "linuxarm64"})
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
@@ -86,7 +85,7 @@ func TestAssetNameConfigurableTemplate(t *testing.T) {
 func TestResolveMissingAsset(t *testing.T) {
 	client := mockClient(t, releaseBody("other-asset.zip", testDigest))
 	res := &Resolver{Client: client}
-	_, err := res.Resolve(context.Background(), Request{Target: "win64"})
+	_, err := res.Resolve(t.Context(), Request{Target: "win64"})
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)

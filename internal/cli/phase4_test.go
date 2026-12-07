@@ -1,7 +1,6 @@
 package cli_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -34,7 +33,7 @@ func phase4Home(t *testing.T) string {
 func runJSON(t *testing.T, args ...string) (int, map[string]any, string) {
 	t.Helper()
 	opts, stdout, _ := testOptions(args...)
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	var object map[string]any
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &object), stdout.String())
 	return code, object, stdout.String()

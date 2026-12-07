@@ -3,7 +3,7 @@ package archive
 import (
 	"archive/zip"
 	"bytes"
-	"context"
+
 	"fmt"
 	"os"
 	"path/filepath"
@@ -69,7 +69,7 @@ func TestWriteFileStopsAtExpansionCap(t *testing.T) {
 	_, err := writeFile(target, bytes.NewReader(bytes.Repeat([]byte("A"), 4096)), 0o644, 1024)
 	require.Error(t, err)
 	_, statErr := os.Stat(target)
-	require.True(t, os.IsNotExist(statErr), "over-budget entry must be removed")
+	require.ErrorIs(t, statErr, os.ErrNotExist, "over-budget entry must be removed")
 }
 
 func TestExtractionCapSafety(t *testing.T) {
@@ -100,10 +100,10 @@ func TestExtractRejectsPreexistingSymlinkDir(t *testing.T) {
 	require.NoError(t, os.MkdirAll(outside, 0o755))
 	require.NoError(t, os.Symlink(outside, filepath.Join(dest, "lib")))
 
-	err = Extract(context.Background(), archivePath, dest)
+	err = Extract(t.Context(), archivePath, dest)
 	require.Error(t, err, "must refuse to write through a pre-existing symlink")
 	_, statErr := os.Stat(filepath.Join(outside, "evil.txt"))
-	require.True(t, os.IsNotExist(statErr), "nothing may be written outside dest")
+	require.ErrorIs(t, statErr, os.ErrNotExist, "nothing may be written outside dest")
 }
 
 func TestGlobalExpansionCap(t *testing.T) {
@@ -134,7 +134,7 @@ func TestZipHighCompressionStillExtracts(t *testing.T) {
 
 	dest := filepath.Join(dir, "out")
 	require.NoError(t, os.MkdirAll(dest, 0o755))
-	require.NoError(t, Extract(context.Background(), archivePath, dest))
+	require.NoError(t, Extract(t.Context(), archivePath, dest))
 	entries, err := os.ReadDir(dest)
 	require.NoError(t, err)
 	require.Len(t, entries, 8)

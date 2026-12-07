@@ -2,7 +2,7 @@ package cli_test
 
 import (
 	"bytes"
-	"context"
+
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -51,7 +51,7 @@ func testOptions(args ...string) (appcli.RunOptions, *bytes.Buffer, *bytes.Buffe
 
 func TestVersionJSON(t *testing.T) {
 	opts, stdout, _ := testOptions("version", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
 	var result model.Result
@@ -67,7 +67,7 @@ func TestVersionJSON(t *testing.T) {
 
 func TestDetectJSONNoSources(t *testing.T) {
 	opts, stdout, _ := testOptions("detect", "--json", "--no-path", "--no-env", "--no-common", "--no-validate")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
 	var result model.Result
@@ -83,7 +83,7 @@ func TestDetectJSONNoSources(t *testing.T) {
 
 func TestJSONFlagBeforeCommand(t *testing.T) {
 	opts, stdout, _ := testOptions("--json", "version")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
 	var result model.Result
@@ -95,7 +95,7 @@ func TestJSONFlagBeforeCommand(t *testing.T) {
 func TestJSONEqualsOneOnError(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.toml")
 	opts, stdout, _ := testOptions("--json=1", "--config", missing, "version")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -106,7 +106,7 @@ func TestJSONEqualsOneOnError(t *testing.T) {
 
 func TestJSONFalseKeepsHumanOutput(t *testing.T) {
 	opts, stdout, _ := testOptions("--json=false", "version")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.NotContains(t, stdout.String(), `"schema"`)
 	require.Contains(t, stdout.String(), "OneMoreFFmpeg")
@@ -114,7 +114,7 @@ func TestJSONFalseKeepsHumanOutput(t *testing.T) {
 
 func TestUsageErrorJSON(t *testing.T) {
 	opts, stdout, _ := testOptions("version", "--bogus", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 	require.NotContains(t, stdout.String(), "Incorrect Usage")
 
@@ -126,7 +126,7 @@ func TestUsageErrorJSON(t *testing.T) {
 
 func TestUnknownCommandIsUsageError(t *testing.T) {
 	opts, stdout, _ := testOptions("bogus", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -141,7 +141,7 @@ func TestExtraPositionalArgumentsRejected(t *testing.T) {
 		{"capabilities", "--json", "oops"},
 	} {
 		opts, stdout, _ := testOptions(args...)
-		code := appcli.Run(context.Background(), opts)
+		code := appcli.Run(t.Context(), opts)
 		require.Equal(t, 2, code, args)
 
 		var obj model.ErrorObject
@@ -159,7 +159,7 @@ func TestValidateRejectsNoValidateAndDiscoveryFlags(t *testing.T) {
 	}
 	for _, args := range cases {
 		opts, stdout, _ := testOptions(args...)
-		code := appcli.Run(context.Background(), opts)
+		code := appcli.Run(t.Context(), opts)
 		require.Equal(t, 2, code, args)
 
 		var obj model.ErrorObject
@@ -170,14 +170,14 @@ func TestValidateRejectsNoValidateAndDiscoveryFlags(t *testing.T) {
 
 func TestCapabilitiesHelpHidesNoValidate(t *testing.T) {
 	opts, stdout, _ := testOptions("capabilities", "--help")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.NotContains(t, stdout.String(), "--no-validate")
 }
 
 func TestProbeTimeoutMustNotExceedTimeout(t *testing.T) {
 	opts, stdout, _ := testOptions("detect", "--timeout", "10", "--probe-timeout", "20", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -187,7 +187,7 @@ func TestProbeTimeoutMustNotExceedTimeout(t *testing.T) {
 
 func TestTimeoutOverflowRejected(t *testing.T) {
 	opts, stdout, _ := testOptions("detect", "--timeout", "10000000000", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -197,7 +197,7 @@ func TestTimeoutOverflowRejected(t *testing.T) {
 
 func TestIncludeFlagsRequireScan(t *testing.T) {
 	opts, stdout, _ := testOptions("detect", "--include-network", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -212,7 +212,7 @@ func TestDefaultConfigAtDataRootIsLoaded(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "config.toml"), []byte(body), 0o644))
 
 	opts, stdout, _ := testOptions("version", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -223,7 +223,7 @@ func TestDefaultConfigAtDataRootIsLoaded(t *testing.T) {
 func TestMissingDefaultConfigIsIgnored(t *testing.T) {
 	t.Setenv(paths.HomeEnv, t.TempDir())
 	opts, stdout, _ := testOptions("version", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.True(t, json.Valid(stdout.Bytes()))
 }
@@ -231,7 +231,7 @@ func TestMissingDefaultConfigIsIgnored(t *testing.T) {
 func TestExplicitEmptyConfigUsesDefaults(t *testing.T) {
 	t.Setenv(paths.HomeEnv, "relative-root")
 	opts, stdout, _ := testOptions("--config", "", "version", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.True(t, json.Valid(stdout.Bytes()))
 }
@@ -239,7 +239,7 @@ func TestExplicitEmptyConfigUsesDefaults(t *testing.T) {
 func TestRelativeDataRootOverrideIsReported(t *testing.T) {
 	t.Setenv(paths.HomeEnv, "relative-root")
 	opts, stdout, _ := testOptions("version", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -250,7 +250,7 @@ func TestRelativeDataRootOverrideIsReported(t *testing.T) {
 func TestCapabilitiesProbeTimeoutIsIndependentOfDetectBudget(t *testing.T) {
 	opts, stdout, _ := testOptions("capabilities", "--dir", filepath.Join(t.TempDir(), "missing"),
 		"--probe-timeout", "30", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 1, code)
 
 	var obj model.ErrorObject
@@ -263,7 +263,7 @@ func TestCapabilitiesRejectsRelativeCacheDir(t *testing.T) {
 	setCapabilityEnv(t, fake)
 	opts, stdout, _ := testOptions("capabilities", "--dir", fake.Dir,
 		"--cache-dir", "relative-cache", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -273,7 +273,7 @@ func TestCapabilitiesRejectsRelativeCacheDir(t *testing.T) {
 
 func TestProviderListJSON(t *testing.T) {
 	opts, stdout, _ := testOptions("provider", "list", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
 	var result model.Result
@@ -293,7 +293,7 @@ func TestProviderListJSON(t *testing.T) {
 
 func TestProviderUnknownSubcommand(t *testing.T) {
 	opts, stdout, _ := testOptions("provider", "bogus", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -303,7 +303,7 @@ func TestProviderUnknownSubcommand(t *testing.T) {
 
 func TestProviderListRejectsExtraArgs(t *testing.T) {
 	opts, stdout, _ := testOptions("provider", "list", "extra", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -313,7 +313,7 @@ func TestProviderListRejectsExtraArgs(t *testing.T) {
 
 func TestRootsRequireScan(t *testing.T) {
 	opts, stdout, _ := testOptions("detect", "--roots", "/tmp", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -323,7 +323,7 @@ func TestRootsRequireScan(t *testing.T) {
 
 func TestValidateRequiresInput(t *testing.T) {
 	opts, stdout, _ := testOptions("validate", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -333,7 +333,7 @@ func TestValidateRequiresInput(t *testing.T) {
 
 func TestHelp(t *testing.T) {
 	opts, stdout, _ := testOptions("--help")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.Contains(t, stdout.String(), "one-more-ffmpeg")
 }
@@ -341,7 +341,7 @@ func TestHelp(t *testing.T) {
 func TestMissingConfigJSONError(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.toml")
 	opts, stdout, _ := testOptions("--config", missing, "version", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -353,7 +353,7 @@ func TestMissingConfigJSONError(t *testing.T) {
 
 func TestCapabilitiesRequiresInput(t *testing.T) {
 	opts, stdout, _ := testOptions("capabilities", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -372,7 +372,7 @@ func TestCapabilitiesOnlyReturnsSingleList(t *testing.T) {
 		"--no-cache",
 		"--json",
 	)
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
 	var object map[string]any
@@ -387,7 +387,7 @@ func TestCapabilitiesOnlyReturnsSingleList(t *testing.T) {
 
 func TestCapabilitiesNoValidateRejected(t *testing.T) {
 	opts, stdout, _ := testOptions("capabilities", "--dir", t.TempDir(), "--no-validate", "--json")
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
@@ -407,7 +407,7 @@ func TestCapabilitiesHappyPath(t *testing.T) {
 		"--no-path", "--no-env", "--no-common",
 		"--json",
 	)
-	code := appcli.Run(context.Background(), opts)
+	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
 	var result model.Result
@@ -430,7 +430,7 @@ func TestCapabilitiesDirRejectsScanFlags(t *testing.T) {
 		args := append([]string{"capabilities", "--dir", t.TempDir()}, extra...)
 		args = append(args, "--json")
 		opts, stdout, _ := testOptions(args...)
-		code := appcli.Run(context.Background(), opts)
+		code := appcli.Run(t.Context(), opts)
 		require.Equal(t, 2, code, extra)
 
 		var obj model.ErrorObject

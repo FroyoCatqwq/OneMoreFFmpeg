@@ -96,7 +96,7 @@ func TestFetchVerifiesAndRecordsArtifact(t *testing.T) {
 	fixture := newFixture(t, []byte("payload-bytes"))
 	dir := t.TempDir()
 
-	artifact, err := downloader(t, dir).Fetch(context.Background(), fixture.release())
+	artifact, err := downloader(t, dir).Fetch(t.Context(), fixture.release())
 	require.NoError(t, err)
 	require.True(t, artifact.Verified)
 	require.Equal(t, "art-"+fixture.sha[:16], artifact.ArtifactID)
@@ -120,11 +120,11 @@ func TestFetchReusesExistingFile(t *testing.T) {
 	dir := t.TempDir()
 	instance := downloader(t, dir)
 
-	_, err := instance.Fetch(context.Background(), fixture.release())
+	_, err := instance.Fetch(t.Context(), fixture.release())
 	require.NoError(t, err)
 	requestsAfterFirst := *fixture.requests
 
-	_, err = instance.Fetch(context.Background(), fixture.release())
+	_, err = instance.Fetch(t.Context(), fixture.release())
 	require.NoError(t, err)
 	require.Equal(t, 1, *fixture.assetRequests, "matching file must not be downloaded again")
 	require.Equal(t, requestsAfterFirst+1, *fixture.requests, "checksums source must be rechecked on reuse")
@@ -137,7 +137,7 @@ func TestFetchRejectsSHA256Mismatch(t *testing.T) {
 	release.ChecksumsURL = ""
 	dir := t.TempDir()
 
-	_, err := downloader(t, dir).Fetch(context.Background(), release)
+	_, err := downloader(t, dir).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4002, typed.Code)
@@ -154,7 +154,7 @@ func TestFetchRejectsBackslashAssetName(t *testing.T) {
 	release.ChecksumsSHA256 = ""
 	release.AssetName = `..\\evil.zip`
 
-	_, err := downloader(t, t.TempDir()).Fetch(context.Background(), release)
+	_, err := downloader(t, t.TempDir()).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4005, typed.Code)
@@ -167,12 +167,12 @@ func TestFetchRejectsChecksumsDisagreement(t *testing.T) {
 	release.ChecksumsSHA256 = "" // only the parsed line can disagree
 	dir := t.TempDir()
 
-	_, err := downloader(t, dir).Fetch(context.Background(), release)
+	_, err := downloader(t, dir).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4002, typed.Code)
 	_, statErr := os.Stat(filepath.Join(dir, fixture.sha[:16], assetName))
-	require.True(t, os.IsNotExist(statErr), "unverified file must be removed")
+	require.ErrorIs(t, statErr, os.ErrNotExist, "unverified file must be removed")
 }
 
 func TestFetchRejectsChecksumsFileHashMismatch(t *testing.T) {
@@ -181,7 +181,7 @@ func TestFetchRejectsChecksumsFileHashMismatch(t *testing.T) {
 	release.ChecksumsSHA256 = strings.Repeat("b", 64)
 	dir := t.TempDir()
 
-	_, err := downloader(t, dir).Fetch(context.Background(), release)
+	_, err := downloader(t, dir).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4002, typed.Code)
@@ -201,7 +201,7 @@ func TestFetchChecksumsFailureKeepsExistingAsset(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(target), 0o755))
 	require.NoError(t, os.WriteFile(target, fixture.payload, 0o644))
 
-	_, err := downloader(t, dir).Fetch(context.Background(), release)
+	_, err := downloader(t, dir).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4002, typed.Code)
@@ -215,7 +215,7 @@ func TestFetchEnforcesSizeLimit(t *testing.T) {
 	instance, err := download.New(download.Options{Dir: t.TempDir(), MaxBytes: 1024})
 	require.NoError(t, err)
 
-	_, err = instance.Fetch(context.Background(), fixture.release())
+	_, err = instance.Fetch(t.Context(), fixture.release())
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4004, typed.Code)
@@ -237,7 +237,7 @@ func TestFetchRejectsUnsafeRedirectScheme(t *testing.T) {
 		AssetURL:    server.URL,
 		AssetSHA256: strings.Repeat("c", 64),
 	}
-	_, err := downloader(t, t.TempDir()).Fetch(context.Background(), release)
+	_, err := downloader(t, t.TempDir()).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4001, typed.Code)
@@ -251,7 +251,7 @@ func TestFetchReplacesCorruptExistingFile(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(target), 0o755))
 	require.NoError(t, os.WriteFile(target, []byte("corrupt"), 0o644))
 
-	artifact, err := downloader(t, dir).Fetch(context.Background(), fixture.release())
+	artifact, err := downloader(t, dir).Fetch(t.Context(), fixture.release())
 	require.NoError(t, err)
 	require.Equal(t, target, artifact.LocalPath)
 	content, err := os.ReadFile(target)
@@ -267,12 +267,12 @@ func TestFetchCleansUpWhenArtifactWriteFails(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(targetDir, "artifact.json.bak"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(targetDir, "artifact.json.bak", "keep"), []byte("x"), 0o644))
 
-	_, err := downloader(t, dir).Fetch(context.Background(), fixture.release())
+	_, err := downloader(t, dir).Fetch(t.Context(), fixture.release())
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4005, typed.Code)
 	_, statErr := os.Stat(filepath.Join(targetDir, assetName))
-	require.True(t, os.IsNotExist(statErr), "newly downloaded asset must be removed when artifact.json cannot be written")
+	require.ErrorIs(t, statErr, os.ErrNotExist, "newly downloaded asset must be removed when artifact.json cannot be written")
 }
 
 func TestFetchHonorsZeroRedirects(t *testing.T) {
@@ -284,7 +284,7 @@ func TestFetchHonorsZeroRedirects(t *testing.T) {
 	instance, err := download.New(download.Options{Dir: t.TempDir(), MaxBytes: 1 << 20, MaxRedirects: 0})
 	require.NoError(t, err)
 
-	_, err = instance.Fetch(context.Background(), release)
+	_, err = instance.Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4003, typed.Code)
@@ -297,7 +297,7 @@ func TestFetchEnforcesRedirectLimit(t *testing.T) {
 	instance, err := download.New(download.Options{Dir: t.TempDir(), MaxBytes: 1 << 20, MaxRedirects: 1})
 	require.NoError(t, err)
 
-	_, err = instance.Fetch(context.Background(), release)
+	_, err = instance.Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4003, typed.Code)
@@ -308,7 +308,7 @@ func TestFetchMapsHTTPFailure(t *testing.T) {
 	release := fixture.release()
 	release.AssetURL = fixture.server.URL + "/broken"
 
-	_, err := downloader(t, t.TempDir()).Fetch(context.Background(), release)
+	_, err := downloader(t, t.TempDir()).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4001, typed.Code)
@@ -316,7 +316,7 @@ func TestFetchMapsHTTPFailure(t *testing.T) {
 
 func TestFetchCanceled(t *testing.T) {
 	fixture := newFixture(t, []byte("payload"))
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	_, err := downloader(t, t.TempDir()).Fetch(ctx, fixture.release())
@@ -329,21 +329,21 @@ func TestFetchRejectsUnsafeNamesAndSchemes(t *testing.T) {
 	fixture := newFixture(t, []byte("payload"))
 	release := fixture.release()
 	release.AssetName = "../escape.zip"
-	_, err := downloader(t, t.TempDir()).Fetch(context.Background(), release)
+	_, err := downloader(t, t.TempDir()).Fetch(t.Context(), release)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4005, typed.Code)
 
 	release = fixture.release()
 	release.AssetURL = "http://example.com/asset.zip"
-	_, err = downloader(t, t.TempDir()).Fetch(context.Background(), release)
+	_, err = downloader(t, t.TempDir()).Fetch(t.Context(), release)
 	typed, ok = apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4001, typed.Code)
 
 	release = fixture.release()
 	release.AssetSHA256 = "not-a-hash"
-	_, err = downloader(t, t.TempDir()).Fetch(context.Background(), release)
+	_, err = downloader(t, t.TempDir()).Fetch(t.Context(), release)
 	typed, ok = apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E4002, typed.Code)
@@ -387,7 +387,7 @@ func TestFetchSlowBodyCompletesDespiteShortTimeout(t *testing.T) {
 		AssetName: assetName, AssetURL: server.URL + "/asset", AssetSHA256: sha,
 		ChecksumsURL: server.URL + "/checksums", ChecksumsSHA256: shaOf([]byte(checksums)),
 	}
-	artifact, err := instance.Fetch(context.Background(), release)
+	artifact, err := instance.Fetch(t.Context(), release)
 	require.NoError(t, err, "a slow but steady body must not be aborted by the phase timeout")
 	require.True(t, artifact.Verified)
 }
@@ -411,7 +411,7 @@ func TestFetchAllowsExactMaxRedirectsHopCount(t *testing.T) {
 		Schema: model.ReleaseSchema, Provider: "custom", ReleaseTag: "latest",
 		AssetName: assetName, AssetURL: srv.URL + "/hop0", AssetSHA256: sha,
 	}
-	artifact, err := instance.Fetch(context.Background(), release)
+	artifact, err := instance.Fetch(t.Context(), release)
 	require.NoError(t, err)
 	require.True(t, artifact.Verified)
 }

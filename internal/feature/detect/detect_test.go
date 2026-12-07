@@ -1,7 +1,6 @@
 package detect_test
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -36,7 +35,7 @@ func TestDetectExplicitDirHealthy(t *testing.T) {
 	opts := isolatedOptions()
 	opts.Dir = fake.Dir
 
-	result, err := detector.Detect(context.Background(), opts)
+	result, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Len(t, result.Installations, 1)
 	installation := result.Installations[0]
@@ -59,7 +58,7 @@ func TestDetectEnvVar(t *testing.T) {
 	opts.NoValidate = true
 
 	detector := appdetect.New()
-	result, err := detector.Detect(context.Background(), opts)
+	result, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Len(t, result.Installations, 1)
 	require.Contains(t, result.Installations[0].Sources, "env")
@@ -74,7 +73,7 @@ func TestDetectPATH(t *testing.T) {
 	opts.NoValidate = true
 
 	detector := appdetect.New()
-	result, err := detector.Detect(context.Background(), opts)
+	result, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Len(t, result.Installations, 1)
 	require.Contains(t, result.Installations[0].Sources, "PATH")
@@ -90,7 +89,7 @@ func TestDetectScan(t *testing.T) {
 	opts.NoValidate = true
 
 	detector := appdetect.New()
-	result, err := detector.Detect(context.Background(), opts)
+	result, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Len(t, result.Installations, 1)
 	require.Contains(t, result.Installations[0].Sources, "scan")
@@ -110,7 +109,7 @@ func TestScanMaxFiles(t *testing.T) {
 	opts.NoValidate = true
 
 	detector := appdetect.New()
-	result, err := detector.Detect(context.Background(), opts)
+	result, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.NotEmpty(t, result.Errors)
 	require.Equal(t, "OMF-E1008", result.Errors[0].Code)
@@ -119,7 +118,7 @@ func TestScanMaxFiles(t *testing.T) {
 func TestValidateDir(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	detector := newDetector(t, fake)
-	report, err := detector.ValidateDir(context.Background(), fake.Dir, isolatedOptions())
+	report, err := detector.ValidateDir(t.Context(), fake.Dir, isolatedOptions())
 	require.NoError(t, err)
 	require.Equal(t, "onemoreffmpeg.validate/v1", report.Schema)
 	require.Equal(t, "healthy", report.Status)
@@ -130,7 +129,7 @@ func TestValidateDirMissingFFplay(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	require.NoError(t, os.Remove(fake.FFplayPath))
 	detector := newDetector(t, fake)
-	report, err := detector.ValidateDir(context.Background(), fake.Dir, isolatedOptions())
+	report, err := detector.ValidateDir(t.Context(), fake.Dir, isolatedOptions())
 	require.NoError(t, err)
 	require.Equal(t, "degraded", report.Status)
 	require.NotEmpty(t, report.Warnings)
@@ -141,7 +140,7 @@ func TestValidateVersionMismatch(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	detector := appdetect.New()
 	detector.Runner.Env = fake.VersionEnv("n9.0.2", "n9.0.3", "n9.0.2")
-	report, err := detector.ValidateDir(context.Background(), fake.Dir, isolatedOptions())
+	report, err := detector.ValidateDir(t.Context(), fake.Dir, isolatedOptions())
 	require.NoError(t, err)
 	require.Equal(t, "unusable", report.Status)
 }
@@ -155,11 +154,11 @@ func TestValidateID(t *testing.T) {
 	opts.NoEnv = false
 
 	detector := newDetector(t, fake)
-	result, err := detector.Detect(context.Background(), opts)
+	result, err := detector.Detect(t.Context(), opts)
 	require.NoError(t, err)
 	require.Len(t, result.Installations, 1)
 	id := result.Installations[0].ID
-	report, err := detector.ValidateID(context.Background(), id, opts)
+	report, err := detector.ValidateID(t.Context(), id, opts)
 	require.NoError(t, err)
 	require.Equal(t, id, report.InstallationID)
 }
@@ -170,7 +169,7 @@ func TestValidateTimeout(t *testing.T) {
 	detector.Runner.Env = append(fake.VersionEnv("n9.0.2", "n9.0.2", "n9.0.2"), "OMF_FAKE_SLEEP_MS=500")
 	opts := isolatedOptions()
 	opts.ProbeTimeout = 50 * time.Millisecond
-	report, err := detector.ValidateDir(context.Background(), fake.Dir, opts)
+	report, err := detector.ValidateDir(t.Context(), fake.Dir, opts)
 	require.NoError(t, err)
 	require.Equal(t, "unusable", report.Status)
 }
@@ -182,7 +181,7 @@ func TestValidatePermissionErrorUnix(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	require.NoError(t, os.Chmod(fake.FFmpegPath, 0o000))
 	detector := newDetector(t, fake)
-	report, err := detector.ValidateDir(context.Background(), fake.Dir, isolatedOptions())
+	report, err := detector.ValidateDir(t.Context(), fake.Dir, isolatedOptions())
 	require.NoError(t, err)
 	require.Equal(t, "unusable", report.Status)
 }

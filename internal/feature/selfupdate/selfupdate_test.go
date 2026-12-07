@@ -1,7 +1,6 @@
 package selfupdate_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -36,7 +35,7 @@ func TestCheckFindsNewerStable(t *testing.T) {
 
 	u, err := (selfupdate.Options{
 		CurrentVersion: "1.0.2", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client,
-	}).Check(context.Background())
+	}).Check(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, u)
 	require.Equal(t, "1.0.3", u.Version)
@@ -51,7 +50,7 @@ func TestCheckNoUpdateWhenCurrentIsLatest(t *testing.T) {
 	require.NoError(t, err)
 	u, err := (selfupdate.Options{
 		CurrentVersion: "1.0.3", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client,
-	}).Check(context.Background())
+	}).Check(t.Context())
 	require.NoError(t, err)
 	require.Nil(t, u)
 }
@@ -89,11 +88,11 @@ func TestUpdateLockPreventsConcurrentApplyAndRecoverWhileCheckRemainsUnlocked(t 
 		LockTimeout:    40 * time.Millisecond,
 		Client:         client,
 	}
-	_, err = opts.Check(context.Background())
+	_, err = opts.Check(t.Context())
 	require.NoError(t, err, "Check must never block on update lock")
 
 	// Apply must fail with OMF-E6009 when lock is held.
-	err = opts.Apply(context.Background(), &selfupdate.Update{
+	err = opts.Apply(t.Context(), &selfupdate.Update{
 		Version:   "1.0.3",
 		AssetName: selfupdateAssetName(t, "1.0.3"),
 		AssetURL:  "https://example.invalid/omf",
@@ -124,7 +123,7 @@ func TestApplyRejectsUnsafeRedirectWithTypedError(t *testing.T) {
 		Executable: exe,
 		Dir:        dir,
 		HTTPClient: srv.Client(),
-	}).Apply(context.Background(), &selfupdate.Update{
+	}).Apply(t.Context(), &selfupdate.Update{
 		Version:   "1.0.3",
 		AssetName: "one-more-ffmpeg-v1.0.3-linux-amd64",
 		AssetURL:  srv.URL + "/start",

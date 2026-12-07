@@ -2,7 +2,7 @@ package install_test
 
 import (
 	"archive/zip"
-	"context"
+
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -75,7 +75,7 @@ func TestInstallDryRunWritesNothing(t *testing.T) {
 	archivePath, sha := buildArchive(t, fake)
 	root := t.TempDir()
 
-	data, err := install.Run(context.Background(), install.Options{
+	data, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(sha), ArchivePath: archivePath,
 	})
 	require.NoError(t, err)
@@ -91,7 +91,7 @@ func TestInstallApplySwitchesCurrentAndJournals(t *testing.T) {
 	archivePath, sha := buildArchive(t, fake)
 	root := t.TempDir()
 
-	data, err := install.Run(context.Background(), install.Options{
+	data, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(sha), ArchivePath: archivePath,
 		Apply: true, EmitLock: true,
 	})
@@ -122,7 +122,7 @@ func TestInstallApplySwitchesCurrentAndJournals(t *testing.T) {
 	require.Equal(t, journal.StatusCommitted, records[0].Status)
 
 	// Applying the same archive is idempotent.
-	second, err := install.Run(context.Background(), install.Options{
+	second, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(sha), ArchivePath: archivePath, Apply: true,
 	})
 	require.NoError(t, err)
@@ -142,14 +142,14 @@ func TestInstallReuseHonorsEmitLock(t *testing.T) {
 	root := t.TempDir()
 
 	// Initial install without a trio lock.
-	first, err := install.Run(context.Background(), install.Options{
+	first, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(sha), ArchivePath: archivePath, Apply: true,
 	})
 	require.NoError(t, err)
 	require.NoFileExists(t, filepath.Join(first.RootDir, "ffmpeg-trio.lock"))
 
 	// Re-applying the same install with EmitLock must produce the lock file.
-	second, err := install.Run(context.Background(), install.Options{
+	second, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(sha), ArchivePath: archivePath,
 		Apply: true, Force: true, EmitLock: true,
 	})
@@ -168,13 +168,13 @@ func TestInstallForceReplacesExistingDirectory(t *testing.T) {
 	require.NoError(t, os.MkdirAll(target, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(target, "old.txt"), []byte("old"), 0o644))
 
-	data, err := install.Run(context.Background(), install.Options{
+	data, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: release, ArchivePath: archivePath, Apply: true, Force: true,
 	})
 	require.NoError(t, err)
 	require.Equal(t, target, data.RootDir)
 	_, err = os.Stat(filepath.Join(target, "old.txt"))
-	require.True(t, os.IsNotExist(err))
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
 func TestInstallRollbackRestoresPreviousVersion(t *testing.T) {
@@ -212,11 +212,11 @@ func TestInstallRollbackRestoresPreviousVersion(t *testing.T) {
 	require.NotEqual(t, shaOne, shaTwo)
 
 	root := t.TempDir()
-	first, err := install.Run(context.Background(), install.Options{
+	first, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(shaOne), ArchivePath: archiveOne, Apply: true,
 	})
 	require.NoError(t, err)
-	secondData, err := install.Run(context.Background(), install.Options{
+	secondData, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(shaTwo), ArchivePath: second, Apply: true, Force: true,
 	})
 	require.NoError(t, err)
@@ -241,7 +241,7 @@ func TestInstallFailureRestoresQuarantinedVersion(t *testing.T) {
 	enableFakeVersion(t)
 	archive, sha := buildArchive(t, fake)
 	root := t.TempDir()
-	first, err := install.Run(context.Background(), install.Options{
+	first, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(sha), ArchivePath: archive, Apply: true,
 	})
 	require.NoError(t, err)
@@ -261,7 +261,7 @@ func TestInstallFailureRestoresQuarantinedVersion(t *testing.T) {
 	badSum := sha256.Sum256(payload)
 	badRelease := testRelease(hex.EncodeToString(badSum[:]))
 
-	_, err = install.Run(context.Background(), install.Options{
+	_, err = install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: badRelease, ArchivePath: bad, Apply: true, Force: true,
 	})
 	require.Error(t, err)
@@ -285,7 +285,7 @@ func TestInstallRejectsMissingBinaries(t *testing.T) {
 	require.NoError(t, err)
 	sum := sha256.Sum256(payload)
 
-	_, err = install.Run(context.Background(), install.Options{
+	_, err = install.Run(t.Context(), install.Options{
 		DataRoot: t.TempDir(), Release: testRelease(hex.EncodeToString(sum[:])), ArchivePath: path, Apply: true,
 	})
 	require.Error(t, err)

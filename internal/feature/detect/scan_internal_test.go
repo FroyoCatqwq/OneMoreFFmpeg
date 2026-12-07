@@ -1,7 +1,6 @@
 package detect
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -37,7 +36,7 @@ func TestScanExplicitRootUnderTmpIsNotExcluded(t *testing.T) {
 	found := []string{}
 	files := 0
 	opts := Options{MaxDepth: 8, MaxFiles: 1000, Timeout: time.Second, ProbeTimeout: time.Second}
-	err := scanOne(context.Background(), root, opts,
+	err := scanOne(t.Context(), root, opts,
 		func(dir, source string) { found = append(found, dir) },
 		func(model.DetectError) {}, &files)
 	require.NoError(t, err)
