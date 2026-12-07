@@ -27,24 +27,28 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器�
 | **journal** | 每次写操作的流水记录，出了问题可以 `journal rollback` 回滚。 |
 
 > 一句话记住正确顺序：**install --apply（装好，建立 current）→ env set --apply（接进 PATH）→ 开新终端 → ffmpeg 可用**。
+> 想一步到位也可直接运行实验性命令 `omf one-key-install-ffmpeg`（默认包含下载 + 安装 + `env set`；预览加 `--dry-run`），然后开新终端。
 
 ---
 
 ## 2. 最短正确流程（Linux）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.1.2-linux-amd64`。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.2.1-linux-amd64`。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.1.2-linux-amd64
-alias omf=./one-more-ffmpeg-v1.1.2-linux-amd64
+chmod +x one-more-ffmpeg-v1.2.1-linux-amd64
+alias omf=./one-more-ffmpeg-v1.2.1-linux-amd64
 
 # 1) 确认能跑
 omf version
-# 期望：OneMoreFFmpeg 1.1.2 (...) linux/amd64 ...
+# 期望：OneMoreFFmpeg 1.2.1 (...) linux/amd64 ...
 
-# 2) 解析官方 FFmpeg-Builds 最新快照（默认 gpl/static/x86_64），然后下载安装。
-#    无需注册 provider：official 是内置默认来源。
+# 可选捷径（实验性一键安装）：一条命令完成解析、下载、安装并写 PATH/shim
+# omf one-key-install-ffmpeg
+
+# 2) 标准分步流程：解析官方 FFmpeg-Builds 最新快照（默认 gpl/static/x86_64），然后下载安装。
+#    无需注册 provider：official 是内置默认来源，且会自动匹配当前平台 target。
 omf resolve --json > release.json
 omf download --release release.json
 omf install --release release.json --apply
@@ -79,15 +83,16 @@ omf doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.1.2-windows-amd64.exe`，在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.2.1-windows-amd64.exe`，在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.1.2-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.2.1-windows-amd64.exe omf.exe
 
 .\omf.exe version
 .\omf.exe resolve --json > release.json && .\omf.exe download --release release.json && .\omf.exe install --release release.json --apply  # 下载安装并建 current
 .\omf.exe env set --apply                    # 写 HKCU 用户环境并广播
+# 或者使用实验性一键命令替代上面两步：.\omf.exe one-key-install-ffmpeg
 # 关键：【关掉当前 PowerShell，开一个新的】
 ffmpeg -version                              # 新窗口里验证
 .\omf.exe doctor                             # healthy: true
@@ -107,7 +112,8 @@ ffmpeg -version                              # 新窗口里验证
 | `doctor` | 体检，看哪里没接好 | 否 |
 | `env status` | 看 current / PATH / 变量现状 | 否 |
 | `detect` | 扫描系统里**已有的** FFmpeg（PATH/常见目录） | 否 |
-| `uninstall --apply` | 把某版本移入 quarantine（可恢复） | 是（默认 dry-run） |
+| `uninstall --apply` | 把某版本移入 quarantine（省略 `--root` 时自动匹配 `current` 或唯一安装，可用 `--unset-env` 一并清理环境） | 是（默认 dry-run） |
+| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 实验性一键安装 / 一键卸载（组合 download+install+env，默认直接生效，加 `--dry-run` 预览） | 是（默认 apply） |
 | `journal list` / `journal rollback --apply` | 看流水 / 回滚 | rollback 是 |
 | `provider list` / `provider add --apply` | 看 / 添加 provider | add 是（默认 dry-run） |
 | `capabilities --dir <root>` / `--only <kind>` | 检查 FFmpeg 能力（默认走缓存） | 否（只读，写缓存文件） |
@@ -203,8 +209,10 @@ omf install --release release.json --apply
 # 装新版本会自动把 current 切过去
 omf resolve --json > release.json && omf download --release release.json && omf install --release release.json --apply
 
-# 卸载某个版本（移入 quarantine，不是真删，可恢复）
-omf uninstall --root /home/you/.local/share/onemoreffmpeg/apps/my-ffmpeg/latest/<sha> --apply
+# 卸载当前或指定版本（移入 quarantine，不是真删，可恢复）
+omf uninstall --apply                      # 自动定位 active current 或唯一托管安装
+omf uninstall --current --unset-env --apply # 卸载并同时清理托管环境变量与 shim
+omf one-key-uninstall-ffmpeg               # 实验性一键卸载（等价于 unset-env + uninstall --apply）
 
 # 看历史事务
 omf journal list
@@ -240,7 +248,7 @@ omf doctor                 # healthy: true
 
 ---
 
-## 9. 更新 OneMoreFFmpeg 自己（v1.1 新功能）
+## 9. 更新 OneMoreFFmpeg 自己
 
 工具能**自己更新自己**（只更新 CLI 程序，不影响已安装的 FFmpeg）：
 
@@ -251,9 +259,9 @@ omf update --json     # 机器可读输出；外部程序据此决定是否提�
 ```
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；
-- Windows 上正在运行的程序不能直接覆盖，`--apply` 会用"旧文件改名 → 新文件就位"策略完成。
+- Windows 上正在运行的程序不能直接删除，新版本会先原子就位；遗留的 `.old` 备份会在下次运行 `update` 时自动清理，且不会干扰进度条显示。
 
-> 下载 FFmpeg 时，如果终端是交互式的会显示进度条（含百分比与预计剩余时间）；在 CI、`--json` 或输出被重定向（pipe）时改为纯文本阶段日志或完全不输出动画字符，stdout 始终只有 JSON。
+> 下载 FFmpeg 或 CLI 更新包时，如果终端是交互式的会使用 `vbauerster/mpb/v8` 渲染动画进度条（含百分比、速率与 ETA）；在 CI、`--json` 或输出被重定向（pipe）时改为纯文本阶段日志或完全不输出动画字符，stdout 始终只有 JSON。
 
 ## 10. 下一步
 

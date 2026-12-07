@@ -53,6 +53,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				data.Operations = []string{"recover: " + disposition}
 				return writeResult(cmd, "update", data, fmt.Sprintf("recover: %s\n", disposition))
 			}
+			_ = opts.CleanupCommittedBackup()
 			update, err := opts.Check(ctx)
 			if err != nil {
 				return err

@@ -220,3 +220,241 @@ func TestOneKeyInstallAndUninstallWithUnixEnv(t *testing.T) {
 	require.ErrorIs(t, err, os.ErrNotExist)
 	require.True(t, strings.HasPrefix(shim, os.Getenv("HOME")))
 }
+
+func currentPlatformAsset(t *testing.T) (target, assetName string) {
+	t.Helper()
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "windows/amd64":
+		return "win64", "ffmpeg-master-latest-win64-gpl.zip"
+	case "linux/amd64":
+		return "linux64", "ffmpeg-master-latest-linux64-gpl.tar.xz"
+	default:
+		t.Skipf("unsupported host %s/%s", runtime.GOOS, runtime.GOARCH)
+		return "", ""
+	}
+}
+
+func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
+	target, assetName := currentPlatformAsset(t)
+	nonfreeAsset := strings.Replace(assetName, "-gpl.", "-nonfree.", 1)
+	if !strings.HasSuffix(assetName, ".zip") {
+		// Use a .zip archive format on non-Windows too? Archive format comes from asset name;
+		// for official.DefaultRules(), win64 uses .zip while linux64 uses .tar.xz. Since our
+		// test helper packs a zip, exercise full online download+zip extraction on win64 and
+		// skip if .tar.xz fixture would be needed unless tar.xz is built. On Linux, official
+		// DefaultRules expects .tar.xz, so let's keep zip-based online test clean on windows
+		// or cover online resolve+download with direct custom provider or zip!
+		t.Skip("official linux64 asset expects .tar.xz archive")
+	}
+
+	fake := testutil.NewFakeFFmpeg(t)
+	setVersionEnv(t, fake)
+	_, archivePath := buildCLIReleaseAndArchive(t, fake)
+	payload, err := os.ReadFile(archivePath)
+	require.NoError(t, err)
+	digest := checksum.SumHex(payload)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			_, _ = w.Write(payload)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		body, _ := json.Marshal(map[string]any{
+			"tag_name":     "latest",
+			"name":         "Latest Auto-Build",
+			"draft":        false,
+			"prerelease":   false,
+			"published_at": "2026-12-07T00:00:00Z",
+			"id":           1,
+			"assets": []any{
+				map[string]any{
+					"name":                 assetName,
+					"digest":               "sha256:" + digest,
+					"browser_download_url": "http://" + r.Host + "/assets/" + assetName,
+				},
+				map[string]any{
+					"name":                 nonfreeAsset,
+					"digest":               "sha256:" + digest,
+					"browser_download_url": "http://" + r.Host + "/assets/" + nonfreeAsset,
+				},
+			},
+		})
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+
+	dataRoot := t.TempDir()
+	cfgTOML := fmt.Sprintf("schema = \"onemoreffmpeg.config/v1\"\n[network]\ngithub_api = %q\n", srv.URL)
+	require.NoError(t, os.WriteFile(filepath.Join(dataRoot, "config.toml"), []byte(cfgTOML), 0o644))
+	t.Setenv(paths.HomeEnv, dataRoot)
+
+	// 1. Full online one-key-install-ffmpeg (resolve -> download -> extract -> install).
+	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+
+	var installEnv struct {
+		OK      bool              `json:"ok"`
+		Command string            `json:"command"`
+		Data    model.InstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &installEnv))
+	require.Equal(t, "one-key-install-ffmpeg", installEnv.Command)
+	require.Equal(t, "official", installEnv.Data.Provider)
+	require.False(t, installEnv.Data.DryRun)
+	require.FileExists(t, filepath.Join(installEnv.Data.RootDir, "install.json"))
+	_ = target
+
+	// 2. Re-installing without --force succeeds idempotently with a reuse journal.
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
+	var reuseEnv struct {
+		OK   bool              `json:"ok"`
+		Data model.InstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &reuseEnv))
+	require.True(t, reuseEnv.OK)
+	require.Equal(t, installEnv.Data.InstallationID, reuseEnv.Data.InstallationID)
+	require.NotEmpty(t, reuseEnv.Data.JournalID)
+	require.FileExists(t, filepath.Join(installEnv.Data.RootDir, "install.json"))
+
+	// 3. Re-installing with --force performs a fresh extract and new journal.
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--force", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
+	var forceEnv struct {
+		OK   bool              `json:"ok"`
+		Data model.InstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &forceEnv))
+	require.True(t, forceEnv.OK)
+	require.NotEmpty(t, forceEnv.Data.JournalID)
+	require.NotEqual(t, reuseEnv.Data.JournalID, forceEnv.Data.JournalID)
+
+	// 4. --variant nonfree without --allow-nonfree fails with E7001.
+	var errObj model.ErrorObject
+	opts, stdout, _ = testOptions("one-key-install-ffmpeg", "--variant", "nonfree", "--no-env", "--json")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	require.Equal(t, string(apperrors.E7001), errObj.Code)
+
+	// 5. --variant nonfree --allow-nonfree --force succeeds.
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--variant", "nonfree", "--allow-nonfree", "--force", "--no-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &installEnv))
+	require.Equal(t, "nonfree", installEnv.Data.LicenseHint)
+
+	// 6. one-key-uninstall-ffmpeg removes active current; journal rollback restores it.
+	opts, stdout, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	var uninstallEnv struct {
+		OK   bool                `json:"ok"`
+		Data model.UninstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &uninstallEnv))
+	require.True(t, uninstallEnv.Data.Applied)
+	require.NotEmpty(t, uninstallEnv.Data.JournalID)
+
+	opts, _, stderr = testOptions("journal", "rollback", "--journal", uninstallEnv.Data.JournalID, "--apply", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	require.DirExists(t, installEnv.Data.RootDir)
+
+	// 7. uninstall --current dry-run & uninstall --installation-id --apply work seamlessly.
+	opts, _, stderr = testOptions("uninstall", "--current", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+
+	opts, stdout, stderr = testOptions("uninstall", "--installation-id", installEnv.Data.InstallationID, "--apply", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &uninstallEnv))
+	require.True(t, uninstallEnv.Data.Applied)
+	_, statErr := os.Stat(installEnv.Data.RootDir)
+	require.ErrorIs(t, statErr, os.ErrNotExist)
+}
+
+func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
+	dataRoot := t.TempDir()
+	t.Setenv(paths.HomeEnv, dataRoot)
+	fake := testutil.NewFakeFFmpeg(t)
+	setVersionEnv(t, fake)
+	releaseFile, archivePath := buildCLIReleaseAndArchive(t, fake)
+
+	// Extra positional arguments rejected on both one-key commands.
+	for _, cmdName := range []string{"one-key-install-ffmpeg", "one-key-uninstall-ffmpeg"} {
+		opts, stdout, _ := testOptions(cmdName, "unexpected-arg", "--json")
+		require.Equal(t, 2, appcli.Run(t.Context(), opts), cmdName)
+		var errObj model.ErrorObject
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+		require.Equal(t, string(apperrors.E7001), errObj.Code)
+
+		// --help exits 0 and labels [experimental].
+		opts, outBuf, _ := testOptions(cmdName, "--help")
+		require.Equal(t, 0, appcli.Run(t.Context(), opts), cmdName)
+		require.Contains(t, outBuf.String(), "experimental")
+	}
+
+	// Conflicting --release + --provider -> E1001.
+	opts, stdout, _ := testOptions("one-key-install-ffmpeg", "--release", releaseFile, "--provider", "official", "--json")
+	require.Equal(t, 1, appcli.Run(t.Context(), opts))
+	var errObj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	require.Equal(t, string(apperrors.E1001), errObj.Code)
+
+	// Conflicting uninstall locators -> E7001.
+	opts, stdout, _ = testOptions("uninstall", "--current", "--root", dataRoot, "--json")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	require.Equal(t, string(apperrors.E7001), errObj.Code)
+
+	// Human-mode output check (no --json) for one-key install & uninstall.
+	opts, humanOut, humanErr := testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath)
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), humanErr.String())
+	require.Contains(t, humanOut.String(), "[experimental] one-key-install-ffmpeg")
+	require.Contains(t, humanOut.String(), "env: skipped (--no-env)")
+
+	opts, humanOut, humanErr = testOptions("one-key-uninstall-ffmpeg", "--no-env")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), humanErr.String())
+	require.Contains(t, humanOut.String(), "[experimental] one-key-uninstall-ffmpeg")
+	require.Contains(t, humanOut.String(), "quarantined ")
+}
+
+func TestUninstallUnsetEnvAndDryRun(t *testing.T) {
+	dataRoot := t.TempDir()
+	t.Setenv(paths.HomeEnv, dataRoot)
+	fake := testutil.NewFakeFFmpeg(t)
+	setVersionEnv(t, fake)
+	releaseFile, archivePath := buildCLIReleaseAndArchive(t, fake)
+
+	opts, _, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath, "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+
+	// Cross-platform dry-run preview with --unset-env in human mode and JSON mode.
+	opts, humanOut, humanErr := testOptions("uninstall", "--unset-env")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), humanErr.String())
+	require.Contains(t, humanOut.String(), "env: will also unset managed entries (--unset-env)")
+
+	opts, jsonOut, jsonErr := testOptions("uninstall", "--unset-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), jsonErr.String())
+	var dryEnv struct {
+		OK   bool                `json:"ok"`
+		Data model.UninstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(jsonOut.Bytes(), &dryEnv))
+	require.True(t, dryEnv.OK)
+	require.True(t, dryEnv.Data.DryRun)
+	require.False(t, dryEnv.Data.Applied)
+	require.DirExists(t, dryEnv.Data.RootDir)
+
+	if runtime.GOOS != "windows" {
+		homeDir := t.TempDir()
+		t.Setenv("HOME", homeDir)
+		t.Setenv("SHELL", "/bin/bash")
+		opts, _, errBuf := testOptions("env", "set", "--apply", "--json")
+		require.Equal(t, 0, appcli.Run(t.Context(), opts), errBuf.String())
+
+		opts, outBuf, errBuf := testOptions("uninstall", "--unset-env", "--apply")
+		require.Equal(t, 0, appcli.Run(t.Context(), opts), errBuf.String())
+		require.Contains(t, outBuf.String(), "env: unset managed PATH/variables/shims")
+		_, statErr := os.Stat(dryEnv.Data.RootDir)
+		require.ErrorIs(t, statErr, os.ErrNotExist)
+	}
+}

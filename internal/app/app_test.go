@@ -162,3 +162,53 @@ func TestDryRunWorksWhenDataRootIsLocked(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, res.DryRun)
 }
+
+func TestUninstallSupportsCurrentInstallationIDAndAutoTarget(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	archiveOne, shaOne := buildTestArchive(t, fake)
+	relOne := testRelease(shaOne)
+
+	archiveTwo, shaTwo := buildTestArchive(t, fake)
+	relTwo := testRelease(shaTwo)
+	relTwo.ReleaseTag = "direct-second-" + shaTwo[:8]
+
+	dataRoot := t.TempDir()
+	runner := ffexec.Runner{Timeout: 5 * time.Second, Env: fake.VersionEnv("n9.0.2", "n9.0.2", "n9.0.2")}
+
+	first, err := app.InstallRelease(t.Context(), app.InstallRequest{
+		DataRoot: dataRoot, Release: relOne, ArtifactPath: archiveOne, Apply: true, Runner: runner,
+	})
+	require.NoError(t, err)
+	second, err := app.InstallRelease(t.Context(), app.InstallRequest{
+		DataRoot: dataRoot, Release: relTwo, ArtifactPath: archiveTwo, Apply: true, NoCurrent: true, Runner: runner,
+	})
+	require.NoError(t, err)
+
+	// --current uninstalls the active first installation cleanly.
+	curOut, err := app.Uninstall(app.UninstallRequest{
+		DataRoot: dataRoot, Current: true, Apply: true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, first.RootDir, curOut.RootDir)
+	require.True(t, curOut.Applied)
+
+	// Missing --installation-id returns E1002.
+	_, err = app.Uninstall(app.UninstallRequest{DataRoot: dataRoot, InstallationID: "inst-doesnotexist"})
+	typed, ok := apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E1002, typed.Code)
+
+	// Sole remaining installation is auto-targeted even when current was removed.
+	autoDry, err := app.Uninstall(app.UninstallRequest{DataRoot: dataRoot})
+	require.NoError(t, err)
+	require.Equal(t, second.RootDir, autoDry.RootDir)
+	require.True(t, autoDry.DryRun)
+
+	// --installation-id removes the second installation explicitly.
+	byID, err := app.Uninstall(app.UninstallRequest{
+		DataRoot: dataRoot, InstallationID: second.InstallationID, Apply: true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, second.RootDir, byID.RootDir)
+	require.True(t, byID.Applied)
+}

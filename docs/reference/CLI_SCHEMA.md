@@ -97,18 +97,19 @@
 | 命令 | 状态 |
 |---|---|
 | `version` / `detect` / `validate` / `capabilities` | 已实现 |
-| `provider list` / `provider add` / `resolve` / `download` | 已实现（v1.1.2 冻结） |
-| `install` | 已实现（Phase 5，默认 dry-run） |
+| `provider list` / `provider add` / `resolve` / `download` | 已实现（冻结契约） |
+| `install` | 已实现（默认 dry-run，同资产复用也记录审计 journal） |
 | `env status` / `doctor` | 已实现（只读） |
 | `env set` / `env unset` / `env rollback` | 已实现（默认 dry-run） |
-| `uninstall` | 已实现（默认 dry-run，隔离到 quarantine，可回滚） |
+| `uninstall` | 已实现（默认 dry-run，隔离到 quarantine，支持 `--current`/`--installation-id`/`--unset-env` 与自动定位） |
 | `journal list` / `journal rollback` | 已实现（rollback 默认 dry-run） |
 | `capabilities --only <kind>` | 已实现（单命令、单列表输出） |
-| official provider（默认） | 已实现（FFmpeg-Builds latest 快照，gpl/static/x86_64） |
+| official provider（默认） | 已实现（FFmpeg-Builds latest 快照，gpl/static/x86_64；`resolve` 默认匹配主机平台） |
 | 自定义 provider | 已实现（URL + SHA-256 pin，可选） |
-| `update` | 已实现（v1.1，默认 dry-run 检查；`--apply` 才自更新） |
+| `update` | 已实现（默认 dry-run 检查；`--apply` 原子自更新，Windows 自动延迟清理 `.old` 备份） |
+| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（实验性一键命令，默认直接应用，可用 `--dry-run` 预览） |
 
-18 个命令的 data 表与示例**均已实现**（含 v1.1 的 `update`），并由 `internal/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`（契约校验由 `internal/contracts` 守护）。
+20 个命令（18 个冻结基础命令 + 2 个实验性一键命令）的 data 表与示例**均已实现**，并由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
 
 ### 4.1 `version`
 
@@ -509,9 +510,15 @@ provider 摘要：
 
 `data` 遵循 `onemoreffmpeg.uninstall/v1`：`root_dir` / `dry_run` / `applied` / `journal_id`。
 
-- `--root <ABS>`：必须是 `<data-root>/apps/` 下的安装目录，否则 `OMF-E6007`；也可用 `--release <json>` 或 `--provider` + `--release-tag` 定位；
-- `--apply`：实际删除；不带时为 dry-run；
-- 删除后若 `current` 指向该目录，同时移除 current / current.pointer；
+- 目标定位（以下至多五选一；全部省略时自动选择当前激活的 `current` 或 `<data-root>/apps` 下唯一受管安装）：
+  - `--root <ABS>`：必须是 `<data-root>/apps/` 下的安装目录，否则 `OMF-E6007`；
+  - `--release <json>`：根据 release pin 推导目标目录；
+  - `--provider <id> --release-tag <tag>`：按来源与 release 标签唯一匹配；
+  - `--installation-id <ID>`：扫描 `<data-root>/apps/**/install.json` 按安装 ID 精确匹配；
+  - `--current`：卸载当前 `current` 指向的受管安装（无激活指针返 `OMF-E1002`）；
+- `--unset-env`：先按一致边界清理本工具托管的 PATH / 环境变量 / shim，再将安装目录隔离到 quarantine（失败不执行删除）；
+- `--apply`：实际执行隔离（写入 journal）；不带时为 dry-run；
+- 隔离后若 `current` 指向该目录，同时移除 `current` / `current.pointer`；
 - 不删除下载归档、provider、配置或非本项目管理的目录。
 
 ---
@@ -546,15 +553,15 @@ provider 摘要：
 
 - `--check` 与 `--apply` 互斥，同时给出返回 `OMF-E1001`；
 - 默认 dry-run：只检查不下载、不替换（`applied=false`）；
-- `--apply` 时按平台选择二进制，SHA-256 校验通过后原子替换；Windows 因运行中的 exe 不能覆盖，采用"旧文件改名 → 新文件就位 → 删除旧文件"，任一步失败回滚；
+- `--apply` 时按平台选择二进制，SHA-256 校验通过后原子替换；Windows 因运行中的 exe 不能直接删除，新版本会先原子就位，并把已改名的 `.old` 备份留待下次执行 `update` 时静默自动清理（不污染当前进度条输出）；任一步提交前失败则自动回滚；
 - 进度条走 stderr，`--json` 时不渲染，stdout 仍是纯 JSON 信封；
 - 只支持 amd64（Windows/Linux）产物；其它平台返回 `OMF-E3007`。
 
-### 4.17 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`（v1.2.1 实验性命令）
+### 4.17 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`（v1.2.1+ 实验性命令）
 
 两条高层快捷命令复用已有 `/v1` 安装与卸载 schema（分别返回 `onemoreffmpeg.install/v1` 与 `onemoreffmpeg.uninstall/v1`），默认直接应用，可通过 `--dry-run` 演练、`--no-env` 跳过环境变量修改。
 
-- `one-key-install-ffmpeg`：顺序执行 `resolve`（或 `--release`）→ `download`/`install` → `env set`；
+- `one-key-install-ffmpeg`：顺序执行 `resolve`（或 `--release`）→ `download`/`install` → `env set`；重复执行且未传 `--force` 时幂等复用已有同 SHA-256 安装并写入新的复用回滚 `journal_id`，传入 `--force` 时则执行全新强制覆盖重装；
 - `one-key-uninstall-ffmpeg`：按 `--root` → 当前激活 `current` → `<data-root>/apps` 下唯一受管安装定位目标，校验边界后执行 `env unset` → `uninstall`（0 个安装报 `OMF-E1002`，多个且无激活 `current` 报 `OMF-E7001`）。
 
 ---
@@ -583,4 +590,4 @@ docs/reference/schemas/examples/
 ```
 
 它们是 v1 形状基准，不是完整 JSON Schema Draft 文件。
-这些示例即当前 golden 基准，由 `internal/contracts/TestValidateExamples` 与 `TestGoldenExamplesCoverEveryFrozenCommand` 在 CI 中守护；新增或修改命令/schema 必须同步更新示例与冻结测试。
+这些示例即当前 golden 基准，由 `internal/core/contracts/TestValidateExamples` 与 `TestGoldenExamplesCoverEveryFrozenCommand` 在 CI 中守护；新增或修改命令/schema 必须同步更新示例与冻结测试。

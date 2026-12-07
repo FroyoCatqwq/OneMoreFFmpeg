@@ -1,0 +1,52 @@
+﻿This is free and unencumbered software releas
+ed into the public domain.
+
+Anyone is free to
+ copy, modify, publish, use, compile, sell, o
+r
+distribute this software, either in source 
+code form or as a compiled
+binary, for any pu
+rpose, commercial or non-commercial, and by a
+ny
+means.
+
+In jurisdictions that recognize co
+pyright laws, the author or authors
+of this s
+oftware dedicate any and all copyright intere
+st in the
+software to the public domain. We m
+ake this dedication for the benefit
+of the pu
+blic at large and to the detriment of our hei
+rs and
+successors. We intend this dedication 
+to be an overt act of
+relinquishment in perpe
+tuity of all present and future rights to thi
+s
+software under copyright law.
+
+THE SOFTWARE
+ IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+ KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT 
+LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFR
+INGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LI
+ABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILIT
+Y, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
+OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECT
+ION WITH THE SOFTWARE OR THE USE OR
+OTHER DEA
+LINGS IN THE SOFTWARE.
+
+For more information,
+ please refer to <http://unlicense.org/>
+
+

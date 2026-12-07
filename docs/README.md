@@ -1,10 +1,10 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、下载、安装、环境与能力检查的 CLI。
-> 当前版本 **v1.2.1**（唯一受支持版本）；CLI 外部契约保持冻结。
+> 当前版本 **v1.2.1**（及 `Unreleased` 主线维护）；CLI 外部契约（17 个 `/v1` schema）保持冻结。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
-本目录按用途分为四类（guides / reference / development / releases）；仅描述当前 v1.2.1 的事实。
+本目录按用途分为四类（guides / reference / development / releases）；描述当前 `main` 分支的现行实现。
 
 ## 1. 上手与使用（guides/）
 

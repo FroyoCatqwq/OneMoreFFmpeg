@@ -75,7 +75,9 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - Windows junction / Linux symlink 与 shim 路径差异由同一套 pytest 用例覆盖；
 - `test_cli_full_e2e.py`：全部 18 个冻结命令的 JSON 信封形状、stdout JSON-only（含 help/`--json` 冲突）、
   capabilities 字段级解析（版本/许可证/13 条命令/9 类列表/缓存命中与刷新）、9 种 `--only`、
-  参数互斥（`--release` + provider flags、`--only` + `--help-topic`）、各错误码退出码。
+  参数互斥（`--release` + provider flags、`--only` + `--help-topic`）、各错误码退出码；
+- Go CLI 脚本与集成测试（`cmd/one-more-ffmpeg/testdata/onekey.txtar`、`internal/cli/onekey_test.go`、`internal/app/onekey_test.go`）：
+  覆盖 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 完整在线下载与回滚链路、幂等复用与 `--force`、`--variant nonfree` / `--allow-nonfree` 门禁、以及 `uninstall --current` / `--installation-id` / `--unset-env`。
 
 所有测试使用独立临时 `ONE_MORE_FFMPEG_HOME`。`test_cli_e2e.py` / `test_cli_full_e2e.py` 中的 `env` 用例只测 dry-run；
 `test_env_real_e2e.py` 会真实写入：Linux 通过临时 `HOME` 隔离（shim/`.profile` 写在临时目录），

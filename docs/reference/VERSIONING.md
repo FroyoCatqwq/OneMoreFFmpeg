@@ -1,6 +1,6 @@
 # 版本与发布规范
 
-> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.1.2`。
+> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.2.1`。
 
 ## 1. 版本号含义（v1.0 起适用标准 SemVer）
 
@@ -56,4 +56,6 @@ SHA256SUMS.txt
 | v1.1.2-pre2 | 2026-11-20 | 预发布：第二轮细致修复（update --recover 死代码/状态机、fetch panic、下载 symlink、锁一致性等）+ 文档/CI 一致性（历史版本） |
 | v1.1.2-pre3 | 2026-11-21 | 预发布：新增默认 official provider（FFmpeg-Builds latest 快照，gpl/static/x86_64，数据驱动命名规则，README 链接提示）（历史版本） |
 | v1.1.2-pre4 | 2026-11-20 | 预发布：自定义 URL 目录模式（命名规则/latest.txt/checksum.sha256/TLS 策略），三款官方最新服务器实测（历史版本） |
-| v1.1.2 | 2026-11-21 | 正式版：修复预发布审查发现的 release-line 大小写、Rules 逐字段覆盖、GHE base、digest/nonfree 等问题；全量文档更新。详见 [`release-v1.1.2.md`](../releases/release-v1.1.2.md) |
+| v1.1.2 | 2026-11-21 | 正式版：修复预发布审查发现的 release-line 大小写、Rules 逐字段覆盖、GHE base、digest/nonfree 等问题；全量文档更新（历史版本） |
+| v1.2.0 | 2026-12-07 | MINOR：Go 1.27 现代化重构、`internal/` 分层整理、`encoding/json/v2` 与质量门禁对齐 |
+| v1.2.1 | 2026-12-07 | PATCH：修复 `resolve` 默认目标识别并新增实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`。详见 [`release-v1.2.1.md`](../releases/release-v1.2.1.md) |

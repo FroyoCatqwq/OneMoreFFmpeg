@@ -11,7 +11,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -57,7 +59,15 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 	if ops == nil {
 		ops = realFileOps{}
 	}
+	if err := cleanupCommittedBackupLocked(ops, o.Executable); err != nil {
+		logging.FromContext(ctx).Debug("previous committed backup cleanup skipped", "err", err)
+	}
 	var progress Progress
+	completeProgress := func() {
+		if progress != nil {
+			progress.Complete()
+		}
+	}
 	failProgress := func(err error) {
 		if progress == nil {
 			return
@@ -87,11 +97,8 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		defer progress.Close()
 	}
 
-	if err := o.swapAndCommit(ctx, u, staging, ops, failProgress); err != nil {
+	if err := o.swapAndCommit(ctx, u, staging, ops, completeProgress, failProgress); err != nil {
 		return err
-	}
-	if progress != nil {
-		progress.Complete()
 	}
 	return nil
 }
@@ -232,7 +239,7 @@ func (o Options) buildApplyHTTPClient(assetURL string) *http.Client {
 	return httpClient
 }
 
-func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, ops FileOps, failProgress func(error)) error {
+func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, ops FileOps, completeProgress func(), failProgress func(error)) error {
 	state := updateState{Version: u.Version, Stage: "staged", Executable: o.Executable, Staging: staging}
 	if err := writeState(ops, o.Executable, state); err != nil {
 		failProgress(err)
@@ -298,8 +305,37 @@ func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, o
 	if err := writeState(ops, o.Executable, state); err != nil {
 		logging.FromContext(ctx).Warn("update commit state write failed", "err", err)
 	}
-	if err := ops.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
-		logging.FromContext(ctx).Warn("update backup cleanup failed", "backup", backup, "err", err)
+	// Flush and stop the progress bar BEFORE removing the backup or logging so
+	// stderr status messages can never interleave with an active progress bar.
+	if completeProgress != nil {
+		completeProgress()
 	}
+	if err := ops.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+		// On Windows, deleting a renamed running executable fails with access
+		// denied while this process is alive. Leave state=committed + .old so
+		// the next invocation (or `update --recover`) cleans it cleanly.
+		if isWindowsDeferredBackupError(o.GOOS, err) {
+			logging.FromContext(ctx).Debug("update backup cleanup deferred until process exit", "backup", backup, "err", err)
+			return nil
+		}
+		logging.FromContext(ctx).Warn("update backup cleanup failed", "backup", backup, "err", err)
+		return nil
+	}
+	_ = ops.Remove(statePathFor(o.Executable))
 	return nil
+}
+
+func isWindowsDeferredBackupError(goos string, err error) bool {
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if goos != "windows" {
+		return false
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return true
+	}
+	errno, ok := errors.AsType[syscall.Errno](err)
+	// ERROR_ACCESS_DENIED (5) or ERROR_SHARING_VIOLATION (32)
+	return ok && (errno == 5 || errno == 32)
 }

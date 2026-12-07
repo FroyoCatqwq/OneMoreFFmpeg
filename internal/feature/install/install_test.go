@@ -121,12 +121,30 @@ func TestInstallApplySwitchesCurrentAndJournals(t *testing.T) {
 	require.Len(t, records, 1)
 	require.Equal(t, journal.StatusCommitted, records[0].Status)
 
-	// Applying the same archive is idempotent.
+	// Applying the same archive is idempotent and records a reuse journal.
 	second, err := install.Run(t.Context(), install.Options{
 		DataRoot: root, Release: testRelease(sha), ArchivePath: archivePath, Apply: true,
 	})
 	require.NoError(t, err)
 	require.Equal(t, data.InstallationID, second.InstallationID)
+	require.NotEmpty(t, second.JournalID)
+	require.NotEqual(t, data.JournalID, second.JournalID)
+
+	reuseRecord, err := journal.Read(filepath.Join(root, "journal"), second.JournalID)
+	require.NoError(t, err)
+	require.Equal(t, "1", reuseRecord.Details["reused"])
+	detail, err := install.Rollback(root, reuseRecord)
+	require.NoError(t, err)
+	require.Equal(t, "install reuse rolled back", detail)
+	require.DirExists(t, data.RootDir)
+
+	// Re-applying with Force: false and EmitLock: true honors EmitLock.
+	third, err := install.Run(t.Context(), install.Options{
+		DataRoot: root, Release: testRelease(sha), ArchivePath: archivePath, Apply: true, EmitLock: true,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, third.JournalID)
+	require.FileExists(t, filepath.Join(third.RootDir, "ffmpeg-trio.lock"))
 
 	recordBody, err := os.ReadFile(filepath.Join(data.RootDir, "install.json"))
 	require.NoError(t, err)

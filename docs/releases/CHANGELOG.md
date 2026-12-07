@@ -3,6 +3,19 @@
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 本文件列出 v1.1.2-pre1 之后的变更；更早版本仅以 `docs/releases/release-v*.md` 历史记录形式保留。
 
+## [Unreleased]
+
+### Added
+- 引入 `github.com/vbauerster/mpb/v8`（`v8.17.0`）并在 `internal/infra/output` 中实现基于 `mpb` 的 TTY 动画进度条与确定大小/未知大小下载进度渲染，配合 `mpb.WithAutoRefresh()` 与 `sync.Once` 收尾刷新；明确暂缓引入 `bytedance/sonic`（继续使用 Go 1.27 标准库 `encoding/json/v2`）。
+- 完善 `uninstall` 易用性：新增 `--current`、`--installation-id`、`--unset-env` 参数，并支持在省略定位参数时自动选择激活的 `current` 或 `<data-root>/apps` 下唯一受管安装。
+- 扩充 `cmd/one-more-ffmpeg/testdata/onekey.txtar`、`internal/cli/onekey_test.go` 与 `internal/app/app_test.go`，全面验证 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 与 `uninstall` 全部定位及清理场景。
+- 更新 `THIRD_PARTY_NOTICES.md`、`README.md`、`docs/guides/*`、`docs/reference/*`、`docs/development/*` 与 man 手册，同步依赖与命令用法说明。
+
+### Fixed
+- 修复 Windows 上执行 `one-more-ffmpeg update --apply` 时直接删除正在运行程序改名后的 `.old` 备份触发 `WRN update backup cleanup failed` 并穿插进活跃进度条的问题：提交新可执行文件后先 flush 进度输出、将 Windows 上被锁定的 `.old` 备份降级为静默延迟清理，并在 `Recover()` 提交态与下次 `update` / `Apply()` 启动时自动清理遗留备份及状态文件。
+- 修复 `internal/app` 按 `--installation-id` 检索 `install.json` 时未读取嵌套 `installation.installation_id` 字段的问题。
+- 修复 `install` 对同 SHA-256 已安装版本的复用逻辑与 `--force` 交互问题：非 `--force` 幂等复用在 `--apply` 时写入带 `reused=1` 的已提交 journal（满足 `contracts.ValidateInstall` 对非 dry-run `journal_id` 的校验并支持回滚还原 `current`）；传入 `--force` 时绕过复用分支执行完整覆盖重装。
+
 ## [1.2.1] — 2026-12-07
 
 Bug 修复与实验性一键安装/卸载命令。

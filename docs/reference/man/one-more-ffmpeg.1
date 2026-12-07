@@ -60,8 +60,13 @@ Download and verify the pinned asset. FILE may be UTF-8 or UTF-16 JSON.
 .B install --release FILE [--apply] --json
 Extract into a versioned directory, validate the trio and switch current.
 .TP
-.B uninstall --root DIR [--apply] --json
-Move a managed installation into quarantine; reversible via journal rollback.
+.B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--apply] --json
+Move a managed installation into quarantine; defaults to the active
+.B current
+pointer or sole managed installation when no locator is provided. Reversible via
+journal rollback. Pass
+.B --unset-env
+to also remove managed PATH/variables/shims before quarantining.
 .TP
 .B one-key-install-ffmpeg [--dry-run] [--no-env] [--json]
 [Experimental] Resolve, download, install FFmpeg and configure environment in a

@@ -9,7 +9,7 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 
 > **仅 v1.2.1 受支持**：旧版本（v1.2.0 及更早）不再维护，请始终使用当前版本；仓库内 `docs/releases/` 的旧版说明仅作历史记录。
 
-🟢 **第一次用？先看 [`新手上手指南`](docs/guides/HOWTO.md)。黄金顺序：`resolve`（默认官方 latest）→ `download/install --apply` → `env set --apply` → 开新终端 → `ffmpeg` 可用。**
+🟢 **第一次用？先看 [`新手上手指南`](docs/guides/HOWTO.md)。黄金顺序：`resolve`（默认官方 latest）→ `download/install --apply` → `env set --apply` → 开新终端 → `ffmpeg` 可用；也可直接尝试实验性一键命令 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`。**
 
 默认下载 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) 的 **master 最新快照 / gpl / static / x86_64**；稳定版（n*）暂不支持；系统要求请查看[上游 README](https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme)。
 
@@ -28,10 +28,10 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 
 已实现：发现（PATH / 环境变量 / 指定目录 / 常见目录 / 显式 `--scan` 全盘扫描）、三件套校验、13 项能力检查（带缓存）、
 默认 FFmpeg-Builds 官方 latest 快照 + 可选自定义 URL、下载（SHA-256 校验）、
-安装（安全解压、版本化目录、`current`、journal）、`uninstall`、`env status|set|unset|rollback`、
+安装（安全解压、版本化目录、`current`、journal）、`uninstall`（支持默认自动定位 `current`/唯一安装、`--current`、`--installation-id`、`--unset-env`）、`env status|set|unset|rollback`、
 `journal list|rollback`、`doctor` 及实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`，共 20 个命令（18 个冻结基础命令 + 2 个实验性一键命令）。常规写入类命令默认 dry-run，需 `--apply`；一键命令默认应用并支持 `--dry-run` 预览；`download` 与能力缓存会立即写文件。
 
-明确不做：包管理器识别（Scoop/winget/apt 管理第三方 FFmpeg）、Go API / 插件 / JSON-RPC / C ABI、GUI/TUI、FFmpeg 自构建、私有制品库、**后台自动更新 / 静默替换 / 常驻更新服务**（v1.1 起已支持用户主动执行的 `update` 检查与 `update --apply` 自更新，二者不等同）。
+明确不做：包管理器识别（Scoop/winget/apt 管理第三方 FFmpeg）、Go API / 插件 / JSON-RPC / C ABI、GUI/TUI、FFmpeg 自构建、私有制品库、**后台自动更新 / 静默替换 / 常驻更新服务**（已支持用户主动执行的 `update` 检查与 `update --apply` 自更新，Windows 下会在下次执行 `update` 时自动清理被锁定的 `.old` 备份）。
 
 对外契约只有 **CLI 参数 + stdout JSON（或文件产物）+ stderr 日志 + 退出码**：
 
@@ -46,7 +46,7 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 | 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27`，CI 采用 1.27.x 补丁版本，`CGO_ENABLED=0` 交叉编译 |
 | 平台 | Windows x64 + Linux x86_64 |
 | CLI | `one-more-ffmpeg`（不提供 `omf` 内置别名；HOWTO 中 `omf` 是用户自定义 alias） |
-| 组件 | `urfave/cli/v3`、`pelletier/go-toml/v2`（TOML 1.1）、`log/slog` + `lmittmann/tint` |
+| 组件 | `urfave/cli/v3`、`vbauerster/mpb/v8`（TTY 进度条）、`go-pretty/v6/table`（表格）、`pelletier/go-toml/v2`（TOML 1.1）、`log/slog` + `lmittmann/tint`、标准库 `encoding/json/v2` |
 | 安装源 | 默认 official（FFmpeg-Builds latest，gpl/static/x86_64）+ 可选自定义 URL（http/https）；nonfree 仅本地使用 |
 | 外部集成 | 只调用 CLI 可执行文件，见 [`集成指南`](docs/guides/INTEGRATION.md) |
 | 版本规范 | SemVer；schema/错误码/目录布局显式版本化，见 [`VERSIONING.md`](docs/reference/VERSIONING.md) |

@@ -10,8 +10,9 @@ import (
 	"time"
 
 	"github.com/dustin/go-humanize"
-	"github.com/jedib0t/go-pretty/v6/progress"
 	"github.com/mattn/go-isatty"
+	"github.com/vbauerster/mpb/v8"
+	"github.com/vbauerster/mpb/v8/decor"
 )
 
 func humanBytes(n int64) string { return humanize.Bytes(uint64(n)) }
@@ -133,71 +134,123 @@ func (s *stepProgress) Abort() {
 
 func (s *stepProgress) Close() { /* no renderer resources */ }
 
-// barProgress renders an animated bar on a TTY via go-pretty.
-type barProgress struct {
-	writer  progress.Writer
-	tracker *progress.Tracker
-	term    terminalState
-	done    chan struct{}
-	close   sync.Once
+// mpbProgress renders an animated bar on a TTY via github.com/vbauerster/mpb/v8.
+type mpbProgress struct {
+	w         io.Writer
+	label     string
+	total     int64
+	container *mpb.Progress
+	bar       *mpb.Bar
+	mu        sync.Mutex
+	current   int64
+	term      terminalState
+	waitOnce  sync.Once
 }
 
-func (b *barProgress) Update(n int64) {
-	// With AutoStopDisabled the bar never auto-completes when value reaches
-	// total. Clamp below total so a failed checksum after a full byte stream
-	// cannot show 100%; only Complete() sets the final value.
-	if b.tracker.Total > 1 && n >= b.tracker.Total {
-		n = b.tracker.Total - 1
+func newMPBProgress(w io.Writer, label string, total int64) *mpbProgress {
+	container := mpb.New(
+		mpb.WithOutput(w),
+		mpb.WithRefreshRate(100*time.Millisecond),
+		mpb.WithAutoRefresh(),
+	)
+	var bar *mpb.Bar
+	if total > 0 {
+		bar = container.New(total,
+			mpb.BarStyle().Lbound("[").Filler("=").Tip(">").Padding("-").Rbound("]"),
+			mpb.PrependDecorators(
+				decor.Name(label+" "),
+			),
+			mpb.AppendDecorators(
+				decor.Counters(decor.SizeB1024(0), "% .2f / % .2f"),
+				decor.Percentage(decor.WCSyncSpace),
+				decor.AverageSpeed(decor.SizeB1024(0), "% .2f", decor.WCSyncSpace),
+				decor.OnComplete(decor.AverageETA(decor.ET_STYLE_GO, decor.WCSyncSpace), "done"),
+			),
+		)
+	} else {
+		bar = container.New(0,
+			mpb.SpinnerStyle(),
+			mpb.PrependDecorators(
+				decor.Name(label+" "),
+			),
+			mpb.AppendDecorators(
+				decor.Current(decor.SizeB1024(0), "% .2f"),
+				decor.AverageSpeed(decor.SizeB1024(0), "% .2f", decor.WCSyncSpace),
+			),
+		)
 	}
-	b.tracker.SetValue(n)
-}
-
-func (b *barProgress) finishRenderer() {
-	select {
-	case <-b.done:
-	case <-time.After(2 * time.Second):
+	return &mpbProgress{
+		w:         w,
+		label:     label,
+		total:     total,
+		container: container,
+		bar:       bar,
 	}
 }
 
-func (b *barProgress) Complete() {
-	b.term.set("completed", func() {
-		if b.tracker.Total > 0 {
-			b.tracker.SetValue(b.tracker.Total)
-		}
-		b.tracker.MarkAsDone()
-		b.finishRenderer()
+func (b *mpbProgress) waitRenderer() {
+	b.waitOnce.Do(func() {
+		b.container.Wait()
 	})
 }
 
-func (b *barProgress) Fail(err error) {
+func (b *mpbProgress) Update(n int64) {
+	if b.term.current() != "" {
+		return
+	}
+	// Never mark 100% before Complete(): receiving all bytes does not mean the
+	// SHA-256 verification or commit succeeded.
+	clamped := n
+	if b.total > 1 && clamped >= b.total {
+		clamped = b.total - 1
+	}
+	b.mu.Lock()
+	if clamped > b.current {
+		b.current = clamped
+	}
+	cur := b.current
+	b.mu.Unlock()
+	b.bar.SetCurrent(cur)
+}
+
+func (b *mpbProgress) Complete() {
+	b.term.set("completed", func() {
+		if b.total > 0 {
+			b.bar.SetCurrent(b.total)
+		} else {
+			b.bar.SetTotal(-1, true)
+		}
+		b.waitRenderer()
+	})
+}
+
+func (b *mpbProgress) Fail(err error) {
 	if err == nil {
 		err = errors.New("unknown error")
 	}
 	b.term.set("failed", func() {
-		// MarkAsErrored keeps the last real value and never renders completion.
-		b.tracker.MarkAsErrored()
-		b.tracker.UpdateMessage(fmt.Sprintf("%s (failed: %v)", b.tracker.Message, err))
-		b.finishRenderer()
+		b.bar.Abort(false)
+		b.waitRenderer()
+		_, _ = fmt.Fprintf(b.w, "%s: failed (%v)\n", b.label, err)
 	})
 }
 
-func (b *barProgress) Abort() {
+func (b *mpbProgress) Abort() {
 	b.term.set("aborted", func() {
-		b.tracker.MarkAsErrored()
-		b.tracker.UpdateMessage(b.tracker.Message + " (cancelled)")
-		b.finishRenderer()
+		b.bar.Abort(false)
+		b.waitRenderer()
+		_, _ = fmt.Fprintf(b.w, "%s: cancelled\n", b.label)
 	})
 }
 
-func (b *barProgress) Close() {
-	b.close.Do(func() {
-		// Only stop the renderer; never mark success.
-		if b.term.current() == "" {
-			b.tracker.MarkAsErrored()
-			b.tracker.UpdateMessage(b.tracker.Message + " (stopped)")
-		}
-		b.finishRenderer()
+func (b *mpbProgress) Close() {
+	// Only release renderer resources; never mark success or inject failure output
+	// if a terminal transition already occurred.
+	b.term.set("closed", func() {
+		b.bar.Abort(false)
+		b.waitRenderer()
 	})
+	b.waitRenderer()
 }
 
 // interactive reports whether animated progress is appropriate for w.
@@ -225,25 +278,5 @@ func NewProgress(w io.Writer, label string, total int64) Progress {
 	if !interactive(w) {
 		return &stepProgress{w: w, label: label, total: total}
 	}
-
-	pw := progress.NewWriter()
-	pw.SetOutputWriter(w)
-	pw.SetAutoStop(true)
-	pw.SetTrackerLength(25)
-	pw.SetMessageLength(24)
-	pw.SetNumTrackersExpected(1)
-	pw.SetStyle(progress.StyleDefault)
-	pw.SetUpdateFrequency(100 * time.Millisecond)
-
-	tracker := &progress.Tracker{
-		Message: label, Total: total, Units: progress.UnitsBytes,
-		AutoStopDisabled: true, // only Complete() may mark success
-	}
-	pw.AppendTracker(tracker)
-	p := &barProgress{writer: pw, tracker: tracker, done: make(chan struct{})}
-	go func() {
-		pw.Render()
-		close(p.done)
-	}()
-	return p
+	return newMPBProgress(w, label, total)
 }

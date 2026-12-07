@@ -1,16 +1,15 @@
 // Package output is the single presentation boundary for OneMoreFFmpeg.
 //
 // No CLI command imports a presentation third-party library directly: JSON
-// encoding (encoding/json/v2), pretty-printing (tidwall/pretty), tables and
-// progress bars (go-pretty) are all hidden behind this package. Command code
-// only calls output.JSON / output.Table / output.NewProgress.
+// encoding (encoding/json/v2), pretty-printing (tidwall/pretty), tables
+// (go-pretty) and progress bars (vbauerster/mpb) are all hidden behind this
+// package. Command code only calls output.JSON / output.Table / output.NewProgress.
 package output
 
 import (
 	"encoding/json/v2"
 	"io"
 
-	"github.com/jedib0t/go-pretty/v6/progress"
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/tidwall/pretty"
 )
@@ -65,7 +64,7 @@ func Table(headers []string, rows [][]string) string {
 	return t.Render()
 }
 
-// Bytes formats a byte count for human display (delegates to go-pretty).
+// Bytes formats a byte count for human display.
 func Bytes(n int64) string {
-	return progress.FormatBytes(n)
+	return humanBytes(max(n, 0))
 }

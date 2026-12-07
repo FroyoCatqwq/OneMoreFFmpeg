@@ -96,6 +96,19 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 		}
 		return "installation restored from " + quarantine, nil
 	case "install":
+		if record.Details["reused"] == "1" {
+			switch {
+			case record.Details["current_existed"] == "0":
+				if err := restoreCurrentState(dataRoot, "", model.CurrentMissing); err != nil {
+					return "", err
+				}
+			case currentTarget != "":
+				if err := restoreCurrent(dataRoot, currentTarget, record.Details["current_kind"]); err != nil {
+					return "", err
+				}
+			}
+			return "install reuse rolled back", nil
+		}
 		restorePath := target
 		if original != "" {
 			restorePath = original

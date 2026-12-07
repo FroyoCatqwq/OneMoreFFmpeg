@@ -224,7 +224,7 @@ errors / model / output / cache / buildinfo / deps / testutil
 | `install` | 版本化目录、install metadata、current 指针、卸载/恢复基础动作 | 不自己取得 DataRoot 事务锁；由最外层协调者持锁 |
 | `env` | 环境变量、PATH、shell rc / shim 写入与回滚计划 | 不自行取得 DataRoot 事务锁；平台 IO 走 `platform` |
 | `journal` | 写操作状态记录与恢复数据 | journal 自己的文件级跨进程保护不能被 DataRoot 锁替代 |
-| `selfupdate` | 当前 CLI 检查、下载、暂存、替换、恢复 | 与安装 data-root 事务分开；保留 `FileOps` 测试注入 |
+| `selfupdate` | 当前 CLI 检查、下载、暂存、替换、恢复（Windows 延迟清理 `.old` 备份并先完成进度刷新） | 与安装 data-root 事务分开；保留 `FileOps` 测试注入 |
 | `doctor` | 安装健康状态检查 | 尽量只读；汇总 feature 状态而不是实施修复 |
 | `ffexec` | 执行 FFmpeg 进程、超时/取消、输出限制、平台进程树终止 | 不拼 shell 命令；参数数组；统一进程终止行为 |
 | `platform` | Windows/Linux 文件系统、链接、环境和权限差异适配 | 不依赖 feature；目标状态不依赖 `model` |
@@ -237,7 +237,7 @@ errors / model / output / cache / buildinfo / deps / testutil
 | `core/errors` | 稳定错误码、错误构造和错误映射 | 零内部依赖；已有错误码视为兼容数据，不随意删除 |
 | `infra/config` | TOML 配置解析、默认值与约束 | 不执行实际业务；复用 `infra/netpolicy` 校验 proxy |
 | `infra/logging` | slog / tint 设置、context logger | 日志写 stderr；禁止敏感 token / header 泄露 |
-| `infra/output` | JSON、human-readable、进度输出实现 | 零内部依赖；进度接口由 `download` / `selfupdate` 各自定义 |
+| `infra/output` | JSON（`encoding/json/v2`）、`go-pretty` 表格、`mpb/v8` TTY 进度输出实现 | 零内部依赖；进度接口由 `download` / `selfupdate` 各自定义 |
 | `core/buildinfo` | 编译注入的版本、commit、构建时间 | 零内部依赖 |
 | `infra/netpolicy` | Strict/Custom HTTP URL 校验、redirect-chain 策略与有界文本抓取 | 保持控制平面 HTTPS 与自定义来源 HTTP/HTTPS 风险域分离 |
 | `infra/fsatomic` | Tempfile + Sync + Chmod + Rename 原子写与路径预留 | 仅承载普通原子写，不合并 `lockedfile` 或下载 `.bak` 提交 |
@@ -465,7 +465,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 9. `internal/infra/netpolicy` 显式区分 Strict（控制平面 HTTPS）与 Custom（允许自定义 HTTP/HTTPS）策略，并先校验 redirect 目标合法性再判定最大跳数、阻止跨链降级并验证自定义回调后的 `req.URL`。
 10. `internal/infra/fsatomic` 封装 temp + Sync + Chmod + Rename 语义，不篡改 `lockedfile`、下载 `.bak` 提交、`selfupdate.FileOps` 与 `platform` 链接替换语义。
 11. `internal/deps` 等 dead code 及冗余 `cache/fileio.go`、`github.LatestRelease`/`ReleaseByTag`、`selfupdate.Options.Now`、`platform.LinkKind` 已移除；`cache.Store` 已实际接入 `feature/capabilities`。
-12. 对外 CLI JSON v1、18 个命令、17 个 `/v1` schema、错误码与安装目录布局保持完全兼容。
+12. 对外 CLI JSON v1、18 个冻结基础命令（另加 2 个实验性一键命令共 20 命令）、17 个 `/v1` schema、错误码与安装目录布局保持完全兼容。
+13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；`selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
 
 ## 14. 目录重组与实测规模（refactor/modular-cleanup）
 

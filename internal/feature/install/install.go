@@ -72,12 +72,9 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		if existing.Installation.AssetSHA256 != opts.Release.AssetSHA256 && !opts.Force {
 			return model.InstallData{}, apperrors.New(apperrors.E5003, "install directory already exists with another asset").WithDetails(map[string]any{"dir": targetDir})
 		}
-		if existing.Installation.AssetSHA256 == opts.Release.AssetSHA256 {
+		if existing.Installation.AssetSHA256 == opts.Release.AssetSHA256 && !opts.Force {
 			data := existing.Installation
 			data.DryRun = !opts.Apply
-			// This branch reuses an existing install and creates NO journal, so
-			// carrying install.json's id from a previous apply would point at a
-			// transaction that has nothing to do with this run.
 			data.JournalID = ""
 			data.CurrentPointer = currentType(opts.DataRoot, targetDir)
 			if opts.Apply {
@@ -94,6 +91,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 				if err := validateBinaries(ctx, opts.Runner, targetDir); err != nil {
 					return model.InstallData{}, err
 				}
+				previousKind, previousTarget := InspectCurrent(opts.DataRoot)
 				if !opts.NoCurrent {
 					pointer, switchErr := switchCurrent(opts.DataRoot, targetDir)
 					if switchErr != nil {
@@ -110,6 +108,31 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 						return model.InstallData{}, err
 					}
 				}
+				journalID := journal.NewID()
+				journalDir := filepath.Join(opts.DataRoot, "journal")
+				currentExisted := "1"
+				if previousKind == model.CurrentMissing {
+					currentExisted = "0"
+				}
+				recordEntry := journal.Record{
+					ID:     journalID,
+					Action: "install",
+					Status: journal.StatusCommitted,
+					Target: targetDir,
+					Details: map[string]string{
+						"provider":        opts.Release.Provider,
+						"release_tag":     opts.Release.ReleaseTag,
+						"asset_sha256":    opts.Release.AssetSHA256,
+						"reused":          "1",
+						"current_kind":    previousKind,
+						"current_target":  previousTarget,
+						"current_existed": currentExisted,
+					},
+				}
+				if err := journal.Write(journalDir, recordEntry); err != nil {
+					return model.InstallData{}, err
+				}
+				data.JournalID = journalID
 				if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Installation: data}); err != nil {
 					return model.InstallData{}, err
 				}

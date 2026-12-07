@@ -1,8 +1,11 @@
 package app
 
 import (
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -18,12 +21,14 @@ import (
 
 // UninstallRequest selects one managed installation to remove or preview.
 type UninstallRequest struct {
-	DataRoot   string
-	Root       string
-	Release    *model.Release
-	Provider   string
-	ReleaseTag string
-	Apply      bool
+	DataRoot       string
+	Root           string
+	Release        *model.Release
+	Provider       string
+	ReleaseTag     string
+	InstallationID string
+	Current        bool
+	Apply          bool
 }
 
 // Uninstall validates installation boundaries and, when Apply is true, holds
@@ -126,12 +131,23 @@ func Uninstall(req UninstallRequest) (model.UninstallData, error) {
 	return data, nil
 }
 
+// ResolveUninstallRoot resolves the target installation root for `uninstall`.
+// Explicit locators (--root, --release, --provider/--release-tag, --installation-id,
+// --current) take precedence; when omitted, it defaults to active `current` or
+// the sole managed installation under <data-root>/apps.
+func ResolveUninstallRoot(req UninstallRequest) (string, error) {
+	return resolveUninstallRoot(req)
+}
+
 func resolveUninstallRoot(req UninstallRequest) (string, error) {
 	if root := strings.TrimSpace(req.Root); root != "" {
 		return root, nil
 	}
 	if req.Release != nil {
 		return install.TargetDir(req.DataRoot, *req.Release), nil
+	}
+	if (req.Provider != "") != (req.ReleaseTag != "") {
+		return "", apperrors.New(apperrors.E7001, "--provider and --release-tag must be used together")
 	}
 	if req.Provider != "" && req.ReleaseTag != "" {
 		pattern := filepath.Join(req.DataRoot, "apps", req.Provider, req.ReleaseTag, "*")
@@ -142,7 +158,67 @@ func resolveUninstallRoot(req UninstallRequest) (string, error) {
 		}
 		return matches[0], nil
 	}
-	return "", apperrors.New(apperrors.E7001, "use --root, --release, or --provider with --release-tag")
+	if id := strings.TrimSpace(req.InstallationID); id != "" {
+		return resolveRootByInstallationID(req.DataRoot, id)
+	}
+	if req.Current {
+		if _, target := install.InspectCurrent(req.DataRoot); target != "" {
+			if _, err := os.Stat(filepath.Join(target, "install.json")); err == nil {
+				return target, nil
+			}
+		}
+		return "", apperrors.New(apperrors.E1002, "no active current FFmpeg installation to uninstall")
+	}
+	return ResolveOneKeyUninstallRoot(req.DataRoot, "")
+}
+
+func resolveRootByInstallationID(dataRoot, installationID string) (string, error) {
+	appsRoot := filepath.Join(dataRoot, "apps")
+	rootFS, err := os.OpenRoot(appsRoot)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", apperrors.New(apperrors.E1002, "installation not found").
+				WithDetails(map[string]any{"installation_id": installationID})
+		}
+		return "", apperrors.New(apperrors.E5009, "managed installations cannot be scanned").WithCause(err.Error())
+	}
+	defer func() { _ = rootFS.Close() }()
+
+	var matched string
+	walkErr := fs.WalkDir(rootFS.FS(), ".", func(relPath string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if entry.IsDir() || entry.Name() != "install.json" {
+			return nil
+		}
+		raw, readErr := rootFS.ReadFile(filepath.FromSlash(relPath))
+		if readErr != nil {
+			return nil
+		}
+		var meta struct {
+			InstallationID string `json:"installation_id"`
+			Installation   struct {
+				InstallationID string `json:"installation_id"`
+			} `json:"installation"`
+		}
+		if json.Unmarshal(raw, &meta) == nil && cmp.Or(meta.Installation.InstallationID, meta.InstallationID) == installationID {
+			matched = filepath.Join(appsRoot, filepath.Dir(filepath.FromSlash(relPath)))
+			return fs.SkipAll
+		}
+		return nil
+	})
+	if walkErr != nil {
+		return "", apperrors.New(apperrors.E5009, "managed installations cannot be scanned").WithCause(walkErr.Error())
+	}
+	if matched == "" {
+		return "", apperrors.New(apperrors.E1002, "installation not found").
+			WithDetails(map[string]any{"installation_id": installationID})
+	}
+	return matched, nil
 }
 
 func samePath(left, right string) bool {

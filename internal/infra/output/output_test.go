@@ -46,3 +46,8 @@ func TestProgressNoPanic(t *testing.T) {
 	p.Complete() // idempotent
 	p.Close()
 }
+
+func TestBytesFormatting(t *testing.T) {
+	require.Equal(t, "0 B", output.Bytes(-5))
+	require.Contains(t, output.Bytes(1536), "1.5")
+}

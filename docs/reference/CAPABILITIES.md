@@ -1,9 +1,9 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.1.2 现行，契约已冻结
+> 状态：v1.2.1+ 现行，契约已冻结
 > 范围：v1 只支持用户列出的 13 个 FFmpeg 参数 / 能力入口
 > 原则：原样调用 FFmpeg、结构化解析、保留原文哈希
-> 实现入口：`internal/capabilities/`；CLI：`capabilities`
+> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities`
 > 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)
 
 ---
@@ -244,7 +244,7 @@ ffmpeg -hide_banner -buildconf
 
 ---
 
-## 9. CLI 映射（v1.1.2 冻结）
+## 9. CLI 映射（v1 契约冻结）
 
 ```text
 one-more-ffmpeg capabilities --dir <PATH> --json

@@ -91,3 +91,22 @@ func TestErrorsJoinOnDoubleFailure(t *testing.T) {
 	require.True(t, strings.Contains(msg, "restore previous executable"))
 	require.True(t, strings.Contains(msg, "backup retained"))
 }
+
+func TestRecoverCommittedRemovesLeftoverBackup(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "omf.exe")
+	backup := exe + ".old"
+	ops := realFileOps{}
+	require.NoError(t, ops.WriteFile(exe, []byte("new"), 0o755))
+	require.NoError(t, ops.WriteFile(backup, []byte("old"), 0o755))
+	require.NoError(t, writeState(ops, exe, updateState{
+		Version: "1.2.1", Stage: "committed", Executable: exe, Backup: backup,
+	}))
+	out, err := (Options{Executable: exe, FileOps: ops}).Recover()
+	require.NoError(t, err)
+	require.Equal(t, "already-committed", out)
+	_, err = os.Stat(backup)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	_, err = os.Stat(statePathFor(exe))
+	require.ErrorIs(t, err, os.ErrNotExist)
+}

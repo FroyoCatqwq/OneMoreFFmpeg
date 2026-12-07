@@ -122,6 +122,12 @@ func (o Options) Recover() (string, error) {
 	}
 	switch state.Stage {
 	case "committed":
+		if state.Backup != "" {
+			if err := ops.Remove(state.Backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return "", apperrors.New(apperrors.E5009, "remove committed update backup failed").
+					WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
+			}
+		}
 		_ = ops.Remove(statePathFor(o.Executable))
 		return "already-committed", nil
 	case "replaced":
@@ -154,4 +160,45 @@ func (o Options) Recover() (string, error) {
 		_ = ops.Remove(statePathFor(o.Executable))
 		return "cleaned-staging", nil
 	}
+}
+
+// CleanupCommittedBackup sweeps any leftover `.old` executable backup and state
+// file from a previously committed Windows self-update once the old process exits.
+func (o Options) CleanupCommittedBackup() error {
+	o = o.normalized()
+	if strings.TrimSpace(o.Executable) == "" {
+		return nil
+	}
+	unlock, err := o.acquireUpdateLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	ops := o.FileOps
+	if ops == nil {
+		ops = realFileOps{}
+	}
+	return cleanupCommittedBackupLocked(ops, o.Executable)
+}
+
+func cleanupCommittedBackupLocked(ops FileOps, executable string) error {
+	state, err := readState(ops, executable)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if state.Stage != "committed" {
+		return nil
+	}
+	if state.Backup != "" {
+		if err := ops.Remove(state.Backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return apperrors.New(apperrors.E5009, "remove committed update backup failed").
+				WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
+		}
+	}
+	_ = ops.Remove(statePathFor(executable))
+	return nil
 }

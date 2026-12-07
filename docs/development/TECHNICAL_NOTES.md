@@ -1,7 +1,7 @@
 # 技术点与注意点
 
-> 状态：v1.1.2 现行，CLI 外部契约已冻结
-> Go：`go.mod` 声明 `go 1.27`；当前`go.mod` 声明 `go 1.27`（CI 采用 1.27.x 补丁版本）
+> 状态：v1.2.1+ 现行，CLI 外部契约已冻结
+> Go：`go.mod` 声明 `go 1.27`；CI 采用 `1.27.x` 补丁版本
 > 平台：Windows x64 + Linux x86_64
 > 当前范围：CLI-first；不做包管理器识别；不做 Go API / 插件
 
@@ -37,7 +37,8 @@ Go 业务代码已在 Phase 1–7 全部实现并通过测试；项目状态与�
 - `slices` / `maps` / `cmp`；
 - `debug/buildinfo`；
 - `net/http` 客户端超时与重定向控制；
-- `encoding/json` 稳定输出。
+- `encoding/json/v2` 稳定输出（`bytedance/sonic` 经评估暂缓至 1.3+ 考量）；
+- `vbauerster/mpb/v8` TTY 进度条（`internal/infra/output`，非 TTY 自动退化为纯文本阶段日志）。
 
 限制：
 
