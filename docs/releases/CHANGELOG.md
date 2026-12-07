@@ -3,6 +3,28 @@
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 本文件列出 v1.1.2-pre1 之后的变更；更早版本仅以 `docs/releases/release-v*.md` 历史记录形式保留。
 
+## [1.2.0] — 2026-12-07
+
+架构模块化重整、安全硬化与 Go 1.20–1.27 全量现代化的正式版本，CLI 外部契约（18 命令 / 17 `/v1` schema / 退出码 / `<data-root>` 布局）保持完全兼容。
+
+### Added
+- `internal/app` 跨模块写事务层（`install` / `uninstall` / `env` / `journal`），作为生产路径中唯一的 `lock.DataRoot` 持有者。
+- `internal/infra/netpolicy`（Strict HTTPS vs Custom HTTP/HTTPS 策略、redirect 目标预检、全链防降级与回调后校验）与 `internal/infra/fsatomic`。
+
+### Changed
+- 重组源码为 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（35 个 package），CLI 内部直接依赖由 22 降至 19；消除 `platform -> model`、`contracts -> capabilities` 与 `download/selfupdate -> output` 逆向依赖。
+- 将 `cache.Store`（`otter/v2`）真实接入 `capabilities` 缓存路径；升级 `go-pretty/v6 v6.9.5`、`klauspost/compress v1.20.5`、`tidwall/pretty v1.3.1`、`ulikunitz/xz v0.5.18`。
+- 使用 Go 1.20–1.27 特性与标准库全量重写：`errors.AsType`、Go 1.26 `new(expr)`、`os.OpenRoot` / `*os.Root` 解压沙箱、`slices`/`maps`/`cmp.Or`、`strings.SplitSeq`/`Cut`/`CutPrefix`/`CutSuffix`、`sync.OnceFunc`、`errors.Join` 与测试集 `t.Context()`。
+- 同步更新架构文档、man 页、reference 与 `.golangci.yml` 路径映射。
+
+### Fixed
+- 修复 Windows 8.3 短/长路径单测断言，并在 `cmd/one-more-ffmpeg` `script_test.go` 中按工作目录隔离 `GOCOVERDIR`。
+- 修复 `netpolicy` 重定向检查顺序与回调绕过风险；为 `selfupdate` 增加 `.update.lock` 互斥锁、`crypto/rand` 临时文件名与 `OMF-E*` 错误包装。
+- 修正 `PROVIDER_RESOLVER.md`、`README.md`、`MIGRATION.md`、`CLI_SCHEMA.md` 与示例 JSON 中的过时描述。
+
+### Removed
+- 删除 dead code `internal/deps`、冗余 `cache/fileio.go`，以及未使用的 `selfupdate.Options.Now`、`platform.LinkKind` 与 `github.LatestRelease`/`ReleaseByTag`。
+
 ## [1.1.2] — 2026-11-21
 
 首个包含自定义 URL 目录模式的稳定版本。

@@ -1,7 +1,7 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.1.2 (2026-11-21)
-> Date: 2026-11-21
+> Status: maintained; reviewed alongside v1.2.0 (2026-12-07)
+> Date: 2026-12-07
 > Project license: GPL-3.0-only (see root LICENSE)
 
 This file lists Go modules recorded by `go list -m all`. License texts are copied under `third_party/licenses/` where available. Keep this list in sync whenever `go.mod` changes. Automated license checking via CI is not implemented yet.

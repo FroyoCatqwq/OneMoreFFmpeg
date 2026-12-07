@@ -22,6 +22,7 @@ linters:
       # idiomatic Go. Real write/commit errors are checked explicitly.
       exclude-functions:
         - (*os.File).Close
+        - (*os.Root).Close
         - (io.Closer).Close
         - os.Remove
         - os.RemoveAll
@@ -33,16 +34,16 @@ linters:
         linters: [gosec]
       # Best-effort Close of zip/registry handles and a stderr print: nothing
       # actionable if these fail (archive already consumed, registry read-only).
-      - path: internal/archive/archive.go
+      - path: internal/feature/archive/zip.go
         text: "reader.Close"
         linters: [errcheck]
-      - path: internal/platform/env_windows.go
+      - path: internal/infra/platform/env_windows.go
         text: "key.Close"
         linters: [errcheck]
       - path: internal/cli/download.go
         text: "fmt.Fprintf"
         linters: [errcheck]
-      - path: internal/platform/link_windows.go
+      - path: internal/infra/platform/link_windows.go
         text: "CloseHandle"
         linters: [errcheck]
       # OneMoreFFmpeg is a local CLI whose purpose is opening user paths and
