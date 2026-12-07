@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -108,7 +109,7 @@ func Uninstall(req UninstallRequest) (model.UninstallData, error) {
 			_ = platform.RenamePath(quarantine, root)
 			return model.UninstallData{}, fail("current pointer cannot be removed", err)
 		}
-		if err := os.Remove(filepath.Join(req.DataRoot, "current.pointer")); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(filepath.Join(req.DataRoot, "current.pointer")); err != nil && !errors.Is(err, os.ErrNotExist) {
 			_ = install.RestoreCurrent(req.DataRoot, currentTarget, kind)
 			_ = platform.RenamePath(quarantine, root)
 			return model.UninstallData{}, fail("current pointer file cannot be removed", err)

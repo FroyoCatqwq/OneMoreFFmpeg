@@ -89,7 +89,7 @@ func LoadOptional(path string) (Config, error) {
 		return Default(), nil
 	}
 	if _, err := os.Stat(path); err != nil {
-		if os.IsNotExist(err) {
+		if stderrors.Is(err, os.ErrNotExist) {
 			return Default(), nil
 		}
 		return Config{}, apperrors.New(apperrors.E7007, "config path invalid or unreadable").WithCause(err.Error())

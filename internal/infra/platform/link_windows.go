@@ -4,6 +4,7 @@ package platform
 
 import (
 	"encoding/binary"
+	"errors"
 	"os"
 	"strings"
 
@@ -109,7 +110,7 @@ func buildMountPointBuffer(substitute, printName string) []byte {
 func RemoveLink(link string) error {
 	info, err := os.Lstat(link)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		return apperrors.New(apperrors.E5004, "link cannot be inspected").WithCause(err.Error())

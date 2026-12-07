@@ -1,7 +1,10 @@
 // Package model contains internal JSON contract models.
 package model
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"maps"
+)
 
 const (
 	ResultSchema         = "onemoreffmpeg.result/v1"
@@ -53,11 +56,7 @@ func IsKnownDataSchema(schema string) bool {
 
 // KnownDataSchemas returns a defensive copy of the known data schema set.
 func KnownDataSchemas() map[string]struct{} {
-	out := make(map[string]struct{}, len(knownDataSchemas))
-	for k := range knownDataSchemas {
-		out[k] = struct{}{}
-	}
-	return out
+	return maps.Clone(knownDataSchemas)
 }
 
 // UpdateData is the result payload for `update --json`.

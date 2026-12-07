@@ -1,7 +1,8 @@
 package contracts
 
 import (
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,11 +45,7 @@ var frozenDataSchemas = []string{
 }
 
 func TestFrozenCommandSet(t *testing.T) {
-	actual := make([]string, 0, len(knownCommands))
-	for command := range knownCommands {
-		actual = append(actual, command)
-	}
-	sort.Strings(actual)
+	actual := slices.Sorted(maps.Keys(knownCommands))
 	require.Equal(t, frozenCommands, actual, "the CLI command set is frozen; change it only via a contract revision")
 }
 
@@ -63,12 +60,7 @@ func TestFrozenCommandsHaveSchemaMapping(t *testing.T) {
 }
 
 func TestFrozenSchemaSet(t *testing.T) {
-	known := model.KnownDataSchemas()
-	actual := make([]string, 0, len(known))
-	for schema := range known {
-		actual = append(actual, schema)
-	}
-	sort.Strings(actual)
+	actual := slices.Sorted(maps.Keys(model.KnownDataSchemas()))
 	require.Equal(t, frozenDataSchemas, actual, "the data-schema set is frozen")
 	for _, schema := range actual {
 		require.True(t, strings.HasSuffix(schema, "/v1"), "all schemas must stay major version 1: %s", schema)

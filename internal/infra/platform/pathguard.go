@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -66,7 +67,7 @@ func noSymlinkComponents(root, candidate string) bool {
 			if info.Mode()&os.ModeSymlink != 0 {
 				return false
 			}
-		} else if !os.IsNotExist(err) {
+		} else if !errors.Is(err, os.ErrNotExist) {
 			return false
 		}
 	}

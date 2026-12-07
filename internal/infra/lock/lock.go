@@ -2,6 +2,7 @@
 package lock
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -42,9 +43,7 @@ func FilePath(lockFilePath string) (func(), error) {
 // FilePathWithTimeout takes an OS-level advisory lock on lockFilePath, waiting
 // up to wait if another holder owns it (wait <= 0 tries only briefly).
 func FilePathWithTimeout(lockFilePath string, wait time.Duration) (func(), error) {
-	if wait < 0 {
-		wait = 0
-	}
+	wait = max(wait, 0)
 	return acquire(lockFilePath, wait)
 }
 
@@ -60,7 +59,7 @@ func acquire(path string, wait time.Duration) (func(), error) {
 	// lock (or on some platforms truncate) a file outside the intended root.
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return nil, apperrors.New(apperrors.E6009, "transaction lock path is a symbolic link").WithDetails(map[string]any{"lock": path})
-	} else if err != nil && !os.IsNotExist(err) {
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, apperrors.New(apperrors.E6009, "cannot inspect transaction lock").WithCause(err.Error())
 	}
 	fl := flock.New(path, flock.SetPermissions(0o600))
@@ -71,13 +70,10 @@ func acquire(path string, wait time.Duration) (func(), error) {
 			return nil, apperrors.New(apperrors.E6009, "cannot acquire transaction lock").WithCause(err.Error())
 		}
 		if locked {
-			var once sync.Once
-			return func() {
-				once.Do(func() {
-					_ = fl.Unlock()
-					_ = fl.Close()
-				})
-			}, nil
+			return sync.OnceFunc(func() {
+				_ = fl.Unlock()
+				_ = fl.Close()
+			}), nil
 		}
 		if time.Now().After(deadline) {
 			_ = fl.Close()

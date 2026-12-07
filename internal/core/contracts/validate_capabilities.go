@@ -41,9 +41,8 @@ func validateCapabilities(data map[string]any) error {
 	}
 	helpCommands := 0
 	for key := range commands {
-		if strings.HasPrefix(key, "-h ") {
+		if topic, ok := strings.CutPrefix(key, "-h "); ok {
 			helpCommands++
-			topic := strings.TrimPrefix(key, "-h ")
 			help, ok := data["help"].(map[string]any)
 			if !ok {
 				return apperrors.New(apperrors.E7003, "capabilities.help is required")

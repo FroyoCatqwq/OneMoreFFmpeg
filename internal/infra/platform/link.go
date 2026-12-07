@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -74,7 +75,7 @@ func ReservePath(directory, pattern string) (string, error) {
 	closeErr := file.Close()
 	removeErr := os.Remove(path)
 	if closeErr != nil || removeErr != nil {
-		return "", fmt.Errorf("release reserved path %s: %v %v", path, closeErr, removeErr)
+		return "", fmt.Errorf("release reserved path %s: %w", path, errors.Join(closeErr, removeErr))
 	}
 	return path, nil
 }

@@ -281,9 +281,7 @@ func (e *Error) WithCause(cause string) *Error {
 }
 
 func As(err error) (*Error, bool) {
-	var target *Error
-	ok := stderrors.As(err, &target)
-	return target, ok
+	return stderrors.AsType[*Error](err)
 }
 
 func From(err error) *Error {

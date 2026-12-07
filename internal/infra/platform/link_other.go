@@ -3,6 +3,7 @@
 package platform
 
 import (
+	"errors"
 	"os"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -18,7 +19,7 @@ func CreateLink(link, target string) error {
 
 // RemoveLink removes a symlink or file without following it.
 func RemoveLink(link string) error {
-	if err := os.Remove(link); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return apperrors.New(apperrors.E5004, "link cannot be removed").WithCause(err.Error())
 	}
 	return nil

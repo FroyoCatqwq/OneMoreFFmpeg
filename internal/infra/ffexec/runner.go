@@ -6,11 +6,12 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -145,13 +146,8 @@ func buildEnv(base, overrides, unset []string, clean bool) []string {
 	for _, key := range unset {
 		delete(entries, envKey(strings.TrimSpace(key)))
 	}
-	keys := make([]string, 0, len(entries))
-	for key := range entries {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	out := make([]string, 0, len(keys))
-	for _, key := range keys {
+	out := make([]string, 0, len(entries))
+	for _, key := range slices.Sorted(maps.Keys(entries)) {
 		out = append(out, entries[key])
 	}
 	return out

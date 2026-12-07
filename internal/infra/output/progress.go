@@ -76,9 +76,7 @@ type stepProgress struct {
 func (s *stepProgress) Update(n int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if n > s.current {
-		s.current = n
-	}
+	s.current = max(s.current, n)
 	if s.total <= 0 {
 		return // unknown total: never invent a percentage
 	}

@@ -69,7 +69,7 @@ var commandDataSchemas = map[string][]string{
 func CommandDataSchemas() map[string][]string {
 	out := make(map[string][]string, len(commandDataSchemas))
 	for cmd, schemas := range commandDataSchemas {
-		out[cmd] = append([]string(nil), schemas...)
+		out[cmd] = slices.Clone(schemas)
 	}
 	return out
 }
@@ -80,7 +80,7 @@ func AllowedDataSchemas(command string) ([]string, bool) {
 	if !ok {
 		return nil, false
 	}
-	return append([]string(nil), schemas...), true
+	return slices.Clone(schemas), true
 }
 
 // ValidateCommand checks that a result command is part of the frozen CLI set.
