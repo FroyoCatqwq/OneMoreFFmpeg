@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	urfave "github.com/urfave/cli/v3"
@@ -215,8 +216,23 @@ var takesValue = map[string]bool{
 	"--release": true, "--artifact": true, "--root": true, "--journal": true,
 	"--id": true, "--url": true, "--sha256": true, "--checksums-url": true,
 	"--license-hint": true, "--mode": true, "--name": true,
-	"--max-bytes": true, "--only": true, "--release-line": true,
+	"--max-bytes": true, "--only": true, "--release-line": true, "--release-tag": true,
 	"--installation-id": true, "--help-topic": true, "--cache-dir": true,
+}
+
+func matchesBoolFlag(arg string, names ...string) bool {
+	name, rawVal, hasEquals := strings.Cut(arg, "=")
+	for _, want := range names {
+		if name != want {
+			continue
+		}
+		if !hasEquals {
+			return true
+		}
+		v, err := strconv.ParseBool(strings.TrimSpace(rawVal))
+		return err == nil && v
+	}
+	return false
 }
 
 // hasInDetailUsage avoids treating a flag value such as
@@ -227,7 +243,7 @@ func hasInDetailUsage(args []string) bool {
 		if arg == "--" {
 			break
 		}
-		if arg == "--in-detail-usage" || arg == "-in-detail-usage" {
+		if matchesBoolFlag(arg, "--in-detail-usage", "-in-detail-usage") {
 			return true
 		}
 		name, _, hasEquals := strings.Cut(arg, "=")
@@ -246,7 +262,7 @@ func hasHelpFlag(args []string) bool {
 		if arg == "--" {
 			break
 		}
-		if arg == "--help" || arg == "-h" || arg == "-help" {
+		if matchesBoolFlag(arg, "--help", "-h", "-help") {
 			return true
 		}
 		name, _, hasEquals := strings.Cut(arg, "=")
@@ -257,19 +273,18 @@ func hasHelpFlag(args []string) bool {
 	return false
 }
 
-// hasHelpSubcommand detects urfave's built-in `help` command at any command
-// level. urfave registers a `help` subcommand on EVERY command that has
-// children, so `--json provider help`, `--json env help`, etc. all dump plain
-// text to stdout. Scan the whole argv (skipping flag values and anything after
-// `--`) for a bare `help` token; the parent command's Action never runs for
-// the built-in help command, so this check must be global.
+// hasHelpSubcommand detects urfave's built-in `help` (and alias `h`) command at
+// any command level. urfave registers a `help` subcommand on EVERY command that
+// has children, so `--json provider help`, `--json h`, etc. all dump plain text
+// to stdout. Scan the whole argv (skipping flag values and anything after `--`)
+// for a bare `help` or `h` token.
 func hasHelpSubcommand(args []string) bool {
 	for index := 1; index < len(args); index++ { // skip argv[0] (program name)
 		arg := args[index]
 		if arg == "--" {
 			return false // everything after is a positional arg, not a command
 		}
-		if arg == "help" {
+		if arg == "help" || arg == "h" {
 			return true
 		}
 		if strings.HasPrefix(arg, "-") {
@@ -301,7 +316,7 @@ func rejectOfflineResolveFlags(cmd *urfave.Command) error {
 	if strings.TrimSpace(cmd.String("release")) == "" {
 		return nil
 	}
-	for _, name := range []string{"provider", "target", "variant", "linkage"} {
+	for _, name := range []string{"provider", "target", "variant", "linkage", "release-line"} {
 		if cmd.IsSet(name) {
 			return apperrors.New(apperrors.E1001, "--release cannot be combined with provider resolve flags").
 				WithDetails(map[string]any{"flag": "--" + name})

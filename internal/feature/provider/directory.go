@@ -40,16 +40,25 @@ func ResolveDirectory(ctx context.Context, entry Custom, req Request, rawURL str
 		client.Timeout = opts.Timeout
 	}
 
-	base, err := url.Parse(strings.TrimRight(rawURL, "/") + "/")
+	base, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
 		return model.Release{}, err
 	}
+	base.Path = strings.TrimRight(base.Path, "/") + "/"
+	base.RawQuery = ""
+	base.Fragment = ""
 	// Determine the build identifier: explicit --release-line, or latest.txt.
 	line := strings.TrimSpace(req.ReleaseLine)
 	if line == "" {
 		latestURL := base.JoinPath("snapshots", "latest.txt").String()
 		line, err = latest.Read(ctx, client, latestURL)
 		if err != nil {
+			if typed, ok := apperrors.As(err); ok {
+				switch typed.Code {
+				case apperrors.E9004, apperrors.E3008, apperrors.E4004, apperrors.E4003:
+					return model.Release{}, typed
+				}
+			}
 			return model.Release{}, apperrors.New(apperrors.E3007,
 				"cannot read snapshots/latest.txt; pass --release-line explicitly").WithCause(err.Error())
 		}
@@ -58,9 +67,13 @@ func ResolveDirectory(ctx context.Context, entry Custom, req Request, rawURL str
 	if naming.IsStable(line) {
 		releaseType = "stable"
 	}
-	license := entry.LicenseHint
+	requestedVariant := strings.ToLower(strings.TrimSpace(req.Variant))
+	license := strings.ToLower(strings.TrimSpace(entry.LicenseHint))
 	if license == "" || license == "custom" {
-		license = strings.ToLower(req.Variant)
+		license = requestedVariant
+	} else if requestedVariant != "" && requestedVariant != license {
+		return model.Release{}, apperrors.New(apperrors.E7001, "requested variant conflicts with provider license_hint").
+			WithDetails(map[string]any{"provider": entry.ID, "variant": requestedVariant, "license_hint": license})
 	}
 	// Nonfree always requires explicit consent and emits W1006 at resolve,
 	// matching direct-mode behavior (D5).
@@ -92,12 +105,15 @@ func ResolveDirectory(ctx context.Context, entry Custom, req Request, rawURL str
 		dir = "stable"
 	}
 	assetURL := base.JoinPath(dir, line, name).String()
-	checksumsURL := entry.ChecksumsURL
+	checksumsURL := strings.TrimSpace(entry.ChecksumsURL)
 	if checksumsURL == "" {
 		checksumsURL, err = checksum.ResolveURL(assetURL)
 		if err != nil {
 			return model.Release{}, err
 		}
+	} else if err := urlpolicy.ValidateURL(checksumsURL); err != nil {
+		return model.Release{}, apperrors.New(apperrors.E3008, "custom checksums url is invalid").
+			WithDetails(map[string]any{"url": checksumsURL})
 	}
 	body, err := checksum.Fetch(ctx, client, checksumsURL)
 	if err != nil {

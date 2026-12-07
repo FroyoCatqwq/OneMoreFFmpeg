@@ -129,15 +129,16 @@ func errorObject(err error) model.ErrorObject {
 }
 
 func writeFailure(stdout, stderr io.Writer, asJSON bool, err error) {
-	obj := errorObject(err)
-	// Only an E7006 that actually started writing to stdout must stay on
-	// stderr: a second stdout write would mix a partial object with the error.
-	// An E7006 raised before any write (e.g. field validation) still owes the
-	// caller a parseable error envelope.
-	if obj.Code == string(apperrors.E7006) && obj.Details != nil && obj.Details["stdout_write_started"] == true {
-		_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", obj.Code, obj.Message)
+	// Check the raw error BEFORE errorObject(err) contract validation: if an
+	// E7006 occurred after writing partial JSON to stdout, errorObject(err)
+	// degrading an oversized/credential-bearing cause into E9001 must NOT
+	// strip stdout_write_started and trigger a second stdout JSON write.
+	rawTyped := apperrors.From(err)
+	if rawTyped.Code == apperrors.E7006 && rawTyped.Details != nil && rawTyped.Details["stdout_write_started"] == true {
+		_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", rawTyped.Code, rawTyped.Message)
 		return
 	}
+	obj := errorObject(err)
 	if asJSON {
 		if writeErr := encodeJSON(stdout, obj); writeErr != nil {
 			_, _ = fmt.Fprintln(stderr, "error: OMF-E7006: stdout JSON write failed")

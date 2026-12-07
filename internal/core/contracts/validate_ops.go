@@ -166,3 +166,29 @@ func validateInstall(raw []byte) error {
 	}
 	return nil
 }
+
+func validateUpdateData(raw []byte) error {
+	var data model.UpdateData
+	if err := json.Unmarshal(raw, &data); err != nil || data.Schema != model.UpdateSchema {
+		return apperrors.New(apperrors.E7003, "update data is malformed")
+	}
+	if data.CurrentVersion == "" {
+		return apperrors.New(apperrors.E7003, "update current_version is required")
+	}
+	if _, ok := rawField(raw, "update_available"); !ok {
+		return apperrors.New(apperrors.E7003, "update update_available is required")
+	}
+	if _, ok := rawField(raw, "applied"); !ok {
+		return apperrors.New(apperrors.E7003, "update applied is required")
+	}
+	if data.UpdateAvailable && data.LatestVersion == "" {
+		return apperrors.New(apperrors.E7003, "update latest_version is required when update_available is true")
+	}
+	if data.ReleaseURL != "" && !isHTTPS(data.ReleaseURL) {
+		return apperrors.New(apperrors.E7003, "update release_url must be a valid URL without credentials")
+	}
+	if data.AssetName != "" && !safeAssetName(data.AssetName) {
+		return apperrors.New(apperrors.E7003, "update asset_name must be a bare filename")
+	}
+	return nil
+}

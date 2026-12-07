@@ -19,7 +19,10 @@ func supportsColor(w io.Writer) bool {
 		return false
 	}
 	fd := file.Fd()
-	if !isatty.IsTerminal(fd) && !isatty.IsCygwinTerminal(fd) {
+	if isatty.IsCygwinTerminal(fd) {
+		return true
+	}
+	if !isatty.IsTerminal(fd) {
 		return false
 	}
 	handle := windows.Handle(fd)

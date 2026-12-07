@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -252,12 +253,25 @@ func buildPosixEnvPlan(opts ApplyOptions, add bool, plan envPlan) (envPlan, erro
 func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) {
 	for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
 		shim := filepath.Join(shimDir, name)
-		body, readErr := os.ReadFile(shim)
-		exists := readErr == nil
-		managed := exists && strings.Contains(string(body), shimMarker)
+		info, lstatErr := os.Lstat(shim)
+		exists := !errors.Is(lstatErr, os.ErrNotExist)
+		var body []byte
+		managed := false
+		if lstatErr == nil && !info.IsDir() && info.Mode()&os.ModeSymlink == 0 && info.Size() <= 4096 {
+			if f, openErr := os.Open(shim); openErr == nil {
+				raw, readErr := io.ReadAll(io.LimitReader(f, 4097))
+				_ = f.Close()
+				if readErr == nil && len(raw) <= 4096 && validManagedShimBody(string(raw)) {
+					body = raw
+					managed = true
+				}
+			}
+		}
 		plan.details["shim_"+name+"_present"] = boolString(exists)
 		plan.details["shim_"+name+"_managed"] = boolString(managed)
-		plan.details["shim_"+name+"_body"] = string(body)
+		if managed {
+			plan.details["shim_"+name+"_body"] = string(body)
+		}
 		target := filepath.Join(opts.DataRoot, "current", "bin", name)
 		if exists && !managed {
 			plan.operations = append(plan.operations, "skip shim "+shim+" (non-managed)")
@@ -296,25 +310,32 @@ func planShellRC(opts ApplyOptions, add bool, plan *envPlan) error {
 	}
 	plan.details["shell_rc_path"] = profile
 	desired := shellRCBlock(opts)
-	hasBlock, body, err := readShellRC(profile)
+	hasBlock, body, existed, mode, err := readShellRC(profile)
 	if err != nil {
 		return err
 	}
 	plan.details["shell_rc_block_present"] = boolString(hasBlock)
+	plan.details["shell_rc_existed"] = boolString(existed)
+	plan.details["shell_rc_mode"] = fmt.Sprintf("%04o", mode)
 	plan.details["shell_rc_previous"] = body
 	if add && desired != "" && currentShellRCBlock(body) != strings.Trim(desired, "\n") {
 		plan.operations = append(plan.operations, "shell rc += OneMoreFFmpeg block ("+profile+")")
 		plan.actions = append(plan.actions, envAction{
 			description: "write shell rc",
 			apply:       func() error { return updateShellRC(profile, body, desired, journalDirFor(opts), plan.details) },
-			undo:        func() error { return restoreShellRCBackup(plan.details) },
+			undo:        func() error { return restoreShellRCBackup(plan.details, opts.System) },
 		})
 	} else if !add && hasBlock {
-		plan.operations = append(plan.operations, "shell rc -= OneMoreFFmpeg block ("+profile+")")
+		remaining := filterUnsetShellRCBlock(currentShellRCBlock(body), opts)
+		if remaining == "" {
+			plan.operations = append(plan.operations, "shell rc -= OneMoreFFmpeg block ("+profile+")")
+		} else {
+			plan.operations = append(plan.operations, "shell rc update OneMoreFFmpeg block ("+profile+")")
+		}
 		plan.actions = append(plan.actions, envAction{
 			description: "remove shell rc block",
-			apply:       func() error { return updateShellRC(profile, body, "", journalDirFor(opts), plan.details) },
-			undo:        func() error { return restoreShellRCBackup(plan.details) },
+			apply:       func() error { return updateShellRC(profile, body, remaining, journalDirFor(opts), plan.details) },
+			undo:        func() error { return restoreShellRCBackup(plan.details, opts.System) },
 		})
 	} else if !opts.Apply {
 		plan.operations = append(plan.operations, "shell rc (dry-run): "+profile)
@@ -345,25 +366,27 @@ func undoAppliedActions(plan envPlan, count int) error {
 	return all
 }
 
-func restoreShellRCBackup(details map[string]string) error {
+func restoreShellRCBackup(details map[string]string, systemScope bool) error {
 	backup := details["shell_rc_backup"]
 	if backup == "" {
 		return nil
 	}
 	profile := details["shell_rc_path"]
-	if profile != "" && !safeShellProfile(profile) {
+	if profile != "" && !safeShellProfileForScope(profile, systemScope) {
 		return apperrors.New(apperrors.E7001,
 			"journal shell profile is not a known profile path").
 			WithDetails(map[string]any{"shell_rc_path": profile})
 	}
 	if profile == "" {
 		var err error
-		profile, err = shellProfile(false)
+		profile, err = shellProfile(systemScope)
 		if err != nil {
 			return err
 		}
 	}
-	return restoreShellRC(backup, profile)
+	existed := details["shell_rc_existed"] != "0"
+	mode := parseShellRCMode(details["shell_rc_mode"])
+	return restoreShellRC(backup, profile, existed, mode)
 }
 
 // Rollback restores the values captured before an env-set/env-unset record.
@@ -377,6 +400,9 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 	// must stop it before the first mutation instead of being ignored.
 	if err := ctx.Err(); err != nil {
 		return model.EnvSetData{}, err
+	}
+	if !filepath.IsAbs(dataRoot) {
+		return model.EnvSetData{}, apperrors.New(apperrors.E7001, "data root must be absolute")
 	}
 	journalDir := filepath.Join(dataRoot, "journal")
 	record, err := journal.Read(journalDir, journalID)
@@ -437,7 +463,7 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 				continue
 			}
 			shimDir := record.Details["shim_dir"]
-			if !safeShimDir(shimDir) {
+			if !safeShimDirForScope(shimDir, systemScope) {
 				return model.EnvSetData{}, apperrors.New(apperrors.E7001,
 					"journal shim directory is not a managed shim location").
 					WithDetails(map[string]any{"shim_dir": shimDir})
@@ -466,24 +492,26 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 		// A journal is an ordinary file: never let a forged backup path make us
 		// read an arbitrary file and write it into a shell profile. Backups are
 		// always created under <data-root>/journal by updateShellRC.
-		if !safeRollbackPath(backup, dataRoot) {
+		if !safeBackupPath(backup, dataRoot) {
 			return model.EnvSetData{}, apperrors.New(apperrors.E7001,
-				"journal shell rc backup is not inside the data root").
+				"journal shell rc backup is not inside the journal directory").
 				WithDetails(map[string]any{"shell_rc_backup": backup})
 		}
 		profile := record.Details["shell_rc_path"]
-		if profile != "" && !safeShellProfile(profile) {
+		if profile != "" && !safeShellProfileForScope(profile, systemScope) {
 			return model.EnvSetData{}, apperrors.New(apperrors.E7001,
 				"journal shell profile is not a known profile path").
 				WithDetails(map[string]any{"shell_rc_path": profile})
 		}
 		if profile == "" {
-			profile, err = shellProfile(false)
+			profile, err = shellProfile(systemScope)
 			if err != nil {
 				return model.EnvSetData{}, err
 			}
 		}
-		if err := restoreShellRC(backup, profile); err != nil {
+		existed := record.Details["shell_rc_existed"] != "0"
+		mode := parseShellRCMode(record.Details["shell_rc_mode"])
+		if err := restoreShellRC(backup, profile, existed, mode); err != nil {
 			return model.EnvSetData{}, err
 		}
 		operations = append(operations, "restore shell rc")

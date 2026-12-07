@@ -90,7 +90,7 @@ func TestResolveMissingAsset(t *testing.T) {
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
-	require.Equal(t, apperrors.E3008, typed.Code)
+	require.Equal(t, apperrors.E3003, typed.Code)
 	require.Equal(t, "ffmpeg-master-latest-win64-gpl.zip", typed.Details["asset"])
 }
 

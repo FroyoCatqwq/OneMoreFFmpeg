@@ -67,7 +67,8 @@ func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, er
 	// The official FFmpeg-Builds provider is the default recommendation. It
 	// resolves assets from GitHub Releases with configurable naming rules.
 	// Check BEFORE NormalizeRequest, which requires a non-empty custom id.
-	if raw.Provider == official.ProviderID || raw.Provider == "" {
+	providerID := strings.ToLower(strings.TrimSpace(raw.Provider))
+	if providerID == official.ProviderID || providerID == "" {
 		officialReq := official.Request{
 			Target: raw.Target, Variant: raw.Variant, Linkage: raw.Linkage,
 			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree, // empty => master snapshot
@@ -87,7 +88,6 @@ func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, er
 	if err != nil {
 		return model.Release{}, err
 	}
-	providerID := strings.ToLower(strings.TrimSpace(raw.Provider))
 	entry, found := provider.FindCustom(custom, providerID)
 	if !found {
 		return model.Release{}, apperrors.New(apperrors.E3001, "provider id is not registered").

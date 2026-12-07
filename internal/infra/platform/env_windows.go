@@ -39,7 +39,7 @@ func (s registryEnvStore) Get(name string) (string, bool, error) {
 }
 
 func (s registryEnvStore) Set(name, value string) error {
-	key, _, err := registry.CreateKey(s.root, s.key, registry.SET_VALUE)
+	key, _, err := registry.CreateKey(s.root, s.key, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
 		return apperrors.New(apperrors.E6002, "environment cannot be opened for writing").WithCause(err.Error())
 	}
@@ -47,6 +47,8 @@ func (s registryEnvStore) Set(name, value string) error {
 	_, valueType, err := key.GetValue(name, nil)
 	if err == registry.ErrNotExist {
 		valueType = registry.SZ
+	} else if err != nil {
+		return apperrors.New(apperrors.E6002, "environment value type cannot be inspected").WithCause(err.Error())
 	}
 	if valueType == registry.EXPAND_SZ {
 		err = key.SetExpandStringValue(name, value)

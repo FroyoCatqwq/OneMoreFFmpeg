@@ -83,12 +83,13 @@ func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, err
 		}
 		return explicit, nil
 	}
-	if len(req.Release.AssetSHA256) < 16 {
+	sha := strings.ToLower(strings.TrimSpace(req.Release.AssetSHA256))
+	if len(sha) < 16 {
 		return "", apperrors.New(apperrors.E3002, "release asset sha256 is too short").WithDetails(map[string]any{
 			"asset": req.Release.AssetName, "sha256": req.Release.AssetSHA256,
 		})
 	}
-	expected := filepath.Join(req.DownloadDir, req.Release.AssetSHA256[:16], req.Release.AssetName)
+	expected := filepath.Join(req.DownloadDir, sha[:16], req.Release.AssetName)
 	if !req.Apply {
 		return expected, nil
 	}
@@ -116,11 +117,17 @@ func verifyArchive(ctx context.Context, path, expected string) error {
 		return apperrors.New(apperrors.E7007, "archive file cannot be read").WithCause(err.Error())
 	}
 	defer file.Close()
+	if info, statErr := file.Stat(); statErr != nil {
+		return apperrors.New(apperrors.E7007, "archive file cannot be inspected").WithCause(statErr.Error())
+	} else if info.IsDir() {
+		return apperrors.New(apperrors.E7007, "archive path is a directory").WithDetails(map[string]any{"path": path})
+	}
 	sum, _, err := checksum.StreamSHA256(ctx, file)
 	if err != nil {
 		return err
 	}
-	if sum != expected {
+	want := strings.ToLower(strings.TrimSpace(expected))
+	if sum != want {
 		return apperrors.New(apperrors.E4002, "archive does not match the pinned sha256").WithDetails(map[string]any{
 			"expected": expected,
 			"actual":   sum,

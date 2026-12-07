@@ -85,13 +85,15 @@ func Parse(fileName string) (Artifact, error) {
 		return Artifact{}, err
 	}
 	parts := strings.Split(base, "-")
-	if len(parts) != 7 {
+	if len(parts) < 7 {
 		return Artifact{}, apperrors.New(apperrors.E4002, "artifact name must have 7 fields").
 			WithDetails(map[string]any{"file": fileName, "fields": len(parts)})
 	}
+	tail := parts[len(parts)-6:]
 	a := Artifact{
-		Name: parts[0], Version: parts[1], License: parts[2], ReleaseType: parts[3],
-		OS: parts[4], Arch: parts[5], Linkage: parts[6], Format: format, FileName: fileName,
+		Name:    strings.Join(parts[:len(parts)-6], "-"),
+		Version: tail[0], License: tail[1], ReleaseType: tail[2],
+		OS: tail[3], Arch: tail[4], Linkage: tail[5], Format: format, FileName: fileName,
 	}
 	if err := a.Validate(); err != nil {
 		return Artifact{}, err

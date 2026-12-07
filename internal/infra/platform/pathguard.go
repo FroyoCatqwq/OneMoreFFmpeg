@@ -64,7 +64,7 @@ func noSymlinkComponents(root, candidate string) bool {
 		}
 		current = filepath.Join(current, part)
 		if info, err := os.Lstat(current); err == nil {
-			if info.Mode()&os.ModeSymlink != 0 {
+			if info.Mode()&os.ModeSymlink != 0 || IsLink(current) {
 				return false
 			}
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -82,7 +82,7 @@ func evalExistingPrefix(path string) (string, error) {
 	var missing []string
 	for {
 		if _, err := os.Lstat(current); err == nil {
-			resolved, err := filepath.EvalSymlinks(current)
+			resolved, err := ResolveLink(current)
 			if err != nil {
 				return "", err
 			}

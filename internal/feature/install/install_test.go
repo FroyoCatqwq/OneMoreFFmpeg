@@ -1,7 +1,9 @@
 package install_test
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 
 	"crypto/sha256"
 	"encoding/hex"
@@ -104,7 +106,7 @@ func TestInstallApplySwitchesCurrentAndJournals(t *testing.T) {
 	require.FileExists(t, filepath.Join(data.RootDir, "ffmpeg-trio.lock"))
 
 	switch data.CurrentPointer {
-	case model.CurrentSymlink:
+	case model.CurrentSymlink, model.CurrentJunction:
 		target, err := os.Readlink(filepath.Join(root, "current"))
 		require.NoError(t, err)
 		require.NotEmpty(t, target)
@@ -307,4 +309,44 @@ func TestInstallRejectsMissingBinaries(t *testing.T) {
 		DataRoot: t.TempDir(), Release: testRelease(hex.EncodeToString(sum[:])), ArchivePath: path, Apply: true,
 	})
 	require.Error(t, err)
+}
+
+func TestInstallTarGzArchive(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	enableFakeVersion(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "ffmpeg.tar.gz")
+	f, err := os.Create(path)
+	require.NoError(t, err)
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	for _, src := range []string{fake.FFmpegPath, fake.FFprobePath, fake.FFplayPath} {
+		body, readErr := os.ReadFile(src)
+		require.NoError(t, readErr)
+		require.NoError(t, tw.WriteHeader(&tar.Header{
+			Name: "ffmpeg-build/bin/" + filepath.Base(src),
+			Mode: 0o755,
+			Size: int64(len(body)),
+		}))
+		_, err = tw.Write(body)
+		require.NoError(t, err)
+	}
+	require.NoError(t, tw.Close())
+	require.NoError(t, gz.Close())
+	require.NoError(t, f.Close())
+
+	payload, err := os.ReadFile(path)
+	require.NoError(t, err)
+	sum := sha256.Sum256(payload)
+	sha := hex.EncodeToString(sum[:])
+
+	rel := testRelease(sha)
+	rel.AssetName = "ffmpeg.tar.gz"
+	root := t.TempDir()
+	data, err := install.Run(t.Context(), install.Options{
+		DataRoot: root, Release: rel, ArchivePath: path, Apply: true,
+	})
+	require.NoError(t, err)
+	require.FileExists(t, filepath.Join(data.RootDir, "bin", filepath.Base(fake.FFmpegPath)))
+	require.FileExists(t, filepath.Join(data.RootDir, "install.json"))
 }

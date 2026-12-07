@@ -21,10 +21,15 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 )
 
-// FindBinary returns the first non-directory path for `<name>` or `<name>.exe`
-// inside dir, or "" when neither exists.
+// FindBinary returns the first non-directory path for `<name>` inside dir,
+// prioritizing `.exe` and `.com` on Windows and exact name on Unix, or "" when
+// none exists.
 func FindBinary(dir, name string) string {
-	for _, candidate := range []string{name, name + ".exe"} {
+	candidates := []string{name}
+	if runtime.GOOS == "windows" {
+		candidates = []string{name + ".exe", name + ".com", name}
+	}
+	for _, candidate := range candidates {
 		path := filepath.Join(dir, candidate)
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
 			return path

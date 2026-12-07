@@ -53,7 +53,8 @@ func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected s
 		if progressBar == nil {
 			return
 		}
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+			errors.Is(ctx.Err(), context.Canceled) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			progressBar.Abort()
 		} else {
 			progressBar.Fail(err)
@@ -148,17 +149,21 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 	defer response.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(response.Body, defaultChecksumsSize+1))
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return contextError(ctxErr)
+		}
 		return apperrors.New(apperrors.E4001, "checksums download failed").WithCause(err.Error())
 	}
 	if int64(len(body)) > defaultChecksumsSize {
 		return apperrors.New(apperrors.E4004, "checksums file exceeds size limit").WithDetails(map[string]any{"limit": defaultChecksumsSize})
 	}
-	if release.ChecksumsSHA256 != "" {
+	expectedChecksumsSHA := strings.ToLower(strings.TrimSpace(release.ChecksumsSHA256))
+	if expectedChecksumsSHA != "" {
 		sum, _, err := checksum.StreamSHA256(ctx, bytes.NewReader(body))
 		if err != nil {
 			return err
 		}
-		if sum != strings.ToLower(release.ChecksumsSHA256) {
+		if sum != expectedChecksumsSHA {
 			return apperrors.New(apperrors.E4002, "checksums file sha256 mismatch").WithDetails(map[string]any{
 				"expected": release.ChecksumsSHA256,
 				"actual":   sum,
@@ -169,7 +174,7 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 	if err != nil {
 		return err
 	}
-	if digest != strings.ToLower(release.AssetSHA256) {
+	if digest != strings.ToLower(strings.TrimSpace(release.AssetSHA256)) {
 		return apperrors.New(apperrors.E4002, "checksums file and pinned sha256 disagree").WithDetails(map[string]any{
 			"pinned":    release.AssetSHA256,
 			"checksums": digest,
@@ -185,16 +190,18 @@ func (d *Downloader) get(ctx context.Context, rawURL string) (*http.Response, er
 	}
 	client := d.options.HTTPClient
 	if client == nil {
-		timeout := d.options.Timeout
-		client = &http.Client{
-			Transport: &http.Transport{
+		tr := d.defaultTransport
+		if tr == nil {
+			timeout := d.options.Timeout
+			tr = &http.Transport{
 				Proxy:                 http.ProxyFromEnvironment,
 				DialContext:           (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
 				TLSHandshakeTimeout:   timeout,
 				ResponseHeaderTimeout: timeout,
 				ExpectContinueTimeout: 1 * time.Second,
-			},
+			}
 		}
+		client = &http.Client{Transport: tr}
 	} else {
 		clone := *client
 		client = &clone

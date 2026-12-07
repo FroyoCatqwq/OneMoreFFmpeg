@@ -133,7 +133,7 @@ func writeFile(target string, source io.Reader, mode os.FileMode, limit int64) (
 }
 
 func writeFileInRoot(root *os.Root, rel string, source io.Reader, mode os.FileMode, limit int64) (int64, error) {
-	mode = cmp.Or(mode, os.FileMode(0o644))
+	mode = (cmp.Or(mode, os.FileMode(0o644)) & 0o777) | 0o600
 	if limit <= 0 || limit > maxFileSize {
 		limit = maxFileSize
 	}
@@ -208,6 +208,7 @@ func safePath(destDir, name string) (string, error) {
 // specially regardless of extension (e.g. NUL, NUL.txt, COM1.log).
 func isWindowsReservedName(part string) bool {
 	base, _, _ := strings.Cut(strings.ToUpper(part), ".")
+	base = strings.TrimRight(base, " ")
 	switch base {
 	case "CON", "PRN", "AUX", "NUL":
 		return true

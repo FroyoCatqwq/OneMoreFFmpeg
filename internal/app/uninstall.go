@@ -44,21 +44,8 @@ func Uninstall(req UninstallRequest) (model.UninstallData, error) {
 	}
 	root = filepath.Clean(root)
 	appsRoot := filepath.Join(req.DataRoot, "apps")
-	if !platform.LexicallyInside(appsRoot, root) {
-		return model.UninstallData{}, apperrors.New(apperrors.E6007, "refusing to remove a path outside the managed apps directory").
-			WithDetails(map[string]any{"root": root})
-	}
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		if resolvedApps, appsErr := filepath.EvalSymlinks(appsRoot); appsErr == nil {
-			if !platform.LexicallyInside(resolvedApps, resolved) {
-				return model.UninstallData{}, apperrors.New(apperrors.E6007, "installation path resolves outside the managed apps directory").
-					WithDetails(map[string]any{"root": root, "resolved": resolved})
-			}
-		}
-	}
-	if _, err := os.Stat(filepath.Join(root, "install.json")); err != nil {
-		return model.UninstallData{}, apperrors.New(apperrors.E6007, "refusing to remove a directory without install.json").
-			WithDetails(map[string]any{"root": root})
+	if err := validateUninstallRoot(appsRoot, root); err != nil {
+		return model.UninstallData{}, err
 	}
 
 	data := model.UninstallData{Schema: model.UninstallSchema, RootDir: root, DryRun: !req.Apply}
@@ -75,6 +62,9 @@ func Uninstall(req UninstallRequest) (model.UninstallData, error) {
 	if _, err := os.Stat(root); err != nil {
 		return model.UninstallData{}, apperrors.New(apperrors.E7007, "installation root does not exist").
 			WithDetails(map[string]any{"root": root})
+	}
+	if err := validateUninstallRoot(appsRoot, root); err != nil {
+		return model.UninstallData{}, err
 	}
 	journalID := journal.NewID()
 	data.JournalID = journalID
@@ -104,19 +94,23 @@ func Uninstall(req UninstallRequest) (model.UninstallData, error) {
 		record.Details["error"] = msg
 		if writeErr := journal.Write(journalDir, record); writeErr != nil {
 			return apperrors.New(apperrors.E5009,
-				"uninstall failed and its journal could not be saved; run doctor and restore "+quarantine).
+				"uninstall failed and its journal could not be saved; run doctor and restore from quarantine").
+				WithDetails(map[string]any{"quarantine": quarantine, "journal_id": journalID}).
 				WithCause(fmt.Sprintf("%s; journal: %v", msg, writeErr))
 		}
 		return apperrors.New(apperrors.E5004, msg).WithCause(cause.Error())
 	}
 	if currentTarget != "" && samePath(currentTarget, root) {
-		if err := platform.RemoveLink(filepath.Join(req.DataRoot, "current")); err != nil {
-			_ = platform.RenamePath(quarantine, root)
-			return model.UninstallData{}, fail("current pointer cannot be removed", err)
+		currentPath := filepath.Join(req.DataRoot, "current")
+		if _, lstatErr := os.Lstat(currentPath); lstatErr == nil && platform.IsLink(currentPath) {
+			if err := platform.RemoveLink(currentPath); err != nil {
+				_ = platform.RenamePath(quarantine, root)
+				return model.UninstallData{}, fail("current pointer cannot be removed", err)
+			}
 		}
 		if err := os.Remove(filepath.Join(req.DataRoot, "current.pointer")); err != nil && !errors.Is(err, os.ErrNotExist) {
-			_ = install.RestoreCurrent(req.DataRoot, currentTarget, kind)
 			_ = platform.RenamePath(quarantine, root)
+			_ = install.RestoreCurrent(req.DataRoot, currentTarget, kind)
 			return model.UninstallData{}, fail("current pointer file cannot be removed", err)
 		}
 	}
@@ -150,11 +144,35 @@ func resolveUninstallRoot(req UninstallRequest) (string, error) {
 		return "", apperrors.New(apperrors.E7001, "--provider and --release-tag must be used together")
 	}
 	if req.Provider != "" && req.ReleaseTag != "" {
-		pattern := filepath.Join(req.DataRoot, "apps", req.Provider, req.ReleaseTag, "*")
-		matches, err := filepath.Glob(pattern)
-		if err != nil || len(matches) != 1 {
+		prov := strings.ToLower(strings.TrimSpace(req.Provider))
+		tag := strings.TrimSpace(req.ReleaseTag)
+		if strings.ContainsAny(prov, `/\*?[]`) || strings.ContainsAny(tag, `/\*?[]`) ||
+			prov == "." || prov == ".." || tag == "." || tag == ".." {
+			return "", apperrors.New(apperrors.E7001, "invalid --provider or --release-tag value")
+		}
+		appsRoot := filepath.Join(req.DataRoot, "apps")
+		parent := filepath.Join(appsRoot, prov, tag)
+		if !platform.LexicallyInside(appsRoot, parent) {
+			return "", apperrors.New(apperrors.E6007, "refusing to inspect outside the managed apps directory")
+		}
+		entries, err := os.ReadDir(parent)
+		if err != nil {
 			return "", apperrors.New(apperrors.E7001, "cannot uniquely resolve the installation directory").
-				WithDetails(map[string]any{"pattern": pattern, "matches": len(matches)})
+				WithDetails(map[string]any{"dir": parent, "matches": 0})
+		}
+		var matches []string
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			candidate := filepath.Join(parent, entry.Name())
+			if _, statErr := os.Stat(filepath.Join(candidate, "install.json")); statErr == nil {
+				matches = append(matches, candidate)
+			}
+		}
+		if len(matches) != 1 {
+			return "", apperrors.New(apperrors.E7001, "cannot uniquely resolve the installation directory").
+				WithDetails(map[string]any{"dir": parent, "matches": len(matches)})
 		}
 		return matches[0], nil
 	}
@@ -184,7 +202,7 @@ func resolveRootByInstallationID(dataRoot, installationID string) (string, error
 	}
 	defer func() { _ = rootFS.Close() }()
 
-	var matched string
+	var matches []string
 	walkErr := fs.WalkDir(rootFS.FS(), ".", func(relPath string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
@@ -206,22 +224,48 @@ func resolveRootByInstallationID(dataRoot, installationID string) (string, error
 			} `json:"installation"`
 		}
 		if json.Unmarshal(raw, &meta) == nil && cmp.Or(meta.Installation.InstallationID, meta.InstallationID) == installationID {
-			matched = filepath.Join(appsRoot, filepath.Dir(filepath.FromSlash(relPath)))
-			return fs.SkipAll
+			matches = append(matches, filepath.Join(appsRoot, filepath.Dir(filepath.FromSlash(relPath))))
 		}
 		return nil
 	})
 	if walkErr != nil {
 		return "", apperrors.New(apperrors.E5009, "managed installations cannot be scanned").WithCause(walkErr.Error())
 	}
-	if matched == "" {
+	switch len(matches) {
+	case 0:
 		return "", apperrors.New(apperrors.E1002, "installation not found").
 			WithDetails(map[string]any{"installation_id": installationID})
+	case 1:
+		return matches[0], nil
+	default:
+		return "", apperrors.New(apperrors.E7001, "multiple installations share this installation_id; pass --root").
+			WithDetails(map[string]any{"installation_id": installationID, "roots": matches})
 	}
-	return matched, nil
+}
+
+func validateUninstallRoot(appsRoot, root string) error {
+	if !platform.LexicallyInside(appsRoot, root) {
+		return apperrors.New(apperrors.E6007, "refusing to remove a path outside the managed apps directory").
+			WithDetails(map[string]any{"root": root})
+	}
+	if !platform.ResolvedInside(appsRoot, root) || !platform.NoSymlinkComponents(appsRoot, root) {
+		return apperrors.New(apperrors.E6007, "installation path resolves outside the managed apps directory").
+			WithDetails(map[string]any{"root": root})
+	}
+	if _, err := os.Stat(filepath.Join(root, "install.json")); err != nil {
+		return apperrors.New(apperrors.E6007, "refusing to remove a directory without install.json").
+			WithDetails(map[string]any{"root": root})
+	}
+	return nil
 }
 
 func samePath(left, right string) bool {
+	if resolved, err := platform.ResolveLink(left); err == nil {
+		left = resolved
+	}
+	if resolved, err := platform.ResolveLink(right); err == nil {
+		right = resolved
+	}
 	left = filepath.Clean(left)
 	right = filepath.Clean(right)
 	if runtime.GOOS == "windows" {

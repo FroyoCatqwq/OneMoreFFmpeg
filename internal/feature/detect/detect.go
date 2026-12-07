@@ -98,7 +98,7 @@ func (d *Detector) elevated() bool {
 // drive root like `C:\` on Windows. Full-tree scans from these roots require
 // elevation because most entries are unreadable without it.
 func isFilesystemRoot(path string) bool {
-	clean := filepath.Clean(path)
+	clean := canonicalRoot(path)
 	if runtime.GOOS == "windows" {
 		volume := filepath.VolumeName(clean)
 		return volume != "" && clean == volume+string(filepath.Separator)
@@ -107,14 +107,17 @@ func isFilesystemRoot(path string) bool {
 }
 
 // requireElevationForFullScan enforces the elevated-process policy for scans
-// that traverse an entire filesystem root (default --scan roots or an explicit
-// --dir pointing at a volume root with --recursive).
+// that traverse an entire filesystem root (default --scan roots, explicit
+// --scan --roots pointing at a root, or an explicit --dir pointing at a volume
+// root with --recursive).
 func (d *Detector) requireElevationForFullScan(opts Options) error {
-	// --scan with no explicit Roots uses defaultScanRoots() which includes
-	// filesystem roots ("/", drive letters); an explicit Roots list is a
-	// scoped scan and does not need elevation.
 	fullScan := (opts.Scan && len(opts.Roots) == 0) ||
 		(opts.Dir != "" && opts.Recursive && isFilesystemRoot(opts.Dir))
+	if !fullScan && opts.Scan {
+		if slices.ContainsFunc(opts.Roots, isFilesystemRoot) {
+			fullScan = true
+		}
+	}
 	if !fullScan || d.elevated() {
 		return nil
 	}
@@ -193,6 +196,15 @@ func (d *Detector) Detect(ctx context.Context, opts Options) (Result, error) {
 
 	if opts.Dir != "" {
 		if opts.Recursive {
+			if info, statErr := os.Stat(opts.Dir); statErr != nil {
+				code, _ := pathError(statErr)
+				return Result{}, apperrors.New(code, "explicit directory is not usable").
+					WithCause(statErr.Error()).
+					WithDetails(map[string]any{"path": opts.Dir, "source": sourceExplicitDir})
+			} else if !info.IsDir() {
+				return Result{}, apperrors.New(apperrors.E1001, "explicit directory is not a directory").
+					WithDetails(map[string]any{"path": opts.Dir, "source": sourceExplicitDir})
+			}
 			scanOpts := opts
 			scanOpts.Roots = []string{opts.Dir}
 			scanOpts.Scan = true

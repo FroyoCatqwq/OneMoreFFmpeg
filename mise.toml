@@ -28,10 +28,10 @@ depends = ["e2e-pytest", "e2e-robot"]
 [tasks.fuzz]
 description = "Short fuzz smoke across parsers/URL and input guards"
 run = """
-go test ./internal/capabilities -run='^$' -fuzz=FuzzParseList -fuzztime=20s
-go test ./internal/capabilities -run='^$' -fuzz=FuzzParseVersion -fuzztime=20s
-go test ./internal/contracts -run='^$' -fuzz=FuzzIsHTTPS -fuzztime=20s
-go test ./internal/contracts -run='^$' -fuzz=FuzzSafeAssetName -fuzztime=20s
+go test ./internal/feature/capabilities -run='^$' -fuzz=FuzzParseList -fuzztime=20s
+go test ./internal/feature/capabilities -run='^$' -fuzz=FuzzParseVersion -fuzztime=20s
+go test ./internal/core/contracts -run='^$' -fuzz=FuzzIsHTTPS -fuzztime=20s
+go test ./internal/core/contracts -run='^$' -fuzz=FuzzSafeAssetName -fuzztime=20s
 go test ./internal/cli -run='^$' -fuzz=FuzzNormalizeJSONInput -fuzztime=20s
 """
 

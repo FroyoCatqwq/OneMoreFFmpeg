@@ -90,13 +90,16 @@ func providerAddCommand() *urfave.Command {
 				return err
 			}
 			entry := provider.Custom{
-				ID:           strings.TrimSpace(cmd.String("id")),
+				ID:           strings.ToLower(strings.TrimSpace(cmd.String("id"))),
 				URL:          strings.TrimSpace(cmd.String("url")),
 				SHA256:       strings.ToLower(strings.TrimSpace(cmd.String("sha256"))),
 				ChecksumsURL: strings.TrimSpace(cmd.String("checksums-url")),
 				LicenseHint:  strings.ToLower(strings.TrimSpace(cmd.String("license-hint"))),
 				Mode:         strings.ToLower(strings.TrimSpace(cmd.String("mode"))),
 				Name:         strings.ToLower(strings.TrimSpace(cmd.String("name"))),
+			}
+			if entry.Mode == "directory" && entry.SHA256 != "" {
+				return apperrors.New(apperrors.E7001, "--sha256 is not valid with --mode directory")
 			}
 			path, err := paths.ProvidersFile()
 			if err != nil {

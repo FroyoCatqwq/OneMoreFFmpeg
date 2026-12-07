@@ -13,7 +13,7 @@ import (
 var (
 	flagPattern     = regexp.MustCompile(`^[A-Za-z.]{1,8}$`)
 	versionPattern  = regexp.MustCompile(`(?im)^(?:ffmpeg|ffprobe|ffplay)\s+version\s+(\S+)`)
-	helpMissPattern = regexp.MustCompile(`^(?:Codec '[^']+' is not recognized by FFmpeg\.|Unknown (?:filter|format|decoder|encoder) '[^']+'\.)`)
+	helpMissPattern = regexp.MustCompile(`^(?:Codec '[^']+' is not recognized by FFmpeg\.|Codec '[^']+' is known to FFmpeg, but no (?:decoders?|encoders?) for it (?:is|are) available\.|Unknown (?:filter|format|decoder|encoder) '[^']+'\.)`)
 )
 
 func parseVersion(raw string) model.VersionInfo {
@@ -194,7 +194,7 @@ func newScanner(raw string) *bufio.Scanner {
 }
 
 func skipCapabilityLine(line string) bool {
-	if line == "" {
+	if line == "" || isBannerLine(line) {
 		return true
 	}
 	lower := strings.ToLower(line)

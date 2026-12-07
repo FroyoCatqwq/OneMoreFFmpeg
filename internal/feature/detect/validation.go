@@ -185,14 +185,13 @@ func detailPath(path string) string {
 	return cmp.Or(path, "missing")
 }
 
-func buildFingerprint(root string, hashes map[string]string, version string) string {
-	parts := make([]string, 0, len(hashes)+2)
+func buildFingerprint(root string, hashes map[string]string, _ string) string {
+	parts := make([]string, 0, len(hashes)+1)
 	parts = append(parts, rootKey(root))
 	for _, key := range slices.Sorted(maps.Keys(hashes)) {
 		parts = append(parts, key+"="+hashes[key])
 	}
-	// Keep the ID stable when validation was skipped or timed out.
-	version = cmp.Or(version, "unavailable")
-	parts = append(parts, "version="+version)
+	// Omit probed version so Installation.ID remains identical between
+	// `detect --no-validate` and validated `validate --installation-id` runs.
 	return checksum.SumHex([]byte(strings.Join(parts, "\n")))
 }

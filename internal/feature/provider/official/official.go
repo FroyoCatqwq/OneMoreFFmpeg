@@ -7,8 +7,10 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"runtime"
 	"strings"
@@ -20,6 +22,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 const (
@@ -186,9 +189,16 @@ func (r *Resolver) assetName(req Request) (string, error) {
 }
 
 // enterpriseBase strips a trailing /api/v3 so go-github's WithEnterpriseURLs
-// does not append it twice (users commonly configure the full REST base).
+// does not append it twice (users commonly configure the full REST base), while
+// preserving /api/v3 on api.* hosts where go-github skips re-appending it.
 func enterpriseBase(base string) string {
 	b := strings.TrimRight(strings.TrimSpace(base), "/")
+	if parsed, err := url.Parse(b); err == nil {
+		host := strings.ToLower(parsed.Hostname())
+		if strings.HasPrefix(host, "api.") || strings.Contains(host, ".api.") {
+			return b
+		}
+	}
 	b = strings.TrimSuffix(b, "/api/v3")
 	return strings.TrimRight(b, "/")
 }
@@ -224,13 +234,31 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 
 	client := r.Client
 	if client == nil {
-		hc := r.HTTPClient
-		if hc == nil {
+		baseURL := strings.TrimRight(strings.TrimSpace(rules.APIBase), "/")
+		if baseURL != "" {
+			if err := netpolicy.ValidateStrictURL(baseURL); err != nil {
+				return model.Release{}, apperrors.New(apperrors.E3008, "official api_base url is invalid").WithCause(err.Error())
+			}
+		}
+		var hc *http.Client
+		if r.HTTPClient != nil {
+			cloned := *r.HTTPClient
+			hc = &cloned
+		} else {
 			hc = &http.Client{Timeout: 30 * time.Second}
 		}
+		hc.CheckRedirect = netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
+			MaxRedirects:         5,
+			RequireStickyHTTPS:   true,
+			InvalidURLCode:       apperrors.E3007,
+			InvalidURLMessage:    "redirect target must be https",
+			RedirectLimitCode:    apperrors.E4003,
+			RedirectLimitMessage: "redirect limit exceeded",
+			RedactDetailsURL:     true,
+		}).Check
 		opts := []gh.ClientOptionsFunc{gh.WithHTTPClient(hc)}
-		if rules.APIBase != "" && rules.APIBase != "https://api.github.com" {
-			base := enterpriseBase(rules.APIBase)
+		if baseURL != "" && baseURL != "https://api.github.com" {
+			base := enterpriseBase(baseURL)
 			opts = append(opts, gh.WithEnterpriseURLs(base, base))
 		}
 		client, err = gh.NewClient(opts...)
@@ -238,12 +266,33 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 			return model.Release{}, err
 		}
 	}
-	release, _, err := client.Repositories.GetReleaseByTag(ctx, rules.Owner, rules.Repo, rules.Tag)
+	release, resp, err := client.Repositories.GetReleaseByTag(ctx, rules.Owner, rules.Repo, rules.Tag)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return model.Release{}, apperrors.ContextError(ctxErr, apperrors.E3007, apperrors.E9004,
+				"upstream release fetch timed out", "context canceled")
+		}
+		if typed, ok := apperrors.As(err); ok {
+			return model.Release{}, typed
+		}
+		if _, ok := errors.AsType[*gh.RateLimitError](err); ok {
+			return model.Release{}, apperrors.New(apperrors.E3006, "upstream API rate limit exceeded").WithCause(err.Error())
+		}
+		if _, ok := errors.AsType[*gh.AbuseRateLimitError](err); ok {
+			return model.Release{}, apperrors.New(apperrors.E3006, "upstream API rate limit exceeded").WithCause(err.Error())
+		}
+		if resp != nil && resp.StatusCode == http.StatusNotFound {
+			return model.Release{}, apperrors.New(apperrors.E3002, "upstream release not found").
+				WithDetails(map[string]any{"tag": rules.Tag})
+		}
 		return model.Release{}, apperrors.New(apperrors.E3007, "upstream release cannot be fetched").WithCause(err.Error())
 	}
 	if release.GetDraft() || release.GetPrerelease() {
 		return model.Release{}, apperrors.New(apperrors.E3007, "upstream release is not stable")
+	}
+	if release.GetID() <= 0 || release.GetPublishedAt().IsZero() {
+		return model.Release{}, apperrors.New(apperrors.E3010, "upstream release metadata is incomplete").
+			WithDetails(map[string]any{"tag": release.GetTagName()})
 	}
 
 	name, err := r.assetName(req)
@@ -258,13 +307,20 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 		}
 	}
 	if chosen == nil {
-		return model.Release{}, apperrors.New(apperrors.E3008, "asset not found in upstream release").
+		return model.Release{}, apperrors.New(apperrors.E3003, "asset not found in upstream release").
 			WithDetails(map[string]any{"asset": name, "release": rules.Tag})
 	}
-	digest := strings.TrimPrefix(chosen.GetDigest(), "sha256:")
+	rawDigest := strings.TrimSpace(chosen.GetDigest())
+	digest := strings.ToLower(rawDigest)
+	digest = strings.TrimPrefix(digest, "sha256:")
 	if !checksum.IsLowerHex64(digest) {
-		return model.Release{}, apperrors.New(apperrors.E3008, "upstream asset has no valid sha256 digest").
+		return model.Release{}, apperrors.New(apperrors.E3005, "upstream asset has no valid sha256 digest").
 			WithDetails(map[string]any{"asset": name})
+	}
+	assetURL := strings.TrimSpace(chosen.GetBrowserDownloadURL())
+	if err := netpolicy.ValidateStrictURL(assetURL); err != nil {
+		return model.Release{}, apperrors.New(apperrors.E3008, "upstream asset download url is invalid").
+			WithDetails(map[string]any{"asset": name}).WithCause(err.Error())
 	}
 
 	out := model.Release{
@@ -272,7 +328,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 		Repository: rules.Owner + "/" + rules.Repo, Channel: "daily",
 		ReleaseTag: release.GetTagName(), ReleaseID: fmt.Sprintf("%d", release.GetID()),
 		PublishedAt: release.GetPublishedAt().UTC().Format(time.RFC3339), PinnedAt: r.now().UTC().Format(time.RFC3339),
-		AssetName: name, AssetURL: chosen.GetBrowserDownloadURL(), AssetSHA256: strings.ToLower(digest),
+		AssetName: name, AssetURL: assetURL, AssetSHA256: digest,
 		Variant: req.Variant, Linkage: req.Linkage, Target: req.Target,
 		LicenseHint: strings.ToLower(req.Variant), Redistributable: req.Variant != "nonfree",
 	}

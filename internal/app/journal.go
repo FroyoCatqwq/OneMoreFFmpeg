@@ -50,6 +50,25 @@ func RollbackJournal(ctx context.Context, dataRoot, journalID string, apply bool
 	}
 	defer unlock()
 
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return model.JournalActionData{}, apperrors.ContextError(ctxErr, apperrors.E6005, apperrors.E9004,
+			"journal rollback timed out", "context canceled")
+	}
+	// Re-read under lock so concurrent rollbacks cannot run twice on a stale snapshot.
+	record, err = journal.Read(journalDir, journalID)
+	if err != nil {
+		return model.JournalActionData{}, err
+	}
+	if record.Status == journal.StatusRolledBack {
+		return model.JournalActionData{}, apperrors.New(apperrors.E7001, "journal was already rolled back")
+	}
+	switch record.Action {
+	case "env-set", "env-unset", "install", "uninstall":
+	default:
+		return model.JournalActionData{}, apperrors.New(apperrors.E7001, "journal action cannot be rolled back").
+			WithDetails(map[string]any{"action": record.Action})
+	}
+
 	detail := ""
 	switch record.Action {
 	case "env-set", "env-unset":

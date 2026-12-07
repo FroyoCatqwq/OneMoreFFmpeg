@@ -143,15 +143,58 @@ func (o Options) Recover() (string, error) {
 		_ = ops.Remove(statePathFor(o.Executable))
 		return "committed-replacement", nil
 	case "backup_created":
-		// Old exe was moved aside but the new one was never installed: restore.
+		_, exeErr := ops.Stat(o.Executable)
+		exeExists := exeErr == nil
+		backupExists := false
 		if state.Backup != "" {
+			_, bErr := ops.Stat(state.Backup)
+			backupExists = bErr == nil
+		}
+		stagingExists := false
+		if state.Staging != "" {
+			_, sErr := ops.Stat(state.Staging)
+			stagingExists = sErr == nil
+		}
+		switch {
+		case !exeExists && backupExists:
+			// Old exe was moved aside and replacement never landed: restore.
 			if err := ops.Rename(state.Backup, o.Executable); err != nil {
 				return "", apperrors.New(apperrors.E5009, "recover previous executable failed").
 					WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
 			}
+			if state.Staging != "" {
+				_ = ops.Remove(state.Staging)
+			}
+			_ = ops.Remove(statePathFor(o.Executable))
+			return "restored-previous", nil
+		case exeExists && backupExists && !stagingExists:
+			// Replacement already landed before crash; commit by removing backup.
+			if err := ops.Remove(state.Backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return "", apperrors.New(apperrors.E5009, "remove stale update backup failed").
+					WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
+			}
+			_ = ops.Remove(statePathFor(o.Executable))
+			return "committed-replacement", nil
+		case exeExists && !backupExists:
+			// Crashed after write-ahead log before renaming executable: clean up.
+			if state.Staging != "" {
+				_ = ops.Remove(state.Staging)
+			}
+			_ = ops.Remove(statePathFor(o.Executable))
+			return "cleaned-staging", nil
+		default:
+			if state.Backup != "" {
+				if err := ops.Rename(state.Backup, o.Executable); err != nil {
+					return "", apperrors.New(apperrors.E5009, "recover previous executable failed").
+						WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
+				}
+			}
+			if state.Staging != "" {
+				_ = ops.Remove(state.Staging)
+			}
+			_ = ops.Remove(statePathFor(o.Executable))
+			return "restored-previous", nil
 		}
-		_ = ops.Remove(statePathFor(o.Executable))
-		return "restored-previous", nil
 	default:
 		// staged/verified never touched the running executable; clean up.
 		if state.Staging != "" {
@@ -169,16 +212,20 @@ func (o Options) CleanupCommittedBackup() error {
 	if strings.TrimSpace(o.Executable) == "" {
 		return nil
 	}
+	ops := o.FileOps
+	if ops == nil {
+		ops = realFileOps{}
+	}
+	// Fast-path: avoid creating `.update.lock` on read-only checks when no state file exists.
+	if _, err := ops.Stat(statePathFor(o.Executable)); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	unlock, err := o.acquireUpdateLock()
 	if err != nil {
 		return err
 	}
 	defer unlock()
 
-	ops := o.FileOps
-	if ops == nil {
-		ops = realFileOps{}
-	}
 	return cleanupCommittedBackupLocked(ops, o.Executable)
 }
 

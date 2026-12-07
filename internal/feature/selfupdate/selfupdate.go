@@ -77,6 +77,9 @@ func (o Options) normalized() Options {
 	if o.GOARCH == "" {
 		o.GOARCH = runtime.GOARCH
 	}
+	if o.MaxAttempts <= 0 {
+		o.MaxAttempts = 3
+	}
 	return o
 }
 
@@ -114,5 +117,11 @@ func (o Options) acquireUpdateLock() (func(), error) {
 func samePath(a, b string) bool {
 	aa, err1 := filepath.Abs(a)
 	bb, err2 := filepath.Abs(b)
-	return err1 == nil && err2 == nil && aa == bb
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(aa, bb)
+	}
+	return aa == bb
 }

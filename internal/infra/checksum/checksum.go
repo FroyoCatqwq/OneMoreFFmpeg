@@ -63,7 +63,7 @@ func StreamSHA256Limit(ctx context.Context, r io.Reader, limit int64) (string, i
 // bare file name are ignored; a missing entry is OMF-E4002.
 func ParseChecksums(r io.Reader, assetName string) (string, error) {
 	name := strings.TrimSpace(assetName)
-	if name == "" || name == "." || name == ".." || filepath.Base(name) != name {
+	if name == "" || name == "." || name == ".." || filepath.Base(name) != name || strings.ContainsAny(name, `/\`) {
 		return "", apperrors.New(apperrors.E4002, "invalid asset name").WithDetails(map[string]any{"asset": name})
 	}
 
@@ -105,11 +105,11 @@ func ParseChecksums(r io.Reader, assetName string) (string, error) {
 // isRelativeChecksumPath accepts "name", "./name" and "dist/name" but rejects
 // absolute paths and parent traversal.
 func isRelativeChecksumPath(file string) bool {
-	if file == "" {
+	if file == "" || strings.HasPrefix(file, "/") || strings.HasPrefix(file, `\`) {
 		return false
 	}
 	cleaned := filepath.Clean(file)
-	if filepath.IsAbs(cleaned) {
+	if filepath.IsAbs(cleaned) || filepath.VolumeName(cleaned) != "" || strings.HasPrefix(cleaned, "/") || strings.HasPrefix(cleaned, `\`) {
 		return false
 	}
 	if cleaned == ".." || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) {

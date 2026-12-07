@@ -439,6 +439,24 @@ func TestCapabilitiesDirRejectsScanFlags(t *testing.T) {
 	}
 }
 
+func TestJSONRejectsHelpAliasAndBoolFlagEquals(t *testing.T) {
+	for _, args := range [][]string{
+		{"--json", "h"},
+		{"--json", "provider", "h"},
+		{"--json", "--help=true"},
+		{"--json", "-h=1"},
+		{"--json", "--in-detail-usage=true"},
+	} {
+		opts, stdout, _ := testOptions(args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 1, code, args)
+
+		var obj model.ErrorObject
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj), "stdout must be valid JSON: %s", stdout.String())
+		require.Equal(t, "OMF-E1001", obj.Code, args)
+	}
+}
+
 func setCapabilityEnv(t *testing.T, fake *testutil.FakeFFmpeg) {
 	t.Helper()
 	for _, pair := range fake.CapabilityEnv() {

@@ -76,6 +76,8 @@ func normalizeCustom(entry Custom) Custom {
 	entry.SHA256 = strings.ToLower(strings.TrimSpace(entry.SHA256))
 	entry.ChecksumsURL = strings.TrimSpace(entry.ChecksumsURL)
 	entry.LicenseHint = strings.ToLower(strings.TrimSpace(entry.LicenseHint))
+	entry.Mode = strings.ToLower(strings.TrimSpace(entry.Mode))
+	entry.Name = strings.ToLower(strings.TrimSpace(entry.Name))
 	return entry
 }
 
@@ -103,6 +105,9 @@ func validateCustom(entry Custom, existing []Custom) error {
 	case "directory":
 		if entry.Name == "" {
 			return apperrors.New(apperrors.E7005, "directory provider requires --name").WithDetails(map[string]any{"id": id})
+		}
+		if !customIDPattern.MatchString(entry.Name) {
+			return apperrors.New(apperrors.E7005, "directory provider name is invalid").WithDetails(map[string]any{"id": id, "name": entry.Name})
 		}
 		if hasArchiveExtension(assetNameFromURL(entry.URL)) {
 			return apperrors.New(apperrors.E3008, "directory provider url must not point to an archive").WithDetails(map[string]any{"url": entry.URL})

@@ -19,10 +19,15 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 )
 
+type memEntry[V any] struct {
+	value   V
+	savedAt int64
+}
+
 // Store is a bounded, in-memory cache with optional on-disk persistence.
 // It is safe for concurrent use.
 type Store[K comparable, V any] struct {
-	mem *otter.Cache[K, V]
+	mem *otter.Cache[K, memEntry[V]]
 	dir string
 	now func() time.Time
 	ttl time.Duration
@@ -39,7 +44,7 @@ func New[K comparable, V any](opts Options) (*Store[K, V], error) {
 	if opts.MaxSize <= 0 {
 		opts.MaxSize = 512
 	}
-	mem, err := otter.New[K, V](&otter.Options[K, V]{MaximumSize: opts.MaxSize})
+	mem, err := otter.New[K, memEntry[V]](&otter.Options[K, memEntry[V]]{MaximumSize: opts.MaxSize})
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +70,12 @@ func (s *Store[K, V]) Get(key K) (V, bool) {
 // decode error. Corrupt entries are reported as errors, never panics.
 func (s *Store[K, V]) GetErr(key K) (V, bool, error) {
 	var zero V
-	if v, ok := s.mem.GetIfPresent(key); ok {
-		return v, true, nil
+	if entry, ok := s.mem.GetIfPresent(key); ok {
+		if s.ttl > 0 && s.now().After(time.Unix(0, entry.savedAt).Add(s.ttl)) {
+			s.mem.Invalidate(key)
+		} else {
+			return entry.value, true, nil
+		}
 	}
 	if s.dir == "" {
 		return zero, false, nil
@@ -95,13 +104,14 @@ func (s *Store[K, V]) GetErr(key K) (V, bool, error) {
 	if s.ttl > 0 && s.now().After(time.Unix(0, entry.SavedAt).Add(s.ttl)) {
 		return zero, false, nil // expired: a miss; Prune removes the file
 	}
-	s.mem.Set(key, entry.Value)
+	s.mem.Set(key, memEntry[V]{value: entry.Value, savedAt: entry.SavedAt})
 	return entry.Value, true, nil
 }
 
 // Set writes to memory and, if configured, disk atomically under a sidecar lock.
 func (s *Store[K, V]) Set(key K, value V) error {
-	s.mem.Set(key, value)
+	savedAt := s.now().UnixNano()
+	s.mem.Set(key, memEntry[V]{value: value, savedAt: savedAt})
 	if s.dir == "" {
 		return nil
 	}
@@ -111,7 +121,7 @@ func (s *Store[K, V]) Set(key K, value V) error {
 	}
 	entry := diskEntry[V]{
 		Schema: diskSchema, KeyDigest: digest,
-		SavedAt: s.now().UnixNano(), Value: value,
+		SavedAt: savedAt, Value: value,
 	}
 	raw, err := json.Marshal(entry)
 	if err != nil {
@@ -169,8 +179,11 @@ func (s *Store[K, V]) Prune() (int, error) {
 		if err != nil || rel == ".." || filepath.Dir(rel) != "." {
 			continue
 		}
-		raw, err := os.ReadFile(full)
+		raw, err := lockedfile.Read(full)
 		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
 			errs = append(errs, fmt.Errorf("read %s: %w", e.Name(), err))
 			continue
 		}
@@ -181,7 +194,7 @@ func (s *Store[K, V]) Prune() (int, error) {
 		if err := json.Unmarshal(raw, &probe); err != nil {
 			if err := os.Remove(full); err == nil {
 				removed++
-			} else {
+			} else if !errors.Is(err, os.ErrNotExist) {
 				errs = append(errs, err)
 			}
 			continue
@@ -196,6 +209,9 @@ func (s *Store[K, V]) Prune() (int, error) {
 			continue
 		}
 		removed++
+	}
+	if removed > 0 {
+		s.mem.InvalidateAll()
 	}
 	return removed, errors.Join(errs...)
 }

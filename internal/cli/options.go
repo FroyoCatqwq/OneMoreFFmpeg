@@ -76,6 +76,9 @@ func parseDetectOptions(cmd *urfave.Command, enforceTimeoutBudget bool) (appdete
 	if len(opts.Roots) > 0 && !opts.Scan {
 		return opts, apperrors.New(apperrors.E7001, "--roots requires --scan")
 	}
+	if opts.Recursive && strings.TrimSpace(opts.Dir) == "" {
+		return opts, apperrors.New(apperrors.E7001, "--recursive requires --dir")
+	}
 	if !opts.Scan && (opts.IncludeRemovable || opts.IncludeNetwork) {
 		return opts, apperrors.New(apperrors.E7001, "--include-removable/--include-network require --scan")
 	}

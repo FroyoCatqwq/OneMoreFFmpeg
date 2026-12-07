@@ -25,6 +25,28 @@ func LinkKindAt(path string) LinkKind {
 	return LinkKindJunction
 }
 
+// ResolveLink resolves path through symlinks and Windows NTFS directory
+// junctions (which Go 1.23+ filepath.EvalSymlinks no longer expands because
+// os.Lstat marks mount points as ModeIrregular rather than ModeSymlink).
+// It fails if the link target does not exist.
+func ResolveLink(path string) (string, error) {
+	current := filepath.Clean(path)
+	for range 40 {
+		if !IsLink(current) {
+			return filepath.EvalSymlinks(current)
+		}
+		target, err := os.Readlink(current)
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(current), target)
+		}
+		current = filepath.Clean(target)
+	}
+	return "", apperrors.New(apperrors.E5004, "too many link hops while resolving pointer")
+}
+
 // ReplaceLink creates the new link first, then swaps it in, keeping a backup
 // so a failed swap restores the previous pointer. Temporary names are random
 // so concurrent processes cannot delete each other's staging links.

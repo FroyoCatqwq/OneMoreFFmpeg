@@ -3,18 +3,26 @@
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 本文件列出 v1.1.2-pre1 之后的变更；更早版本仅以 `docs/releases/release-v*.md` 历史记录形式保留。
 
-## [Unreleased]
+## [1.2.2] — 2026-12-07
+
+全量代码审查安全与可靠性修复版本，集成 `vbauerster/mpb/v8` 进度条并完善 `uninstall` 易用性。
 
 ### Added
-- 引入 `github.com/vbauerster/mpb/v8`（`v8.17.0`）并在 `internal/infra/output` 中实现基于 `mpb` 的 TTY 动画进度条与确定大小/未知大小下载进度渲染，配合 `mpb.WithAutoRefresh()` 与 `sync.Once` 收尾刷新；明确暂缓引入 `bytedance/sonic`（继续使用 Go 1.27 标准库 `encoding/json/v2`）。
-- 完善 `uninstall` 易用性：新增 `--current`、`--installation-id`、`--unset-env` 参数，并支持在省略定位参数时自动选择激活的 `current` 或 `<data-root>/apps` 下唯一受管安装。
-- 扩充 `cmd/one-more-ffmpeg/testdata/onekey.txtar`、`internal/cli/onekey_test.go` 与 `internal/app/app_test.go`，全面验证 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 与 `uninstall` 全部定位及清理场景。
-- 更新 `THIRD_PARTY_NOTICES.md`、`README.md`、`docs/guides/*`、`docs/reference/*`、`docs/development/*` 与 man 手册，同步依赖与命令用法说明。
+- 引入 `github.com/vbauerster/mpb/v8`（`v8.17.0`）并在 `internal/infra/output` 中实现基于 `mpb` 的 TTY 动画进度条与确定大小/未知大小下载进度渲染，配合 `mpb.WithAutoRefresh()`、互斥终态保护与 `sync.Once` 收尾刷新；明确暂缓引入 `bytedance/sonic`（继续使用 Go 1.27 标准库 `encoding/json/v2`）。
+- 完善 `uninstall` 易用性：新增 `--current`、`--installation-id`（基于 `os.OpenRoot` 安全扫描与多匹配歧义报错）、`--unset-env` 参数，并支持在省略定位参数时自动选择激活的 `current` 或 `<data-root>/apps` 下唯一受管安装。
+- 扩充 `cmd/one-more-ffmpeg/testdata/onekey.txtar`、`internal/cli/onekey_test.go`、`internal/app/app_test.go`、`install_test.go`、安全回归测试与全套项目文档。
 
 ### Fixed
-- 修复 Windows 上执行 `one-more-ffmpeg update --apply` 时直接删除正在运行程序改名后的 `.old` 备份触发 `WRN update backup cleanup failed` 并穿插进活跃进度条的问题：提交新可执行文件后先 flush 进度输出、将 Windows 上被锁定的 `.old` 备份降级为静默延迟清理，并在 `Recover()` 提交态与下次 `update` / `Apply()` 启动时自动清理遗留备份及状态文件。
-- 修复 `internal/app` 按 `--installation-id` 检索 `install.json` 时未读取嵌套 `installation.installation_id` 字段的问题。
-- 修复 `install` 对同 SHA-256 已安装版本的复用逻辑与 `--force` 交互问题：非 `--force` 幂等复用在 `--apply` 时写入带 `reused=1` 的已提交 journal（满足 `contracts.ValidateInstall` 对非 dry-run `journal_id` 的校验并支持回滚还原 `current`）；传入 `--force` 时绕过复用分支执行完整覆盖重装。
+- **Windows 注册表与 Junction 关键修复**：修复 `registryEnvStore.Set` 仅以 `SET_VALUE` 打开注册表键导致 `REG_EXPAND_SZ` 类型 `PATH` 被静默改写为 `REG_SZ` 的严重缺陷；修复 Windows NTFS Junction `PrintNameOffset` 偏移 2 字节缺陷与扩展路径/相对路径处理，新增 `platform.ResolveLink` 并在 `NoSymlinkComponents`/`install` 中兼容 Go 1.23+ NTFS Junction。
+- **安装、解压、下载与自更新关键修复**：
+  - 修复 `install.Run` 私有归档命名仅使用 `filepath.Ext` 导致 `.tar.xz`/`.tar.gz`/`.tar.zst` 安装必败的问题；隔离 `extract` 与 `stage` 目录；移除重复回滚块避免误删已恢复旧版；修复同 SHA-256 复用 journal 契约、`--force` 覆盖重装、`--no-current` 回滚、文件读写权限与 `os.ReadDir` 替代 `filepath.Glob`；
+  - 修复 Windows `update --apply` 备份清理与进度条串行冲突、崩溃恢复状态防覆盖（写前日志 `backup_created`）、回滚后残留清理、只读 `--check` 避免创建 `.update.lock`、最高 SemVer 选择与 `retryTransport` 取消响应；
+  - 修复 `archive` zip 声明大小限制/符号链接先于 `IsDir`/只读权限/DOS 保留名空格；修复 `download` `artifact.json` 冲突、`failProgress` 取消判定、连接复用与 `.owner-*` 清理。
+- **环境、发现、能力、诊断与 Journal 关键修复**：
+  - 修复 `env/shell.go` `validManagedShimBody` 命令注入绕过漏洞与 `env` 回滚备份/scope 边界检查；修复 POSIX `env.Status`/`doctor` 的 `path_contains_current` 判定、shell RC 块边界解析与保留权限、Windows `PATH` 分号/引号处理；
+  - 修复 `journal.Write` 改用 `fsatomic` 原子写（避免原地截断与并发读写冲突）并校验 `Schema`/`ID`、保留 `CreatedAt`；
+  - 修复 `cache.Store` 内存层 TTL 生效与 `Prune()` 加锁读取；修复 `detect` 稳定指纹与根排序/提权校验；修复 `capabilities` nil ctx panic、部分命令失败不污染缓存、W1003 不写入重建缓存与解析器补充；
+  - 修复 `provider`（`official`、`urlpolicy`、`directory`、`github`、`naming`、`custom`）URL/重定向/TLS 代理策略与错误码映射；修复 `app`/`cli` 锁内重读 `journal rollback`、`one-key-*` 预授权与部分失败回滚、`--json h`/`--help=true` 拦截、`mise.toml` 失效 fuzz 路径等。
 
 ## [1.2.1] — 2026-12-07
 

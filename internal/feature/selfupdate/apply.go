@@ -62,6 +62,17 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 	if err := cleanupCommittedBackupLocked(ops, o.Executable); err != nil {
 		logging.FromContext(ctx).Debug("previous committed backup cleanup skipped", "err", err)
 	}
+	backup := o.Executable + ".old"
+	if existingState, stateErr := readState(ops, o.Executable); stateErr == nil && existingState.Stage != "" && existingState.Stage != "committed" {
+		if existingState.Stage == "backup_created" || existingState.Stage == "replaced" {
+			return apperrors.New(apperrors.E5009, "previous self-update did not finish; run `one-more-ffmpeg update --recover` first").
+				WithDetails(map[string]any{"stage": existingState.Stage, "backup": existingState.Backup})
+		}
+	}
+	if _, statErr := ops.Stat(backup); statErr == nil {
+		return apperrors.New(apperrors.E5009, "previous update backup still exists; run `one-more-ffmpeg update --recover` first").
+			WithDetails(map[string]any{"backup": backup})
+	}
 	var progress Progress
 	completeProgress := func() {
 		if progress != nil {
@@ -72,7 +83,8 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		if progress == nil {
 			return
 		}
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+			errors.Is(ctx.Err(), context.Canceled) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			progress.Abort()
 		} else {
 			progress.Fail(err)
@@ -240,18 +252,25 @@ func (o Options) buildApplyHTTPClient(assetURL string) *http.Client {
 }
 
 func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, ops FileOps, completeProgress func(), failProgress func(error)) error {
+	cleanupCleanFailure := func() {
+		_ = ops.Remove(staging)
+		_ = ops.Remove(statePathFor(o.Executable))
+	}
 	state := updateState{Version: u.Version, Stage: "staged", Executable: o.Executable, Staging: staging}
 	if err := writeState(ops, o.Executable, state); err != nil {
+		_ = ops.Remove(staging)
 		failProgress(err)
 		return err
 	}
 	if info, err := ops.Stat(staging); err != nil || info.Size() < 1 {
 		err := apperrors.New(apperrors.E4002, "staged update is empty")
+		cleanupCleanFailure()
 		failProgress(err)
 		return err
 	}
 	state.Stage = "verified"
 	if err := writeState(ops, o.Executable, state); err != nil {
+		cleanupCleanFailure()
 		failProgress(err)
 		return err
 	}
@@ -260,26 +279,23 @@ func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, o
 	if _, err := ops.Stat(backup); err == nil {
 		err := apperrors.New(apperrors.E5009, "previous update backup still exists; run `one-more-ffmpeg update --recover` first").
 			WithDetails(map[string]any{"backup": backup})
+		cleanupCleanFailure()
 		failProgress(err)
 		return err
 	}
-	if err := ops.Rename(o.Executable, backup); err != nil {
-		wrapped := apperrors.New(apperrors.E5009, "cannot move running executable aside").WithCause(err.Error())
-		failProgress(wrapped)
-		return wrapped
-	}
+	// Write-ahead log backup_created before renaming so a crash right after
+	// ops.Rename(o.Executable, backup) is always recoverable via update --recover.
 	state.Stage = "backup_created"
 	state.Backup = backup
 	if err := writeState(ops, o.Executable, state); err != nil {
-		rollbackErr := ops.Rename(backup, o.Executable)
-		if rollbackErr != nil {
-			wrapped := apperrors.New(apperrors.E5009, "write update state and restore previous executable failed; backup retained at "+backup).
-				WithDetails(map[string]any{"backup": backup}).
-				WithCause(fmt.Sprintf("%v; restore: %v", err, rollbackErr))
-			failProgress(wrapped)
-			return wrapped
-		}
-		wrapped := apperrors.New(apperrors.E5009, "write update state failed; previous executable restored").WithCause(err.Error())
+		cleanupCleanFailure()
+		wrapped := apperrors.New(apperrors.E5009, "write update state failed; executable untouched").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
+	}
+	if err := ops.Rename(o.Executable, backup); err != nil {
+		cleanupCleanFailure()
+		wrapped := apperrors.New(apperrors.E5009, "cannot move running executable aside").WithCause(err.Error())
 		failProgress(wrapped)
 		return wrapped
 	}
@@ -293,24 +309,32 @@ func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, o
 			failProgress(wrapped)
 			return wrapped
 		}
+		cleanupCleanFailure()
 		wrapped := apperrors.New(apperrors.E5009, "update failed; previous executable restored").WithCause(err.Error())
 		failProgress(wrapped)
 		return wrapped
 	}
 	state.Stage = "replaced"
-	if err := writeState(ops, o.Executable, state); err != nil {
-		logging.FromContext(ctx).Warn("update state write failed after replacement", "err", err)
-	}
+	replacedStateErr := writeState(ops, o.Executable, state)
 	state.Stage = "committed"
-	if err := writeState(ops, o.Executable, state); err != nil {
-		logging.FromContext(ctx).Warn("update commit state write failed", "err", err)
-	}
+	commitStateErr := writeState(ops, o.Executable, state)
 	// Flush and stop the progress bar BEFORE removing the backup or logging so
 	// stderr status messages can never interleave with an active progress bar.
 	if completeProgress != nil {
 		completeProgress()
 	}
+	if replacedStateErr != nil {
+		logging.FromContext(ctx).Warn("update state write failed after replacement", "err", replacedStateErr)
+	}
+	if commitStateErr != nil {
+		logging.FromContext(ctx).Warn("update commit state write failed", "err", commitStateErr)
+	}
 	if err := ops.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if commitStateErr != nil {
+			return apperrors.New(apperrors.E5009, "update installed but commit state and backup cleanup failed; run `one-more-ffmpeg update --recover`").
+				WithDetails(map[string]any{"backup": backup}).
+				WithCause(fmt.Sprintf("%v; remove: %v", commitStateErr, err))
+		}
 		// On Windows, deleting a renamed running executable fails with access
 		// denied while this process is alive. Leave state=committed + .old so
 		// the next invocation (or `update --recover`) cleans it cleanly.

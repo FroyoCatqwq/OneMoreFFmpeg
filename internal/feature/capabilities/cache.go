@@ -45,8 +45,12 @@ func readCache(cacheDir, fingerprint string, specs []commandSpec, topic, install
 		return model.CapabilitySet{}, false, []model.Warning{newWarning(apperrors.W1003, "capability cache targets another installation", map[string]any{"dir": cacheDir})}
 	}
 	for _, spec := range specs {
-		if _, ok := cached.Commands[spec.Key]; !ok {
+		cmd, ok := cached.Commands[spec.Key]
+		if !ok {
 			return model.CapabilitySet{}, false, []model.Warning{newWarning(apperrors.W1003, "capability cache is incomplete", map[string]any{"dir": cacheDir, "command": spec.Key})}
+		}
+		if !cmd.OK && (spec.Kind != "help" || !strings.Contains(strings.ToLower(cmd.Error), "help topic not found")) {
+			return model.CapabilitySet{}, false, []model.Warning{newWarning(apperrors.W1003, "capability cache contains failed command", map[string]any{"dir": cacheDir, "command": spec.Key})}
 		}
 	}
 	if _, ok := cached.Help[topic]; !ok {

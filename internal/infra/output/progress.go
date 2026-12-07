@@ -77,6 +77,9 @@ type stepProgress struct {
 func (s *stepProgress) Update(n int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.term.current() != "" {
+		return
+	}
 	s.current = max(s.current, n)
 	if s.total <= 0 {
 		return // unknown total: never invent a percentage
@@ -143,6 +146,7 @@ type mpbProgress struct {
 	bar       *mpb.Bar
 	mu        sync.Mutex
 	current   int64
+	closed    bool
 	term      terminalState
 	waitOnce  sync.Once
 }
@@ -195,31 +199,33 @@ func (b *mpbProgress) waitRenderer() {
 }
 
 func (b *mpbProgress) Update(n int64) {
-	if b.term.current() != "" {
-		return
-	}
 	// Never mark 100% before Complete(): receiving all bytes does not mean the
 	// SHA-256 verification or commit succeeded.
 	clamped := n
-	if b.total > 1 && clamped >= b.total {
+	if b.total > 0 && clamped >= b.total {
 		clamped = b.total - 1
 	}
 	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed || b.term.current() != "" {
+		return
+	}
 	if clamped > b.current {
 		b.current = clamped
 	}
-	cur := b.current
-	b.mu.Unlock()
-	b.bar.SetCurrent(cur)
+	b.bar.SetCurrent(b.current)
 }
 
 func (b *mpbProgress) Complete() {
 	b.term.set("completed", func() {
+		b.mu.Lock()
+		b.closed = true
 		if b.total > 0 {
 			b.bar.SetCurrent(b.total)
 		} else {
 			b.bar.SetTotal(-1, true)
 		}
+		b.mu.Unlock()
 		b.waitRenderer()
 	})
 }
@@ -229,7 +235,10 @@ func (b *mpbProgress) Fail(err error) {
 		err = errors.New("unknown error")
 	}
 	b.term.set("failed", func() {
+		b.mu.Lock()
+		b.closed = true
 		b.bar.Abort(false)
+		b.mu.Unlock()
 		b.waitRenderer()
 		_, _ = fmt.Fprintf(b.w, "%s: failed (%v)\n", b.label, err)
 	})
@@ -237,7 +246,10 @@ func (b *mpbProgress) Fail(err error) {
 
 func (b *mpbProgress) Abort() {
 	b.term.set("aborted", func() {
+		b.mu.Lock()
+		b.closed = true
 		b.bar.Abort(false)
+		b.mu.Unlock()
 		b.waitRenderer()
 		_, _ = fmt.Fprintf(b.w, "%s: cancelled\n", b.label)
 	})
@@ -247,7 +259,10 @@ func (b *mpbProgress) Close() {
 	// Only release renderer resources; never mark success or inject failure output
 	// if a terminal transition already occurred.
 	b.term.set("closed", func() {
+		b.mu.Lock()
+		b.closed = true
 		b.bar.Abort(false)
+		b.mu.Unlock()
 		b.waitRenderer()
 	})
 	b.waitRenderer()

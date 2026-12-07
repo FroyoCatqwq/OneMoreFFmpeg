@@ -69,10 +69,10 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	}
 
 	if existing, ok := readRecord(targetDir); ok {
-		if existing.Installation.AssetSHA256 != opts.Release.AssetSHA256 && !opts.Force {
+		if !strings.EqualFold(existing.Installation.AssetSHA256, opts.Release.AssetSHA256) && !opts.Force {
 			return model.InstallData{}, apperrors.New(apperrors.E5003, "install directory already exists with another asset").WithDetails(map[string]any{"dir": targetDir})
 		}
-		if existing.Installation.AssetSHA256 == opts.Release.AssetSHA256 && !opts.Force {
+		if strings.EqualFold(existing.Installation.AssetSHA256, opts.Release.AssetSHA256) && !opts.Force {
 			data := existing.Installation
 			data.DryRun = !opts.Apply
 			data.JournalID = ""
@@ -92,22 +92,6 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 					return model.InstallData{}, err
 				}
 				previousKind, previousTarget := InspectCurrent(opts.DataRoot)
-				if !opts.NoCurrent {
-					pointer, switchErr := switchCurrent(opts.DataRoot, targetDir)
-					if switchErr != nil {
-						return model.InstallData{}, switchErr
-					}
-					data.CurrentPointer = pointer
-				}
-				// Reusing an existing install must still honour --emit-lock: an
-				// earlier install may have been created without it, yet the user
-				// now explicitly asks for a trio lock file.
-				if opts.EmitLock && data.LockPath == "" {
-					data.LockPath = filepath.Join(targetDir, "ffmpeg-trio.lock")
-					if err := writeLock(targetDir, data); err != nil {
-						return model.InstallData{}, err
-					}
-				}
 				journalID := journal.NewID()
 				journalDir := filepath.Join(opts.DataRoot, "journal")
 				currentExisted := "1"
@@ -117,7 +101,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 				recordEntry := journal.Record{
 					ID:     journalID,
 					Action: "install",
-					Status: journal.StatusCommitted,
+					Status: journal.StatusPending,
 					Target: targetDir,
 					Details: map[string]string{
 						"provider":        opts.Release.Provider,
@@ -129,12 +113,53 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 						"current_existed": currentExisted,
 					},
 				}
+				if opts.NoCurrent {
+					recordEntry.Details["no_current"] = "1"
+				}
 				if err := journal.Write(journalDir, recordEntry); err != nil {
 					return model.InstallData{}, err
 				}
+				switched := false
+				failReuse := func(cause error) (model.InstallData, error) {
+					if switched {
+						switch {
+						case currentExisted == "0":
+							_ = restoreCurrentState(opts.DataRoot, "", model.CurrentMissing)
+						case previousTarget == "":
+							_ = restoreCurrentState(opts.DataRoot, "", previousKind)
+						default:
+							_ = restoreCurrent(opts.DataRoot, previousTarget, previousKind)
+						}
+					}
+					recordEntry.Status = journal.StatusFailed
+					recordEntry.Details["error"] = cause.Error()
+					_ = journal.Write(journalDir, recordEntry)
+					return model.InstallData{}, cause
+				}
+				if !opts.NoCurrent {
+					pointer, switchErr := switchCurrent(opts.DataRoot, targetDir)
+					if switchErr != nil {
+						return failReuse(switchErr)
+					}
+					switched = true
+					data.CurrentPointer = pointer
+				}
+				// Reusing an existing install must still honour --emit-lock: an
+				// earlier install may have been created without it, yet the user
+				// now explicitly asks for a trio lock file.
+				if opts.EmitLock && data.LockPath == "" {
+					data.LockPath = filepath.Join(targetDir, "ffmpeg-trio.lock")
+					if err := writeLock(targetDir, data); err != nil {
+						return failReuse(err)
+					}
+				}
 				data.JournalID = journalID
 				if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Installation: data}); err != nil {
-					return model.InstallData{}, err
+					return failReuse(err)
+				}
+				recordEntry.Status = journal.StatusCommitted
+				if err := journal.Write(journalDir, recordEntry); err != nil {
+					return failReuse(err)
 				}
 			}
 			return data, nil
@@ -191,6 +216,9 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	} else {
 		recordEntry.Details["current_existed"] = "1"
 	}
+	if opts.NoCurrent {
+		recordEntry.Details["no_current"] = "1"
+	}
 	quarantine, quarantineOriginal, quarantineErr := quarantineExistingInstalls(opts.DataRoot, targetDir, journalID, opts.Force)
 	if quarantineErr != nil {
 		return fail(quarantineErr)
@@ -229,7 +257,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 			return
 		}
 		restored = true
-		if quarantine != "" || stageCommitted {
+		if stageCommitted {
 			_ = os.RemoveAll(targetDir)
 		}
 		if quarantine != "" {
@@ -240,22 +268,25 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 				}
 			}
 		}
-		switch {
-		case recordEntry.Details["current_existed"] == "0":
-			_ = restoreCurrentState(opts.DataRoot, "", model.CurrentMissing)
-		case previousTarget == "":
-			// The pointer existed but had no target (empty pointer file or
-			// dangling link). Restore that degraded state instead of leaving
-			// a link that points into a directory we just removed.
-			_ = restoreCurrentState(opts.DataRoot, "", previousKind)
-		default:
-			_ = restoreCurrent(opts.DataRoot, previousTarget, previousKind)
+		if !opts.NoCurrent {
+			switch {
+			case recordEntry.Details["current_existed"] == "0":
+				_ = restoreCurrentState(opts.DataRoot, "", model.CurrentMissing)
+			case previousTarget == "":
+				// The pointer existed but had no target (empty pointer file or
+				// dangling link). Restore that degraded state instead of leaving
+				// a link that points into a directory we just removed.
+				_ = restoreCurrentState(opts.DataRoot, "", previousKind)
+			default:
+				_ = restoreCurrent(opts.DataRoot, previousTarget, previousKind)
+			}
 		}
 	}
 	defer func() { restoreOnFailure() }()
 
 	tempDir := filepath.Join(opts.DataRoot, "tmp", journalID)
-	if err := os.MkdirAll(tempDir, 0o755); err != nil {
+	extractDir := filepath.Join(tempDir, "extract")
+	if err := os.MkdirAll(extractDir, 0o755); err != nil {
 		return fail(apperrors.New(apperrors.E5009, "temporary install directory cannot be created").WithCause(err.Error()))
 	}
 	recordEntry.TempDir = tempDir
@@ -268,8 +299,8 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	// scoped file first and extract from the copy, so the bytes we verified are
 	// exactly the bytes we unpack. The lock stays outside the download.
 	privateArchive := filepath.Join(opts.DataRoot, "tmp",
-		journalID+".archive"+filepath.Ext(opts.ArchivePath))
-	if err := copyFile(opts.ArchivePath, privateArchive); err != nil {
+		journalID+".archive."+archive.FormatFor(opts.ArchivePath))
+	if err := copyFileWithMode(opts.ArchivePath, privateArchive, false); err != nil {
 		return fail(err)
 	}
 	defer os.Remove(privateArchive)
@@ -285,10 +316,10 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 			"actual":   copySum,
 		}))
 	}
-	if err := archive.Extract(ctx, privateArchive, tempDir); err != nil {
+	if err := archive.Extract(ctx, privateArchive, extractDir); err != nil {
 		return fail(err)
 	}
-	binDir, err := findBinDir(tempDir)
+	binDir, err := findBinDir(extractDir)
 	if err != nil {
 		return fail(err)
 	}
@@ -307,7 +338,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 			return fail(apperrors.New(apperrors.E5008, "archive does not contain the required binaries").WithDetails(map[string]any{"missing": name}))
 		}
 		destination := filepath.Join(stage, "bin", filepath.Base(source))
-		if err := copyFile(source, destination); err != nil {
+		if err := copyFileWithMode(source, destination, true); err != nil {
 			return fail(err)
 		}
 		sum, err := checksumFile(ctx, source)
@@ -324,7 +355,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		}
 	}
 
-	copyDocs(tempDir, stage)
+	copyDocs(extractDir, stage)
 	installationID := installationIDFor(binaries)
 	installRecord := model.InstallData{
 		Schema:          model.InstallSchema,
@@ -359,10 +390,6 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		return fail(apperrors.New(apperrors.E5009, "install parent directory cannot be created").WithCause(err.Error()))
 	}
 	if err := platform.RenamePath(stage, targetDir); err != nil {
-		if quarantine != "" {
-			_ = os.MkdirAll(filepath.Dir(restoreTarget), 0o755)
-			_ = platform.RenamePath(quarantine, restoreTarget)
-		}
 		return fail(apperrors.New(apperrors.E5009, "install directory cannot be committed").WithCause(err.Error()))
 	}
 	stageCommitted = true
@@ -371,12 +398,6 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	if !opts.NoCurrent {
 		pointer, switchErr := switchCurrent(opts.DataRoot, targetDir)
 		if switchErr != nil {
-			_ = os.RemoveAll(targetDir)
-			if quarantine != "" {
-				_ = os.MkdirAll(filepath.Dir(restoreTarget), 0o755)
-				_ = platform.RenamePath(quarantine, restoreTarget)
-			}
-			_ = restoreCurrentState(opts.DataRoot, previousTarget, previousKind)
 			return fail(switchErr)
 		}
 		installRecord.CurrentPointer = pointer

@@ -34,10 +34,7 @@ func scanRoots(ctx context.Context, opts Options, add addCandidate, errs *[]mode
 	// isUnderAny then skips the nested child regardless of user-supplied order.
 	roots = slices.Clone(roots)
 	slices.SortStableFunc(roots, func(a, b string) int {
-		return cmp.Compare(
-			strings.Count(filepath.Clean(a), string(filepath.Separator)),
-			strings.Count(filepath.Clean(b), string(filepath.Separator)),
-		)
+		return cmp.Compare(pathDepth(canonicalRoot(a)), pathDepth(canonicalRoot(b)))
 	})
 	if budget == nil {
 		budget = new(int)
@@ -63,17 +60,20 @@ func scanRoots(ctx context.Context, opts Options, add addCandidate, errs *[]mode
 			return
 		}
 		canon := canonicalRoot(root)
-		if isUnderAny(scannedRoots, canon) {
+		if isUnderAny(scannedRoots, canon, opts.MaxDepth) {
 			continue
 		}
-		scannedRoots = append(scannedRoots, canon)
 		err := scanOne(ctx, root, opts, add, emit, files)
-		if err != nil {
+		if err == nil {
+			scannedRoots = append(scannedRoots, canon)
+		} else {
 			switch {
 			case stderrors.Is(err, errScanLimit):
 				emit(newDetectError(apperrors.E1008, "scan limit exceeded", map[string]any{"root": root, "max_files": opts.MaxFiles}))
 			case ctx.Err() != nil:
 				return
+			case stderrors.Is(err, os.ErrNotExist):
+				emit(newDetectError(apperrors.E1001, "scan root does not exist", map[string]any{"root": root}))
 			case stderrors.Is(err, os.ErrPermission):
 				emit(newDetectError(apperrors.E1005, "scan permission denied", map[string]any{"root": root}))
 			default:
@@ -148,14 +148,31 @@ func cheapKey(path string) string {
 }
 
 func isFFmpegBinaryName(name string) bool {
-	lower := strings.ToLower(name)
-	base := strings.TrimSuffix(lower, ".exe")
+	base := name
+	if runtime.GOOS == "windows" {
+		lower := strings.ToLower(name)
+		base = strings.TrimSuffix(lower, ".exe")
+		base = strings.TrimSuffix(base, ".com")
+	}
 	switch base {
 	case "ffmpeg", "ffprobe", "ffplay":
 		return true
 	default:
 		return false
 	}
+}
+
+func pathDepth(path string) int {
+	if isFilesystemRoot(path) {
+		return 0
+	}
+	clean := filepath.Clean(path)
+	trimmed := strings.TrimPrefix(clean, filepath.VolumeName(clean))
+	trimmed = strings.Trim(trimmed, string(filepath.Separator))
+	if trimmed == "" {
+		return 0
+	}
+	return strings.Count(trimmed, string(filepath.Separator)) + 1
 }
 
 func relativeDepth(root, path string) int {
@@ -198,13 +215,22 @@ func isExcludedDir(root, path string) bool {
 	return false
 }
 
-func isUnderAny(roots []string, candidate string) bool {
+func isUnderAny(roots []string, candidate string, maxDepth int) bool {
 	for _, root := range roots {
 		rel, err := filepath.Rel(root, candidate)
 		if err != nil {
 			continue
 		}
-		if rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))) {
+		if rel == "." {
+			return true
+		}
+		if rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+			if isExcludedDir(root, candidate) {
+				continue
+			}
+			if maxDepth >= 0 && relativeDepth(root, candidate) > maxDepth {
+				continue
+			}
 			return true
 		}
 	}

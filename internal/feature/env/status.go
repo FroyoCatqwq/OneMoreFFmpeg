@@ -29,7 +29,7 @@ func Status(opts Options) model.EnvStatusData {
 		Schema:              model.EnvStatusSchema,
 		CurrentType:         kind,
 		CurrentTarget:       target,
-		PathContainsCurrent: pathContains(environment, filepath.Join(opts.DataRoot, "current", "bin")),
+		PathContainsCurrent: pathContainsCurrent(environment, opts.DataRoot),
 		Variables:           variables(environment),
 		Warnings:            []model.Warning{},
 	}
@@ -40,7 +40,9 @@ func Status(opts Options) model.EnvStatusData {
 			Details: map[string]any{"pointer": filepath.Join(opts.DataRoot, "current.pointer")},
 		})
 	}
-	data.ResolvedFFmpeg = resolvedBinary(opts.DataRoot, "ffmpeg")
+	if kind != model.CurrentMissing {
+		data.ResolvedFFmpeg = resolvedBinary(opts.DataRoot, "ffmpeg")
+	}
 	return data
 }
 
@@ -103,8 +105,38 @@ func samePath(left, right string) bool {
 	return left == right
 }
 
+func pathContainsCurrent(environment []string, dataRoot string) bool {
+	if pathContains(environment, filepath.Join(dataRoot, "current", "bin")) {
+		return true
+	}
+	if runtime.GOOS == "windows" {
+		return false
+	}
+	wantShim := "#!/bin/sh\n" + shimMarker + "\nexec " + shellQuote(filepath.Join(dataRoot, "current", "bin", "ffmpeg")) + " \"$@\"\n"
+	for _, system := range []bool{false, true} {
+		shimDir, err := shimDirectory(system)
+		if err != nil || !pathContains(environment, shimDir) {
+			continue
+		}
+		shimPath := filepath.Join(shimDir, "ffmpeg")
+		info, err := os.Lstat(shimPath)
+		if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 4096 {
+			continue
+		}
+		raw, err := os.ReadFile(shimPath)
+		if err == nil && string(raw) == wantShim {
+			return true
+		}
+	}
+	return false
+}
+
 func resolvedBinary(dataRoot, name string) string {
-	for _, candidate := range []string{name, name + ".exe"} {
+	candidates := []string{name}
+	if runtime.GOOS == "windows" {
+		candidates = []string{name + ".exe", name + ".com", name}
+	}
+	for _, candidate := range candidates {
 		path := filepath.Join(dataRoot, "current", "bin", candidate)
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
 			return path

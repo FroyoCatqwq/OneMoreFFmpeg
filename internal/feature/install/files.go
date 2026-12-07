@@ -118,23 +118,27 @@ func copyDocs(sourceRoot, stage string) {
 		if !matched || copied[entry.Name()] {
 			return nil
 		}
-		if copyFile(path, filepath.Join(stage, entry.Name())) == nil {
+		if copyFileWithMode(path, filepath.Join(stage, entry.Name()), false) == nil {
 			copied[entry.Name()] = true
 		}
 		return nil
 	})
 }
 
-func copyFile(source, destination string) error {
+func copyFileWithMode(source, destination string, executable bool) error {
 	in, err := os.Open(source)
 	if err != nil {
 		return apperrors.New(apperrors.E5009, "archive binary cannot be read").WithCause(err.Error())
 	}
 	defer in.Close()
 	info, _ := in.Stat()
-	mode := os.FileMode(0o755)
+	mode := os.FileMode(0o644)
 	if info != nil {
-		mode = info.Mode().Perm() | 0o111
+		mode = info.Mode().Perm()
+	}
+	mode |= 0o600
+	if executable {
+		mode |= 0o111
 	}
 	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
@@ -143,9 +147,11 @@ func copyFile(source, destination string) error {
 	_, copyErr := io.Copy(out, in)
 	closeErr := out.Close()
 	if copyErr != nil {
+		_ = os.Remove(destination)
 		return apperrors.New(apperrors.E5009, "archive binary cannot be written").WithCause(copyErr.Error())
 	}
 	if closeErr != nil {
+		_ = os.Remove(destination)
 		return apperrors.New(apperrors.E5009, "archive binary cannot be closed").WithCause(closeErr.Error())
 	}
 	return nil

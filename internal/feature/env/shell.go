@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -19,6 +20,11 @@ import (
 // Unix filesystems are case-sensitive, so EqualFold there would treat
 // /home/u/.LOCAL/bin and /home/u/.local/bin as the same entry.
 func pathEntryEqual(left, right string) bool {
+	left = strings.TrimSpace(left)
+	right = strings.TrimSpace(right)
+	if left == "" || right == "" {
+		return false
+	}
 	left, right = filepath.Clean(left), filepath.Clean(right)
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(left, right)
@@ -32,10 +38,12 @@ func appendPath(previous, entry string) string {
 			return previous
 		}
 	}
-	if previous == "" {
+	sep := string(os.PathListSeparator)
+	trimmed := strings.TrimRight(previous, sep)
+	if trimmed == "" {
 		return entry
 	}
-	return previous + string(os.PathListSeparator) + entry
+	return trimmed + sep + entry
 }
 
 func removePath(previous, entry string) (string, bool) {
@@ -43,9 +51,15 @@ func removePath(previous, entry string) (string, bool) {
 	kept := make([]string, 0, len(parts))
 	removed := false
 	for _, part := range parts {
+		if strings.TrimSpace(part) == "" {
+			continue
+		}
 		if pathEntryEqual(part, entry) {
 			removed = true
 			continue
+		}
+		if runtime.GOOS == "windows" && strings.ContainsRune(part, os.PathListSeparator) {
+			part = `"` + part + `"`
 		}
 		kept = append(kept, part)
 	}
@@ -80,30 +94,95 @@ func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'
 
 // --- shell rc file handling ----------------------------------------------
 
-func readShellRC(profile string) (bool, string, error) {
-	body, err := os.ReadFile(profile)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return false, "", apperrors.New(apperrors.E5009, "shell rc cannot be read").WithCause(err.Error())
+func findShellRCBlock(body string) (start, end int, ok bool) {
+	start = strings.Index(body, shellRCMarkerStart)
+	if start < 0 {
+		return -1, -1, false
 	}
-	return strings.Contains(string(body), shellRCMarkerStart), string(body), nil
+	afterStart := start + len(shellRCMarkerStart)
+	relEnd := strings.Index(body[afterStart:], shellRCMarkerEnd)
+	if relEnd < 0 {
+		return -1, -1, false
+	}
+	return start, afterStart + relEnd, true
+}
+
+func readShellRC(profile string) (hasBlock bool, body string, existed bool, mode os.FileMode, err error) {
+	mode = 0o644
+	info, statErr := os.Stat(profile)
+	if statErr == nil {
+		existed = true
+		if perm := info.Mode().Perm(); perm != 0 {
+			mode = perm
+		}
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return false, "", false, mode, apperrors.New(apperrors.E5009, "shell rc cannot be inspected").WithCause(statErr.Error())
+	}
+	raw, readErr := os.ReadFile(profile)
+	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		return false, "", existed, mode, apperrors.New(apperrors.E5009, "shell rc cannot be read").WithCause(readErr.Error())
+	}
+	_, _, found := findShellRCBlock(string(raw))
+	return found, string(raw), existed, mode, nil
 }
 
 func currentShellRCBlock(body string) string {
-	start := strings.Index(body, shellRCMarkerStart)
-	end := strings.Index(body, shellRCMarkerEnd)
-	if start < 0 || end < start {
+	start, end, ok := findShellRCBlock(body)
+	if !ok {
 		return ""
 	}
 	return strings.Trim(body[start:end+len(shellRCMarkerEnd)], "\n")
 }
 
 func stripShellRCBlock(body string) string {
-	start := strings.Index(body, shellRCMarkerStart)
-	end := strings.Index(body, shellRCMarkerEnd)
-	if start < 0 || end < start {
+	start, end, ok := findShellRCBlock(body)
+	if !ok {
 		return body
 	}
 	return body[:start] + body[end+len(shellRCMarkerEnd):]
+}
+
+func filterUnsetShellRCBlock(block string, opts ApplyOptions) string {
+	if block == "" {
+		return ""
+	}
+	kept := []string{shellRCMarkerStart}
+	for line := range strings.SplitSeq(block, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || trimmed == shellRCMarkerStart || trimmed == shellRCMarkerEnd {
+			continue
+		}
+		if strings.HasPrefix(trimmed, "export PATH=") {
+			if opts.NoPath {
+				kept = append(kept, line)
+			}
+			continue
+		}
+		if strings.HasPrefix(trimmed, "export ONE_MORE_FFMPEG_DIR=") ||
+			strings.HasPrefix(trimmed, "export FFMPEG_DIR=") ||
+			strings.HasPrefix(trimmed, "export LAE_FFMPEG_DIR=") {
+			if opts.NoVariables {
+				kept = append(kept, line)
+			}
+			continue
+		}
+	}
+	if len(kept) == 1 {
+		return ""
+	}
+	kept = append(kept, shellRCMarkerEnd)
+	return "\n" + strings.Join(kept, "\n") + "\n"
+}
+
+func parseShellRCMode(raw string) os.FileMode {
+	if raw == "" {
+		return 0o644
+	}
+	parsed, err := strconv.ParseUint(raw, 8, 32)
+	if err != nil || parsed == 0 {
+		return 0o644
+	}
+	return os.FileMode(parsed) & 0o777
 }
 
 func updateShellRC(profile, body, desired, journalDir string, details map[string]string) error {
@@ -126,18 +205,28 @@ func updateShellRC(profile, body, desired, journalDir string, details map[string
 	if desired != "" {
 		updated = strings.TrimRight(stripped, "\n") + desired
 	}
-	if err := writeFileAtomic(profile, []byte(updated), 0o644); err != nil {
+	mode := parseShellRCMode(details["shell_rc_mode"])
+	if err := writeFileAtomic(profile, []byte(updated), mode); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc cannot be written").WithCause(err.Error())
 	}
 	return nil
 }
 
-func restoreShellRC(backup, profile string) error {
+func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) error {
+	if !existed {
+		if err := os.Remove(profile); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return apperrors.New(apperrors.E5009, "shell rc cannot be removed").WithCause(err.Error())
+		}
+		return nil
+	}
 	content, err := os.ReadFile(backup)
 	if err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc backup cannot be read").WithCause(err.Error())
 	}
-	return writeFileAtomic(profile, content, 0o644)
+	if mode == 0 {
+		mode = 0o644
+	}
+	return writeFileAtomic(profile, content, mode)
 }
 
 // --- shim files -----------------------------------------------------------
@@ -172,14 +261,19 @@ func validManagedShimBody(body string) bool {
 		return false
 	}
 	inner := middle[1 : len(middle)-1]
-	for inner != "" {
-		_, rest, found := strings.Cut(inner, `'\''`)
+	if inner == "" {
+		return false
+	}
+	for {
+		before, rest, found := strings.Cut(inner, `'\''`)
+		if strings.Contains(before, "'") || strings.Contains(before, "\x00") {
+			return false
+		}
 		if !found {
-			return !strings.Contains(inner, "'") && !strings.Contains(inner, "\x00")
+			return true
 		}
 		inner = rest
 	}
-	return true
 }
 
 func writeFileAtomic(path string, payload []byte, mode os.FileMode) error {

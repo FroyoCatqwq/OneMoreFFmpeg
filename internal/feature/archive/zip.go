@@ -22,8 +22,8 @@ func extractZip(ctx context.Context, archivePath, destDir string, compressed int
 	var declared int64
 	for _, entry := range reader.File {
 		if entry.UncompressedSize64 > uint64(maxTotal-declared) {
-			declared = maxTotal
-			break
+			return apperrors.New(apperrors.E5002, "archive exceeds extraction size limit").
+				WithDetails(map[string]any{"entry": entry.Name, "limit": maxTotal})
 		}
 		declared += int64(entry.UncompressedSize64)
 	}
@@ -45,14 +45,14 @@ func extractZip(ctx context.Context, archivePath, destDir string, compressed int
 		if err := ctx.Err(); err != nil {
 			return apperrors.New(apperrors.E9004, "context canceled").WithCause(err.Error())
 		}
+		if entry.Mode()&os.ModeSymlink != 0 {
+			return apperrors.New(apperrors.E5002, "archive symlink is not allowed").WithDetails(map[string]any{"entry": entry.Name})
+		}
 		if entry.FileInfo().IsDir() {
 			if _, err := safePath(destDir, entry.Name); err != nil {
 				return err
 			}
 			continue
-		}
-		if entry.Mode()&os.ModeSymlink != 0 {
-			return apperrors.New(apperrors.E5002, "archive symlink is not allowed").WithDetails(map[string]any{"entry": entry.Name})
 		}
 		rel, err := safeRelPath(entry.Name)
 		if err != nil {

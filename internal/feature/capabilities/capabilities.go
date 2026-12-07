@@ -112,10 +112,10 @@ func CommandKeys(topic string) []string {
 }
 
 func (c *Collector) Collect(ctx context.Context, opts Options) (model.CapabilitySet, error) {
-	logger := logging.FromContext(ctx)
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	logger := logging.FromContext(ctx)
 	if opts.HelpTopic == "" {
 		opts.HelpTopic = "full"
 	}
@@ -153,9 +153,10 @@ func (c *Collector) Collect(ctx context.Context, opts Options) (model.Capability
 		}
 	}
 
+	var cacheReadWarnings []model.Warning
 	if !opts.NoCache && !opts.Refresh {
 		cached, ok, cacheWarnings := readCache(cacheDir, fingerprint, specs, opts.HelpTopic, opts.Installation.ID)
-		warnings = mergeWarnings(warnings, cacheWarnings)
+		cacheReadWarnings = cacheWarnings
 		if ok {
 			logger.Debug("capability cache hit", "dir", cacheDir, "fingerprint", fingerprint)
 			cached.CacheHit = true
@@ -163,6 +164,7 @@ func (c *Collector) Collect(ctx context.Context, opts Options) (model.Capability
 				cached.Warnings = ensureWarning(cached.Warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
 			}
 			cached.Warnings = mergeWarnings(cached.Warnings, warnings)
+			cached.Warnings = mergeWarnings(cached.Warnings, cacheReadWarnings)
 			return cached, nil
 		}
 	}
@@ -191,12 +193,30 @@ func (c *Collector) Collect(ctx context.Context, opts Options) (model.Capability
 		})
 	}
 
-	if !opts.NoCache {
+	if !opts.NoCache && isCacheableSet(specs, set.Commands) {
 		if writeWarning := writeCache(cacheDir, fingerprint, set); writeWarning != nil {
 			set.Warnings = ensureWarning(set.Warnings, *writeWarning)
 		}
 	}
+	set.Warnings = mergeWarnings(set.Warnings, cacheReadWarnings)
 	return set, nil
+}
+
+func isCacheableSet(specs []commandSpec, commands map[string]model.CapabilityCommand) bool {
+	for _, spec := range specs {
+		cmd, ok := commands[spec.Key]
+		if !ok {
+			return false
+		}
+		if cmd.OK {
+			continue
+		}
+		if spec.Kind == "help" && strings.Contains(strings.ToLower(cmd.Error), "help topic not found") {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func failedCommandCount(commands map[string]model.CapabilityCommand) int {
@@ -302,8 +322,17 @@ func (c *Collector) runOne(ctx context.Context, installation model.Installation,
 
 func (c *Collector) buildSet(set *model.CapabilitySet, specs []commandSpec, results map[string]model.CapabilityCommand, raw map[string]ffexec.Result, opts Options) {
 	set.Commands = results
-	set.Version = parseVersion(raw["-version"].Stdout)
-	set.License = parseLicense(raw["-L"].Stdout, raw["-license"].Stdout)
+	if results["-version"].OK {
+		set.Version = parseVersion(raw["-version"].Stdout)
+	}
+	primaryLicense, fallbackLicense := "", ""
+	if results["-L"].OK {
+		primaryLicense = raw["-L"].Stdout
+	}
+	if results["-license"].OK {
+		fallbackLicense = raw["-license"].Stdout
+	}
+	set.License = parseLicense(primaryLicense, fallbackLicense)
 
 	for _, spec := range specs {
 		result := raw[spec.Key]
@@ -320,9 +349,13 @@ func (c *Collector) buildSet(set *model.CapabilitySet, specs []commandSpec, resu
 		case "license", "version":
 			continue
 		}
+		if !cmd.OK {
+			assignCapabilityList(set, spec.Kind, []model.CapabilityEntry{})
+			continue
+		}
 		entries, unknown := parseList(spec.Kind, result.Stdout)
 		assignCapabilityList(set, spec.Kind, entries)
-		if cmd.OK && unknown > 0 {
+		if unknown > 0 {
 			set.Warnings = ensureWarning(set.Warnings, newWarning(apperrors.W1002, "unparsed capability lines", map[string]any{"command": spec.Key, "count": unknown}))
 		}
 	}

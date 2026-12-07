@@ -51,6 +51,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 	cacheDir := ""
 	cacheKey := "list:" + kind + ":" + fingerprint
 	warnings := []model.Warning{}
+	var cacheReadWarnings []model.Warning
 	if !opts.NoCache {
 		var cacheErr error
 		cacheDir, cacheErr = resolveCacheDir(opts.CacheDir)
@@ -67,7 +68,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 				}
 				return cached, nil
 			} else {
-				warnings = append(warnings, cacheWarnings...)
+				cacheReadWarnings = cacheWarnings
 			}
 		}
 	}
@@ -111,6 +112,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 			result.Warnings = ensureWarning(result.Warnings, *warning)
 		}
 	}
+	result.Warnings = mergeWarnings(result.Warnings, cacheReadWarnings)
 	return result, nil
 }
 

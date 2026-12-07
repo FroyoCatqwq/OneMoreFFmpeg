@@ -469,4 +469,4 @@ github.com/sethvargo/go-retry
 | v1.1.0 | 新增 `go-pretty/v6`、`tidwall/pretty`、`maypok86/otter/v2`、标准库 `encoding/json/v2`；输出/缓存分别收敛到 `internal/output`、`internal/cache` |
 | v1.1.2 | 新增 `google/go-github/v93`（GitHub Releases 查询）与 `go-internal/testscript`（CLI 脚本测试）；移除 `go-retry`；所有依赖更新至最新版 |
 | v1.2.0 | 重组包路径至 `internal/infra/{output,cache}`，升级 `go-pretty/v6` / `klauspost/compress` / `tidwall/pretty` / `ulikunitz/xz` |
-| Unreleased（post-v1.2.1） | 新增 `github.com/vbauerster/mpb/v8` v8.17.0（采用）替代 `go-pretty/v6/progress`；`go-pretty/v6` 保留用于表格渲染；明确暂缓 `bytedance/sonic` |
+| v1.2.2 | 新增 `github.com/vbauerster/mpb/v8` v8.17.0（采用）替代 `go-pretty/v6/progress`；`go-pretty/v6` 保留用于表格渲染；明确暂缓 `bytedance/sonic` |

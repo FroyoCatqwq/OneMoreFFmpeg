@@ -65,7 +65,7 @@ func commitFile(tmpPath, target string) error {
 	if err := platform.RenamePath(tmpPath, target); err != nil {
 		if _, statErr := os.Lstat(target); errors.Is(statErr, os.ErrNotExist) {
 			_ = platform.RenamePath(backupPath, target)
-		} else {
+		} else if statErr == nil {
 			_ = os.Remove(backupPath)
 		}
 		return err

@@ -5,7 +5,7 @@
 # is blocked: the user consciously chooses to elevate.
 #
 # Usage: pwsh scripts/elevate.ps1 <command> [args...]
-# Example: pwsh scripts/elevate.ps1 pwsh -NoProfile -Command "go test ./internal/platform/"
+# Example: pwsh scripts/elevate.ps1 pwsh -NoProfile -Command "go test ./internal/infra/platform/"
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Cmd)
 
 if (-not $Cmd -or $Cmd.Count -eq 0) {

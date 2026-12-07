@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
+	"time"
 
 	urfave "github.com/urfave/cli/v3"
 
@@ -26,6 +28,9 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			&urfave.BoolFlag{Name: "recover", Usage: "recover from a self-update interrupted by a crash"},
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectExtraArgs(cmd); err != nil {
+				return err
+			}
 			if cmd.Bool("apply") && cmd.Bool("check") {
 				return apperrors.New(apperrors.E1001, "--apply and --check are mutually exclusive")
 			}
@@ -37,9 +42,14 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return apperrors.New(apperrors.E9003, "cannot determine executable path").WithCause(err.Error())
 			}
 			cfg := configFrom(ctx)
+			var httpClient *http.Client
+			if timeout, parseErr := time.ParseDuration(cfg.Network.Timeout); parseErr == nil && timeout > 0 {
+				httpClient = &http.Client{Timeout: timeout}
+			}
 			opts := selfupdate.Options{
 				CurrentVersion: info.Version,
 				Executable:     exe,
+				HTTPClient:     httpClient,
 				GitHubAPI:      cfg.Network.GitHubAPI,
 				MaxAttempts:    cfg.Network.MaxAttempts,
 			}
@@ -53,7 +63,9 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				data.Operations = []string{"recover: " + disposition}
 				return writeResult(cmd, "update", data, fmt.Sprintf("recover: %s\n", disposition))
 			}
-			_ = opts.CleanupCommittedBackup()
+			if !cmd.Bool("check") {
+				_ = opts.CleanupCommittedBackup()
+			}
 			update, err := opts.Check(ctx)
 			if err != nil {
 				return err

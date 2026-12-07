@@ -3,7 +3,6 @@
 package journal
 
 import (
-	"bytes"
 	"cmp"
 	"crypto/rand"
 	"encoding/hex"
@@ -17,9 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rogpeppe/go-internal/lockedfile"
-
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/fsatomic"
 )
 
 const Schema = "onemoreffmpeg.journal/v1"
@@ -76,18 +74,22 @@ func Write(dir string, record Record) error {
 	}
 	record.Schema = Schema
 	now := time.Now().UTC().Format(time.RFC3339)
+	path := filepath.Join(dir, record.ID+".json")
 	if record.CreatedAt == "" {
-		record.CreatedAt = now
+		if existing, readErr := Read(dir, record.ID); readErr == nil && existing.CreatedAt != "" {
+			record.CreatedAt = existing.CreatedAt
+		} else {
+			record.CreatedAt = now
+		}
 	}
 	record.UpdatedAt = now
 	payload, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
 		return apperrors.New(apperrors.E6005, "journal cannot be encoded").WithCause(err.Error())
 	}
-	path := filepath.Join(dir, record.ID+".json")
-	// lockedfile.Write performs an atomic, cross-process-safe write (temp file
-	// plus rename under a sidecar lock), replacing the hand-rolled temp+rename.
-	if err := lockedfile.Write(path, bytes.NewReader(payload), 0o600); err != nil {
+	// Atomic write (temp file + Sync + Rename) ensures readers never observe
+	// truncated files on crash or concurrent Read/List.
+	if err := fsatomic.WriteFile(path, payload, 0o600); err != nil {
 		return apperrors.New(apperrors.E6005, "journal cannot be committed").WithCause(err.Error())
 	}
 	return nil
@@ -105,6 +107,10 @@ func Read(dir, id string) (Record, error) {
 	var record Record
 	if err := json.Unmarshal(payload, &record); err != nil {
 		return Record{}, apperrors.New(apperrors.E6005, "journal is corrupt").WithCause(err.Error())
+	}
+	if record.Schema != Schema || record.ID != id {
+		return Record{}, apperrors.New(apperrors.E6005, "journal is corrupt").
+			WithDetails(map[string]any{"journal_id": id})
 	}
 	return record, nil
 }
@@ -132,6 +138,10 @@ func List(dir string) ([]Record, error) {
 		if err := json.Unmarshal(payload, &record); err != nil {
 			return nil, apperrors.New(apperrors.E6005, "journal record is corrupt").
 				WithDetails(map[string]any{"file": entry.Name()}).WithCause(err.Error())
+		}
+		if record.Schema != Schema || validateID(record.ID) != nil {
+			return nil, apperrors.New(apperrors.E6005, "journal record is corrupt").
+				WithDetails(map[string]any{"file": entry.Name()})
 		}
 		records = append(records, record)
 	}

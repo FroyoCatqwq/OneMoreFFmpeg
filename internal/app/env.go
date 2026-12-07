@@ -59,6 +59,12 @@ func WriteEnv(ctx context.Context, req EnvWriteRequest) (model.EnvSetData, error
 
 // RollbackEnv validates an env journal record and rolls it back under DataRoot lock.
 func RollbackEnv(ctx context.Context, dataRoot, journalID string, apply bool) (model.EnvSetData, error) {
+	return RollbackEnvWithStore(ctx, dataRoot, journalID, apply, nil)
+}
+
+// RollbackEnvWithStore validates an env journal record and rolls it back using
+// an injectable EnvStore under the DataRoot lock.
+func RollbackEnvWithStore(ctx context.Context, dataRoot, journalID string, apply bool, store platform.EnvStore) (model.EnvSetData, error) {
 	if journalID == "" {
 		return model.EnvSetData{}, apperrors.New(apperrors.E6005, "--journal id is required for rollback")
 	}
@@ -88,5 +94,5 @@ func RollbackEnv(ctx context.Context, dataRoot, journalID string, apply bool) (m
 		return model.EnvSetData{}, err
 	}
 	defer unlock()
-	return appenv.Rollback(ctx, dataRoot, journalID)
+	return appenv.RollbackWithStore(ctx, dataRoot, journalID, store)
 }

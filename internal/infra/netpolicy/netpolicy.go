@@ -77,7 +77,7 @@ func ValidateCustomURL(raw string) error {
 
 func parseBaseURL(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed == nil || parsed.Host == "" || parsed.User != nil {
+	if err != nil || parsed == nil || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil {
 		return nil, apperrors.New(apperrors.E3008, "url is invalid or contains credentials")
 	}
 	return parsed, nil
@@ -283,7 +283,13 @@ func FetchLimited(ctx context.Context, rawURL string, opts FetchOptions) ([]byte
 		if timeout <= 0 {
 			timeout = 30 * time.Second
 		}
-		client = &http.Client{Timeout: timeout}
+		client = &http.Client{
+			Timeout: timeout,
+			CheckRedirect: NewCustomRedirectPolicy(RedirectOptions{
+				MaxRedirects:       10,
+				RequireStickyHTTPS: true,
+			}).Check,
+		}
 	}
 	reqCode := opts.RequestErrorCode
 	if reqCode == "" {
@@ -327,17 +333,26 @@ func FetchLimited(ctx context.Context, rawURL string, opts FetchOptions) ([]byte
 		return nil, apperrors.New(statusCode, label+" returned an error").
 			WithDetails(map[string]any{"status": resp.StatusCode})
 	}
+	readErr := func(err error) error {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return apperrors.ContextError(ctxErr, reqCode, apperrors.E9004, label+" fetch timed out", "context canceled")
+		}
+		if typed, ok := apperrors.As(err); ok {
+			return typed
+		}
+		return apperrors.New(reqCode, label+" response cannot be read").WithCause(err.Error())
+	}
 	if opts.MaxBytes <= 0 {
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return nil, err
+			return nil, readErr(err)
 		}
 		return bytes.Clone(body), nil
 	}
 	limited := io.LimitReader(resp.Body, opts.MaxBytes+1)
 	body, err := io.ReadAll(limited)
 	if err != nil {
-		return nil, err
+		return nil, readErr(err)
 	}
 	if int64(len(body)) > opts.MaxBytes {
 		return nil, apperrors.New(sizeCode, label+" exceeds size limit").

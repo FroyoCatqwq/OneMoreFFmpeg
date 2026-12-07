@@ -58,4 +58,5 @@ SHA256SUMS.txt
 | v1.1.2-pre4 | 2026-11-20 | 预发布：自定义 URL 目录模式（命名规则/latest.txt/checksum.sha256/TLS 策略），三款官方最新服务器实测（历史版本） |
 | v1.1.2 | 2026-11-21 | 正式版：修复预发布审查发现的 release-line 大小写、Rules 逐字段覆盖、GHE base、digest/nonfree 等问题；全量文档更新（历史版本） |
 | v1.2.0 | 2026-12-07 | MINOR：Go 1.27 现代化重构、`internal/` 分层整理、`encoding/json/v2` 与质量门禁对齐 |
-| v1.2.1 | 2026-12-07 | PATCH：修复 `resolve` 默认目标识别并新增实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`。详见 [`release-v1.2.1.md`](../releases/release-v1.2.1.md) |
+| v1.2.1 | 2026-12-07 | PATCH：修复 `resolve` 默认目标识别并新增实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` |
+| v1.2.2 | 2026-12-07 | PATCH：全量审查修复 Windows 注册表/Junction、多段 tar 安装、shim 注入防护、selfupdate 状态机与并发/缓存缺陷，集成 `vbauerster/mpb/v8` 与增强版 `uninstall`。详见 [`release-v1.2.2.md`](../releases/release-v1.2.2.md) |

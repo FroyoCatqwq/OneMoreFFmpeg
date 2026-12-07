@@ -47,36 +47,46 @@ func (o Options) Check(ctx context.Context) (*Update, error) {
 			return nil, err
 		}
 	}
-	for _, rel := range releases {
+	current := strings.TrimPrefix(strings.TrimSpace(o.CurrentVersion), "v")
+	var bestRel *releaseInfo
+	var bestVersion string
+	for i := range releases {
+		rel := &releases[i]
 		if rel.Draft || rel.Prerelease {
 			continue
 		}
-		version := strings.TrimPrefix(rel.Tag, "v")
-		if !validVersion(version) || !isNewer(version, o.CurrentVersion) {
+		version := strings.TrimPrefix(strings.TrimSpace(rel.Tag), "v")
+		if !validVersion(version) || !isNewer(version, current) {
 			continue
 		}
-		name := assetName(o.GOOS, o.GOARCH, version)
-		if name == "" {
-			return nil, apperrors.New(apperrors.E3007, "unsupported platform for self-update").
-				WithDetails(map[string]any{"os": o.GOOS, "arch": o.GOARCH})
+		if bestRel == nil || isNewer(version, bestVersion) {
+			bestRel = rel
+			bestVersion = version
 		}
-		for _, asset := range rel.Assets {
-			if asset.Name != name {
-				continue
-			}
-			sum := strings.TrimPrefix(asset.Digest, "sha256:")
-			if !checksum.IsHex64(sum) {
-				return nil, apperrors.New(apperrors.E3007, "release asset has no valid sha256 digest").
-					WithDetails(map[string]any{"asset": name})
-			}
-			return &Update{
-				Version: version, AssetName: name, AssetURL: asset.Download,
-				SHA256:     strings.ToLower(sum),
-				ReleaseURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/v%s", o.Owner, o.Repo, version),
-			}, nil
-		}
-		return nil, apperrors.New(apperrors.E3007, "release has no asset for this platform").
-			WithDetails(map[string]any{"asset": name})
 	}
-	return nil, nil
+	if bestRel == nil {
+		return nil, nil
+	}
+	name := assetName(o.GOOS, o.GOARCH, bestVersion)
+	if name == "" {
+		return nil, apperrors.New(apperrors.E3007, "unsupported platform for self-update").
+			WithDetails(map[string]any{"os": o.GOOS, "arch": o.GOARCH})
+	}
+	for _, asset := range bestRel.Assets {
+		if asset.Name != name {
+			continue
+		}
+		sum := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(asset.Digest)), "sha256:")
+		if !checksum.IsHex64(sum) {
+			return nil, apperrors.New(apperrors.E3007, "release asset has no valid sha256 digest").
+				WithDetails(map[string]any{"asset": name})
+		}
+		return &Update{
+			Version: bestVersion, AssetName: name, AssetURL: asset.Download,
+			SHA256:     sum,
+			ReleaseURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/v%s", o.Owner, o.Repo, bestVersion),
+		}, nil
+	}
+	return nil, apperrors.New(apperrors.E3007, "release has no asset for this platform").
+		WithDetails(map[string]any{"asset": name})
 }

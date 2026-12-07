@@ -31,7 +31,7 @@ type assetInfo struct {
 // github.com/google/go-github client. This is the production path and the
 // foundation for future "fetch FFmpeg release assets from GitHub" features.
 func (o Options) listReleasesViaGoGitHub(ctx context.Context) ([]releaseInfo, error) {
-	base := o.GitHubAPI
+	base := strings.TrimRight(strings.TrimSpace(o.GitHubAPI), "/")
 	if base == "" {
 		base = defaultGitHubAPI
 	}
@@ -48,8 +48,7 @@ func (o Options) listReleasesViaGoGitHub(ctx context.Context) ([]releaseInfo, er
 	// The public API is the go-github default. Only override for a custom base
 	// (e.g. GitHub Enterprise), where WithEnterpriseURLs is the supported way.
 	if base != defaultGitHubAPI {
-		normalized := strings.TrimRight(strings.TrimSpace(base), "/")
-		normalized = strings.TrimSuffix(normalized, "/api/v3")
+		normalized := strings.TrimSuffix(base, "/api/v3")
 		normalized = strings.TrimRight(normalized, "/")
 		opts = append(opts, gh.WithEnterpriseURLs(normalized, normalized))
 	}

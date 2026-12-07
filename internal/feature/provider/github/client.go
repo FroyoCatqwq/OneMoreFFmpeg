@@ -116,6 +116,7 @@ func (c *Client) newHTTPClient() *http.Client {
 			InvalidURLMessage:    "redirect target must be https",
 			RedirectLimitCode:    apperrors.E4003,
 			RedirectLimitMessage: "redirect limit exceeded",
+			RedactDetailsURL:     true,
 		}).Check,
 	}
 }
@@ -150,7 +151,7 @@ func (c *Client) ListReleases(ctx context.Context, owner, repo string, perPage i
 			break
 		}
 		if err := ctx.Err(); err != nil {
-			return nil, ctx.Err()
+			return nil, contextError(err)
 		}
 	}
 	return all, nil

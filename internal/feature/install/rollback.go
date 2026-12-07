@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -15,7 +14,7 @@ import (
 // Quarantine moves a managed installation aside so uninstall is reversible.
 func Quarantine(dataRoot, root, journalID string) (string, error) {
 	appsRoot := filepath.Join(dataRoot, "apps")
-	if rel, err := filepath.Rel(appsRoot, root); err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+	if !platform.LexicallyInside(appsRoot, root) || !platform.ResolvedInside(appsRoot, root) || !platform.NoSymlinkComponents(appsRoot, root) {
 		return "", apperrors.New(apperrors.E6007, "refusing to quarantine a path outside apps").WithDetails(map[string]any{"root": root})
 	}
 	quarantine := filepath.Join(dataRoot, "quarantine", journalID, filepath.Base(root))
@@ -40,6 +39,9 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 	}
 	quarantine := record.Details["quarantine"]
 	currentTarget := record.Details["current_target"]
+	if currentTarget != "" {
+		currentTarget = anchorUnderDataRoot(dataRoot, currentTarget)
+	}
 	original := record.Details["quarantine_original"]
 
 	// Every path that comes from a journal must be confined to the data root.
@@ -97,14 +99,20 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 		return "installation restored from " + quarantine, nil
 	case "install":
 		if record.Details["reused"] == "1" {
-			switch {
-			case record.Details["current_existed"] == "0":
-				if err := restoreCurrentState(dataRoot, "", model.CurrentMissing); err != nil {
-					return "", err
-				}
-			case currentTarget != "":
-				if err := restoreCurrent(dataRoot, currentTarget, record.Details["current_kind"]); err != nil {
-					return "", err
+			if record.Details["no_current"] != "1" {
+				switch {
+				case record.Details["current_existed"] == "0":
+					if err := restoreCurrentState(dataRoot, "", model.CurrentMissing); err != nil {
+						return "", err
+					}
+				case currentTarget == "":
+					if err := restoreCurrentState(dataRoot, "", record.Details["current_kind"]); err != nil {
+						return "", err
+					}
+				default:
+					if err := restoreCurrent(dataRoot, currentTarget, record.Details["current_kind"]); err != nil {
+						return "", err
+					}
 				}
 			}
 			return "install reuse rolled back", nil
@@ -128,18 +136,24 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 				}
 			}
 		}
-		switch {
-		case record.Details["current_existed"] == "0":
-			if err := restoreCurrentState(dataRoot, "", model.CurrentMissing); err != nil {
-				return "", err
-			}
-		case currentTarget != "" && currentTarget == target && restorePath != target:
-			if err := restoreCurrent(dataRoot, restorePath, record.Details["current_kind"]); err != nil {
-				return "", err
-			}
-		case currentTarget != "" && currentTarget != target:
-			if err := restoreCurrent(dataRoot, currentTarget, record.Details["current_kind"]); err != nil {
-				return "", err
+		if record.Details["no_current"] != "1" {
+			switch {
+			case record.Details["current_existed"] == "0":
+				if err := restoreCurrentState(dataRoot, "", model.CurrentMissing); err != nil {
+					return "", err
+				}
+			case currentTarget == "":
+				if err := restoreCurrentState(dataRoot, "", record.Details["current_kind"]); err != nil {
+					return "", err
+				}
+			case currentTarget == target:
+				if err := restoreCurrent(dataRoot, restorePath, record.Details["current_kind"]); err != nil {
+					return "", err
+				}
+			default:
+				if err := restoreCurrent(dataRoot, currentTarget, record.Details["current_kind"]); err != nil {
+					return "", err
+				}
 			}
 		}
 		return "install rolled back", nil
@@ -158,15 +172,17 @@ func quarantineExistingInstalls(dataRoot, targetDir, journalID string, force boo
 	if !force {
 		return "", "", nil
 	}
-	matches, err := filepath.Glob(filepath.Join(filepath.Dir(targetDir), "*"))
-	if err != nil {
+	parentDir := filepath.Dir(targetDir)
+	entries, err := os.ReadDir(parentDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", "", apperrors.New(apperrors.E5007, "cannot inspect existing installs").WithCause(err.Error())
 	}
 	candidates := make([]string, 0, 1)
 	if info, statErr := os.Stat(targetDir); statErr == nil && info.IsDir() {
 		candidates = append(candidates, targetDir)
 	}
-	for _, match := range matches {
+	for _, entry := range entries {
+		match := filepath.Join(parentDir, entry.Name())
 		if filepath.Clean(match) == filepath.Clean(targetDir) {
 			continue
 		}
@@ -216,15 +232,19 @@ func restoreCurrent(dataRoot, target, kind string) error {
 		return os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte("\n"), 0o644)
 	}
 	if kind == model.CurrentPointerFile {
-		_ = platform.RemoveLink(current)
+		if _, err := os.Lstat(current); err == nil && platform.IsLink(current) {
+			_ = platform.RemoveLink(current)
+		}
 		return os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte(target+"\n"), 0o644)
 	}
 	if _, err := os.Lstat(current); err == nil && !platform.IsLink(current) {
 		return apperrors.New(apperrors.E5004, "current exists and is not a managed link")
 	}
+	if _, err := platform.ReplaceLink(current, target); err != nil {
+		return err
+	}
 	_ = os.Remove(filepath.Join(dataRoot, "current.pointer"))
-	_, err := platform.ReplaceLink(current, target)
-	return err
+	return nil
 }
 
 func restoreCurrentState(dataRoot, target, kind string) error {

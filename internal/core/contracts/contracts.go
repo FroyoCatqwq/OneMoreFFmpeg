@@ -301,6 +301,8 @@ func validateDataFields(schema string, data map[string]any) error {
 		return validateJournalList(raw)
 	case model.JournalActionSchema:
 		return validateJournalAction(raw)
+	case model.UpdateSchema:
+		return validateUpdateData(raw)
 	}
 	return nil
 }

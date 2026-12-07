@@ -25,20 +25,32 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if delay <= 0 {
 		delay = 300 * time.Millisecond
 	}
-	sleep := t.sleep
-	if sleep == nil {
-		sleep = time.Sleep
-	}
 	var lastErr error
 	for attempt := range attempts {
+		if err := req.Context().Err(); err != nil {
+			return nil, err
+		}
 		if attempt > 0 {
-			sleep(delay)
+			if t.sleep != nil {
+				t.sleep(delay)
+			} else {
+				timer := time.NewTimer(delay)
+				select {
+				case <-req.Context().Done():
+					timer.Stop()
+					return nil, req.Context().Err()
+				case <-timer.C:
+				}
+			}
 			if delay < 4*time.Second {
 				delay *= 2
 			}
 		}
 		resp, err := base.RoundTrip(req)
 		if err != nil {
+			if ctxErr := req.Context().Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
 			lastErr = err
 			continue
 		}

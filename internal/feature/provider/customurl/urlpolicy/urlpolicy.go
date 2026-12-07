@@ -39,29 +39,51 @@ func NewClient(base *http.Client, p Policy) (*http.Client, error) {
 	if base != nil {
 		*client = *base
 	}
-	transport := &http.Transport{}
-	if base != nil && base.Transport != nil {
+	var transport *http.Transport
+	switch {
+	case base != nil && base.Transport != nil:
 		if t, ok := base.Transport.(*http.Transport); ok {
 			transport = t.Clone()
+		} else if p.CAPath != "" {
+			return nil, apperrors.New(apperrors.E7007, "custom CA file requires *http.Transport")
+		} else {
+			client.Transport = base.Transport
+		}
+	default:
+		if def, ok := http.DefaultTransport.(*http.Transport); ok {
+			transport = def.Clone()
+		} else {
+			transport = &http.Transport{}
 		}
 	}
-	tlsConfig := &tls.Config{MinVersion: p.MinTLS} // InsecureSkipVerify stays false
-	if p.CAPath != "" {
-		pem, err := os.ReadFile(p.CAPath)
-		if err != nil {
-			return nil, fmt.Errorf("read CA file: %w", err)
+	if transport != nil {
+		var tlsConfig *tls.Config
+		if transport.TLSClientConfig != nil {
+			tlsConfig = transport.TLSClientConfig.Clone()
+		} else {
+			tlsConfig = &tls.Config{}
 		}
-		pool, err := x509.SystemCertPool()
-		if err != nil || pool == nil {
-			pool = x509.NewCertPool()
+		if tlsConfig.MinVersion < p.MinTLS {
+			tlsConfig.MinVersion = p.MinTLS
 		}
-		if !pool.AppendCertsFromPEM(pem) {
-			return nil, apperrors.New(apperrors.E7007, "CA file contains no valid certificates")
+		tlsConfig.InsecureSkipVerify = false
+		if p.CAPath != "" {
+			pem, err := os.ReadFile(p.CAPath)
+			if err != nil {
+				return nil, fmt.Errorf("read CA file: %w", err)
+			}
+			pool, err := x509.SystemCertPool()
+			if err != nil || pool == nil {
+				pool = x509.NewCertPool()
+			}
+			if !pool.AppendCertsFromPEM(pem) {
+				return nil, apperrors.New(apperrors.E7007, "CA file contains no valid certificates")
+			}
+			tlsConfig.RootCAs = pool
 		}
-		tlsConfig.RootCAs = pool
+		transport.TLSClientConfig = tlsConfig
+		client.Transport = transport
 	}
-	transport.TLSClientConfig = tlsConfig
-	client.Transport = transport
 
 	client.CheckRedirect = netpolicy.NewCustomRedirectPolicy(netpolicy.RedirectOptions{
 		MaxRedirects:         p.MaxRedirects,

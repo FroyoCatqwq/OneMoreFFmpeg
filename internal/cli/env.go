@@ -80,19 +80,13 @@ func doctorCommand() *urfave.Command {
 				failed := []string{}
 				for _, check := range report.Checks {
 					if !check.OK {
-						detail := strings.Join(strings.Fields(check.Detail), " ")
-						if len(detail) > 80 {
-							detail = detail[:80] + "..."
-						}
+						detail := truncateRunes(strings.Join(strings.Fields(check.Detail), " "), 80)
 						failed = append(failed, check.Name+" ("+detail+")")
 					}
 				}
 				msg := "doctor detected an unhealthy state"
 				if len(failed) > 0 {
-					joined := strings.Join(failed, "; ")
-					if len(joined) > 160 {
-						joined = joined[:160] + "..."
-					}
+					joined := truncateRunes(strings.Join(failed, "; "), 160)
 					msg += ": " + joined
 				}
 				return apperrors.New(apperrors.E6006, msg).WithDetails(map[string]any{"report": report})
@@ -187,4 +181,12 @@ func envRollbackCommand() *urfave.Command {
 			return writeResult(cmd, "env.rollback", result, "rollback applied\n")
 		},
 	}
+}
+
+func truncateRunes(s string, limit int) string {
+	runes := []rune(s)
+	if len(runes) <= limit {
+		return s
+	}
+	return string(runes[:limit]) + "..."
 }

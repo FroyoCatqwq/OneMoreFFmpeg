@@ -35,7 +35,7 @@ func TestCreateLinkFallsBackToSymlink(t *testing.T) {
 	link := filepath.Join(dir, "current")
 	require.NoError(t, platform.CreateLink(link, target))
 
-	resolved, err := filepath.EvalSymlinks(link)
+	resolved, err := platform.ResolveLink(link)
 	require.NoError(t, err)
 	require.Equal(t, canonicalWindowsPath(t, target), canonicalWindowsPath(t, resolved))
 	body, err := os.ReadFile(filepath.Join(link, "marker.txt"))
@@ -53,7 +53,7 @@ func TestReplaceLinkReportsActualKind(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, []platform.LinkKind{platform.LinkKindSymlink, platform.LinkKindJunction}, kind)
 
-	resolved, err := filepath.EvalSymlinks(link)
+	resolved, err := platform.ResolveLink(link)
 	require.NoError(t, err)
 	require.Equal(t, canonicalWindowsPath(t, target), canonicalWindowsPath(t, resolved))
 
@@ -62,7 +62,7 @@ func TestReplaceLinkReportsActualKind(t *testing.T) {
 	kind2, err := platform.ReplaceLink(link, other)
 	require.NoError(t, err)
 	require.Contains(t, []platform.LinkKind{platform.LinkKindSymlink, platform.LinkKindJunction}, kind2)
-	resolved, err = filepath.EvalSymlinks(link)
+	resolved, err = platform.ResolveLink(link)
 	require.NoError(t, err)
 	require.Equal(t, canonicalWindowsPath(t, other), canonicalWindowsPath(t, resolved))
 }

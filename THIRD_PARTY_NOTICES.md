@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; updated for `mpb/v8` progress integration (post-v1.2.1, 2026-12-07)
+> Status: maintained; reviewed alongside v1.2.2 (2026-12-07)
 > Date: 2026-12-07
 > Project license: GPL-3.0-only (see root LICENSE)
 

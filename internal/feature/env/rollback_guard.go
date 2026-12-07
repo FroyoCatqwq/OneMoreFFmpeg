@@ -4,20 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 // safeRollbackPath reports whether a path recorded in a journal may be touched
 // during a rollback.
-//
-// A journal is an ordinary file under the data root, so anyone who can write one
-// can put anything into Details. Trusting those strings let `--apply` restore a
-// "shim" into an arbitrary directory and rewrite an arbitrary file as a shell
-// profile. Both are now rejected unless the target is where the plan itself
-// would have put it:
-//
-//   - anything inside the data root (user-scope shims live in <root>/bin);
-//   - the two shell profiles the plan can legitimately record
-//     (~/.profile for user scope, /etc/profile.d/onemoreffmpeg.sh for system).
 func safeRollbackPath(path, dataRoot string) bool {
 	if strings.TrimSpace(path) == "" {
 		return false
@@ -40,41 +32,58 @@ func safeRollbackPath(path, dataRoot string) bool {
 	return safeShellProfile(clean)
 }
 
+// safeBackupPath verifies that a shell rc backup file lives strictly inside
+// <dataRoot>/journal with no symlink components or symlink escapes.
+func safeBackupPath(path, dataRoot string) bool {
+	if strings.TrimSpace(path) == "" || strings.TrimSpace(dataRoot) == "" {
+		return false
+	}
+	clean := filepath.Clean(path)
+	if !filepath.IsAbs(clean) || !filepath.IsAbs(dataRoot) {
+		return false
+	}
+	journalDir := filepath.Join(filepath.Clean(dataRoot), "journal")
+	return platform.LexicallyInside(journalDir, clean) &&
+		platform.ResolvedInside(journalDir, clean) &&
+		platform.NoSymlinkComponents(journalDir, clean)
+}
+
 // safeShellProfile is the narrower check for callers that only know the profile
 // path (the uninstall rollback path has no data root in scope).
 func safeShellProfile(path string) bool {
+	return safeShellProfileForScope(path, false) || safeShellProfileForScope(path, true)
+}
+
+func safeShellProfileForScope(path string, systemScope bool) bool {
 	clean := filepath.Clean(path)
 	if clean == "" || !filepath.IsAbs(clean) {
 		return false
 	}
-	if samePath(clean, "/etc/profile.d/onemoreffmpeg.sh") {
-		return true
+	if systemScope {
+		return samePath(clean, "/etc/profile.d/onemoreffmpeg.sh")
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		if samePath(clean, filepath.Join(home, ".profile")) {
-			return true
-		}
+		return samePath(clean, filepath.Join(home, ".profile"))
 	}
 	return false
 }
 
 // safeShimDir accepts exactly the directories shimDirectory() can produce:
-// ~/.local/bin (user scope) and /usr/local/bin (system scope). Both live OUTSIDE
-// the data root, so the data-root containment check in safeRollbackPath must not
-// be used for shim directories — doing so rejected every legitimate Linux shim
-// rollback.
+// ~/.local/bin (user scope) and /usr/local/bin (system scope).
 func safeShimDir(path string) bool {
+	return safeShimDirForScope(path, false) || safeShimDirForScope(path, true)
+}
+
+func safeShimDirForScope(path string, systemScope bool) bool {
 	clean := filepath.Clean(path)
 	if clean == "" || !filepath.IsAbs(clean) {
 		return false
 	}
-	if samePath(clean, "/usr/local/bin") {
-		return true
+	if systemScope {
+		return samePath(clean, "/usr/local/bin")
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		if samePath(clean, filepath.Join(home, ".local", "bin")) {
-			return true
-		}
+		return samePath(clean, filepath.Join(home, ".local", "bin"))
 	}
 	return false
 }

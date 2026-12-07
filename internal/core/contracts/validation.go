@@ -12,7 +12,7 @@ import (
 // release files.
 func isHTTPS(value string) bool {
 	parsed, err := url.Parse(value)
-	if err != nil || parsed.Host == "" || parsed.User != nil {
+	if err != nil || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil {
 		return false
 	}
 	return parsed.Scheme == "https" || parsed.Scheme == "http"

@@ -41,10 +41,14 @@ func TestStorePersistenceAndTTL(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "sha256-abc", v)
 
-	// Advance past TTL: entry is ignored.
-	later := now.Add(2 * time.Hour)
+	// Advance past TTL on the SAME in-memory store: memory cache also expires.
+	now = now.Add(2 * time.Hour)
+	_, ok = s.Get("asset")
+	require.False(t, ok, "in-memory cache entry must expire past TTL")
+
+	// A fresh store past TTL also misses.
 	s3, err := cache.New[string, string](cache.Options{
-		Dir: dir, TTL: time.Hour, Now: func() time.Time { return later },
+		Dir: dir, TTL: time.Hour, Now: func() time.Time { return now },
 	})
 	require.NoError(t, err)
 	_, ok = s3.Get("asset")

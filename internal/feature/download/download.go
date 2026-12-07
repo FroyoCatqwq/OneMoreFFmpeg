@@ -5,6 +5,7 @@ package download
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -63,7 +64,8 @@ type Options struct {
 
 // Downloader is safe for reuse; each Fetch is independent.
 type Downloader struct {
-	options Options
+	options          Options
+	defaultTransport *http.Transport
 }
 
 // New validates options and applies safe defaults.
@@ -83,22 +85,32 @@ func New(options Options) (*Downloader, error) {
 	if options.Timeout <= 0 {
 		options.Timeout = defaultTimeout
 	}
-	return &Downloader{options: options}, nil
+	var tr *http.Transport
+	if options.HTTPClient == nil {
+		tr = &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: options.Timeout, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   options.Timeout,
+			ResponseHeaderTimeout: options.Timeout,
+			ExpectContinueTimeout: 1 * time.Second,
+		}
+	}
+	return &Downloader{options: options, defaultTransport: tr}, nil
 }
 
 // Fetch downloads, verifies and records one artifact.
 func (d *Downloader) Fetch(ctx context.Context, release model.Release) (model.Artifact, error) {
-	logging.FromContext(ctx).Debug("download start", "asset", release.AssetName, "sha256", release.AssetSHA256)
-
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	logging.FromContext(ctx).Debug("download start", "asset", release.AssetName, "sha256", release.AssetSHA256)
+
 	sha := strings.ToLower(strings.TrimSpace(release.AssetSHA256))
 	if !checksum.IsLowerHex64(sha) {
 		return model.Artifact{}, apperrors.New(apperrors.E4002, "asset sha256 is invalid").WithDetails(map[string]any{"asset_sha256": release.AssetSHA256})
 	}
 	name := strings.TrimSpace(release.AssetName)
-	if name == "" || name == "." || name == ".." || filepath.Base(name) != name || strings.ContainsAny(name, "/\\") {
+	if name == "" || name == "." || name == ".." || filepath.Base(name) != name || strings.ContainsAny(name, "/\\") || strings.EqualFold(name, artifactFileName) {
 		return model.Artifact{}, apperrors.New(apperrors.E4005, "asset name is unsafe").WithDetails(map[string]any{"asset": release.AssetName})
 	}
 	if !netpolicy.IsCustomURL(release.AssetURL) {
@@ -128,11 +140,8 @@ func (d *Downloader) Fetch(ctx context.Context, release model.Release) (model.Ar
 		if ownerMarker == "" {
 			return
 		}
-		entries, err := os.ReadDir(targetDir)
-		if err != nil || len(entries) != 1 || entries[0].Name() != filepath.Base(ownerMarker) {
-			return
-		}
 		_ = os.Remove(ownerMarker)
+		ownerMarker = ""
 		_ = os.Remove(targetDir)
 	}
 	clearOwnerMarker := func() {

@@ -110,3 +110,28 @@ func TestRecoverCommittedRemovesLeftoverBackup(t *testing.T) {
 	_, err = os.Stat(statePathFor(exe))
 	require.ErrorIs(t, err, os.ErrNotExist)
 }
+
+func TestApplyPreservesUnfinishedRecoveryState(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "omf.exe")
+	backup := exe + ".old"
+	ops := realFileOps{}
+	require.NoError(t, ops.WriteFile(backup, []byte("old"), 0o755))
+	require.NoError(t, writeState(ops, exe, updateState{
+		Version: "1.2.1", Stage: "backup_created", Executable: exe, Backup: backup,
+	}))
+	err := (Options{Executable: exe, FileOps: ops}).Apply(t.Context(), &Update{
+		Version: "1.2.2", AssetName: "omf.exe", AssetURL: "https://example.invalid/omf.exe", SHA256: strings.Repeat("a", 64),
+	})
+	require.Error(t, err)
+	state, readErr := readState(ops, exe)
+	require.NoError(t, readErr)
+	require.Equal(t, "backup_created", state.Stage, "Apply must not overwrite crash-recovery state")
+
+	out, recErr := (Options{Executable: exe, FileOps: ops}).Recover()
+	require.NoError(t, recErr)
+	require.Equal(t, "restored-previous", out)
+	got, readFileErr := os.ReadFile(exe)
+	require.NoError(t, readFileErr)
+	require.Equal(t, "old", string(got))
+}

@@ -80,5 +80,13 @@ func validateCapabilities(data map[string]any) error {
 			return apperrors.New(apperrors.E7003, "capabilities field must be an array").WithDetails(map[string]any{"field": field})
 		}
 	}
-	return nil
+	rawWarnings, err := json.Marshal(data["warnings"])
+	if err != nil {
+		return apperrors.New(apperrors.E7003, "capabilities warnings cannot be serialized").WithCause(err.Error())
+	}
+	var warnings []model.Warning
+	if err := json.Unmarshal(rawWarnings, &warnings); err != nil {
+		return apperrors.New(apperrors.E7003, "capabilities warnings are malformed").WithCause(err.Error())
+	}
+	return validateWarnings(warnings)
 }

@@ -4,10 +4,10 @@
 
 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · 许可证：GPL-3.0-only
 
-**状态：v1.2.1** — 修复 `resolve` 默认目标识别并新增实验性一键安装/卸载命令；CLI JSON v1 / 17 个 `/v1` schema 保持冻结；Windows + WSL2 Arch Linux 全量测试通过，
+**状态：v1.2.2** — 全量安全与可靠性审查修复，引入 `vbauerster/mpb/v8` 进度条与增强版 `uninstall`；CLI JSON v1 / 17 个 `/v1` schema 保持冻结；Windows + WSL2 Arch Linux 全量测试通过，
 GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)。
 
-> **仅 v1.2.1 受支持**：旧版本（v1.2.0 及更早）不再维护，请始终使用当前版本；仓库内 `docs/releases/` 的旧版说明仅作历史记录。
+> **仅 v1.2.2 受支持**：旧版本（v1.2.1 及更早）不再维护，请始终使用当前版本；仓库内 `docs/releases/` 的旧版说明仅作历史记录。
 
 🟢 **第一次用？先看 [`新手上手指南`](docs/guides/HOWTO.md)。黄金顺序：`resolve`（默认官方 latest）→ `download/install --apply` → `env set --apply` → 开新终端 → `ffmpeg` 可用；也可直接尝试实验性一键命令 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`。**
 
@@ -58,7 +58,7 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 - 上手：[`HOWTO.md`](docs/guides/HOWTO.md) · [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md)
 - 契约：[`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md)
 - 开发：[`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`development/adr/`](docs/development/adr/)
-- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.1.md`](docs/releases/release-v1.2.1.md)（旧版本 Release 与历史快照已撤回）
+- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.2.md`](docs/releases/release-v1.2.2.md)（旧版本 Release 与历史快照已撤回）
 
 ## 5. 开发命令
 

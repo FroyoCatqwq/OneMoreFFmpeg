@@ -21,7 +21,8 @@ func modelLinkKind(kind platform.LinkKind) string {
 func InspectCurrent(dataRoot string) (string, string) {
 	current := filepath.Join(dataRoot, "current")
 	if _, err := os.Lstat(current); err == nil && platform.IsLink(current) {
-		if target, err := filepath.EvalSymlinks(current); err == nil {
+		if target, err := platform.ResolveLink(current); err == nil {
+			target = anchorUnderDataRoot(dataRoot, target)
 			return modelLinkKind(platform.LinkKindAt(current)), target
 		}
 	}
@@ -31,19 +32,34 @@ func InspectCurrent(dataRoot string) (string, string) {
 	return currentType(dataRoot, ""), ""
 }
 
+// anchorUnderDataRoot rewrites a symlink/8.3-resolved target back under the
+// caller's dataRoot when target lies inside the resolved dataRoot, so lexical
+// confinement checks remain consistent on symlinked homes and Windows 8.3 paths.
+func anchorUnderDataRoot(dataRoot, resolvedTarget string) string {
+	resolvedRoot, err := platform.ResolveLink(dataRoot)
+	if err != nil {
+		return resolvedTarget
+	}
+	if rel, err := filepath.Rel(resolvedRoot, resolvedTarget); err == nil &&
+		rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return filepath.Join(filepath.Clean(dataRoot), rel)
+	}
+	return resolvedTarget
+}
+
 func currentType(dataRoot, target string) string {
 	current := filepath.Join(dataRoot, "current")
 	pointer := filepath.Join(dataRoot, "current.pointer")
 	info, err := os.Lstat(current)
 	if err == nil {
 		// Only a real link is a managed pointer. A plain file or directory that
-		// happens to sit at <root>/current is NOT ours: EvalSymlinks succeeds
+		// happens to sit at <root>/current is NOT ours: ResolveLink succeeds
 		// for those too, which used to make doctor/env report a healthy junction
 		// and made rollback treat the foreign entry as removable.
 		if platform.IsLink(current) {
-			if resolved, evalErr := filepath.EvalSymlinks(current); evalErr == nil {
+			if resolved, evalErr := platform.ResolveLink(current); evalErr == nil {
 				if target != "" {
-					expected, _ := filepath.EvalSymlinks(target)
+					expected, _ := platform.ResolveLink(target)
 					if expected == resolved {
 						return modelLinkKind(platform.LinkKindAt(current))
 					}

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/windows"
@@ -55,8 +56,12 @@ func createJunction(link, target string) error {
 	}
 	defer windows.CloseHandle(handle)
 
-	substitute := junctionSubstituteName(target)
-	printName := target
+	absTarget, err := filepath.Abs(target)
+	if err != nil {
+		return apperrors.New(apperrors.E5004, "junction target path is invalid").WithCause(err.Error())
+	}
+	substitute := junctionSubstituteName(absTarget)
+	printName := strings.ReplaceAll(absTarget, "/", `\`)
 	buffer := buildMountPointBuffer(substitute, printName)
 	var returned uint32
 	if err := windows.DeviceIoControl(handle, fsctlSetReparsePoint,
@@ -74,6 +79,12 @@ func junctionSubstituteName(target string) string {
 	// Normalize before choosing the NT prefix, otherwise a forward-slash UNC
 	// data root produces a junction to the invalid path \??\//server/share.
 	normalized := strings.ReplaceAll(target, "/", `\`)
+	if after, ok := strings.CutPrefix(normalized, `\\?\UNC\`); ok {
+		return `\??\UNC\` + after
+	}
+	if after, ok := strings.CutPrefix(normalized, `\\?\`); ok {
+		return `\??\` + after
+	}
 	if after, ok := strings.CutPrefix(normalized, `\\`); ok {
 		return `\??\UNC\` + after
 	}
@@ -92,7 +103,7 @@ func buildMountPointBuffer(substitute, printName string) []byte {
 	binary.LittleEndian.PutUint16(buffer[6:], 0)
 	binary.LittleEndian.PutUint16(buffer[8:], 0)
 	binary.LittleEndian.PutUint16(buffer[10:], subLength)
-	binary.LittleEndian.PutUint16(buffer[12:], subLength)
+	binary.LittleEndian.PutUint16(buffer[12:], subLength+2)
 	binary.LittleEndian.PutUint16(buffer[14:], printLength)
 	offset := 16
 	for _, value := range subUTF16 {

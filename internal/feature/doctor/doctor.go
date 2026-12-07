@@ -26,6 +26,12 @@ type Options struct {
 
 // Run returns a doctor report. A failed check never becomes a command error.
 func Run(ctx context.Context, opts Options) (model.DoctorData, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return model.DoctorData{}, apperrors.ContextError(err, apperrors.E1006, apperrors.E9004, "doctor timed out", "context canceled")
+	}
 	status := appenv.Status(appenv.Options{DataRoot: opts.DataRoot, Env: opts.Env})
 	checks := make([]model.Check, 0, 5)
 
@@ -36,11 +42,14 @@ func Run(ctx context.Context, opts Options) (model.DoctorData, error) {
 	})
 	checks = append(checks, model.Check{
 		Name:   "current_exists",
-		OK:     status.CurrentType != model.CurrentMissing,
+		OK:     status.CurrentType != model.CurrentMissing && status.CurrentTarget != "" && dirExists(status.CurrentTarget),
 		Detail: status.CurrentType,
 	})
 
 	trioOK, trioDetail, trioWarnings := checkTrio(ctx, opts, status)
+	if err := ctx.Err(); err != nil {
+		return model.DoctorData{}, apperrors.ContextError(err, apperrors.E1006, apperrors.E9004, "doctor timed out", "context canceled")
+	}
 	checks = append(checks, model.Check{Name: "trio_valid", OK: trioOK, Detail: trioDetail})
 	checks = append(checks, model.Check{
 		Name:   "path_contains_current",

@@ -38,6 +38,11 @@ type OneKeyInstallResult struct {
 
 // OneKeyInstall performs InstallRelease followed by WriteEnv (unless NoEnv is true).
 func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstallResult, error) {
+	if !req.NoEnv && req.System {
+		if err := platform.AuthorizeSystemScope(req.AuthorizeSystem, req.Install.Apply); err != nil {
+			return OneKeyInstallResult{}, err
+		}
+	}
 	installed, err := InstallRelease(ctx, req.Install)
 	if err != nil {
 		return OneKeyInstallResult{}, err
@@ -59,6 +64,17 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 		Store:           req.EnvStore,
 	})
 	if err != nil {
+		if req.Install.Apply && installed.JournalID != "" {
+			if _, rbErr := RollbackJournal(context.Background(), req.Install.DataRoot, installed.JournalID, true); rbErr != nil {
+				typed := apperrors.From(err)
+				details := map[string]any{
+					"install_journal_id": installed.JournalID,
+					"root_dir":           installed.RootDir,
+					"rollback_error":     rbErr.Error(),
+				}
+				return OneKeyInstallResult{}, apperrors.New(typed.Code, typed.Message).WithDetails(details).WithCause(typed.Cause)
+			}
+		}
 		return OneKeyInstallResult{}, err
 	}
 	res.Env = envRes
@@ -135,6 +151,11 @@ func ResolveOneKeyUninstallRoot(dataRoot, explicitRoot string) (string, error) {
 // OneKeyUninstall resolves the installation to remove, validates uninstall bounds
 // fail-closed, unsets managed env entries (unless NoEnv), and quarantines the installation.
 func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUninstallResult, error) {
+	if !req.NoEnv && req.System {
+		if err := platform.AuthorizeSystemScope(req.AuthorizeSystem, req.Apply); err != nil {
+			return OneKeyUninstallResult{}, err
+		}
+	}
 	root, err := ResolveOneKeyUninstallRoot(req.DataRoot, req.Root)
 	if err != nil {
 		return OneKeyUninstallResult{}, err
@@ -175,6 +196,16 @@ func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUni
 		Apply:    true,
 	})
 	if err != nil {
+		if !req.NoEnv && res.Env.Applied && res.Env.JournalID != "" {
+			if _, rbErr := RollbackEnvWithStore(context.Background(), req.DataRoot, res.Env.JournalID, true, req.EnvStore); rbErr != nil {
+				typed := apperrors.From(err)
+				details := map[string]any{
+					"env_journal_id": res.Env.JournalID,
+					"rollback_error": rbErr.Error(),
+				}
+				return OneKeyUninstallResult{}, apperrors.New(typed.Code, typed.Message).WithDetails(details).WithCause(typed.Cause)
+			}
+		}
 		return OneKeyUninstallResult{}, err
 	}
 	res.Uninstall = uninstalled
