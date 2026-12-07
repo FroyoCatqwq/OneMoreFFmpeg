@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-07" "OneMoreFFmpeg v1.2.0" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-07" "OneMoreFFmpeg v1.2.1" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -62,6 +62,18 @@ Extract into a versioned directory, validate the trio and switch current.
 .TP
 .B uninstall --root DIR [--apply] --json
 Move a managed installation into quarantine; reversible via journal rollback.
+.TP
+.B one-key-install-ffmpeg [--dry-run] [--no-env] [--json]
+[Experimental] Resolve, download, install FFmpeg and configure environment in a
+single command (applies by default unless
+.B --dry-run
+is specified).
+.TP
+.B one-key-uninstall-ffmpeg [--root DIR] [--dry-run] [--no-env] [--json]
+[Experimental] Unset managed environment settings and quarantine the active or
+sole managed installation (applies by default unless
+.B --dry-run
+is specified).
 .TP
 .B env status|set|unset|rollback
 Inspect or update PATH/variables/shims. All modifying env subcommands are

@@ -3,6 +3,18 @@
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 本文件列出 v1.1.2-pre1 之后的变更；更早版本仅以 `docs/releases/release-v*.md` 历史记录形式保留。
 
+## [1.2.1] — 2026-12-07
+
+Bug 修复与实验性一键安装/卸载命令。
+
+### Fixed
+- 修复 `official.Request.Normalize()` 未在 `Target` 为空时按宿主平台（`windows/amd64` -> `win64`、`linux/amd64` -> `linux64`）设置默认值导致直接运行 `resolve` 报 `OMF-E3003` 的问题。
+- 在 `official.Resolver.Resolve()` 中校验并透传 `--allow-nonfree` 与 `OMF-W1006` 警告。
+
+### Added
+- 新增实验性命令 `one-key-install-ffmpeg`（一键 resolve/download/install/env）与 `one-key-uninstall-ffmpeg`（自动识别当前或唯一受管安装并完成 env 清理 + 隔离卸载），均默认直接应用且提供 `--dry-run` 与 `--no-env` 等选项。
+- 补充 `internal/app/onekey_test.go`、`internal/cli/onekey_test.go`、`official_test.go` 回归测试及两项命令 golden 示例。
+
 ## [1.2.0] — 2026-12-07
 
 架构模块化重整、安全硬化与 Go 1.20–1.27 全量现代化的正式版本，CLI 外部契约（18 命令 / 17 `/v1` schema / 退出码 / `<data-root>` 布局）保持完全兼容。

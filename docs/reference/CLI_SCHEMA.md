@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.1.2（唯一受支持版本），CLI 外部契约已冻结
+> 状态：v1.2.1（唯一受支持版本），CLI 外部契约已冻结
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -550,12 +550,19 @@ provider 摘要：
 - 进度条走 stderr，`--json` 时不渲染，stdout 仍是纯 JSON 信封；
 - 只支持 amd64（Windows/Linux）产物；其它平台返回 `OMF-E3007`。
 
+### 4.17 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`（v1.2.1 实验性命令）
+
+两条高层快捷命令复用已有 `/v1` 安装与卸载 schema（分别返回 `onemoreffmpeg.install/v1` 与 `onemoreffmpeg.uninstall/v1`），默认直接应用，可通过 `--dry-run` 演练、`--no-env` 跳过环境变量修改。
+
+- `one-key-install-ffmpeg`：顺序执行 `resolve`（或 `--release`）→ `download`/`install` → `env set`；
+- `one-key-uninstall-ffmpeg`：按 `--root` → 当前激活 `current` → `<data-root>/apps` 下唯一受管安装定位目标，校验边界后执行 `env unset` → `uninstall`（0 个安装报 `OMF-E1002`，多个且无激活 `current` 报 `OMF-E7001`）。
+
 ---
 
 ## 5. 版本与兼容性
 
-> **Phase 6 契约冻结（2026-11-14）**：命令集（18 个 result.command）、`data.schema` 集（17 个，全 `/v1`）与退出码映射已冻结，
-> 由 `internal/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
+> **Phase 6 契约冻结（2026-11-14）**：基础命令集（18 个冻结命令，v1.2.1 另增 2 个实验性一键命令共 20 个 `result.command`）、`data.schema` 集（17 个，全 `/v1`）与退出码映射已冻结，
+> 由 `internal/core/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
 > 外部消费者见 [`../../examples/external-caller/`](../../examples/external-caller/README.md)。
 
 - 每个命令的 `data` 对象必须包含 `schema` 字段并带版本；顶层 `onemoreffmpeg.result/v1` 只表示信封；

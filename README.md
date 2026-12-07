@@ -4,10 +4,10 @@
 
 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · 许可证：GPL-3.0-only
 
-**状态：v1.2.0** — 模块化架构重整、安全硬化与 Go 1.20–1.27 全量现代化完成，CLI 外部契约保持冻结；Windows + WSL2 Arch Linux `go test` / `-race` / fuzz / `golangci-lint` 全绿，
+**状态：v1.2.1** — 修复 `resolve` 默认目标识别并新增实验性一键安装/卸载命令；CLI JSON v1 / 17 个 `/v1` schema 保持冻结；Windows + WSL2 Arch Linux 全量测试通过，
 GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)。
 
-> **仅 v1.2.0 受支持**：旧版本（v1.1.x 及更早）不再维护，请始终使用当前版本；仓库内 `docs/releases/` 的旧版说明仅作历史记录。
+> **仅 v1.2.1 受支持**：旧版本（v1.2.0 及更早）不再维护，请始终使用当前版本；仓库内 `docs/releases/` 的旧版说明仅作历史记录。
 
 🟢 **第一次用？先看 [`新手上手指南`](docs/guides/HOWTO.md)。黄金顺序：`resolve`（默认官方 latest）→ `download/install --apply` → `env set --apply` → 开新终端 → `ffmpeg` 可用。**
 
@@ -29,13 +29,13 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 已实现：发现（PATH / 环境变量 / 指定目录 / 常见目录 / 显式 `--scan` 全盘扫描）、三件套校验、13 项能力检查（带缓存）、
 默认 FFmpeg-Builds 官方 latest 快照 + 可选自定义 URL、下载（SHA-256 校验）、
 安装（安全解压、版本化目录、`current`、journal）、`uninstall`、`env status|set|unset|rollback`、
-`journal list|rollback`、`doctor`，共 18 个冻结命令（含 v1.1 新增的 `update`）。写入类命令默认 dry-run，需 `--apply`；`download` 与能力缓存会立即写文件。
+`journal list|rollback`、`doctor` 及实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`，共 20 个命令（18 个冻结基础命令 + 2 个实验性一键命令）。常规写入类命令默认 dry-run，需 `--apply`；一键命令默认应用并支持 `--dry-run` 预览；`download` 与能力缓存会立即写文件。
 
 明确不做：包管理器识别（Scoop/winget/apt 管理第三方 FFmpeg）、Go API / 插件 / JSON-RPC / C ABI、GUI/TUI、FFmpeg 自构建、私有制品库、**后台自动更新 / 静默替换 / 常驻更新服务**（v1.1 起已支持用户主动执行的 `update` 检查与 `update --apply` 自更新，二者不等同）。
 
 对外契约只有 **CLI 参数 + stdout JSON（或文件产物）+ stderr 日志 + 退出码**：
 
-- [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) — 唯一契约：JSON v1，18 命令 / 17 个 `/v1` schema，`freeze_test.go` 守护；默认内置 `official` provider（FFmpeg-Builds `latest`）并支持自定义 URL provider；
+- [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) — 唯一契约：JSON v1，20 命令（含 2 个实验性一键命令）/ 17 个 `/v1` schema，`freeze_test.go` 守护；默认内置 `official` provider（FFmpeg-Builds `latest`）并支持自定义 URL provider；
 - [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) — 错误码 / 警告码 / 退出码（0/1/2/130）注册表；
 - 字段示例见 [`reference/schemas/`](docs/reference/schemas/README.md)。
 
@@ -58,7 +58,7 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 - 上手：[`HOWTO.md`](docs/guides/HOWTO.md) · [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md)
 - 契约：[`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md)
 - 开发：[`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`development/adr/`](docs/development/adr/)
-- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.0.md`](docs/releases/release-v1.2.0.md)（旧版本 Release 与历史快照已撤回）
+- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.1.md`](docs/releases/release-v1.2.1.md)（旧版本 Release 与历史快照已撤回）
 
 ## 5. 开发命令
 
