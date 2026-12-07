@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/platform"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 func TestDoctorDefaultUnhealthyExitsZero(t *testing.T) {

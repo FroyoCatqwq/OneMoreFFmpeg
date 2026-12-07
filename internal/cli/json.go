@@ -9,10 +9,10 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/contracts"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/output"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contracts"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
 
 func wantsJSON(args []string) bool {

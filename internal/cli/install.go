@@ -10,16 +10,16 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/checksum"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/config"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/download"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/ffexec"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/install"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/lock"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/paths"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/provider"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/download"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/install"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/lock"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
 func installCommand() *urfave.Command {

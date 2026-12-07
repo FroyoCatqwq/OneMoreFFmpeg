@@ -11,10 +11,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/buildinfo"
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/paths"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 )
 

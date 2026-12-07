@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/buildinfo"
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 )
 
 var (

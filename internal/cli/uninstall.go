@@ -10,13 +10,13 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/install"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/journal"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/lock"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/paths"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/platform"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/install"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/journal"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/lock"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 func uninstallCommand() *urfave.Command {

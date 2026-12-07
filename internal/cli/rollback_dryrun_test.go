@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/journal"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/journal"
 )
 
 // A dry-run must validate the journal id and record just like --apply does;

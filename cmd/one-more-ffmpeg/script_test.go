@@ -8,8 +8,8 @@ import (
 
 	"github.com/rogpeppe/go-internal/testscript"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/buildinfo"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 )
 
 // TestMain registers the `omf` command for txtar-based CLI scripts. Each

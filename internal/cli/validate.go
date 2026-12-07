@@ -6,8 +6,8 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/detect"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 )
 
 func validateCommand() *urfave.Command {

@@ -3,15 +3,15 @@ package cli
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/buildinfo"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/selfupdate"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/selfupdate"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
 
 // updateCommand exposes the self-update feature. Default is a dry-run check;
@@ -76,11 +76,12 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return writeResult(cmd, "update", data, human)
 			}
 
-			var progress io.Writer
 			if !jsonEnabled(cmd) {
-				progress = stderrFrom(ctx)
+				stderr := stderrFrom(ctx)
+				opts.Progress = func(label string, total int64) selfupdate.Progress {
+					return output.NewProgress(stderr, label, total)
+				}
 			}
-			opts.ProgressWriter = progress
 			if err := opts.Apply(ctx, update); err != nil {
 				return err
 			}

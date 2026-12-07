@@ -7,10 +7,10 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/capabilities"
-	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/detect"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
+	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 )
 
 func capabilitiesFlags() []urfave.Flag {

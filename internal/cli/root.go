@@ -9,11 +9,11 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/buildinfo"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/config"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/logging"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/paths"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
 type RunOptions struct {

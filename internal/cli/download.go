@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,12 +13,13 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/contracts"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/download"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/paths"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contracts"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/download"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
 // warnToStderr surfaces a non-fatal degradation (a release with no independent
@@ -104,17 +104,20 @@ func downloadCommand() *urfave.Command {
 			timeout, _ := time.ParseDuration(cfg.Network.Timeout)
 			// A progress bar is human output only: it goes to stderr and is
 			// disabled under --json so stdout stays a pure JSON envelope.
-			var progressWriter io.Writer
+			var progress download.ProgressFactory
 			if !jsonEnabled(cmd) {
-				progressWriter = stderrFrom(ctx)
+				stderr := stderrFrom(ctx)
+				progress = func(label string, total int64) download.Progress {
+					return output.NewProgress(stderr, label, total)
+				}
 			}
 			instance, err := download.New(download.Options{
-				Dir:            directory,
-				MaxBytes:       maxBytes,
-				MaxRedirects:   cfg.Download.MaxRedirects,
-				Timeout:        timeout,
-				Warn:           warnToStderr(ctx),
-				ProgressWriter: progressWriter,
+				Dir:          directory,
+				MaxBytes:     maxBytes,
+				MaxRedirects: cfg.Download.MaxRedirects,
+				Timeout:      timeout,
+				Warn:         warnToStderr(ctx),
+				Progress:     progress,
 			})
 			if err != nil {
 				return err

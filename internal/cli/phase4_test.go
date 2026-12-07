@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/paths"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
 const (

@@ -6,8 +6,8 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/detect"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 )
 
 func detectCommand() *urfave.Command {

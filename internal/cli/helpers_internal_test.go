@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
 func TestOutsideAppsOnlyRejectsTrueParent(t *testing.T) {

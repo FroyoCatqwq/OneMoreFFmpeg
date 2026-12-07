@@ -6,8 +6,8 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/buildinfo"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
 func versionCommand(info buildinfo.Info) *urfave.Command {

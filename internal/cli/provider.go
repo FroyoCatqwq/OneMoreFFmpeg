@@ -7,11 +7,11 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/paths"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/provider"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/provider/official"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
 func providerCommand() *urfave.Command {
