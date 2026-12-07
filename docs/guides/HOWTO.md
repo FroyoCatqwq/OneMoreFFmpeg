@@ -102,7 +102,7 @@ ffmpeg -version                              # 新窗口里验证
 | 命令 | 作用 | 会改东西吗 |
 |---|---|---|
 | `version` | 看版本 | 否 |
-| `install --apply` | 下载+解压+建立 current | 是（默认 dry-run） |
+| `install --apply` | 从 release/artifact 校验+解压+建立 current（仅 `--release` 未提供 `--artifact` 时触发下载） | 是（默认 dry-run） |
 | `env set --apply` | 接 PATH / 写 shim / 写环境变量 | 是（默认 dry-run） |
 | `doctor` | 体检，看哪里没接好 | 否 |
 | `env status` | 看 current / PATH / 变量现状 | 否 |

@@ -7,31 +7,32 @@
 
 ## 1. 输入与规范化
 
-`resolve` 的输入是一个已登记的 provider ID。`NormalizeRequest` 做以下处理：
+`resolve` 默认使用内置 `official`（FFmpeg-Builds `latest`），也可传入已登记的自定义 provider ID（direct 或 directory 模式）：
 
 | 字段 | 规则 |
 |---|---|
-| `provider` | 必填（无默认值）；小写、去首尾空格 |
+| `provider` | 默认 `official`；小写、去首尾空格；非 `official` 时查 `providers.toml` |
 | `channel` | 固定 `daily`；传 `stable` 返回 `OMF-E3004` |
 | `target` | 默认当前平台；仅 `win64` / `linux64`，其它 `OMF-E3003` |
 | `variant` | 默认 `gpl`；`gpl` / `lgpl` / `nonfree` |
 | `linkage` | 默认 `static`；`static` / `shared` |
-| `release-line` / `release-tag` | 不接受，返回 `OMF-E7001` |
+| `release-line` | `official` 默认 `master`（`n*` 稳定分支暂不支持）；自定义 direct 模式拒绝并返 `OMF-E7001`；directory 模式接受稳定版本或快照 build id |
+| `release-tag` | 不接受，返回 `OMF-E7001` |
 | `allow-nonfree` | nonfree 变体必填，缺失 `OMF-E7001` |
 
-## 2. 解析流程
+## 2. 自定义 direct 模式解析流程
 
 1. 查 `providers.toml`：`provider id is not registered` → `OMF-E3001`；
-2. 取登记的 `asset_url`（https）与 `asset_sha256`（64 hex）；
-3. 若登记了 `checksums_url`：用 https-only、最多 5 次重定向、4 MiB 上限拉取文件，按 `checksums.sha256 → *checksums*.sha256 → *.sha256` 查找目标行，计算文件自身的 SHA-256 填入 `checksums_sha256`；内容不一致返回 `OMF-E4002`；
-4. 组装 `onemoreffmpeg.release/v1` pin（`provider=custom`、`repository=custom`、`channel=daily`、`release_tag=direct-<sha16>`、`pinned_at=<now>`）；
+2. 校验登记的 `asset_url`（支持 `http`/`https`，禁止 userinfo）与 `asset_sha256`（64 hex）；
+3. 若登记了 `checksums_url`：校验 URL 合法性后按最多 `MaxRedirects`（默认 5）次重定向（阻止 `https -> http` 降级）与 4 MiB 上限拉取文件，查找目标摘要行并计算文件自身 SHA-256 填入 `checksums_sha256`；拉取失败或摘要不一致直接返回错误；
+4. 组装 `onemoreffmpeg.release/v1` pin（`provider=<id>`、`repository=custom`、`channel=daily`、`release_tag=direct-<sha16>`、`pinned_at=<now>`）；
 5. 运行时字段级校验（非法 → `OMF-E7003`），然后输出；**不下载资产**。
 
 ## 3. 校验来源
 
-- **权威来源**：登记的 `asset_sha256`。下载层强制按此校验，不匹配 → `OMF-E4002`；
-- **第二信源**：可选 `checksums_url` 的独立校验文件；两者不一致 → `OMF-E4002`；
-- checksums 拉取失败但 `asset_sha256` 存在时，降级为仅 digest（不写 `checksums_url` / `checksums_sha256`）。
+- **官方来源（`official`）**：从 FFmpeg-Builds `latest` release 的 `checksums.sha256` 读取目标资产 SHA-256；
+- **自定义 direct 模式**：登记的 `asset_sha256` 为必需 pin；若配置 `checksums_url` 则同时拉取并验证一致，不一致或拉取失败返回错误；
+- **自定义 directory 模式**：按静态目录命名规则组装资产 URL，并从目录内 `checksum.sha256` 拉取校验值。
 
 ## 4. 下载与 pin 的关系
 
@@ -39,10 +40,10 @@
 
 ## 5. 安全约束
 
-- `asset_url` 与 `checksums_url` 必须 https，禁止 userinfo（`user:pass@host`）；重定向禁止 https→http 降级；
-- checksums 文件读取限 4 MiB，防止内存耗尽；
-- 资产名经 `safeAssetName` 校验（无路径分隔符、无 `..`）；
-- 所有路径写入受 `internal/lock` 的 OS 级跨进程锁保护。
+- 官方 GitHub API 控制平面强制严格 HTTPS（仅 loopback 允许 HTTP 测试）；自定义来源允许 `http`/`https`，禁止 userinfo（`user:pass@host`），重定向链全程阻止 `https -> http` 降级；
+- checksums 文件读取限 4 MiB（directory 模式单文件上限 2 MiB），防止内存耗尽；
+- 资产名经 `SafeAssetName` 校验（无路径分隔符、无 `..`）；
+- 所有路径写入受 `internal/infra/lock` 的 OS 级跨进程锁保护。
 
 ## 6. 与旧版的区别
 

@@ -642,6 +642,7 @@ func ContextError(err error, timeoutCode, canceledCode Code) error
 - [x] 用户批准目标架构与迁移原则（2026-11-21）；
 - [x] Phase 0 完成，当前 HEAD `24a3f9fa860efb22378496dd6e44d7cc89bc4cb1` 和质量基线锁定（见 [`REFACTOR_BASELINE.md`](REFACTOR_BASELINE.md)）；
 - [x] 用户批准开始源码实施（2026-11-21）；
-- [ ] 每阶段完成后更新 As-Is / To-Be 依赖图和审计结论。
+- [x] Stage 1–4 重构实施已完成于分支 `refactor/modular-cleanup`：`internal/{core,infra,app,feature,cli,testutil}` 目录重组、依赖方向解耦、`netpolicy`/`fsatomic`/`app` 收敛、`deps` 删除与 `cache.Store` 接入已全部落地；
+- [x] 实测包依赖图（35 packages）与统计结论已同步至 [`ARCHITECTURE.md`](../ARCHITECTURE.md) 与 [`REFACTOR_BASELINE.md`](REFACTOR_BASELINE.md)。
 
 **授权范围**：可按第 13 节 Phase 1–6 分阶段修改源码；每个 PR 必须满足第 14 节验收标准，并保持 CLI JSON v1、错误码、安装布局与文件格式不变。

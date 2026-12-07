@@ -228,19 +228,21 @@ errors / model / output / cache / buildinfo / deps / testutil
 | `doctor` | 安装健康状态检查 | 尽量只读；汇总 feature 状态而不是实施修复 |
 | `ffexec` | 执行 FFmpeg 进程、超时/取消、输出限制、平台进程树终止 | 不拼 shell 命令；参数数组；统一进程终止行为 |
 | `platform` | Windows/Linux 文件系统、链接、环境和权限差异适配 | 不依赖 feature；目标状态不依赖 `model` |
-| `paths` | data-root、cache、downloads、配置等路径计算 | 所有命令使用统一入口，不自行拼系统路径 |
-| `lock` | 文件级锁与 DataRoot 事务锁原语 | 调用方负责锁所有权和持锁范围；不在 feature 内悄悄重复加锁 |
-| `cache` | JSON cache 读取/写入及缓存容器 | 保持缓存持久化与通用内存 LRU 概念分离 |
-| `checksum` | SHA-256、checksum 行解析 | 纯校验能力，不依赖网络或下载流程 |
-| `model` | CLI JSON DTO、结果载荷、schema 名称 | 保持无内部依赖；不成为所有业务规则的归宿 |
-| `contracts` | 命令和数据 schema、错误码及样例校验 | 不依赖 CLI；目标不依赖 `capabilities` 具体实现 |
-| `errors` | 稳定错误码、错误构造和错误映射 | 零内部依赖；已有错误码视为兼容数据，不随意删除 |
-| `config` | TOML 配置解析、默认值与约束 | 不执行实际业务；网络上界等跨包常量需避免反向依赖 |
-| `logging` | slog / tint 设置、context logger | 日志写 stderr；禁止敏感 token / header 泄露 |
-| `output` | JSON、human-readable、进度输出实现 | 不依赖任何 feature；具体进度接口由调用方定义 |
-| `buildinfo` | 编译注入的版本、commit、构建时间 | 尽量保持零内部依赖 |
-| `testutil` | fake FFmpeg 等测试辅助 | 不被生产路径引用；不因缺少 build tag 就声称代码会打包进主 CLI |
-| `deps` | 占位 | 确认无引用后删除 |
+| `infra/paths` | data-root、cache、downloads、配置等路径计算 | 所有命令使用统一入口，不自行拼系统路径 |
+| `infra/lock` | 文件级锁、executable 更新锁与 DataRoot 事务锁原语 | 由 `internal/app` 或各持久化模块按语义持有，不在子事务内重复加 DataRoot 锁 |
+| `infra/cache` | JSON cache 读取/写入及通用 `Store[K, V]` 容器 | 已通过 `otter/v2` 接入 `feature/capabilities` 缓存 |
+| `infra/checksum` | SHA-256、摘要计算与 checksum 行解析 | 纯校验能力，不依赖网络或下载流程 |
+| `core/model` | CLI JSON DTO、结果载荷、schema 名称 | 零内部依赖；通过拷贝函数提供能力元数据而不依赖 `capabilities` |
+| `core/contracts` | 命令和数据 schema、错误码及样例校验 | 不依赖 CLI，不反向依赖 `feature/capabilities` |
+| `core/errors` | 稳定错误码、错误构造和错误映射 | 零内部依赖；已有错误码视为兼容数据，不随意删除 |
+| `infra/config` | TOML 配置解析、默认值与约束 | 不执行实际业务；复用 `infra/netpolicy` 校验 proxy |
+| `infra/logging` | slog / tint 设置、context logger | 日志写 stderr；禁止敏感 token / header 泄露 |
+| `infra/output` | JSON、human-readable、进度输出实现 | 零内部依赖；进度接口由 `download` / `selfupdate` 各自定义 |
+| `core/buildinfo` | 编译注入的版本、commit、构建时间 | 零内部依赖 |
+| `infra/netpolicy` | Strict/Custom HTTP URL 校验、redirect-chain 策略与有界文本抓取 | 保持控制平面 HTTPS 与自定义来源 HTTP/HTTPS 风险域分离 |
+| `infra/fsatomic` | Tempfile + Sync + Chmod + Rename 原子写与路径预留 | 仅承载普通原子写，不合并 `lockedfile` 或下载 `.bak` 提交 |
+| `app` | `install`、`uninstall`、`env`、`journal` 跨模块写事务编排 | 唯一在生产路径获取 `lock.DataRoot` 的包 |
+| `testutil` | fake FFmpeg 等测试辅助 | 不被生产路径引用；零内部依赖 |
 
 ## 5. 外部契约
 
@@ -265,9 +267,9 @@ errors / model / output / cache / buildinfo / deps / testutil
 
 当前支持的来源不是“仅自定义 URL”或“只有官方 provider”二选一：
 
-- 默认来源是 `official`，由 `internal/provider/official` 解析 FFmpeg-Builds release；
+- 默认来源是 `official`，由 `internal/feature/provider/official` 解析 FFmpeg-Builds release；
 - 用户还可以注册自定义 provider；自定义来源支持 direct 与 directory 等模式；
-- `internal/provider/provider.go` 中关于“没有内置 provider”的旧注释不能作为产品行为依据；CLI 的默认解析路径实际使用 `provider/official`，应在源码维护时同步修正文案；
+- `internal/feature/provider/provider.go` 注释已与 CLI 默认 `official` 路径对齐；
 - 用户自定义来源与官方 GitHub API 的 URL 风险模型不同，不能强制套用同一个 URL 校验策略；
 - 自定义源的 HTTP/HTTPS 支持、checksums 获取失败行为和 redirect 规则，必须以 resolver 与调用点实际逻辑为准。
 
@@ -281,7 +283,7 @@ errors / model / output / cache / buildinfo / deps / testutil
 
 ## 6. 进程执行模型
 
-所有 FFmpeg/ffprobe 等外部工具进程通过 `internal/ffexec`：
+所有 FFmpeg/ffprobe 等外部工具进程通过 `internal/infra/ffexec`：
 
 - 使用 `exec.CommandContext` 和参数数组，不使用 shell 字符串拼接；
 - stdout / stderr 分开捕获并设置输出上限；
@@ -326,10 +328,10 @@ write/update journal → optional env update
 
 ### 7.1 DataRoot 事务锁
 
-- 当前 DataRoot 事务锁的最外层所有者在 CLI 命令 Action。
-- `install`、`env`、`journal` 等 feature 不应为同一事务再次取得 DataRoot 锁。
-- 若未来引入 `app`，锁所有权必须在同一个变更中从 CLI 移到 App，不能两层同时持锁，也不能出现无锁窗口。
-- `download` 的下载文件提交、`journal` 文件级锁和 `selfupdate` 的更新互斥是其他锁语义，不应与 DataRoot 锁混为一谈。
+- 当前 DataRoot 事务锁的唯一生产者所有者已收拢至 `internal/app`（涵盖 `Install`、`Uninstall`、`EnvApply`、`EnvRollback`、`JournalRollback` 事务）。
+- `internal/feature/{install,env,journal}` 不自行获取 DataRoot 事务锁。
+- `internal/cli` 不直接 import `internal/infra/lock`。
+- `download` 的下载文件提交、`journal` 文件级锁和 `selfupdate` 的 executable 更新互斥锁（`.update.lock`）按各自锁语义独立，不与 DataRoot 锁混用。
 
 ## 8. 文件写入与锁语义
 
@@ -374,7 +376,7 @@ write/update journal → optional env update
 
 ## 10. 依赖策略与当前 go.mod
 
-当前仓库 `go.mod` 声明 `go 1.27`。审计读取到的依赖分组为 17 个直接依赖、9 个间接依赖；依赖版本和 license 以仓库 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES.md` 为准。
+当前仓库 `go.mod` 声明 `go 1.27`；经 Stage 1 依赖升级后，实测 `go list -m all` 记录 17 个直接依赖、21 个间接依赖（共 38 个非主模块）；依赖版本和 license 以 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES.md` 为准。
 
 主要落点：
 
@@ -438,45 +440,33 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 | 内容 | 权威来源 |
 |---|---|
 | 命令、参数、全局 flags | `internal/cli` 实现 + `docs/reference/CLI_SCHEMA.md` |
-| JSON 结构和示例 | `internal/model`、`internal/contracts`、`docs/reference/schemas/` |
-| 错误码 | `internal/errors` + `docs/reference/ERROR_CODES.md` |
-| Provider / release 行为 | `internal/provider/*`、`internal/cli/resolve.go` + `PROVIDERS.md` / `PROVIDER_RESOLVER.md` |
-| data-root / 文件布局 | `internal/paths`、`internal/config` + `ENVIRONMENT.md` |
-| 环境变量 / 平台行为 | `internal/env`、`internal/platform` + `PLATFORM_ENVIRONMENT.md` |
+| JSON 结构和示例 | `internal/core/model`、`internal/core/contracts`、`docs/reference/schemas/` |
+| 错误码 | `internal/core/errors` + `docs/reference/ERROR_CODES.md` |
+| Provider / release 行为 | `internal/feature/provider/*`、`internal/cli/resolve.go` + `PROVIDERS.md` / `PROVIDER_RESOLVER.md` |
+| data-root / 文件布局 | `internal/infra/paths`、`internal/infra/config` + `ENVIRONMENT.md` |
+| 环境变量 / 平台行为 | `internal/feature/env`、`internal/infra/platform` + `PLATFORM_ENVIRONMENT.md` |
 | 架构及依赖关系 | 本文件 + ADR-0004 |
 | 构建依赖 | `go.mod` / `go.sum` + ADR-0002 |
 
 文档、注释、CLI help 和源码发生冲突时，先确认代码与冻结测试的实际行为，再在同一改动内修正文档；不要在架构文档中复制未经验证的命令默认值。
 
-## 13. 重构规则（To-Be 约束，而非当前状态）
+## 13. 重构架构不变量（Stage 1–4 已落地）
 
-以下规则指导 ADR-0004 的目标状态，不表示当前代码已经满足：
+以下架构约束已在 `refactor/modular-cleanup` 分支落地并由 `go list` 与测试持续验证：
 
-1. `cmd` 保持薄入口；`cli` 保持 Presentation / Composition Root 职责，但不继续承载大量跨模块事务细节。
-2. 只有真实协调两个以上 feature、锁或事务边界的用例，才考虑 `internal/app`；单模块命令直接调用 feature。
-3. `errors`、`model`、`output`、`buildinfo` 保持零内部依赖。
-4. `platform` 不依赖 feature；目标状态不再依赖 `model`。
-5. `contracts` 不依赖 CLI；目标状态不依赖 `capabilities` 的实现 package。
-6. `download` / `selfupdate` 不依赖 `output`；progress interface 归使用方，output 提供实现。
-7. `install` / `env` / `journal` 不自行获取 DataRoot 事务锁；由最外层协调者取得一次。
-8. `selfupdate` 更新互斥与 DataRoot 事务锁分开设计，不得混用。
-9. 网络策略必须分别表达 URL 接受范围与 redirect-chain 约束；官方控制平面与用户自定义来源的差异必须保留，不能把自定义来源当前 HTTP/HTTPS 行为意外收紧。
-10. 文件写入统一的是语义清晰的 API，不是把所有底层实现替换成一种原子写。
-11. 先在 package 内拆大文件 / 大函数，再基于独立数据所有权和调用数量决定是否拆 package。
-12. 删除 dead code 前通过源码引用、测试、构建 tags 和外部数据兼容性复核；错误码常量可能是持久化/脚本契约的一部分。
-13. 不为未来可能性增加公共接口、包或依赖。
+1. `cmd/one-more-ffmpeg` 保持薄入口（`run()`）；`internal/cli` 负责 CLI 展示与组合，直接依赖内部包数由 22 降至 19（不再直接 import `lock`、`checksum`、`install`、`platform`）。
+2. `internal/app` 承担 `install` / `uninstall` / `env` / `journal` 跨模块写事务，并作为生产代码中唯一持有 `lock.DataRoot` 的包；单模块命令仍由 CLI 直接调用 `feature`。
+3. `internal/core/{errors,model,buildinfo}`、`internal/infra/output` 与 `internal/testutil` 均保持零内部依赖。
+4. `internal/infra/platform` 不依赖任何 feature 或 `core/model`（仅依赖 `core/errors`）。
+5. `internal/core/contracts` 不依赖 `cli` 或 `feature/capabilities`（仅依赖 `core/errors` 与 `core/model`）。
+6. `internal/feature/download` 与 `internal/feature/selfupdate` 通过局部进度接口解耦 `infra/output`，由 `cli` 注入 `output.NewProgress`。
+7. `internal/feature/{install,env,journal}` 不自行获取 DataRoot 事务锁；由 `internal/app` 在最外层统一加锁。
+8. `selfupdate` 通过 `lock.FilePathWithTimeout` 对目标可执行路径持有独立更新互斥锁，不与 DataRoot 锁混用。
+9. `internal/infra/netpolicy` 显式区分 Strict（控制平面 HTTPS）与 Custom（允许自定义 HTTP/HTTPS）策略，并先校验 redirect 目标合法性再判定最大跳数、阻止跨链降级并验证自定义回调后的 `req.URL`。
+10. `internal/infra/fsatomic` 封装 temp + Sync + Chmod + Rename 语义，不篡改 `lockedfile`、下载 `.bak` 提交、`selfupdate.FileOps` 与 `platform` 链接替换语义。
+11. `internal/deps` 等 dead code 及冗余 `cache/fileio.go`、`github.LatestRelease`/`ReleaseByTag`、`selfupdate.Options.Now`、`platform.LinkKind` 已移除；`cache.Store` 已实际接入 `feature/capabilities`。
+12. 对外 CLI JSON v1、18 个命令、17 个 `/v1` schema、错误码与安装目录布局保持完全兼容。
 
-## 14. 当前审计限制与重构前复核
+## 14. 目录重组与实测规模（refactor/modular-cleanup）
 
-本轮使用仓库可访问源码、`go.mod`、当前 `ARCHITECTURE.md` 和提供的审计报告进行文档校准；执行环境无法通过 Git 协议连接 GitHub，因此本轮没有在本地 clone 当前 `main` 并重新运行 Go 命令。包数量、行数、依赖矩阵、测试文件数量与覆盖率诊断数值继承自既有审计快照 `24a3f9f`，不能冒充为本轮在最新 HEAD 上重新测量。
-
-因此第一个重构 PR 必须：
-
-1. checkout 并记录完整 commit SHA；
-2. 重新运行 `go list ./...` 与 package import 图提取；
-3. 重新统计源文件、测试、复杂函数与 direct / indirect dependencies；
-4. 运行 test / vet / build / cross-build / race / fuzz / E2E，记录实际结果；
-5. 复核本文件和 ADR-0004 中的每个文件路径、调用点与依赖假设；
-6. 确认 CLI contract freeze / golden / JSON schema tests 当前存在且通过。
-
-**这份文档描述当前已核实的架构方向，并把旧快照数据显式标注为基线。它不是源码已完成重构的声明。**
+源码已重组为 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（`35` 个 Go package、`119` 个非测试 `.go` 文件、`90` 个 `*_test.go` 文件），已移除 `internal/deps` 并将 `.github/workflows` fuzz 路径、`contracts_test.go` / `config_test.go` 仓库根查找逻辑与本目录文档同步更新。

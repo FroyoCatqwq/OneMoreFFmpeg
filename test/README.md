@@ -8,7 +8,7 @@ Go 工具链要求 `*_test.go` 与被测包**同目录**（内部测试 `package
 
 | 位置 | 覆盖 |
 |---|---|
-| `internal/<pkg>/*_test.go` | 对应包的单元测试（archive/cache/capabilities/cli/config/contracts/detect/env/ffexec/install/journal/lock/output/provider/selfupdate 等） |
+| `internal/{core,infra,app,feature}/<pkg>/*_test.go` / `internal/cli/*_test.go` | 对应包的单元测试（core: `buildinfo`/`contracts`/`errors`/`model`；infra: `cache`/`checksum`/`config`/`ffexec`/`fsatomic`/`lock`/`logging`/`netpolicy`/`output`/`paths`/`platform`；`app`；feature: `archive`/`capabilities`/`detect`/`doctor`/`download`/`env`/`install`/`journal`/`provider`/`selfupdate`） |
 | `internal/<pkg>/*_internal_test.go` | 需要访问包内未导出符号的白盒测试 |
 | `internal/<pkg>/*_fuzz_test.go` | fuzz 目标 |
 | `cmd/one-more-ffmpeg/script_test.go` + `testdata/*.txtar` | testscript CLI 脚本测试 |

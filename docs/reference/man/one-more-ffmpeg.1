@@ -42,16 +42,17 @@ pixel_formats, channel_layouts or sample_formats. --cache-dir, --no-cache and
 --refresh also apply to single-list probes.
 .TP
 .B provider list|add ...
-List or register custom providers. There are no built-in providers: register
-your own URL and SHA-256 with
-.B provider add --id ID --url URL --sha256 HEX
-.RI ( http " and " https " are accepted for self-hosted mirrors)."
+List the built-in official provider alongside registered custom providers, or
+register your own direct/directory provider with
+.B provider add --id ID --url URL [--sha256 HEX] [--mode direct|directory]
+.RI ( http " and " https " are accepted for user-supplied mirrors)."
 provider add is dry-run by default and needs
 .BR --apply .
 .TP
-.B resolve --provider ID [--variant V] [--linkage L] [--allow-nonfree] --json
-Resolve a registered custom provider into a pinned release record.
-Only the daily channel exists; release-line/release-tag selectors are rejected.
+.B resolve [--provider ID] [--target T] [--variant V] [--linkage L] [--release-line LINE] [--allow-nonfree] --json
+Resolve a provider release into a pinned release record. Defaults to the
+built-in official provider (FFmpeg-Builds latest snapshot on the daily channel);
+registered custom providers support direct URL pins or directory-mode resolution.
 .TP
 .B download --release FILE --json
 Download and verify the pinned asset. FILE may be UTF-8 or UTF-16 JSON.
@@ -78,6 +79,11 @@ Check data root, current pointer, trio, PATH and pending journals. By default
 exits 0 with a report; scripts must read healthy.
 .B --strict
 exits 1 with OMF-E6006 (report in details.report) when unhealthy.
+.TP
+.B update [--check] [--apply] [--json]
+Check for CLI self-update releases or atomically replace the current executable
+under its per-executable update lock (dry-run by default; requires
+.BR --apply ).
 .TP
 .B journal list|rollback
 List transactions or roll back install, uninstall and env transactions.
@@ -110,8 +116,15 @@ Versioned installations.
 .I ONE_MORE_FFMPEG_HOME/journal
 Transaction records.
 .TP
+.TP
 .I ONE_MORE_FFMPEG_HOME/quarantine
 Uninstalled installations awaiting rollback or cleanup.
+.TP
+.I ONE_MORE_FFMPEG_HOME/downloads
+Verified downloaded archives.
+.TP
+.I ONE_MORE_FFMPEG_HOME/cache
+Cached capability inspection entries.
 .SH EXIT STATUS
 0 success, 1 runtime error, 2 usage/config/contract error, 130 canceled.
 .SH SEE ALSO

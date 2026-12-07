@@ -6,18 +6,18 @@
     "schema": "onemoreffmpeg.provider-list/v1",
     "providers": [
       {
-        "id": "btbn",
+        "id": "official",
         "repository": "FFmpeg-Builds/FFmpeg-Builds",
-        "channels": ["stable", "daily"],
-        "variants": ["gpl", "lgpl", "gpl-shared", "lgpl-shared"],
+        "channels": ["daily"],
+        "variants": ["gpl", "lgpl", "nonfree"],
         "linkages": ["static", "shared"],
         "redistributable": true
       },
       {
-        "id": "bnqdzj-nonfree",
-        "repository": "BnqDzj/FFmpeg-Builds-nonfree",
+        "id": "custom-mirror",
+        "repository": "custom",
         "channels": ["daily"],
-        "variants": ["nonfree", "nonfree-shared"],
+        "variants": ["gpl", "lgpl", "nonfree"],
         "linkages": ["static", "shared"],
         "redistributable": false
       }

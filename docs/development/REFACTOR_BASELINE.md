@@ -97,7 +97,18 @@ CGO_ENABLED=1 go test -race -count=1 ./internal/lock ./internal/cache ./internal
 - [x] 质量基线结果已记录（第 3 节）
 - [x] race 基线已采集（Windows VM gcc 16.2 PASS；Linux VM PASS；本机无 gcc）
 - [x] Windows VM 环境已重建（Scoop mingw-winlibs + Go 1.27.4 + mise trusted + 依赖下载）
-- [ ] PR-0a 待修正 5 个 Windows 长/短名测试断言（已登记，非产品 bug）
+- [x] PR-0a 待修正 5 个 Windows 长/短名测试断言（已在 `refactor/modular-cleanup` Stage 1 修复）
+
+## 5. 重构后实测指标（`refactor/modular-cleanup`）
+
+| 项 | 基线（`24a3f9f`） | 重构后（`refactor/modular-cleanup`） |
+|---|---|---|
+| Go package 数（`go list ./...`） | 33 | **35**（新增 `app`、`infra/fsatomic`、`infra/netpolicy`，移除 `deps`） |
+| 生产 Go 文件（`*.go` 非 `_test.go`） | 约 101 | **119** |
+| 测试 Go 文件（`*_test.go`） | 86 | **90** |
+| 直接依赖 / 间接依赖（`go list -m all`） | 17 / 9 | **17 / 21**（Stage 1 已升级 `go-pretty/v6`、`klauspost/compress`、`tidwall/pretty`、`ulikunitz/xz`） |
+| CLI 内部包扇出 | 约 22 | **19**（事务编排与 `lock.DataRoot` 迁移至 `internal/app`） |
+| 反向依赖（`platform->model`、`contracts->capabilities`、`download/selfupdate->output`） | 存在 | **0** |
 - [x] 用户批准实施授权（2026-11-21；ADR 已更新为 `Approved for Implementation`）
 
 > Phase 0 全部退出条件已满足；可从 Phase 1 开始按 PR 分阶段实施。

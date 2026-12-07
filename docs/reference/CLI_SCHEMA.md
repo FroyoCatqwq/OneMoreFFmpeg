@@ -279,10 +279,10 @@ provider 摘要：
 
 ```json
 {
-  "id": "btbn",
+  "id": "official",
   "repository": "FFmpeg-Builds/FFmpeg-Builds",
-  "channels": ["stable", "daily"],
-  "variants": ["gpl", "lgpl", "gpl-shared", "lgpl-shared"],
+  "channels": ["daily"],
+  "variants": ["gpl", "lgpl", "nonfree"],
   "linkages": ["static", "shared"],
   "redistributable": true
 }
@@ -299,8 +299,8 @@ provider 摘要：
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | string | 新 provider id（小写，保留 id 不可用） |
-| `url` | string | HTTPS 直链 |
-| `sha256` | string | 必填；64 位 hex |
+| `url` | string | `http`/`https` 直链或静态目录 base URL |
+| `sha256` | string | direct 模式必填（64 位 hex）；directory 模式可为空 |
 | `status` | string | `added` / `dry-run` |
 
 参数：
@@ -308,10 +308,12 @@ provider 摘要：
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `--id` | 无 | 必填；`^[a-z0-9][a-z0-9-]{0,63}$`，不能是 `custom` |
-| `--url` | 无 | 必填；仅 https，格式必须与 `archive.FormatFor` 支持的一致：`.zip` / `.tar.xz` / `.tar.gz` / `.tgz` / `.tar.zst` |
-| `--sha256` | 无 | 必填；缺失 `OMF-E3009`，格式错误同码 |
-| `--checksums-url` | 无 | 可选；仅 https |
+| `--url` | 无 | 必填；`http`/`https`（direct 模式格式必须与 `archive.FormatFor` 一致：`.zip` / `.tar.xz` / `.tar.gz` / `.tgz` / `.tar.zst`） |
+| `--sha256` | 无 | direct 模式必填；缺失或格式错误返回 `OMF-E3009` |
+| `--checksums-url` | 无 | 可选；`http`/`https` |
 | `--license-hint` | `custom` | `gpl` / `lgpl` / `nonfree` / `custom` |
+| `--mode` | `direct` | `direct`（直链+pin）或 `directory`（目录 base URL + `checksum.sha256` + 命名约定） |
+| `--name` | 无 | directory 模式产物文件名前缀（如 `ffmpeg`） |
 | `--apply` | false | 实际写入；不带时默认 dry-run |
 | `--dry-run` | false | 强制预览；与 `--apply` 互斥，同时出现时返回 `OMF-E7001`（退出码 2） |
 
@@ -323,9 +325,9 @@ provider 摘要：
 
 ---
 
-### 4.7 `resolve`（已实现，仅自定义 provider）
+### 4.7 `resolve`（已实现）
 
-`data.schema` = `onemoreffmpeg.release/v1`。默认 `official` provider 查询 FFmpeg-Builds `latest` release（master 快照/gpl/static/x86_64）；自定义 provider 用登记的 `asset_url` 与 `asset_sha256` 产出 pin。channel 固定 `daily`。稳定版（`n*`）与非 x86_64 不支持。
+`data.schema` = `onemoreffmpeg.release/v1`。默认 `official` provider 查询 FFmpeg-Builds `latest` release（master 快照/gpl/static/x86_64）；自定义 provider 支持 `direct`（基于登记的 `asset_url` + `asset_sha256` 产出 pin）和 `directory`（按目录约定与 `checksum.sha256` 解析）。channel 固定 `daily`。稳定版（`official` 的 `n*`）与非 x86_64 不支持。
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
@@ -333,9 +335,10 @@ provider 摘要：
 | `--target <T>` | 当前平台 | `win64` / `linux64`；其他平台 `OMF-E3003` |
 | `--variant <V>` | `gpl` | `gpl` / `lgpl` / `nonfree` |
 | `--linkage <L>` | `static` | `static` / `shared` |
+| `--release-line <LINE>` | 无（`official` 默认 `master`） | `official` 支持 `master`（`n*` 返回不支持）；自定义 `directory` 支持版本/快照线；自定义 `direct` 拒绝并返回 `OMF-E7001` |
 | `--allow-nonfree` | false | nonfree 必填，缺失返回 `OMF-E7001`；成功输出 `OMF-W1006` |
 
-`--release-line` / `--release-tag` / `--channel stable` 不再支持（分别返回 `OMF-E7001` / `OMF-E3004`）。若登记了 `checksums_url`，resolve 时拉取并校验 `checksums_sha256`；`asset_url` 必须为 https。输出前按 `onemoreffmpeg.release/v1` 做运行时字段级校验，不满足契约返回 `OMF-E7003`。nonfree 变体要求 `--allow-nonfree` 并输出 `OMF-W1006`。
+自定义 `direct` 模式不接受 `--release-line`（返回 `OMF-E7001`）；若登记了 `checksums_url`，resolve 时拉取并校验 `checksums_sha256`（失败或不一致返回错误）；`url`/`checksums_url` 允许 `http`/`https` 并阻止重定向链 `https -> http` 降级。输出前按 `onemoreffmpeg.release/v1` 做运行时字段级校验，不满足契约返回 `OMF-E7003`。nonfree 变体要求 `--allow-nonfree` 并输出 `OMF-W1006`。
 
 ### 4.8 `download`（已实现）
 

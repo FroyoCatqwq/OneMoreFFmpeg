@@ -35,7 +35,7 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 
 对外契约只有 **CLI 参数 + stdout JSON（或文件产物）+ stderr 日志 + 退出码**：
 
-- [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) — 唯一契约：JSON v1，18 命令 / 17 个 `/v1` schema，`freeze_test.go` 守护；无内置 provider，只支持自定义 URL；
+- [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) — 唯一契约：JSON v1，18 命令 / 17 个 `/v1` schema，`freeze_test.go` 守护；默认内置 `official` provider（FFmpeg-Builds `latest`）并支持自定义 URL provider；
 - [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) — 错误码 / 警告码 / 退出码（0/1/2/130）注册表；
 - 字段示例见 [`reference/schemas/`](docs/reference/schemas/README.md)。
 

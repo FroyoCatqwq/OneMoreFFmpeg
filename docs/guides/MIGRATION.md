@@ -36,7 +36,7 @@ data-root 解析优先级：`ONE_MORE_FFMPEG_HOME`（须绝对路径）→ Windo
 omf doctor                       # 1. 看现状
 omf journal list                 # 2. 看是否有 pending
 omf journal rollback --journal <id> --apply   # 3. 有 pending 就回滚
-omf install --channel stable --apply --force  # 4. 干净重装
+omf resolve --json > release.json && omf download --release release.json && omf install --release release.json --apply --force  # 4. 干净重装
 omf env unset --apply
 omf env set --apply
 # 5. 开新终端

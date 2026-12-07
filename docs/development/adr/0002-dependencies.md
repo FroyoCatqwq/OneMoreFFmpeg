@@ -430,16 +430,16 @@ github.com/sethvargo/go-retry
 | `github.com/lmittmann/tint` | v1.2.1 | 开发日志 handler |
 | `github.com/mattn/go-isatty` | v0.0.24 | TTY 检测 |
 | `github.com/dustin/go-humanize` | v1.1.0 | 人类可读大小 |
-| `github.com/klauspost/compress` | v1.20.4 | zstd/gzip/deflate |
-| `github.com/ulikunitz/xz` | v0.5.17 | xz 解压 |
+| `github.com/klauspost/compress` | v1.20.5 | zstd/gzip/deflate |
+| `github.com/ulikunitz/xz` | v0.5.18 | xz 解压 |
 | `golang.org/x/sync` | v0.25.0 | `errgroup` 并发 |
 | `golang.org/x/sys` | v0.50.0 | Windows 注册表/ syscall |
 | `github.com/stretchr/testify` | v1.12.1 | 测试断言 |
 | `github.com/gofrs/flock` | v0.13.2 | **v1.0.1 引入**：跨进程 OS 文件锁（替代手写 flock/LockFileEx） |
 | `github.com/rogpeppe/go-internal` | v1.16.0 | **v1.0.1 引入**：`lockedfile` 原子写 journal；**v1.1.2 引入** `testscript` CLI 脚本测试 |
 | `github.com/santhosh-tekuri/jsonschema/v6` | v6.0.3 | **v1.0.1 引入**：校验 golden examples 与 `contract.schema.json` |
-| `github.com/jedib0t/go-pretty/v6` | v6.9.2 | **v1.1 引入**：表格与下载进度条（封装在 `internal/output`） |
-| `github.com/tidwall/pretty` | v1.3.0 | **v1.1 引入**：JSON 美化（封装在 `internal/output`） |
+| `github.com/jedib0t/go-pretty/v6` | v6.9.5 | **v1.1 引入**：表格与下载进度条（封装在 `internal/infra/output`） |
+| `github.com/tidwall/pretty` | v1.3.1 | **v1.1 引入**：JSON 美化（封装在 `internal/infra/output`） |
 | `github.com/google/go-github/v93` | v93.0.0 | **v1.1.2 引入**：GitHub Releases 查询（自更新 + 未来 FFmpeg 资产获取） |
 | `github.com/maypok86/otter/v2` | v2.4.0 | **v1.1 引入**：内存缓存（封装在 `internal/cache`） |
 | 标准库 `encoding/json/v2` | Go 1.27 内置 | **v1.1 引入**：JSON 编解码（封装在 `internal/output`） |
