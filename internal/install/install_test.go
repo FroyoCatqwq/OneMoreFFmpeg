@@ -227,7 +227,7 @@ func TestInstallRollbackRestoresPreviousVersion(t *testing.T) {
 	record, err := journal.Read(filepath.Join(root, "journal"), secondData.JournalID)
 	require.NoError(t, err)
 	require.Equal(t, journal.StatusCommitted, record.Status)
-	require.Equal(t, first.RootDir, record.Details["quarantine_original"])
+	require.Equal(t, filepath.Clean(first.RootDir), filepath.Clean(record.Details["quarantine_original"]))
 
 	detail, err := install.Rollback(root, record)
 	require.NoError(t, err)

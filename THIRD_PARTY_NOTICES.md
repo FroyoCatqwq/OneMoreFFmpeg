@@ -10,8 +10,8 @@ This file lists Go modules recorded by `go list -m all`. License texts are copie
 |---|---|---|---|
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/gofrs/flock` | `v0.13.2` | BSD-3-Clause | `third_party/licenses/github.com_gofrs_flock.txt` |
-| `github.com/jedib0t/go-pretty/v6` | `v6.9.2` | MIT | `third_party/licenses/github.com_jedib0t_go-pretty_v6.txt` |
-| `github.com/klauspost/compress` | `v1.20.4` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
+| `github.com/jedib0t/go-pretty/v6` | `v6.9.5` | MIT | `third_party/licenses/github.com_jedib0t_go-pretty_v6.txt` |
+| `github.com/klauspost/compress` | `v1.20.5` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
 | `github.com/maypok86/otter/v2` | `v2.4.0` | Apache-2.0 | `third_party/licenses/github.com_maypok86_otter_v2.txt` |
 | `github.com/lmittmann/tint` | `v1.2.1` | MIT | `third_party/licenses/github.com_lmittmann_tint.txt` |
 | `github.com/mattn/go-isatty` | `v0.0.24` | MIT | `third_party/licenses/github.com_mattn_go-isatty.txt` |
@@ -20,9 +20,9 @@ This file lists Go modules recorded by `go list -m all`. License texts are copie
 | `github.com/santhosh-tekuri/jsonschema/v6` | `v6.0.3` | Apache-2.0 | `third_party/licenses/github.com_santhosh-tekuri_jsonschema_v6.txt` |
 | `github.com/google/go-github/v93` | `v93.0.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-github.txt` |
 | `github.com/google/go-querystring` | `v1.2.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-querystring.txt` |
-| `github.com/tidwall/pretty` | `v1.3.0` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
+| `github.com/tidwall/pretty` | `v1.3.1` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
 | `github.com/stretchr/testify` | `v1.12.1` | MIT | `third_party/licenses/github.com_stretchr_testify.txt` |
-| `github.com/ulikunitz/xz` | `v0.5.17` | BSD-3-Clause | `third_party/licenses/github.com_ulikunitz_xz.txt` |
+| `github.com/ulikunitz/xz` | `v0.5.18` | BSD-3-Clause | `third_party/licenses/github.com_ulikunitz_xz.txt` |
 | `github.com/urfave/cli/v3` | `v3.14.0` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |
 | `go.yaml.in/yaml/v3` | `v3.0.6` | MIT | `third_party/licenses/go.yaml.in_yaml_v3.txt` |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sync.txt` |

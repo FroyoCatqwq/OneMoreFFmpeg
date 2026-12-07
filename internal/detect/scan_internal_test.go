@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +13,19 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/model"
 )
+
+func normalizeInternalPath(p string) string {
+	cleaned := filepath.Clean(p)
+	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil {
+		cleaned = resolved
+	} else if abs, err := filepath.Abs(cleaned); err == nil {
+		cleaned = abs
+	}
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(cleaned)
+	}
+	return cleaned
+}
 
 func TestScanExplicitRootUnderTmpIsNotExcluded(t *testing.T) {
 	root := t.TempDir()
@@ -26,5 +41,10 @@ func TestScanExplicitRootUnderTmpIsNotExcluded(t *testing.T) {
 		func(dir, source string) { found = append(found, dir) },
 		func(model.DetectError) {}, &files)
 	require.NoError(t, err)
-	require.Contains(t, found, binDir)
+	want := normalizeInternalPath(binDir)
+	normalized := make([]string, 0, len(found))
+	for _, item := range found {
+		normalized = append(normalized, normalizeInternalPath(item))
+	}
+	require.Contains(t, normalized, want)
 }

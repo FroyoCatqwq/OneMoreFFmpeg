@@ -38,5 +38,20 @@ func TestMain(m *testing.M) {
 }
 
 func TestCLIScripts(t *testing.T) {
-	testscript.Run(t, testscript.Params{Dir: "testdata"})
+	testscript.Run(t, testscript.Params{
+		Dir: "testdata",
+		Setup: func(env *testscript.Env) error {
+			// Isolate GOCOVERDIR per parallel testscript subtest so concurrent
+			// child processes on Windows do not race when emitting covmeta.*
+			// and print coverage errors to stderr (which breaks `! stderr .`).
+			if env.Getenv("GOCOVERDIR") != "" {
+				coverDir := filepath.Join(env.WorkDir, ".gocover")
+				if err := os.MkdirAll(coverDir, 0o755); err != nil {
+					return err
+				}
+				env.Setenv("GOCOVERDIR", coverDir)
+			}
+			return nil
+		},
+	})
 }

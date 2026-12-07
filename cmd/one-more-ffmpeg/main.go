@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,15 +17,18 @@ var (
 	buildTime = "unknown"
 )
 
-func main() {
+func run(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	info := buildinfo.New(version, commit, buildTime)
-	code := appcli.Run(ctx, appcli.RunOptions{
-		Args:    os.Args,
-		Stdout:  os.Stdout,
-		Stderr:  os.Stderr,
+	return appcli.Run(ctx, appcli.RunOptions{
+		Args:    args,
+		Stdout:  stdout,
+		Stderr:  stderr,
 		Version: info,
 	})
-	stop()
-	os.Exit(code)
+}
+
+func main() {
+	os.Exit(run(os.Args, os.Stdout, os.Stderr))
 }

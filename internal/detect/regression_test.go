@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +15,19 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 )
+
+func normalizeTestPath(p string) string {
+	cleaned := filepath.Clean(p)
+	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil {
+		cleaned = resolved
+	} else if abs, err := filepath.Abs(cleaned); err == nil {
+		cleaned = abs
+	}
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(cleaned)
+	}
+	return cleaned
+}
 
 func TestValidateDirFindsBinSubdirectory(t *testing.T) {
 	root := t.TempDir()
@@ -29,7 +44,7 @@ func TestValidateDirFindsBinSubdirectory(t *testing.T) {
 			ffmpegCheck = check.Detail
 		}
 	}
-	require.Equal(t, fake.FFmpegPath, ffmpegCheck)
+	require.Equal(t, normalizeTestPath(fake.FFmpegPath), normalizeTestPath(ffmpegCheck))
 }
 
 func TestValidateDirWithoutBinariesFails(t *testing.T) {
