@@ -6,8 +6,6 @@ package cache
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -17,6 +15,8 @@ import (
 
 	"github.com/maypok86/otter/v2"
 	"github.com/rogpeppe/go-internal/lockedfile"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 )
 
 // Store is a bounded, in-memory cache with optional on-disk persistence.
@@ -217,7 +217,6 @@ func (s *Store[K, V]) path(key K) (string, string, error) {
 	if err != nil {
 		return "", "", fmt.Errorf("encode cache key: %w", err)
 	}
-	sum := sha256.Sum256(raw)
-	digest := hex.EncodeToString(sum[:])
+	digest := checksum.SumHex(raw)
 	return filepath.Join(s.dir, digest+".json"), digest, nil
 }

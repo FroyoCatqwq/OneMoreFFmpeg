@@ -4,9 +4,7 @@ package github
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -14,6 +12,7 @@ import (
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 const (
@@ -77,8 +76,7 @@ func NewClient(baseURL, token string) (*Client, error) {
 	if parsed.User != nil {
 		return nil, apperrors.New(apperrors.E7005, "github api base url must not contain credentials")
 	}
-	schemeOK := parsed.Scheme == "https" || (parsed.Scheme == "http" && isLoopback(parsed.Hostname()))
-	if !schemeOK {
+	if !netpolicy.IsStrictURL(baseURL) {
 		return nil, apperrors.New(apperrors.E7005, "github api base url must be https").
 			WithDetails(map[string]any{"host": parsed.Hostname()})
 	}
@@ -111,18 +109,14 @@ func (c *Client) newHTTPClient() *http.Client {
 	}
 	return &http.Client{
 		Timeout: timeout,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			// len(via) counts this request's redirect chain only; a client-wide
-			// counter would poison later requests.
-			if len(via) > maxRedirects {
-				return apperrors.New(apperrors.E4003, "redirect limit exceeded")
-			}
-			// API calls must never be downgraded to plain http.
-			if !isAllowedURL(req.URL.String()) {
-				return apperrors.New(apperrors.E3007, "redirect target must be https").WithDetails(map[string]any{"url": req.URL.String()})
-			}
-			return nil
-		},
+		CheckRedirect: netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
+			MaxRedirects:         maxRedirects,
+			RequireStickyHTTPS:   true,
+			InvalidURLCode:       apperrors.E3007,
+			InvalidURLMessage:    "redirect target must be https",
+			RedirectLimitCode:    apperrors.E4003,
+			RedirectLimitMessage: "redirect limit exceeded",
+		}).Check,
 	}
 }
 
@@ -309,13 +303,7 @@ func (c *Client) backoff(attempt int) time.Duration {
 }
 
 func contextError(err error) error {
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return apperrors.New(apperrors.E3007, "github request timed out").WithCause(err.Error())
-	}
-	return apperrors.New(apperrors.E9004, "context canceled").WithCause(err.Error())
+	return apperrors.ContextError(err, apperrors.E3007, apperrors.E9004, "github request timed out", "context canceled")
 }
 
 func isRateLimited(status int, header http.Header) bool {
@@ -360,23 +348,4 @@ func retryAfter(header http.Header) (time.Duration, bool) {
 func isRedirectLimit(err error) bool {
 	typed, ok := apperrors.As(err)
 	return ok && typed.Code == apperrors.E4003
-}
-
-func isLoopback(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
-}
-
-func isAllowedURL(raw string) bool {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Host == "" || parsed.User != nil {
-		return false
-	}
-	if parsed.Scheme == "https" {
-		return true
-	}
-	return parsed.Scheme == "http" && isLoopback(parsed.Hostname())
 }

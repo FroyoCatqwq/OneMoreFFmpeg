@@ -5,8 +5,6 @@ import (
 	"bytes"
 	stderrors "errors"
 	"io"
-	"net"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +13,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 const SchemaVersion = "onemoreffmpeg.config/v1"
@@ -159,7 +158,7 @@ func (c Config) validate() error {
 	if c.Network.MaxAttempts < 1 || c.Network.MaxAttempts > 10 {
 		return apperrors.New(apperrors.E7005, "network max_attempts must be 1..10")
 	}
-	if !isHTTPSURL(c.Network.GitHubAPI) {
+	if !netpolicy.IsStrictURL(c.Network.GitHubAPI) {
 		return apperrors.New(apperrors.E7005, "network github_api must be an https URL")
 	}
 	if c.Download.MaxBytes <= 0 || c.Download.MaxBytes > 8<<30 {
@@ -172,30 +171,4 @@ func (c Config) validate() error {
 		return apperrors.New(apperrors.E7005, "download dir must be absolute")
 	}
 	return nil
-}
-
-func isHTTPSURL(value string) bool {
-	parsed, err := url.Parse(value)
-	if err != nil || parsed.Host == "" {
-		return false
-	}
-	// Reject userinfo: "https://api.github.com@evil.example" has Host
-	// "evil.example" but reads like GitHub, and would carry a Bearer token
-	// (or embedded credentials) to the wrong server.
-	if parsed.User != nil {
-		return false
-	}
-	if parsed.Scheme == "https" {
-		return true
-	}
-	// Loopback http is allowed for tests and self-hosted mirrors only.
-	return parsed.Scheme == "http" && isLoopback(parsed.Hostname())
-}
-
-func isLoopback(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }

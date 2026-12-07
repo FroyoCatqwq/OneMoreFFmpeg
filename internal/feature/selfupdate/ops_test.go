@@ -18,9 +18,12 @@ func TestWriteStateAtomic(t *testing.T) {
 	state, err := readState(ops, exe)
 	require.NoError(t, err)
 	require.Equal(t, "staged", state.Stage)
-	// No leftover temp file.
-	_, err = os.Stat(statePathFor(exe) + ".tmp")
-	require.True(t, os.IsNotExist(err))
+	// No leftover temp files.
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	for _, entry := range entries {
+		require.False(t, strings.HasSuffix(entry.Name(), ".tmp"), "unexpected leftover temp file: %s", entry.Name())
+	}
 }
 
 func TestRecoverRestoresFromBackup(t *testing.T) {

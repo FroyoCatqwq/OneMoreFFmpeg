@@ -6,13 +6,12 @@ package latest
 import (
 	"bytes"
 	"context"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 const maxBytes = 4096
@@ -24,29 +23,16 @@ var (
 
 // Read fetches rawURL and returns the single build identifier it contains.
 func Read(ctx context.Context, client *http.Client, rawURL string) (string, error) {
-	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	body, err := netpolicy.FetchLimited(ctx, rawURL, netpolicy.FetchOptions{
+		Client:           client,
+		MaxBytes:         maxBytes,
+		RequestErrorCode: apperrors.E3007,
+		StatusErrorCode:  apperrors.E3007,
+		SizeErrorCode:    apperrors.E4004,
+		TargetLabel:      "latest.txt",
+	})
 	if err != nil {
 		return "", err
-	}
-	req.Header.Set("User-Agent", "OneMoreFFmpeg")
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", apperrors.New(apperrors.E3007, "latest.txt cannot be fetched").WithCause(err.Error())
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", apperrors.New(apperrors.E3007, "latest.txt returned an error").
-			WithDetails(map[string]any{"status": resp.StatusCode})
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if err != nil {
-		return "", err
-	}
-	if len(body) > maxBytes {
-		return "", apperrors.New(apperrors.E4004, "latest.txt exceeds size limit")
 	}
 	return Parse(body)
 }

@@ -12,17 +12,17 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/fsatomic"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
@@ -34,10 +34,7 @@ const (
 	artifactFileName     = "artifact.json"
 )
 
-var (
-	sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	chunkSize     = 64 * 1024
-)
+var chunkSize = 64 * 1024
 
 // Progress reports byte-transfer progress. Close releases resources only and
 // must never mark an incomplete transfer as complete.
@@ -104,14 +101,14 @@ func (d *Downloader) Fetch(ctx context.Context, release model.Release) (model.Ar
 		ctx = context.Background()
 	}
 	sha := strings.ToLower(strings.TrimSpace(release.AssetSHA256))
-	if !sha256Pattern.MatchString(sha) {
+	if !checksum.IsLowerHex64(sha) {
 		return model.Artifact{}, apperrors.New(apperrors.E4002, "asset sha256 is invalid").WithDetails(map[string]any{"asset_sha256": release.AssetSHA256})
 	}
 	name := strings.TrimSpace(release.AssetName)
 	if name == "" || name == "." || name == ".." || filepath.Base(name) != name || strings.ContainsAny(name, "/\\") {
 		return model.Artifact{}, apperrors.New(apperrors.E4005, "asset name is unsafe").WithDetails(map[string]any{"asset": release.AssetName})
 	}
-	if !isAllowedURL(release.AssetURL) {
+	if !netpolicy.IsCustomURL(release.AssetURL) {
 		return model.Artifact{}, apperrors.New(apperrors.E4001, "asset url must be http(s)").WithDetails(map[string]any{"url": release.AssetURL})
 	}
 
@@ -335,7 +332,7 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 		}
 		return nil
 	}
-	if !isAllowedURL(release.ChecksumsURL) {
+	if !netpolicy.IsCustomURL(release.ChecksumsURL) {
 		return apperrors.New(apperrors.E4001, "checksums url must be http(s)").WithDetails(map[string]any{"url": release.ChecksumsURL})
 	}
 	response, err := d.get(ctx, release.ChecksumsURL)
@@ -403,24 +400,18 @@ func (d *Downloader) get(ctx context.Context, rawURL string) (*http.Response, er
 	}
 	// Enforce the policy regardless of client origin. A caller-supplied client
 	// may otherwise follow an https->http downgrade or redirect forever, since
-	// Fetch's isAllowedURL check only covers the initial URL.
-	maxRedirects := d.options.MaxRedirects
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if !isAllowedURL(req.URL.String()) {
-			return apperrors.New(apperrors.E4001, "redirect target must be http(s)").WithDetails(map[string]any{"url": req.URL.Redacted()})
-		}
-		// Never downgrade scheme. An https asset redirecting to http (even a
-		// loopback one) would expose the transfer and enable local-service
-		// probing; loopback http is only acceptable as the *initial* test URL.
-		originScheme := request.URL.Scheme
-		if originScheme == "https" && req.URL.Scheme != "https" {
-			return apperrors.New(apperrors.E4001, "redirect must not downgrade https").WithDetails(map[string]any{"url": req.URL.Redacted()})
-		}
-		if len(via) > maxRedirects {
-			return apperrors.New(apperrors.E4003, "redirect limit exceeded")
-		}
-		return nil
-	}
+	// Fetch's initial check only covers the starting URL.
+	client.CheckRedirect = netpolicy.NewCustomRedirectPolicy(netpolicy.RedirectOptions{
+		MaxRedirects:         d.options.MaxRedirects,
+		RequireStickyHTTPS:   true,
+		InitialScheme:        request.URL.Scheme,
+		InvalidURLCode:       apperrors.E4001,
+		InvalidURLMessage:    "redirect target must be http(s)",
+		DowngradeMessage:     "redirect must not downgrade https",
+		RedirectLimitCode:    apperrors.E4003,
+		RedirectLimitMessage: "redirect limit exceeded",
+		RedactDetailsURL:     true,
+	}).Check
 	response, err := client.Do(request)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -479,13 +470,10 @@ func commitFile(tmpPath, target string) error {
 	if err := os.Rename(tmpPath, target); err == nil {
 		return nil
 	}
-	backup, err := os.CreateTemp(filepath.Dir(target), filepath.Base(target)+".*.bak")
+	backupPath, err := fsatomic.ReservePath(filepath.Dir(target), filepath.Base(target)+".*.bak")
 	if err != nil {
 		return err
 	}
-	backupPath := backup.Name()
-	_ = backup.Close()
-	_ = os.Remove(backupPath) // os.Rename needs a free destination on Windows
 	if err := platform.RenamePath(target, backupPath); err != nil {
 		if os.IsNotExist(err) {
 			return platform.RenamePath(tmpPath, target)
@@ -524,19 +512,5 @@ func fileMatches(ctx context.Context, path, expected string) (bool, error) {
 }
 
 func contextError(err error) error {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return apperrors.New(apperrors.E4001, "download timed out").WithCause(err.Error())
-	}
-	return apperrors.New(apperrors.E4006, "download canceled").WithCause(err.Error())
-}
-
-// isAllowedURL accepts http and https for user-supplied custom provider URLs
-// (self-hosted mirrors are often plain http), but always rejects embedded
-// credentials. HTTPS->HTTP downgrade on redirect is enforced separately.
-func isAllowedURL(raw string) bool {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Host == "" || parsed.User != nil {
-		return false
-	}
-	return parsed.Scheme == "https" || parsed.Scheme == "http"
+	return apperrors.ContextError(err, apperrors.E4001, apperrors.E4006, "download timed out", "download canceled")
 }

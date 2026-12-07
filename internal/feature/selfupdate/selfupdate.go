@@ -1,6 +1,6 @@
 // Package selfupdate checks GitHub Releases for a newer OneMoreFFmpeg build
 // and replaces the running executable atomically. It is deliberately split
-// into Check (queries GitHub via internal/provider/github) and Apply
+// into Check (queries GitHub via internal/feature/provider/github) and Apply
 // (downloads + verifies + replaces) so CLI code never talks to GitHub or a
 // download library directly.
 package selfupdate
@@ -23,7 +23,10 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	ggithub "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/github"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/lock"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 const (
@@ -53,6 +56,8 @@ type Options struct {
 	GOOS           string
 	GOARCH         string
 	Executable     string
+	LockPath       string        // optional override; defaults to Executable + ".update.lock"
+	LockTimeout    time.Duration // optional wait timeout; <= 0 uses lock default
 	HTTPClient     *http.Client
 	Client         *ggithub.Client
 	Dir            string // staging directory for the new binary
@@ -87,6 +92,37 @@ func (o Options) normalized() Options {
 	return o
 }
 
+func (o Options) updateLockPath() string {
+	if p := strings.TrimSpace(o.LockPath); p != "" {
+		return p
+	}
+	return o.Executable + ".update.lock"
+}
+
+func (o Options) acquireUpdateLock() (func(), error) {
+	lockPath := o.updateLockPath()
+	var (
+		unlock func()
+		err    error
+	)
+	if o.LockTimeout > 0 {
+		unlock, err = lock.FilePathWithTimeout(lockPath, o.LockTimeout)
+	} else {
+		unlock, err = lock.FilePath(lockPath)
+	}
+	if err != nil {
+		if typed, ok := apperrors.As(err); ok {
+			return nil, apperrors.New(typed.Code, "cannot lock executable for self-update").
+				WithDetails(map[string]any{"lock": lockPath}).
+				WithCause(typed.Error())
+		}
+		return nil, apperrors.New(apperrors.E6009, "cannot lock executable for self-update").
+			WithDetails(map[string]any{"lock": lockPath}).
+			WithCause(err.Error())
+	}
+	return unlock, nil
+}
+
 func assetName(goos, goarch, version string) string {
 	if goarch != "amd64" {
 		return ""
@@ -102,7 +138,7 @@ func assetName(goos, goarch, version string) string {
 }
 
 // Check returns an Update when a newer stable release exists, without
-// downloading or writing files.
+// downloading, locking, or writing files.
 func (o Options) Check(ctx context.Context) (*Update, error) {
 	o = o.normalized()
 	var releases []releaseInfo
@@ -145,7 +181,7 @@ func (o Options) Check(ctx context.Context) (*Update, error) {
 				continue
 			}
 			sum := strings.TrimPrefix(asset.Digest, "sha256:")
-			if len(sum) != 64 || !isHex64(sum) {
+			if !checksum.IsHex64(sum) {
 				return nil, apperrors.New(apperrors.E3007, "release asset has no valid sha256 digest").
 					WithDetails(map[string]any{"asset": name})
 			}
@@ -164,16 +200,17 @@ func (o Options) Check(ctx context.Context) (*Update, error) {
 // Apply downloads the update, verifies SHA-256, and replaces the executable.
 // On Windows the running exe can be renamed but not overwritten, so the old
 // binary is moved aside before the new one is put in place; on failure the old
-// binary is restored.
+// binary is restored. Apply holds an executable-level mutex distinct from
+// DataRoot so concurrent updates serialize cleanly.
 func (o Options) Apply(ctx context.Context, u *Update) error {
 	o = o.normalized()
 	if u == nil {
 		return apperrors.New(apperrors.E7001, "no update to apply")
 	}
-	if o.Executable == "" {
+	if strings.TrimSpace(o.Executable) == "" {
 		return apperrors.New(apperrors.E7001, "executable path is required")
 	}
-	if !isHTTPSURL(u.AssetURL) {
+	if !netpolicy.IsStrictURL(u.AssetURL) {
 		return apperrors.New(apperrors.E4001, "update asset url must be https")
 	}
 	dir := o.Dir
@@ -184,8 +221,14 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 	if samePath(staging, o.Executable) {
 		return apperrors.New(apperrors.E7001, "staging path equals executable")
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	unlock, err := o.acquireUpdateLock()
+	if err != nil {
 		return err
+	}
+	defer unlock()
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return apperrors.New(apperrors.E5009, "cannot create update staging directory").WithCause(err.Error())
 	}
 
 	httpClient := o.HTTPClient
@@ -195,28 +238,36 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		clone := *httpClient
 		httpClient = &clone
 	}
-	// Enforce the same URL policy as the rest of the tool even for injected
-	// clients: no https->http downgrade, bounded redirects.
-	originScheme, _ := urlScheme(u.AssetURL)
-	httpClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) > 10 {
-			return fmt.Errorf("too many redirects")
-		}
-		scheme, host := urlScheme(req.URL.String())
-		if scheme != "https" && !isLoopbackHost(host) {
-			return fmt.Errorf("redirect target must be https")
-		}
-		if originScheme == "https" && scheme != "https" {
-			return fmt.Errorf("redirect must not downgrade https")
-		}
-		return nil
+	// Enforce strict URL + sticky HTTPS across every redirect hop even when the
+	// caller supplied a custom client.
+	originScheme := ""
+	if parsed, parseErr := url.Parse(strings.TrimSpace(u.AssetURL)); parseErr == nil && parsed != nil {
+		originScheme = strings.ToLower(parsed.Scheme)
 	}
+	httpClient.CheckRedirect = netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
+		MaxRedirects:         10,
+		RequireStickyHTTPS:   true,
+		InitialScheme:        originScheme,
+		InvalidURLCode:       apperrors.E4001,
+		InvalidURLMessage:    "redirect target must be https",
+		DowngradeMessage:     "redirect must not downgrade https",
+		RedirectLimitCode:    apperrors.E4003,
+		RedirectLimitMessage: "too many redirects",
+		RedactDetailsURL:     true,
+	}).Check
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.AssetURL, nil)
 	if err != nil {
-		return err
+		return apperrors.New(apperrors.E4001, "update request could not be built").WithCause(err.Error())
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return apperrors.ContextError(ctxErr, apperrors.E4001, apperrors.E4006, "update download timed out", "update download canceled")
+		}
+		if typed, ok := apperrors.As(err); ok {
+			return typed
+		}
 		return apperrors.New(apperrors.E4001, "update download failed").WithCause(err.Error())
 	}
 	defer resp.Body.Close()
@@ -230,7 +281,7 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 
 	tmp, err := os.CreateTemp(dir, u.AssetName+".*.part")
 	if err != nil {
-		return err
+		return apperrors.New(apperrors.E5009, "cannot create update temporary file").WithCause(err.Error())
 	}
 	tmpPath := tmp.Name()
 	ok := false
@@ -270,9 +321,10 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 				failProgress(err)
 				return err
 			}
-			if _, err := tmp.Write(buf[:n]); err != nil {
-				failProgress(err)
-				return err
+			if _, writeErr := tmp.Write(buf[:n]); writeErr != nil {
+				wrapped := apperrors.New(apperrors.E5009, "cannot write staged update").WithCause(writeErr.Error())
+				failProgress(wrapped)
+				return wrapped
 			}
 			_, _ = hasher.Write(buf[:n])
 			if progress != nil {
@@ -283,8 +335,14 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 			break
 		}
 		if readErr != nil {
-			failProgress(readErr)
-			return readErr
+			var wrapped error
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				wrapped = apperrors.ContextError(ctxErr, apperrors.E4001, apperrors.E4006, "update download timed out", "update download canceled")
+			} else {
+				wrapped = apperrors.New(apperrors.E4001, "update download stream failed").WithCause(readErr.Error())
+			}
+			failProgress(wrapped)
+			return wrapped
 		}
 	}
 	if sum := hex.EncodeToString(hasher.Sum(nil)); sum != u.SHA256 {
@@ -300,20 +358,23 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		targetMode = info.Mode().Perm()
 	}
 	if err := tmp.Chmod(targetMode); err != nil {
-		failProgress(err)
-		return err
+		wrapped := apperrors.New(apperrors.E5009, "cannot set permissions on staged update").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
 	}
 	if err := tmp.Close(); err != nil {
-		failProgress(err)
-		return err
+		wrapped := apperrors.New(apperrors.E5009, "cannot close staged update").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
 	}
 	ops := o.FileOps
 	if ops == nil {
 		ops = realFileOps{}
 	}
 	if err := ops.Rename(tmpPath, staging); err != nil {
-		failProgress(err)
-		return apperrors.New(apperrors.E5009, "cannot stage update").WithCause(err.Error())
+		wrapped := apperrors.New(apperrors.E5009, "cannot stage update").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
 	}
 	ok = true
 
@@ -325,8 +386,9 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		return err
 	}
 	if info, err := ops.Stat(staging); err != nil || info.Size() < 1 {
-		failProgress(fmt.Errorf("staged update is empty"))
-		return apperrors.New(apperrors.E4002, "staged update is empty")
+		err := apperrors.New(apperrors.E4002, "staged update is empty")
+		failProgress(err)
+		return err
 	}
 	state.Stage = "verified"
 	if err := writeState(ops, o.Executable, state); err != nil {
@@ -338,13 +400,15 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 	// A leftover backup from a previous crashed run must be preserved as the
 	// only recovery copy, not silently overwritten.
 	if _, err := ops.Stat(backup); err == nil {
-		failProgress(fmt.Errorf("backup already exists: %s", backup))
-		return apperrors.New(apperrors.E5009, "previous update backup still exists; run `one-more-ffmpeg update --recover` first").
+		err := apperrors.New(apperrors.E5009, "previous update backup still exists; run `one-more-ffmpeg update --recover` first").
 			WithDetails(map[string]any{"backup": backup})
+		failProgress(err)
+		return err
 	}
 	if err := ops.Rename(o.Executable, backup); err != nil {
-		failProgress(err)
-		return apperrors.New(apperrors.E5009, "cannot move running executable aside").WithCause(err.Error())
+		wrapped := apperrors.New(apperrors.E5009, "cannot move running executable aside").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
 	}
 	state.Stage = "backup_created"
 	state.Backup = backup
@@ -352,26 +416,30 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		// Journal write failed after backup: roll back and surface both errors.
 		rollbackErr := ops.Rename(backup, o.Executable)
 		if rollbackErr != nil {
-			return errors.Join(
-				fmt.Errorf("write update state: %w", err),
-				fmt.Errorf("restore previous executable: %w; backup retained at %s", rollbackErr, backup),
-			)
+			wrapped := apperrors.New(apperrors.E5009, "write update state and restore previous executable failed; backup retained at "+backup).
+				WithDetails(map[string]any{"backup": backup}).
+				WithCause(fmt.Sprintf("%v; restore: %v", err, rollbackErr))
+			failProgress(wrapped)
+			return wrapped
 		}
-		failProgress(err)
-		return fmt.Errorf("write update state: %w (previous executable restored)", err)
+		wrapped := apperrors.New(apperrors.E5009, "write update state failed; previous executable restored").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
 	}
 	if err := ops.Rename(staging, o.Executable); err != nil {
 		// Rollback must not be ignored; keep the backup if restoration also fails.
 		rollbackErr := ops.Rename(backup, o.Executable)
 		if rollbackErr != nil {
-			failProgress(err)
-			return errors.Join(
-				fmt.Errorf("install updated executable: %w", err),
-				fmt.Errorf("restore previous executable: %w; backup retained at %s", rollbackErr, backup),
-			)
+			wrapped := apperrors.New(apperrors.E5009,
+				"install updated executable and restore previous executable failed; backup retained at "+backup).
+				WithDetails(map[string]any{"backup": backup}).
+				WithCause(fmt.Sprintf("%v; restore: %v", err, rollbackErr))
+			failProgress(wrapped)
+			return wrapped
 		}
-		failProgress(err)
-		return apperrors.New(apperrors.E5009, "update failed; previous executable restored").WithCause(err.Error())
+		wrapped := apperrors.New(apperrors.E5009, "update failed; previous executable restored").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
 	}
 	state.Stage = "replaced"
 	if err := writeState(ops, o.Executable, state); err != nil {
@@ -447,45 +515,6 @@ func isNewer(candidate, current string) bool {
 		}
 	}
 	return false
-}
-
-func isHex64(s string) bool {
-	if len(s) != 64 {
-		return false
-	}
-	for _, r := range s {
-		digit := r >= '0' && r <= '9'
-		lower := r >= 'a' && r <= 'f'
-		upper := r >= 'A' && r <= 'F'
-		if !digit && !lower && !upper {
-			return false
-		}
-	}
-	return true
-}
-
-func urlScheme(raw string) (string, string) {
-	parsed, err := url.Parse(raw)
-	if err != nil {
-		return "", ""
-	}
-	return strings.ToLower(parsed.Scheme), parsed.Hostname()
-}
-
-func isLoopbackHost(host string) bool {
-	h := strings.ToLower(strings.TrimSpace(host))
-	return h == "localhost" || h == "127.0.0.1" || h == "::1"
-}
-
-// isHTTPSURL accepts https, plus loopback http for local tests. Credentials in
-// the URL are always rejected (matching config/github-client/download policy).
-func isHTTPSURL(raw string) bool {
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == "" || parsed.User != nil {
-		return false
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	return scheme == "https" || (scheme == "http" && isLoopbackHost(parsed.Hostname()))
 }
 
 func samePath(a, b string) bool {

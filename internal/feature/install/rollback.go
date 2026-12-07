@@ -11,17 +11,6 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
-// containedIn reports whether candidate is strictly inside root (never the
-// root itself) after lexical cleaning. It rejects ".." prefix tricks without
-// rejecting names like "..stable" that merely start with two dots.
-func containedIn(root, candidate string) bool {
-	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(candidate))
-	if err != nil || rel == "." || rel == ".." {
-		return false
-	}
-	return !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-}
-
 // Quarantine moves a managed installation aside so uninstall is reversible.
 func Quarantine(dataRoot, root, journalID string) (string, error) {
 	appsRoot := filepath.Join(dataRoot, "apps")
@@ -45,7 +34,7 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 		return "", apperrors.New(apperrors.E6005, "journal has no target")
 	}
 	appsRoot := filepath.Join(dataRoot, "apps")
-	if !containedIn(appsRoot, target) || !platform.ResolvedInside(appsRoot, target) {
+	if !platform.LexicallyInside(appsRoot, target) || !platform.ResolvedInside(appsRoot, target) {
 		return "", apperrors.New(apperrors.E6007, "journal target is outside apps").WithDetails(map[string]any{"target": target})
 	}
 	quarantine := record.Details["quarantine"]
@@ -58,13 +47,13 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 	// purely lexical check is not enough: a symlink under apps/ can redirect an
 	// otherwise inside-looking path. Resolve symlinks before any mutation.
 	quarantineRoot := filepath.Join(dataRoot, "quarantine")
-	if quarantine != "" && (!containedIn(quarantineRoot, quarantine) || !platform.ResolvedInside(quarantineRoot, quarantine)) {
+	if quarantine != "" && (!platform.LexicallyInside(quarantineRoot, quarantine) || !platform.ResolvedInside(quarantineRoot, quarantine)) {
 		return "", apperrors.New(apperrors.E6007, "journal quarantine path is outside the data root").WithDetails(map[string]any{"quarantine": quarantine})
 	}
-	if original != "" && (!containedIn(appsRoot, original) || !platform.ResolvedInside(appsRoot, original)) {
+	if original != "" && (!platform.LexicallyInside(appsRoot, original) || !platform.ResolvedInside(appsRoot, original)) {
 		return "", apperrors.New(apperrors.E6007, "journal quarantine_original is outside apps").WithDetails(map[string]any{"original": original})
 	}
-	if currentTarget != "" && (!containedIn(dataRoot, currentTarget) || !platform.ResolvedInside(dataRoot, currentTarget)) {
+	if currentTarget != "" && (!platform.LexicallyInside(dataRoot, currentTarget) || !platform.ResolvedInside(dataRoot, currentTarget)) {
 		return "", apperrors.New(apperrors.E6007, "journal current_target is outside the data root").WithDetails(map[string]any{"current_target": currentTarget})
 	}
 	// No symlink may exist along any path we are about to create or move into.

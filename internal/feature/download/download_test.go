@@ -394,3 +394,27 @@ func TestFetchSlowBodyCompletesDespiteShortTimeout(t *testing.T) {
 	require.NoError(t, err, "a slow but steady body must not be aborted by the phase timeout")
 	require.True(t, artifact.Verified)
 }
+
+func TestFetchAllowsExactMaxRedirectsHopCount(t *testing.T) {
+	payload := []byte("hop-ok")
+	sha := shaOf(payload)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/hop0", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/hop1", http.StatusFound)
+	})
+	mux.HandleFunc("/hop1", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(payload)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	instance, err := download.New(download.Options{Dir: t.TempDir(), MaxBytes: 1 << 20, MaxRedirects: 1})
+	require.NoError(t, err)
+	release := model.Release{
+		Schema: model.ReleaseSchema, Provider: "custom", ReleaseTag: "latest",
+		AssetName: assetName, AssetURL: srv.URL + "/hop0", AssetSHA256: sha,
+	}
+	artifact, err := instance.Fetch(context.Background(), release)
+	require.NoError(t, err)
+	require.True(t, artifact.Verified)
+}

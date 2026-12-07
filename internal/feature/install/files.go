@@ -2,8 +2,6 @@ package install
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"io"
 	"os"
 	"path/filepath"
@@ -50,13 +48,8 @@ func safeComponent(value string) string {
 }
 
 func installationIDFor(binaries model.InstallBinaries) string {
-	sum := checksumOfString(binaries.FFmpegSHA256 + "|" + binaries.FFprobeSHA256 + "|" + binaries.FFplaySHA256)
+	sum := checksum.SumHex([]byte(binaries.FFmpegSHA256 + "|" + binaries.FFprobeSHA256 + "|" + binaries.FFplaySHA256))
 	return "inst-" + sum[:16]
-}
-
-func checksumOfString(value string) string {
-	sum := sha256.Sum256([]byte(value))
-	return hex.EncodeToString(sum[:])
 }
 
 func checksumFile(ctx context.Context, path string) (string, error) {
@@ -81,7 +74,7 @@ func findBinDir(root string) (string, error) {
 		name := strings.ToLower(entry.Name())
 		if name == "ffmpeg" || name == "ffmpeg.exe" {
 			dir := filepath.Dir(path)
-			if findBinary(dir, "ffprobe") != "" {
+			if ffexec.FindBinary(dir, "ffprobe") != "" {
 				fallback = dir
 				return filepath.SkipAll
 			}
@@ -98,16 +91,6 @@ func findBinDir(root string) (string, error) {
 		return "", apperrors.New(apperrors.E5008, "archive does not contain ffmpeg/ffprobe")
 	}
 	return fallback, nil
-}
-
-func findBinary(dir, name string) string {
-	for _, candidate := range []string{name, name + ".exe"} {
-		path := filepath.Join(dir, candidate)
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			return path
-		}
-	}
-	return ""
 }
 
 // copyDocs keeps license/readme files from the archive root (best effort).
@@ -173,7 +156,7 @@ func validateBinaries(ctx context.Context, runner ffexec.Runner, stage string) e
 		runner.Timeout = 10 * time.Second
 	}
 	for _, name := range []string{"ffmpeg", "ffprobe"} {
-		path := findBinary(filepath.Join(stage, "bin"), name)
+		path := ffexec.FindBinary(filepath.Join(stage, "bin"), name)
 		if path == "" {
 			return apperrors.New(apperrors.E5008, "installed binary is missing").WithDetails(map[string]any{"binary": name})
 		}

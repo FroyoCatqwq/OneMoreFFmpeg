@@ -8,11 +8,10 @@ import (
 	"crypto/x509"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
-	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 // Policy controls HTTP client behavior.
@@ -24,15 +23,7 @@ type Policy struct {
 
 // ValidateURL accepts absolute http(s) URLs with a host and no userinfo.
 func ValidateURL(raw string) error {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Host == "" || parsed.User != nil {
-		return apperrors.New(apperrors.E3008, "url is invalid or contains credentials")
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return apperrors.New(apperrors.E3008, "url scheme must be http or https")
-	}
-	return nil
+	return netpolicy.ValidateCustomURL(raw)
 }
 
 // NewClient builds an http.Client with TLS >=1.2, normal certificate
@@ -72,24 +63,15 @@ func NewClient(base *http.Client, p Policy) (*http.Client, error) {
 	transport.TLSClientConfig = tlsConfig
 	client.Transport = transport
 
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) >= p.MaxRedirects {
-			return apperrors.New(apperrors.E3007, "too many redirects")
-		}
-		if err := ValidateURL(req.URL.String()); err != nil {
-			return err
-		}
-		// Inspect the whole chain (no shared mutable state across requests):
-		// if any hop was https, an http target now is a downgrade, including
-		// the http -> https -> http case.
-		if strings.EqualFold(req.URL.Scheme, "http") {
-			for _, previous := range via {
-				if strings.EqualFold(previous.URL.Scheme, "https") {
-					return apperrors.New(apperrors.E3008, "redirect must not downgrade https")
-				}
-			}
-		}
-		return nil
-	}
+	client.CheckRedirect = netpolicy.NewCustomRedirectPolicy(netpolicy.RedirectOptions{
+		MaxRedirects:         p.MaxRedirects,
+		RequireStickyHTTPS:   true,
+		InvalidURLCode:       apperrors.E3008,
+		InvalidURLMessage:    "redirect url is invalid or not http(s)",
+		DowngradeMessage:     "redirect must not downgrade https",
+		RedirectLimitCode:    apperrors.E3007,
+		RedirectLimitMessage: "too many redirects",
+		RedactDetailsURL:     true,
+	}).Check
 	return client, nil
 }

@@ -97,7 +97,7 @@ func checkTrio(ctx context.Context, opts Options, status model.EnvStatusData) (b
 	}
 	missing := make([]string, 0)
 	for _, name := range []string{"ffmpeg", "ffprobe"} {
-		path := findBinary(binDir, name)
+		path := ffexec.FindBinary(binDir, name)
 		if path == "" {
 			missing = append(missing, name)
 			continue
@@ -115,7 +115,7 @@ func checkTrio(ctx context.Context, opts Options, status model.EnvStatusData) (b
 	}
 	healthy := []string{"ffmpeg", "ffprobe"}
 	warnings := []model.Warning{}
-	ffplayPath := findBinary(binDir, "ffplay")
+	ffplayPath := ffexec.FindBinary(binDir, "ffplay")
 	if ffplayPath == "" {
 		warnings = append(warnings, model.Warning{Code: string(apperrors.W1001), Message: "ffplay is missing"})
 	} else if result, err := runner.Run(ctx, ffplayPath, "-version"); err != nil || result.ExitCode != 0 || !hasVersionBanner(result.Stdout, "ffplay") {
@@ -145,16 +145,6 @@ func pathDetail(status model.EnvStatusData) string {
 		return "current/bin found in PATH"
 	}
 	return "current/bin is not in PATH"
-}
-
-func findBinary(dir, name string) string {
-	for _, candidate := range []string{name, name + ".exe"} {
-		path := filepath.Join(dir, candidate)
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			return path
-		}
-	}
-	return ""
 }
 
 func dirExists(path string) bool {

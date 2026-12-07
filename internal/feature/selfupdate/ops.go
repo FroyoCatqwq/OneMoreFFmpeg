@@ -1,11 +1,15 @@
 package selfupdate
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
@@ -31,7 +35,8 @@ func (realFileOps) WriteFile(path string, data []byte, perm os.FileMode) error {
 func (realFileOps) ReadFile(path string) ([]byte, error) { return os.ReadFile(path) }
 
 // updateState is a small journal of the self-update transaction. It is written
-// atomically (temp + rename) so a crash leaves the previous state readable.
+// atomically (unique temp + rename) so a crash leaves the previous state
+// readable without concurrent writers clobbering a shared `.tmp` path.
 type updateState struct {
 	Version    string `json:"version"`
 	Stage      string `json:"stage"` // staged|verified|backup_created|replaced|committed
@@ -44,19 +49,31 @@ func statePathFor(executable string) string {
 	return filepath.Join(filepath.Dir(executable), ".one-more-ffmpeg-update.json")
 }
 
+func randomStateTempPath(path string) (string, error) {
+	var nonce [8]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return "", apperrors.New(apperrors.E5009, "cannot allocate update state temp name").WithCause(err.Error())
+	}
+	return fmt.Sprintf("%s.%s.tmp", path, hex.EncodeToString(nonce[:])), nil
+}
+
 func writeState(ops FileOps, executable string, state updateState) error {
 	data, err := json.Marshal(state)
 	if err != nil {
-		return err
+		return apperrors.New(apperrors.E5009, "encode update state failed").WithCause(err.Error())
 	}
 	path := statePathFor(executable)
-	tmp := path + ".tmp"
+	tmp, err := randomStateTempPath(path)
+	if err != nil {
+		return err
+	}
 	if err := ops.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("write update state: %w", err)
+		_ = ops.Remove(tmp)
+		return apperrors.New(apperrors.E5009, "write update state failed").WithCause(err.Error())
 	}
 	if err := ops.Rename(tmp, path); err != nil {
 		_ = ops.Remove(tmp)
-		return fmt.Errorf("commit update state: %w", err)
+		return apperrors.New(apperrors.E5009, "commit update state failed").WithCause(err.Error())
 	}
 	return nil
 }
@@ -68,16 +85,26 @@ func readState(ops FileOps, executable string) (*updateState, error) {
 	}
 	var state updateState
 	if err := json.Unmarshal(data, &state); err != nil {
-		return nil, fmt.Errorf("decode update state: %w", err)
+		return nil, apperrors.New(apperrors.E5009, "decode update state failed").WithCause(err.Error())
 	}
 	return &state, nil
 }
 
 // Recover inspects a leftover update state after a crash. A new binary that
 // passes its staged SHA-256 check is committed; otherwise the old binary is
-// restored from backup. It returns a human-readable disposition.
+// restored from backup. It holds the executable-level update mutex and returns
+// a human-readable disposition.
 func (o Options) Recover() (string, error) {
 	o = o.normalized()
+	if strings.TrimSpace(o.Executable) == "" {
+		return "", apperrors.New(apperrors.E7001, "executable path is required")
+	}
+	unlock, err := o.acquireUpdateLock()
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+
 	ops := o.FileOps
 	if ops == nil {
 		ops = realFileOps{}
@@ -87,7 +114,10 @@ func (o Options) Recover() (string, error) {
 		if os.IsNotExist(err) {
 			return "none", nil
 		}
-		return "", err
+		if _, ok := apperrors.As(err); ok {
+			return "", err
+		}
+		return "", apperrors.New(apperrors.E5009, "read update state failed").WithCause(err.Error())
 	}
 	switch state.Stage {
 	case "committed":
@@ -99,7 +129,8 @@ func (o Options) Recover() (string, error) {
 		// the state file. Rolling back here would discard a complete update.
 		if state.Backup != "" {
 			if err := ops.Remove(state.Backup); err != nil && !os.IsNotExist(err) {
-				return "", fmt.Errorf("remove stale update backup %s: %w", state.Backup, err)
+				return "", apperrors.New(apperrors.E5009, "remove stale update backup failed").
+					WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
 			}
 		}
 		_ = ops.Remove(statePathFor(o.Executable))
@@ -108,7 +139,8 @@ func (o Options) Recover() (string, error) {
 		// Old exe was moved aside but the new one was never installed: restore.
 		if state.Backup != "" {
 			if err := ops.Rename(state.Backup, o.Executable); err != nil {
-				return "", fmt.Errorf("recover previous executable from %s: %w", state.Backup, err)
+				return "", apperrors.New(apperrors.E5009, "recover previous executable failed").
+					WithDetails(map[string]any{"backup": state.Backup}).WithCause(err.Error())
 			}
 		}
 		_ = ops.Remove(statePathFor(o.Executable))

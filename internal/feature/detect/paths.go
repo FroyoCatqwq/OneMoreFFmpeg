@@ -2,9 +2,6 @@ package detect
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +10,7 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 )
 
 const (
@@ -125,26 +123,8 @@ func hashFile(ctx context.Context, path string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
-	hasher := sha256.New()
-	buffer := make([]byte, 256*1024)
-	for {
-		if err := ctx.Err(); err != nil {
-			return "", err
-		}
-		n, readErr := f.Read(buffer)
-		if n > 0 {
-			if _, err := hasher.Write(buffer[:n]); err != nil {
-				return "", err
-			}
-		}
-		if readErr == io.EOF {
-			break
-		}
-		if readErr != nil {
-			return "", readErr
-		}
-	}
-	return hex.EncodeToString(hasher.Sum(nil)), nil
+	sum, _, err := checksum.StreamSHA256(ctx, f)
+	return sum, err
 }
 
 // pathError maps filesystem failures to stable codes instead of reporting
@@ -158,11 +138,6 @@ func pathError(err error) (apperrors.Code, string) {
 	default:
 		return apperrors.E1009, "source path is invalid or unreadable"
 	}
-}
-
-func sha256Hex(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
 }
 
 func versionFromOutput(output string) string {

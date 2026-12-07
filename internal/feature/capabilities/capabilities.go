@@ -17,6 +17,7 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 )
@@ -417,5 +418,5 @@ func (c *Collector) capabilityFingerprint(installation model.Installation, topic
 		specKeys = append(specKeys, spec.Key)
 	}
 	parts = append(parts, "commands="+strings.Join(specKeys, "|"))
-	return sha256Hex([]byte(strings.Join(parts, "\n")))
+	return checksum.SumHex([]byte(strings.Join(parts, "\n")))
 }

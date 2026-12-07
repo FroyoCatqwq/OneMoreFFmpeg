@@ -9,15 +9,15 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
-	"time"
 	"unicode"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	infrachecksum "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 const maxChecksumsBytes = 4 << 20
@@ -42,31 +42,14 @@ func ResolveURL(archiveURL string) (string, error) {
 
 // Fetch downloads a checksum.sha256 file with size limit and context support.
 func Fetch(ctx context.Context, client *http.Client, rawURL string) ([]byte, error) {
-	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "OneMoreFFmpeg")
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, apperrors.New(apperrors.E3007, "checksum.sha256 cannot be fetched").WithCause(err.Error())
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, apperrors.New(apperrors.E3007, "checksum.sha256 returned an error").
-			WithDetails(map[string]any{"status": resp.StatusCode})
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxChecksumsBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(body) > maxChecksumsBytes {
-		return nil, apperrors.New(apperrors.E4004, "checksum.sha256 exceeds size limit")
-	}
-	return body, nil
+	return netpolicy.FetchLimited(ctx, rawURL, netpolicy.FetchOptions{
+		Client:           client,
+		MaxBytes:         maxChecksumsBytes,
+		RequestErrorCode: apperrors.E3007,
+		StatusErrorCode:  apperrors.E3007,
+		SizeErrorCode:    apperrors.E4004,
+		TargetLabel:      "checksum.sha256",
+	})
 }
 
 // Parse finds the exact digest for fileName in GNU sha256sum content.
@@ -90,7 +73,7 @@ func Parse(data []byte, fileName string) (string, error) {
 			continue
 		}
 		digest := strings.ToLower(line[:idx])
-		if len(digest) != 64 || !isLowerHex(digest) {
+		if !infrachecksum.IsLowerHex64(digest) {
 			continue
 		}
 		file := strings.TrimLeft(line[idx:], " \t")
@@ -115,14 +98,3 @@ func Parse(data []byte, fileName string) (string, error) {
 }
 
 const maxLineBytes = 1 << 20
-
-func isLowerHex(s string) bool {
-	for _, r := range s {
-		digit := r >= '0' && r <= '9'
-		lower := r >= 'a' && r <= 'f'
-		if !digit && !lower {
-			return false
-		}
-	}
-	return true
-}

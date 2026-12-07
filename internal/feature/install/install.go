@@ -275,7 +275,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	}
 	binaries := model.InstallBinaries{}
 	for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
-		source := findBinary(binDir, name)
+		source := ffexec.FindBinary(binDir, name)
 		if source == "" {
 			if name == "ffplay" {
 				continue

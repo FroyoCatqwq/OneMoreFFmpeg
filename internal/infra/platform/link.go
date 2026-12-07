@@ -30,13 +30,13 @@ func LinkKindAt(path string) LinkKind {
 func ReplaceLink(link, target string) (LinkKind, error) {
 	directory := filepath.Dir(link)
 	base := filepath.Base(link)
-	temp, err := reservePath(directory, base+".new-*")
+	temp, err := ReservePath(directory, base+".new-*")
 	if err != nil {
-		return "", err
+		return "", apperrors.New(apperrors.E5004, "temporary link path cannot be reserved").WithCause(err.Error())
 	}
-	backup, err := reservePath(directory, base+".old-*")
+	backup, err := ReservePath(directory, base+".old-*")
 	if err != nil {
-		return "", err
+		return "", apperrors.New(apperrors.E5004, "temporary link path cannot be reserved").WithCause(err.Error())
 	}
 	defer func() {
 		_ = RemoveLink(temp)
@@ -62,16 +62,19 @@ func ReplaceLink(link, target string) (LinkKind, error) {
 	return kind, nil
 }
 
-func reservePath(directory, pattern string) (string, error) {
+// ReservePath creates and immediately deletes a unique temporary path inside
+// directory matching pattern so subsequent rename/link creation can use an
+// uncolliding destination name.
+func ReservePath(directory, pattern string) (string, error) {
 	file, err := os.CreateTemp(directory, pattern)
 	if err != nil {
-		return "", apperrors.New(apperrors.E5004, "temporary link path cannot be reserved").WithCause(err.Error())
+		return "", err
 	}
 	path := file.Name()
 	closeErr := file.Close()
 	removeErr := os.Remove(path)
 	if closeErr != nil || removeErr != nil {
-		return "", apperrors.New(apperrors.E5004, "temporary link path cannot be released").WithCause(fmt.Sprint(closeErr, removeErr))
+		return "", fmt.Errorf("release reserved path %s: %v %v", path, closeErr, removeErr)
 	}
 	return path, nil
 }

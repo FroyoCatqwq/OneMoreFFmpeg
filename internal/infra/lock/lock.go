@@ -39,6 +39,15 @@ func FilePath(lockFilePath string) (func(), error) {
 	return acquire(lockFilePath, waitTimeout)
 }
 
+// FilePathWithTimeout takes an OS-level advisory lock on lockFilePath, waiting
+// up to wait if another holder owns it (wait <= 0 tries only briefly).
+func FilePathWithTimeout(lockFilePath string, wait time.Duration) (func(), error) {
+	if wait < 0 {
+		wait = 0
+	}
+	return acquire(lockFilePath, wait)
+}
+
 // acquire opens (or creates) the lock file and takes the OS lock via the
 // gofrs/flock library. wait bounds how long to poll when another process holds
 // it. The lock file's contents are never read or written: correctness comes

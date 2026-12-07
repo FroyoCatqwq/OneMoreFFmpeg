@@ -139,6 +139,20 @@ func TestParseChecksumsReadErrorIsDownloadFailure(t *testing.T) {
 	require.Equal(t, apperrors.E4001, typed.Code)
 }
 
+func TestHexAndSumHelpers(t *testing.T) {
+	const abcDigest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	require.Equal(t, abcDigest, checksum.SumHex([]byte("abc")))
+
+	require.True(t, checksum.IsLowerHex64(abcDigest))
+	require.False(t, checksum.IsLowerHex64(strings.ToUpper(abcDigest)))
+	require.False(t, checksum.IsLowerHex64(abcDigest[:63]))
+
+	require.True(t, checksum.IsHex64(abcDigest))
+	require.True(t, checksum.IsHex64(strings.ToUpper(abcDigest)))
+	require.False(t, checksum.IsHex64(strings.Repeat("g", 64)))
+	require.False(t, checksum.IsHex64("short"))
+}
+
 func TestParseChecksumsMissingEntry(t *testing.T) {
 	_, err := checksum.ParseChecksums(testdata(t, "checksums.sha256"), "ffmpeg-master-latest-win64-lgpl.zip")
 	typed, ok := apperrors.As(err)

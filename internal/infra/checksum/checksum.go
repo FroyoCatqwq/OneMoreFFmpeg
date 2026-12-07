@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	stderrors "errors"
 	"io"
 	"path/filepath"
 	"strings"
@@ -37,10 +36,7 @@ func StreamSHA256Limit(ctx context.Context, r io.Reader, limit int64) (string, i
 	var total int64
 	for {
 		if err := ctx.Err(); err != nil {
-			if stderrors.Is(err, context.DeadlineExceeded) {
-				return "", total, apperrors.New(apperrors.E4001, "download timed out").WithCause(err.Error())
-			}
-			return "", total, apperrors.New(apperrors.E4006, "download canceled").WithCause(err.Error())
+			return "", total, apperrors.ContextError(err, apperrors.E4001, apperrors.E4006, "download timed out", "download canceled")
 		}
 		n, readErr := r.Read(buffer)
 		if n > 0 {
@@ -84,7 +80,7 @@ func ParseChecksums(r io.Reader, assetName string) (string, error) {
 			continue
 		}
 		digest := strings.ToLower(line[:separator])
-		if len(digest) != 64 || !isLowerHex(digest) {
+		if !IsLowerHex64(digest) {
 			continue
 		}
 		file := strings.TrimLeft(line[separator:], " \t")
@@ -122,9 +118,35 @@ func isRelativeChecksumPath(file string) bool {
 	return true
 }
 
-func isLowerHex(value string) bool {
+// SumHex returns the lowercase SHA-256 hex digest of data.
+func SumHex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// IsLowerHex64 reports whether value is a 64-character lowercase hex string.
+func IsLowerHex64(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
 	for _, char := range value {
 		if (char < '0' || char > '9') && (char < 'a' || char > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// IsHex64 reports whether value is a 64-character hex string (case-insensitive).
+func IsHex64(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	for _, char := range value {
+		digit := char >= '0' && char <= '9'
+		lower := char >= 'a' && char <= 'f'
+		upper := char >= 'A' && char <= 'F'
+		if !digit && !lower && !upper {
 			return false
 		}
 	}

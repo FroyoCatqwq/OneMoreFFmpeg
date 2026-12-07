@@ -2,6 +2,7 @@
 package errors
 
 import (
+	"context"
 	stderrors "errors"
 	"fmt"
 	"strings"
@@ -303,4 +304,16 @@ func ExitCode(err error) int {
 		return typed.ExitCode()
 	}
 	return 1
+}
+
+// ContextError maps a non-nil context error to caller-specified timeout or
+// cancellation domain error codes while preserving the original cause.
+func ContextError(err error, timeoutCode, canceledCode Code, timeoutMsg, canceledMsg string) error {
+	if err == nil {
+		return nil
+	}
+	if stderrors.Is(err, context.DeadlineExceeded) {
+		return New(timeoutCode, timeoutMsg).WithCause(err.Error())
+	}
+	return New(canceledCode, canceledMsg).WithCause(err.Error())
 }
