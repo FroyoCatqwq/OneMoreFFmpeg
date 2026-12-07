@@ -1,0 +1,305 @@
+package selfupdate
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
+)
+
+// Apply downloads the update, verifies SHA-256, and replaces the executable.
+// On Windows the running exe can be renamed but not overwritten, so the old
+// binary is moved aside before the new one is put in place; on failure the old
+// binary is restored. Apply holds an executable-level mutex distinct from
+// DataRoot so concurrent updates serialize cleanly.
+func (o Options) Apply(ctx context.Context, u *Update) error {
+	o = o.normalized()
+	if u == nil {
+		return apperrors.New(apperrors.E7001, "no update to apply")
+	}
+	if strings.TrimSpace(o.Executable) == "" {
+		return apperrors.New(apperrors.E7001, "executable path is required")
+	}
+	if !netpolicy.IsStrictURL(u.AssetURL) {
+		return apperrors.New(apperrors.E4001, "update asset url must be https")
+	}
+	dir := o.Dir
+	if dir == "" {
+		dir = filepath.Dir(o.Executable)
+	}
+	staging := filepath.Join(dir, u.AssetName)
+	if samePath(staging, o.Executable) {
+		return apperrors.New(apperrors.E7001, "staging path equals executable")
+	}
+	unlock, err := o.acquireUpdateLock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return apperrors.New(apperrors.E5009, "cannot create update staging directory").WithCause(err.Error())
+	}
+
+	ops := o.FileOps
+	if ops == nil {
+		ops = realFileOps{}
+	}
+	var progress Progress
+	failProgress := func(err error) {
+		if progress == nil {
+			return
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			progress.Abort()
+		} else {
+			progress.Fail(err)
+		}
+	}
+
+	if err := o.downloadAndStage(ctx, u, dir, staging, ops, func(total int64) {
+		if o.Progress != nil {
+			progress = o.Progress(u.AssetName, total)
+		}
+	}, func(written int64) {
+		if progress != nil {
+			progress.Update(written)
+		}
+	}, failProgress); err != nil {
+		if progress != nil {
+			progress.Close()
+		}
+		return err
+	}
+	if progress != nil {
+		defer progress.Close()
+	}
+
+	if err := o.swapAndCommit(ctx, u, staging, ops, failProgress); err != nil {
+		return err
+	}
+	if progress != nil {
+		progress.Complete()
+	}
+	return nil
+}
+
+func (o Options) downloadAndStage(
+	ctx context.Context,
+	u *Update,
+	dir, staging string,
+	ops FileOps,
+	onStart func(contentLength int64),
+	onUpdate func(written int64),
+	failProgress func(error),
+) error {
+	httpClient := o.buildApplyHTTPClient(u.AssetURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.AssetURL, nil)
+	if err != nil {
+		return apperrors.New(apperrors.E4001, "update request could not be built").WithCause(err.Error())
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return apperrors.ContextError(ctxErr, apperrors.E4001, apperrors.E4006, "update download timed out", "update download canceled")
+		}
+		if typed, ok := apperrors.As(err); ok {
+			return typed
+		}
+		return apperrors.New(apperrors.E4001, "update download failed").WithCause(err.Error())
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return apperrors.New(apperrors.E4001, "update download returned an error").
+			WithDetails(map[string]any{"status": resp.StatusCode})
+	}
+	if resp.ContentLength > maxUpdateBytes {
+		return apperrors.New(apperrors.E4004, "update exceeds size limit")
+	}
+
+	tmp, err := os.CreateTemp(dir, u.AssetName+".*.part")
+	if err != nil {
+		return apperrors.New(apperrors.E5009, "cannot create update temporary file").WithCause(err.Error())
+	}
+	tmpPath := tmp.Name()
+	ok := false
+	defer func() {
+		_ = tmp.Close()
+		if !ok {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	onStart(resp.ContentLength)
+	hasher := sha256.New()
+	buf := make([]byte, 128*1024)
+	var total int64
+	for {
+		n, readErr := resp.Body.Read(buf)
+		if n > 0 {
+			total += int64(n)
+			if total > maxUpdateBytes {
+				err := apperrors.New(apperrors.E4004, "update exceeds size limit")
+				failProgress(err)
+				return err
+			}
+			if _, writeErr := tmp.Write(buf[:n]); writeErr != nil {
+				wrapped := apperrors.New(apperrors.E5009, "cannot write staged update").WithCause(writeErr.Error())
+				failProgress(wrapped)
+				return wrapped
+			}
+			_, _ = hasher.Write(buf[:n])
+			onUpdate(total)
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			var wrapped error
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				wrapped = apperrors.ContextError(ctxErr, apperrors.E4001, apperrors.E4006, "update download timed out", "update download canceled")
+			} else {
+				wrapped = apperrors.New(apperrors.E4001, "update download stream failed").WithCause(readErr.Error())
+			}
+			failProgress(wrapped)
+			return wrapped
+		}
+	}
+	if sum := hex.EncodeToString(hasher.Sum(nil)); sum != u.SHA256 {
+		err := apperrors.New(apperrors.E4002, "update sha256 mismatch").
+			WithDetails(map[string]any{"expected": u.SHA256, "actual": sum})
+		failProgress(err)
+		return err
+	}
+	targetMode := os.FileMode(0o755)
+	if info, err := os.Stat(o.Executable); err == nil {
+		targetMode = info.Mode().Perm()
+	}
+	if err := tmp.Chmod(targetMode); err != nil {
+		wrapped := apperrors.New(apperrors.E5009, "cannot set permissions on staged update").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
+	}
+	if err := tmp.Close(); err != nil {
+		wrapped := apperrors.New(apperrors.E5009, "cannot close staged update").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
+	}
+	if err := ops.Rename(tmpPath, staging); err != nil {
+		wrapped := apperrors.New(apperrors.E5009, "cannot stage update").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
+	}
+	ok = true
+	return nil
+}
+
+func (o Options) buildApplyHTTPClient(assetURL string) *http.Client {
+	httpClient := o.HTTPClient
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 5 * time.Minute}
+	} else {
+		clone := *httpClient
+		httpClient = &clone
+	}
+	originScheme := ""
+	if parsed, parseErr := url.Parse(strings.TrimSpace(assetURL)); parseErr == nil && parsed != nil {
+		originScheme = strings.ToLower(parsed.Scheme)
+	}
+	httpClient.CheckRedirect = netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
+		MaxRedirects:         10,
+		RequireStickyHTTPS:   true,
+		InitialScheme:        originScheme,
+		InvalidURLCode:       apperrors.E4001,
+		InvalidURLMessage:    "redirect target must be https",
+		DowngradeMessage:     "redirect must not downgrade https",
+		RedirectLimitCode:    apperrors.E4003,
+		RedirectLimitMessage: "too many redirects",
+		RedactDetailsURL:     true,
+	}).Check
+	return httpClient
+}
+
+func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, ops FileOps, failProgress func(error)) error {
+	state := updateState{Version: u.Version, Stage: "staged", Executable: o.Executable, Staging: staging}
+	if err := writeState(ops, o.Executable, state); err != nil {
+		failProgress(err)
+		return err
+	}
+	if info, err := ops.Stat(staging); err != nil || info.Size() < 1 {
+		err := apperrors.New(apperrors.E4002, "staged update is empty")
+		failProgress(err)
+		return err
+	}
+	state.Stage = "verified"
+	if err := writeState(ops, o.Executable, state); err != nil {
+		failProgress(err)
+		return err
+	}
+
+	backup := o.Executable + ".old"
+	if _, err := ops.Stat(backup); err == nil {
+		err := apperrors.New(apperrors.E5009, "previous update backup still exists; run `one-more-ffmpeg update --recover` first").
+			WithDetails(map[string]any{"backup": backup})
+		failProgress(err)
+		return err
+	}
+	if err := ops.Rename(o.Executable, backup); err != nil {
+		wrapped := apperrors.New(apperrors.E5009, "cannot move running executable aside").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
+	}
+	state.Stage = "backup_created"
+	state.Backup = backup
+	if err := writeState(ops, o.Executable, state); err != nil {
+		rollbackErr := ops.Rename(backup, o.Executable)
+		if rollbackErr != nil {
+			wrapped := apperrors.New(apperrors.E5009, "write update state and restore previous executable failed; backup retained at "+backup).
+				WithDetails(map[string]any{"backup": backup}).
+				WithCause(fmt.Sprintf("%v; restore: %v", err, rollbackErr))
+			failProgress(wrapped)
+			return wrapped
+		}
+		wrapped := apperrors.New(apperrors.E5009, "write update state failed; previous executable restored").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
+	}
+	if err := ops.Rename(staging, o.Executable); err != nil {
+		rollbackErr := ops.Rename(backup, o.Executable)
+		if rollbackErr != nil {
+			wrapped := apperrors.New(apperrors.E5009,
+				"install updated executable and restore previous executable failed; backup retained at "+backup).
+				WithDetails(map[string]any{"backup": backup}).
+				WithCause(fmt.Sprintf("%v; restore: %v", err, rollbackErr))
+			failProgress(wrapped)
+			return wrapped
+		}
+		wrapped := apperrors.New(apperrors.E5009, "update failed; previous executable restored").WithCause(err.Error())
+		failProgress(wrapped)
+		return wrapped
+	}
+	state.Stage = "replaced"
+	if err := writeState(ops, o.Executable, state); err != nil {
+		logging.FromContext(ctx).Warn("update state write failed after replacement", "err", err)
+	}
+	state.Stage = "committed"
+	if err := writeState(ops, o.Executable, state); err != nil {
+		logging.FromContext(ctx).Warn("update commit state write failed", "err", err)
+	}
+	if err := ops.Remove(backup); err != nil && !os.IsNotExist(err) {
+		logging.FromContext(ctx).Warn("update backup cleanup failed", "backup", backup, "err", err)
+	}
+	return nil
+}

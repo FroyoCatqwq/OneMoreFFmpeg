@@ -9,6 +9,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 func (r *Resolver) resolveCustom(ctx context.Context, req Request, entry Custom) (model.Release, error) {
@@ -36,19 +37,19 @@ func (r *Resolver) resolveCustom(ctx context.Context, req Request, entry Custom)
 		}
 	}
 
-	if !isCustomURLAllowed(entry.URL) {
+	if !netpolicy.IsCustomURL(entry.URL) {
 		return model.Release{}, apperrors.New(apperrors.E3008, "custom provider url is invalid").WithDetails(map[string]any{"url": entry.URL})
 	}
 	assetName := assetNameFromURL(entry.URL)
 	if assetName == "" {
 		return model.Release{}, apperrors.New(apperrors.E3008, "custom provider url has no usable file name").WithDetails(map[string]any{"url": entry.URL})
 	}
-	if entry.ChecksumsURL != "" && !isCustomURLAllowed(entry.ChecksumsURL) {
+	if entry.ChecksumsURL != "" && !netpolicy.IsCustomURL(entry.ChecksumsURL) {
 		return model.Release{}, apperrors.New(apperrors.E3008, "custom checksums url is invalid").WithDetails(map[string]any{"url": entry.ChecksumsURL})
 	}
 	pinnedAt := r.now().UTC().Format(time.RFC3339)
 	sha := strings.ToLower(strings.TrimSpace(entry.SHA256))
-	if !sha256Hex.MatchString(sha) {
+	if !checksum.IsLowerHex64(sha) {
 		return model.Release{}, apperrors.New(apperrors.E3009, "custom provider requires a sha256 pin").WithDetails(map[string]any{"id": entry.ID})
 	}
 

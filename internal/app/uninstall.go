@@ -1,0 +1,154 @@
+package app
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/install"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/journal"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/lock"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
+)
+
+// UninstallRequest selects one managed installation to remove or preview.
+type UninstallRequest struct {
+	DataRoot   string
+	Root       string
+	Release    *model.Release
+	Provider   string
+	ReleaseTag string
+	Apply      bool
+}
+
+// Uninstall validates installation boundaries and, when Apply is true, holds
+// the single DataRoot transaction lock while quarantining the install directory
+// and cleaning any dangling `current` pointer.
+func Uninstall(req UninstallRequest) (model.UninstallData, error) {
+	root, err := resolveUninstallRoot(req)
+	if err != nil {
+		return model.UninstallData{}, err
+	}
+	if !filepath.IsAbs(root) {
+		return model.UninstallData{}, apperrors.New(apperrors.E7001, "installation root must be an absolute path")
+	}
+	root = filepath.Clean(root)
+	appsRoot := filepath.Join(req.DataRoot, "apps")
+	if !platform.LexicallyInside(appsRoot, root) {
+		return model.UninstallData{}, apperrors.New(apperrors.E6007, "refusing to remove a path outside the managed apps directory").
+			WithDetails(map[string]any{"root": root})
+	}
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		if resolvedApps, appsErr := filepath.EvalSymlinks(appsRoot); appsErr == nil {
+			if !platform.LexicallyInside(resolvedApps, resolved) {
+				return model.UninstallData{}, apperrors.New(apperrors.E6007, "installation path resolves outside the managed apps directory").
+					WithDetails(map[string]any{"root": root, "resolved": resolved})
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "install.json")); err != nil {
+		return model.UninstallData{}, apperrors.New(apperrors.E6007, "refusing to remove a directory without install.json").
+			WithDetails(map[string]any{"root": root})
+	}
+
+	data := model.UninstallData{Schema: model.UninstallSchema, RootDir: root, DryRun: !req.Apply}
+	if !req.Apply {
+		return data, nil
+	}
+
+	unlock, err := lock.DataRoot(req.DataRoot)
+	if err != nil {
+		return model.UninstallData{}, err
+	}
+	defer unlock()
+
+	if _, err := os.Stat(root); err != nil {
+		return model.UninstallData{}, apperrors.New(apperrors.E7007, "installation root does not exist").
+			WithDetails(map[string]any{"root": root})
+	}
+	journalID := journal.NewID()
+	data.JournalID = journalID
+	kind, currentTarget := install.InspectCurrent(req.DataRoot)
+	record := journal.Record{
+		ID: journalID, Action: "uninstall", Status: journal.StatusPending, Target: root,
+		Details: map[string]string{"current_kind": kind, "current_target": currentTarget},
+	}
+	journalDir := filepath.Join(req.DataRoot, "journal")
+	if err := journal.Write(journalDir, record); err != nil {
+		return model.UninstallData{}, err
+	}
+	quarantine, err := install.Quarantine(req.DataRoot, root, journalID)
+	if err != nil {
+		record.Status = journal.StatusFailed
+		record.Details["error"] = err.Error()
+		_ = journal.Write(journalDir, record)
+		return model.UninstallData{}, err
+	}
+	record.Details["quarantine"] = quarantine
+	if err := journal.Write(journalDir, record); err != nil {
+		_ = platform.RenamePath(quarantine, root)
+		return model.UninstallData{}, apperrors.New(apperrors.E5009, "uninstall journal cannot be written").WithCause(err.Error())
+	}
+	fail := func(msg string, cause error) error {
+		record.Status = journal.StatusFailed
+		record.Details["error"] = msg
+		if writeErr := journal.Write(journalDir, record); writeErr != nil {
+			return apperrors.New(apperrors.E5009,
+				"uninstall failed and its journal could not be saved; run doctor and restore "+quarantine).
+				WithCause(fmt.Sprintf("%s; journal: %v", msg, writeErr))
+		}
+		return apperrors.New(apperrors.E5004, msg).WithCause(cause.Error())
+	}
+	if currentTarget != "" && samePath(currentTarget, root) {
+		if err := platform.RemoveLink(filepath.Join(req.DataRoot, "current")); err != nil {
+			_ = platform.RenamePath(quarantine, root)
+			return model.UninstallData{}, fail("current pointer cannot be removed", err)
+		}
+		if err := os.Remove(filepath.Join(req.DataRoot, "current.pointer")); err != nil && !os.IsNotExist(err) {
+			_ = install.RestoreCurrent(req.DataRoot, currentTarget, kind)
+			_ = platform.RenamePath(quarantine, root)
+			return model.UninstallData{}, fail("current pointer file cannot be removed", err)
+		}
+	}
+	record.Status = journal.StatusCommitted
+	if err := journal.Write(journalDir, record); err != nil {
+		return model.UninstallData{}, apperrors.New(apperrors.E5009,
+			"uninstall committed changes but the final journal write failed; "+
+				"run `journal rollback --journal "+journalID+" --apply` to restore").
+			WithCause(err.Error())
+	}
+	data.Applied = true
+	return data, nil
+}
+
+func resolveUninstallRoot(req UninstallRequest) (string, error) {
+	if root := strings.TrimSpace(req.Root); root != "" {
+		return root, nil
+	}
+	if req.Release != nil {
+		return install.TargetDir(req.DataRoot, *req.Release), nil
+	}
+	if req.Provider != "" && req.ReleaseTag != "" {
+		pattern := filepath.Join(req.DataRoot, "apps", req.Provider, req.ReleaseTag, "*")
+		matches, err := filepath.Glob(pattern)
+		if err != nil || len(matches) != 1 {
+			return "", apperrors.New(apperrors.E7001, "cannot uniquely resolve the installation directory").
+				WithDetails(map[string]any{"pattern": pattern, "matches": len(matches)})
+		}
+		return matches[0], nil
+	}
+	return "", apperrors.New(apperrors.E7001, "use --root, --release, or --provider with --release-tag")
+}
+
+func samePath(left, right string) bool {
+	left = filepath.Clean(left)
+	right = filepath.Clean(right)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(left, right)
+	}
+	return left == right
+}

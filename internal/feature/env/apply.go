@@ -142,152 +142,184 @@ func buildEnvPlan(opts ApplyOptions, add bool) (envPlan, error) {
 	plan := envPlan{details: map[string]string{}, operations: []string{}}
 	plan.details["scope"] = map[bool]string{true: "system", false: "user"}[opts.System]
 	if runtime.GOOS == "windows" {
-		store := opts.Store
-		if store == nil {
-			if opts.System {
-				store = platform.NewSystemEnvStore()
-			} else {
-				store = platform.NewEnvStore()
-			}
-		}
-		plan.store = store
-		if !opts.NoPath {
-			previous, exists, err := store.Get("PATH")
-			if err != nil {
-				return plan, err
-			}
-			plan.details["path_previous"] = previous
-			plan.details["path_existed"] = boolString(exists)
-			entry := filepath.Join(opts.DataRoot, "current", "bin")
-			updated := appendPath(previous, entry)
-			changed := updated != previous
-			if !add {
-				updated, changed = removePath(previous, entry)
-			}
-			plan.operations = append(plan.operations, fmt.Sprintf("PATH %s %s", map[bool]string{true: "+=", false: "-="}[add], entry))
-			if changed {
-				plan.actions = append(plan.actions, envAction{
-					description: "write PATH",
-					apply:       func() error { return store.Set("PATH", updated) },
-					undo: func() error {
-						if !exists {
-							return store.Remove("PATH")
-						}
-						return store.Set("PATH", previous)
-					},
-				})
-			}
-		}
-		if !opts.NoVariables {
-			for _, name := range managedVariables(opts.LAECompat) {
-				previous, exists, err := store.Get(name)
-				if err != nil {
-					return plan, err
-				}
-				key := strings.ToLower(name)
-				plan.details[key+"_previous"] = previous
-				plan.details[key+"_existed"] = boolString(exists)
-				if !add && !exists {
-					continue
-				}
-				value := filepath.Join(opts.DataRoot, "current")
-				plan.operations = append(plan.operations, fmt.Sprintf("%s %s", name, map[bool]string{true: "=", false: "unset"}[add]))
-				plan.actions = append(plan.actions, envAction{
-					description: "write " + name,
-					apply: func() error {
-						if add {
-							return store.Set(name, value)
-						}
-						return store.Remove(name)
-					},
-					undo: func() error {
-						if !exists {
-							return store.Remove(name)
-						}
-						return store.Set(name, previous)
-					},
-				})
-			}
-		}
-		return plan, nil
+		return buildWindowsEnvPlan(opts, add, plan)
 	}
+	return buildPosixEnvPlan(opts, add, plan)
+}
 
+func buildWindowsEnvPlan(opts ApplyOptions, add bool, plan envPlan) (envPlan, error) {
+	store := opts.Store
+	if store == nil {
+		if opts.System {
+			store = platform.NewSystemEnvStore()
+		} else {
+			store = platform.NewEnvStore()
+		}
+	}
+	plan.store = store
+	if !opts.NoPath {
+		if err := planWindowsPath(store, opts, add, &plan); err != nil {
+			return plan, err
+		}
+	}
+	if !opts.NoVariables {
+		if err := planWindowsVars(store, opts, add, &plan); err != nil {
+			return plan, err
+		}
+	}
+	return plan, nil
+}
+
+func planWindowsPath(store platform.EnvStore, opts ApplyOptions, add bool, plan *envPlan) error {
+	previous, exists, err := store.Get("PATH")
+	if err != nil {
+		return err
+	}
+	plan.details["path_previous"] = previous
+	plan.details["path_existed"] = boolString(exists)
+	entry := filepath.Join(opts.DataRoot, "current", "bin")
+	updated := appendPath(previous, entry)
+	changed := updated != previous
+	if !add {
+		updated, changed = removePath(previous, entry)
+	}
+	plan.operations = append(plan.operations, fmt.Sprintf("PATH %s %s", map[bool]string{true: "+=", false: "-="}[add], entry))
+	if changed {
+		plan.actions = append(plan.actions, envAction{
+			description: "write PATH",
+			apply:       func() error { return store.Set("PATH", updated) },
+			undo: func() error {
+				if !exists {
+					return store.Remove("PATH")
+				}
+				return store.Set("PATH", previous)
+			},
+		})
+	}
+	return nil
+}
+
+func planWindowsVars(store platform.EnvStore, opts ApplyOptions, add bool, plan *envPlan) error {
+	for _, name := range managedVariables(opts.LAECompat) {
+		previous, exists, err := store.Get(name)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(name)
+		plan.details[key+"_previous"] = previous
+		plan.details[key+"_existed"] = boolString(exists)
+		if !add && !exists {
+			continue
+		}
+		value := filepath.Join(opts.DataRoot, "current")
+		plan.operations = append(plan.operations, fmt.Sprintf("%s %s", name, map[bool]string{true: "=", false: "unset"}[add]))
+		plan.actions = append(plan.actions, envAction{
+			description: "write " + name,
+			apply: func() error {
+				if add {
+					return store.Set(name, value)
+				}
+				return store.Remove(name)
+			},
+			undo: func() error {
+				if !exists {
+					return store.Remove(name)
+				}
+				return store.Set(name, previous)
+			},
+		})
+	}
+	return nil
+}
+
+func buildPosixEnvPlan(opts ApplyOptions, add bool, plan envPlan) (envPlan, error) {
 	shimDir, err := shimDirectory(opts.System)
 	if err != nil {
 		return plan, err
 	}
 	plan.details["shim_dir"] = shimDir
 	if !opts.NoPath {
-		for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
-			shim := filepath.Join(shimDir, name)
-			body, readErr := os.ReadFile(shim)
-			exists := readErr == nil
-			managed := exists && strings.Contains(string(body), shimMarker)
-			plan.details["shim_"+name+"_present"] = boolString(exists)
-			plan.details["shim_"+name+"_managed"] = boolString(managed)
-			plan.details["shim_"+name+"_body"] = string(body)
-			target := filepath.Join(opts.DataRoot, "current", "bin", name)
-			if exists && !managed {
-				plan.operations = append(plan.operations, "skip shim "+shim+" (non-managed)")
-				continue
-			}
-			if add {
-				plan.operations = append(plan.operations, "shim "+shim+" -> "+target)
-				plan.actions = append(plan.actions, envAction{
-					description: "write shim " + name,
-					apply:       func() error { return writeShim(shim, target) },
-					undo: func() error {
-						if exists {
-							return writeFileAtomic(shim, body, 0o755)
-						}
-						if err := os.Remove(shim); err != nil && !os.IsNotExist(err) {
-							return err
-						}
-						return nil
-					},
-				})
-			} else if exists {
-				plan.operations = append(plan.operations, "remove shim "+shim)
-				plan.actions = append(plan.actions, envAction{
-					description: "remove shim " + name,
-					apply:       func() error { return os.Remove(shim) },
-					undo:        func() error { return writeFileAtomic(shim, body, 0o755) },
-				})
-			}
-		}
+		planPosixShims(shimDir, opts, add, &plan)
 	}
 	if !opts.NoShellRC && (!opts.NoPath || !opts.NoVariables) {
-		profile, err := shellProfile(opts.System)
-		if err != nil {
+		if err := planShellRC(opts, add, &plan); err != nil {
 			return plan, err
-		}
-		plan.details["shell_rc_path"] = profile
-		desired := shellRCBlock(opts)
-		hasBlock, body, err := readShellRC(profile)
-		if err != nil {
-			return plan, err
-		}
-		plan.details["shell_rc_block_present"] = boolString(hasBlock)
-		plan.details["shell_rc_previous"] = body
-		if add && desired != "" && currentShellRCBlock(body) != strings.Trim(desired, "\n") {
-			plan.operations = append(plan.operations, "shell rc += OneMoreFFmpeg block ("+profile+")")
-			plan.actions = append(plan.actions, envAction{
-				description: "write shell rc",
-				apply:       func() error { return updateShellRC(profile, body, desired, journalDirFor(opts), plan.details) },
-				undo:        func() error { return restoreShellRCBackup(plan.details) },
-			})
-		} else if !add && hasBlock {
-			plan.operations = append(plan.operations, "shell rc -= OneMoreFFmpeg block ("+profile+")")
-			plan.actions = append(plan.actions, envAction{
-				description: "remove shell rc block",
-				apply:       func() error { return updateShellRC(profile, body, "", journalDirFor(opts), plan.details) },
-				undo:        func() error { return restoreShellRCBackup(plan.details) },
-			})
-		} else if !opts.Apply {
-			plan.operations = append(plan.operations, "shell rc (dry-run): "+profile)
 		}
 	}
 	return plan, nil
+}
+
+func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) {
+	for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
+		shim := filepath.Join(shimDir, name)
+		body, readErr := os.ReadFile(shim)
+		exists := readErr == nil
+		managed := exists && strings.Contains(string(body), shimMarker)
+		plan.details["shim_"+name+"_present"] = boolString(exists)
+		plan.details["shim_"+name+"_managed"] = boolString(managed)
+		plan.details["shim_"+name+"_body"] = string(body)
+		target := filepath.Join(opts.DataRoot, "current", "bin", name)
+		if exists && !managed {
+			plan.operations = append(plan.operations, "skip shim "+shim+" (non-managed)")
+			continue
+		}
+		if add {
+			plan.operations = append(plan.operations, "shim "+shim+" -> "+target)
+			plan.actions = append(plan.actions, envAction{
+				description: "write shim " + name,
+				apply:       func() error { return writeShim(shim, target) },
+				undo: func() error {
+					if exists {
+						return writeFileAtomic(shim, body, 0o755)
+					}
+					if err := os.Remove(shim); err != nil && !os.IsNotExist(err) {
+						return err
+					}
+					return nil
+				},
+			})
+		} else if exists {
+			plan.operations = append(plan.operations, "remove shim "+shim)
+			plan.actions = append(plan.actions, envAction{
+				description: "remove shim " + name,
+				apply:       func() error { return os.Remove(shim) },
+				undo:        func() error { return writeFileAtomic(shim, body, 0o755) },
+			})
+		}
+	}
+}
+
+func planShellRC(opts ApplyOptions, add bool, plan *envPlan) error {
+	profile, err := shellProfile(opts.System)
+	if err != nil {
+		return err
+	}
+	plan.details["shell_rc_path"] = profile
+	desired := shellRCBlock(opts)
+	hasBlock, body, err := readShellRC(profile)
+	if err != nil {
+		return err
+	}
+	plan.details["shell_rc_block_present"] = boolString(hasBlock)
+	plan.details["shell_rc_previous"] = body
+	if add && desired != "" && currentShellRCBlock(body) != strings.Trim(desired, "\n") {
+		plan.operations = append(plan.operations, "shell rc += OneMoreFFmpeg block ("+profile+")")
+		plan.actions = append(plan.actions, envAction{
+			description: "write shell rc",
+			apply:       func() error { return updateShellRC(profile, body, desired, journalDirFor(opts), plan.details) },
+			undo:        func() error { return restoreShellRCBackup(plan.details) },
+		})
+	} else if !add && hasBlock {
+		plan.operations = append(plan.operations, "shell rc -= OneMoreFFmpeg block ("+profile+")")
+		plan.actions = append(plan.actions, envAction{
+			description: "remove shell rc block",
+			apply:       func() error { return updateShellRC(profile, body, "", journalDirFor(opts), plan.details) },
+			undo:        func() error { return restoreShellRCBackup(plan.details) },
+		})
+	} else if !opts.Apply {
+		plan.operations = append(plan.operations, "shell rc (dry-run): "+profile)
+	}
+	return nil
 }
 
 func undoEnvPlan(plan envPlan) error {

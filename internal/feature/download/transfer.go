@@ -1,0 +1,232 @@
+package download
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
+)
+
+func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected string) error {
+	response, err := d.get(ctx, rawURL)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.ContentLength > d.options.MaxBytes {
+		return apperrors.New(apperrors.E4004, "download exceeds size limit").WithDetails(map[string]any{
+			"content_length": response.ContentLength,
+			"limit":          d.options.MaxBytes,
+		})
+	}
+
+	tmp, err := os.CreateTemp(filepath.Dir(finalPath), filepath.Base(finalPath)+".*.part")
+	if err != nil {
+		return apperrors.New(apperrors.E4005, "cannot create temporary file").WithCause(err.Error())
+	}
+	tmpPath := tmp.Name()
+	var progressBar Progress
+	if d.options.Progress != nil {
+		progressBar = d.options.Progress(filepath.Base(finalPath), response.ContentLength)
+		if progressBar != nil {
+			defer progressBar.Close()
+		}
+	}
+	cleanup := func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+	}
+	failProgress := func(err error) {
+		if progressBar == nil {
+			return
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			progressBar.Abort()
+		} else {
+			progressBar.Fail(err)
+		}
+	}
+	fail := func(err error) error {
+		cleanup()
+		failProgress(err)
+		return err
+	}
+
+	actual, err := d.streamToFile(ctx, response.Body, tmp, progressBar)
+	if err != nil {
+		return fail(err)
+	}
+	if actual != expected {
+		return fail(apperrors.New(apperrors.E4002, "asset sha256 mismatch").WithDetails(map[string]any{
+			"expected": expected,
+			"actual":   actual,
+		}))
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		failProgress(err)
+		return apperrors.New(apperrors.E4005, "cannot close temporary file").WithCause(err.Error())
+	}
+	_ = os.Chmod(tmpPath, 0o644)
+	if err := commitFile(tmpPath, finalPath); err != nil {
+		_ = os.Remove(tmpPath)
+		failProgress(err)
+		return apperrors.New(apperrors.E4005, "cannot commit downloaded file").WithCause(err.Error())
+	}
+	if progressBar != nil {
+		progressBar.Complete()
+	}
+	return nil
+}
+
+func (d *Downloader) streamToFile(ctx context.Context, body io.Reader, tmp *os.File, progressBar Progress) (string, error) {
+	hasher := sha256.New()
+	buffer := make([]byte, chunkSize)
+	var total int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return "", contextError(err)
+		}
+		read, readErr := body.Read(buffer)
+		if read > 0 {
+			total += int64(read)
+			if progressBar != nil {
+				progressBar.Update(total)
+			}
+			if total > d.options.MaxBytes {
+				return "", apperrors.New(apperrors.E4004, "download exceeds size limit").WithDetails(map[string]any{"limit": d.options.MaxBytes})
+			}
+			if _, writeErr := tmp.Write(buffer[:read]); writeErr != nil {
+				return "", apperrors.New(apperrors.E4005, "cannot write temporary file").WithCause(writeErr.Error())
+			}
+			_, _ = hasher.Write(buffer[:read])
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				break
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return "", contextError(ctxErr)
+			}
+			return "", apperrors.New(apperrors.E4001, "download stream failed").WithCause(readErr.Error())
+		}
+	}
+	return hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+// verifyChecksumsFile performs the second, independent check required by
+// PROVIDER_RESOLVER §6: the released checksums file must still name the same
+// digest.
+func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Release) error {
+	if strings.TrimSpace(release.ChecksumsURL) == "" {
+		if d.options.Warn != nil {
+			d.options.Warn("no independent checksums file for this release; " +
+				"only the pinned sha256 was verified")
+		}
+		return nil
+	}
+	if !netpolicy.IsCustomURL(release.ChecksumsURL) {
+		return apperrors.New(apperrors.E4001, "checksums url must be http(s)").WithDetails(map[string]any{"url": release.ChecksumsURL})
+	}
+	response, err := d.get(ctx, release.ChecksumsURL)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, defaultChecksumsSize+1))
+	if err != nil {
+		return apperrors.New(apperrors.E4001, "checksums download failed").WithCause(err.Error())
+	}
+	if int64(len(body)) > defaultChecksumsSize {
+		return apperrors.New(apperrors.E4004, "checksums file exceeds size limit").WithDetails(map[string]any{"limit": defaultChecksumsSize})
+	}
+	if release.ChecksumsSHA256 != "" {
+		sum, _, err := checksum.StreamSHA256(ctx, bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		if sum != strings.ToLower(release.ChecksumsSHA256) {
+			return apperrors.New(apperrors.E4002, "checksums file sha256 mismatch").WithDetails(map[string]any{
+				"expected": release.ChecksumsSHA256,
+				"actual":   sum,
+			})
+		}
+	}
+	digest, err := checksum.ParseChecksums(bytes.NewReader(body), release.AssetName)
+	if err != nil {
+		return err
+	}
+	if digest != strings.ToLower(release.AssetSHA256) {
+		return apperrors.New(apperrors.E4002, "checksums file and pinned sha256 disagree").WithDetails(map[string]any{
+			"pinned":    release.AssetSHA256,
+			"checksums": digest,
+		})
+	}
+	return nil
+}
+
+func (d *Downloader) get(ctx context.Context, rawURL string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, apperrors.New(apperrors.E4001, "download url is invalid").WithCause(err.Error())
+	}
+	client := d.options.HTTPClient
+	if client == nil {
+		timeout := d.options.Timeout
+		client = &http.Client{
+			Transport: &http.Transport{
+				Proxy:                 http.ProxyFromEnvironment,
+				DialContext:           (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
+				TLSHandshakeTimeout:   timeout,
+				ResponseHeaderTimeout: timeout,
+				ExpectContinueTimeout: 1 * time.Second,
+			},
+		}
+	} else {
+		clone := *client
+		client = &clone
+	}
+	client.CheckRedirect = netpolicy.NewCustomRedirectPolicy(netpolicy.RedirectOptions{
+		MaxRedirects:         d.options.MaxRedirects,
+		RequireStickyHTTPS:   true,
+		InitialScheme:        request.URL.Scheme,
+		InvalidURLCode:       apperrors.E4001,
+		InvalidURLMessage:    "redirect target must be http(s)",
+		DowngradeMessage:     "redirect must not downgrade https",
+		RedirectLimitCode:    apperrors.E4003,
+		RedirectLimitMessage: "redirect limit exceeded",
+		RedactDetailsURL:     true,
+	}).Check
+	response, err := client.Do(request)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, contextError(ctxErr)
+		}
+		if typed, ok := apperrors.As(err); ok {
+			return nil, typed
+		}
+		return nil, apperrors.New(apperrors.E4001, "download request failed").WithCause(err.Error())
+	}
+	if response.StatusCode != http.StatusOK {
+		_ = response.Body.Close()
+		return nil, apperrors.New(apperrors.E4001, "download request failed").WithDetails(map[string]any{"status": response.StatusCode})
+	}
+	return response, nil
+}
+
+func contextError(err error) error {
+	return apperrors.ContextError(err, apperrors.E4001, apperrors.E4006, "download timed out", "download canceled")
+}

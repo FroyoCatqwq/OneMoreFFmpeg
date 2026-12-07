@@ -7,12 +7,10 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
-	appenv "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/env"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/install"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/journal"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/lock"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
@@ -79,56 +77,15 @@ func journalRollbackCommand() *urfave.Command {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
 			}
-			id := cmd.String("journal")
-			if id == "" {
-				return apperrors.New(apperrors.E6005, "--journal id is required for rollback")
-			}
 			dataRoot, err := paths.DataRoot()
 			if err != nil {
 				return err
 			}
-			journalDir := filepath.Join(dataRoot, "journal")
-			record, err := journal.Read(journalDir, id)
+			result, err := app.RollbackJournal(ctx, dataRoot, cmd.String("journal"), cmd.Bool("apply"))
 			if err != nil {
 				return err
 			}
-			if record.Status == journal.StatusRolledBack {
-				return apperrors.New(apperrors.E7001, "journal was already rolled back")
-			}
-			switch record.Action {
-			case "env-set", "env-unset", "install", "uninstall":
-			default:
-				return apperrors.New(apperrors.E7001, "journal action cannot be rolled back").WithDetails(map[string]any{"action": record.Action})
-			}
-			if !cmd.Bool("apply") {
-				preview := model.JournalActionData{Schema: model.JournalActionSchema, JournalID: id, Action: record.Action, Applied: false, Detail: "dry-run (use --apply to roll back)"}
-				return writeResult(cmd, "journal.rollback", preview, preview.Detail+"\n")
-			}
-			unlock, err := lock.DataRoot(dataRoot)
-			if err != nil {
-				return err
-			}
-			defer unlock()
-			detail := ""
-			switch record.Action {
-			case "env-set", "env-unset":
-				result, err := appenv.Rollback(ctx, dataRoot, id)
-				if err != nil {
-					return err
-				}
-				detail = fmt.Sprintf("%d operations restored", len(result.Operations))
-			case "install", "uninstall":
-				detail, err = install.Rollback(dataRoot, record)
-				if err != nil {
-					return err
-				}
-				record.Status = journal.StatusRolledBack
-				if err := journal.Write(journalDir, record); err != nil {
-					return err
-				}
-			}
-			result := model.JournalActionData{Schema: model.JournalActionSchema, JournalID: id, Action: record.Action, Applied: true, Detail: detail}
-			return writeResult(cmd, "journal.rollback", result, detail+"\n")
+			return writeResult(cmd, "journal.rollback", result, result.Detail+"\n")
 		},
 	}
 }

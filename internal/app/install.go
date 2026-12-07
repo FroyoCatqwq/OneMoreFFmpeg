@@ -1,0 +1,130 @@
+// Package app orchestrates cross-module write transactions and owns the
+// DataRoot transaction lock. Single-module commands call features directly
+// without passing through this layer.
+package app
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/download"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/install"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/lock"
+)
+
+// InstallRequest describes a full install use case (optional download + install).
+type InstallRequest struct {
+	DataRoot     string
+	Release      model.Release
+	ArtifactPath string
+	DownloadDir  string
+	MaxBytes     int64
+	MaxRedirects int
+	Timeout      time.Duration
+	Apply        bool
+	Force        bool
+	NoCurrent    bool
+	EmitLock     bool
+	AllowNonfree bool
+	Warn         func(string)
+	Progress     download.ProgressFactory
+	Runner       ffexec.Runner
+}
+
+// InstallRelease coordinates consent checks, archive resolution/download,
+// the single DataRoot transaction lock (when Apply is true), and installation.
+func InstallRelease(ctx context.Context, req InstallRequest) (model.InstallData, error) {
+	if req.Release.LicenseHint == "nonfree" || provider.IsNonfreeVariant(req.Release.Variant) {
+		if !req.AllowNonfree {
+			return model.InstallData{}, apperrors.New(apperrors.E7001, "nonfree binaries require --allow-nonfree").WithDetails(map[string]any{
+				"provider": req.Release.Provider,
+				"asset":    req.Release.AssetName,
+			})
+		}
+	}
+	archivePath, err := resolveInstallArchive(ctx, req)
+	if err != nil {
+		return model.InstallData{}, err
+	}
+	if req.Apply {
+		unlock, err := lock.DataRoot(req.DataRoot)
+		if err != nil {
+			return model.InstallData{}, err
+		}
+		defer unlock()
+	}
+	return install.Run(ctx, install.Options{
+		DataRoot:    req.DataRoot,
+		Release:     req.Release,
+		ArchivePath: archivePath,
+		Apply:       req.Apply,
+		Force:       req.Force,
+		NoCurrent:   req.NoCurrent,
+		EmitLock:    req.EmitLock,
+		Runner:      req.Runner,
+	})
+}
+
+func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, error) {
+	if explicit := strings.TrimSpace(req.ArtifactPath); explicit != "" {
+		if !filepath.IsAbs(explicit) {
+			return "", apperrors.New(apperrors.E7001, "--artifact must be an absolute path")
+		}
+		if err := verifyArchive(ctx, explicit, req.Release.AssetSHA256); err != nil {
+			return "", err
+		}
+		return explicit, nil
+	}
+	if len(req.Release.AssetSHA256) < 16 {
+		return "", apperrors.New(apperrors.E3002, "release asset sha256 is too short").WithDetails(map[string]any{
+			"asset": req.Release.AssetName, "sha256": req.Release.AssetSHA256,
+		})
+	}
+	expected := filepath.Join(req.DownloadDir, req.Release.AssetSHA256[:16], req.Release.AssetName)
+	if !req.Apply {
+		return expected, nil
+	}
+	instance, err := download.New(download.Options{
+		Dir:          req.DownloadDir,
+		MaxBytes:     req.MaxBytes,
+		MaxRedirects: req.MaxRedirects,
+		Timeout:      req.Timeout,
+		Warn:         req.Warn,
+		Progress:     req.Progress,
+	})
+	if err != nil {
+		return "", err
+	}
+	artifact, err := instance.Fetch(ctx, req.Release)
+	if err != nil {
+		return "", err
+	}
+	return artifact.LocalPath, nil
+}
+
+func verifyArchive(ctx context.Context, path, expected string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return apperrors.New(apperrors.E7007, "archive file cannot be read").WithCause(err.Error())
+	}
+	defer file.Close()
+	sum, _, err := checksum.StreamSHA256(ctx, file)
+	if err != nil {
+		return err
+	}
+	if sum != expected {
+		return apperrors.New(apperrors.E4002, "archive does not match the pinned sha256").WithDetails(map[string]any{
+			"expected": expected,
+			"actual":   sum,
+		})
+	}
+	return nil
+}

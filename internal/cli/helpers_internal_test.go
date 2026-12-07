@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,14 +10,6 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
-
-func TestOutsideAppsOnlyRejectsTrueParent(t *testing.T) {
-	require.False(t, outsideApps("..stable"))
-	require.False(t, outsideApps(filepath.Join("..cache", "bin")))
-	require.False(t, outsideApps(filepath.Join("btbn", "tag", "abc")))
-	require.True(t, outsideApps(".."))
-	require.True(t, outsideApps(filepath.Join("..", "escape")))
-}
 
 func TestSanitizePanicDropsValue(t *testing.T) {
 	secret := "ghp_supersecrettoken"

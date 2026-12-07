@@ -1,0 +1,82 @@
+package selfupdate
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+)
+
+func assetName(goos, goarch, version string) string {
+	if goarch != "amd64" {
+		return ""
+	}
+	switch goos {
+	case "windows":
+		return fmt.Sprintf("one-more-ffmpeg-v%s-windows-amd64.exe", version)
+	case "linux":
+		return fmt.Sprintf("one-more-ffmpeg-v%s-linux-amd64", version)
+	default:
+		return ""
+	}
+}
+
+// Check returns an Update when a newer stable release exists, without
+// downloading, locking, or writing files.
+func (o Options) Check(ctx context.Context) (*Update, error) {
+	o = o.normalized()
+	var releases []releaseInfo
+	var err error
+	if o.Client != nil {
+		raw, e := o.Client.ListReleases(ctx, o.Owner, o.Repo, 10)
+		if e != nil {
+			return nil, apperrors.New(apperrors.E3007, "releases cannot be fetched").WithCause(e.Error())
+		}
+		for _, r := range raw {
+			info := releaseInfo{Tag: r.TagName, Draft: r.Draft, Prerelease: r.Prerelease}
+			for _, a := range r.Assets {
+				info.Assets = append(info.Assets, assetInfo{Name: a.Name, Digest: a.Digest, Download: a.BrowserDownloadURL})
+			}
+			releases = append(releases, info)
+		}
+	} else {
+		releases, err = o.listReleasesViaGoGitHub(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, rel := range releases {
+		if rel.Draft || rel.Prerelease {
+			continue
+		}
+		version := strings.TrimPrefix(rel.Tag, "v")
+		if !validVersion(version) || !isNewer(version, o.CurrentVersion) {
+			continue
+		}
+		name := assetName(o.GOOS, o.GOARCH, version)
+		if name == "" {
+			return nil, apperrors.New(apperrors.E3007, "unsupported platform for self-update").
+				WithDetails(map[string]any{"os": o.GOOS, "arch": o.GOARCH})
+		}
+		for _, asset := range rel.Assets {
+			if asset.Name != name {
+				continue
+			}
+			sum := strings.TrimPrefix(asset.Digest, "sha256:")
+			if !checksum.IsHex64(sum) {
+				return nil, apperrors.New(apperrors.E3007, "release asset has no valid sha256 digest").
+					WithDetails(map[string]any{"asset": name})
+			}
+			return &Update{
+				Version: version, AssetName: name, AssetURL: asset.Download,
+				SHA256:     strings.ToLower(sum),
+				ReleaseURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/v%s", o.Owner, o.Repo, version),
+			}, nil
+		}
+		return nil, apperrors.New(apperrors.E3007, "release has no asset for this platform").
+			WithDetails(map[string]any{"asset": name})
+	}
+	return nil, nil
+}

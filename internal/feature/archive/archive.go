@@ -3,18 +3,11 @@
 package archive
 
 import (
-	"archive/tar"
-	"archive/zip"
-	"compress/gzip"
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/klauspost/compress/zstd"
-	"github.com/ulikunitz/xz"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
@@ -55,21 +48,13 @@ func Extract(ctx context.Context, archivePath, destDir string) error {
 	if err := ensureEmptyDir(destDir); err != nil {
 		return err
 	}
-	// Fail closed. The old code left compressed=0 on a stat error, which made
-	// ratioExceeded() permanently false and silently disabled the zip/tar bomb
-	// ceiling for that archive. The readers below open the same path anyway, so
-	// refusing here does not add a new failure mode.
+	// Fail closed: stat error must never silently disable the zip/tar bomb ceiling.
 	info, statErr := os.Stat(archivePath)
 	if statErr != nil {
 		return apperrors.New(apperrors.E5009, "archive cannot be inspected").
 			WithCause(statErr.Error())
 	}
 	compressed := info.Size()
-	// The bomb ceiling (compressed * maxRatio) is an upper bound on ALLOWED
-	// expansion, NOT a prediction of disk usage: sizing a pre-flight budget
-	// from it would demand gigabytes for an ordinary few-MB archive. zip uses
-	// its central directory for an exact pre-check (extractZip); tar checks
-	// each entry before writing it (extractTar).
 	switch format {
 	case "zip":
 		return extractZip(ctx, archivePath, destDir, compressed)
@@ -97,16 +82,11 @@ func checkDiskSpace(destDir string, need int64) error {
 }
 
 // ratioExceeded reports whether actual expansion blows past the bomb ceiling.
-// Kept as the canonical definition of the ratio guard; extraction enforces the
-// same ceiling incrementally via expansionCap while streaming each entry.
 func ratioExceeded(total, compressed int64) bool {
 	return compressed > 0 && total > compressed*maxRatio
 }
 
 // expansionCap returns the per-entry byte budget implied by the bomb ceiling.
-// It is enforced while streaming so a single entry cannot write gigabytes
-// before being rejected. A non-positive or overflowing compressed size yields
-// a conservative cap of maxFileSize.
 func expansionCap(compressed int64) int64 {
 	if compressed <= 0 || compressed > int64(maxFileSize)/maxRatio {
 		return maxFileSize
@@ -114,10 +94,7 @@ func expansionCap(compressed int64) int64 {
 	return compressed * maxRatio
 }
 
-// globalExpansionCap is the bomb ceiling for the WHOLE archive. Per-entry caps
-// alone are not enough: many individually acceptable entries can still expand
-// far beyond compressed*maxRatio in aggregate. Saturating multiplication keeps
-// attacker-controlled sizes from wrapping.
+// globalExpansionCap is the bomb ceiling for the whole archive.
 func globalExpansionCap(compressed int64) int64 {
 	if compressed <= 0 || compressed > int64(maxTotal)/maxRatio {
 		return maxTotal
@@ -127,6 +104,21 @@ func globalExpansionCap(compressed int64) int64 {
 		return maxTotal
 	}
 	return cap
+}
+
+func entryWriteBudget(compressed, globalCap, total int64, entryName string) (int64, error) {
+	limit := expansionCap(compressed)
+	if limit > maxFileSize {
+		limit = maxFileSize
+	}
+	remaining := globalCap - total
+	if remaining <= 0 {
+		return 0, apperrors.New(apperrors.E5002, "archive exceeds expansion ratio limit").WithDetails(map[string]any{"entry": entryName})
+	}
+	if limit > remaining {
+		limit = remaining
+	}
+	return limit, nil
 }
 
 func ensureEmptyDir(dir string) error {
@@ -140,188 +132,6 @@ func ensureEmptyDir(dir string) error {
 	return nil
 }
 
-func extractZip(ctx context.Context, archivePath, destDir string, compressed int64) error {
-	reader, err := zip.OpenReader(archivePath)
-	if err != nil {
-		return apperrors.New(apperrors.E5001, "archive cannot be opened").WithCause(err.Error())
-	}
-	defer reader.Close()
-	if len(reader.File) > maxEntries {
-		return apperrors.New(apperrors.E5002, "archive has too many entries").WithDetails(map[string]any{"entries": len(reader.File)})
-	}
-	var declared int64
-	for _, entry := range reader.File {
-		// Saturating add: attacker-controlled 64-bit sizes must not wrap into a
-		// negative number and bypass the disk-space pre-check.
-		if entry.UncompressedSize64 > uint64(maxTotal-declared) {
-			declared = maxTotal
-			break
-		}
-		declared += int64(entry.UncompressedSize64)
-	}
-	globalCap := globalExpansionCap(compressed)
-	if declared > globalCap {
-		return apperrors.New(apperrors.E5002, "archive exceeds expansion ratio limit").
-			WithDetails(map[string]any{"declared": declared, "limit": globalCap})
-	}
-	if err := checkDiskSpace(destDir, declared); err != nil {
-		return err
-	}
-	var total int64
-	for _, entry := range reader.File {
-		if err := ctx.Err(); err != nil {
-			return apperrors.New(apperrors.E9004, "context canceled").WithCause(err.Error())
-		}
-		if entry.FileInfo().IsDir() {
-			if _, err := safePath(destDir, entry.Name); err != nil {
-				return err
-			}
-			continue
-		}
-		if entry.Mode()&os.ModeSymlink != 0 {
-			return apperrors.New(apperrors.E5002, "archive symlink is not allowed").WithDetails(map[string]any{"entry": entry.Name})
-		}
-		target, err := safePath(destDir, entry.Name)
-		if err != nil {
-			return err
-		}
-		if !platform.NoSymlinkComponents(destDir, target) {
-			return apperrors.New(apperrors.E5002, "archive path contains a symbolic link").WithDetails(map[string]any{"entry": entry.Name})
-		}
-		if entry.UncompressedSize64 > maxFileSize || total+int64(entry.UncompressedSize64) > maxTotal {
-			return apperrors.New(apperrors.E5002, "archive exceeds extraction size limit").WithDetails(map[string]any{"entry": entry.Name})
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
-		}
-		source, err := entry.Open()
-		if err != nil {
-			return apperrors.New(apperrors.E5001, "archive entry cannot be read").WithCause(err.Error())
-		}
-		// Cap this entry's write at the bomb ceiling as we stream, not after
-		// the whole entry lands. Otherwise a single highly-compressible entry
-		// can write up to maxFileSize before the post-hoc ratio check fires.
-		limit := expansionCap(compressed)
-		if limit > maxFileSize {
-			limit = maxFileSize
-		}
-		if remaining := globalCap - total; remaining <= 0 {
-			_ = source.Close()
-			return apperrors.New(apperrors.E5002, "archive exceeds expansion ratio limit").WithDetails(map[string]any{"entry": entry.Name})
-		} else if limit > remaining {
-			limit = remaining
-		}
-		written, copyErr := writeFile(target, source, entry.Mode().Perm(), limit)
-		_ = source.Close()
-		total += written
-		if copyErr != nil {
-			return copyErr
-		}
-	}
-	return nil
-}
-
-func extractTar(ctx context.Context, archivePath, destDir, format string, compressed int64) error {
-	file, err := os.Open(archivePath)
-	if err != nil {
-		return apperrors.New(apperrors.E5001, "archive cannot be opened").WithCause(err.Error())
-	}
-	defer file.Close()
-
-	var reader io.Reader = file
-	var closeReader func()
-	switch format {
-	case "tar.xz":
-		reader, err = xz.NewReader(file)
-	case "tar.gz":
-		var gzipReader *gzip.Reader
-		gzipReader, err = gzip.NewReader(file)
-		if err == nil {
-			reader = gzipReader
-			closeReader = func() { _ = gzipReader.Close() }
-		}
-	case "tar.zst":
-		var zstdReader *zstd.Decoder
-		zstdReader, err = zstd.NewReader(file)
-		if err == nil {
-			reader = zstdReader
-			closeReader = zstdReader.Close
-		}
-	}
-	if err != nil {
-		return apperrors.New(apperrors.E5001, "archive cannot be decompressed").WithCause(err.Error())
-	}
-	if closeReader != nil {
-		defer closeReader()
-	}
-
-	tarReader := tar.NewReader(reader)
-	globalCap := globalExpansionCap(compressed)
-	var total int64
-	entries := 0
-	for {
-		if err := ctx.Err(); err != nil {
-			return apperrors.New(apperrors.E9004, "context canceled").WithCause(err.Error())
-		}
-		header, err := tarReader.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return apperrors.New(apperrors.E5001, "archive is corrupt").WithCause(err.Error())
-		}
-		entries++
-		if entries > maxEntries {
-			return apperrors.New(apperrors.E5002, "archive has too many entries").WithDetails(map[string]any{"entries": entries})
-		}
-		target, pathErr := safePath(destDir, header.Name)
-		if pathErr != nil {
-			return pathErr
-		}
-		if !platform.NoSymlinkComponents(destDir, target) {
-			return apperrors.New(apperrors.E5002, "archive path contains a symbolic link").WithDetails(map[string]any{"entry": header.Name})
-		}
-		switch header.Typeflag {
-		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
-				return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
-			}
-		case tar.TypeReg:
-			if header.Size > maxFileSize || total+header.Size > maxTotal {
-				return apperrors.New(apperrors.E5002, "archive exceeds extraction size limit").WithDetails(map[string]any{"entry": header.Name})
-			}
-			// tar cannot pre-sum a non-rewindable stream, so check the declared
-			// size of each entry right before writing it. Best-effort: if the
-			// platform cannot report free space, extraction still proceeds.
-			if err := checkDiskSpace(destDir, header.Size); err != nil {
-				return err
-			}
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
-			}
-			limit := expansionCap(compressed)
-			if limit > maxFileSize {
-				limit = maxFileSize
-			}
-			if remaining := globalCap - total; remaining <= 0 {
-				return apperrors.New(apperrors.E5002, "archive exceeds expansion ratio limit").WithDetails(map[string]any{"entry": header.Name})
-			} else if limit > remaining {
-				limit = remaining
-			}
-			written, writeErr := writeFile(target, tarReader, os.FileMode(header.Mode).Perm(), limit)
-			total += written
-			if writeErr != nil {
-				return writeErr
-			}
-		default:
-			return apperrors.New(apperrors.E5002, "archive contains a non-regular entry").WithDetails(map[string]any{
-				"entry": header.Name,
-				"type":  fmt.Sprintf("%c", header.Typeflag),
-			})
-		}
-	}
-}
-
 func writeFile(target string, source io.Reader, mode os.FileMode, limit int64) (int64, error) {
 	if mode == 0 {
 		mode = 0o644
@@ -333,8 +143,6 @@ func writeFile(target string, source io.Reader, mode os.FileMode, limit int64) (
 	if err != nil {
 		return 0, apperrors.New(apperrors.E5009, "archive file cannot be written").WithCause(err.Error())
 	}
-	// Stop at limit+1 so we can distinguish "exactly at the budget" from
-	// "tried to exceed it", and never materialize more than one byte past it.
 	written, copyErr := io.Copy(file, io.LimitReader(source, limit+1))
 	closeErr := file.Close()
 	if copyErr != nil {

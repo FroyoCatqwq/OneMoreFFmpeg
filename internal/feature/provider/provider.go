@@ -1,7 +1,7 @@
 // Package provider defines custom (user-supplied URL) FFmpeg providers and
-// the resolver that pins them. OneMoreFFmpeg no longer ships built-in
-// providers: every download source is an explicit URL + SHA-256 registered by
-// the user via `provider add`.
+// the resolver that pins them. The default upstream FFmpeg-Builds resolver
+// lives in sibling subpackage internal/feature/provider/official and is
+// selected by the CLI when no custom provider id is registered/requested.
 package provider
 
 import (
@@ -31,8 +31,8 @@ type Provider interface {
 	Summary() model.ProviderSummary
 }
 
-// Registry holds registered providers. Built-in providers were removed; the
-// registry is empty unless callers add providers explicitly.
+// Registry holds custom/user-registered providers for `provider list`.
+// The default upstream official provider lives in provider/official.
 type Registry struct {
 	order     []string
 	providers map[string]Provider
