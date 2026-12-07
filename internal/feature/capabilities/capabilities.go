@@ -222,7 +222,6 @@ func (c *Collector) runCommands(ctx context.Context, installation model.Installa
 	group.SetLimit(limit)
 
 	for _, spec := range specs {
-		spec := spec
 		group.Go(func() error {
 			defer func() {
 				if recovered := recover(); recovered != nil {

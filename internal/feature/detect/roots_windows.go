@@ -10,7 +10,7 @@ func defaultScanRoots(opts Options) []string {
 		return []string{`C:\`}
 	}
 	roots := make([]string, 0, 26)
-	for i := 0; i < 26; i++ {
+	for i := range 26 {
 		if mask&(1<<uint(i)) == 0 {
 			continue
 		}

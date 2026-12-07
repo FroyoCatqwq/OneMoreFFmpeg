@@ -20,10 +20,7 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	attempts := t.attempts
-	if attempts < 1 {
-		attempts = 1
-	}
+	attempts := max(t.attempts, 1)
 	delay := t.baseDelay
 	if delay <= 0 {
 		delay = 300 * time.Millisecond
@@ -33,7 +30,7 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		sleep = time.Sleep
 	}
 	var lastErr error
-	for attempt := 0; attempt < attempts; attempt++ {
+	for attempt := range attempts {
 		if attempt > 0 {
 			sleep(delay)
 			if delay < 4*time.Second {

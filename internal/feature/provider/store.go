@@ -31,8 +31,7 @@ func LoadCustomFile(path string) ([]Custom, error) {
 	decoder := toml.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&file); err != nil {
-		var strictErr *toml.StrictMissingError
-		if errors.As(err, &strictErr) {
+		if _, ok := errors.AsType[*toml.StrictMissingError](err); ok {
 			return nil, apperrors.New(apperrors.E7004, "unknown key in providers file").WithCause(err.Error())
 		}
 		return nil, apperrors.New(apperrors.E7002, "providers file is not valid TOML").WithCause(err.Error())

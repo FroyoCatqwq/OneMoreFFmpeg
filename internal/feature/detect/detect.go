@@ -4,6 +4,7 @@ package detect
 import (
 	"context"
 	stderrors "errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -152,9 +153,7 @@ func (s *session) addPath(raw, source string, fatal bool, details map[string]any
 	dirs, err := resolveDirs(raw)
 	if err != nil {
 		info := map[string]any{"path": raw, "source": source}
-		for key, value := range details {
-			info[key] = value
-		}
+		maps.Copy(info, details)
 		code, message := pathError(err)
 		if fatal {
 			return apperrors.New(code, "explicit directory is not usable").WithCause(err.Error()).WithDetails(info)

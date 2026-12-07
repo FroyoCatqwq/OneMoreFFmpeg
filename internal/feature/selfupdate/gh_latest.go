@@ -60,7 +60,7 @@ func (o Options) listReleasesViaGoGitHub(ctx context.Context) ([]releaseInfo, er
 
 	listOpts := &gh.ListOptions{PerPage: 10}
 	var out []releaseInfo
-	for page := 0; page < 5; page++ {
+	for range 5 {
 		releases, resp, err := ghc.Repositories.ListReleases(ctx, o.Owner, o.Repo, listOpts)
 		if err != nil {
 			return nil, apperrors.New(apperrors.E3007, "releases cannot be fetched").WithCause(err.Error())

@@ -123,7 +123,7 @@ func TestZipHighCompressionStillExtracts(t *testing.T) {
 	require.NoError(t, err)
 	zw := zip.NewWriter(f)
 	entry := bytes.Repeat([]byte("A"), 64*1024)
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		w, err := zw.Create(fmt.Sprintf("entry%d.bin", i))
 		require.NoError(t, err)
 		_, err = w.Write(entry)

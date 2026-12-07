@@ -54,7 +54,7 @@ func isNewer(candidate, current string) bool {
 	if err != nil {
 		return true
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if c[i] != cur[i] {
 			return c[i] > cur[i]
 		}

@@ -221,8 +221,7 @@ func (r Runner) Run(ctx context.Context, executable string, args ...string) (Res
 		return result, apperrors.New(apperrors.E1006, "process I/O did not complete").WithCause(err.Error())
 	}
 	if err != nil {
-		var exitErr *exec.ExitError
-		if stderrors.As(err, &exitErr) {
+		if exitErr, ok := stderrors.AsType[*exec.ExitError](err); ok {
 			result.ExitCode = exitErr.ExitCode()
 			if result.ExitCode < 0 {
 				result.ExitCode = ExitCodeNotStarted

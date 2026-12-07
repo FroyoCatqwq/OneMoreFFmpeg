@@ -85,9 +85,9 @@ func TestReleaseNotFound(t *testing.T) {
 }
 
 func TestRateLimitedWithoutRetryAfter(t *testing.T) {
-	var hits int32
+	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&hits, 1)
+		hits.Add(1)
 		w.Header().Set("X-RateLimit-Remaining", "0")
 		w.Header().Set("X-RateLimit-Reset", "1763000000")
 		w.WriteHeader(http.StatusForbidden)
@@ -96,13 +96,13 @@ func TestRateLimitedWithoutRetryAfter(t *testing.T) {
 
 	_, err := newClient(t, server).ListReleases(context.Background(), "o", "r", 30)
 	require.Equal(t, apperrors.E3006, errCode(t, err))
-	require.EqualValues(t, 1, atomic.LoadInt32(&hits), "rate limit must not be retried without Retry-After")
+	require.EqualValues(t, 1, hits.Load(), "rate limit must not be retried without Retry-After")
 }
 
 func TestRateLimitedRejectsHugeRetryAfter(t *testing.T) {
-	var hits int32
+	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		atomic.AddInt32(&hits, 1)
+		hits.Add(1)
 		w.Header().Set("Retry-After", "3600")
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
@@ -110,13 +110,13 @@ func TestRateLimitedRejectsHugeRetryAfter(t *testing.T) {
 
 	_, err := newClient(t, server).ListReleases(context.Background(), "o", "r", 30)
 	require.Equal(t, apperrors.E3006, errCode(t, err))
-	require.EqualValues(t, 1, atomic.LoadInt32(&hits), "huge Retry-After must fail fast")
+	require.EqualValues(t, 1, hits.Load(), "huge Retry-After must fail fast")
 }
 
 func TestRateLimitedHonorsRetryAfter(t *testing.T) {
-	var hits int32
+	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if atomic.AddInt32(&hits, 1) == 1 {
+		if hits.Add(1) == 1 {
 			w.Header().Set("Retry-After", "2")
 			w.WriteHeader(http.StatusTooManyRequests)
 			return
@@ -134,13 +134,13 @@ func TestRateLimitedHonorsRetryAfter(t *testing.T) {
 	_, err := client.ListReleases(context.Background(), "o", "r", 30)
 	require.NoError(t, err)
 	require.Equal(t, 2*time.Second, slept)
-	require.EqualValues(t, 2, atomic.LoadInt32(&hits))
+	require.EqualValues(t, 2, hits.Load())
 }
 
 func TestServerErrorsAreRetried(t *testing.T) {
-	var hits int32
+	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&hits, 1)
+		hits.Add(1)
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer server.Close()
@@ -149,7 +149,7 @@ func TestServerErrorsAreRetried(t *testing.T) {
 	client.RetryBase = time.Millisecond
 	_, err := client.ListReleases(context.Background(), "o", "r", 30)
 	require.Equal(t, apperrors.E3007, errCode(t, err))
-	require.EqualValues(t, 3, atomic.LoadInt32(&hits))
+	require.EqualValues(t, 3, hits.Load())
 }
 
 func TestResponseSizeLimit(t *testing.T) {
@@ -185,7 +185,7 @@ func TestRedirectBudgetIsPerRequest(t *testing.T) {
 	defer server.Close()
 
 	client := newClient(t, server)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		req, err := http.NewRequest(http.MethodGet, server.URL+"/redirect", nil)
 		require.NoError(t, err)
 		resp, err := client.HTTPClient.Do(req)

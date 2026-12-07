@@ -97,14 +97,15 @@ func doctorCommand() *urfave.Command {
 				}
 				return apperrors.New(apperrors.E6006, msg).WithDetails(map[string]any{"report": report})
 			}
-			human := fmt.Sprintf("healthy: %v\n", report.Healthy)
+			var human strings.Builder
+			fmt.Fprintf(&human, "healthy: %v\n", report.Healthy)
 			for _, check := range report.Checks {
-				human += fmt.Sprintf("- %s: %v (%s)\n", check.Name, check.OK, check.Detail)
+				fmt.Fprintf(&human, "- %s: %v (%s)\n", check.Name, check.OK, check.Detail)
 			}
 			for _, warning := range report.Warnings {
-				human += fmt.Sprintf("warning: %s: %s\n", warning.Code, warning.Message)
+				fmt.Fprintf(&human, "warning: %s: %s\n", warning.Code, warning.Message)
 			}
-			return writeResult(cmd, "doctor", report, human)
+			return writeResult(cmd, "doctor", report, human.String())
 		},
 	}
 }
@@ -151,11 +152,12 @@ func envWriteCommand(name, usage string) *urfave.Command {
 			if err != nil {
 				return err
 			}
-			human := fmt.Sprintf("%s: applied=%v journal=%s\n", name, result.Applied, emptyAs(result.JournalID, "-"))
+			var human strings.Builder
+			fmt.Fprintf(&human, "%s: applied=%v journal=%s\n", name, result.Applied, emptyAs(result.JournalID, "-"))
 			for _, op := range result.Operations {
-				human += "- " + op + "\n"
+				human.WriteString("- " + op + "\n")
 			}
-			return writeResult(cmd, "env."+name, result, human)
+			return writeResult(cmd, "env."+name, result, human.String())
 		},
 	}
 }

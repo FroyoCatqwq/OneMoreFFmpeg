@@ -30,8 +30,7 @@ func RenamePath(oldPath, newPath string) error {
 }
 
 func retryableRenameError(err error) bool {
-	var errno windows.Errno
-	if errors.As(err, &errno) {
+	if errno, ok := errors.AsType[windows.Errno](err); ok {
 		return errno == windows.ERROR_ACCESS_DENIED || errno == windows.ERROR_SHARING_VIOLATION
 	}
 	return false

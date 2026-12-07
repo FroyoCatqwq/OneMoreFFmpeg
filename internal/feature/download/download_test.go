@@ -368,10 +368,7 @@ func TestFetchSlowBodyCompletesDespiteShortTimeout(t *testing.T) {
 		flusher := writer.(http.Flusher)
 		chunk := len(payload) / 8
 		for start := 0; start < len(payload); start += chunk {
-			end := start + chunk
-			if end > len(payload) {
-				end = len(payload)
-			}
+			end := min(start+chunk, len(payload))
 			_, _ = writer.Write(payload[start:end])
 			flusher.Flush()
 			time.Sleep(60 * time.Millisecond)

@@ -2,6 +2,7 @@ package env
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -187,9 +188,7 @@ func writeFileAtomic(path string, payload []byte, mode os.FileMode) error {
 
 func copyDetails(source map[string]string) map[string]string {
 	out := make(map[string]string, len(source))
-	for key, value := range source {
-		out[key] = value
-	}
+	maps.Copy(out, source)
 	return out
 }
 

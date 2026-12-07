@@ -98,7 +98,7 @@ func TestDetectScan(t *testing.T) {
 
 func TestScanMaxFiles(t *testing.T) {
 	root := t.TempDir()
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		path := filepath.Join(root, fmt.Sprintf("file-%02d.txt", i))
 		require.NoError(t, os.WriteFile(path, []byte("x"), 0o644))
 	}

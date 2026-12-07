@@ -20,7 +20,7 @@ func parseVersion(raw string) model.VersionInfo {
 	if match := versionPattern.FindStringSubmatch(raw); len(match) >= 2 {
 		info.Version = match[1]
 	}
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(strings.ToLower(trimmed), "configuration:") {
 			info.Configuration = strings.TrimSpace(trimmed[len("configuration:"):])
@@ -36,7 +36,7 @@ func parseLicense(primary, fallback string) model.LicenseInfo {
 		raw = fallback
 	}
 	info := model.LicenseInfo{Raw: raw}
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || isBannerLine(trimmed) {
 			continue
@@ -74,7 +74,7 @@ func firstContentLineMatches(raw string) bool {
 	// Scan every non-empty line, not just the first: a version banner printed
 	// before "Unknown filter ..." must not hide the diagnostic (some FFmpeg
 	// builds emit both, and exit 0).
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			continue

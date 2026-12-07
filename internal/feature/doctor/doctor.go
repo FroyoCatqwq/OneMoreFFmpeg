@@ -129,7 +129,7 @@ func checkTrio(ctx context.Context, opts Options, status model.EnvStatusData) (b
 // hasVersionBanner checks the first few lines of -version output for the
 // "<name> version" banner that real FFmpeg tools always print.
 func hasVersionBanner(stdout, name string) bool {
-	for _, line := range strings.Split(stdout, "\n") {
+	for line := range strings.SplitSeq(stdout, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue

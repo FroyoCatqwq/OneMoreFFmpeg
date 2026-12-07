@@ -73,8 +73,8 @@ func junctionSubstituteName(target string) string {
 	// Normalize before choosing the NT prefix, otherwise a forward-slash UNC
 	// data root produces a junction to the invalid path \??\//server/share.
 	normalized := strings.ReplaceAll(target, "/", `\`)
-	if strings.HasPrefix(normalized, `\\`) {
-		return `\??\UNC\` + strings.TrimPrefix(normalized, `\\`)
+	if after, ok := strings.CutPrefix(normalized, `\\`); ok {
+		return `\??\UNC\` + after
 	}
 	return `\??\` + normalized
 }

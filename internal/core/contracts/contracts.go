@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -106,10 +107,8 @@ func ValidateCommandData(command string, data any) error {
 	}
 	schema, _ := object["schema"].(string)
 	allowed := commandDataSchemas[command]
-	for _, candidate := range allowed {
-		if schema == candidate {
-			return nil
-		}
+	if slices.Contains(allowed, schema) {
+		return nil
 	}
 	return apperrors.New(apperrors.E7003, "command emits an unexpected data.schema").
 		WithDetails(map[string]any{"command": command, "schema": schema, "allowed": allowed})

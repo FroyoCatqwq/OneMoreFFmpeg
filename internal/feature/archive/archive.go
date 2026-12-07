@@ -107,10 +107,7 @@ func globalExpansionCap(compressed int64) int64 {
 }
 
 func entryWriteBudget(compressed, globalCap, total int64, entryName string) (int64, error) {
-	limit := expansionCap(compressed)
-	if limit > maxFileSize {
-		limit = maxFileSize
-	}
+	limit := min(expansionCap(compressed), maxFileSize)
 	remaining := globalCap - total
 	if remaining <= 0 {
 		return 0, apperrors.New(apperrors.E5002, "archive exceeds expansion ratio limit").WithDetails(map[string]any{"entry": entryName})
@@ -172,7 +169,7 @@ func safePath(destDir, name string) (string, error) {
 		strings.Contains(cleaned, ":") || strings.HasPrefix(cleaned, "//") {
 		return "", apperrors.New(apperrors.E5002, "archive entry has an unsafe path").WithDetails(map[string]any{"entry": name})
 	}
-	for _, part := range strings.Split(strings.TrimSuffix(cleaned, "/"), "/") {
+	for part := range strings.SplitSeq(strings.TrimSuffix(cleaned, "/"), "/") {
 		if part == "" || part == "." || part == ".." {
 			return "", apperrors.New(apperrors.E5002, "archive entry escapes the destination").WithDetails(map[string]any{"entry": name})
 		}

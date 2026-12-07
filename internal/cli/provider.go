@@ -59,12 +59,13 @@ func providerListCommand() *urfave.Command {
 				Schema:    model.ProviderListSchema,
 				Providers: list,
 			}
-			human := fmt.Sprintf("providers: %d\n", len(list))
+			var human strings.Builder
+			fmt.Fprintf(&human, "providers: %d\n", len(list))
 			for _, item := range list {
-				human += fmt.Sprintf("- %s (%s) channels=%v variants=%v linkages=%v\n",
+				fmt.Fprintf(&human, "- %s (%s) channels=%v variants=%v linkages=%v\n",
 					item.ID, item.Repository, item.Channels, item.Variants, item.Linkages)
 			}
-			return writeResult(cmd, "provider.list", data, human)
+			return writeResult(cmd, "provider.list", data, human.String())
 		},
 	}
 }

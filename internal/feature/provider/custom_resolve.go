@@ -3,6 +3,7 @@ package provider
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,7 +22,7 @@ func (r *Resolver) resolveCustom(ctx context.Context, req Request, entry Custom)
 		licenseHint = "custom"
 	}
 	summary := CustomSummary(entry)
-	if !contains(summary.Channels, req.Channel) {
+	if !slices.Contains(summary.Channels, req.Channel) {
 		return model.Release{}, apperrors.New(apperrors.E3004, "provider does not support the requested channel").WithDetails(map[string]any{
 			"provider": entry.ID,
 			"channel":  req.Channel,
@@ -96,13 +97,4 @@ func (r *Resolver) resolveCustom(ctx context.Context, req Request, entry Custom)
 		Redistributable: false,
 		Warnings:        warnings,
 	}, nil
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }

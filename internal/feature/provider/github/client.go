@@ -336,10 +336,7 @@ func retryAfter(header http.Header) (time.Duration, bool) {
 		return time.Duration(seconds) * time.Second, true
 	}
 	if when, err := http.ParseTime(raw); err == nil {
-		delay := time.Until(when)
-		if delay < 0 {
-			delay = 0
-		}
+		delay := max(time.Until(when), 0)
 		return delay, true
 	}
 	return 0, false

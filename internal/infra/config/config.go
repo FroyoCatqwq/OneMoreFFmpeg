@@ -129,8 +129,7 @@ func Parse(r io.Reader) (Config, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		// Syntax was already validated above, so the only remaining failures are
 		// unknown keys or type/value mismatches; no message matching is needed.
-		var strictErr *toml.StrictMissingError
-		if stderrors.As(err, &strictErr) {
+		if _, ok := stderrors.AsType[*toml.StrictMissingError](err); ok {
 			return Config{}, apperrors.New(apperrors.E7004, "unknown key in config").WithCause(err.Error())
 		}
 		return Config{}, apperrors.New(apperrors.E7005, "config value type mismatch").WithCause(err.Error())

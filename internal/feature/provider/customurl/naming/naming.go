@@ -10,6 +10,7 @@ package naming
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -44,15 +45,6 @@ var (
 	linkages    = []string{"static", "shared"}
 	formats     = []string{"zip", "tar.gz", "tar.xz", "tar.zst"}
 )
-
-func contains(values []string, v string) bool {
-	for _, item := range values {
-		if item == v {
-			return true
-		}
-	}
-	return false
-}
 
 func sortedCopy(values []string) []string {
 	out := append([]string(nil), values...)
@@ -132,19 +124,19 @@ func (a Artifact) Validate() error {
 	default:
 		return apperrors.New(apperrors.E4002, "release_type must be stable or snapshot")
 	}
-	if !contains(licenses, a.License) {
+	if !slices.Contains(licenses, a.License) {
 		return apperrors.New(apperrors.E4002, "unsupported license").WithDetails(map[string]any{"license": a.License})
 	}
-	if !contains(oses, a.OS) {
+	if !slices.Contains(oses, a.OS) {
 		return apperrors.New(apperrors.E4002, "unsupported os").WithDetails(map[string]any{"os": a.OS})
 	}
-	if !contains(arches, a.Arch) {
+	if !slices.Contains(arches, a.Arch) {
 		return apperrors.New(apperrors.E4002, "unsupported arch").WithDetails(map[string]any{"arch": a.Arch})
 	}
-	if !contains(linkages, a.Linkage) {
+	if !slices.Contains(linkages, a.Linkage) {
 		return apperrors.New(apperrors.E4002, "unsupported linkage").WithDetails(map[string]any{"linkage": a.Linkage})
 	}
-	if !contains(formats, a.Format) {
+	if !slices.Contains(formats, a.Format) {
 		return apperrors.New(apperrors.E4002, "unsupported archive format").WithDetails(map[string]any{"format": a.Format})
 	}
 	return nil
