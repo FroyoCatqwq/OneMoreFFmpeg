@@ -79,6 +79,12 @@ func shimDirectory(system bool) (string, error) {
 	return filepath.Join(home, ".local", "bin"), nil
 }
 
+type shellTarget struct {
+	key    string // "" for primary profile, else short id (bashrc, zshrc, fish, zshenv)
+	path   string
+	syntax string // "posix" or "fish"
+}
+
 func shellProfile(system bool) (string, error) {
 	if system {
 		return "/etc/profile.d/onemoreffmpeg.sh", nil
@@ -90,7 +96,40 @@ func shellProfile(system bool) (string, error) {
 	return filepath.Join(home, ".profile"), nil
 }
 
+// shellProfiles returns all shell profile targets managed for the scope so
+// POSIX sh, bash, zsh and fish all receive ffmpeg and one-more-ffmpeg on PATH.
+func shellProfiles(system bool) ([]shellTarget, error) {
+	if system {
+		targets := []shellTarget{
+			{key: "", path: "/etc/profile.d/onemoreffmpeg.sh", syntax: "posix"},
+			{key: "fish", path: "/etc/fish/conf.d/onemoreffmpeg.fish", syntax: "fish"},
+		}
+		if fi, err := os.Stat("/etc/zsh"); err == nil && fi.IsDir() {
+			targets = append(targets, shellTarget{key: "zshenv", path: "/etc/zsh/zshenv", syntax: "posix"})
+		}
+		return targets, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, apperrors.New(apperrors.E9003, "home directory cannot be determined").WithCause(err.Error())
+	}
+	return []shellTarget{
+		{key: "", path: filepath.Join(home, ".profile"), syntax: "posix"},
+		{key: "bashrc", path: filepath.Join(home, ".bashrc"), syntax: "posix"},
+		{key: "zshrc", path: filepath.Join(home, ".zshrc"), syntax: "posix"},
+		{key: "fish", path: filepath.Join(home, ".config", "fish", "conf.d", "onemoreffmpeg.fish"), syntax: "fish"},
+	}, nil
+}
+
 func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'" }
+
+// fishQuote quotes value as a single-quoted fish string. In fish, backslash
+// and single quote are special inside single quotes.
+func fishQuote(value string) string {
+	escaped := strings.ReplaceAll(value, `\`, `\\`)
+	escaped = strings.ReplaceAll(escaped, `'`, `\'`)
+	return "'" + escaped + "'"
+}
 
 // --- shell rc file handling ----------------------------------------------
 
@@ -142,7 +181,7 @@ func stripShellRCBlock(body string) string {
 	return body[:start] + body[end+len(shellRCMarkerEnd):]
 }
 
-func filterUnsetShellRCBlock(block string, opts ApplyOptions) string {
+func filterUnsetShellRCBlock(block string, opts ApplyOptions, syntax string) string {
 	if block == "" {
 		return ""
 	}
@@ -152,7 +191,24 @@ func filterUnsetShellRCBlock(block string, opts ApplyOptions) string {
 		if trimmed == "" || trimmed == shellRCMarkerStart || trimmed == shellRCMarkerEnd {
 			continue
 		}
-		if strings.HasPrefix(trimmed, "export PATH=") {
+		if syntax == "fish" {
+			if strings.Contains(trimmed, "$PATH") || strings.HasPrefix(trimmed, "fish_add_path ") {
+				if opts.NoPath {
+					kept = append(kept, line)
+				}
+				continue
+			}
+			if strings.HasPrefix(trimmed, "set -gx ONE_MORE_FFMPEG_DIR ") ||
+				strings.HasPrefix(trimmed, "set -gx FFMPEG_DIR ") ||
+				strings.HasPrefix(trimmed, "set -gx LAE_FFMPEG_DIR ") {
+				if opts.NoVariables {
+					kept = append(kept, line)
+				}
+				continue
+			}
+			continue
+		}
+		if strings.HasPrefix(trimmed, "export PATH=") || strings.HasPrefix(trimmed, `case ":$PATH:" in`) {
 			if opts.NoPath {
 				kept = append(kept, line)
 			}
@@ -185,7 +241,7 @@ func parseShellRCMode(raw string) os.FileMode {
 	return os.FileMode(parsed) & 0o777
 }
 
-func updateShellRC(profile, body, desired, journalDir string, details map[string]string) error {
+func updateShellRCWithPrefix(profile, body, desired, journalDir string, details map[string]string, prefix string) error {
 	if err := os.MkdirAll(journalDir, 0o755); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc backup directory cannot be created").WithCause(err.Error())
 	}
@@ -199,13 +255,27 @@ func updateShellRC(profile, body, desired, journalDir string, details map[string
 	if writeErr != nil || closeErr != nil {
 		return apperrors.New(apperrors.E5009, "shell rc backup cannot be written").WithCause(fmt.Sprint(writeErr, closeErr))
 	}
-	details["shell_rc_backup"] = backupPath
+	details[prefix+"backup"] = backupPath
 	stripped := stripShellRCBlock(body)
 	updated := stripped
 	if desired != "" {
 		updated = strings.TrimRight(stripped, "\n") + desired
 	}
-	mode := parseShellRCMode(details["shell_rc_mode"])
+	// If this is a dedicated drop-in file we own (or a file that did not exist
+	// before) and stripping leaves it empty, remove it cleanly instead of leaving
+	// an empty file behind.
+	baseName := strings.ToLower(filepath.Base(profile))
+	isDedicatedDropIn := baseName == "onemoreffmpeg.fish" || baseName == "onemoreffmpeg.sh"
+	if strings.TrimSpace(updated) == "" && (details[prefix+"existed"] == "0" || isDedicatedDropIn) {
+		if err := os.Remove(profile); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return apperrors.New(apperrors.E5009, "shell rc cannot be removed").WithCause(err.Error())
+		}
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(profile), 0o755); err != nil {
+		return apperrors.New(apperrors.E5009, "shell rc directory cannot be created").WithCause(err.Error())
+	}
+	mode := parseShellRCMode(details[prefix+"mode"])
 	if err := writeFileAtomic(profile, []byte(updated), mode); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc cannot be written").WithCause(err.Error())
 	}
@@ -226,6 +296,9 @@ func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) erro
 	if mode == 0 {
 		mode = 0o644
 	}
+	if err := os.MkdirAll(filepath.Dir(profile), 0o755); err != nil {
+		return apperrors.New(apperrors.E5009, "shell rc directory cannot be created").WithCause(err.Error())
+	}
 	return writeFileAtomic(profile, content, mode)
 }
 
@@ -240,10 +313,8 @@ func writeShim(path, target string) error {
 }
 
 // validManagedShimBody reports whether body exactly matches the shim template
-// this tool produces. A journal is untrusted input: writing its raw
-// "shim_*_body" into /usr/local/bin during rollback would let a forged journal
-// persist an arbitrary script as root. Only the fixed three-line template with
-// a single quoted exec target is accepted.
+// this tool produces. Only the fixed three-line template with a single quoted
+// exec target is accepted.
 func validManagedShimBody(body string) bool {
 	prefix := "#!/bin/sh\n" + shimMarker + "\nexec "
 	afterPrefix, ok := strings.CutPrefix(body, prefix)
@@ -274,6 +345,30 @@ func validManagedShimBody(body string) bool {
 		}
 		inner = rest
 	}
+}
+
+func formatWindowsShimBody(targetExe string) (string, bool) {
+	if !filepath.IsAbs(targetExe) || strings.ContainsAny(targetExe, "\"\r\n&|<>%^!\x00") {
+		return "", false
+	}
+	return "@echo off\r\n" + winShimMarker + "\r\n\"" + targetExe + "\" %*\r\n", true
+}
+
+func validManagedWindowsShimBody(body string) bool {
+	normalized := strings.ReplaceAll(body, "\r\n", "\n")
+	prefix := "@echo off\n" + winShimMarker + "\n\""
+	after, ok := strings.CutPrefix(normalized, prefix)
+	if !ok {
+		return false
+	}
+	target, ok := strings.CutSuffix(after, "\" %*\n")
+	if !ok || target == "" {
+		return false
+	}
+	if strings.ContainsAny(target, "\"\r\n&|<>%^!\x00") {
+		return false
+	}
+	return filepath.IsAbs(target)
 }
 
 func writeFileAtomic(path string, payload []byte, mode os.FileMode) error {

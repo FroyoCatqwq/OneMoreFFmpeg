@@ -88,6 +88,7 @@ func oneKeyInstallCommand() *urfave.Command {
 					Progress:     progress,
 					Runner:       newInstallRunner(),
 				},
+				SelfExecutable:  resolveSelfExecutable(),
 				NoEnv:           cmd.Bool("no-env"),
 				NoPath:          cmd.Bool("no-path"),
 				NoVariables:     cmd.Bool("no-variables"),
@@ -114,7 +115,7 @@ func oneKeyInstallCommand() *urfave.Command {
 					human.WriteString("- " + op + "\n")
 				}
 				if res.Env.Applied {
-					human.WriteString("open a new terminal to use ffmpeg\n")
+					human.WriteString("open a new shell to use ffmpeg and one-more-ffmpeg\n")
 				}
 			}
 			return writeResult(cmd, "one-key-install-ffmpeg", res.Install, human.String())
@@ -148,6 +149,7 @@ func oneKeyUninstallCommand() *urfave.Command {
 			res, err := app.OneKeyUninstall(ctx, app.OneKeyUninstallRequest{
 				DataRoot:        dataRoot,
 				Root:            strings.TrimSpace(cmd.String("root")),
+				SelfExecutable:  resolveSelfExecutable(),
 				Apply:           !cmd.Bool("dry-run"),
 				NoEnv:           cmd.Bool("no-env"),
 				NoPath:          cmd.Bool("no-path"),

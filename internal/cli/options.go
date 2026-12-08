@@ -30,38 +30,71 @@ func detectionFlags() []urfave.Flag {
 	}
 }
 
+// stringFlagInChain returns the flag value from the deepest command in cmd's
+// lineage that explicitly set name, falling back to cmd's default value.
+func stringFlagInChain(cmd *urfave.Command, name string) string {
+	for _, c := range cmd.Lineage() {
+		if c.IsSet(name) {
+			return c.String(name)
+		}
+	}
+	return cmd.String(name)
+}
+
+func boolFlagInChain(cmd *urfave.Command, name string) bool {
+	for _, c := range cmd.Lineage() {
+		if c.IsSet(name) {
+			return c.Bool(name)
+		}
+	}
+	return cmd.Bool(name)
+}
+
+func isFlagSetInChain(cmd *urfave.Command, name string) bool {
+	for _, c := range cmd.Lineage() {
+		if c.IsSet(name) {
+			return true
+		}
+	}
+	return false
+}
+
 // enforceTimeoutBudget applies the detect-only rule that the discovery budget
 // must cover a single probe. validate/capabilities do not use the discovery
 // budget, so their --probe-timeout may legitimately be larger.
 func parseDetectOptions(cmd *urfave.Command, enforceTimeoutBudget bool) (appdetect.Options, error) {
-	opts := appdetect.DefaultOptions()
-	opts.Dir = cmd.String("dir")
-	opts.Recursive = cmd.Bool("recursive")
-	opts.Scan = cmd.Bool("scan")
-	opts.Roots = parseRoots(cmd.String("roots"))
-	opts.IncludeRemovable = cmd.Bool("include-removable")
-	opts.IncludeNetwork = cmd.Bool("include-network")
-	opts.NoPath = cmd.Bool("no-path")
-	opts.NoEnv = cmd.Bool("no-env")
-	opts.NoCommon = cmd.Bool("no-common")
-	opts.NoValidate = cmd.Bool("no-validate")
+	return parseDetectOptionsInChain(cmd, enforceTimeoutBudget)
+}
 
-	maxDepth, err := parseNonNegativeInt(cmd.String("max-depth"), "max-depth")
+func parseDetectOptionsInChain(cmd *urfave.Command, enforceTimeoutBudget bool) (appdetect.Options, error) {
+	opts := appdetect.DefaultOptions()
+	opts.Dir = stringFlagInChain(cmd, "dir")
+	opts.Recursive = boolFlagInChain(cmd, "recursive")
+	opts.Scan = boolFlagInChain(cmd, "scan")
+	opts.Roots = parseRoots(stringFlagInChain(cmd, "roots"))
+	opts.IncludeRemovable = boolFlagInChain(cmd, "include-removable")
+	opts.IncludeNetwork = boolFlagInChain(cmd, "include-network")
+	opts.NoPath = boolFlagInChain(cmd, "no-path")
+	opts.NoEnv = boolFlagInChain(cmd, "no-env")
+	opts.NoCommon = boolFlagInChain(cmd, "no-common")
+	opts.NoValidate = boolFlagInChain(cmd, "no-validate")
+
+	maxDepth, err := parseNonNegativeInt(stringFlagInChain(cmd, "max-depth"), "max-depth")
 	if err != nil {
 		return opts, err
 	}
 	opts.MaxDepth = maxDepth
-	maxFiles, err := parsePositiveInt(cmd.String("max-files"), "max-files")
+	maxFiles, err := parsePositiveInt(stringFlagInChain(cmd, "max-files"), "max-files")
 	if err != nil {
 		return opts, err
 	}
 	opts.MaxFiles = maxFiles
-	timeoutSeconds, err := parseSeconds(cmd.String("timeout"), "timeout")
+	timeoutSeconds, err := parseSeconds(stringFlagInChain(cmd, "timeout"), "timeout")
 	if err != nil {
 		return opts, err
 	}
 	opts.Timeout = time.Duration(timeoutSeconds) * time.Second
-	probeSeconds, err := parseSeconds(cmd.String("probe-timeout"), "probe-timeout")
+	probeSeconds, err := parseSeconds(stringFlagInChain(cmd, "probe-timeout"), "probe-timeout")
 	if err != nil {
 		return opts, err
 	}
@@ -94,14 +127,14 @@ func rejectExtraArgs(cmd *urfave.Command) error {
 	return apperrors.New(apperrors.E7001, "unexpected positional arguments").WithDetails(map[string]any{"args": cmd.Args().Slice()})
 }
 
-// rejectDirDiscoveryConflict guards commands that resolve exactly one
-// installation from --dir: discovery flags would be silently ignored otherwise.
-func rejectDirDiscoveryConflict(cmd *urfave.Command, dir string) error {
-	if dir == "" {
+// rejectPathDiscoveryConflictInChain guards commands that resolve exactly one
+// installation from --dir or --ffmpeg: discovery flags would be silently ignored otherwise.
+func rejectPathDiscoveryConflictInChain(cmd *urfave.Command, dir, ffmpegPath string) error {
+	if strings.TrimSpace(dir) == "" && strings.TrimSpace(ffmpegPath) == "" {
 		return nil
 	}
-	if cmd.Bool("scan") || cmd.Bool("recursive") || strings.TrimSpace(cmd.String("roots")) != "" {
-		return apperrors.New(apperrors.E7001, "--dir cannot be combined with --scan, --recursive or --roots")
+	if boolFlagInChain(cmd, "scan") || boolFlagInChain(cmd, "recursive") || strings.TrimSpace(stringFlagInChain(cmd, "roots")) != "" {
+		return apperrors.New(apperrors.E7001, "--dir/--ffmpeg cannot be combined with --scan, --recursive or --roots")
 	}
 	return nil
 }

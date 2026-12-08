@@ -1,10 +1,10 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.1+ 现行，契约已冻结
-> 范围：v1 只支持用户列出的 13 个 FFmpeg 参数 / 能力入口
+> 状态：v1.2+ 现行，契约已冻结
+> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），并支持单列表与单 `-h <topic>` 快速查询；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、保留原文哈希
-> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities`
-> 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)
+> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
+> 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)
 
 ---
 
@@ -12,27 +12,32 @@
 
 | 参数 | 输出主题 | 结构化字段 | 说明 |
 |---|---|---|---|
-| `-L` | license | `license.raw` | show license |
-| `-license` | license | `license.raw` | show license |
-| `-h <topic>` | help topic | `help[topic].raw` | topic 必须 allowlist |
+| `-L` | license | `license` | show license |
+| `-license` | license | `license` | show license |
+| `-h <topic>` | help topic | `help[topic]` / `capability-help/v1` | topic 必须 allowlist；显式 `--help-topic` 或 `capabilities topic` 仅运行此命令 |
 | `-version` | version | `version.*` | 版本与 build 信息 |
 | `-muxers` | muxers | `muxers[]` | 可用封装器 |
 | `-demuxers` | demuxers | `demuxers[]` | 可用解封装器 |
 | `-devices` | devices | `devices[]` | 可用设备 |
 | `-decoders` | decoders | `decoders[]` | 可用解码器 |
 | `-encoders` | encoders | `encoders[]` | 可用编码器 |
+| `-codecs` | codecs | `codecs[]` | 编解码器总表 |
 | `-filters` | filters | `filters[]` | 可用滤镜 |
+| `-hwaccels` | hwaccels | `hwaccels[]` | 硬件加速方法（cuda/vulkan/qsv/amf/vaapi 等） |
+| `-protocols` | protocols | `protocols[]` | 输入/输出协议（含 `I`/`O`/`IO` 标志） |
+| `-bsfs` | bsfs | `bsfs[]` | 比特流滤镜（Bitstream filters） |
 | `-pix_fmts` | pix_fmts | `pixel_formats[]` | 像素格式 |
 | `-layouts` | layouts | `channel_layouts[]` | 标准声道布局 |
 | `-sample_fmts` | sample_fmts | `sample_formats[]` | 音频采样格式 |
+| `-buildconf` | buildconf | `buildconf[]` | 编译配置标志（`--enable-*` 等） |
 
-注意：表里是 13 行，因为 `-L` 与 `-license` 是两个独立命令；用户列出的能力入口共 13 个，v1 按 13 个可调用参数实现。
+注：默认输出精简结构化数据（不含 `raw` 字段）；仅当传入全局 `--raw` 标志时才输出 `raw`。
 
 ---
 
 ## 2. 调用规则
 
-- 调用目标固定为已验证的 `ffmpeg` 可执行文件；
+- 调用目标固定为已验证的 `ffmpeg` 可执行文件（未指定 `--installation-id`/`--dir`/`--ffmpeg` 时自动发现；存在多个 FFmpeg 时交互终端提示选择，非交互/CI/`--json` 返回候选列表与操作指引）；
 - 不通过 shell；
 - 参数数组直接传递；
 - 每个命令独立 timeout；
@@ -42,12 +47,14 @@
 - stderr 保存摘要与 hash；
 - 退出码非 0 记为 `command_failed`，不让整个 capabilities 调用崩溃；
 - `-h <topic>` 的 topic 只允许：
-  - `full`
+  - `full` / `long`
   - `decoder=<name>`
   - `encoder=<name>`
   - `filter=<name>`
   - `muxer=<name>`
   - `demuxer=<name>`
+  - `bsf=<name>`
+  - `protocol=<name>`
 - 不在 allowlist 的 topic 直接拒绝，避免参数注入。
 
 ---

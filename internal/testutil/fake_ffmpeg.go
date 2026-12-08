@@ -73,14 +73,31 @@ func main() {
 		argEnv = "OMF_FAKE_STDOUT_DECODERS"
 	case "-encoders":
 		argEnv = "OMF_FAKE_STDOUT_ENCODERS"
+	case "-codecs":
+		argEnv = "OMF_FAKE_STDOUT_CODECS"
 	case "-filters":
 		argEnv = "OMF_FAKE_STDOUT_FILTERS"
+	case "-hwaccels":
+		argEnv = "OMF_FAKE_STDOUT_HWACCELS"
+	case "-protocols":
+		argEnv = "OMF_FAKE_STDOUT_PROTOCOLS"
+	case "-bsfs":
+		argEnv = "OMF_FAKE_STDOUT_BSFS"
 	case "-pix_fmts":
 		argEnv = "OMF_FAKE_STDOUT_PIX_FMTS"
 	case "-layouts":
 		argEnv = "OMF_FAKE_STDOUT_LAYOUTS"
 	case "-sample_fmts":
 		argEnv = "OMF_FAKE_STDOUT_SAMPLE_FMTS"
+	case "-buildconf":
+		argEnv = "OMF_FAKE_STDOUT_BUILDCONF"
+	}
+	if arg == "-h" && len(os.Args) > 2 {
+		topicKey := "OMF_FAKE_STDOUT_HELP_" + strings.ToUpper(strings.NewReplacer("=", "_", "-", "_", ".", "_").Replace(os.Args[2]))
+		if s := os.Getenv(topicKey); s != "" {
+			fmt.Print(s)
+			argEnv = ""
+		}
 	}
 	if argEnv != "" {
 		if s := os.Getenv(argEnv); s != "" {
@@ -223,9 +240,15 @@ func (f *FakeFFmpeg) CapabilityEnv() []string {
 		"OMF_FAKE_STDOUT_DEVICES=Devices:\n D. = Demuxing supported\n .E = Muxing supported\n --\n D dshow DirectShow capture\n",
 		"OMF_FAKE_STDOUT_DECODERS=Decoders:\n V..... = Video\n A..... = Audio\n ------\n V....D h264 H.264 / AVC\n A....D aac AAC (Advanced Audio Coding)\n",
 		"OMF_FAKE_STDOUT_ENCODERS=Encoders:\n V..... = Video\n ------\n V....D libx264 H.264 encoder\n",
+		"OMF_FAKE_STDOUT_CODECS=Codecs:\n D..... = Decoding supported\n .E.... = Encoding supported\n ------\n DEV.LS h264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10\n",
 		"OMF_FAKE_STDOUT_FILTERS=Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video\n",
+		"OMF_FAKE_STDOUT_HWACCELS=Hardware acceleration methods:\ncuda\nvulkan\n",
+		"OMF_FAKE_STDOUT_PROTOCOLS=Supported file protocols:\nInput:\n  file\n  http\nOutput:\n  file\n  pipe\n",
+		"OMF_FAKE_STDOUT_BSFS=Bitstream filters:\nh264_mp4toannexb\naac_adtstoasc\n",
 		"OMF_FAKE_STDOUT_PIX_FMTS=Pixel formats:\n I.... = Supported Input\n .O... = Supported Output\n --\n IO... yuv420p planar YUV 4:2:0, 12bpp\n",
 		"OMF_FAKE_STDOUT_LAYOUTS=Individual channels:\n NAME DESCRIPTION\n FL front left\n FR front right\n\nStandard channel layouts:\n NAME DECOMPOSITION\n stereo FL+FR\n",
 		"OMF_FAKE_STDOUT_SAMPLE_FMTS=name depth\n u8 8\n s16 16\n",
+		"OMF_FAKE_STDOUT_BUILDCONF=  configuration:\n    --enable-gpl\n    --enable-version3\n    --enable-cuda-nvcc\n",
+		"OMF_FAKE_STDOUT_HELP_ENCODER_LIBX264=Encoder libx264 [libx264 H.264 / AVC]:\n    General capabilities: dr1 delay threads\n    Supported pixel formats: yuv420p nv12\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset (default \"medium\")\n  -crf               <float>      E..V....... Select the quality for constant quality mode (default -1)\n",
 	)
 }

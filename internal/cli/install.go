@@ -21,14 +21,21 @@ func installCommand() *urfave.Command {
 	flags = append(flags,
 		&urfave.StringFlag{Name: "release", Usage: "offline release JSON (skips resolve)"},
 		&urfave.StringFlag{Name: "artifact", Usage: "downloaded archive path (absolute)"},
-		&urfave.BoolFlag{Name: "apply", Usage: "actually install (default is dry-run)"},
+		&urfave.BoolFlag{Name: "apply", Usage: "actually install and configure PATH/env (default is dry-run)"},
 		&urfave.BoolFlag{Name: "force", Usage: "replace an existing install directory"},
-		&urfave.BoolFlag{Name: "no-current", Usage: "do not update the current pointer"},
+		&urfave.BoolFlag{Name: "no-current", Usage: "do not update the current pointer (also skips env updates)"},
 		&urfave.BoolFlag{Name: "emit-trio-lock", Usage: "write ffmpeg-trio.lock inside the install directory"},
+		&urfave.BoolFlag{Name: "no-env", Usage: "skip PATH, variable, shim and shell rc updates"},
+		&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during environment setup"},
+		&urfave.BoolFlag{Name: "no-variables", Usage: "do not set ONE_MORE_FFMPEG_* variables"},
+		&urfave.BoolFlag{Name: "no-shell-rc", Usage: "do not update shell profiles on POSIX"},
+		&urfave.BoolFlag{Name: "lae-compat", Usage: "also set legacy LiveArchiveEncoder FFmpeg variables"},
+		&urfave.BoolFlag{Name: "system", Usage: "write system-level environment scope (requires Administrator/root)"},
+		&urfave.BoolFlag{Name: "authorize-system", Usage: "permit system-scope dry-run preview when not elevated"},
 	)
 	return &urfave.Command{
 		Name:  "install",
-		Usage: "extract a downloaded archive into a versioned directory (dry-run by default)",
+		Usage: "extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dry-run by default)",
 		Flags: flags,
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectExtraArgs(cmd); err != nil {
@@ -73,32 +80,55 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 			return output.NewProgress(stderr, label, total)
 		}
 	}
-	result, err := app.InstallRelease(ctx, app.InstallRequest{
-		DataRoot:     dataRoot,
-		Release:      release,
-		ArtifactPath: strings.TrimSpace(cmd.String("artifact")),
-		DownloadDir:  downloadDir,
-		MaxBytes:     cfg.Download.MaxBytes,
-		MaxRedirects: cfg.Download.MaxRedirects,
-		Timeout:      timeout,
-		Apply:        cmd.Bool("apply"),
-		Force:        cmd.Bool("force"),
-		NoCurrent:    cmd.Bool("no-current"),
-		EmitLock:     cmd.Bool("emit-trio-lock"),
-		AllowNonfree: cmd.Bool("allow-nonfree"),
-		Warn:         warnToStderr(ctx),
-		Progress:     progress,
-		Runner:       newInstallRunner(),
+	noCurrent := cmd.Bool("no-current")
+	skipEnv := cmd.Bool("no-env") || noCurrent
+
+	res, err := app.OneKeyInstall(ctx, app.OneKeyInstallRequest{
+		Install: app.InstallRequest{
+			DataRoot:     dataRoot,
+			Release:      release,
+			ArtifactPath: strings.TrimSpace(cmd.String("artifact")),
+			DownloadDir:  downloadDir,
+			MaxBytes:     cfg.Download.MaxBytes,
+			MaxRedirects: cfg.Download.MaxRedirects,
+			Timeout:      timeout,
+			Apply:        cmd.Bool("apply"),
+			Force:        cmd.Bool("force"),
+			NoCurrent:    noCurrent,
+			EmitLock:     cmd.Bool("emit-trio-lock"),
+			AllowNonfree: cmd.Bool("allow-nonfree"),
+			Warn:         warnToStderr(ctx),
+			Progress:     progress,
+			Runner:       newInstallRunner(),
+		},
+		SelfExecutable:  resolveSelfExecutable(),
+		NoEnv:           skipEnv,
+		NoPath:          cmd.Bool("no-path"),
+		NoVariables:     cmd.Bool("no-variables"),
+		NoShellRC:       cmd.Bool("no-shell-rc"),
+		LAECompat:       cmd.Bool("lae-compat"),
+		System:          cmd.Bool("system"),
+		AuthorizeSystem: cmd.Bool("authorize-system"),
 	})
 	if err != nil {
 		return err
 	}
-	human := fmt.Sprintf("root: %s\ncurrent: %s\ninstallation: %s\n",
-		result.RootDir, result.CurrentPointer, result.InstallationID)
-	if result.DryRun {
-		human = "dry-run (use --apply to install)\n" + human
+	var human strings.Builder
+	if res.Install.DryRun {
+		human.WriteString("dry-run (use --apply to install)\n")
 	}
-	return writeResult(cmd, "install", result, human)
+	fmt.Fprintf(&human, "root: %s\ncurrent: %s\ninstallation: %s\n",
+		res.Install.RootDir, res.Install.CurrentPointer, res.Install.InstallationID)
+	if !res.EnvSkipped {
+		fmt.Fprintf(&human, "env: applied=%v journal=%s\n", res.Env.Applied, emptyAs(res.Env.JournalID, "-"))
+		for _, op := range res.Env.Operations {
+			human.WriteString("- " + op + "\n")
+		}
+		if res.Env.Applied {
+			human.WriteString("open a new shell to use ffmpeg and one-more-ffmpeg\n")
+		}
+	}
+	return writeResult(cmd, "install", res.Install, human.String())
 }
 
 func newInstallRunner() ffexec.Runner {

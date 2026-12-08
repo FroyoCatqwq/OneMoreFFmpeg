@@ -7,11 +7,14 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 const (
@@ -37,10 +40,53 @@ func canonicalRoot(path string) string {
 	if err != nil {
 		abs = filepath.Clean(path)
 	}
-	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		abs = real
+	if resolved, err := resolvePathChain(abs); err == nil {
+		abs = resolved
 	}
 	return filepath.Clean(abs)
+}
+
+// resolvePathChain resolves both symlinks and Windows NTFS junctions along the
+// path so a managed `current/bin` junction and its target `apps/.../bin`
+// deduplicate to the same canonical root.
+func resolvePathChain(path string) (string, error) {
+	cur := filepath.Clean(path)
+	for range 16 {
+		if real, err := filepath.EvalSymlinks(cur); err == nil && real != "" {
+			cur = filepath.Clean(real)
+		}
+		resolved, changed := resolveAncestorJunction(cur)
+		if !changed {
+			return cur, nil
+		}
+		cur = resolved
+	}
+	return cur, nil
+}
+
+func resolveAncestorJunction(path string) (string, bool) {
+	// Walk from path upward to catch junctions on parent segments (e.g.
+	// <data-root>/current/bin where `current` is a junction).
+	cur := filepath.Clean(path)
+	var tail []string
+	for {
+		if platform.IsLink(cur) {
+			if target, err := platform.ResolveLink(cur); err == nil && target != "" {
+				parts := make([]string, 0, len(tail)+1)
+				parts = append(parts, filepath.Clean(target))
+				for _, t := range slices.Backward(tail) {
+					parts = append(parts, t)
+				}
+				return filepath.Join(parts...), true
+			}
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return path, false
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
 }
 
 func rootKey(path string) string {
@@ -59,7 +105,7 @@ func resolveDirs(raw string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if real, err := filepath.EvalSymlinks(abs); err == nil {
+	if real, err := resolvePathChain(abs); err == nil {
 		abs = real
 	}
 	fi, err := os.Stat(abs)
@@ -169,13 +215,14 @@ func sourceList(sources map[string]bool) []string {
 }
 
 func commonDirs() []string {
+	dirs := managedDirs()
 	home, _ := os.UserHomeDir()
 	if runtime.GOOS == "windows" {
 		localAppData := os.Getenv("LOCALAPPDATA")
-		dirs := []string{
+		dirs = append(dirs,
 			`C:\ffmpeg\bin`,
 			`C:\Program Files\ffmpeg\bin`,
-		}
+		)
 		if localAppData != "" {
 			dirs = append(dirs, filepath.Join(localAppData, "Programs", "ffmpeg", "bin"))
 		}
@@ -184,13 +231,56 @@ func commonDirs() []string {
 		}
 		return dirs
 	}
-	dirs := []string{
+	dirs = append(dirs,
 		"/usr/bin",
 		"/usr/local/bin",
 		"/opt/ffmpeg/bin",
-	}
+	)
 	if home != "" {
 		dirs = append(dirs, filepath.Join(home, ".local", "bin"))
 	}
 	return dirs
+}
+
+// managedDirs returns OneMoreFFmpeg-managed installation bin directories under
+// <data-root>/current and <data-root>/apps/<provider>/<tag> so auto-discovery
+// finds managed installations even before a shell restarts with updated PATH.
+func managedDirs() []string {
+	dataRoot, err := paths.DataRoot()
+	if err != nil || strings.TrimSpace(dataRoot) == "" {
+		return nil
+	}
+	var out []string
+	addIfDir := func(candidate string) {
+		if fi, err := os.Stat(candidate); err == nil && fi.IsDir() {
+			out = append(out, candidate)
+		}
+	}
+	currentDir := filepath.Join(dataRoot, "current")
+	addIfDir(filepath.Join(currentDir, "bin"))
+	addIfDir(currentDir)
+	appsDir := filepath.Join(dataRoot, "apps")
+	providers, err := os.ReadDir(appsDir)
+	if err != nil {
+		return out
+	}
+	for _, prov := range providers {
+		if !prov.IsDir() {
+			continue
+		}
+		provDir := filepath.Join(appsDir, prov.Name())
+		tags, err := os.ReadDir(provDir)
+		if err != nil {
+			continue
+		}
+		for _, tag := range tags {
+			if !tag.IsDir() {
+				continue
+			}
+			tagDir := filepath.Join(provDir, tag.Name())
+			addIfDir(filepath.Join(tagDir, "bin"))
+			addIfDir(tagDir)
+		}
+	}
+	return out
 }

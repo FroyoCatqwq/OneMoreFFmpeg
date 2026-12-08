@@ -1,0 +1,84 @@
+package capabilities_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
+)
+
+func TestCollectHelpRunsOnlyTopicCommandAndCaches(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	collector := newCollector(fake)
+	// Fail all other capability commands to prove CollectHelp only executes -h <topic>.
+	collector.Runner.Env = append(fake.CapabilityEnv(),
+		"OMF_FAKE_FAIL_ARGS=-decoders,-encoders,-filters,-muxers,-demuxers,-hwaccels")
+	cacheDir := t.TempDir()
+	opts := appcaps.Options{
+		Installation: testInstallation(fake),
+		CacheDir:     cacheDir,
+	}
+
+	first, err := collector.CollectHelp(t.Context(), opts, "encoder=libx264")
+	require.NoError(t, err)
+	require.Equal(t, model.CapabilityHelpSchema, first.Schema)
+	require.Equal(t, "encoder=libx264", first.Topic)
+	require.Equal(t, "-h encoder=libx264", first.Command)
+	require.True(t, first.Found)
+	require.False(t, first.CacheHit)
+	require.Contains(t, first.Summary, "Encoder libx264")
+	require.Len(t, first.Capabilities, 2)
+	require.Len(t, first.Options, 2)
+	require.Equal(t, "-preset", first.Options[0].Name)
+	require.Equal(t, "<string>", first.Options[0].Type)
+	require.NotEmpty(t, first.Raw)
+
+	// Cached hit still works even when -h fails subsequently.
+	collector.Runner.Env = append(fake.CapabilityEnv(), "OMF_FAKE_FAIL_ARGS=-h")
+	second, err := collector.CollectHelp(t.Context(), opts, "encoder=libx264")
+	require.NoError(t, err)
+	require.True(t, second.CacheHit)
+	require.Equal(t, first.Options, second.Options)
+	require.Equal(t, first.Raw, second.Raw)
+
+	// StripRaw drops Raw without mutating cached data.
+	stripped := second.StripRaw()
+	require.Empty(t, stripped.Raw)
+	require.NotEmpty(t, second.Raw)
+}
+
+func TestCollectListExtendedKindsAndFiltering(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	collector := newCollector(fake)
+	opts := appcaps.Options{Installation: testInstallation(fake), NoCache: true}
+
+	hw, err := collector.CollectList(t.Context(), opts, "hwaccels")
+	require.NoError(t, err)
+	require.Len(t, hw.Entries, 2)
+	require.Equal(t, "cuda", hw.Entries[0].Name)
+	require.Equal(t, "vulkan", hw.Entries[1].Name)
+
+	filtered := appcaps.FilterList(hw, "CUDA", "")
+	require.Equal(t, 2, filtered.TotalEntries)
+	require.Len(t, filtered.Entries, 1)
+	require.Equal(t, "cuda", filtered.Entries[0].Name)
+
+	protos, err := collector.CollectList(t.Context(), opts, "protocols")
+	require.NoError(t, err)
+	ioProtos := appcaps.FilterList(protos, "", "IO")
+	require.Len(t, ioProtos.Entries, 1)
+	require.Equal(t, "file", ioProtos.Entries[0].Name)
+
+	bsfs, err := collector.CollectList(t.Context(), opts, "bsfs")
+	require.NoError(t, err)
+	require.Len(t, bsfs.Entries, 2)
+
+	bc, err := collector.CollectList(t.Context(), opts, "buildconf")
+	require.NoError(t, err)
+	cudaConf := appcaps.FilterList(bc, "cuda", "")
+	require.Len(t, cudaConf.Entries, 1)
+	require.Equal(t, "--enable-cuda-nvcc", cudaConf.Entries[0].Name)
+}

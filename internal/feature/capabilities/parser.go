@@ -11,9 +11,10 @@ import (
 )
 
 var (
-	flagPattern     = regexp.MustCompile(`^[A-Za-z.]{1,8}$`)
-	versionPattern  = regexp.MustCompile(`(?im)^(?:ffmpeg|ffprobe|ffplay)\s+version\s+(\S+)`)
-	helpMissPattern = regexp.MustCompile(`^(?:Codec '[^']+' is not recognized by FFmpeg\.|Codec '[^']+' is known to FFmpeg, but no (?:decoders?|encoders?) for it (?:is|are) available\.|Unknown (?:filter|format|decoder|encoder) '[^']+'\.)`)
+	flagPattern      = regexp.MustCompile(`^[A-Za-z.]{1,8}$`)
+	versionPattern   = regexp.MustCompile(`(?im)^(?:ffmpeg|ffprobe|ffplay)\s+version\s+(\S+)`)
+	helpMissPattern  = regexp.MustCompile(`^(?:Codec '[^']+' is not recognized by FFmpeg\.|Codec '[^']+' is known to FFmpeg, but no (?:decoders?|encoders?) for it (?:is|are) available\.|Unknown (?:filter|format|decoder|encoder|bitstream filter|protocol) '[^']+'\.|No help available for )`)
+	helpOptionLineRe = regexp.MustCompile(`^\s*(-[A-Za-z0-9._+-]+)\s+(?:(<[^>]+>)\s+)?([A-Za-z.]{4,12})(?:\s+(.*))?$`)
 )
 
 func parseVersion(raw string) model.VersionInfo {
@@ -89,8 +90,14 @@ func firstContentLineMatches(raw string) bool {
 
 func parseList(kind, raw string) ([]model.CapabilityEntry, int) {
 	switch kind {
-	case "muxers", "demuxers", "devices", "decoders", "encoders", "filters", "pixel_formats":
+	case "muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters", "pixel_formats":
 		return parseFlagList(raw)
+	case "hwaccels", "bsfs":
+		return parseWordList(raw)
+	case "protocols":
+		return parseProtocols(raw)
+	case "buildconf":
+		return parseBuildConf(raw)
 	case "channel_layouts":
 		return parseChannelLayouts(raw)
 	case "sample_formats":
@@ -98,6 +105,194 @@ func parseList(kind, raw string) ([]model.CapabilityEntry, int) {
 	default:
 		return []model.CapabilityEntry{}, 0
 	}
+}
+
+func parseWordList(raw string) ([]model.CapabilityEntry, int) {
+	entries := make([]model.CapabilityEntry, 0)
+	unknown := 0
+	scanner := newScanner(raw)
+	for scanner.Scan() {
+		rawLine := scanner.Text()
+		line := strings.TrimSpace(rawLine)
+		if skipCapabilityLine(line) {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		entries = append(entries, model.CapabilityEntry{
+			Name:        fields[0],
+			Description: strings.Join(fields[1:], " "),
+			Raw:         rawLine,
+		})
+	}
+	if scanner.Err() != nil {
+		unknown++
+	}
+	return normalizeEntries(entries), unknown
+}
+
+func parseProtocols(raw string) ([]model.CapabilityEntry, int) {
+	type protoState struct {
+		in  bool
+		out bool
+		raw string
+	}
+	order := make([]string, 0)
+	seen := map[string]*protoState{}
+	section := ""
+	unknown := 0
+	scanner := newScanner(raw)
+	for scanner.Scan() {
+		rawLine := scanner.Text()
+		line := strings.TrimSpace(rawLine)
+		if line == "" || isBannerLine(line) {
+			continue
+		}
+		lower := strings.ToLower(line)
+		switch lower {
+		case "supported file protocols:":
+			continue
+		case "input:":
+			section = "I"
+			continue
+		case "output:":
+			section = "O"
+			continue
+		}
+		if skipCapabilityLine(line) {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			unknown++
+			continue
+		}
+		name := fields[0]
+		st, ok := seen[name]
+		if !ok {
+			st = &protoState{raw: rawLine}
+			seen[name] = st
+			order = append(order, name)
+		}
+		switch section {
+		case "I":
+			st.in = true
+		case "O":
+			st.out = true
+		}
+	}
+	if scanner.Err() != nil {
+		unknown++
+	}
+	entries := make([]model.CapabilityEntry, 0, len(order))
+	for _, name := range order {
+		st := seen[name]
+		flags := ""
+		if st.in {
+			flags += "I"
+		}
+		if st.out {
+			flags += "O"
+		}
+		entries = append(entries, model.CapabilityEntry{
+			Name:  name,
+			Flags: flags,
+			Raw:   st.raw,
+		})
+	}
+	return normalizeEntries(entries), unknown
+}
+
+func parseBuildConf(raw string) ([]model.CapabilityEntry, int) {
+	entries := make([]model.CapabilityEntry, 0)
+	unknown := 0
+	scanner := newScanner(raw)
+	for scanner.Scan() {
+		rawLine := scanner.Text()
+		line := strings.TrimSpace(rawLine)
+		if line == "" || isBannerLine(line) {
+			continue
+		}
+		if strings.EqualFold(line, "configuration:") {
+			continue
+		}
+		// FFmpeg -buildconf emits one --flag per line, though some builds emit
+		// space-separated flags on one line.
+		for field := range strings.FieldsSeq(line) {
+			if !strings.HasPrefix(field, "-") {
+				continue
+			}
+			name, desc, _ := strings.Cut(field, "=")
+			entries = append(entries, model.CapabilityEntry{
+				Name:        name,
+				Description: desc,
+				Raw:         rawLine,
+			})
+		}
+	}
+	if scanner.Err() != nil {
+		unknown++
+	}
+	return normalizeEntries(entries), unknown
+}
+
+// parseHelpTopic extracts structured summary, capability metadata lines, and
+// AVOptions from `ffmpeg -h <topic>` output.
+func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
+	var summary string
+	var caps []string
+	options := make([]model.HelpOption, 0)
+	scanner := newScanner(raw)
+	for scanner.Scan() {
+		rawLine := scanner.Text()
+		trimmed := strings.TrimSpace(rawLine)
+		if trimmed == "" || isBannerLine(trimmed) {
+			continue
+		}
+		if summary == "" {
+			summary = trimmed
+			continue
+		}
+		if m := helpOptionLineRe.FindStringSubmatch(rawLine); m != nil {
+			options = append(options, model.HelpOption{
+				Name:        m[1],
+				Type:        m[2],
+				Flags:       m[3],
+				Description: strings.TrimSpace(m[4]),
+			})
+			continue
+		}
+		if isHelpCapabilityLine(trimmed) {
+			caps = append(caps, trimmed)
+		}
+	}
+	return summary, caps, options
+}
+
+func isHelpCapabilityLine(line string) bool {
+	lower := strings.ToLower(line)
+	for _, prefix := range []string{
+		"general capabilities:",
+		"threading capabilities:",
+		"supported hardware devices:",
+		"supported framerates:",
+		"supported pixel formats:",
+		"supported sample rates:",
+		"supported sample formats:",
+		"supported channel layouts:",
+		"common extensions:",
+		"mime type:",
+		"default video codec:",
+		"default audio codec:",
+		"default subtitle codec:",
+	} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // parseChannelLayouts keeps only the "Standard channel layouts" section.

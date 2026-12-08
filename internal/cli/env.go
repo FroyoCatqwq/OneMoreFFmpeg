@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	urfave "github.com/urfave/cli/v3"
@@ -134,6 +136,7 @@ func envWriteCommand(name, usage string) *urfave.Command {
 			}
 			result, err := app.WriteEnv(ctx, app.EnvWriteRequest{
 				DataRoot:        root,
+				SelfExecutable:  resolveSelfExecutable(),
 				Add:             name == "set",
 				Apply:           cmd.Bool("apply"),
 				NoPath:          cmd.Bool("no-path"),
@@ -189,4 +192,22 @@ func truncateRunes(s string, limit int) string {
 		return s
 	}
 	return string(runes[:limit]) + "..."
+}
+
+// resolveSelfExecutable returns the absolute path of the running CLI binary
+// so env writes add both ffmpeg and one-more-ffmpeg directories to PATH.
+// Go test binaries (*.test / *.test.exe) are skipped so unit tests stay isolated.
+func resolveSelfExecutable() string {
+	exe, err := os.Executable()
+	if err != nil || strings.TrimSpace(exe) == "" {
+		return ""
+	}
+	lowerBase := strings.ToLower(filepath.Base(exe))
+	if strings.HasSuffix(lowerBase, ".test") || strings.HasSuffix(lowerBase, ".test.exe") {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil && filepath.IsAbs(real) {
+		exe = real
+	}
+	return filepath.Clean(exe)
 }

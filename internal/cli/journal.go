@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	urfave "github.com/urfave/cli/v3"
 
@@ -60,7 +61,12 @@ func journalListCommand() *urfave.Command {
 					result.Pending = append(result.Pending, record.ID)
 				}
 			}
-			return writeResult(cmd, "journal.list", result, fmt.Sprintf("journals: %d pending=%d\n", len(result.Records), len(result.Pending)))
+			var human strings.Builder
+			fmt.Fprintf(&human, "journals: %d pending=%d\n", len(result.Records), len(result.Pending))
+			for _, rec := range result.Records {
+				fmt.Fprintf(&human, "  - %s  %-10s  %-11s  %s\n", rec.ID, rec.Action, rec.Status, emptyAs(rec.Target, "-"))
+			}
+			return writeResult(cmd, "journal.list", result, human.String())
 		},
 	}
 }

@@ -11,8 +11,7 @@
       {
         "name": "libx264",
         "flags": "V....D",
-        "description": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
-        "raw": " V....D libx264              H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10"
+        "description": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10"
       }
     ],
     "command": "ffmpeg -hide_banner -encoders",

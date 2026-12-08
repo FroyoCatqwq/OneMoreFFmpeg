@@ -19,14 +19,18 @@ import (
 )
 
 type RunOptions struct {
-	Args    []string
-	Stdout  io.Writer
-	Stderr  io.Writer
-	Version buildinfo.Info
+	Args        []string
+	Stdin       io.Reader
+	Stdout      io.Writer
+	Stderr      io.Writer
+	Interactive *bool
+	Version     buildinfo.Info
 }
 
 type configContextKey struct{}
 type stderrContextKey struct{}
+type stdinContextKey struct{}
+type interactiveContextKey struct{}
 
 func withConfig(ctx context.Context, cfg config.Config) context.Context {
 	return context.WithValue(ctx, configContextKey{}, cfg)
@@ -34,6 +38,17 @@ func withConfig(ctx context.Context, cfg config.Config) context.Context {
 
 func withStderr(ctx context.Context, stderr io.Writer) context.Context {
 	return context.WithValue(ctx, stderrContextKey{}, stderr)
+}
+
+func withStdin(ctx context.Context, stdin io.Reader) context.Context {
+	return context.WithValue(ctx, stdinContextKey{}, stdin)
+}
+
+func withInteractive(ctx context.Context, interactive *bool) context.Context {
+	if interactive == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, interactiveContextKey{}, *interactive)
 }
 
 // stderrFrom returns the caller-supplied stderr so non-fatal warnings from
@@ -45,6 +60,18 @@ func stderrFrom(ctx context.Context) io.Writer {
 	return os.Stderr
 }
 
+func stdinFrom(ctx context.Context) io.Reader {
+	if r, ok := ctx.Value(stdinContextKey{}).(io.Reader); ok && r != nil {
+		return r
+	}
+	return os.Stdin
+}
+
+func interactiveOverrideFrom(ctx context.Context) (bool, bool) {
+	v, ok := ctx.Value(interactiveContextKey{}).(bool)
+	return v, ok
+}
+
 func configFrom(ctx context.Context) config.Config {
 	if cfg, ok := ctx.Value(configContextKey{}).(config.Config); ok {
 		return cfg
@@ -53,6 +80,9 @@ func configFrom(ctx context.Context) config.Config {
 }
 
 func Run(ctx context.Context, opts RunOptions) (code int) {
+	if opts.Stdin == nil {
+		opts.Stdin = os.Stdin
+	}
 	if opts.Stdout == nil {
 		opts.Stdout = os.Stdout
 	}
@@ -101,6 +131,8 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 		return apperrors.ExitCode(err)
 	}
 	ctx = withStderr(ctx, opts.Stderr)
+	ctx = withStdin(ctx, opts.Stdin)
+	ctx = withInteractive(ctx, opts.Interactive)
 	if err := cmd.Run(ctx, opts.Args); err != nil {
 		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
 		return apperrors.ExitCode(err)
@@ -113,6 +145,9 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 // docs/HOWTO.md, where it is read on purpose instead of on every run.
 
 func New(opts RunOptions) (*urfave.Command, error) {
+	if opts.Stdin == nil {
+		opts.Stdin = os.Stdin
+	}
 	if opts.Stdout == nil {
 		opts.Stdout = os.Stdout
 	}
@@ -127,6 +162,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		ErrWriter:   opts.Stderr,
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "json", Usage: "write machine-readable JSON to stdout"},
+			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
 			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "TOML config path"},
 			&urfave.StringFlag{Name: "log-level", Usage: "error|warn|info|debug|trace"},
 			&urfave.BoolFlag{Name: "quiet", Usage: "only log errors"},
@@ -218,6 +254,7 @@ var takesValue = map[string]bool{
 	"--license-hint": true, "--mode": true, "--name": true,
 	"--max-bytes": true, "--only": true, "--release-line": true, "--release-tag": true,
 	"--installation-id": true, "--help-topic": true, "--cache-dir": true,
+	"--ffmpeg": true, "--match": true, "--flags": true, "--topic": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

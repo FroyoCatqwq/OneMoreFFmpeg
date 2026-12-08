@@ -91,9 +91,10 @@ func uninstallCommand() *urfave.Command {
 					return err
 				}
 				res, err := app.OneKeyUninstall(ctx, app.OneKeyUninstallRequest{
-					DataRoot: dataRoot,
-					Root:     resolvedRoot,
-					Apply:    req.Apply,
+					DataRoot:       dataRoot,
+					Root:           resolvedRoot,
+					SelfExecutable: resolveSelfExecutable(),
+					Apply:          req.Apply,
 				})
 				if err != nil {
 					return err

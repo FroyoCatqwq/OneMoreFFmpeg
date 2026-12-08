@@ -15,8 +15,39 @@ import (
 // IsCapabilityKind reports whether kind is a supported single-list query.
 func IsCapabilityKind(kind string) bool { return model.IsCapabilityKind(kind) }
 
+// ResolveCapabilityKind normalizes a kind name or CLI alias.
+func ResolveCapabilityKind(raw string) (string, bool) { return model.ResolveCapabilityKind(raw) }
+
 // CapabilityKinds returns the supported --only values in a stable order.
 func CapabilityKinds() []string { return model.CapabilityKinds() }
+
+// FilterList narrows entries by optional case-insensitive match (name or
+// description) and flags substring without mutating the caller's slice.
+func FilterList(list model.CapabilityListData, match, flagsFilter string) model.CapabilityListData {
+	match = strings.TrimSpace(match)
+	flagsFilter = strings.TrimSpace(flagsFilter)
+	if match == "" && flagsFilter == "" {
+		return list.Normalize()
+	}
+	list.TotalEntries = len(list.Entries)
+	list.Match = match
+	list.FlagsFilter = flagsFilter
+	lowerMatch := strings.ToLower(match)
+	filtered := make([]model.CapabilityEntry, 0, len(list.Entries))
+	for _, entry := range list.Entries {
+		if lowerMatch != "" &&
+			!strings.Contains(strings.ToLower(entry.Name), lowerMatch) &&
+			!strings.Contains(strings.ToLower(entry.Description), lowerMatch) {
+			continue
+		}
+		if flagsFilter != "" && !strings.Contains(entry.Flags, flagsFilter) {
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+	list.Entries = filtered
+	return list.Normalize()
+}
 
 // CollectList runs only the FFmpeg command needed for one capability kind.
 func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) (model.CapabilityListData, error) {
@@ -60,13 +91,14 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 		}
 		if !opts.Refresh {
 			if cached, ok, cacheWarnings := readListCache(cacheDir, cacheKey, kind, fingerprint); ok {
+				cached.CacheHit = true
 				// A cached list must reflect the CURRENT trio state: ffplay may
 				// have gone missing after this list was cached. The full
 				// collector adds the same W1001 on a cache hit (see collect()).
 				if opts.Installation.FFplay == "" {
 					cached.Warnings = ensureWarning(cached.Warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
 				}
-				return cached, nil
+				return cached.Normalize(), nil
 			} else {
 				cacheReadWarnings = cacheWarnings
 			}

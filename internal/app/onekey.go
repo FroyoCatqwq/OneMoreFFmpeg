@@ -19,6 +19,7 @@ import (
 // download + install + optional environment setup.
 type OneKeyInstallRequest struct {
 	Install         InstallRequest
+	SelfExecutable  string
 	NoEnv           bool
 	NoPath          bool
 	NoVariables     bool
@@ -53,6 +54,7 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 	}
 	envRes, err := WriteEnv(ctx, EnvWriteRequest{
 		DataRoot:        req.Install.DataRoot,
+		SelfExecutable:  req.SelfExecutable,
 		Add:             true,
 		Apply:           req.Install.Apply,
 		NoPath:          req.NoPath,
@@ -86,6 +88,7 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 type OneKeyUninstallRequest struct {
 	DataRoot        string
 	Root            string
+	SelfExecutable  string
 	Apply           bool
 	NoEnv           bool
 	NoPath          bool
@@ -172,6 +175,7 @@ func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUni
 	if !req.NoEnv {
 		envRes, err := WriteEnv(ctx, EnvWriteRequest{
 			DataRoot:        req.DataRoot,
+			SelfExecutable:  req.SelfExecutable,
 			Add:             false,
 			Apply:           req.Apply,
 			NoPath:          req.NoPath,

@@ -28,19 +28,33 @@ func main() {
     case "-L", "-license":
         fmt.Println("GPL version 3 or later")
     case "-h":
-        fmt.Println("Help: full")
+        if len(os.Args) > 2 && os.Args[2] == "encoder=libx264" {
+            fmt.Println("Encoder libx264 [libx264 H.264 / AVC]:\n    General capabilities: dr1 delay\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset")
+        } else {
+            fmt.Println("Help: full")
+        }
     case "-decoders", "-encoders":
         fmt.Printf("%s:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n", strings.TrimPrefix(arg, "-"))
+    case "-codecs":
+        fmt.Println("Codecs:\n D..... = Decoding supported\n ------\n DEV.LS h264 H.264 / AVC")
     case "-muxers", "-demuxers", "-devices":
         fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n", strings.TrimPrefix(arg, "-"))
     case "-filters":
         fmt.Println("Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video")
+    case "-hwaccels":
+        fmt.Println("Hardware acceleration methods:\ncuda\nvulkan")
+    case "-protocols":
+        fmt.Println("Supported file protocols:\nInput:\n  file\nOutput:\n  file")
+    case "-bsfs":
+        fmt.Println("Bitstream filters:\nh264_mp4toannexb")
     case "-pix_fmts":
         fmt.Println("Pixel formats:\nFLAGS NAME NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS\n-----\nIO... yuv420p 3 12 8-8-8")
     case "-layouts":
         fmt.Println("Individual channels:\nNAME DESCRIPTION\nFL front left\n\nStandard channel layouts:\nNAME DECOMPOSITION\nmono FC\nstereo FL+FR")
     case "-sample_fmts":
         fmt.Println("name depth\n u8 8\n s16 16")
+    case "-buildconf":
+        fmt.Println("  configuration:\n    --enable-gpl\n    --enable-cuda-nvcc")
     default:
         fmt.Printf("%s %s\n", name, arg)
     }

@@ -51,8 +51,8 @@ def test_env_apply_writes_and_rolls_back_shims_and_profile(cli, tmp_path: Path):
     assert data["journal_id"]
     jid = data["journal_id"]
 
-    # Shims created with the managed template and executable mode.
-    for name in ("ffmpeg", "ffprobe", "ffplay"):
+    # Shims created with the managed template and executable mode (including one-more-ffmpeg).
+    for name in ("ffmpeg", "ffprobe", "ffplay", "one-more-ffmpeg"):
         shim = shim_dir / name
         assert shim.exists(), f"missing shim {name}"
         body = shim.read_text(encoding="utf-8")
@@ -61,10 +61,10 @@ def test_env_apply_writes_and_rolls_back_shims_and_profile(cli, tmp_path: Path):
         assert "exec " in body
         assert shim.stat().st_mode & 0o111, "shim must be executable"
 
-    # .profile got an export pointing at the shim dir.
-    assert profile.exists()
-    profile_body = profile.read_text(encoding="utf-8")
-    assert ".local/bin" in profile_body
+    # .profile, .bashrc, .zshrc and fish conf.d got managed blocks.
+    for rc in (profile, home / ".bashrc", home / ".zshrc", home / ".config" / "fish" / "conf.d" / "onemoreffmpeg.fish"):
+        assert rc.exists(), f"missing shell profile {rc}"
+        assert ".local/bin" in rc.read_text(encoding="utf-8")
 
     # env status reflects PATH/variables in THIS process view.
     status = cli.run("env", "status", "--json", env=env)
@@ -74,11 +74,12 @@ def test_env_apply_writes_and_rolls_back_shims_and_profile(cli, tmp_path: Path):
     rolled = cli.run("env", "rollback", "--journal", jid, "--apply", "--json", env=env)
     assert rolled.returncode == 0, rolled.stdout
     assert rolled.data()["applied"] is True
-    for name in ("ffmpeg", "ffprobe", "ffplay"):
+    for name in ("ffmpeg", "ffprobe", "ffplay", "one-more-ffmpeg"):
         assert not (shim_dir / name).exists(), f"shim {name} not removed on rollback"
-    # Profile backup restored: it did not exist, so it must be gone or empty.
-    if profile.exists():
-        assert profile.read_text(encoding="utf-8").strip() == ""
+    # Profiles did not exist before, so rollback must remove them.
+    for rc in (profile, home / ".bashrc", home / ".zshrc", home / ".config" / "fish" / "conf.d" / "onemoreffmpeg.fish"):
+        if rc.exists():
+            assert rc.read_text(encoding="utf-8").strip() == ""
 
     # A second rollback is refused (already rolled back).
     again = cli.run("env", "rollback", "--journal", jid, "--apply", "--json", env=env)

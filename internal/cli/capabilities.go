@@ -10,11 +10,10 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
-	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 )
 
-func capabilitiesFlags() []urfave.Flag {
-	flags := make([]urfave.Flag, 0, len(detectionFlags())+5)
+func capabilitiesBaseFlags() []urfave.Flag {
+	flags := make([]urfave.Flag, 0, len(detectionFlags())+6)
 	for _, flag := range detectionFlags() {
 		// capabilities always validates, so advertising --no-validate would
 		// only lead users into an E7001 error.
@@ -24,12 +23,36 @@ func capabilitiesFlags() []urfave.Flag {
 		flags = append(flags, flag)
 	}
 	return append(flags,
+		&urfave.StringFlag{Name: "ffmpeg", Usage: "explicit ffmpeg executable path (alternative to --dir)"},
 		&urfave.StringFlag{Name: "installation-id", Usage: "capabilities target installation id"},
-		&urfave.StringFlag{Name: "help-topic", Value: "full", Usage: "help topic: full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>"},
 		&urfave.StringFlag{Name: "cache-dir", Usage: "capability cache directory"},
 		&urfave.BoolFlag{Name: "refresh", Usage: "ignore existing capability cache"},
 		&urfave.BoolFlag{Name: "no-cache", Usage: "do not read or write capability cache"},
+	)
+}
+
+func capabilitiesRootFlags() []urfave.Flag {
+	flags := capabilitiesBaseFlags()
+	return append(flags,
+		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: full|long|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
 		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
+		&urfave.StringFlag{Name: "match", Usage: "filter list entries by case-insensitive substring (name or description)"},
+		&urfave.StringFlag{Name: "flags", Usage: "filter list entries whose flags contain this substring"},
+	)
+}
+
+func capabilitiesListFlags() []urfave.Flag {
+	flags := capabilitiesBaseFlags()
+	return append(flags,
+		&urfave.StringFlag{Name: "match", Usage: "filter entries by case-insensitive substring (name or description)"},
+		&urfave.StringFlag{Name: "flags", Usage: "filter entries whose flags contain this substring"},
+	)
+}
+
+func capabilitiesTopicFlags() []urfave.Flag {
+	flags := capabilitiesBaseFlags()
+	return append(flags,
+		&urfave.StringFlag{Name: "topic", Usage: "help topic: full|long|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
 	)
 }
 
@@ -46,115 +69,318 @@ func flagName(flag urfave.Flag) string {
 }
 
 func capabilitiesCommand() *urfave.Command {
+	subcommands := []*urfave.Command{
+		capabilitiesAllCommand(),
+		capabilitiesListCommand(),
+		capabilitiesTopicCommand(),
+		capabilitiesKindShortcutCommand("encoders", nil, "list supported encoders"),
+		capabilitiesKindShortcutCommand("decoders", nil, "list supported decoders"),
+		capabilitiesKindShortcutCommand("codecs", nil, "list supported codecs"),
+		capabilitiesKindShortcutCommand("filters", nil, "list supported filters"),
+		capabilitiesKindShortcutCommand("muxers", nil, "list supported muxers"),
+		capabilitiesKindShortcutCommand("demuxers", nil, "list supported demuxers"),
+		capabilitiesKindShortcutCommand("devices", nil, "list supported devices"),
+		capabilitiesKindShortcutCommand("hwaccels", nil, "list supported hardware acceleration methods"),
+		capabilitiesKindShortcutCommand("protocols", nil, "list supported protocols"),
+		capabilitiesKindShortcutCommand("bsfs", nil, "list supported bitstream filters"),
+		capabilitiesKindShortcutCommand("pix-fmts", []string{"pixel-formats", "pixel_formats"}, "list supported pixel formats"),
+		capabilitiesKindShortcutCommand("layouts", []string{"channel-layouts", "channel_layouts"}, "list supported channel layouts"),
+		capabilitiesKindShortcutCommand("sample-fmts", []string{"sample-formats", "sample_formats"}, "list supported sample formats"),
+		capabilitiesKindShortcutCommand("buildconf", nil, "list FFmpeg build configuration flags"),
+	}
 	return &urfave.Command{
-		Name:  "capabilities",
-		Usage: "query FFmpeg capabilities from a detected installation",
-		Flags: capabilitiesFlags(),
+		Name:     "capabilities",
+		Usage:    "query FFmpeg capabilities from a detected or specified installation",
+		Flags:    capabilitiesRootFlags(),
+		Commands: subcommands,
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
 			}
-			only := cmd.String("only")
-			if only != "" && cmd.IsSet("help-topic") {
+			only := strings.TrimSpace(cmd.String("only"))
+			hasHelpTopic := cmd.IsSet("help-topic")
+			topic := strings.TrimSpace(cmd.String("help-topic"))
+			if only != "" && hasHelpTopic {
 				return apperrors.New(apperrors.E1001,
 					"--only cannot be combined with --help-topic").WithDetails(map[string]any{"only": only})
 			}
-			topic := cmd.String("help-topic")
-			if err := appcaps.ValidateHelpTopic(topic); err != nil {
-				return err
-			}
-			detectOptions, err := parseDetectOptions(cmd, false)
-			if err != nil {
-				return err
-			}
-			dir := cmd.String("dir")
-			id := cmd.String("installation-id")
-			if err := rejectDirDiscoveryConflict(cmd, dir); err != nil {
-				return err
-			}
-			installation, err := selectInstallationForCapabilities(ctx, detectOptions, dir, id)
-			if err != nil {
-				return err
-			}
-			commandTimeout := detectOptions.ProbeTimeout
-			if !cmd.IsSet("probe-timeout") {
-				commandTimeout = 0
-			}
-			collector := appcaps.New()
-			if only := cmd.String("only"); only != "" {
-				list, listErr := collector.CollectList(ctx, appcaps.Options{
-					Installation:   installation,
-					Refresh:        cmd.Bool("refresh"),
-					NoCache:        cmd.Bool("no-cache"),
-					CacheDir:       cmd.String("cache-dir"),
-					CommandTimeout: commandTimeout,
-				}, only)
-				if listErr != nil {
-					return listErr
+			if hasHelpTopic {
+				if err := appcaps.ValidateHelpTopic(topic); err != nil {
+					return err
 				}
-				human := fmt.Sprintf("%s: %d entries\n", list.Kind, len(list.Entries))
-				return writeResult(cmd, "capabilities", list, human)
+				return runCapabilitiesHelp(ctx, cmd, "capabilities --help-topic "+topic, topic)
 			}
-			set, err := collector.Collect(ctx, appcaps.Options{
-				Installation:   installation,
-				HelpTopic:      cmd.String("help-topic"),
-				Refresh:        cmd.Bool("refresh"),
-				NoCache:        cmd.Bool("no-cache"),
-				CacheDir:       cmd.String("cache-dir"),
-				CommandTimeout: commandTimeout,
-			})
-			if err != nil {
-				return err
+			if only != "" {
+				canonical, ok := appcaps.ResolveCapabilityKind(only)
+				if !ok {
+					return apperrors.New(apperrors.E7005, "unsupported capability kind").
+						WithDetails(map[string]any{"kind": only, "allowed": appcaps.CapabilityKinds()})
+				}
+				return runCapabilitiesList(ctx, cmd, "capabilities --only "+canonical, canonical, cmd.String("match"), cmd.String("flags"))
 			}
-			human := fmt.Sprintf("capabilities: %d command(s), %d decoder(s), cache_hit=%t\n", len(set.Commands), len(set.Decoders), set.CacheHit)
-			return writeResult(cmd, "capabilities", set, human)
+			if strings.TrimSpace(cmd.String("match")) != "" || strings.TrimSpace(cmd.String("flags")) != "" {
+				return apperrors.New(apperrors.E7001, "--match and --flags require --only or a capability list subcommand")
+			}
+			return runCapabilitiesAll(ctx, cmd, "capabilities")
 		},
 	}
 }
 
-func selectInstallationForCapabilities(ctx context.Context, base appdetect.Options, dir, id string) (model.Installation, error) {
-	if (dir == "") == (id == "") {
-		return model.Installation{}, apperrors.New(apperrors.E7001, "use exactly one of --dir or --installation-id")
+func capabilitiesAllCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:  "all",
+		Usage: "run all FFmpeg capability probes",
+		Flags: capabilitiesBaseFlags(),
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectExtraArgs(cmd); err != nil {
+				return err
+			}
+			return runCapabilitiesAll(ctx, cmd, "capabilities all")
+		},
 	}
-	opts := base
-	opts.NoValidate = false
-	detector := appdetect.New()
+}
 
-	var installations []model.Installation
-	if dir != "" {
-		opts.Dir = dir
-		opts.Recursive = false
-		opts.Scan = false
-		opts.Roots = nil
-		opts.NoPath = true
-		opts.NoEnv = true
-		opts.NoCommon = true
-		result, err := detector.Detect(ctx, opts)
-		if err != nil {
-			return model.Installation{}, err
-		}
-		installations = result.Installations
-	} else {
-		opts.Dir = ""
-		result, err := detector.Detect(ctx, opts)
-		if err != nil {
-			return model.Installation{}, err
-		}
-		installations = result.Installations
+func capabilitiesListCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:      "list",
+		Usage:     "query one capability list: " + strings.Join(appcaps.CapabilityKinds(), "|"),
+		ArgsUsage: "<kind>",
+		Flags:     capabilitiesListFlags(),
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if cmd.NArg() != 1 {
+				return apperrors.New(apperrors.E7001, "expected exactly one capability kind argument").
+					WithDetails(map[string]any{"allowed": appcaps.CapabilityKinds()})
+			}
+			rawKind := strings.TrimSpace(cmd.Args().First())
+			canonical, ok := appcaps.ResolveCapabilityKind(rawKind)
+			if !ok {
+				return apperrors.New(apperrors.E7005, "unsupported capability kind").
+					WithDetails(map[string]any{"kind": rawKind, "allowed": appcaps.CapabilityKinds()})
+			}
+			return runCapabilitiesList(ctx, cmd, "capabilities list "+canonical, canonical,
+				stringFlagInChain(cmd, "match"), stringFlagInChain(cmd, "flags"))
+		},
 	}
+}
 
-	if len(installations) == 0 {
-		return model.Installation{}, apperrors.New(apperrors.E1002, "no FFmpeg installation found")
+func capabilitiesTopicCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:      "topic",
+		Aliases:   []string{"help-topic"},
+		Usage:     "query help for one specific FFmpeg topic (e.g. encoder=libx264, filter=scale_cuda)",
+		ArgsUsage: "<topic>",
+		Flags:     capabilitiesTopicFlags(),
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			topicFlag := strings.TrimSpace(cmd.String("topic"))
+			if cmd.NArg() > 1 {
+				return apperrors.New(apperrors.E7001, "unexpected positional arguments").
+					WithDetails(map[string]any{"args": cmd.Args().Slice()})
+			}
+			if topicFlag != "" && cmd.NArg() == 1 {
+				return apperrors.New(apperrors.E7001, "specify topic either as an argument or via --topic, not both")
+			}
+			topic := topicFlag
+			if topic == "" && cmd.NArg() == 1 {
+				topic = strings.TrimSpace(cmd.Args().First())
+			}
+			if topic == "" {
+				return apperrors.New(apperrors.E7001, "topic is required (e.g. encoder=libx264, filter=scale, full)")
+			}
+			if err := appcaps.ValidateHelpTopic(topic); err != nil {
+				return err
+			}
+			return runCapabilitiesHelp(ctx, cmd, "capabilities topic "+topic, topic)
+		},
 	}
-	if id != "" {
-		for _, installation := range installations {
-			if installation.ID == id {
-				return requireUsableInstallation(installation)
+}
+
+func capabilitiesKindShortcutCommand(name string, aliases []string, usage string) *urfave.Command {
+	canonical, _ := appcaps.ResolveCapabilityKind(name)
+	return &urfave.Command{
+		Name:    name,
+		Aliases: aliases,
+		Usage:   usage,
+		Flags:   capabilitiesListFlags(),
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectExtraArgs(cmd); err != nil {
+				return err
+			}
+			return runCapabilitiesList(ctx, cmd, "capabilities "+name, canonical,
+				stringFlagInChain(cmd, "match"), stringFlagInChain(cmd, "flags"))
+		},
+	}
+}
+
+func resolveCapabilitiesOptions(ctx context.Context, cmd *urfave.Command, commandLabel string) (appcaps.Options, error) {
+	detectOptions, err := parseDetectOptionsInChain(cmd, false)
+	if err != nil {
+		return appcaps.Options{}, err
+	}
+	dir := stringFlagInChain(cmd, "dir")
+	ffmpegPath := stringFlagInChain(cmd, "ffmpeg")
+	id := stringFlagInChain(cmd, "installation-id")
+	if err := rejectPathDiscoveryConflictInChain(cmd, dir, ffmpegPath); err != nil {
+		return appcaps.Options{}, err
+	}
+	installation, _, err := selectTargetInstallation(ctx, cmd, detectOptions, commandLabel, dir, ffmpegPath, id, true)
+	if err != nil {
+		return appcaps.Options{}, err
+	}
+	commandTimeout := detectOptions.ProbeTimeout
+	if !isFlagSetInChain(cmd, "probe-timeout") {
+		commandTimeout = 0
+	}
+	return appcaps.Options{
+		Installation:   installation,
+		Refresh:        boolFlagInChain(cmd, "refresh"),
+		NoCache:        boolFlagInChain(cmd, "no-cache"),
+		CacheDir:       stringFlagInChain(cmd, "cache-dir"),
+		CommandTimeout: commandTimeout,
+	}, nil
+}
+
+func runCapabilitiesAll(ctx context.Context, cmd *urfave.Command, commandLabel string) error {
+	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	if err != nil {
+		return err
+	}
+	opts.HelpTopic = "full"
+	set, err := appcaps.New().Collect(ctx, opts)
+	if err != nil {
+		return err
+	}
+	includeRaw := rawEnabled(cmd)
+	if !includeRaw {
+		set = set.StripRaw()
+	}
+	return writeResult(cmd, "capabilities", set, formatCapabilitiesAllHuman(set, includeRaw))
+}
+
+func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel, kind, match, flagsFilter string) error {
+	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	if err != nil {
+		return err
+	}
+	list, err := appcaps.New().CollectList(ctx, opts, kind)
+	if err != nil {
+		return err
+	}
+	list = appcaps.FilterList(list, match, flagsFilter)
+	includeRaw := rawEnabled(cmd)
+	if !includeRaw {
+		list = list.StripRaw()
+	}
+	return writeResult(cmd, "capabilities", list, formatCapabilitiesListHuman(list, includeRaw))
+}
+
+func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel, topic string) error {
+	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	if err != nil {
+		return err
+	}
+	helpData, err := appcaps.New().CollectHelp(ctx, opts, topic)
+	if err != nil {
+		return err
+	}
+	includeRaw := rawEnabled(cmd)
+	if !includeRaw {
+		helpData = helpData.StripRaw()
+	}
+	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, includeRaw))
+}
+
+func formatCapabilitiesAllHuman(set model.CapabilitySet, includeRaw bool) string {
+	var b strings.Builder
+	version := emptyAs(set.Version.Version, "unknown")
+	fmt.Fprintf(&b, "capabilities: %s (%s) commands=%d cache=%t\n",
+		set.InstallationID, version, len(set.Commands), set.CacheHit)
+	fmt.Fprintf(&b, "encoders=%d decoders=%d codecs=%d filters=%d hwaccels=%d protocols=%d bsfs=%d\n",
+		len(set.Encoders), len(set.Decoders), len(set.Codecs), len(set.Filters),
+		len(set.HWAccels), len(set.Protocols), len(set.BSFs))
+	fmt.Fprintf(&b, "muxers=%d demuxers=%d devices=%d pix_fmts=%d layouts=%d sample_fmts=%d buildconf=%d\n",
+		len(set.Muxers), len(set.Demuxers), len(set.Devices),
+		len(set.PixelFormats), len(set.ChannelLayouts), len(set.SampleFormats), len(set.BuildConf))
+	if set.License.Summary != "" {
+		fmt.Fprintf(&b, "license: %s\n", set.License.Summary)
+	}
+	if includeRaw && strings.TrimSpace(set.Version.Raw) != "" {
+		fmt.Fprintf(&b, "--- version raw ---\n%s\n", strings.TrimRight(set.Version.Raw, "\r\n"))
+	}
+	for _, w := range set.Warnings {
+		fmt.Fprintf(&b, "warning: %s: %s\n", w.Code, w.Message)
+	}
+	return b.String()
+}
+
+func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool) string {
+	var b strings.Builder
+	countText := fmt.Sprintf("%d", len(list.Entries))
+	if list.TotalEntries > 0 && (list.Match != "" || list.FlagsFilter != "") {
+		countText = fmt.Sprintf("%d/%d", len(list.Entries), list.TotalEntries)
+	}
+	fmt.Fprintf(&b, "%s: %s entries (installation=%s, cache=%t)\n",
+		list.Kind, countText, list.InstallationID, list.CacheHit)
+	for _, entry := range list.Entries {
+		if includeRaw && strings.TrimSpace(entry.Raw) != "" {
+			b.WriteString(entry.Raw + "\n")
+			continue
+		}
+		switch {
+		case entry.Flags != "" && entry.Description != "":
+			fmt.Fprintf(&b, "  %-24s %-8s %s\n", entry.Name, entry.Flags, entry.Description)
+		case entry.Flags != "":
+			fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Flags)
+		case entry.Description != "":
+			fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Description)
+		default:
+			fmt.Fprintf(&b, "  %s\n", entry.Name)
+		}
+	}
+	for _, w := range list.Warnings {
+		fmt.Fprintf(&b, "warning: %s: %s\n", w.Code, w.Message)
+	}
+	return b.String()
+}
+
+func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool) string {
+	var b strings.Builder
+	if includeRaw {
+		if strings.TrimSpace(help.Raw) != "" {
+			b.WriteString(help.Raw)
+			if !strings.HasSuffix(help.Raw, "\n") {
+				b.WriteByte('\n')
+			}
+			return b.String()
+		}
+	}
+	status := "found"
+	if !help.Found {
+		status = "not found"
+	}
+	fmt.Fprintf(&b, "help %s: %s (installation=%s, cache=%t)\n",
+		help.Topic, status, help.InstallationID, help.CacheHit)
+	if help.Summary != "" {
+		fmt.Fprintf(&b, "%s\n", help.Summary)
+	}
+	for _, line := range help.Capabilities {
+		fmt.Fprintf(&b, "  %s\n", line)
+	}
+	if len(help.Options) > 0 {
+		fmt.Fprintf(&b, "options (%d):\n", len(help.Options))
+		for _, opt := range help.Options {
+			if opt.Type != "" {
+				fmt.Fprintf(&b, "  %-20s %-12s %s\n", opt.Name, opt.Type, opt.Description)
+			} else {
+				fmt.Fprintf(&b, "  %-20s %s\n", opt.Name, opt.Description)
 			}
 		}
-		return model.Installation{}, apperrors.New(apperrors.E1002, "installation not found").WithDetails(map[string]any{"installation_id": id})
+	} else if help.Found && !includeRaw {
+		b.WriteString("hint: pass --raw to display full FFmpeg help output\n")
 	}
-	return requireUsableInstallation(installations[0])
+	for _, w := range help.Warnings {
+		fmt.Fprintf(&b, "warning: %s: %s\n", w.Code, w.Message)
+	}
+	return b.String()
 }
 
 func requireUsableInstallation(installation model.Installation) (model.Installation, error) {

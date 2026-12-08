@@ -29,7 +29,7 @@ func TestValidateCommandDataRejectsUnknownCommand(t *testing.T) {
 func TestCommandDataSchemasCoverAllFrozenCommands(t *testing.T) {
 	schemas := contracts.CommandDataSchemas()
 	require.Len(t, schemas, 20)
-	for _, schema := range []string{model.CapabilitiesSchema, model.CapabilityListSchema} {
+	for _, schema := range []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema} {
 		require.Contains(t, schemas["capabilities"], schema)
 	}
 
@@ -40,7 +40,7 @@ func TestCommandDataSchemasCoverAllFrozenCommands(t *testing.T) {
 
 	fresh, ok := contracts.AllowedDataSchemas("capabilities")
 	require.True(t, ok)
-	require.Equal(t, []string{model.CapabilitiesSchema, model.CapabilityListSchema}, fresh)
+	require.Equal(t, []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema}, fresh)
 	require.NoError(t, contracts.ValidateCommandData("version", map[string]any{"schema": model.VersionSchema}))
 }
 

@@ -70,7 +70,8 @@
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--json` | false | stdout 输出 v1 JSON；错误也输出错误对象 |
+| `--json` | false | stdout 输出 v1 JSON；错误也输出错误对象（未指定时默认输出精简的人类可读文本） |
+| `--raw` | false | 包含 FFmpeg 原始输出字段（`raw`）；默认不输出 `raw` |
 | `--config <PATH>` / `-c` | `<data-root>/config.toml`（存在时） | 显式指定 TOML；显式路径不存在、或 `ONE_MORE_FFMPEG_HOME` 非绝对路径 → `OMF-E7007` |
 | `--log-level <LEVEL>` | 配置值或 `info` | 覆盖 `[log] level`；`trace` 比 `debug` 更详细（分别对应 `slog` Debug-4 与 Debug） |
 | `--quiet` | false | 强制 `error` 级；与 `--log-level` 同时出现时 `--quiet` 优先 |
@@ -103,13 +104,14 @@
 | `env set` / `env unset` / `env rollback` | 已实现（默认 dry-run） |
 | `uninstall` | 已实现（默认 dry-run，隔离到 quarantine，支持 `--current`/`--installation-id`/`--unset-env` 与自动定位） |
 | `journal list` / `journal rollback` | 已实现（rollback 默认 dry-run） |
-| `capabilities --only <kind>` | 已实现（单命令、单列表输出） |
+| `capabilities --only <kind>` / `capabilities <kind>` / `capabilities list <kind>` | 已实现（单命令、单列表输出，支持 `--match` / `--flags`） |
+| `capabilities --help-topic <topic>` / `capabilities topic <topic>` | 已实现（单命令 `-h <topic>` 结构化输出，schema `capability-help/v1`） |
 | official provider（默认） | 已实现（FFmpeg-Builds latest 快照，gpl/static/x86_64；`resolve` 默认匹配主机平台） |
 | 自定义 provider | 已实现（URL + SHA-256 pin，可选） |
 | `update` | 已实现（默认 dry-run 检查；`--apply` 原子自更新，Windows 自动延迟清理 `.old` 备份） |
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（实验性一键命令，默认直接应用，可用 `--dry-run` 预览） |
 
-20 个命令（18 个冻结基础命令 + 2 个实验性一键命令）的 data 表与示例**均已实现**，并由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
+20 个命令（18 个冻结基础命令 + 2 个实验性一键命令）的 data 表与示例**均已实现**，包含 18 个 `/v1` schema（含 `capability-help/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
 
 ### 4.1 `version`
 
@@ -185,14 +187,17 @@
 
 ### 4.3 `validate`
 
-命令必须二选一：
+支持省略目标参数自动查找，或显式指定三选一（不可混用，否则 `OMF-E7001`）：
 
 ```text
+one-more-ffmpeg validate
 one-more-ffmpeg validate --dir <PATH>
+one-more-ffmpeg validate --ffmpeg <EXE>
 one-more-ffmpeg validate --installation-id <ID>
 ```
 
-- `--dir` 只校验该目录，且与 `--scan` / `--recursive` / `--roots` 互斥（`OMF-E7001`）；父目录下的 `bin/` 会被自动发现；
+- 省略目标参数时自动发现本机及受管目录中的 FFmpeg：仅 1 个时自动选中；存在多个时，交互式终端会提示用户编号选择，非交互场景（`--json` / CI / 管道 / Agent）会返回 `OMF-E7001` 并在 `details.installations`、`details.hint`、`details.examples` 中列出候选版本与操作指引；
+- `--dir` / `--ffmpeg` 只校验指定路径，且与 `--scan` / `--recursive` / `--roots` 互斥（`OMF-E7001`）；父目录下的 `bin/` 会被自动发现；
 - `--installation-id` 会重新做一次默认发现并匹配 ID，与 `--scan` / `--recursive` / 非空 `--roots` 互斥（`OMF-E7001`）；纯空白的 `--roots` 视为未提供；
 - `--no-validate` 对 validate 无意义，使用即返回 `OMF-E7001`；
 - 只要生成了报告就退出 0；判定结果在 `data.status`，脚本必须显式检查；
@@ -213,26 +218,35 @@ one-more-ffmpeg validate --installation-id <ID>
 
 ### 4.4 `capabilities`
 
-命令必须二选一：
+支持省略目标参数自动查找（与 `validate` 相同的自动发现 / 多版本交互选择 / 非交互 CI 与 Agent 候选列表指引机制），或显式指定 `--dir <PATH>`、`--ffmpeg <EXE>`、`--installation-id <ID>` 之一：
 
 ```text
-one-more-ffmpeg capabilities --dir <PATH>
-one-more-ffmpeg capabilities --installation-id <ID>
+one-more-ffmpeg capabilities [all] [--dir PATH | --ffmpeg EXE | --installation-id ID] [--raw] [--json]
+one-more-ffmpeg capabilities <kind> [--match Q] [--flags F] [--raw] [--json]
+one-more-ffmpeg capabilities list <kind> [--match Q] [--flags F] [--raw] [--json]
+one-more-ffmpeg capabilities topic <topic> [--raw] [--json]
+one-more-ffmpeg capabilities --help-topic <topic> [--raw] [--json]
+one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--json]
 ```
+
+快捷子命令 `<kind>` 包括：`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
 
 主要参数：
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--help-topic` | `full` | `full` 或 `decoder=<name>` / `encoder=<name>` / `filter=<name>` / `muxer=<name>` / `demuxer=<name>` |
+| `--help-topic` | 无 | 仅运行 `-h <topic>` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `full` / `long` / `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` |
+| `--only` | 无 | 仅运行并输出单个能力列表（`onemoreffmpeg.capability-list/v1`） |
+| `--match` / `--flags` | 无 | 对单列表结果按名称/描述子串（不区分大小写）或标志位子串过滤 |
+| `--raw`（全局） | false | 包含原始 FFmpeg 文本（`raw`）；默认不输出 `raw` |
 | `--cache-dir` | `<data-root>/cache/capabilities` | capability cache 目录；显式传入时必须为绝对路径，否则 `OMF-E7001` |
 | `--refresh` | false | 忽略旧缓存并重新执行 |
 | `--no-cache` | false | 不读不写缓存 |
 | `--probe-timeout` | 5 | 显式传入时覆盖每个能力命令的单命令超时（秒） |
-| `--no-path` / `--no-env` / `--no-common` | false | 控制 `--installation-id` 的重新发现范围 |
-| `--scan` / `--roots` | false / 无 | 可选重新发现范围；与 `--dir` 互斥 |
+| `--no-path` / `--no-env` / `--no-common` | false | 控制自动发现与 `--installation-id` 的发现范围 |
+| `--scan` / `--roots` | false / 无 | 可选重新发现范围；与 `--dir` / `--ffmpeg` 互斥 |
 
-`capabilities` 不提供 `--no-validate`（help 中也不显示），因为能力采集必须先完成校验。`--dir` 只使用该目录，与 `--scan` / `--recursive` / `--roots` 同时出现时返回 `OMF-E7001`。`--timeout` 只约束 detect 的发现预算；能力命令超时由 `--probe-timeout` 显式覆盖，可以大于 `--timeout`。未显式传入时使用 `CAPABILITIES.md` §7 的默认值。生效的单命令超时与输出上限参与缓存键。输出前会校验 13 个命令键与必需字段，缓存命中同样受此约束。
+`capabilities` 不提供 `--no-validate`（help 中也不显示），因为能力采集必须先完成校验。`--dir` / `--ffmpeg` 与 `--scan` / `--recursive` / `--roots` 同时出现时返回 `OMF-E7001`。`--timeout` 只约束 detect 的发现预算；能力命令超时由 `--probe-timeout` 显式覆盖，可以大于 `--timeout`。生效的单命令超时与输出上限参与缓存键。全量模式输出前校验 18 个命令键与必需字段；默认省略所有 `raw` 字段，仅在指定 `--raw` 时输出。
 
 `data` 遵循 [`CAPABILITIES.md`](CAPABILITIES.md) 中的 `onemoreffmpeg.capabilities/v1`，必须包含：
 
@@ -244,27 +258,26 @@ one-more-ffmpeg capabilities --installation-id <ID>
 | `installation_fingerprint` | string | 可选，Phase 2 installation fingerprint |
 | `created_at` | string | 可选，RFC 3339 UTC |
 | `cache_hit` | boolean | 可选，true 表示来自缓存 |
-| `commands` | object | 固定 13 个命令结果 |
-| `version` | object | raw / version / configuration |
-| `license` | object | raw / summary |
-| `muxers` / `demuxers` / `devices` / `decoders` / `encoders` / `filters` / `pixel_formats` / `channel_layouts` / `sample_formats` | array | `CapabilityEntry[]` |
-| `help` | object | key 为 help topic；值为 `{topic, raw, stdout_sha256, found}` |
+| `commands` | object | 固定 18 个命令结果 |
+| `version` | object | version / configuration（加 `--raw` 时含 `raw`） |
+| `license` | object | summary（加 `--raw` 时含 `raw`） |
+| `muxers` / `demuxers` / `devices` / `decoders` / `encoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `pixel_formats` / `channel_layouts` / `sample_formats` / `buildconf` | array | `CapabilityEntry[]` |
+| `help` | object | key 为 help topic；值为 `{topic, stdout_sha256, found, summary, capabilities, options}`（加 `--raw` 时含 `raw`） |
 | `warnings` | array | `OMF-W*` 列表 |
 
-`help[topic].found=false` 表示 FFmpeg 未识别该 topic：对应命令 `ok=false`、`error="help topic not found"`、`warnings` 含 `OMF-W1002`。13 个命令全部失败时命令整体返回 `OMF-E2001`，不写缓存。
+当使用 `--help-topic <topic>` 或 `capabilities topic <topic>` 时，只执行 `ffmpeg -h <topic>` 并返回 `onemoreffmpeg.capability-help/v1`（示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 18 个命令全部失败时返回 `OMF-E2001`，不写缓存。
 
-`CapabilityEntry`：
+`CapabilityEntry`（默认不含 `raw`，传 `--raw` 时附带 `raw`）：
 
 ```json
 {
   "name": "h264",
   "flags": "V....D",
-  "description": "H.264 / AVC",
-  "raw": " V....D h264 ..."
+  "description": "H.264 / AVC"
 }
 ```
 
-示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)
+示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)
 
 ---
 

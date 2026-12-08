@@ -112,13 +112,16 @@ def test_validate_missing_dir_is_error(cli, tmp_path: Path):
 # --------------------------------------------------------------------------
 
 ALL_KINDS = [
-    "muxers", "demuxers", "devices", "decoders", "encoders",
-    "filters", "pixel_formats", "channel_layouts", "sample_formats",
+    "muxers", "demuxers", "devices", "decoders", "encoders", "codecs",
+    "filters", "hwaccels", "protocols", "bsfs",
+    "pixel_formats", "channel_layouts", "sample_formats", "buildconf",
 ]
 EXPECTED_ENTRIES = {
-    "decoders": "h264", "encoders": "h264",
+    "decoders": "h264", "encoders": "h264", "codecs": "h264",
     "muxers": "mp4", "demuxers": "mp4", "devices": "mp4",
-    "filters": "scale", "pixel_formats": "yuv420p",
+    "filters": "scale", "hwaccels": "cuda", "protocols": "file",
+    "bsfs": "h264_mp4toannexb", "pixel_formats": "yuv420p",
+    "buildconf": "--enable-gpl",
 }
 
 
@@ -127,13 +130,14 @@ def test_capabilities_full_fields(cli, fake_trio: Path):
         cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--json"),
         "capabilities", "onemoreffmpeg.capabilities/v1",
     )
-    assert len(data["commands"]) == 13
-    for key in ("-L", "-license", "-version", "-muxers", "-decoders", "-filters", "-h full"):
+    assert len(data["commands"]) == 18
+    for key in ("-L", "-license", "-version", "-muxers", "-decoders", "-filters", "-hwaccels", "-buildconf", "-h full"):
         assert key in data["commands"], key
         assert data["commands"][key]["ok"] is True
         assert len(data["commands"][key]["stdout_sha256"]) == 64
 
     assert data["version"]["version"] == "9.9.9", data["version"]
+    assert "raw" not in data["version"]
     assert "GPL" in data["license"]["summary"]
     assert data["help"]["full"]["found"] is True
 
@@ -142,10 +146,27 @@ def test_capabilities_full_fields(cli, fake_trio: Path):
     for kind, name in EXPECTED_ENTRIES.items():
         names = [entry["name"] for entry in data[kind]]
         assert name in names, (kind, names)
-        assert all("raw" in entry for entry in data[kind])
+        assert all("raw" not in entry for entry in data[kind])
     assert any(entry["name"] in ("mono", "stereo") for entry in data["channel_layouts"])
     assert {entry["name"] for entry in data["sample_formats"]} >= {"u8", "s16"}
     assert isinstance(data["warnings"], list)
+
+    raw_data = assert_result(
+        cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--raw", "--json"),
+        "capabilities", "onemoreffmpeg.capabilities/v1",
+    )
+    assert raw_data["version"].get("raw")
+    assert all("raw" in entry for entry in raw_data["decoders"])
+
+    help_data = assert_result(
+        cli.run("capabilities", "--dir", str(fake_trio), "--help-topic", "encoder=libx264", "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert help_data["topic"] == "encoder=libx264"
+    assert help_data["found"] is True
+    assert "raw" not in help_data
+    assert "encoders" not in help_data
+    assert any(opt["name"] == "-preset" for opt in help_data["options"])
 
 
 @pytest.mark.parametrize("kind", ALL_KINDS)

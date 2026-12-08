@@ -15,6 +15,7 @@ import (
 // EnvWriteRequest configures an env set or env unset transaction.
 type EnvWriteRequest struct {
 	DataRoot        string
+	SelfExecutable  string
 	Add             bool
 	Apply           bool
 	NoPath          bool
@@ -35,14 +36,15 @@ func WriteEnv(ctx context.Context, req EnvWriteRequest) (model.EnvSetData, error
 		}
 	}
 	options := appenv.ApplyOptions{
-		DataRoot:    req.DataRoot,
-		Apply:       req.Apply,
-		NoPath:      req.NoPath,
-		NoVariables: req.NoVariables,
-		NoShellRC:   req.NoShellRC,
-		LAECompat:   req.LAECompat,
-		System:      req.System,
-		Store:       req.Store,
+		DataRoot:       req.DataRoot,
+		SelfExecutable: req.SelfExecutable,
+		Apply:          req.Apply,
+		NoPath:         req.NoPath,
+		NoVariables:    req.NoVariables,
+		NoShellRC:      req.NoShellRC,
+		LAECompat:      req.LAECompat,
+		System:         req.System,
+		Store:          req.Store,
 	}
 	if options.Apply {
 		unlock, err := lock.DataRoot(req.DataRoot)

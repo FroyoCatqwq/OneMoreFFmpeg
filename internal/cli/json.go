@@ -54,6 +54,20 @@ func jsonEnabled(cmd *urfave.Command) bool {
 	return false
 }
 
+func rawEnabled(cmd *urfave.Command) bool {
+	if cmd == nil {
+		return false
+	}
+	if cmd.Bool("raw") {
+		return true
+	}
+	root := cmd.Root()
+	if root != nil && root != cmd && root.Bool("raw") {
+		return true
+	}
+	return false
+}
+
 func writerFor(cmd *urfave.Command) io.Writer {
 	if cmd != nil && cmd.Writer != nil {
 		return cmd.Writer
@@ -147,7 +161,46 @@ func writeFailure(stdout, stderr io.Writer, asJSON bool, err error) {
 	}
 	if obj.Cause != "" {
 		_, _ = fmt.Fprintf(stderr, "error: %s: %s (cause: %s)\n", obj.Code, obj.Message, obj.Cause)
+	} else {
+		_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", obj.Code, obj.Message)
+	}
+	writeHumanErrorDetails(stderr, obj.Details)
+}
+
+func writeHumanErrorDetails(stderr io.Writer, details map[string]any) {
+	if len(details) == 0 {
 		return
 	}
-	_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", obj.Code, obj.Message)
+	if rawList, ok := details["installations"]; ok {
+		switch items := rawList.(type) {
+		case []installationChoice:
+			if len(items) > 0 {
+				_, _ = fmt.Fprintln(stderr, "available FFmpeg installations:")
+				for idx, item := range items {
+					_, _ = fmt.Fprintf(stderr, "  %d. %s  %s  %s  %s\n",
+						idx+1, item.ID, emptyAs(item.Version, "-"), item.Status, emptyAs(item.FFmpeg, item.RootDir))
+				}
+			}
+		case []map[string]any:
+			if len(items) > 0 {
+				_, _ = fmt.Fprintln(stderr, "available FFmpeg installations:")
+				for idx, item := range items {
+					id, _ := item["id"].(string)
+					ver, _ := item["version"].(string)
+					st, _ := item["status"].(string)
+					ff, _ := item["ffmpeg"].(string)
+					_, _ = fmt.Fprintf(stderr, "  %d. %s  %s  %s  %s\n",
+						idx+1, id, emptyAs(ver, "-"), st, ff)
+				}
+			}
+		}
+	}
+	if hint, ok := details["hint"].(string); ok && hint != "" {
+		_, _ = fmt.Fprintf(stderr, "hint: %s\n", hint)
+	}
+	if examples, ok := details["examples"].([]string); ok && len(examples) > 0 {
+		for _, ex := range examples {
+			_, _ = fmt.Fprintf(stderr, "  %s\n", ex)
+		}
+	}
 }

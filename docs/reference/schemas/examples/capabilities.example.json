@@ -72,7 +72,35 @@
         "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "duration_ms": 10
       },
+      "-codecs": {
+        "ok": true,
+        "exit_code": 0,
+        "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "duration_ms": 10
+      },
       "-filters": {
+        "ok": true,
+        "exit_code": 0,
+        "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "duration_ms": 10
+      },
+      "-hwaccels": {
+        "ok": true,
+        "exit_code": 0,
+        "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "duration_ms": 10
+      },
+      "-protocols": {
+        "ok": true,
+        "exit_code": 0,
+        "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "duration_ms": 10
+      },
+      "-bsfs": {
         "ok": true,
         "exit_code": 0,
         "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -99,15 +127,20 @@
         "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "duration_ms": 10
+      },
+      "-buildconf": {
+        "ok": true,
+        "exit_code": 0,
+        "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "duration_ms": 10
       }
     },
     "version": {
-      "raw": "ffmpeg version n9.0.2",
       "version": "n9.0.2",
       "configuration": "--enable-gpl"
     },
     "license": {
-      "raw": "GPL version 3 or later",
       "summary": "GPL version 3 or later"
     },
     "muxers": [],
@@ -117,19 +150,22 @@
       {
         "name": "h264",
         "flags": "V....D",
-        "description": "H.264 / AVC",
-        "raw": " V....D h264 ..."
+        "description": "H.264 / AVC"
       }
     ],
     "encoders": [],
+    "codecs": [],
     "filters": [],
+    "hwaccels": [],
+    "protocols": [],
+    "bsfs": [],
     "pixel_formats": [],
     "channel_layouts": [],
     "sample_formats": [],
+    "buildconf": [],
     "help": {
       "full": {
         "topic": "full",
-        "raw": "Help: full",
         "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "found": true
       }

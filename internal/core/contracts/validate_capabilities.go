@@ -22,6 +22,20 @@ func validateCapabilityList(raw []byte) error {
 	return validateWarnings(data.Warnings)
 }
 
+func validateCapabilityHelp(raw []byte) error {
+	var data model.CapabilityHelpData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return apperrors.New(apperrors.E7003, "capability help is malformed").WithCause(err.Error())
+	}
+	if data.Topic == "" || data.InstallationID == "" || data.Fingerprint == "" || data.Command == "" {
+		return apperrors.New(apperrors.E7003, "capability help field is required")
+	}
+	if !sha256Pattern.MatchString(data.Fingerprint) {
+		return apperrors.New(apperrors.E7003, "capability help fingerprint must be lowercase hex sha256")
+	}
+	return validateWarnings(data.Warnings)
+}
+
 func validateCapabilities(data map[string]any) error {
 	commands, ok := data["commands"].(map[string]any)
 	if !ok {
@@ -29,7 +43,7 @@ func validateCapabilities(data map[string]any) error {
 	}
 	expected := model.CapabilityCommandKeys("full")
 	if len(commands) != len(expected) {
-		return apperrors.New(apperrors.E7003, "capabilities.commands must contain 13 commands").WithDetails(map[string]any{"expected": len(expected), "actual": len(commands)})
+		return apperrors.New(apperrors.E7003, "capabilities.commands count mismatch").WithDetails(map[string]any{"expected": len(expected), "actual": len(commands)})
 	}
 	for _, key := range expected {
 		if strings.HasPrefix(key, "-h ") {
@@ -57,8 +71,10 @@ func validateCapabilities(data map[string]any) error {
 	}
 	for _, field := range []string{
 		"installation_id", "fingerprint", "version", "license",
-		"muxers", "demuxers", "devices", "decoders", "encoders", "filters",
-		"pixel_formats", "channel_layouts", "sample_formats", "help", "warnings",
+		"muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
+		"hwaccels", "protocols", "bsfs",
+		"pixel_formats", "channel_layouts", "sample_formats", "buildconf",
+		"help", "warnings",
 	} {
 		if _, ok := data[field]; !ok {
 			return apperrors.New(apperrors.E7003, "capabilities field missing").WithDetails(map[string]any{"field": field})
@@ -73,8 +89,9 @@ func validateCapabilities(data map[string]any) error {
 		}
 	}
 	for _, field := range []string{
-		"muxers", "demuxers", "devices", "decoders", "encoders", "filters",
-		"pixel_formats", "channel_layouts", "sample_formats", "warnings",
+		"muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
+		"hwaccels", "protocols", "bsfs",
+		"pixel_formats", "channel_layouts", "sample_formats", "buildconf", "warnings",
 	} {
 		if _, ok := data[field].([]any); !ok {
 			return apperrors.New(apperrors.E7003, "capabilities field must be an array").WithDetails(map[string]any{"field": field})

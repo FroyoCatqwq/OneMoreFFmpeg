@@ -9,8 +9,11 @@ package output
 import (
 	"encoding/json/v2"
 	"io"
+	"os"
+	"strings"
 
 	"github.com/jedib0t/go-pretty/v6/table"
+	"github.com/mattn/go-isatty"
 	"github.com/tidwall/pretty"
 )
 
@@ -67,4 +70,26 @@ func Table(headers []string, rows [][]string) string {
 // Bytes formats a byte count for human display.
 func Bytes(n int64) string {
 	return humanBytes(max(n, 0))
+}
+
+// IsInteractiveInput reports whether r is attached to an interactive terminal
+// where prompting for user input is safe. When false, reason explains why
+// ("ci", "dumb_term", or "non_tty").
+func IsInteractiveInput(r io.Reader) (bool, string) {
+	for _, key := range []string{"CI", "GITHUB_ACTIONS", "GITLAB_CI", "JENKINS_URL", "BUILDKITE", "TF_BUILD", "CIRCLECI"} {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" && !strings.EqualFold(v, "false") && v != "0" {
+			return false, "ci"
+		}
+	}
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("TERM")), "dumb") {
+		return false, "dumb_term"
+	}
+	file, ok := r.(*os.File)
+	if !ok || file == nil {
+		return false, "non_tty"
+	}
+	if isatty.IsTerminal(file.Fd()) || isatty.IsCygwinTerminal(file.Fd()) {
+		return true, ""
+	}
+	return false, "non_tty"
 }

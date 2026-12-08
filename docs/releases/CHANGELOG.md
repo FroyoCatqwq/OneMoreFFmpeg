@@ -3,6 +3,30 @@
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 本文件列出 v1.1.2-pre1 之后的变更；更早版本仅以 `docs/releases/release-v*.md` 历史记录形式保留。
 
+## [1.2.3] — 2026-12-08
+
+能力探测体系全面升级、默认精简可读输出、自动多版本选择与多 Shell 环境变量集成版本。
+
+### Added
+- **全局 `--raw` 开关**：默认省略 FFmpeg 原始输出（`raw` 字段），仅在指定 `--raw` 时包含；缓存仍保存完整数据，无 `--raw` 与 `--raw` 可无缝共享缓存。
+- **完善 `capabilities` 及子命令与 18 项探测**：
+  - 新增 5 项 FFmpeg 能力探测与专用解析器：`-hwaccels`、`-protocols`（含 `I`/`O`/`IO` 标记）、`-bsfs`、`-codecs`、`-buildconf`（全量增至 18 项）；
+  - 新增子命令：`capabilities all`、`capabilities list <kind>`、`capabilities topic <topic>` 及 14 个快捷子命令（`encoders`/`decoders`/`codecs`/`filters`/`hwaccels`/`protocols`/`bsfs`/`muxers`/`demuxers`/`devices`/`pix-fmts`/`layouts`/`sample-fmts`/`buildconf`），支持 `--match` 与 `--flags` 过滤；
+  - 新增 schema `onemoreffmpeg.capability-help/v1`（共 18 个 `/v1` schema），`ValidateHelpTopic` 扩展支持 `long`、`bsf=<name>`、`protocol=<name>`。
+- **FFmpeg 自动发现与多版本选择 / CI & Agent 指引**：
+  - `detect` 自动纳入受管安装目录（`<data-root>/current` 与 `<data-root>/apps/*/*`）并经 `platform.ResolveLink` 正确去重 NTFS junction；
+  - `capabilities` 与 `validate` 支持省略目标参数自动查找及 `--ffmpeg <exe>` 参数；检测到多个 FFmpeg 时，交互式 TTY 提示编号选择，非交互场景（`--json` / CI / 管道 / Agent）不阻塞，直接返回含完整候选清单、`hint` 与可执行示例命令的结构化错误与人类提示。
+- **安装时自动写入 `one-more-ffmpeg` 与 `ffmpeg` 目录至多 Shell 环境变量**：
+  - `install --apply`（以及 `one-key-install-ffmpeg`、`env set --apply`）一并将 `ffmpeg`（`<data-root>/current/bin`）与当前 `one-more-ffmpeg` 所在目录加入环境变量（提供 `--no-env` 跳过，`--system` 强制要求 Administrator/root 权限否则返回 `OMF-E6003`）；
+  - **Windows**：写入用户/系统 `PATH`，并在带版本后缀的 release 二进制旁生成受管 `one-more-ffmpeg.cmd` 包装脚本，使 `cmd`、`Windows PowerShell 5`、`PowerShell 7` 均可直接运行 `one-more-ffmpeg` 与 `ffmpeg`；
+  - **Linux / POSIX**：生成 `ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg` 受管 shims，并自动维护 `~/.profile`、`~/.bashrc`、`~/.zshrc` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish`（系统级 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`、`/etc/zsh/zshenv`），覆盖 `bash`、`zsh`、`fish`，全部纳入 journal 支持完整 `unset` 与原子回滚。
+
+### Changed
+- 全命令默认输出精简的人类可读文本（增强 `detect`、`validate`、`capabilities`、`journal list` 的可读展示），仅指定 `--json` 时输出 JSON。
+
+### Fixed
+- 修复 `capabilities --installation-id <id> --help-topic encoder=libx264 --json` 实际运行并输出全量能力探测的 Bug：显式指定 `--help-topic`（或 `capabilities topic`）时仅执行 `ffmpeg -h <topic>` 单条命令并输出结构化 `capability-help/v1` 结果。
+
 ## [1.2.2] — 2026-12-07
 
 全量代码审查安全与可靠性修复版本，集成 `vbauerster/mpb/v8` 进度条并完善 `uninstall` 易用性。

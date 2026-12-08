@@ -96,7 +96,7 @@ def test_detect_validate_and_capabilities(cli, fake_trio: Path):
     assert capabilities.returncode == 0
     data = capabilities.data()
     assert data["schema"] == "onemoreffmpeg.capabilities/v1"
-    assert len(data["commands"]) == 13
+    assert len(data["commands"]) == 18
     assert data["decoders"]
 
 
@@ -116,7 +116,7 @@ def test_install_uninstall_and_env_dry_run(cli, fake_trio: Path, tmp_path: Path)
     assert not Path(preview.data()["root_dir"]).exists()
 
     applied = cli.run("install", "--release", str(release_path),
-                      "--artifact", str(archive), "--apply", "--emit-trio-lock", "--json")
+                      "--artifact", str(archive), "--apply", "--no-env", "--emit-trio-lock", "--json")
     assert applied.returncode == 0, applied.stdout
     root = Path(applied.data()["root_dir"])
     assert (root / "install.json").exists()
@@ -220,14 +220,14 @@ def test_install_releases_transaction_lock(cli, fake_trio: Path, tmp_path: Path)
     release_path = write_release(tmp_path, release_for(archive))
 
     applied = cli.run("install", "--release", str(release_path),
-                      "--artifact", str(archive), "--apply", "--json")
+                      "--artifact", str(archive), "--apply", "--no-env", "--json")
     assert applied.returncode == 0, applied.stdout
     # The lock file is intentionally kept (its identity is the OS lock's
     # identity). What matters is that the lock is released: a second write
     # command must acquire it and reach its own business logic (E5003 =
     # directory already exists), never E6009 = lock contention.
     second = cli.run("install", "--release", str(release_path),
-                     "--artifact", str(archive), "--apply", "--json")
+                     "--artifact", str(archive), "--apply", "--no-env", "--json")
     assert second.returncode != 0
     # A leaked lock is reported as E6009 (data-root lock contention). Any other
     # failure means the second command acquired the lock and reached its own

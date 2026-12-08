@@ -53,7 +53,7 @@ func TestCollectAllCommands(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, model.CapabilitiesSchema, set.Schema)
-	require.Len(t, set.Commands, 13)
+	require.Len(t, set.Commands, 18)
 	for _, key := range appcaps.CommandKeys("full") {
 		require.Contains(t, set.Commands, key)
 		require.True(t, set.Commands[key].OK, key)
@@ -66,10 +66,15 @@ func TestCollectAllCommands(t *testing.T) {
 	require.NotEmpty(t, set.Devices)
 	require.NotEmpty(t, set.Decoders)
 	require.NotEmpty(t, set.Encoders)
+	require.NotEmpty(t, set.Codecs)
 	require.NotEmpty(t, set.Filters)
+	require.NotEmpty(t, set.HWAccels)
+	require.NotEmpty(t, set.Protocols)
+	require.NotEmpty(t, set.BSFs)
 	require.NotEmpty(t, set.PixelFormats)
 	require.NotEmpty(t, set.ChannelLayouts)
 	require.NotEmpty(t, set.SampleFormats)
+	require.NotEmpty(t, set.BuildConf)
 	require.Contains(t, set.Help, "full")
 	require.True(t, set.Help["full"].Found)
 	require.Empty(t, set.Warnings)
@@ -247,7 +252,7 @@ func TestNoCacheDoesNotRequireResolvableDataRoot(t *testing.T) {
 		NoCache:      true,
 	})
 	require.NoError(t, err)
-	require.Len(t, set.Commands, 13)
+	require.Len(t, set.Commands, 18)
 }
 
 func TestCacheKeyIncludesCommandTimeout(t *testing.T) {

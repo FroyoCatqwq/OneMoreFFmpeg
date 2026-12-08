@@ -1,0 +1,153 @@
+package capabilities
+
+import (
+	"context"
+	stderrors "errors"
+	"os"
+	"runtime"
+	"strings"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/cache"
+)
+
+// CollectHelp runs only `ffmpeg -h <topic>` and returns the parsed topic help.
+// Unlike Collect, it never runs the full capability suite.
+func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string) (model.CapabilityHelpData, error) {
+	topic = strings.TrimSpace(topic)
+	if topic == "" {
+		return model.CapabilityHelpData{}, apperrors.New(apperrors.E2005, "help topic is required")
+	}
+	if err := ValidateHelpTopic(topic); err != nil {
+		return model.CapabilityHelpData{}, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if opts.Installation.FFmpeg == "" {
+		return model.CapabilityHelpData{}, apperrors.New(apperrors.E1002, "ffmpeg executable is required")
+	}
+	info, err := os.Stat(opts.Installation.FFmpeg)
+	if err != nil || info.IsDir() {
+		return model.CapabilityHelpData{}, apperrors.New(apperrors.E1002, "ffmpeg executable not found")
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
+		return model.CapabilityHelpData{}, apperrors.New(apperrors.E1005, "ffmpeg is not executable")
+	}
+
+	spec := commandSpec{
+		Key:     "-h " + topic,
+		Args:    []string{"-h", topic},
+		Timeout: shortTimeout,
+		Kind:    "help",
+	}
+	fingerprint := c.capabilityFingerprint(opts.Installation, topic, []commandSpec{spec}, opts.CommandTimeout)
+	cacheDir := ""
+	cacheKey := "help:" + topic + ":" + fingerprint
+	warnings := []model.Warning{}
+	var cacheReadWarnings []model.Warning
+
+	if !opts.NoCache {
+		var cacheErr error
+		cacheDir, cacheErr = resolveCacheDir(opts.CacheDir)
+		if cacheErr != nil {
+			return model.CapabilityHelpData{}, cacheErr
+		}
+		if !opts.Refresh {
+			if cached, ok, cacheWarnings := readHelpCache(cacheDir, cacheKey, topic, fingerprint, opts.Installation.ID); ok {
+				cached.CacheHit = true
+				if opts.Installation.FFplay == "" {
+					cached.Warnings = ensureWarning(cached.Warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
+				}
+				return cached.Normalize(), nil
+			} else {
+				cacheReadWarnings = cacheWarnings
+			}
+		}
+	}
+
+	commands, raw, runWarnings, runErr := c.runCommands(ctx, opts.Installation, []commandSpec{spec}, opts.CommandTimeout)
+	warnings = mergeWarnings(warnings, runWarnings)
+	if runErr != nil {
+		return model.CapabilityHelpData{}, runErr
+	}
+	if err := ctx.Err(); err != nil {
+		if stderrors.Is(err, context.DeadlineExceeded) {
+			return model.CapabilityHelpData{}, apperrors.New(apperrors.E1006, "capability help collection timed out").WithCause(err.Error())
+		}
+		return model.CapabilityHelpData{}, apperrors.New(apperrors.E9004, "context canceled").WithCause(err.Error())
+	}
+
+	command := commands[spec.Key]
+	notFound := !command.OK && strings.Contains(strings.ToLower(command.Error), "help topic not found")
+	if !command.OK && !notFound {
+		return model.CapabilityHelpData{}, apperrors.New(apperrors.E2001, "capability help command failed").WithDetails(map[string]any{
+			"command": spec.Key,
+			"error":   command.Error,
+		})
+	}
+
+	if opts.Installation.FFplay == "" {
+		warnings = ensureWarning(warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
+	}
+
+	stdout := raw[spec.Key].Stdout
+	var summary string
+	var caps []string
+	var options []model.HelpOption
+	if command.OK {
+		summary, caps, options = parseHelpTopic(stdout)
+	}
+	data := model.CapabilityHelpData{
+		Schema:         model.CapabilityHelpSchema,
+		InstallationID: opts.Installation.ID,
+		Fingerprint:    fingerprint,
+		Topic:          topic,
+		Command:        strings.Join(spec.Args, " "),
+		Found:          command.OK,
+		StdoutSHA256:   raw[spec.Key].StdoutSHA256,
+		Summary:        summary,
+		Capabilities:   caps,
+		Options:        options,
+		Raw:            stdout,
+		Warnings:       warnings,
+	}.Normalize()
+
+	if cacheDir != "" {
+		if warning := writeHelpCache(cacheDir, cacheKey, data); warning != nil {
+			data.Warnings = ensureWarning(data.Warnings, *warning)
+		}
+	}
+	data.Warnings = mergeWarnings(data.Warnings, cacheReadWarnings)
+	return data, nil
+}
+
+func readHelpCache(cacheDir, cacheKey, topic, fingerprint, installationID string) (model.CapabilityHelpData, bool, []model.Warning) {
+	store, err := cache.New[string, model.CapabilityHelpData](cache.Options{Dir: cacheDir, MaxSize: 32})
+	if err != nil {
+		return model.CapabilityHelpData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability help cache store cannot be opened", map[string]any{"dir": cacheDir, "cause": err.Error()})}
+	}
+	cached, ok, err := store.GetErr(cacheKey)
+	if err != nil {
+		return model.CapabilityHelpData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability help cache is unreadable", map[string]any{"dir": cacheDir, "cause": err.Error()})}
+	}
+	if !ok {
+		return model.CapabilityHelpData{}, false, nil
+	}
+	if cached.Schema != model.CapabilityHelpSchema || cached.Topic != topic || cached.Fingerprint != fingerprint || cached.InstallationID != installationID {
+		return model.CapabilityHelpData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability help cache is stale or corrupt", map[string]any{"dir": cacheDir})}
+	}
+	return cached.Normalize(), true, nil
+}
+
+func writeHelpCache(cacheDir, cacheKey string, value model.CapabilityHelpData) *model.Warning {
+	store, err := cache.New[string, model.CapabilityHelpData](cache.Options{Dir: cacheDir, MaxSize: 32})
+	if err != nil {
+		return new(newWarning(apperrors.W1007, "cannot write capability help cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
+	}
+	if err := store.Set(cacheKey, value); err != nil {
+		return new(newWarning(apperrors.W1007, "cannot write capability help cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
+	}
+	return nil
+}

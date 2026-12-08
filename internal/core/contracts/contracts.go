@@ -50,7 +50,7 @@ var commandDataSchemas = map[string][]string{
 	"version":                  {model.VersionSchema},
 	"detect":                   {model.DetectSchema},
 	"validate":                 {model.ValidateSchema},
-	"capabilities":             {model.CapabilitiesSchema, model.CapabilityListSchema}, // --only emits a capability-list
+	"capabilities":             {model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema}, // --only emits capability-list; --help-topic/topic emits capability-help
 	"provider.list":            {model.ProviderListSchema},
 	"provider.add":             {model.ProviderAddSchema},
 	"resolve":                  {model.ReleaseSchema},
@@ -283,6 +283,8 @@ func validateDataFields(schema string, data map[string]any) error {
 		return validateInstall(raw)
 	case model.CapabilityListSchema:
 		return validateCapabilityList(raw)
+	case model.CapabilityHelpSchema:
+		return validateCapabilityHelp(raw)
 	case model.VersionSchema:
 		return validateVersionData(raw)
 	case model.DetectSchema:

@@ -29,7 +29,7 @@ const (
 	maxOutput        = 8 << 20
 	defaultParallel  = 4
 	defaultWaitDelay = 500 * time.Millisecond
-	commandSpecVer   = "capability-commands-v3"
+	commandSpecVer   = "capability-commands-v4"
 )
 
 var topicNamePattern = regexp.MustCompile(`^[A-Za-z0-9._+,-]+$`)
@@ -71,7 +71,7 @@ func New() *Collector {
 }
 
 func ValidateHelpTopic(topic string) error {
-	if topic == "full" {
+	if topic == "full" || topic == "long" {
 		return nil
 	}
 	kind, name, ok := strings.Cut(topic, "=")
@@ -79,7 +79,7 @@ func ValidateHelpTopic(topic string) error {
 		return apperrors.New(apperrors.E2005, "invalid help topic")
 	}
 	switch kind {
-	case "decoder", "encoder", "filter", "muxer", "demuxer":
+	case "decoder", "encoder", "filter", "muxer", "demuxer", "bsf", "protocol":
 	default:
 		return apperrors.New(apperrors.E2005, "invalid help topic kind")
 	}
@@ -100,10 +100,15 @@ func commandSpecs(topic string) []commandSpec {
 		{Key: "-devices", Args: []string{"-devices"}, Timeout: listTimeout, Kind: "devices"},
 		{Key: "-decoders", Args: []string{"-decoders"}, Timeout: listTimeout, Kind: "decoders"},
 		{Key: "-encoders", Args: []string{"-encoders"}, Timeout: listTimeout, Kind: "encoders"},
+		{Key: "-codecs", Args: []string{"-codecs"}, Timeout: listTimeout, Kind: "codecs"},
 		{Key: "-filters", Args: []string{"-filters"}, Timeout: listTimeout, Kind: "filters"},
+		{Key: "-hwaccels", Args: []string{"-hwaccels"}, Timeout: shortTimeout, Kind: "hwaccels"},
+		{Key: "-protocols", Args: []string{"-protocols"}, Timeout: listTimeout, Kind: "protocols"},
+		{Key: "-bsfs", Args: []string{"-bsfs"}, Timeout: listTimeout, Kind: "bsfs"},
 		{Key: "-pix_fmts", Args: []string{"-pix_fmts"}, Timeout: listTimeout, Kind: "pixel_formats"},
 		{Key: "-layouts", Args: []string{"-layouts"}, Timeout: listTimeout, Kind: "channel_layouts"},
 		{Key: "-sample_fmts", Args: []string{"-sample_fmts"}, Timeout: listTimeout, Kind: "sample_formats"},
+		{Key: "-buildconf", Args: []string{"-buildconf"}, Timeout: shortTimeout, Kind: "buildconf"},
 	}
 }
 
@@ -339,11 +344,15 @@ func (c *Collector) buildSet(set *model.CapabilitySet, specs []commandSpec, resu
 		cmd := results[spec.Key]
 		switch spec.Kind {
 		case "help":
+			summary, caps, options := parseHelpTopic(result.Stdout)
 			set.Help[opts.HelpTopic] = model.HelpInfo{
 				Topic:        opts.HelpTopic,
 				Raw:          result.Stdout,
 				StdoutSHA256: result.StdoutSHA256,
 				Found:        cmd.OK,
+				Summary:      summary,
+				Capabilities: caps,
+				Options:      options,
 			}
 			continue
 		case "license", "version":
@@ -373,14 +382,24 @@ func assignCapabilityList(set *model.CapabilitySet, kind string, entries []model
 		set.Decoders = entries
 	case "encoders":
 		set.Encoders = entries
+	case "codecs":
+		set.Codecs = entries
 	case "filters":
 		set.Filters = entries
+	case "hwaccels":
+		set.HWAccels = entries
+	case "protocols":
+		set.Protocols = entries
+	case "bsfs":
+		set.BSFs = entries
 	case "pixel_formats":
 		set.PixelFormats = entries
 	case "channel_layouts":
 		set.ChannelLayouts = entries
 	case "sample_formats":
 		set.SampleFormats = entries
+	case "buildconf":
+		set.BuildConf = entries
 	}
 }
 
@@ -398,10 +417,15 @@ func newCapabilitySet(installation model.Installation, fingerprint string) model
 		Devices:                 []model.CapabilityEntry{},
 		Decoders:                []model.CapabilityEntry{},
 		Encoders:                []model.CapabilityEntry{},
+		Codecs:                  []model.CapabilityEntry{},
 		Filters:                 []model.CapabilityEntry{},
+		HWAccels:                []model.CapabilityEntry{},
+		Protocols:               []model.CapabilityEntry{},
+		BSFs:                    []model.CapabilityEntry{},
 		PixelFormats:            []model.CapabilityEntry{},
 		ChannelLayouts:          []model.CapabilityEntry{},
 		SampleFormats:           []model.CapabilityEntry{},
+		BuildConf:               []model.CapabilityEntry{},
 		Warnings:                []model.Warning{},
 	}
 }

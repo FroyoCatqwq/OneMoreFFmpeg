@@ -60,10 +60,15 @@ func safeShellProfileForScope(path string, systemScope bool) bool {
 		return false
 	}
 	if systemScope {
-		return samePath(clean, "/etc/profile.d/onemoreffmpeg.sh")
+		return samePath(clean, "/etc/profile.d/onemoreffmpeg.sh") ||
+			samePath(clean, "/etc/fish/conf.d/onemoreffmpeg.fish") ||
+			samePath(clean, "/etc/zsh/zshenv")
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		return samePath(clean, filepath.Join(home, ".profile"))
+		return samePath(clean, filepath.Join(home, ".profile")) ||
+			samePath(clean, filepath.Join(home, ".bashrc")) ||
+			samePath(clean, filepath.Join(home, ".zshrc")) ||
+			samePath(clean, filepath.Join(home, ".config", "fish", "conf.d", "onemoreffmpeg.fish"))
 	}
 	return false
 }
@@ -86,4 +91,20 @@ func safeShimDirForScope(path string, systemScope bool) bool {
 		return samePath(clean, filepath.Join(home, ".local", "bin"))
 	}
 	return false
+}
+
+// safeWindowsSelfShimPath allows rollback only of a managed `one-more-ffmpeg.cmd`
+// file at an absolute path with no symlink escape.
+func safeWindowsSelfShimPath(path string) bool {
+	clean := filepath.Clean(strings.TrimSpace(path))
+	if clean == "" || !filepath.IsAbs(clean) {
+		return false
+	}
+	if !strings.EqualFold(filepath.Base(clean), "one-more-ffmpeg.cmd") {
+		return false
+	}
+	if info, err := os.Lstat(clean); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return false
+	}
+	return true
 }

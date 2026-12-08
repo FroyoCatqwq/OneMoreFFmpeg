@@ -25,6 +25,7 @@ const (
 	JournalListSchema    = "onemoreffmpeg.journal-list/v1"
 	JournalActionSchema  = "onemoreffmpeg.journal-action/v1"
 	CapabilityListSchema = "onemoreffmpeg.capability-list/v1"
+	CapabilityHelpSchema = "onemoreffmpeg.capability-help/v1"
 	UpdateSchema         = "onemoreffmpeg.update/v1"
 )
 
@@ -45,6 +46,7 @@ var knownDataSchemas = map[string]struct{}{
 	JournalListSchema:    {},
 	JournalActionSchema:  {},
 	CapabilityListSchema: {},
+	CapabilityHelpSchema: {},
 	UpdateSchema:         {},
 }
 
@@ -198,25 +200,75 @@ type CapabilityEntry struct {
 	Name        string `json:"name"`
 	Flags       string `json:"flags,omitempty"`
 	Description string `json:"description,omitempty"`
-	Raw         string `json:"raw"`
+	Raw         string `json:"raw,omitempty"`
 }
 
 type VersionInfo struct {
-	Raw           string `json:"raw"`
+	Raw           string `json:"raw,omitempty"`
 	Version       string `json:"version,omitempty"`
 	Configuration string `json:"configuration,omitempty"`
 }
 
 type LicenseInfo struct {
-	Raw     string `json:"raw"`
+	Raw     string `json:"raw,omitempty"`
 	Summary string `json:"summary,omitempty"`
 }
 
+type HelpOption struct {
+	Name        string `json:"name"`
+	Type        string `json:"type,omitempty"`
+	Flags       string `json:"flags,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
 type HelpInfo struct {
-	Topic        string `json:"topic,omitempty"`
-	Raw          string `json:"raw"`
-	StdoutSHA256 string `json:"stdout_sha256,omitempty"`
-	Found        bool   `json:"found"`
+	Topic        string       `json:"topic,omitempty"`
+	Raw          string       `json:"raw,omitempty"`
+	StdoutSHA256 string       `json:"stdout_sha256,omitempty"`
+	Found        bool         `json:"found"`
+	Summary      string       `json:"summary,omitempty"`
+	Capabilities []string     `json:"capabilities,omitempty"`
+	Options      []HelpOption `json:"options,omitempty"`
+}
+
+// CapabilityHelpData is the data object of `capabilities --help-topic <topic>`
+// and `capabilities topic <topic>`.
+type CapabilityHelpData struct {
+	Schema         string       `json:"schema"`
+	InstallationID string       `json:"installation_id"`
+	Fingerprint    string       `json:"fingerprint"`
+	Topic          string       `json:"topic"`
+	Command        string       `json:"command"`
+	Found          bool         `json:"found"`
+	StdoutSHA256   string       `json:"stdout_sha256,omitempty"`
+	Summary        string       `json:"summary,omitempty"`
+	Capabilities   []string     `json:"capabilities,omitempty"`
+	Options        []HelpOption `json:"options"`
+	Raw            string       `json:"raw,omitempty"`
+	CacheHit       bool         `json:"cache_hit,omitempty"`
+	Warnings       []Warning    `json:"warnings"`
+}
+
+// Normalize replaces nil slices with empty slices so JSON output is stable.
+func (h CapabilityHelpData) Normalize() CapabilityHelpData {
+	if h.Options == nil {
+		h.Options = []HelpOption{}
+	}
+	if h.Warnings == nil {
+		h.Warnings = []Warning{}
+	}
+	return h
+}
+
+// StripRaw returns a copy with Raw cleared.
+func (h CapabilityHelpData) StripRaw() CapabilityHelpData {
+	h.Raw = ""
+	return h.Normalize()
+}
+
+func (h CapabilityHelpData) MarshalJSON() ([]byte, error) {
+	type alias CapabilityHelpData
+	return json.Marshal(alias(h.Normalize()))
 }
 
 type CapabilitySet struct {
@@ -234,10 +286,15 @@ type CapabilitySet struct {
 	Devices                 []CapabilityEntry            `json:"devices"`
 	Decoders                []CapabilityEntry            `json:"decoders"`
 	Encoders                []CapabilityEntry            `json:"encoders"`
+	Codecs                  []CapabilityEntry            `json:"codecs"`
 	Filters                 []CapabilityEntry            `json:"filters"`
+	HWAccels                []CapabilityEntry            `json:"hwaccels"`
+	Protocols               []CapabilityEntry            `json:"protocols"`
+	BSFs                    []CapabilityEntry            `json:"bsfs"`
 	PixelFormats            []CapabilityEntry            `json:"pixel_formats"`
 	ChannelLayouts          []CapabilityEntry            `json:"channel_layouts"`
 	SampleFormats           []CapabilityEntry            `json:"sample_formats"`
+	BuildConf               []CapabilityEntry            `json:"buildconf"`
 	Help                    map[string]HelpInfo          `json:"help"`
 	Warnings                []Warning                    `json:"warnings"`
 }
@@ -266,8 +323,20 @@ func (c CapabilitySet) Normalize() CapabilitySet {
 	if c.Encoders == nil {
 		c.Encoders = []CapabilityEntry{}
 	}
+	if c.Codecs == nil {
+		c.Codecs = []CapabilityEntry{}
+	}
 	if c.Filters == nil {
 		c.Filters = []CapabilityEntry{}
+	}
+	if c.HWAccels == nil {
+		c.HWAccels = []CapabilityEntry{}
+	}
+	if c.Protocols == nil {
+		c.Protocols = []CapabilityEntry{}
+	}
+	if c.BSFs == nil {
+		c.BSFs = []CapabilityEntry{}
 	}
 	if c.PixelFormats == nil {
 		c.PixelFormats = []CapabilityEntry{}
@@ -278,10 +347,55 @@ func (c CapabilitySet) Normalize() CapabilitySet {
 	if c.SampleFormats == nil {
 		c.SampleFormats = []CapabilityEntry{}
 	}
+	if c.BuildConf == nil {
+		c.BuildConf = []CapabilityEntry{}
+	}
 	if c.Warnings == nil {
 		c.Warnings = []Warning{}
 	}
 	return c
+}
+
+// StripRaw returns a copy with all raw FFmpeg output strings cleared.
+func (c CapabilitySet) StripRaw() CapabilitySet {
+	c = c.Normalize()
+	c.Version.Raw = ""
+	c.License.Raw = ""
+	c.Muxers = stripEntriesRaw(c.Muxers)
+	c.Demuxers = stripEntriesRaw(c.Demuxers)
+	c.Devices = stripEntriesRaw(c.Devices)
+	c.Decoders = stripEntriesRaw(c.Decoders)
+	c.Encoders = stripEntriesRaw(c.Encoders)
+	c.Codecs = stripEntriesRaw(c.Codecs)
+	c.Filters = stripEntriesRaw(c.Filters)
+	c.HWAccels = stripEntriesRaw(c.HWAccels)
+	c.Protocols = stripEntriesRaw(c.Protocols)
+	c.BSFs = stripEntriesRaw(c.BSFs)
+	c.PixelFormats = stripEntriesRaw(c.PixelFormats)
+	c.ChannelLayouts = stripEntriesRaw(c.ChannelLayouts)
+	c.SampleFormats = stripEntriesRaw(c.SampleFormats)
+	c.BuildConf = stripEntriesRaw(c.BuildConf)
+	if len(c.Help) > 0 {
+		strippedHelp := make(map[string]HelpInfo, len(c.Help))
+		for k, info := range c.Help {
+			info.Raw = ""
+			strippedHelp[k] = info
+		}
+		c.Help = strippedHelp
+	}
+	return c
+}
+
+func stripEntriesRaw(entries []CapabilityEntry) []CapabilityEntry {
+	if len(entries) == 0 {
+		return []CapabilityEntry{}
+	}
+	out := make([]CapabilityEntry, len(entries))
+	for i, entry := range entries {
+		entry.Raw = ""
+		out[i] = entry
+	}
+	return out
 }
 
 func (c CapabilitySet) MarshalJSON() ([]byte, error) {

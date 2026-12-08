@@ -3,20 +3,31 @@ package cli
 const detailedUsage = `OneMoreFFmpeg - detailed usage
 
 BASICS
-  one-more-ffmpeg --json <command>        machine-readable output on stdout
+  one-more-ffmpeg <command>               concise human-readable output (default)
+  one-more-ffmpeg --json <command>        machine-readable JSON output on stdout
+  one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default)
   one-more-ffmpeg <command> --help        per-command help
   one-more-ffmpeg --in-detail-usage       this guide
-  one-more-ffmpeg version --json          build/runtime information
+  one-more-ffmpeg version                 build/runtime information
 
-DISCOVERY
-  detect --json                           all discovered installations
-  detect --dir C:\ffmpeg --json           one explicit directory
-  validate --dir C:\ffmpeg --json         health report (always exit 0 when a report exists)
-  capabilities --dir C:\ffmpeg --json     all 13 capability probes
-  capabilities --dir C:\ffmpeg --only encoders --json
-                                          run and output only one capability list
-  --only values: muxers, demuxers, devices, decoders, encoders, filters,
-                 pixel_formats, channel_layouts, sample_formats
+DISCOVERY & CAPABILITIES
+  detect                                  all discovered installations (includes managed dirs)
+  detect --dir C:\ffmpeg                  one explicit directory
+  validate [--dir PATH|--ffmpeg EXE|--installation-id ID]
+                                          auto-discovers when omitted; interactive prompt if multiple
+                                          (non-interactive/CI/--json lists candidates + hint)
+  capabilities                            all 18 capability probes (auto-discovers installation)
+  capabilities all                        explicit full capability probe
+  capabilities <kind> [--match Q] [--flags F]
+                                          single list: encoders, decoders, codecs, filters, hwaccels,
+                                          protocols, bsfs, muxers, demuxers, devices, pix-fmts,
+                                          layouts, sample-fmts, buildconf
+  capabilities list <kind> [--match Q] [--flags F]
+                                          generic single-list query (alias of --only <kind>)
+  capabilities topic <topic>              query only one FFmpeg help topic (same as --help-topic)
+                                          e.g. encoder=libx264, filter=scale_cuda, bsf=..., protocol=...
+  capabilities --help-topic encoder=libx264 --json
+                                          runs only '-h encoder=libx264' (schema capability-help/v1)
 
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers
@@ -33,7 +44,9 @@ PROVIDERS / DOWNLOAD / INSTALL
       --provider my resolves a custom URL registered via provider add.
   download --release release.json --json
   install --release release.json --json   preview (no writes)
-  install --release release.json --apply --emit-trio-lock --json
+  install --release release.json --apply --emit-trio-lock
+                                          install and add ffmpeg + one-more-ffmpeg to PATH/env
+                                          (--no-env to skip env; --system requires Admin/root)
   uninstall --root <abs-install-dir> --apply --json
   uninstall --release release.json --apply --json
 
@@ -70,7 +83,13 @@ SAFETY
   - install/uninstall/env writes are journaled; use journal rollback to restore.
   - uninstall moves managed directories to <data-root>/quarantine instead of deleting them.
   - Windows uses directory junction for current; pointer_file is the fallback.
-  - Linux keeps shims in ~/.local/bin; --no-shell-rc avoids touching ~/.profile.
+  - Linux writes shims in ~/.local/bin (or /usr/local/bin for --system) and updates
+    ~/.profile, ~/.bashrc, ~/.zshrc, ~/.config/fish/conf.d/onemoreffmpeg.fish
+    (or /etc/profile.d/onemoreffmpeg.sh + /etc/fish/conf.d/onemoreffmpeg.fish);
+    --no-shell-rc skips profile updates.
+  - Windows updates HKCU (or HKLM for --system, requires Administrator) PATH with
+    both <data-root>\current\bin and the one-more-ffmpeg binary directory for cmd,
+    Windows PowerShell 5 and PowerShell 7.
   - data root: ONE_MORE_FFMPEG_HOME, else %LOCALAPPDATA%\\OneMoreFFmpeg (Windows)
     or ~/.local/share/onemoreffmpeg (Linux).
 

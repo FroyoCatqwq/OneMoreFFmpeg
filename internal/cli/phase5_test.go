@@ -109,3 +109,34 @@ func TestInstallRejectsNonfreeWithoutConsent(t *testing.T) {
 	require.Equal(t, 2, code)
 	require.Equal(t, "OMF-E7001", object["code"])
 }
+
+func TestInstallSystemApplyRequiresElevation(t *testing.T) {
+	phase4Home(t)
+	release := model.Release{
+		Schema:          model.ReleaseSchema,
+		Provider:        "btbn",
+		Repository:      "FFmpeg-Builds/FFmpeg-Builds",
+		Channel:         "daily",
+		ReleaseTag:      "autobuild-2026-11-12-12-00",
+		ReleaseID:       "1",
+		PublishedAt:     "2026-11-12T12:00:00Z",
+		AssetName:       "ffmpeg.zip",
+		AssetURL:        "https://example.invalid/ffmpeg.zip",
+		AssetSHA256:     strings.Repeat("a", 64),
+		Variant:         "gpl",
+		Linkage:         "static",
+		Target:          "win64",
+		LicenseHint:     "gpl",
+		Redistributable: true,
+	}
+	raw, err := json.Marshal(release)
+	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "release.json")
+	require.NoError(t, os.WriteFile(path, raw, 0o644))
+
+	code, object, _ := runJSON(t, "install", "--release", path, "--system", "--apply", "--json")
+	if code != 0 {
+		require.Equal(t, 2, code)
+		require.Equal(t, "OMF-E6003", object["code"])
+	}
+}

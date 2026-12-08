@@ -28,18 +28,24 @@ func TestOnlyTheKnownShellProfilesAreAccepted(t *testing.T) {
 	require.NoError(t, err)
 
 	require.True(t, safeShellProfile(filepath.Join(home, ".profile")))
-	// The system profile only exists on Linux; on Windows the path is not even
-	// absolute, which is exactly why it must not be accepted there.
+	require.True(t, safeShellProfile(filepath.Join(home, ".bashrc")))
+	require.True(t, safeShellProfile(filepath.Join(home, ".zshrc")))
+	require.True(t, safeShellProfile(filepath.Join(home, ".config", "fish", "conf.d", "onemoreffmpeg.fish")))
+	// System profiles only exist on POSIX; on Windows they are not absolute.
 	if runtime.GOOS != "windows" {
 		require.True(t, safeShellProfile("/etc/profile.d/onemoreffmpeg.sh"))
+		require.True(t, safeShellProfile("/etc/fish/conf.d/onemoreffmpeg.fish"))
+		require.True(t, safeShellProfile("/etc/zsh/zshenv"))
 	}
 	require.False(t, safeShellProfile("/etc/profile.d/onemoreffmpeg.sh#evil"))
-	require.False(t, safeShellProfile(filepath.Join(home, ".bashrc")))
+	require.False(t, safeShellProfile(filepath.Join(home, ".bash_logout")))
+	require.False(t, safeShellProfile(filepath.Join(home, ".ssh", "authorized_keys")))
 	require.False(t, safeShellProfile("/etc/passwd"))
 	require.False(t, safeShellProfile(""))
 
 	root := t.TempDir()
 	require.True(t, safeRollbackPath(filepath.Join(home, ".profile"), root))
+	require.True(t, safeRollbackPath(filepath.Join(home, ".zshrc"), root))
 }
 
 func TestOnlyTheKnownShimDirsAreAccepted(t *testing.T) {

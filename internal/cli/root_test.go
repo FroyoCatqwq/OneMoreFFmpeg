@@ -321,14 +321,20 @@ func TestRootsRequireScan(t *testing.T) {
 	require.Equal(t, "OMF-E7001", obj.Code)
 }
 
-func TestValidateRequiresInput(t *testing.T) {
-	opts, stdout, _ := testOptions("validate", "--json")
+func TestValidateRejectsMultipleTargetsAndNoFFmpegFound(t *testing.T) {
+	opts, stdout, _ := testOptions("validate", "--dir", t.TempDir(), "--installation-id", "inst-x", "--json")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
 	require.Equal(t, "OMF-E7001", obj.Code)
+
+	opts, stdout, _ = testOptions("validate", "--no-path", "--no-env", "--no-common", "--json")
+	code = appcli.Run(t.Context(), opts)
+	require.Equal(t, 1, code)
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E1002", obj.Code)
 }
 
 func TestHelp(t *testing.T) {
@@ -351,14 +357,20 @@ func TestMissingConfigJSONError(t *testing.T) {
 	require.Equal(t, "OMF-E7007", obj.Code)
 }
 
-func TestCapabilitiesRequiresInput(t *testing.T) {
-	opts, stdout, _ := testOptions("capabilities", "--json")
+func TestCapabilitiesRejectsMultipleTargetsAndNoFFmpegFound(t *testing.T) {
+	opts, stdout, _ := testOptions("capabilities", "--dir", t.TempDir(), "--installation-id", "inst-x", "--json")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	var obj model.ErrorObject
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
 	require.Equal(t, "OMF-E7001", obj.Code)
+
+	opts, stdout, _ = testOptions("capabilities", "--no-path", "--no-env", "--no-common", "--json")
+	code = appcli.Run(t.Context(), opts)
+	require.Equal(t, 1, code)
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E1002", obj.Code)
 }
 
 func TestCapabilitiesOnlyReturnsSingleList(t *testing.T) {
@@ -402,7 +414,6 @@ func TestCapabilitiesHappyPath(t *testing.T) {
 	opts, stdout, _ := testOptions(
 		"capabilities",
 		"--dir", fake.Dir,
-		"--help-topic", "full",
 		"--no-cache",
 		"--no-path", "--no-env", "--no-common",
 		"--json",
@@ -418,7 +429,10 @@ func TestCapabilitiesHappyPath(t *testing.T) {
 	require.Equal(t, model.CapabilitiesSchema, data["schema"])
 	commands, ok := data["commands"].(map[string]any)
 	require.True(t, ok)
-	require.Len(t, commands, 13)
+	require.Len(t, commands, 18)
+	// Raw output is omitted by default unless --raw is specified.
+	versionObj := data["version"].(map[string]any)
+	require.NotContains(t, versionObj, "raw")
 }
 
 func TestCapabilitiesDirRejectsScanFlags(t *testing.T) {

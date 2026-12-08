@@ -18,21 +18,23 @@ import (
 )
 
 type ApplyOptions struct {
-	DataRoot    string
-	Apply       bool
-	NoPath      bool
-	NoVariables bool
-	NoShellRC   bool
-	LAECompat   bool
-	System      bool
-	Store       platform.EnvStore
-	Now         func() time.Time
+	DataRoot       string
+	SelfExecutable string
+	Apply          bool
+	NoPath         bool
+	NoVariables    bool
+	NoShellRC      bool
+	LAECompat      bool
+	System         bool
+	Store          platform.EnvStore
+	Now            func() time.Time
 }
 
 const (
 	shellRCMarkerStart = "# >>> OneMoreFFmpeg >>>"
 	shellRCMarkerEnd   = "# <<< OneMoreFFmpeg <<<"
 	shimMarker         = "# OneMoreFFmpeg managed shim"
+	winShimMarker      = "rem OneMoreFFmpeg managed shim"
 )
 
 type envAction struct {
@@ -48,12 +50,12 @@ type envPlan struct {
 	store      platform.EnvStore
 }
 
-// Apply manages the user PATH/variables (Windows) or shims (Linux).
+// Apply manages the user/system PATH, variables, shims and shell profiles.
 func Apply(ctx context.Context, opts ApplyOptions) (model.EnvSetData, error) {
 	return runEnvTransaction(ctx, opts, "env-set", true)
 }
 
-// Unset removes managed PATH entries, variables and shims.
+// Unset removes managed PATH entries, variables, shims and shell profile blocks.
 func Unset(ctx context.Context, opts ApplyOptions) (model.EnvSetData, error) {
 	return runEnvTransaction(ctx, opts, "env-unset", false)
 }
@@ -66,6 +68,11 @@ func runEnvTransaction(ctx context.Context, opts ApplyOptions, action string, ad
 	}
 	if !filepath.IsAbs(opts.DataRoot) {
 		return model.EnvSetData{}, apperrors.New(apperrors.E7001, "data root must be absolute")
+	}
+	if opts.System && opts.Apply && !platform.IsElevated() {
+		return model.EnvSetData{}, apperrors.New(apperrors.E6003,
+			"system scope requires elevation; run as Administrator/root (e.g. sudo)").
+			WithDetails(map[string]any{"elevated": false})
 	}
 	plan, err := buildEnvPlan(opts, add)
 	if err != nil {
@@ -90,11 +97,8 @@ func runEnvTransaction(ctx context.Context, opts ApplyOptions, action string, ad
 	if err := journal.Write(journalDir, record); err != nil {
 		return result, err
 	}
-	// A rollback failure used to be dropped entirely: the CLI reported the
-	// original error and the user never learned that PATH / shims / .profile
-	// were left half-changed. Keep the original error FIRST (so Code, exit code
-	// and Details do not move), but surface the undo failure in the journal,
-	// in Cause and in the error chain.
+	// Keep the original error FIRST (so Code, exit code and Details do not move),
+	// while surfacing any undo failure in the journal, Cause and error chain.
 	fail := func(cause, undoErr error) (model.EnvSetData, error) {
 		record.Status = journal.StatusFailed
 		record.Details = copyDetails(plan.details)
@@ -148,6 +152,18 @@ func buildEnvPlan(opts ApplyOptions, add bool) (envPlan, error) {
 	return buildPosixEnvPlan(opts, add, plan)
 }
 
+func normalizedSelfExecutable(raw string) (exe string, dir string) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || !filepath.IsAbs(trimmed) {
+		return "", ""
+	}
+	clean := filepath.Clean(trimmed)
+	if real, err := filepath.EvalSymlinks(clean); err == nil && filepath.IsAbs(real) {
+		clean = filepath.Clean(real)
+	}
+	return clean, filepath.Dir(clean)
+}
+
 func buildWindowsEnvPlan(opts ApplyOptions, add bool, plan envPlan) (envPlan, error) {
 	store := opts.Store
 	if store == nil {
@@ -162,6 +178,7 @@ func buildWindowsEnvPlan(opts ApplyOptions, add bool, plan envPlan) (envPlan, er
 		if err := planWindowsPath(store, opts, add, &plan); err != nil {
 			return plan, err
 		}
+		planWindowsSelfShim(opts, add, &plan)
 	}
 	if !opts.NoVariables {
 		if err := planWindowsVars(store, opts, add, &plan); err != nil {
@@ -178,13 +195,32 @@ func planWindowsPath(store platform.EnvStore, opts ApplyOptions, add bool, plan 
 	}
 	plan.details["path_previous"] = previous
 	plan.details["path_existed"] = boolString(exists)
-	entry := filepath.Join(opts.DataRoot, "current", "bin")
-	updated := appendPath(previous, entry)
-	changed := updated != previous
-	if !add {
-		updated, changed = removePath(previous, entry)
+
+	ffmpegBin := filepath.Join(opts.DataRoot, "current", "bin")
+	entries := []string{ffmpegBin}
+	if _, selfDir := normalizedSelfExecutable(opts.SelfExecutable); selfDir != "" && !pathEntryEqual(selfDir, ffmpegBin) {
+		entries = append(entries, selfDir)
 	}
-	plan.operations = append(plan.operations, fmt.Sprintf("PATH %s %s", map[bool]string{true: "+=", false: "-="}[add], entry))
+
+	updated := previous
+	changed := false
+	for _, entry := range entries {
+		if add {
+			next := appendPath(updated, entry)
+			if next != updated {
+				changed = true
+			}
+			updated = next
+			plan.operations = append(plan.operations, "PATH += "+entry)
+		} else {
+			next, removed := removePath(updated, entry)
+			if removed {
+				changed = true
+			}
+			updated = next
+			plan.operations = append(plan.operations, "PATH -= "+entry)
+		}
+	}
 	if changed {
 		plan.actions = append(plan.actions, envAction{
 			description: "write PATH",
@@ -198,6 +234,75 @@ func planWindowsPath(store platform.EnvStore, opts ApplyOptions, add bool, plan 
 		})
 	}
 	return nil
+}
+
+// planWindowsSelfShim creates or removes a managed `one-more-ffmpeg.cmd` beside
+// a version-suffixed executable (e.g. `one-more-ffmpeg-v1.2.3-windows-amd64.exe`)
+// so cmd, Windows PowerShell 5 and PowerShell 7 can invoke `one-more-ffmpeg`
+// directly once its directory is on PATH.
+func planWindowsSelfShim(opts ApplyOptions, add bool, plan *envPlan) {
+	selfExe, selfDir := normalizedSelfExecutable(opts.SelfExecutable)
+	if selfExe == "" || selfDir == "" {
+		return
+	}
+	if strings.EqualFold(filepath.Base(selfExe), "one-more-ffmpeg.exe") {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(selfDir, "one-more-ffmpeg.exe")); err == nil {
+		return
+	}
+	desiredBody, ok := formatWindowsShimBody(selfExe)
+	if !ok {
+		return
+	}
+	shimPath := filepath.Join(selfDir, "one-more-ffmpeg.cmd")
+	info, lstatErr := os.Lstat(shimPath)
+	exists := !errors.Is(lstatErr, os.ErrNotExist)
+	var body []byte
+	managed := false
+	if lstatErr == nil && !info.IsDir() && info.Mode()&os.ModeSymlink == 0 && info.Size() <= 4096 {
+		if f, openErr := os.Open(shimPath); openErr == nil {
+			raw, readErr := io.ReadAll(io.LimitReader(f, 4097))
+			_ = f.Close()
+			if readErr == nil && len(raw) <= 4096 && validManagedWindowsShimBody(string(raw)) {
+				body = raw
+				managed = true
+			}
+		}
+	}
+	plan.details["win_self_shim_path"] = shimPath
+	plan.details["win_self_shim_present"] = boolString(exists)
+	plan.details["win_self_shim_managed"] = boolString(managed)
+	if managed {
+		plan.details["win_self_shim_body"] = string(body)
+	}
+	if exists && !managed {
+		plan.operations = append(plan.operations, "skip shim "+shimPath+" (non-managed)")
+		return
+	}
+	if add {
+		plan.operations = append(plan.operations, "shim "+shimPath+" -> "+selfExe)
+		plan.actions = append(plan.actions, envAction{
+			description: "write windows self shim",
+			apply:       func() error { return writeFileAtomic(shimPath, []byte(desiredBody), 0o755) },
+			undo: func() error {
+				if exists {
+					return writeFileAtomic(shimPath, body, 0o755)
+				}
+				if err := os.Remove(shimPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+				return nil
+			},
+		})
+	} else if exists {
+		plan.operations = append(plan.operations, "remove shim "+shimPath)
+		plan.actions = append(plan.actions, envAction{
+			description: "remove windows self shim",
+			apply:       func() error { return os.Remove(shimPath) },
+			undo:        func() error { return writeFileAtomic(shimPath, body, 0o755) },
+		})
+	}
 }
 
 func planWindowsVars(store platform.EnvStore, opts ApplyOptions, add bool, plan *envPlan) error {
@@ -243,15 +348,53 @@ func buildPosixEnvPlan(opts ApplyOptions, add bool, plan envPlan) (envPlan, erro
 		planPosixShims(shimDir, opts, add, &plan)
 	}
 	if !opts.NoShellRC && (!opts.NoPath || !opts.NoVariables) {
-		if err := planShellRC(opts, add, &plan); err != nil {
+		if err := planShellRCs(opts, add, &plan); err != nil {
 			return plan, err
 		}
 	}
 	return plan, nil
 }
 
+type posixShimSpec struct {
+	name   string
+	target string
+}
+
+func posixShimSpecs(shimDir string, opts ApplyOptions) []posixShimSpec {
+	specs := []posixShimSpec{
+		{name: "ffmpeg", target: filepath.Join(opts.DataRoot, "current", "bin", "ffmpeg")},
+		{name: "ffprobe", target: filepath.Join(opts.DataRoot, "current", "bin", "ffprobe")},
+		{name: "ffplay", target: filepath.Join(opts.DataRoot, "current", "bin", "ffplay")},
+	}
+	if selfExe, _ := normalizedSelfExecutable(opts.SelfExecutable); selfExe != "" {
+		selfShim := filepath.Join(shimDir, "one-more-ffmpeg")
+		// Avoid creating a shim that execs itself in an infinite loop.
+		if !pathEntryEqual(selfExe, selfShim) {
+			specs = append(specs, posixShimSpec{name: "one-more-ffmpeg", target: selfExe})
+		}
+	}
+	return specs
+}
+
 func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) {
-	for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
+	specs := posixShimSpecs(shimDir, opts)
+	// On unset, also remove a previously created managed `one-more-ffmpeg` shim
+	// even if SelfExecutable was omitted.
+	if !add {
+		hasSelf := false
+		for _, spec := range specs {
+			if spec.name == "one-more-ffmpeg" {
+				hasSelf = true
+				break
+			}
+		}
+		if !hasSelf {
+			specs = append(specs, posixShimSpec{name: "one-more-ffmpeg"})
+		}
+	}
+	for _, spec := range specs {
+		name := spec.name
+		target := spec.target
 		shim := filepath.Join(shimDir, name)
 		info, lstatErr := os.Lstat(shim)
 		exists := !errors.Is(lstatErr, os.ErrNotExist)
@@ -267,12 +410,14 @@ func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) 
 				}
 			}
 		}
+		if !add && name == "one-more-ffmpeg" && !exists {
+			continue
+		}
 		plan.details["shim_"+name+"_present"] = boolString(exists)
 		plan.details["shim_"+name+"_managed"] = boolString(managed)
 		if managed {
 			plan.details["shim_"+name+"_body"] = string(body)
 		}
-		target := filepath.Join(opts.DataRoot, "current", "bin", name)
 		if exists && !managed {
 			plan.operations = append(plan.operations, "skip shim "+shim+" (non-managed)")
 			continue
@@ -303,44 +448,63 @@ func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) 
 	}
 }
 
-func planShellRC(opts ApplyOptions, add bool, plan *envPlan) error {
-	profile, err := shellProfile(opts.System)
+func planShellRCs(opts ApplyOptions, add bool, plan *envPlan) error {
+	targets, err := shellProfiles(opts.System)
 	if err != nil {
 		return err
 	}
-	plan.details["shell_rc_path"] = profile
-	desired := shellRCBlock(opts)
-	hasBlock, body, existed, mode, err := readShellRC(profile)
-	if err != nil {
-		return err
-	}
-	plan.details["shell_rc_block_present"] = boolString(hasBlock)
-	plan.details["shell_rc_existed"] = boolString(existed)
-	plan.details["shell_rc_mode"] = fmt.Sprintf("%04o", mode)
-	plan.details["shell_rc_previous"] = body
-	if add && desired != "" && currentShellRCBlock(body) != strings.Trim(desired, "\n") {
-		plan.operations = append(plan.operations, "shell rc += OneMoreFFmpeg block ("+profile+")")
-		plan.actions = append(plan.actions, envAction{
-			description: "write shell rc",
-			apply:       func() error { return updateShellRC(profile, body, desired, journalDirFor(opts), plan.details) },
-			undo:        func() error { return restoreShellRCBackup(plan.details, opts.System) },
-		})
-	} else if !add && hasBlock {
-		remaining := filterUnsetShellRCBlock(currentShellRCBlock(body), opts)
-		if remaining == "" {
-			plan.operations = append(plan.operations, "shell rc -= OneMoreFFmpeg block ("+profile+")")
-		} else {
-			plan.operations = append(plan.operations, "shell rc update OneMoreFFmpeg block ("+profile+")")
+	extraKeys := make([]string, 0, len(targets))
+	for _, target := range targets {
+		prefix := shellRCDetailPrefix(target.key)
+		if target.key != "" {
+			extraKeys = append(extraKeys, target.key)
 		}
-		plan.actions = append(plan.actions, envAction{
-			description: "remove shell rc block",
-			apply:       func() error { return updateShellRC(profile, body, remaining, journalDirFor(opts), plan.details) },
-			undo:        func() error { return restoreShellRCBackup(plan.details, opts.System) },
-		})
-	} else if !opts.Apply {
-		plan.operations = append(plan.operations, "shell rc (dry-run): "+profile)
+		plan.details[prefix+"path"] = target.path
+		desired := shellRCBlockForSyntax(opts, target.syntax)
+		hasBlock, body, existed, mode, err := readShellRC(target.path)
+		if err != nil {
+			return err
+		}
+		plan.details[prefix+"block_present"] = boolString(hasBlock)
+		plan.details[prefix+"existed"] = boolString(existed)
+		plan.details[prefix+"mode"] = fmt.Sprintf("%04o", mode)
+		plan.details[prefix+"previous"] = body
+		if add && desired != "" && currentShellRCBlock(body) != strings.Trim(desired, "\n") {
+			plan.operations = append(plan.operations, "shell rc += OneMoreFFmpeg block ("+target.path+")")
+			p, b, d, pr := target.path, body, desired, prefix
+			plan.actions = append(plan.actions, envAction{
+				description: "write shell rc " + p,
+				apply:       func() error { return updateShellRCWithPrefix(p, b, d, journalDirFor(opts), plan.details, pr) },
+				undo:        func() error { return restoreShellRCBackupWithPrefix(plan.details, opts.System, pr) },
+			})
+		} else if !add && hasBlock {
+			remaining := filterUnsetShellRCBlock(currentShellRCBlock(body), opts, target.syntax)
+			if remaining == "" {
+				plan.operations = append(plan.operations, "shell rc -= OneMoreFFmpeg block ("+target.path+")")
+			} else {
+				plan.operations = append(plan.operations, "shell rc update OneMoreFFmpeg block ("+target.path+")")
+			}
+			p, b, r, pr := target.path, body, remaining, prefix
+			plan.actions = append(plan.actions, envAction{
+				description: "remove shell rc block " + p,
+				apply:       func() error { return updateShellRCWithPrefix(p, b, r, journalDirFor(opts), plan.details, pr) },
+				undo:        func() error { return restoreShellRCBackupWithPrefix(plan.details, opts.System, pr) },
+			})
+		} else if !opts.Apply && target.key == "" {
+			plan.operations = append(plan.operations, "shell rc (dry-run): "+target.path)
+		}
+	}
+	if len(extraKeys) > 0 {
+		plan.details["shell_rc_extra_keys"] = strings.Join(extraKeys, ",")
 	}
 	return nil
+}
+
+func shellRCDetailPrefix(key string) string {
+	if key == "" {
+		return "shell_rc_"
+	}
+	return "shell_rc_" + key + "_"
 }
 
 func undoEnvPlan(plan envPlan) error {
@@ -366,12 +530,12 @@ func undoAppliedActions(plan envPlan, count int) error {
 	return all
 }
 
-func restoreShellRCBackup(details map[string]string, systemScope bool) error {
-	backup := details["shell_rc_backup"]
+func restoreShellRCBackupWithPrefix(details map[string]string, systemScope bool, prefix string) error {
+	backup := details[prefix+"backup"]
 	if backup == "" {
 		return nil
 	}
-	profile := details["shell_rc_path"]
+	profile := details[prefix+"path"]
 	if profile != "" && !safeShellProfileForScope(profile, systemScope) {
 		return apperrors.New(apperrors.E7001,
 			"journal shell profile is not a known profile path").
@@ -384,8 +548,8 @@ func restoreShellRCBackup(details map[string]string, systemScope bool) error {
 			return err
 		}
 	}
-	existed := details["shell_rc_existed"] != "0"
-	mode := parseShellRCMode(details["shell_rc_mode"])
+	existed := details[prefix+"existed"] != "0"
+	mode := parseShellRCMode(details[prefix+"mode"])
 	return restoreShellRC(backup, profile, existed, mode)
 }
 
@@ -396,8 +560,6 @@ func Rollback(ctx context.Context, dataRoot, journalID string) (model.EnvSetData
 
 // RollbackWithStore restores an env transaction using an injectable backend.
 func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store platform.EnvStore) (model.EnvSetData, error) {
-	// v0.6.x: the transaction writes files and shells out; a cancelled context
-	// must stop it before the first mutation instead of being ignored.
 	if err := ctx.Err(); err != nil {
 		return model.EnvSetData{}, err
 	}
@@ -417,9 +579,6 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 	}
 	systemScope := record.Details["scope"] == "system"
 	if systemScope {
-		// A forged journal must not silently turn an ordinary rollback into a
-		// privileged system-scope write. Mirror the set/unset gate: system
-		// rollback requires an elevated process.
 		if !platform.IsElevated() {
 			return model.EnvSetData{}, apperrors.New(apperrors.E6003,
 				"system-scope rollback requires elevation; run as Administrator/root").
@@ -453,11 +612,14 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 				operations = append(operations, "restore "+name)
 			}
 		}
+		if err := rollbackWindowsSelfShim(record.Details, &operations); err != nil {
+			return model.EnvSetData{}, err
+		}
 		if err := platform.NotifyEnvChange(); err != nil {
 			return model.EnvSetData{}, err
 		}
 	} else {
-		for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
+		for _, name := range []string{"ffmpeg", "ffprobe", "ffplay", "one-more-ffmpeg"} {
 			present, tracked := record.Details["shim_"+name+"_present"]
 			if !tracked || (present == "1" && record.Details["shim_"+name+"_managed"] == "0") {
 				continue
@@ -488,16 +650,26 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 			}
 		}
 	}
-	if backup := record.Details["shell_rc_backup"]; backup != "" {
-		// A journal is an ordinary file: never let a forged backup path make us
-		// read an arbitrary file and write it into a shell profile. Backups are
-		// always created under <data-root>/journal by updateShellRC.
+
+	prefixes := []string{"shell_rc_"}
+	if extra := strings.TrimSpace(record.Details["shell_rc_extra_keys"]); extra != "" {
+		for key := range strings.SplitSeq(extra, ",") {
+			if key = strings.TrimSpace(key); key != "" {
+				prefixes = append(prefixes, shellRCDetailPrefix(key))
+			}
+		}
+	}
+	for _, prefix := range prefixes {
+		backup := record.Details[prefix+"backup"]
+		if backup == "" {
+			continue
+		}
 		if !safeBackupPath(backup, dataRoot) {
 			return model.EnvSetData{}, apperrors.New(apperrors.E7001,
 				"journal shell rc backup is not inside the journal directory").
 				WithDetails(map[string]any{"shell_rc_backup": backup})
 		}
-		profile := record.Details["shell_rc_path"]
+		profile := record.Details[prefix+"path"]
 		if profile != "" && !safeShellProfileForScope(profile, systemScope) {
 			return model.EnvSetData{}, apperrors.New(apperrors.E7001,
 				"journal shell profile is not a known profile path").
@@ -509,18 +681,47 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 				return model.EnvSetData{}, err
 			}
 		}
-		existed := record.Details["shell_rc_existed"] != "0"
-		mode := parseShellRCMode(record.Details["shell_rc_mode"])
+		existed := record.Details[prefix+"existed"] != "0"
+		mode := parseShellRCMode(record.Details[prefix+"mode"])
 		if err := restoreShellRC(backup, profile, existed, mode); err != nil {
 			return model.EnvSetData{}, err
 		}
-		operations = append(operations, "restore shell rc")
+		operations = append(operations, "restore shell rc ("+profile+")")
 	}
+
 	record.Status = journal.StatusRolledBack
 	if err := journal.Write(journalDir, record); err != nil {
 		return model.EnvSetData{}, err
 	}
 	return model.EnvSetData{Schema: model.EnvSetSchema, Applied: true, Operations: operations, JournalID: journalID, RollbackSupported: false}, nil
+}
+
+func rollbackWindowsSelfShim(details map[string]string, operations *[]string) error {
+	present, tracked := details["win_self_shim_present"]
+	if !tracked || (present == "1" && details["win_self_shim_managed"] == "0") {
+		return nil
+	}
+	shimPath := strings.TrimSpace(details["win_self_shim_path"])
+	if !safeWindowsSelfShimPath(shimPath) {
+		return apperrors.New(apperrors.E7001, "journal windows shim path is invalid").
+			WithDetails(map[string]any{"win_self_shim_path": shimPath})
+	}
+	if present == "1" {
+		body := details["win_self_shim_body"]
+		if !validManagedWindowsShimBody(body) {
+			return apperrors.New(apperrors.E7001, "journal windows shim body is not a managed shim")
+		}
+		if err := writeFileAtomic(shimPath, []byte(body), 0o755); err != nil {
+			return err
+		}
+		*operations = append(*operations, "restore "+shimPath)
+		return nil
+	}
+	if err := os.Remove(shimPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	*operations = append(*operations, "remove "+shimPath)
+	return nil
 }
 
 func managedVariables(lae bool) []string {
@@ -533,13 +734,42 @@ func managedVariables(lae bool) []string {
 
 func journalDirFor(opts ApplyOptions) string { return filepath.Join(opts.DataRoot, "journal") }
 
-func shellRCBlock(opts ApplyOptions) string {
+func managedPosixPathDirs(opts ApplyOptions) []string {
+	var dirs []string
+	addUnique := func(dir string) {
+		if strings.TrimSpace(dir) == "" {
+			return
+		}
+		for _, existing := range dirs {
+			if pathEntryEqual(existing, dir) {
+				return
+			}
+		}
+		dirs = append(dirs, dir)
+	}
+	if shimDir, err := shimDirectory(opts.System); err == nil {
+		addUnique(shimDir)
+	}
+	addUnique(filepath.Join(opts.DataRoot, "current", "bin"))
+	if _, selfDir := normalizedSelfExecutable(opts.SelfExecutable); selfDir != "" {
+		addUnique(selfDir)
+	}
+	return dirs
+}
+
+func shellRCBlockForSyntax(opts ApplyOptions, syntax string) string {
+	if syntax == "fish" {
+		return fishRCBlock(opts)
+	}
+	return posixRCBlock(opts)
+}
+
+func posixRCBlock(opts ApplyOptions) string {
 	lines := []string{shellRCMarkerStart}
 	if !opts.NoPath {
-		if opts.System {
-			lines = append(lines, `export PATH="/usr/local/bin:$PATH"`)
-		} else {
-			lines = append(lines, `export PATH="$HOME/.local/bin:$PATH"`)
+		for _, dir := range managedPosixPathDirs(opts) {
+			quoted := shellQuote(dir)
+			lines = append(lines, fmt.Sprintf(`case ":$PATH:" in *:%s:*) ;; *) export PATH=%s:"$PATH" ;; esac`, quoted, quoted))
 		}
 	}
 	if !opts.NoVariables {
@@ -548,6 +778,29 @@ func shellRCBlock(opts ApplyOptions) string {
 		lines = append(lines, `export FFMPEG_DIR=`+current)
 		if opts.LAECompat {
 			lines = append(lines, `export LAE_FFMPEG_DIR=`+current)
+		}
+	}
+	if len(lines) == 1 {
+		return ""
+	}
+	lines = append(lines, shellRCMarkerEnd)
+	return "\n" + strings.Join(lines, "\n") + "\n"
+}
+
+func fishRCBlock(opts ApplyOptions) string {
+	lines := []string{shellRCMarkerStart}
+	if !opts.NoPath {
+		for _, dir := range managedPosixPathDirs(opts) {
+			quoted := fishQuote(dir)
+			lines = append(lines, fmt.Sprintf(`contains -- %s $PATH; or set -gx PATH %s $PATH`, quoted, quoted))
+		}
+	}
+	if !opts.NoVariables {
+		current := fishQuote(filepath.Join(opts.DataRoot, "current"))
+		lines = append(lines, `set -gx ONE_MORE_FFMPEG_DIR `+current)
+		lines = append(lines, `set -gx FFMPEG_DIR `+current)
+		if opts.LAECompat {
+			lines = append(lines, `set -gx LAE_FFMPEG_DIR `+current)
 		}
 	}
 	if len(lines) == 1 {
