@@ -64,13 +64,14 @@ func TestParseFlagList(t *testing.T) {
  V....D h264 H.264 / AVC
  A....D aac AAC (Advanced Audio Coding)
 `
-	entries, unknown := parseFlagList(raw)
+	entries, unknown := parseFlagList("decoders", raw)
 	require.Zero(t, unknown)
 	require.Len(t, entries, 2)
 	require.Equal(t, "aac", entries[0].Name)
+	require.Equal(t, "Audio, Supports direct rendering method 1", entries[0].Flags)
 	require.Equal(t, "h264", entries[1].Name)
 	require.Equal(t, "H.264 / AVC", entries[1].Description)
-	require.Equal(t, "V....D", entries[1].Flags)
+	require.Equal(t, "Video, Supports direct rendering method 1", entries[1].Flags)
 }
 
 func TestParseSimpleList(t *testing.T) {

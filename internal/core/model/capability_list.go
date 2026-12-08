@@ -14,6 +14,7 @@ type CapabilityListData struct {
 	Match          string            `json:"match,omitempty"`
 	FlagsFilter    string            `json:"flags_filter,omitempty"`
 	Command        string            `json:"command"`
+	DocsURL        string            `json:"docs_url,omitempty"`
 	CacheHit       bool              `json:"cache_hit,omitempty"`
 	Warnings       []Warning         `json:"warnings"`
 }

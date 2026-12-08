@@ -91,7 +91,7 @@ func firstContentLineMatches(raw string) bool {
 func parseList(kind, raw string) ([]model.CapabilityEntry, int) {
 	switch kind {
 	case "muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters", "pixel_formats":
-		return parseFlagList(raw)
+		return parseFlagList(kind, raw)
 	case "hwaccels", "bsfs":
 		return parseWordList(raw)
 	case "protocols":
@@ -198,7 +198,7 @@ func parseProtocols(raw string) ([]model.CapabilityEntry, int) {
 		}
 		entries = append(entries, model.CapabilityEntry{
 			Name:  name,
-			Flags: flags,
+			Flags: decodeCapabilityFlags("protocols", flags),
 			Raw:   st.raw,
 		})
 	}
@@ -259,7 +259,7 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 			options = append(options, model.HelpOption{
 				Name:        m[1],
 				Type:        m[2],
-				Flags:       m[3],
+				Flags:       decodeHelpOptionFlags(m[3]),
 				Description: strings.TrimSpace(m[4]),
 			})
 			continue
@@ -308,7 +308,7 @@ func parseChannelLayouts(raw string) ([]model.CapabilityEntry, int) {
 	return parseSimpleList(raw)
 }
 
-func parseFlagList(raw string) ([]model.CapabilityEntry, int) {
+func parseFlagList(kind, raw string) ([]model.CapabilityEntry, int) {
 	entries := make([]model.CapabilityEntry, 0)
 	unknown := 0
 	scanner := newScanner(raw)
@@ -327,11 +327,24 @@ func parseFlagList(raw string) ([]model.CapabilityEntry, int) {
 			continue
 		}
 		flags := fields[0]
+		nameIdx := 1
+		// FFmpeg prints demuxing-only devices with an internal space (" D d kmsgrab ...").
+		if (kind == "muxers" || kind == "demuxers" || kind == "devices") &&
+			len(fields) >= 3 && fields[0] == "D" && fields[1] == "d" {
+			flags = "Dd"
+			nameIdx = 2
+		}
 		if flagPattern.MatchString(flags) {
+			descFields := fields[nameIdx+1:]
+			if kind == "filters" && len(descFields) > 0 {
+				if decodedIO, ok := decodeFilterIO(descFields[0]); ok {
+					descFields = append([]string{decodedIO}, descFields[1:]...)
+				}
+			}
 			entries = append(entries, model.CapabilityEntry{
-				Name:        fields[1],
-				Flags:       flags,
-				Description: strings.Join(fields[2:], " "),
+				Name:        fields[nameIdx],
+				Flags:       decodeCapabilityFlags(kind, flags),
+				Description: strings.Join(descFields, " "),
 				Raw:         rawLine,
 			})
 			continue

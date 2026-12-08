@@ -55,6 +55,7 @@ func NewClient(base *http.Client, p Policy) (*http.Client, error) {
 		} else {
 			transport = &http.Transport{}
 		}
+		transport.Proxy = netpolicy.ProxyFromEnvironment
 	}
 	if transport != nil {
 		var tlsConfig *tls.Config

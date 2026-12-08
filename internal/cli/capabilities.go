@@ -37,7 +37,7 @@ func capabilitiesRootFlags() []urfave.Flag {
 		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: full|long|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
 		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
 		&urfave.StringFlag{Name: "match", Usage: "filter list entries by case-insensitive substring (name or description)"},
-		&urfave.StringFlag{Name: "flags", Usage: "filter list entries whose flags contain this substring"},
+		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
 	)
 }
 
@@ -303,6 +303,7 @@ func formatCapabilitiesAllHuman(set model.CapabilitySet, includeRaw bool) string
 	if set.License.Summary != "" {
 		fmt.Fprintf(&b, "license: %s\n", set.License.Summary)
 	}
+	fmt.Fprintf(&b, "docs: %s\n", appcaps.FFmpegDocsIndexURL)
 	if includeRaw && strings.TrimSpace(set.Version.Raw) != "" {
 		fmt.Fprintf(&b, "--- version raw ---\n%s\n", strings.TrimRight(set.Version.Raw, "\r\n"))
 	}
@@ -320,6 +321,9 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	}
 	fmt.Fprintf(&b, "%s: %s entries (installation=%s, cache=%t)\n",
 		list.Kind, countText, list.InstallationID, list.CacheHit)
+	if docsURL := emptyAs(list.DocsURL, appcaps.DocsURLForKind(list.Kind)); docsURL != "" {
+		fmt.Fprintf(&b, "docs: %s\n", docsURL)
+	}
 	for _, entry := range list.Entries {
 		if includeRaw && strings.TrimSpace(entry.Raw) != "" {
 			b.WriteString(entry.Raw + "\n")
@@ -327,9 +331,9 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 		}
 		switch {
 		case entry.Flags != "" && entry.Description != "":
-			fmt.Fprintf(&b, "  %-24s %-8s %s\n", entry.Name, entry.Flags, entry.Description)
+			fmt.Fprintf(&b, "  %-24s [%s]  %s\n", entry.Name, entry.Flags, entry.Description)
 		case entry.Flags != "":
-			fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Flags)
+			fmt.Fprintf(&b, "  %-24s [%s]\n", entry.Name, entry.Flags)
 		case entry.Description != "":
 			fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Description)
 		default:
@@ -344,11 +348,15 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 
 func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool) string {
 	var b strings.Builder
+	docsURL := emptyAs(help.DocsURL, appcaps.DocsURLForTopic(help.Topic))
 	if includeRaw {
 		if strings.TrimSpace(help.Raw) != "" {
 			b.WriteString(help.Raw)
 			if !strings.HasSuffix(help.Raw, "\n") {
 				b.WriteByte('\n')
+			}
+			if docsURL != "" {
+				fmt.Fprintf(&b, "docs: %s (index: %s)\n", docsURL, appcaps.FFmpegDocsIndexURL)
 			}
 			return b.String()
 		}
@@ -359,6 +367,13 @@ func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool)
 	}
 	fmt.Fprintf(&b, "help %s: %s (installation=%s, cache=%t)\n",
 		help.Topic, status, help.InstallationID, help.CacheHit)
+	if docsURL != "" {
+		if docsURL != appcaps.FFmpegDocsIndexURL {
+			fmt.Fprintf(&b, "docs: %s (index: %s)\n", docsURL, appcaps.FFmpegDocsIndexURL)
+		} else {
+			fmt.Fprintf(&b, "docs: %s\n", docsURL)
+		}
+	}
 	if help.Summary != "" {
 		fmt.Fprintf(&b, "%s\n", help.Summary)
 	}
@@ -368,9 +383,14 @@ func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool)
 	if len(help.Options) > 0 {
 		fmt.Fprintf(&b, "options (%d):\n", len(help.Options))
 		for _, opt := range help.Options {
-			if opt.Type != "" {
+			switch {
+			case opt.Type != "" && opt.Flags != "":
+				fmt.Fprintf(&b, "  %-20s %-12s [%s]  %s\n", opt.Name, opt.Type, opt.Flags, opt.Description)
+			case opt.Type != "":
 				fmt.Fprintf(&b, "  %-20s %-12s %s\n", opt.Name, opt.Type, opt.Description)
-			} else {
+			case opt.Flags != "":
+				fmt.Fprintf(&b, "  %-20s [%s]  %s\n", opt.Name, opt.Flags, opt.Description)
+			default:
 				fmt.Fprintf(&b, "  %-20s %s\n", opt.Name, opt.Description)
 			}
 		}

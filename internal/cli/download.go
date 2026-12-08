@@ -101,7 +101,11 @@ func downloadCommand() *urfave.Command {
 			if !filepath.IsAbs(directory) {
 				return apperrors.New(apperrors.E7001, "--dir must be an absolute path").WithDetails(map[string]any{"dir": directory})
 			}
-			timeout, _ := time.ParseDuration(cfg.Network.Timeout)
+			netCfg, err := networkConfigFor(ctx, cmd)
+			if err != nil {
+				return err
+			}
+			timeout, _ := time.ParseDuration(netCfg.Timeout)
 			// A progress bar is human output only: it goes to stderr and is
 			// disabled under --json so stdout stays a pure JSON envelope.
 			var progress download.ProgressFactory
@@ -116,6 +120,8 @@ func downloadCommand() *urfave.Command {
 				MaxBytes:     maxBytes,
 				MaxRedirects: cfg.Download.MaxRedirects,
 				Timeout:      timeout,
+				Proxy:        netCfg.Proxy,
+				GitHubMirror: netCfg.GitHubMirror,
 				Warn:         warnToStderr(ctx),
 				Progress:     progress,
 			})

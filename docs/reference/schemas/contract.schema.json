@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/reference/schemas/contract.schema.json",
   "title": "OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)",
-  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 17 frozen /v1 data schemas. Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
+  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 18 frozen /v1 data schemas. Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
   "oneOf": [
     {
       "$ref": "#/$defs/result"
@@ -166,6 +166,26 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/capabilityList"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "schema": {
+                    "const": "onemoreffmpeg.capability-help/v1"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/capabilityHelp"
               }
             }
           }
@@ -568,7 +588,19 @@
         "encoders": {
           "type": "array"
         },
+        "codecs": {
+          "type": "array"
+        },
         "filters": {
+          "type": "array"
+        },
+        "hwaccels": {
+          "type": "array"
+        },
+        "protocols": {
+          "type": "array"
+        },
+        "bsfs": {
           "type": "array"
         },
         "pixel_formats": {
@@ -578,6 +610,9 @@
           "type": "array"
         },
         "sample_formats": {
+          "type": "array"
+        },
+        "buildconf": {
           "type": "array"
         },
         "help": {
@@ -612,6 +647,62 @@
           "type": "array"
         },
         "command": {
+          "type": "string"
+        },
+        "docs_url": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array"
+        }
+      }
+    },
+    "capabilityHelp": {
+      "type": "object",
+      "required": [
+        "schema",
+        "installation_id",
+        "fingerprint",
+        "topic",
+        "command",
+        "found",
+        "options"
+      ],
+      "properties": {
+        "schema": {
+          "const": "onemoreffmpeg.capability-help/v1"
+        },
+        "installation_id": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "docs_url": {
+          "type": "string"
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "stdout_sha256": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "array"
+        },
+        "options": {
+          "type": "array"
+        },
+        "raw": {
           "type": "string"
         },
         "warnings": {

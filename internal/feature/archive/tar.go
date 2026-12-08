@@ -16,10 +16,17 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
+// maxXZDictCap bounds the LZMA2 dictionary size accepted from an XZ block
+// header. ulikunitz/xz defaults to 128 MiB when DictCap is 0, which rejects
+// official FFmpeg-Builds Linux .tar.xz archives compressed with a 256 MiB
+// dictionary. 512 MiB accommodates upstream builds while still bounding memory
+// against malicious multi-GiB dictionary headers.
+const maxXZDictCap = 512 << 20
+
 func openTarStream(file *os.File, format string) (io.Reader, func(), error) {
 	switch format {
 	case "tar.xz":
-		reader, err := xz.NewReader(file)
+		reader, err := (xz.ReaderConfig{DictCap: maxXZDictCap}).NewReader(file)
 		return reader, nil, err
 	case "tar.gz":
 		gzipReader, err := gzip.NewReader(file)

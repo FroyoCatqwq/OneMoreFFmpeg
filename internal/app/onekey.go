@@ -15,7 +15,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
-// OneKeyInstallRequest configures the experimental one-key install flow:
+// OneKeyInstallRequest configures the one-key install flow:
 // download + install + optional environment setup.
 type OneKeyInstallRequest struct {
 	Install         InstallRequest
@@ -83,11 +83,13 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 	return res, nil
 }
 
-// OneKeyUninstallRequest configures the experimental one-key uninstall flow:
-// resolve target automatically (active current or sole managed install) + unset env + uninstall.
+// OneKeyUninstallRequest configures the one-key uninstall flow:
+// resolve target automatically (explicit root, installation id, active current,
+// or sole managed install) + unset env + uninstall.
 type OneKeyUninstallRequest struct {
 	DataRoot        string
 	Root            string
+	InstallationID  string
 	SelfExecutable  string
 	Apply           bool
 	NoEnv           bool
@@ -159,7 +161,16 @@ func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUni
 			return OneKeyUninstallResult{}, err
 		}
 	}
-	root, err := ResolveOneKeyUninstallRoot(req.DataRoot, req.Root)
+	if strings.TrimSpace(req.Root) != "" && strings.TrimSpace(req.InstallationID) != "" {
+		return OneKeyUninstallResult{}, apperrors.New(apperrors.E7001, "use at most one of --root or --installation-id")
+	}
+	var root string
+	var err error
+	if id := strings.TrimSpace(req.InstallationID); id != "" {
+		root, err = ResolveUninstallRoot(UninstallRequest{DataRoot: req.DataRoot, InstallationID: id})
+	} else {
+		root, err = ResolveOneKeyUninstallRoot(req.DataRoot, req.Root)
+	}
 	if err != nil {
 		return OneKeyUninstallResult{}, err
 	}

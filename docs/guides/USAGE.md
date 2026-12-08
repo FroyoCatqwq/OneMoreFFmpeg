@@ -6,7 +6,7 @@
 
 ## 1. 第一次使用注意
 
-1. 写操作默认 dry-run：`install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要 `--apply` 才修改文件；实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 默认直接应用（可用 `--dry-run` 预览）；`download` 与能力缓存会立即写文件。
+1. 写操作默认 dry-run：`install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要 `--apply` 才修改文件；一键命令 `one-key-install-ffmpeg`（别名 `one-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`）默认直接应用（可用 `--dry-run` 预览）；`download` 与能力缓存会立即写文件。
 2. stdout 只输出 JSON；诊断写 stderr。脚本请始终加 `--json`。
 3. 没有配置文件时使用内置默认值；启动时**不打印任何提示**，也不写标记文件。需要完整说明用 `--in-detail-usage` 或读本文档。
 4. data root 由 `ONE_MORE_FFMPEG_HOME` 决定；未设置时 Windows 为 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux 为 `~/.local/share/onemoreffmpeg`。
@@ -50,7 +50,7 @@
 
 自定义来源的版本与资产完全由你提供的 URL 决定。nonfree 变体需 `--allow-nonfree`，且只能本地使用、不可再分发。
 
-## 4. 解析、下载、安装（与实验性一键命令）
+## 4. 解析、下载、安装（与一键命令）
 
 ```powershell
 .\one-more-ffmpeg-v1.2.1-windows-amd64.exe resolve --provider my-ffmpeg --target win64 --json |
@@ -86,7 +86,7 @@ Windows `env set` 写 HKCU\Environment 并广播 `WM_SETTINGCHANGE`；Linux 写 
 .\one-more-ffmpeg-v1.2.1-windows-amd64.exe uninstall --apply --json                      # 自动选中 current 或唯一托管安装
 .\one-more-ffmpeg-v1.2.1-windows-amd64.exe uninstall --current --unset-env --apply       # 卸载 active current 并同步清理环境变量
 .\one-more-ffmpeg-v1.2.1-windows-amd64.exe uninstall --installation-id inst-... --apply  # 按 install ID 精确卸载
-.\one-more-ffmpeg-v1.2.1-windows-amd64.exe one-key-uninstall-ffmpeg --json               # 实验性一键卸载 + env unset
+.\one-more-ffmpeg-v1.2.1-windows-amd64.exe one-key-uninstall-ffmpeg --json               # 一键卸载 + env unset（别名 one-uninstall）
 .\one-more-ffmpeg-v1.2.1-windows-amd64.exe journal list --json
 .\one-more-ffmpeg-v1.2.1-windows-amd64.exe journal rollback --journal journal-... --apply --json
 ```

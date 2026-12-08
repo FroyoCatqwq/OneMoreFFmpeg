@@ -1,8 +1,10 @@
 package app_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -147,4 +149,47 @@ func TestResolveOneKeyUninstallRootFallbackAndErrors(t *testing.T) {
 	found, err = app.ResolveOneKeyUninstallRoot(dataRoot, "")
 	require.NoError(t, err)
 	require.Equal(t, first, found)
+}
+
+type failingEnvStore struct{}
+
+func (failingEnvStore) Get(string) (string, bool, error) { return "", false, nil }
+func (failingEnvStore) Set(string, string) error         { return errors.New("env store failure") }
+func (failingEnvStore) Remove(string) error              { return errors.New("env store failure") }
+
+func TestOneKeyInstallRollsBackOnEnvFailure(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	archivePath, sha := buildTestArchive(t, fake)
+	release := testRelease(sha)
+	dataRoot := t.TempDir()
+	runner := ffexec.Runner{Timeout: 5 * time.Second, Env: fake.VersionEnv("n9.0.2", "n9.0.2", "n9.0.2")}
+	if runtime.GOOS != "windows" {
+		// On POSIX, WriteEnv writes shims into HOME/.local/bin instead of using EnvStore.
+		// Set HOME after NewFakeFFmpeg so `go build` still sees a valid build cache, and
+		// make .local/bin read-only so shim creation fails reliably for non-root users.
+		homeDir := t.TempDir()
+		binDir := filepath.Join(homeDir, ".local", "bin")
+		require.NoError(t, os.MkdirAll(binDir, 0o755))
+		require.NoError(t, os.Chmod(binDir, 0o555))
+		t.Cleanup(func() { _ = os.Chmod(binDir, 0o755) })
+		t.Setenv("HOME", homeDir)
+	}
+
+	_, err := app.OneKeyInstall(t.Context(), app.OneKeyInstallRequest{
+		Install: app.InstallRequest{
+			DataRoot:     dataRoot,
+			Release:      release,
+			ArtifactPath: archivePath,
+			Apply:        true,
+			Runner:       runner,
+		},
+		NoShellRC: true,
+		EnvStore:  failingEnvStore{},
+	})
+	require.Error(t, err)
+
+	// The failed env write must roll back the freshly installed directory and current pointer.
+	kind, target := install.InspectCurrent(dataRoot)
+	require.Equal(t, model.CurrentMissing, kind)
+	require.Empty(t, target)
 }

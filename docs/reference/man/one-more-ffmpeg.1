@@ -68,15 +68,21 @@ journal rollback. Pass
 .B --unset-env
 to also remove managed PATH/variables/shims before quarantining.
 .TP
-.B one-key-install-ffmpeg [--dry-run] [--no-env] [--json]
-[Experimental] Resolve, download, install FFmpeg and configure environment in a
-single command (applies by default unless
+.B one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--json]
+Resolve, download, install FFmpeg and configure environment in a
+single command (aliases:
+.BR one-install ,
+.BR one-key-install ;
+applies by default unless
 .B --dry-run
 is specified).
 .TP
-.B one-key-uninstall-ffmpeg [--root DIR] [--dry-run] [--no-env] [--json]
-[Experimental] Unset managed environment settings and quarantine the active or
-sole managed installation (applies by default unless
+.B one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--json]
+Unset managed environment settings and quarantine the active or
+sole managed installation (aliases:
+.BR one-uninstall ,
+.BR one-key-uninstall ;
+applies by default unless
 .B --dry-run
 is specified).
 .TP

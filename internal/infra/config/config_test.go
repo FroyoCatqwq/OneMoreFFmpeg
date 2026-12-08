@@ -124,6 +124,8 @@ func TestDefaultsForNetworkAndDownload(t *testing.T) {
 	require.Equal(t, "30s", cfg.Network.Timeout)
 	require.Equal(t, 3, cfg.Network.MaxAttempts)
 	require.Equal(t, "https://api.github.com", cfg.Network.GitHubAPI)
+	require.Empty(t, cfg.Network.Proxy)
+	require.Equal(t, "auto", cfg.Network.GitHubMirror)
 	require.Equal(t, int64(512<<20), cfg.Download.MaxBytes)
 	require.Equal(t, 5, cfg.Download.MaxRedirects)
 	require.Empty(t, cfg.Download.Dir)
@@ -142,6 +144,8 @@ schema = "onemoreffmpeg.config/v1"
 timeout = "45s"
 max_attempts = 5
 github_api = "https://github.example.invalid/api/v3"
+proxy = "socks5://127.0.0.1:1080"
+github_mirror = "gh-proxy"
 
 [download]
 max_bytes = 1048576
@@ -153,6 +157,8 @@ dir = '%s'
 	require.Equal(t, "45s", cfg.Network.Timeout)
 	require.Equal(t, 5, cfg.Network.MaxAttempts)
 	require.Equal(t, "https://github.example.invalid/api/v3", cfg.Network.GitHubAPI)
+	require.Equal(t, "socks5://127.0.0.1:1080", cfg.Network.Proxy)
+	require.Equal(t, "gh-proxy", cfg.Network.GitHubMirror)
 	require.Equal(t, int64(1048576), cfg.Download.MaxBytes)
 	require.Equal(t, 2, cfg.Download.MaxRedirects)
 	require.Equal(t, dir, cfg.Download.Dir)
@@ -189,6 +195,16 @@ github_api = "http://api.github.com"
 schema = "onemoreffmpeg.config/v1"
 [network]
 github_api = "https://"
+`,
+		`
+schema = "onemoreffmpeg.config/v1"
+[network]
+proxy = "ftp://127.0.0.1:21"
+`,
+		`
+schema = "onemoreffmpeg.config/v1"
+[network]
+github_mirror = "http://insecure.mirror.example"
 `,
 	}
 	for _, body := range cases {

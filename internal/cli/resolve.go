@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 func providerFlags() []urfave.Flag {
@@ -64,6 +64,15 @@ func resolveCommand() *urfave.Command {
 func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, error) {
 	raw := requestFromFlags(cmd)
 	cfg := configFrom(ctx)
+	netCfg, err := networkConfigFor(ctx, cmd)
+	if err != nil {
+		return model.Release{}, err
+	}
+	timeout, _ := time.ParseDuration(netCfg.Timeout)
+	hc, err := netpolicy.NewHTTPClient(timeout, netCfg.Proxy)
+	if err != nil {
+		return model.Release{}, err
+	}
 	// The official FFmpeg-Builds provider is the default recommendation. It
 	// resolves assets from GitHub Releases with configurable naming rules.
 	// Check BEFORE NormalizeRequest, which requires a non-empty custom id.
@@ -73,13 +82,9 @@ func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, er
 			Target: raw.Target, Variant: raw.Variant, Linkage: raw.Linkage,
 			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree, // empty => master snapshot
 		}
-		hc := &http.Client{}
-		if timeout, err := time.ParseDuration(cfg.Network.Timeout); err == nil {
-			hc.Timeout = timeout
-		}
-		if cfg.Network.GitHubAPI != "" {
+		if netCfg.GitHubAPI != "" {
 			rules := official.DefaultRules()
-			rules.APIBase = cfg.Network.GitHubAPI
+			rules.APIBase = netCfg.GitHubAPI
 			return (&official.Resolver{Rules: rules, HTTPClient: hc, Now: time.Now}).Resolve(ctx, officialReq)
 		}
 		return (&official.Resolver{HTTPClient: hc, Now: time.Now}).Resolve(ctx, officialReq)
@@ -98,12 +103,8 @@ func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, er
 		if err != nil {
 			return model.Release{}, err
 		}
-		var timeout time.Duration
-		if parsed, err := time.ParseDuration(cfg.Network.Timeout); err == nil {
-			timeout = parsed
-		}
 		return provider.ResolveDirectory(ctx, entry, request, entry.URL, provider.DirectoryOptions{
-			MaxRedirects: cfg.Download.MaxRedirects, CAPath: cfg.Network.CAPath,
+			BaseClient: hc, MaxRedirects: cfg.Download.MaxRedirects, CAPath: netCfg.CAPath,
 			Timeout: timeout, Now: time.Now,
 		})
 	}
@@ -111,10 +112,8 @@ func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, er
 	if err != nil {
 		return model.Release{}, err
 	}
-	resolver := &provider.Resolver{Now: time.Now}
-	if timeout, err := time.ParseDuration(cfg.Network.Timeout); err == nil {
-		resolver.Timeout = timeout
-	}
+	resolver := &provider.Resolver{HTTPClient: hc, Now: time.Now}
+	resolver.Timeout = timeout
 	resolver.MaxRedirects = cfg.Download.MaxRedirects
 	return resolver.Resolve(ctx, nil, request, custom)
 }

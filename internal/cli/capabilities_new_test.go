@@ -82,12 +82,21 @@ func TestRawFlagControlsRawOutputAcrossCapabilitiesModes(t *testing.T) {
 	require.Equal(t, 0, appcli.Run(t.Context(), optsTopicRaw))
 	require.Contains(t, outTopicRaw.String(), `"raw"`)
 
-	// 3. Human output: default is concise structured text; --raw prints raw FFmpeg text.
+	// 3. Human output: default is concise structured text with readable flags + official FFmpeg docs link; --raw prints raw FFmpeg text.
 	optsHuman, outHuman, _ := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--cache-dir", cacheDir)
 	require.Equal(t, 0, appcli.Run(t.Context(), optsHuman))
 	require.False(t, json.Valid(outHuman.Bytes()))
 	require.Contains(t, outHuman.String(), "help encoder=libx264: found")
+	require.Contains(t, outHuman.String(), "https://ffmpeg.org/ffmpeg-codecs.html")
+	require.Contains(t, outHuman.String(), "[Encoding, Video]")
 	require.Contains(t, outHuman.String(), "-preset")
+
+	// 4. Encoders list human output uses full readable flags instead of single letters, plus docs link.
+	optsEncHuman, outEncHuman, _ := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsEncHuman))
+	require.Contains(t, outEncHuman.String(), "https://ffmpeg.org/ffmpeg-codecs.html")
+	require.Contains(t, outEncHuman.String(), "[Video,")
+	require.NotContains(t, outEncHuman.String(), "V....D")
 
 	optsHumanRaw, outHumanRaw, _ := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsHumanRaw))

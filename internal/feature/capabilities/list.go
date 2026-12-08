@@ -40,7 +40,7 @@ func FilterList(list model.CapabilityListData, match, flagsFilter string) model.
 			!strings.Contains(strings.ToLower(entry.Description), lowerMatch) {
 			continue
 		}
-		if flagsFilter != "" && !strings.Contains(entry.Flags, flagsFilter) {
+		if !matchesFlagFilter(list.Kind, entry.Flags, flagsFilter) {
 			continue
 		}
 		filtered = append(filtered, entry)
@@ -137,6 +137,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 		Kind:           kind,
 		Entries:        entries,
 		Command:        strings.Join(spec.Args, " "),
+		DocsURL:        DocsURLForKind(kind),
 		Warnings:       warnings,
 	}
 	if cacheDir != "" {

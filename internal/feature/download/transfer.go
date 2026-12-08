@@ -6,13 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -21,6 +20,47 @@ import (
 )
 
 func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected string) error {
+	candidates := netpolicy.GitHubDownloadCandidates(rawURL, d.options.GitHubMirror)
+	var lastErr error
+	for idx, candidate := range candidates {
+		if err := ctx.Err(); err != nil {
+			return contextError(err)
+		}
+		err := d.downloadOnce(ctx, candidate, finalPath, expected)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if idx == len(candidates)-1 || !shouldFallbackDownload(ctx, err) {
+			return err
+		}
+		if d.options.Warn != nil {
+			d.options.Warn(fmt.Sprintf("download from %s failed (%s); falling back to %s",
+				netpolicy.URLHostForDisplay(candidate),
+				apperrors.From(err).Message,
+				netpolicy.URLHostForDisplay(candidates[idx+1])))
+		}
+	}
+	return lastErr
+}
+
+func shouldFallbackDownload(ctx context.Context, err error) bool {
+	if ctx != nil && ctx.Err() != nil {
+		return false
+	}
+	typed, ok := apperrors.As(err)
+	if !ok {
+		return true
+	}
+	switch typed.Code {
+	case apperrors.E4005, apperrors.E4006, apperrors.E9004:
+		return false
+	default:
+		return true
+	}
+}
+
+func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expected string) error {
 	response, err := d.get(ctx, rawURL)
 	if err != nil {
 		return err
@@ -142,7 +182,32 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 	if !netpolicy.IsCustomURL(release.ChecksumsURL) {
 		return apperrors.New(apperrors.E4001, "checksums url must be http(s)").WithDetails(map[string]any{"url": release.ChecksumsURL})
 	}
-	response, err := d.get(ctx, release.ChecksumsURL)
+	candidates := netpolicy.GitHubDownloadCandidates(release.ChecksumsURL, d.options.GitHubMirror)
+	var lastErr error
+	for idx, candidate := range candidates {
+		if err := ctx.Err(); err != nil {
+			return contextError(err)
+		}
+		err := d.verifyChecksumsOnce(ctx, candidate, release)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if idx == len(candidates)-1 || !shouldFallbackDownload(ctx, err) {
+			return err
+		}
+		if d.options.Warn != nil {
+			d.options.Warn(fmt.Sprintf("checksums fetch from %s failed (%s); falling back to %s",
+				netpolicy.URLHostForDisplay(candidate),
+				apperrors.From(err).Message,
+				netpolicy.URLHostForDisplay(candidates[idx+1])))
+		}
+	}
+	return lastErr
+}
+
+func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, release model.Release) error {
+	response, err := d.get(ctx, rawURL)
 	if err != nil {
 		return err
 	}
@@ -192,13 +257,9 @@ func (d *Downloader) get(ctx context.Context, rawURL string) (*http.Response, er
 	if client == nil {
 		tr := d.defaultTransport
 		if tr == nil {
-			timeout := d.options.Timeout
-			tr = &http.Transport{
-				Proxy:                 http.ProxyFromEnvironment,
-				DialContext:           (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
-				TLSHandshakeTimeout:   timeout,
-				ResponseHeaderTimeout: timeout,
-				ExpectContinueTimeout: 1 * time.Second,
+			tr, err = netpolicy.NewTransport(d.options.Timeout, d.options.Proxy)
+			if err != nil {
+				return nil, err
 			}
 		}
 		client = &http.Client{Transport: tr}

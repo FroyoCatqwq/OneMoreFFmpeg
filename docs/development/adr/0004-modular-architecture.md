@@ -3,10 +3,9 @@
 > **设计状态**：Proposed → Accepted（用户已批准目标架构与迁移原则）
 > **实施授权**：**Approved for Implementation**（用户于 2026-11-21 明确批准；允许按本 ADR 分阶段修改源码）
 > **本轮修订**：2026-11-21（基于仓库源码与既有全项目审计材料复核）  
-> **当前架构**：[`../ARCHITECTURE.md`](../ARCHITECTURE.md)  
-> **既有详细审计记录**：[`../ARCHITECTURE_AUDIT.md`](../ARCHITECTURE_AUDIT.md)（如该文件已纳入仓库）
-
-> 状态说明：用户已明确批准目标架构与迁移原则，实施授权已更新为 `Approved for Implementation`。当前 Phase 0 基线已完成（见 [`REFACTOR_BASELINE.md`](REFACTOR_BASELINE.md)）；可从 Phase 1 开始按 PR 分阶段修改源码。**每个 PR 仍须遵守本 ADR 的边界、验收标准和单 PR 回滚要求。**
+> **当前架构**：[`../ARCHITECTURE.md`](../ARCHITECTURE.md)
+>
+> 状态说明：本架构迁移已全部落地（`internal/{core,infra,app,feature,cli,testutil}`）；后续变更继续遵守本 ADR 的边界与单向依赖约束。
 
 ---
 
@@ -640,9 +639,7 @@ func ContextError(err error, timeoutCode, canceledCode Code) error
 实施授权：**Approved for Implementation**（用户已批准开始源码实施）
 
 - [x] 用户批准目标架构与迁移原则（2026-11-21）；
-- [x] Phase 0 完成，当前 HEAD `24a3f9fa860efb22378496dd6e44d7cc89bc4cb1` 和质量基线锁定（见 [`REFACTOR_BASELINE.md`](REFACTOR_BASELINE.md)）；
-- [x] 用户批准开始源码实施（2026-11-21）；
-- [x] Stage 1–4 重构实施已完成于分支 `refactor/modular-cleanup`：`internal/{core,infra,app,feature,cli,testutil}` 目录重组、依赖方向解耦、`netpolicy`/`fsatomic`/`app` 收敛、`deps` 删除与 `cache.Store` 接入已全部落地；
-- [x] 实测包依赖图（35 packages）与统计结论已同步至 [`ARCHITECTURE.md`](../ARCHITECTURE.md) 与 [`REFACTOR_BASELINE.md`](REFACTOR_BASELINE.md)。
+- [x] Phase 0 基线与 Stage 1–4 重构实施已完成落地；
+- [x] 实测包依赖图（35 packages）与模块边界已同步至 [`ARCHITECTURE.md`](../ARCHITECTURE.md)。
 
 **授权范围**：可按第 13 节 Phase 1–6 分阶段修改源码；每个 PR 必须满足第 14 节验收标准，并保持 CLI JSON v1、错误码、安装布局与文件格式不变。

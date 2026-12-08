@@ -52,7 +52,10 @@ type Options struct {
 	Progress       ProgressFactory
 	FileOps        FileOps // injectable file operations; nil uses realFileOps
 	GitHubAPI      string  // override API base (empty uses api.github.com)
+	Proxy          string  // optional http(s):// or socks5(h):// proxy URL
+	GitHubMirror   string  // auto (default), gh-proxy, off, or comma-separated https:// mirror URLs
 	MaxAttempts    int     // GitHub API retry budget (0 uses default 3)
+	Warn           func(string)
 }
 
 // Update describes an available update.

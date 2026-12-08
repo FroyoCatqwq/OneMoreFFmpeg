@@ -136,6 +136,9 @@ func newSession() *session {
 }
 
 func (s *session) addDir(dir, source string) {
+	if targetDir := resolveManagedShimDir(dir); targetDir != "" {
+		dir = targetDir
+	}
 	root := canonicalRoot(dir)
 	key := rootKey(root)
 	priority := sourcePriority[source]

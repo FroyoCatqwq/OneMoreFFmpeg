@@ -72,7 +72,11 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 			return err
 		}
 	}
-	timeout, _ := time.ParseDuration(cfg.Network.Timeout)
+	netCfg, err := networkConfigFor(ctx, cmd)
+	if err != nil {
+		return err
+	}
+	timeout, _ := time.ParseDuration(netCfg.Timeout)
 	var progress download.ProgressFactory
 	if !jsonEnabled(cmd) {
 		stderr := stderrFrom(ctx)
@@ -92,6 +96,8 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 			MaxBytes:     cfg.Download.MaxBytes,
 			MaxRedirects: cfg.Download.MaxRedirects,
 			Timeout:      timeout,
+			Proxy:        netCfg.Proxy,
+			GitHubMirror: netCfg.GitHubMirror,
 			Apply:        cmd.Bool("apply"),
 			Force:        cmd.Bool("force"),
 			NoCurrent:    noCurrent,

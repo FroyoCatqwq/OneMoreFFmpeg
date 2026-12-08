@@ -21,6 +21,7 @@ func oneKeyInstallCommand() *urfave.Command {
 		&urfave.StringFlag{Name: "release", Usage: "offline release JSON (skips resolve)"},
 		&urfave.StringFlag{Name: "artifact", Usage: "downloaded archive path (absolute)"},
 		&urfave.BoolFlag{Name: "force", Usage: "replace an existing install directory"},
+		&urfave.BoolFlag{Name: "emit-trio-lock", Usage: "write ffmpeg-trio.lock inside the install directory"},
 		&urfave.BoolFlag{Name: "dry-run", Usage: "preview changes without downloading, installing, or modifying environment"},
 		&urfave.BoolFlag{Name: "no-env", Usage: "skip PATH, variable, shim and shell rc updates"},
 		&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during environment setup"},
@@ -31,9 +32,10 @@ func oneKeyInstallCommand() *urfave.Command {
 		&urfave.BoolFlag{Name: "authorize-system", Usage: "permit system-scope dry-run preview when not elevated"},
 	)
 	return &urfave.Command{
-		Name:  "one-key-install-ffmpeg",
-		Usage: "[experimental] resolve, download, install FFmpeg and configure environment in one command",
-		Flags: flags,
+		Name:    "one-key-install-ffmpeg",
+		Aliases: []string{"one-install", "one-key-install"},
+		Usage:   "resolve, download, install FFmpeg and configure environment in one command",
+		Flags:   flags,
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
@@ -41,8 +43,11 @@ func oneKeyInstallCommand() *urfave.Command {
 			if err := rejectOfflineResolveFlags(cmd); err != nil {
 				return err
 			}
+			netCfg, err := networkConfigFor(ctx, cmd)
+			if err != nil {
+				return err
+			}
 			var release model.Release
-			var err error
 			if path := strings.TrimSpace(cmd.String("release")); path != "" {
 				release, err = loadReleaseFile(path)
 			} else {
@@ -63,7 +68,7 @@ func oneKeyInstallCommand() *urfave.Command {
 					return err
 				}
 			}
-			timeout, _ := time.ParseDuration(cfg.Network.Timeout)
+			timeout, _ := time.ParseDuration(netCfg.Timeout)
 			var progress download.ProgressFactory
 			if !jsonEnabled(cmd) {
 				stderr := stderrFrom(ctx)
@@ -81,8 +86,11 @@ func oneKeyInstallCommand() *urfave.Command {
 					MaxBytes:     cfg.Download.MaxBytes,
 					MaxRedirects: cfg.Download.MaxRedirects,
 					Timeout:      timeout,
+					Proxy:        netCfg.Proxy,
+					GitHubMirror: netCfg.GitHubMirror,
 					Apply:        apply,
 					Force:        cmd.Bool("force"),
+					EmitLock:     cmd.Bool("emit-trio-lock"),
 					AllowNonfree: cmd.Bool("allow-nonfree"),
 					Warn:         warnToStderr(ctx),
 					Progress:     progress,
@@ -101,7 +109,6 @@ func oneKeyInstallCommand() *urfave.Command {
 				return err
 			}
 			var human strings.Builder
-			human.WriteString("[experimental] one-key-install-ffmpeg\n")
 			if res.Install.DryRun {
 				human.WriteString("dry-run (omit --dry-run to apply)\n")
 			}
@@ -125,10 +132,12 @@ func oneKeyInstallCommand() *urfave.Command {
 
 func oneKeyUninstallCommand() *urfave.Command {
 	return &urfave.Command{
-		Name:  "one-key-uninstall-ffmpeg",
-		Usage: "[experimental] unset environment and uninstall the active managed FFmpeg in one command",
+		Name:    "one-key-uninstall-ffmpeg",
+		Aliases: []string{"one-uninstall", "one-key-uninstall"},
+		Usage:   "unset environment and uninstall the active managed FFmpeg in one command",
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{Name: "root", Usage: "explicit installation root under <data-root>/apps (defaults to current or sole install)"},
+			&urfave.StringFlag{Name: "installation-id", Usage: "installation_id reported by detect/install"},
 			&urfave.BoolFlag{Name: "dry-run", Usage: "preview environment cleanup and uninstall without modifying files"},
 			&urfave.BoolFlag{Name: "no-env", Usage: "skip removing PATH, variables, shims and shell rc entries"},
 			&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during cleanup"},
@@ -149,6 +158,7 @@ func oneKeyUninstallCommand() *urfave.Command {
 			res, err := app.OneKeyUninstall(ctx, app.OneKeyUninstallRequest{
 				DataRoot:        dataRoot,
 				Root:            strings.TrimSpace(cmd.String("root")),
+				InstallationID:  strings.TrimSpace(cmd.String("installation-id")),
 				SelfExecutable:  resolveSelfExecutable(),
 				Apply:           !cmd.Bool("dry-run"),
 				NoEnv:           cmd.Bool("no-env"),
@@ -163,7 +173,6 @@ func oneKeyUninstallCommand() *urfave.Command {
 				return err
 			}
 			var human strings.Builder
-			human.WriteString("[experimental] one-key-uninstall-ffmpeg\n")
 			if res.Uninstall.DryRun {
 				fmt.Fprintf(&human, "dry-run (omit --dry-run to apply)\nroot: %s\n", res.Uninstall.RootDir)
 			} else {

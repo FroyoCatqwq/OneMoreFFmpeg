@@ -15,6 +15,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
@@ -77,6 +78,31 @@ func configFrom(ctx context.Context) config.Config {
 		return cfg
 	}
 	return config.Default()
+}
+
+// networkConfigFor resolves effective network settings in precedence order:
+// CLI flag (--proxy / --github-mirror) > ONE_MORE_FFMPEG_* env > config.toml > defaults.
+func networkConfigFor(ctx context.Context, cmd *urfave.Command) (config.NetworkConfig, error) {
+	netCfg := configFrom(ctx).Network
+	if envProxy := strings.TrimSpace(os.Getenv("ONE_MORE_FFMPEG_PROXY")); envProxy != "" && netCfg.Proxy == "" {
+		netCfg.Proxy = envProxy
+	}
+	if envMirror := strings.TrimSpace(os.Getenv("ONE_MORE_FFMPEG_GITHUB_MIRROR")); envMirror != "" {
+		netCfg.GitHubMirror = envMirror
+	}
+	if isFlagSetInChain(cmd, "proxy") {
+		netCfg.Proxy = strings.TrimSpace(stringFlagInChain(cmd, "proxy"))
+	}
+	if isFlagSetInChain(cmd, "github-mirror") {
+		netCfg.GitHubMirror = strings.TrimSpace(stringFlagInChain(cmd, "github-mirror"))
+	}
+	if _, err := netpolicy.ValidateProxyURL(netCfg.Proxy); err != nil {
+		return config.NetworkConfig{}, err
+	}
+	if err := netpolicy.ValidateGitHubMirror(netCfg.GitHubMirror); err != nil {
+		return config.NetworkConfig{}, err
+	}
+	return netCfg, nil
 }
 
 func Run(ctx context.Context, opts RunOptions) (code int) {
@@ -164,6 +190,8 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			&urfave.BoolFlag{Name: "json", Usage: "write machine-readable JSON to stdout"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
 			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "TOML config path"},
+			&urfave.StringFlag{Name: "proxy", Usage: "HTTP/HTTPS/SOCKS5 proxy URL (e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080)"},
+			&urfave.StringFlag{Name: "github-mirror", Usage: "GitHub download acceleration: auto (default), gh-proxy, off, or https:// mirror URL"},
 			&urfave.StringFlag{Name: "log-level", Usage: "error|warn|info|debug|trace"},
 			&urfave.BoolFlag{Name: "quiet", Usage: "only log errors"},
 			&urfave.BoolFlag{Name: "in-detail-usage", Usage: "print the full built-in usage guide"},
@@ -195,6 +223,18 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			}
 			if cmd.Bool("quiet") {
 				cfg.Log.Level = "error"
+			}
+			if cmd.IsSet("proxy") {
+				cfg.Network.Proxy = strings.TrimSpace(cmd.String("proxy"))
+				if _, err := netpolicy.ValidateProxyURL(cfg.Network.Proxy); err != nil {
+					return ctx, err
+				}
+			}
+			if cmd.IsSet("github-mirror") {
+				cfg.Network.GitHubMirror = strings.TrimSpace(cmd.String("github-mirror"))
+				if err := netpolicy.ValidateGitHubMirror(cfg.Network.GitHubMirror); err != nil {
+					return ctx, err
+				}
 			}
 			logger, err := logging.New(opts.Stderr, cfg.Log)
 			if err != nil {
@@ -255,6 +295,7 @@ var takesValue = map[string]bool{
 	"--max-bytes": true, "--only": true, "--release-line": true, "--release-tag": true,
 	"--installation-id": true, "--help-topic": true, "--cache-dir": true,
 	"--ffmpeg": true, "--match": true, "--flags": true, "--topic": true,
+	"--proxy": true, "--github-mirror": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

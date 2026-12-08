@@ -1,7 +1,22 @@
 # 更新日志
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
-本文件列出 v1.1.2-pre1 之后的变更；更早版本仅以 `docs/releases/release-v*.md` 历史记录形式保留。
+
+## [1.2.4] — 2026-12-08
+
+能力探测标志全面可读化、FFmpeg 官方文档指引、HTTP/SOCKS5 代理与 `gh-proxy` 加速回退、Linux `.tar.xz` 大字典修复与一键命令转正版本。
+
+### Added
+- **完整可读能力标志**：将 `encoders`/`decoders`/`codecs`/`filters`/`muxers`/`demuxers`/`devices`/`pixel_formats`/`protocols` 与 `help` 选项（AVOptions）的单字母标志全部解析为完整可读标签（并解码滤镜流拓扑 `V->V`/`|->A` 等）；`--flags` 支持不区分大小写的可读关键词过滤并兼容简写代码；能力缓存规格升至 `capability-commands-v5`。
+- **FFmpeg 官方文档页指引**：参照 `https://ffmpeg.org/documentation.html`，为所有 `capabilities` 列表、`all` 与 `topic`/`--help-topic` 输出（含人类输出与可选 JSON `docs_url` 字段）附带对应官方文档页链接。
+- **HTTP/HTTPS/SOCKS5 代理与 `gh-proxy` 加速下载**：新增全局 `--proxy`、`--github-mirror` 参数、`ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` 环境变量与 `config.toml` `[network].proxy` / `github_mirror` 配置；支持 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`（含 `*.domain` 与 CIDR）及 `gh-proxy.com` / `gh-proxy.org` 自动回退加速（仅公开下载链接，不传 API Token，全程强制 SHA-256 校验）。
+- **一键命令正式转正与增强**：`one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 移除实验状态，新增别名 `one-install` / `one-key-install` 与 `one-uninstall` / `one-key-uninstall`，补齐 `--emit-trio-lock` 与 `--installation-id`。
+
+### Fixed
+- 修复 Linux `.tar.xz` 官方构建（256 MiB LZMA2 字典）超过 `ulikunitz/xz` 默认 128 MiB 上限导致 `OMF-E5001: archive is corrupt` 的 Bug（`DictCap` 提升至 `512 MiB`）。
+- 修复 `ffmpeg -demuxers` 中设备解封装器标志带空格（`D d kmsgrab`）被误解析为名称 `"d"` 的 Bug。
+- 修复 Linux 上 `detect` 将 `~/.local/bin/ffmpeg` 受管 POSIX shim 与底层 `<data-root>/apps/.../bin` 识别为两个独立安装的问题。
+- 补全 `contract.schema.json` 的 `capabilityHelp` 与扩展能力列表字段，同步更新全部文档并清理历史已废弃文档。
 
 ## [1.2.3] — 2026-12-08
 

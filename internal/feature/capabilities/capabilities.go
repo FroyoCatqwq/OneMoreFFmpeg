@@ -29,7 +29,7 @@ const (
 	maxOutput        = 8 << 20
 	defaultParallel  = 4
 	defaultWaitDelay = 500 * time.Millisecond
-	commandSpecVer   = "capability-commands-v4"
+	commandSpecVer   = "capability-commands-v5"
 )
 
 var topicNamePattern = regexp.MustCompile(`^[A-Za-z0-9._+,-]+$`)
@@ -347,6 +347,7 @@ func (c *Collector) buildSet(set *model.CapabilitySet, specs []commandSpec, resu
 			summary, caps, options := parseHelpTopic(result.Stdout)
 			set.Help[opts.HelpTopic] = model.HelpInfo{
 				Topic:        opts.HelpTopic,
+				DocsURL:      DocsURLForTopic(opts.HelpTopic),
 				Raw:          result.Stdout,
 				StdoutSHA256: result.StdoutSHA256,
 				Found:        cmd.OK,

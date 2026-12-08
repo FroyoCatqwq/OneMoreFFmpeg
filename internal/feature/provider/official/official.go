@@ -245,7 +245,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 			cloned := *r.HTTPClient
 			hc = &cloned
 		} else {
-			hc = &http.Client{Timeout: 30 * time.Second}
+			hc, err = netpolicy.NewHTTPClient(30*time.Second, "")
+			if err != nil {
+				return model.Release{}, err
+			}
 		}
 		hc.CheckRedirect = netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
 			MaxRedirects:         5,

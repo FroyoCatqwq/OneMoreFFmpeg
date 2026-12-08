@@ -46,6 +46,50 @@ func canonicalRoot(path string) string {
 	return filepath.Clean(abs)
 }
 
+// resolveManagedShimDir checks whether dir contains a OneMoreFFmpeg-managed
+// POSIX ffmpeg shim (`# OneMoreFFmpeg managed shim`) and, if its target binary
+// exists, returns the target binary's directory so the shim and underlying
+// managed installation deduplicate to a single installation.
+func resolveManagedShimDir(dir string) string {
+	if runtime.GOOS == "windows" {
+		return ""
+	}
+	shimPath := filepath.Join(dir, "ffmpeg")
+	info, err := os.Lstat(shimPath)
+	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() == 0 || info.Size() > 4096 {
+		return ""
+	}
+	raw, err := os.ReadFile(shimPath)
+	if err != nil {
+		return ""
+	}
+	content := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	if !strings.Contains(content, "# OneMoreFFmpeg managed shim") {
+		return ""
+	}
+	for line := range strings.SplitSeq(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		rest, ok := strings.CutPrefix(trimmed, "exec ")
+		if !ok {
+			continue
+		}
+		quoted, ok := strings.CutSuffix(strings.TrimSpace(rest), ` "$@"`)
+		if !ok || len(quoted) < 2 || quoted[0] != '\'' || quoted[len(quoted)-1] != '\'' {
+			continue
+		}
+		target := strings.ReplaceAll(quoted[1:len(quoted)-1], `'\''`, `'`)
+		if !filepath.IsAbs(target) {
+			return ""
+		}
+		fi, statErr := os.Stat(target)
+		if statErr != nil || fi.IsDir() {
+			return ""
+		}
+		return filepath.Dir(target)
+	}
+	return ""
+}
+
 // resolvePathChain resolves both symlinks and Windows NTFS junctions along the
 // path so a managed `current/bin` junction and its target `apps/.../bin`
 // deduplicate to the same canonical root.

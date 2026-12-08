@@ -283,8 +283,13 @@ func FetchLimited(ctx context.Context, rawURL string, opts FetchOptions) ([]byte
 		if timeout <= 0 {
 			timeout = 30 * time.Second
 		}
+		tr, trErr := NewTransport(timeout, "")
+		if trErr != nil {
+			return nil, trErr
+		}
 		client = &http.Client{
-			Timeout: timeout,
+			Timeout:   timeout,
+			Transport: tr,
 			CheckRedirect: NewCustomRedirectPolicy(RedirectOptions{
 				MaxRedirects:       10,
 				RequireStickyHTTPS: true,

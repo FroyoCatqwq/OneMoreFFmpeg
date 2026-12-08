@@ -29,6 +29,8 @@ type InstallRequest struct {
 	MaxBytes     int64
 	MaxRedirects int
 	Timeout      time.Duration
+	Proxy        string
+	GitHubMirror string
 	Apply        bool
 	Force        bool
 	NoCurrent    bool
@@ -98,6 +100,8 @@ func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, err
 		MaxBytes:     req.MaxBytes,
 		MaxRedirects: req.MaxRedirects,
 		Timeout:      req.Timeout,
+		Proxy:        req.Proxy,
+		GitHubMirror: req.GitHubMirror,
 		Warn:         req.Warn,
 		Progress:     req.Progress,
 	})

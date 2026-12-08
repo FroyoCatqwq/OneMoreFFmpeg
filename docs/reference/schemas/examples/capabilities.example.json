@@ -149,7 +149,7 @@
     "decoders": [
       {
         "name": "h264",
-        "flags": "V....D",
+        "flags": "Video, Supports direct rendering method 1",
         "description": "H.264 / AVC"
       }
     ],
@@ -166,6 +166,7 @@
     "help": {
       "full": {
         "topic": "full",
+        "docs_url": "https://ffmpeg.org/ffmpeg-all.html",
         "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "found": true
       }

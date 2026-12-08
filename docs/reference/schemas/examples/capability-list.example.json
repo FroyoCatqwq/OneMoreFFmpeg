@@ -10,11 +10,12 @@
     "entries": [
       {
         "name": "libx264",
-        "flags": "V....D",
+        "flags": "Video, Supports direct rendering method 1",
         "description": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10"
       }
     ],
     "command": "ffmpeg -hide_banner -encoders",
+    "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html",
     "warnings": []
   }
 }

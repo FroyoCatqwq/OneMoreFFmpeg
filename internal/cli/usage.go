@@ -6,6 +6,9 @@ BASICS
   one-more-ffmpeg <command>               concise human-readable output (default)
   one-more-ffmpeg --json <command>        machine-readable JSON output on stdout
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default)
+  one-more-ffmpeg --proxy URL <cmd>       use http(s):// or socks5(h):// proxy (or HTTP_PROXY/HTTPS_PROXY/ALL_PROXY)
+  one-more-ffmpeg --github-mirror M <cmd> GitHub download acceleration: auto (default: direct then gh-proxy),
+                                          gh-proxy (gh-proxy first), off (direct only), or https:// mirror URL
   one-more-ffmpeg <command> --help        per-command help
   one-more-ffmpeg --in-detail-usage       this guide
   one-more-ffmpeg version                 build/runtime information
@@ -19,12 +22,14 @@ DISCOVERY & CAPABILITIES
   capabilities                            all 18 capability probes (auto-discovers installation)
   capabilities all                        explicit full capability probe
   capabilities <kind> [--match Q] [--flags F]
-                                          single list: encoders, decoders, codecs, filters, hwaccels,
-                                          protocols, bsfs, muxers, demuxers, devices, pix-fmts,
-                                          layouts, sample-fmts, buildconf
+                                          single list with readable flags & FFmpeg docs link:
+                                          encoders, decoders, codecs, filters, hwaccels, protocols,
+                                          bsfs, muxers, demuxers, devices, pix-fmts, layouts,
+                                          sample-fmts, buildconf
   capabilities list <kind> [--match Q] [--flags F]
                                           generic single-list query (alias of --only <kind>)
-  capabilities topic <topic>              query only one FFmpeg help topic (same as --help-topic)
+  capabilities topic <topic>              query only one FFmpeg help topic with readable option flags
+                                          and official ffmpeg.org docs link (same as --help-topic)
                                           e.g. encoder=libx264, filter=scale_cuda, bsf=..., protocol=...
   capabilities --help-topic encoder=libx264 --json
                                           runs only '-h encoder=libx264' (schema capability-help/v1)
@@ -50,9 +55,11 @@ PROVIDERS / DOWNLOAD / INSTALL
   uninstall --root <abs-install-dir> --apply --json
   uninstall --release release.json --apply --json
 
-ONE-KEY (EXPERIMENTAL)
-  one-key-install-ffmpeg [--dry-run] [--json]
-  one-key-uninstall-ffmpeg [--dry-run] [--json]
+ONE-KEY
+  one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--json]
+      (aliases: one-install, one-key-install)
+  one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--json]
+      (aliases: one-uninstall, one-key-uninstall)
 
 ENVIRONMENT / HEALTH
   env status --json                       current pointer, PATH, variables

@@ -34,7 +34,7 @@ func FuzzParseList(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, raw string) {
 		parseList("encoders", raw)
-		parseFlagList(raw)
+		parseFlagList("decoders", raw)
 		parseSimpleList(raw)
 		parseChannelLayouts(raw)
 	})

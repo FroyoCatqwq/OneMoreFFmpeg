@@ -130,3 +130,28 @@ func TestDetectInstallationIDStableWithoutValidation(t *testing.T) {
 	require.Equal(t, first.Installations[0].ID, second.Installations[0].ID)
 	require.Equal(t, first.Installations[0].Fingerprint, second.Installations[0].Fingerprint)
 }
+
+func TestDetectDeduplicatesManagedPosixShim(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX managed shim deduplication applies on Unix")
+	}
+	fake := testutil.NewFakeFFmpeg(t)
+	shimDir := t.TempDir()
+	shim := "#!/bin/sh\n# OneMoreFFmpeg managed shim\nexec '" + fake.FFmpegPath + "' \"$@\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(shimDir, "ffmpeg"), []byte(shim), 0o755))
+
+	t.Setenv("PATH", shimDir)
+	t.Setenv("ONE_MORE_FFMPEG_DIR", fake.Dir)
+	t.Setenv("FFMPEG_DIR", "")
+	t.Setenv("LAE_FFMPEG_DIR", "")
+
+	opts := isolatedOptions()
+	opts.NoPath = false
+	opts.NoEnv = false
+	opts.NoValidate = true
+
+	result, err := appdetect.New().Detect(t.Context(), opts)
+	require.NoError(t, err)
+	require.Len(t, result.Installations, 1, "managed shim and underlying binary must deduplicate")
+	require.Equal(t, normalizeTestPath(fake.Dir), normalizeTestPath(result.Installations[0].RootDir))
+}

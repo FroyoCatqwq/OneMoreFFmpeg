@@ -15,6 +15,10 @@ import (
 // (allowing arbitrary-host HTTP/HTTPS while enforcing sticky HTTPS across the
 // entire redirect chain) and a bounded response body.
 func fetchURL(ctx context.Context, rawURL string, maxRedirects int, timeout time.Duration) ([]byte, error) {
+	return fetchURLWithClient(ctx, nil, rawURL, maxRedirects, timeout)
+}
+
+func fetchURLWithClient(ctx context.Context, base *http.Client, rawURL string, maxRedirects int, timeout time.Duration) ([]byte, error) {
 	if err := netpolicy.ValidateCustomURL(rawURL); err != nil {
 		return nil, apperrors.New(apperrors.E3008, "checksums url is invalid").WithDetails(map[string]any{"url": rawURL})
 	}
@@ -29,20 +33,29 @@ func fetchURL(ctx context.Context, rawURL string, maxRedirects int, timeout time
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	client := &http.Client{
-		Timeout: timeout,
-		CheckRedirect: netpolicy.NewCustomRedirectPolicy(netpolicy.RedirectOptions{
-			MaxRedirects:         maxRedirects,
-			RequireStickyHTTPS:   true,
-			InitialScheme:        originScheme,
-			InvalidURLCode:       apperrors.E3008,
-			InvalidURLMessage:    "redirect must stay http(s)",
-			DowngradeMessage:     "redirect must not downgrade https",
-			RedirectLimitCode:    apperrors.E3007,
-			RedirectLimitMessage: "too many redirects",
-			RedactDetailsURL:     true,
-		}).Check,
+	var client *http.Client
+	if base != nil {
+		cloned := *base
+		cloned.Timeout = timeout
+		client = &cloned
+	} else {
+		var err error
+		client, err = netpolicy.NewHTTPClient(timeout, "")
+		if err != nil {
+			return nil, err
+		}
 	}
+	client.CheckRedirect = netpolicy.NewCustomRedirectPolicy(netpolicy.RedirectOptions{
+		MaxRedirects:         maxRedirects,
+		RequireStickyHTTPS:   true,
+		InitialScheme:        originScheme,
+		InvalidURLCode:       apperrors.E3008,
+		InvalidURLMessage:    "redirect must stay http(s)",
+		DowngradeMessage:     "redirect must not downgrade https",
+		RedirectLimitCode:    apperrors.E3007,
+		RedirectLimitMessage: "too many redirects",
+		RedactDetailsURL:     true,
+	}).Check
 	return netpolicy.FetchLimited(ctx, rawURL, netpolicy.FetchOptions{
 		Client:           client,
 		MaxBytes:         defaultChecksumsLimit,

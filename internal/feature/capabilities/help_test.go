@@ -27,6 +27,7 @@ func TestCollectHelpRunsOnlyTopicCommandAndCaches(t *testing.T) {
 	require.Equal(t, model.CapabilityHelpSchema, first.Schema)
 	require.Equal(t, "encoder=libx264", first.Topic)
 	require.Equal(t, "-h encoder=libx264", first.Command)
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", first.DocsURL)
 	require.True(t, first.Found)
 	require.False(t, first.CacheHit)
 	require.Contains(t, first.Summary, "Encoder libx264")
@@ -34,6 +35,7 @@ func TestCollectHelpRunsOnlyTopicCommandAndCaches(t *testing.T) {
 	require.Len(t, first.Options, 2)
 	require.Equal(t, "-preset", first.Options[0].Name)
 	require.Equal(t, "<string>", first.Options[0].Type)
+	require.Equal(t, "Encoding, Video", first.Options[0].Flags)
 	require.NotEmpty(t, first.Raw)
 
 	// Cached hit still works even when -h fails subsequently.

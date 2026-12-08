@@ -109,9 +109,9 @@
 | official provider（默认） | 已实现（FFmpeg-Builds latest 快照，gpl/static/x86_64；`resolve` 默认匹配主机平台） |
 | 自定义 provider | 已实现（URL + SHA-256 pin，可选） |
 | `update` | 已实现（默认 dry-run 检查；`--apply` 原子自更新，Windows 自动延迟清理 `.old` 备份） |
-| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（实验性一键命令，默认直接应用，可用 `--dry-run` 预览） |
+| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（正式一键命令，别名 `one-install` / `one-uninstall`，默认直接应用，可用 `--dry-run` 预览） |
 
-20 个命令（18 个冻结基础命令 + 2 个实验性一键命令）的 data 表与示例**均已实现**，包含 18 个 `/v1` schema（含 `capability-help/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
+20 个冻结命令的 data 表与示例**均已实现**，包含 18 个 `/v1` schema（含 `capability-help/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
 
 ### 4.1 `version`
 
@@ -570,18 +570,18 @@ provider 摘要：
 - 进度条走 stderr，`--json` 时不渲染，stdout 仍是纯 JSON 信封；
 - 只支持 amd64（Windows/Linux）产物；其它平台返回 `OMF-E3007`。
 
-### 4.17 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`（v1.2.1+ 实验性命令）
+### 4.17 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`（一键命令）
 
 两条高层快捷命令复用已有 `/v1` 安装与卸载 schema（分别返回 `onemoreffmpeg.install/v1` 与 `onemoreffmpeg.uninstall/v1`），默认直接应用，可通过 `--dry-run` 演练、`--no-env` 跳过环境变量修改。
 
 - `one-key-install-ffmpeg`：顺序执行 `resolve`（或 `--release`）→ `download`/`install` → `env set`；重复执行且未传 `--force` 时幂等复用已有同 SHA-256 安装并写入新的复用回滚 `journal_id`，传入 `--force` 时则执行全新强制覆盖重装；
-- `one-key-uninstall-ffmpeg`：按 `--root` → 当前激活 `current` → `<data-root>/apps` 下唯一受管安装定位目标，校验边界后执行 `env unset` → `uninstall`（0 个安装报 `OMF-E1002`，多个且无激活 `current` 报 `OMF-E7001`）。
+- `one-key-uninstall-ffmpeg`（别名 `one-uninstall` / `one-key-uninstall`）：按 `--root` / `--installation-id` → 当前激活 `current` → `<data-root>/apps` 下唯一受管安装定位目标，校验边界后执行 `env unset` → `uninstall`（0 个安装报 `OMF-E1002`，多个且无激活 `current` 报 `OMF-E7001`）。
 
 ---
 
 ## 5. 版本与兼容性
 
-> **Phase 6 契约冻结（2026-11-14）**：基础命令集（18 个冻结命令，v1.2.1 另增 2 个实验性一键命令共 20 个 `result.command`）、`data.schema` 集（17 个，全 `/v1`）与退出码映射已冻结，
+> **Phase 6 契约冻结（2026-11-14）**：CLI 命令集（20 个 `result.command`，含正式一键命令）、`data.schema` 集（18 个，全 `/v1`）与退出码映射已冻结，
 > 由 `internal/core/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
 > 外部消费者见 [`../../examples/external-caller/`](../../examples/external-caller/README.md)。
 

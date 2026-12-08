@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/selfupdate"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
 
@@ -41,17 +41,24 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			if err != nil {
 				return apperrors.New(apperrors.E9003, "cannot determine executable path").WithCause(err.Error())
 			}
-			cfg := configFrom(ctx)
-			var httpClient *http.Client
-			if timeout, parseErr := time.ParseDuration(cfg.Network.Timeout); parseErr == nil && timeout > 0 {
-				httpClient = &http.Client{Timeout: timeout}
+			netCfg, err := networkConfigFor(ctx, cmd)
+			if err != nil {
+				return err
+			}
+			timeout, _ := time.ParseDuration(netCfg.Timeout)
+			httpClient, err := netpolicy.NewHTTPClient(timeout, netCfg.Proxy)
+			if err != nil {
+				return err
 			}
 			opts := selfupdate.Options{
 				CurrentVersion: info.Version,
 				Executable:     exe,
 				HTTPClient:     httpClient,
-				GitHubAPI:      cfg.Network.GitHubAPI,
-				MaxAttempts:    cfg.Network.MaxAttempts,
+				GitHubAPI:      netCfg.GitHubAPI,
+				Proxy:          netCfg.Proxy,
+				GitHubMirror:   netCfg.GitHubMirror,
+				MaxAttempts:    netCfg.MaxAttempts,
+				Warn:           warnToStderr(ctx),
 			}
 			data := model.UpdateData{Schema: model.UpdateSchema, CurrentVersion: info.Version}
 			if cmd.Bool("recover") {

@@ -124,8 +124,48 @@ func (o Options) downloadAndStage(
 	onUpdate func(written int64),
 	failProgress func(error),
 ) error {
-	httpClient := o.buildApplyHTTPClient(u.AssetURL)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.AssetURL, nil)
+	candidates := netpolicy.GitHubDownloadCandidates(u.AssetURL, o.GitHubMirror)
+	var lastErr error
+	for idx, candidate := range candidates {
+		if err := ctx.Err(); err != nil {
+			return apperrors.ContextError(err, apperrors.E4001, apperrors.E4006, "update download timed out", "update download canceled")
+		}
+		err := o.downloadAndStageOnce(ctx, candidate, u, dir, staging, ops, onStart, onUpdate, failProgress)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if idx == len(candidates)-1 || ctx.Err() != nil {
+			return err
+		}
+		if typed, ok := apperrors.As(err); ok && (typed.Code == apperrors.E5009 || typed.Code == apperrors.E4006 || typed.Code == apperrors.E9004) {
+			return err
+		}
+		if o.Warn != nil {
+			o.Warn(fmt.Sprintf("update download from %s failed (%s); falling back to %s",
+				netpolicy.URLHostForDisplay(candidate),
+				apperrors.From(err).Message,
+				netpolicy.URLHostForDisplay(candidates[idx+1])))
+		}
+	}
+	return lastErr
+}
+
+func (o Options) downloadAndStageOnce(
+	ctx context.Context,
+	downloadURL string,
+	u *Update,
+	dir, staging string,
+	ops FileOps,
+	onStart func(contentLength int64),
+	onUpdate func(written int64),
+	failProgress func(error),
+) error {
+	httpClient, err := o.buildApplyHTTPClient(downloadURL)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return apperrors.New(apperrors.E4001, "update request could not be built").WithCause(err.Error())
 	}
@@ -225,10 +265,14 @@ func (o Options) downloadAndStage(
 	return nil
 }
 
-func (o Options) buildApplyHTTPClient(assetURL string) *http.Client {
+func (o Options) buildApplyHTTPClient(assetURL string) (*http.Client, error) {
 	httpClient := o.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 5 * time.Minute}
+		tr, err := netpolicy.NewTransport(30*time.Second, o.Proxy)
+		if err != nil {
+			return nil, err
+		}
+		httpClient = &http.Client{Timeout: 5 * time.Minute, Transport: tr}
 	} else {
 		clone := *httpClient
 		httpClient = &clone
@@ -248,7 +292,7 @@ func (o Options) buildApplyHTTPClient(assetURL string) *http.Client {
 		RedirectLimitMessage: "too many redirects",
 		RedactDetailsURL:     true,
 	}).Check
-	return httpClient
+	return httpClient, nil
 }
 
 func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, ops FileOps, completeProgress func(), failProgress func(error)) error {

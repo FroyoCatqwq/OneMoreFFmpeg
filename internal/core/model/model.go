@@ -223,6 +223,7 @@ type HelpOption struct {
 
 type HelpInfo struct {
 	Topic        string       `json:"topic,omitempty"`
+	DocsURL      string       `json:"docs_url,omitempty"`
 	Raw          string       `json:"raw,omitempty"`
 	StdoutSHA256 string       `json:"stdout_sha256,omitempty"`
 	Found        bool         `json:"found"`
@@ -239,6 +240,7 @@ type CapabilityHelpData struct {
 	Fingerprint    string       `json:"fingerprint"`
 	Topic          string       `json:"topic"`
 	Command        string       `json:"command"`
+	DocsURL        string       `json:"docs_url,omitempty"`
 	Found          bool         `json:"found"`
 	StdoutSHA256   string       `json:"stdout_sha256,omitempty"`
 	Summary        string       `json:"summary,omitempty"`

@@ -15,6 +15,12 @@ timeout = "30s"
 max_attempts = 3
 # GitHub REST base URL; must be https (loopback http only for tests/self-hosted mirrors)
 github_api = "https://api.github.com"
+# optional HTTP/HTTPS/SOCKS5 proxy URL (empty uses HTTP_PROXY/HTTPS_PROXY/ALL_PROXY/NO_PROXY)
+# e.g. "http://127.0.0.1:7890" or "socks5://127.0.0.1:1080"
+proxy = ""
+# GitHub asset acceleration: "auto" (direct then gh-proxy fallback), "gh-proxy" (gh-proxy first),
+# "off" (direct only), or comma-separated https:// mirror prefixes
+github_mirror = "auto"
 
 [download]
 # hard cap for one downloaded asset in bytes

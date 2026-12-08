@@ -1,13 +1,23 @@
-# Experimental one-key commands expose clear help text and experimental markers.
+# One-key commands are stable (no experimental markers) and expose clear help + aliases.
 omf one-key-install-ffmpeg --help
-stdout 'experimental'
+! stdout 'experimental'
 stdout '--no-env'
 stdout '--dry-run'
+stdout '--emit-trio-lock'
+
+omf one-install --help
+! stdout 'experimental'
+stdout 'one-key-install-ffmpeg'
 
 omf one-key-uninstall-ffmpeg --help
-stdout 'experimental'
+! stdout 'experimental'
 stdout '--root'
+stdout '--installation-id'
 stdout '--no-env'
+
+omf one-uninstall --help
+! stdout 'experimental'
+stdout 'one-key-uninstall-ffmpeg'
 
 omf uninstall --help
 stdout '--current'

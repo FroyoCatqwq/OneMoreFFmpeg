@@ -5,7 +5,6 @@ package download
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -49,6 +48,8 @@ type Options struct {
 	MaxBytes     int64
 	MaxRedirects int
 	Timeout      time.Duration
+	Proxy        string // optional http(s):// or socks5(h):// proxy URL
+	GitHubMirror string // auto (default), gh-proxy, off, or comma-separated https:// mirror URLs
 	HTTPClient   *http.Client
 	Now          func() time.Time
 
@@ -76,6 +77,9 @@ func New(options Options) (*Downloader, error) {
 	if !filepath.IsAbs(options.Dir) {
 		return nil, apperrors.New(apperrors.E4005, "download directory must be absolute").WithDetails(map[string]any{"dir": options.Dir})
 	}
+	if err := netpolicy.ValidateGitHubMirror(options.GitHubMirror); err != nil {
+		return nil, err
+	}
 	if options.MaxBytes <= 0 {
 		options.MaxBytes = defaultMaxBytes
 	}
@@ -87,13 +91,13 @@ func New(options Options) (*Downloader, error) {
 	}
 	var tr *http.Transport
 	if options.HTTPClient == nil {
-		tr = &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
-			DialContext:           (&net.Dialer{Timeout: options.Timeout, KeepAlive: 30 * time.Second}).DialContext,
-			TLSHandshakeTimeout:   options.Timeout,
-			ResponseHeaderTimeout: options.Timeout,
-			ExpectContinueTimeout: 1 * time.Second,
+		var err error
+		tr, err = netpolicy.NewTransport(options.Timeout, options.Proxy)
+		if err != nil {
+			return nil, err
 		}
+	} else if _, err := netpolicy.ValidateProxyURL(options.Proxy); err != nil {
+		return nil, err
 	}
 	return &Downloader{options: options, defaultTransport: tr}, nil
 }

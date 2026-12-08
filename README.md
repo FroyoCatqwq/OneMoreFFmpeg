@@ -4,12 +4,12 @@
 
 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · 许可证：GPL-3.0-only
 
-**状态：v1.2.3** — `capabilities` 子命令与 18 项能力探测扩展、`--help-topic` 单命令解析、全局 `--raw` 开关、全命令默认精简人类可读输出、FFmpeg 自动发现与多版本交互/CI指引，以及安装时自动将 `one-more-ffmpeg` 与 `ffmpeg` 目录一并写入多 Shell 环境变量（cmd / PowerShell 5 & 7 / bash / zsh / fish）；CLI JSON v1 / 18 个 `/v1` schema 保持兼容；Windows + WSL2 Arch Linux 全量测试通过，
+**状态：v1.2.4** — `capabilities` 全列表与 `-h <topic>` 标志可读化（完整能力标签取代单字母代码）并附 FFmpeg 官方文档页指引、`--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 与 `ALL_PROXY`）与 `gh-proxy` 镜像自动回退加速、修复 Linux `.tar.xz` 256 MiB 字典解压与 POSIX shim 去重、`one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 正式转正（别名 `one-install` / `one-uninstall`）；CLI JSON v1 / 20 个命令 / 18 个 `/v1` schema 保持冻结兼容；Windows + WSL2 Arch Linux 全量测试通过，
 GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)。
 
-> **仅 v1.2.3 受支持**：旧版本（v1.2.2 及更早）不再维护，请始终使用当前版本；仓库内 `docs/releases/` 的旧版说明仅作历史记录。
+> **仅 v1.2.4 受支持**：旧版本（v1.2.3 及更早）不再维护，请始终使用当前版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)。
 
-🟢 **第一次用？先看 [`新手上手指南`](docs/guides/HOWTO.md)。黄金顺序：`resolve`（默认官方 latest）→ `download/install --apply` → `env set --apply` → 开新终端 → `ffmpeg` 可用；也可直接尝试实验性一键命令 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`。**
+🟢 **第一次用？先看 [`新手上手指南`](docs/guides/HOWTO.md)。黄金顺序：`resolve`（默认官方 latest）→ `download/install --apply` → `env set --apply` → 开新终端 → `ffmpeg` 可用；也可直接使用一键命令 `one-key-install-ffmpeg`（别名 `one-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`）。**
 
 默认下载 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) 的 **master 最新快照 / gpl / static / x86_64**；稳定版（n*）暂不支持；系统要求请查看[上游 README](https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme)。
 
@@ -26,16 +26,16 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 
 ## 2. 能力与边界
 
-已实现：发现（PATH / 环境变量 / 受管目录 / 指定目录 / 常见目录 / 显式 `--scan` 全盘扫描）、三件套校验（支持自动发现与多版本交互/CI指引）、18 项能力检查（带缓存、支持 `hwaccels`/`protocols`/`bsfs`/`codecs`/`buildconf`、快捷子命令、`--match`/`--flags` 过滤、单 `--help-topic`/`topic` 快速解析、默认不输出 `raw` 仅 `--raw` 输出）、所有命令默认精简人类可读输出（`--json` 输出 JSON）、
-默认 FFmpeg-Builds 官方 latest 快照 + 可选自定义 URL、下载（SHA-256 校验）、
-安装（安全解压、版本化目录、`current`、journal）、`uninstall`（支持默认自动定位 `current`/唯一安装、`--current`、`--installation-id`、`--unset-env`）、`env status|set|unset|rollback`、
-`journal list|rollback`、`doctor` 及实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`，共 20 个命令（18 个冻结基础命令 + 2 个实验性一键命令）。常规写入类命令默认 dry-run，需 `--apply`；一键命令默认应用并支持 `--dry-run` 预览；`download` 与能力缓存会立即写文件。
+已实现：发现（PATH / 环境变量 / 受管目录与 POSIX shim 自动去重 / 指定目录 / 常见目录 / 显式 `--scan` 全盘扫描）、三件套校验（支持自动发现与多版本交互/CI指引）、18 项能力检查（带缓存、支持 `hwaccels`/`protocols`/`bsfs`/`codecs`/`buildconf`、快捷子命令、完整可读标志标签取代单字母代码、官方 `ffmpeg.org` 文档页指引、`--match`/`--flags` 过滤、单 `--help-topic`/`topic` 快速解析、默认不输出 `raw` 仅 `--raw` 输出）、所有命令默认精简人类可读输出（`--json` 输出 JSON）、
+默认 FFmpeg-Builds 官方 latest 快照 + 可选自定义 URL、下载（SHA-256 校验、HTTP/HTTPS/SOCKS5 代理、`gh-proxy` 镜像自动回退加速）、
+安装（安全解压含 256 MiB+ 字典 `.tar.xz`、版本化目录、`current`、journal、自动多 Shell 环境变量配置）、`uninstall`（支持默认自动定位 `current`/唯一安装、`--current`、`--installation-id`、`--unset-env`）、`env status|set|unset|rollback`、
+`journal list|rollback`、`doctor` 及一键命令 `one-key-install-ffmpeg`（别名 `one-install`）/ `one-key-uninstall-ffmpeg`（别名 `one-uninstall`），共 20 个冻结命令；网络下载支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 与环境变量 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`）与 `--github-mirror`（默认 `auto` 直连失败自动回退 `gh-proxy.com` / `gh-proxy.org` 加速）。常规写入类命令默认 dry-run，需 `--apply`；一键命令默认应用并支持 `--dry-run` 预览；`download` 与能力缓存会立即写文件。
 
 明确不做：包管理器识别（Scoop/winget/apt 管理第三方 FFmpeg）、Go API / 插件 / JSON-RPC / C ABI、GUI/TUI、FFmpeg 自构建、私有制品库、**后台自动更新 / 静默替换 / 常驻更新服务**（已支持用户主动执行的 `update` 检查与 `update --apply` 自更新，Windows 下会在下次执行 `update` 时自动清理被锁定的 `.old` 备份）。
 
 对外契约只有 **CLI 参数 + stdout JSON（或文件产物）+ stderr 日志 + 退出码**：
 
-- [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) — 唯一契约：JSON v1，20 命令（含 2 个实验性一键命令）/ 18 个 `/v1` schema，`freeze_test.go` 守护；默认内置 `official` provider（FFmpeg-Builds `latest`）并支持自定义 URL provider；
+- [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) — 唯一契约：JSON v1，20 个命令 / 18 个 `/v1` schema，`freeze_test.go` 守护；默认内置 `official` provider（FFmpeg-Builds `latest`）并支持自定义 URL provider；
 - [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) — 错误码 / 警告码 / 退出码（0/1/2/130）注册表；
 - 字段示例见 [`reference/schemas/`](docs/reference/schemas/README.md)。
 
@@ -58,7 +58,7 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 - 上手：[`HOWTO.md`](docs/guides/HOWTO.md) · [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md)
 - 契约：[`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md)
 - 开发：[`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`development/adr/`](docs/development/adr/)
-- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.3.md`](docs/releases/release-v1.2.3.md)（旧版本 Release 与历史快照已撤回）
+- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.4.md`](docs/releases/release-v1.2.4.md)
 
 ## 5. 开发命令
 

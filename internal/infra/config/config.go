@@ -35,6 +35,13 @@ type NetworkConfig struct {
 	Timeout     string `toml:"timeout"`
 	MaxAttempts int    `toml:"max_attempts"`
 	GitHubAPI   string `toml:"github_api"`
+	// Proxy is an optional http(s):// or socks5(h):// proxy URL. When empty,
+	// HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and NO_PROXY environment variables apply.
+	Proxy string `toml:"proxy"`
+	// GitHubMirror controls gh-proxy acceleration for public GitHub downloads:
+	// "auto" (default: direct then gh-proxy fallback), "gh-proxy" (gh-proxy first),
+	// "off" (direct only), or comma-separated https:// mirror prefixes.
+	GitHubMirror string `toml:"github_mirror"`
 	// CAPath is an optional PEM bundle for a private CA (custom-URL downloads).
 	CAPath string `toml:"ca_path"`
 }
@@ -55,9 +62,11 @@ func Default() Config {
 			Color: "auto",
 		},
 		Network: NetworkConfig{
-			Timeout:     "30s",
-			MaxAttempts: 3,
-			GitHubAPI:   "https://api.github.com",
+			Timeout:      "30s",
+			MaxAttempts:  3,
+			GitHubAPI:    "https://api.github.com",
+			Proxy:        "",
+			GitHubMirror: "auto",
 		},
 		Download: DownloadConfig{
 			MaxBytes:     512 << 20,
@@ -159,6 +168,12 @@ func (c Config) validate() error {
 	}
 	if !netpolicy.IsStrictURL(c.Network.GitHubAPI) {
 		return apperrors.New(apperrors.E7005, "network github_api must be an https URL")
+	}
+	if _, err := netpolicy.ValidateProxyURL(c.Network.Proxy); err != nil {
+		return err
+	}
+	if err := netpolicy.ValidateGitHubMirror(c.Network.GitHubMirror); err != nil {
+		return err
 	}
 	if c.Download.MaxBytes <= 0 || c.Download.MaxBytes > 8<<30 {
 		return apperrors.New(apperrors.E7005, "download max_bytes must be within 1..8589934592")

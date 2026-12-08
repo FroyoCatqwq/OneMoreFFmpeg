@@ -107,8 +107,10 @@ func (c *Client) newHTTPClient() *http.Client {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
+	tr, _ := netpolicy.NewTransport(timeout, "")
 	return &http.Client{
-		Timeout: timeout,
+		Timeout:   timeout,
+		Transport: tr,
 		CheckRedirect: netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
 			MaxRedirects:         maxRedirects,
 			RequireStickyHTTPS:   true,

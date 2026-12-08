@@ -105,6 +105,7 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 		Fingerprint:    fingerprint,
 		Topic:          topic,
 		Command:        strings.Join(spec.Args, " "),
+		DocsURL:        DocsURLForTopic(topic),
 		Found:          command.OK,
 		StdoutSHA256:   raw[spec.Key].StdoutSHA256,
 		Summary:        summary,

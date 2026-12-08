@@ -8,24 +8,25 @@
     "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "topic": "encoder=libx264",
     "command": "-h encoder=libx264",
+    "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html",
     "found": true,
     "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "summary": "Encoder libx264 [libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10]:",
     "capabilities": [
       "General capabilities: dr1 delay threads",
-      "Supported pixel formats: yuv420p yuvj420p yuv422p yuv444p nv12"
+      "Supported pixel formats: yuv420p yuvj420p yuv422p yuvj422p yuv444p yuvj444p nv12"
     ],
     "options": [
       {
         "name": "-preset",
         "type": "<string>",
-        "flags": "E..V.......",
+        "flags": "Encoding, Video",
         "description": "Set the encoding preset (default \"medium\")"
       },
       {
         "name": "-crf",
         "type": "<float>",
-        "flags": "E..V.......",
+        "flags": "Encoding, Video, Runtime",
         "description": "Select the quality for constant quality mode (from -1 to FLT_MAX) (default -1)"
       }
     ],

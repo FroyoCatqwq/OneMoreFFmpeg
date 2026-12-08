@@ -59,4 +59,6 @@ SHA256SUMS.txt
 | v1.1.2 | 2026-11-21 | 正式版：修复预发布审查发现的 release-line 大小写、Rules 逐字段覆盖、GHE base、digest/nonfree 等问题；全量文档更新（历史版本） |
 | v1.2.0 | 2026-12-07 | MINOR：Go 1.27 现代化重构、`internal/` 分层整理、`encoding/json/v2` 与质量门禁对齐 |
 | v1.2.1 | 2026-12-07 | PATCH：修复 `resolve` 默认目标识别并新增实验性 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` |
-| v1.2.2 | 2026-12-07 | PATCH：全量审查修复 Windows 注册表/Junction、多段 tar 安装、shim 注入防护、selfupdate 状态机与并发/缓存缺陷，集成 `vbauerster/mpb/v8` 与增强版 `uninstall`。详见 [`release-v1.2.2.md`](../releases/release-v1.2.2.md) |
+| v1.2.2 | 2026-12-07 | PATCH：全量审查修复 Windows 注册表/Junction、多段 tar 安装、shim 注入防护、selfupdate 状态机与并发/缓存缺陷，集成 `vbauerster/mpb/v8` 与增强版 `uninstall` |
+| v1.2.3 | 2026-12-08 | PATCH：全局 `--raw` 开关、全命令默认人类可读输出、修复 `--help-topic` 全量探测、扩展 18 项能力与快捷子命令、多版本交互/CI指引、多 Shell 环境变量集成 |
+| v1.2.4 | 2026-12-08 | PATCH：`capabilities` 完整可读标志与 FFmpeg 官方文档链接、HTTP/SOCKS5 代理与 `gh-proxy` 加速回退、修复 Linux `.tar.xz` 256 MiB 字典解压与 POSIX shim 去重、`one-key-*` 转正（别名 `one-install`/`one-uninstall`）。详见 [`release-v1.2.4.md`](../releases/release-v1.2.4.md) |

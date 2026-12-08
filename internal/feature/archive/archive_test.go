@@ -76,6 +76,38 @@ func TestExtractTarXZ(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// Regression test for upstream FFmpeg-Builds Linux .tar.xz archives compressed
+// with an LZMA2 dictionary larger than ulikunitz/xz's 128 MiB default (e.g.
+// 256 MiB).
+func TestExtractTarXZLargeDictionary(t *testing.T) {
+	dir := t.TempDir()
+	archivePath := filepath.Join(dir, "ffmpeg-large-dict.tar.xz")
+	file, err := os.Create(archivePath)
+	require.NoError(t, err)
+	xzWriter, err := (xz.WriterConfig{DictCap: 256 << 20}).NewWriter(file)
+	require.NoError(t, err)
+	tarWriter := tar.NewWriter(xzWriter)
+	body := []byte("ffmpeg-large-dict-binary")
+	require.NoError(t, tarWriter.WriteHeader(&tar.Header{
+		Name: "ffmpeg-master/bin/ffmpeg",
+		Mode: 0o755,
+		Size: int64(len(body)),
+	}))
+	_, err = tarWriter.Write(body)
+	require.NoError(t, err)
+	require.NoError(t, tarWriter.Close())
+	require.NoError(t, xzWriter.Close())
+	require.NoError(t, file.Close())
+
+	destination := filepath.Join(dir, "out")
+	require.NoError(t, os.MkdirAll(destination, 0o755))
+
+	require.NoError(t, archive.Extract(t.Context(), archivePath, destination))
+	got, err := os.ReadFile(filepath.Join(destination, "ffmpeg-master", "bin", "ffmpeg"))
+	require.NoError(t, err)
+	require.Equal(t, body, got)
+}
+
 func TestExtractRejectsZipSlip(t *testing.T) {
 	for _, name := range []string{"../evil.txt", "/etc/passwd", "pkg/../../evil.txt", `C:\evil.txt`} {
 		dir := t.TempDir()

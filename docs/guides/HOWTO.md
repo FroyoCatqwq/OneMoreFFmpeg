@@ -27,7 +27,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器�
 | **journal** | 每次写操作的流水记录，出了问题可以 `journal rollback` 回滚。 |
 
 > 一句话记住正确顺序：**install --apply（装好，建立 current）→ env set --apply（接进 PATH）→ 开新终端 → ffmpeg 可用**。
-> 想一步到位也可直接运行实验性命令 `omf one-key-install-ffmpeg`（默认包含下载 + 安装 + `env set`；预览加 `--dry-run`），然后开新终端。
+> 想一步到位也可直接运行一键命令 `omf one-key-install-ffmpeg`（或简写 `omf one-install`，默认包含下载 + 安装 + `env set`；预览加 `--dry-run`，下载支持 `--proxy` 与 `--github-mirror gh-proxy` 加速），然后开新终端。
 
 ---
 
@@ -44,7 +44,7 @@ alias omf=./one-more-ffmpeg-v1.2.1-linux-amd64
 omf version
 # 期望：OneMoreFFmpeg 1.2.1 (...) linux/amd64 ...
 
-# 可选捷径（实验性一键安装）：一条命令完成解析、下载、安装并写 PATH/shim
+# 可选捷径（一键安装）：一条命令完成解析、下载、安装并写 PATH/shim（也可用别名 one-install）
 # omf one-key-install-ffmpeg
 
 # 2) 标准分步流程：解析官方 FFmpeg-Builds 最新快照（默认 gpl/static/x86_64），然后下载安装。
@@ -92,7 +92,7 @@ Rename-Item .\one-more-ffmpeg-v1.2.1-windows-amd64.exe omf.exe
 .\omf.exe version
 .\omf.exe resolve --json > release.json && .\omf.exe download --release release.json && .\omf.exe install --release release.json --apply  # 下载安装并建 current
 .\omf.exe env set --apply                    # 写 HKCU 用户环境并广播
-# 或者使用实验性一键命令替代上面两步：.\omf.exe one-key-install-ffmpeg
+# 或者使用一键命令替代上面两步：.\omf.exe one-key-install-ffmpeg（或 .\omf.exe one-install）
 # 关键：【关掉当前 PowerShell，开一个新的】
 ffmpeg -version                              # 新窗口里验证
 .\omf.exe doctor                             # healthy: true
@@ -113,7 +113,7 @@ ffmpeg -version                              # 新窗口里验证
 | `env status` | 看 current / PATH / 变量现状 | 否 |
 | `detect` | 扫描系统里**已有的** FFmpeg（PATH/常见目录） | 否 |
 | `uninstall --apply` | 把某版本移入 quarantine（省略 `--root` 时自动匹配 `current` 或唯一安装，可用 `--unset-env` 一并清理环境） | 是（默认 dry-run） |
-| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 实验性一键安装 / 一键卸载（组合 download+install+env，默认直接生效，加 `--dry-run` 预览） | 是（默认 apply） |
+| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 一键安装 / 一键卸载（别名 `one-install` / `one-uninstall`，组合 download+install+env，默认直接生效，加 `--dry-run` 预览） | 是（默认 apply） |
 | `journal list` / `journal rollback --apply` | 看流水 / 回滚 | rollback 是 |
 | `provider list` / `provider add --apply` | 看 / 添加 provider | add 是（默认 dry-run） |
 | `capabilities --dir <root>` / `--only <kind>` | 检查 FFmpeg 能力（默认走缓存） | 否（只读，写缓存文件） |
@@ -212,7 +212,7 @@ omf resolve --json > release.json && omf download --release release.json && omf 
 # 卸载当前或指定版本（移入 quarantine，不是真删，可恢复）
 omf uninstall --apply                      # 自动定位 active current 或唯一托管安装
 omf uninstall --current --unset-env --apply # 卸载并同时清理托管环境变量与 shim
-omf one-key-uninstall-ffmpeg               # 实验性一键卸载（等价于 unset-env + uninstall --apply）
+omf one-key-uninstall-ffmpeg               # 一键卸载（别名 one-uninstall，等价于 unset-env + uninstall --apply）
 
 # 看历史事务
 omf journal list

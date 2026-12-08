@@ -2,13 +2,13 @@ package selfupdate
 
 import (
 	"context"
-	"net/http"
 	"strings"
 	"time"
 
 	gh "github.com/google/go-github/v93/github"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 // releaseInfo is the provider-agnostic release view used by Check. Both the
@@ -37,7 +37,11 @@ func (o Options) listReleasesViaGoGitHub(ctx context.Context) ([]releaseInfo, er
 	}
 	httpClient := o.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 5 * time.Minute}
+		var err error
+		httpClient, err = netpolicy.NewHTTPClient(5*time.Minute, o.Proxy)
+		if err != nil {
+			return nil, err
+		}
 	} else {
 		clone := *httpClient
 		httpClient = &clone

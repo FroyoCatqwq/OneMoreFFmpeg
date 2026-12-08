@@ -3,6 +3,7 @@ package provider
 import (
 	"cmp"
 	"context"
+	"net/http"
 	"runtime"
 	"strings"
 	"time"
@@ -27,6 +28,7 @@ type ChecksumsFetcher func(ctx context.Context, rawURL string) ([]byte, error)
 // is a user-supplied URL + SHA-256 added with `provider add`.
 type Resolver struct {
 	Fetch        ChecksumsFetcher
+	HTTPClient   *http.Client
 	Now          func() time.Time
 	Timeout      time.Duration
 	MaxRedirects int
@@ -113,7 +115,11 @@ func (r *Resolver) fetch(ctx context.Context, rawURL string) ([]byte, error) {
 	if r != nil && r.Fetch != nil {
 		return r.Fetch(ctx, rawURL)
 	}
-	body, err := fetchURL(ctx, rawURL, r.maxRedirects(), r.timeout())
+	var hc *http.Client
+	if r != nil {
+		hc = r.HTTPClient
+	}
+	body, err := fetchURLWithClient(ctx, hc, rawURL, r.maxRedirects(), r.timeout())
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, apperrors.New(apperrors.E9004, "context canceled").WithCause(ctxErr.Error())

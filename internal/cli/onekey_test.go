@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/ulikunitz/xz"
 
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -234,24 +236,48 @@ func currentPlatformAsset(t *testing.T) (target, assetName string) {
 	}
 }
 
+func buildPlatformArchiveBytes(t *testing.T, fake *testutil.FakeFFmpeg, assetName string) []byte {
+	t.Helper()
+	if strings.HasSuffix(assetName, ".zip") {
+		_, archivePath := buildCLIReleaseAndArchive(t, fake)
+		payload, err := os.ReadFile(archivePath)
+		require.NoError(t, err)
+		return payload
+	}
+	workDir := t.TempDir()
+	archivePath := filepath.Join(workDir, assetName)
+	f, err := os.Create(archivePath)
+	require.NoError(t, err)
+	// Use 256 MiB dictionary to match upstream FFmpeg-Builds Linux .tar.xz archives.
+	xw, err := (xz.WriterConfig{DictCap: 256 << 20}).NewWriter(f)
+	require.NoError(t, err)
+	tw := tar.NewWriter(xw)
+	for _, src := range []string{fake.FFmpegPath, fake.FFprobePath, fake.FFplayPath} {
+		data, readErr := os.ReadFile(src)
+		require.NoError(t, readErr)
+		require.NoError(t, tw.WriteHeader(&tar.Header{
+			Name: "ffmpeg-build/bin/" + filepath.Base(src),
+			Mode: 0o755,
+			Size: int64(len(data)),
+		}))
+		_, writeErr := tw.Write(data)
+		require.NoError(t, writeErr)
+	}
+	require.NoError(t, tw.Close())
+	require.NoError(t, xw.Close())
+	require.NoError(t, f.Close())
+	payload, err := os.ReadFile(archivePath)
+	require.NoError(t, err)
+	return payload
+}
+
 func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	target, assetName := currentPlatformAsset(t)
 	nonfreeAsset := strings.Replace(assetName, "-gpl.", "-nonfree.", 1)
-	if !strings.HasSuffix(assetName, ".zip") {
-		// Use a .zip archive format on non-Windows too? Archive format comes from asset name;
-		// for official.DefaultRules(), win64 uses .zip while linux64 uses .tar.xz. Since our
-		// test helper packs a zip, exercise full online download+zip extraction on win64 and
-		// skip if .tar.xz fixture would be needed unless tar.xz is built. On Linux, official
-		// DefaultRules expects .tar.xz, so let's keep zip-based online test clean on windows
-		// or cover online resolve+download with direct custom provider or zip!
-		t.Skip("official linux64 asset expects .tar.xz archive")
-	}
 
 	fake := testutil.NewFakeFFmpeg(t)
 	setVersionEnv(t, fake)
-	_, archivePath := buildCLIReleaseAndArchive(t, fake)
-	payload, err := os.ReadFile(archivePath)
-	require.NoError(t, err)
+	payload := buildPlatformArchiveBytes(t, fake, assetName)
 	digest := checksum.SumHex(payload)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -386,10 +412,10 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
 		require.Equal(t, string(apperrors.E7001), errObj.Code)
 
-		// --help exits 0 and labels [experimental].
+		// --help exits 0 and no longer labels [experimental].
 		opts, outBuf, _ := testOptions(cmdName, "--help")
 		require.Equal(t, 0, appcli.Run(t.Context(), opts), cmdName)
-		require.Contains(t, outBuf.String(), "experimental")
+		require.NotContains(t, strings.ToLower(outBuf.String()), "experimental")
 	}
 
 	// Conflicting --release + --provider -> E1001.
@@ -399,22 +425,66 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
 	require.Equal(t, string(apperrors.E1001), errObj.Code)
 
+	// Invalid --proxy and --github-mirror rejected with E7005.
+	opts, stdout, _ = testOptions("one-install", "--proxy", "ftp://127.0.0.1:21", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--json")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	require.Equal(t, string(apperrors.E7005), errObj.Code)
+
+	opts, stdout, _ = testOptions("one-install", "--github-mirror", "http://bad.example", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--json")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	require.Equal(t, string(apperrors.E7005), errObj.Code)
+
+	// Conflicting --root + --installation-id on one-key-uninstall-ffmpeg -> E7001.
+	opts, stdout, _ = testOptions("one-uninstall", "--root", dataRoot, "--installation-id", "inst-0000000000000000", "--no-env", "--json")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	require.Equal(t, string(apperrors.E7001), errObj.Code)
+
 	// Conflicting uninstall locators -> E7001.
 	opts, stdout, _ = testOptions("uninstall", "--current", "--root", dataRoot, "--json")
 	require.Equal(t, 2, appcli.Run(t.Context(), opts))
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
 	require.Equal(t, string(apperrors.E7001), errObj.Code)
 
-	// Human-mode output check (no --json) for one-key install & uninstall.
-	opts, humanOut, humanErr := testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath)
+	// Human-mode output check (no --json) for one-key install & uninstall, including --emit-trio-lock.
+	opts, humanOut, humanErr := testOptions("one-key-install-ffmpeg", "--no-env", "--emit-trio-lock", "--release", releaseFile, "--artifact", archivePath)
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), humanErr.String())
-	require.Contains(t, humanOut.String(), "[experimental] one-key-install-ffmpeg")
+	require.NotContains(t, strings.ToLower(humanOut.String()), "experimental")
+	require.Contains(t, humanOut.String(), "installation: inst-")
 	require.Contains(t, humanOut.String(), "env: skipped (--no-env)")
 
 	opts, humanOut, humanErr = testOptions("one-key-uninstall-ffmpeg", "--no-env")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), humanErr.String())
-	require.Contains(t, humanOut.String(), "[experimental] one-key-uninstall-ffmpeg")
+	require.NotContains(t, strings.ToLower(humanOut.String()), "experimental")
 	require.Contains(t, humanOut.String(), "quarantined ")
+
+	// Aliases `one-install` and `one-uninstall` work and emit canonical JSON command names.
+	opts, aliasOut, aliasErr := testOptions("one-install", "--no-env", "--emit-trio-lock", "--release", releaseFile, "--artifact", archivePath, "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), aliasErr.String())
+	var installEnv struct {
+		OK      bool              `json:"ok"`
+		Command string            `json:"command"`
+		Data    model.InstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(aliasOut.Bytes(), &installEnv))
+	require.True(t, installEnv.OK)
+	require.Equal(t, "one-key-install-ffmpeg", installEnv.Command)
+	require.NotEmpty(t, installEnv.Data.LockPath)
+	require.FileExists(t, installEnv.Data.LockPath)
+
+	opts, aliasOut, aliasErr = testOptions("one-uninstall", "--installation-id", installEnv.Data.InstallationID, "--no-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), aliasErr.String())
+	var uninstallEnv struct {
+		OK      bool                `json:"ok"`
+		Command string              `json:"command"`
+		Data    model.UninstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(aliasOut.Bytes(), &uninstallEnv))
+	require.True(t, uninstallEnv.OK)
+	require.Equal(t, "one-key-uninstall-ffmpeg", uninstallEnv.Command)
+	require.True(t, uninstallEnv.Data.Applied)
 }
 
 func TestUninstallUnsetEnvAndDryRun(t *testing.T) {
