@@ -222,17 +222,13 @@ def test_install_releases_transaction_lock(cli, fake_trio: Path, tmp_path: Path)
     applied = cli.run("install", "--release", str(release_path),
                       "--artifact", str(archive), "--apply", "--no-env", "--json")
     assert applied.returncode == 0, applied.stdout
+    first_journal = applied.data()["journal_id"]
     # The lock file is intentionally kept (its identity is the OS lock's
     # identity). What matters is that the lock is released: a second write
-    # command must acquire it and reach its own business logic (E5003 =
-    # directory already exists), never E6009 = lock contention.
+    # command must acquire it and reach its own business logic (idempotent reuse
+    # of the same asset SHA-256 with a fresh journal_id), never E6009 lock
+    # contention.
     second = cli.run("install", "--release", str(release_path),
                      "--artifact", str(archive), "--apply", "--no-env", "--json")
-    assert second.returncode != 0
-    # A leaked lock is reported as E6009 (data-root lock contention). Any other
-    # failure means the second command acquired the lock and reached its own
-    # validation/business logic (e.g. E7003 schema, E5003 dir-exists), which is
-    # what proves the first install released the lock. E6009 is strictly
-    # reserved for contention, so excluding it is a meaningful assertion.
-    assert second.json()["code"] != "OMF-E6009", \
-        f"lock must be released after install; got {second.stdout}"
+    assert second.returncode == 0, second.stdout
+    assert second.data()["journal_id"] and second.data()["journal_id"] != first_journal
