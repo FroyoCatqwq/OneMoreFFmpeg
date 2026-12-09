@@ -8,31 +8,43 @@ const (
 )
 
 // DocsURLForTopic returns the official FFmpeg documentation page corresponding
-// to a `ffmpeg -h <topic>` query (aligned with https://ffmpeg.org/documentation.html).
+// to a `ffmpeg -h <topic>` query (aligned with https://ffmpeg.org/documentation.html
+// and https://ffmpeg.org/ffmpeg-all.html). For `<kind>=<name>` topics, a `#<name>`
+// anchor is appended so users jump directly to the component section.
 func DocsURLForTopic(topic string) string {
-	trimmed := strings.ToLower(strings.TrimSpace(topic))
-	switch trimmed {
-	case "full", "long":
+	raw := strings.TrimSpace(topic)
+	lower := strings.ToLower(raw)
+	switch lower {
+	case "full":
 		return "https://ffmpeg.org/ffmpeg-all.html"
+	case "long", "basic", "common":
+		return "https://ffmpeg.org/ffmpeg-all.html#Options"
 	}
-	kind, _, ok := strings.Cut(trimmed, "=")
+	kind, name, ok := strings.Cut(raw, "=")
 	if !ok {
 		return FFmpegDocsIndexURL
 	}
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	name = strings.TrimSpace(name)
+	var base string
 	switch kind {
 	case "encoder", "decoder":
-		return "https://ffmpeg.org/ffmpeg-codecs.html"
+		base = "https://ffmpeg.org/ffmpeg-codecs.html"
 	case "filter":
-		return "https://ffmpeg.org/ffmpeg-filters.html"
+		base = "https://ffmpeg.org/ffmpeg-filters.html"
 	case "muxer", "demuxer":
-		return "https://ffmpeg.org/ffmpeg-formats.html"
+		base = "https://ffmpeg.org/ffmpeg-formats.html"
 	case "bsf":
-		return "https://ffmpeg.org/ffmpeg-bitstream-filters.html"
+		base = "https://ffmpeg.org/ffmpeg-bitstream-filters.html"
 	case "protocol":
-		return "https://ffmpeg.org/ffmpeg-protocols.html"
+		base = "https://ffmpeg.org/ffmpeg-protocols.html"
 	default:
 		return FFmpegDocsIndexURL
 	}
+	if name != "" {
+		return base + "#" + name
+	}
+	return base
 }
 
 // DocsURLForKind returns the official FFmpeg documentation page corresponding

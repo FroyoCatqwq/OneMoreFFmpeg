@@ -14,15 +14,15 @@ BASICS
   one-more-ffmpeg --in-detail-usage       this guide
   one-more-ffmpeg version                 build/runtime information
 
-FFMPEG COMMAND TRANSPARENCY
-  - Whenever OneMoreFFmpeg invokes ffmpeg, ffprobe, or ffplay in human mode,
-    stderr prints the exact shell-quoted command line:
-      running: <ffmpeg> <args...>
-    so you can copy, paste, and reproduce the call directly with FFmpeg.
-  - Capability list/topic outputs also show a 'command: ...' line even on cache
-    hits; under --json, 'command_line' carries the reproducible command and
-    stderr stays free of human progress/running lines.
-  - Pass --quiet to suppress 'running:' lines and download progress bars.
+FFMPEG COMMAND LOGGING
+  - Executed ffmpeg/ffprobe/ffplay command lines are hidden by default to keep
+    human output clean.
+  - Enable logging (--log-level info|debug|trace, or config log.level=debug|trace)
+    to print every executed (and cached capability) FFmpeg command to stderr so
+    you can copy, paste, and reproduce it directly with FFmpeg.
+  - Under --json, stderr stays clean unless --log-level is enabled, while
+    'command_line' in capability JSON payloads carries the reproducible command.
+  - Pass --quiet to suppress all non-error logs and download progress bars.
 
 DISCOVERY & CAPABILITIES
   detect                                  all discovered installations (PATH, env, common & managed dirs)
@@ -34,17 +34,21 @@ DISCOVERY & CAPABILITIES
   capabilities                            all 18 capability probes (auto-discovers installation)
   capabilities all                        explicit full capability probe
   capabilities <kind> [--match Q] [--flags F]
-                                          single list with readable flags, reproducible command & docs link:
+                                          single list with readable flags & official ffmpeg.org docs link:
                                           encoders, decoders, codecs, filters, hwaccels, protocols,
                                           bsfs, muxers, demuxers, devices, pix-fmts, layouts,
                                           sample-fmts, buildconf
   capabilities list <kind> [--match Q] [--flags F]
                                           generic single-list query (same as --only <kind>)
-  capabilities topic <topic>              query only one FFmpeg help topic with readable option flags,
-                                          reproducible command & official ffmpeg.org docs link
+  capabilities options [basic|long|full] [--scope basic|long|full] [--match Q]
+                                          query and parse common FFmpeg CLI options (alias: common;
+                                          default: long; maps to https://ffmpeg.org/ffmpeg-all.html#Options)
+  capabilities topic <topic> [--match Q]  query one FFmpeg help topic with readable option flags,
+                                          indented enum/flag values & anchored ffmpeg.org docs link
                                           (alias: help-topic; same as --help-topic)
-                                          e.g. encoder=libx264, filter=scale_cuda, bsf=..., protocol=...
-  capabilities --help-topic encoder=libx264 --json
+                                          e.g. basic, long, full, encoder=libopenh264, filter=scale,
+                                          muxer=mp4, bsf=..., protocol=...
+  capabilities --help-topic encoder=libx264 [--match Q] --json
                                           runs only '-h encoder=libx264' (schema capability-help/v1)
 
 PROVIDERS / DOWNLOAD / INSTALL
@@ -96,8 +100,8 @@ SELF-UPDATE / OUTPUT
   update --recover --json                 recover from an update interrupted by a crash
       --check and --apply are mutually exclusive; --recover cannot combine with either;
       amd64 only; data schema update/v1.
-  --log-level debug|trace                 diagnostics on stderr (trace is more verbose)
-  --quiet                                 only errors (overrides --log-level; hides running/progress)
+  --log-level info|debug|trace            show executed FFmpeg commands & diagnostics on stderr
+  --quiet                                 only errors (overrides --log-level; hides progress)
   Download/update progress: TTY shows animated bar (ETA), CI/pipes show plain
       stage lines, --json and --quiet suppress it; progress never writes to stdout.
 

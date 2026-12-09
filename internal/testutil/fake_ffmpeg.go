@@ -234,7 +234,9 @@ func (f *FakeFFmpeg) CapabilityEnv() []string {
 		"OMF_FAKE_VERSION_FFPLAY=",
 		"OMF_FAKE_STDOUT_VERSION=ffmpeg version n9.0.2\nconfiguration: --enable-gpl --enable-version3\n",
 		"OMF_FAKE_STDOUT_LICENSE=GPL version 3 or later\nThis program is free software.\n",
-		"OMF_FAKE_STDOUT_HELP=Help: full\n",
+		"OMF_FAKE_STDOUT_HELP=Universal media converter\nusage: ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...\n\nGlobal options (affect whole program instead of just one file):\n-v <loglevel>       set logging level\n-y                  overwrite output files\n\nPer-file options (input and output):\n-f <fmt>            force container format (auto-detected otherwise)\n\nVideo options:\n-b <bitrate>        video bitrate (please use -b:v)\n",
+		"OMF_FAKE_STDOUT_HELP_LONG=Universal media converter\nusage: ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...\n\nGlobal options (affect whole program instead of just one file):\n-v <loglevel>       set logging level\n-y                  overwrite output files\n\nAdvanced Video options:\n-pix_fmt[:<stream_spec>] <format>  set pixel format\n-vframes <number>   set the number of video frames to output\n",
+		"OMF_FAKE_STDOUT_HELP_FULL=Universal media converter\nusage: ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...\n\nGlobal options (affect whole program instead of just one file):\n-y                  overwrite output files\n\nAVCodecContext AVOptions:\n  -b                 <int64>      E..VA...... set bitrate (in bits/s) (default 200000)\n",
 		"OMF_FAKE_STDOUT_MUXERS=File formats:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n",
 		"OMF_FAKE_STDOUT_DEMUXERS=File formats:\n D. = Demuxing supported\n .E = Muxing supported\n --\n D mov,mp4 QuickTime / MOV\n",
 		"OMF_FAKE_STDOUT_DEVICES=Devices:\n D. = Demuxing supported\n .E = Muxing supported\n --\n D dshow DirectShow capture\n",
@@ -250,5 +252,6 @@ func (f *FakeFFmpeg) CapabilityEnv() []string {
 		"OMF_FAKE_STDOUT_SAMPLE_FMTS=name depth\n u8 8\n s16 16\n",
 		"OMF_FAKE_STDOUT_BUILDCONF=  configuration:\n    --enable-gpl\n    --enable-version3\n    --enable-cuda-nvcc\n",
 		"OMF_FAKE_STDOUT_HELP_ENCODER_LIBX264=Encoder libx264 [libx264 H.264 / AVC]:\n    General capabilities: dr1 delay threads\n    Supported pixel formats: yuv420p nv12\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset (default \"medium\")\n  -crf               <float>      E..V....... Select the quality for constant quality mode (default -1)\n",
+		"OMF_FAKE_STDOUT_HELP_ENCODER_LIBOPENH264=Encoder libopenh264 [OpenH264 H.264 / AVC]:\n    General capabilities: dr1 threads reorderedopaque\n    Supported pixel formats: yuv420p yuvj420p\nlibopenh264 AVOptions:\n  -rc_mode           <int>        E..V....... Select rate control mode (from -1 to 3) (default quality)\n     off             -1           E..V....... bit rate control off\n     quality         0            E..V....... quality mode\n     bitrate         1            E..V....... bitrate mode\n",
 	)
 }

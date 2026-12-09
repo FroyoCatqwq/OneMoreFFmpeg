@@ -9,7 +9,7 @@
     "topic": "encoder=libx264",
     "command": "-h encoder=libx264",
     "command_line": "/usr/bin/ffmpeg -h encoder=libx264",
-    "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html",
+    "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html#libx264",
     "found": true,
     "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "summary": "Encoder libx264 [libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10]:",
@@ -19,16 +19,31 @@
     ],
     "options": [
       {
+        "section": "libx264 AVOptions",
         "name": "-preset",
         "type": "<string>",
         "flags": "Encoding, Video",
         "description": "Set the encoding preset (default \"medium\")"
       },
       {
-        "name": "-crf",
-        "type": "<float>",
-        "flags": "Encoding, Video, Runtime",
-        "description": "Select the quality for constant quality mode (from -1 to FLT_MAX) (default -1)"
+        "section": "libx264 AVOptions",
+        "name": "-aq-mode",
+        "type": "<int>",
+        "flags": "Encoding, Video",
+        "description": "AQ method (from -1 to 3) (default -1)",
+        "values": [
+          {
+            "name": "none",
+            "value": "0",
+            "flags": "Encoding, Video"
+          },
+          {
+            "name": "variance",
+            "value": "1",
+            "flags": "Encoding, Video",
+            "description": "Variance AQ (complexity mask)"
+          }
+        ]
       }
     ],
     "warnings": []

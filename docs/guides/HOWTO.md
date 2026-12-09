@@ -33,16 +33,16 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器�
 
 ## 2. 最短正确流程（Linux）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.2.5-linux-amd64`。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.2.6-linux-amd64`。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.2.5-linux-amd64
-alias omf=./one-more-ffmpeg-v1.2.5-linux-amd64
+chmod +x one-more-ffmpeg-v1.2.6-linux-amd64
+alias omf=./one-more-ffmpeg-v1.2.6-linux-amd64
 
 # 1) 确认能跑
 omf version
-# 期望：OneMoreFFmpeg 1.2.5 (...) linux/amd64 ...
+# 期望：OneMoreFFmpeg 1.2.6 (...) linux/amd64 ...
 
 # 推荐捷径（一键安装）：一条命令完成解析、下载、安装并写 bash/zsh/fish PATH/shim
 omf one-install
@@ -81,11 +81,11 @@ omf doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.2.5-windows-amd64.exe`，在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.2.6-windows-amd64.exe`，在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.2.5-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.2.6-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -117,10 +117,10 @@ one-more-ffmpeg doctor                       # healthy: true
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 一键安装 / 一键卸载（别名 `one-install` / `one-uninstall`，组合 download+install+env，默认直接生效，加 `--dry-run` 预览） | 是（默认 apply） |
 | `journal list` / `journal rollback --apply` | 看流水 / 回滚 | rollback 是 |
 | `provider list` / `provider add --apply` | 看 / 添加 provider | add 是（默认 dry-run） |
-| `capabilities` / `capabilities <kind>` / `capabilities topic <topic>` | 检查 FFmpeg 18 项能力（自动发现、完整可读标志、官方文档链接、可复现 FFmpeg 命令，默认走缓存） | 否（只读，写缓存文件） |
+| `capabilities` / `capabilities <kind>` / `capabilities options` / `capabilities topic <topic>` | 检查 FFmpeg 18 项能力、常用参数与组件选项（自动发现、完整可读标志、枚举可选值、带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
 | `update` / `update --apply` | 检查新版（严格只读） / 自更新本程序 | apply 是（默认 dry-run） |
 
-> **透明可复现命令**：每当 OneMoreFFmpeg 在人类模式下调用 `ffmpeg`/`ffprobe`/`ffplay`（如 `detect`、`validate`、`capabilities`、`doctor`、`install`），stderr 会打印 `running: <完整命令>`，能力列表与帮助输出还会附带 `command: ...` 行与 FFmpeg 官方文档链接——你可以直接复制命令用 `ffmpeg` 手动复现（传 `--quiet` 或 `--json` 时隐藏 `running:` 行）。
+> **按需查看可复现 FFmpeg 命令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 命令行以保持终端清爽；如需查看并手动复现 OneMoreFFmpeg 实际执行的 FFmpeg 指令，传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
 
 ---
 

@@ -62,4 +62,5 @@ SHA256SUMS.txt
 | v1.2.2 | 2026-12-07 | PATCH：全量审查修复 Windows 注册表/Junction、多段 tar 安装、shim 注入防护、selfupdate 状态机与并发/缓存缺陷，集成 `vbauerster/mpb/v8` 与增强版 `uninstall` |
 | v1.2.3 | 2026-12-08 | PATCH：全局 `--raw` 开关、全命令默认人类可读输出、修复 `--help-topic` 全量探测、扩展 18 项能力与快捷子命令、多版本交互/CI指引、多 Shell 环境变量集成 |
 | v1.2.4 | 2026-12-08 | PATCH：`capabilities` 完整可读标志与 FFmpeg 官方文档链接、HTTP/SOCKS5 代理与 `gh-proxy` 加速回退、修复 Linux `.tar.xz` 256 MiB 字典解压与 POSIX shim 去重、`one-key-*` 转正（别名 `one-install`/`one-uninstall`） |
-| v1.2.5 | 2026-12-09 | PATCH：调用 FFmpeg 时展示可复现命令（stderr `running:` / 输出 `command:` / JSON `command_line`）、全量代码审查修复 3 级受管目录发现 / `ONE_MORE_FFMPEG_PROXY` 优先级 / `NO_PROXY` 端口匹配 / `ca_path` 下载透传 / `update --apply` 超时与只读默认 / `official` ID 保留 / `--quiet` 进度抑制，全量文档对齐。详见 [`release-v1.2.5.md`](../releases/release-v1.2.5.md) |
+| v1.2.5 | 2026-12-09 | PATCH：调用 FFmpeg 时展示可复现命令、全量代码审查修复 3 级受管目录发现 / `ONE_MORE_FFMPEG_PROXY` 优先级 / `NO_PROXY` 端口匹配 / `ca_path` 下载透传 / `update --apply` 超时与只读默认 / `official` ID 保留 / `--quiet` 进度抑制，全量文档对齐 |
+| v1.2.6 | 2026-12-09 | PATCH：调用 FFmpeg 命令行改为默认不展示而在开启日志时输出、`parseHelpTopic` 解析缩进枚举/标志可选值 `values` 并修复滤镜无 `-` AVOptions、`docs:` 链接按 `<kind>=<name>` 自动附带锚点、新增常用参数查询解析（`capabilities options` / `basic`/`common`/`long`/`full` + `--match`）。详见 [`release-v1.2.6.md`](../releases/release-v1.2.6.md) |

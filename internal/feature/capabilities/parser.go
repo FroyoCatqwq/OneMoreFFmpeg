@@ -11,10 +11,14 @@ import (
 )
 
 var (
-	flagPattern      = regexp.MustCompile(`^[A-Za-z.]{1,8}$`)
-	versionPattern   = regexp.MustCompile(`(?im)^(?:ffmpeg|ffprobe|ffplay)\s+version\s+(\S+)`)
-	helpMissPattern  = regexp.MustCompile(`^(?:Codec '[^']+' is not recognized by FFmpeg\.|Codec '[^']+' is known to FFmpeg, but no (?:decoders?|encoders?) for it (?:is|are) available\.|Unknown (?:filter|format|decoder|encoder|bitstream filter|protocol) '[^']+'\.|No help available for )`)
-	helpOptionLineRe = regexp.MustCompile(`^\s*(-[A-Za-z0-9._+-]+)\s+(?:(<[^>]+>)\s+)?([A-Za-z.]{4,12})(?:\s+(.*))?$`)
+	flagPattern         = regexp.MustCompile(`^[A-Za-z.]{1,8}$`)
+	versionPattern      = regexp.MustCompile(`(?im)^(?:ffmpeg|ffprobe|ffplay)\s+version\s+(\S+)`)
+	helpMissPattern     = regexp.MustCompile(`^(?:Codec '[^']+' is not recognized by FFmpeg\.|Codec '[^']+' is known to FFmpeg, but no (?:decoders?|encoders?) for it (?:is|are) available\.|Unknown (?:filter|format|decoder|encoder|bitstream filter|protocol) '[^']+'\.|No help available for )`)
+	helpAVOptionDashRe  = regexp.MustCompile(`^(\s+)(-[A-Za-z0-9._+-]+)\s+(?:(<[^>]+>)\s+)?([A-Za-z.]{4,12})(?:\s+(.*))?$`)
+	helpAVOptionBareRe  = regexp.MustCompile(`^(\s+)([A-Za-z0-9][A-Za-z0-9._+-]*)\s+(<[^>]+>)\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
+	helpEnumValueNumRe  = regexp.MustCompile(`^(\s+)([A-Za-z0-9._+:-]+)\s+(-?(?:0x[0-9A-Fa-f]+|\d+(?:\.\d+)?))\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
+	helpEnumValueFlagRe = regexp.MustCompile(`^(\s+)([A-Za-z0-9._+:-]+)\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
+	helpCLIOptionLineRe = regexp.MustCompile(`^(-[A-Za-z0-9._+-]+(?:\[:<[^>]+>\]|\[:[A-Za-z0-9_]+\])?)(?:\s+(<[^>]*>|[^\s]+))?\s{2,}(.+)$`)
 )
 
 func parseVersion(raw string) model.VersionInfo {
@@ -239,14 +243,19 @@ func parseBuildConf(raw string) ([]model.CapabilityEntry, int) {
 }
 
 // parseHelpTopic extracts structured summary, capability metadata lines, and
-// AVOptions from `ffmpeg -h <topic>` output.
+// options (both FFmpeg common/global CLI options and AVOptions with indented
+// enum/flag values) from `ffmpeg -h [topic]` output.
 func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 	var summary string
 	var caps []string
 	options := make([]model.HelpOption, 0)
+	currentSection := ""
+	lastOptionIndent := -1
+	lastOptionIsAVOption := false
+
 	scanner := newScanner(raw)
 	for scanner.Scan() {
-		rawLine := scanner.Text()
+		rawLine := strings.TrimRight(scanner.Text(), "\r")
 		trimmed := strings.TrimSpace(rawLine)
 		if trimmed == "" || isBannerLine(trimmed) {
 			continue
@@ -255,25 +264,111 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 			summary = trimmed
 			continue
 		}
-		if m := helpOptionLineRe.FindStringSubmatch(rawLine); m != nil {
-			options = append(options, model.HelpOption{
-				Name:        m[1],
-				Type:        m[2],
-				Flags:       decodeHelpOptionFlags(m[3]),
-				Description: strings.TrimSpace(m[4]),
-			})
-			continue
-		}
 		if isHelpCapabilityLine(trimmed) {
 			caps = append(caps, trimmed)
+			continue
+		}
+		// Unindented section headers (e.g. "Global options (...):", "Video options:",
+		// "AVCodecContext AVOptions:", "scale AVOptions:").
+		if !strings.HasPrefix(rawLine, " ") && !strings.HasPrefix(rawLine, "\t") && strings.HasSuffix(trimmed, ":") && !strings.HasPrefix(trimmed, "-") {
+			header := strings.TrimSpace(strings.TrimSuffix(trimmed, ":"))
+			if strings.EqualFold(header, "getting help") {
+				currentSection = ""
+			} else {
+				currentSection = header
+			}
+			lastOptionIndent = -1
+			lastOptionIsAVOption = false
+			continue
+		}
+
+		// 1. Indented enum / bitmask flag sub-value belonging to the preceding AVOption.
+		if lastOptionIsAVOption && len(options) > 0 {
+			if m := helpEnumValueNumRe.FindStringSubmatch(rawLine); m != nil &&
+				len(m[1]) > lastOptionIndent && isAVOptionFlags(m[4]) {
+				options[len(options)-1].Values = append(options[len(options)-1].Values, model.HelpOptionValue{
+					Name:        m[2],
+					Value:       m[3],
+					Flags:       decodeHelpOptionFlags(m[4]),
+					Description: strings.TrimSpace(m[5]),
+				})
+				continue
+			}
+			if m := helpEnumValueFlagRe.FindStringSubmatch(rawLine); m != nil &&
+				len(m[1]) > lastOptionIndent && !strings.HasPrefix(m[2], "<") && isAVOptionFlags(m[3]) {
+				options[len(options)-1].Values = append(options[len(options)-1].Values, model.HelpOptionValue{
+					Name:        m[2],
+					Flags:       decodeHelpOptionFlags(m[3]),
+					Description: strings.TrimSpace(m[4]),
+				})
+				continue
+			}
+		}
+
+		// 2. AVOption with leading '-' (codecs, muxers, demuxers, protocols, bsfs, AVCodecContext).
+		if m := helpAVOptionDashRe.FindStringSubmatch(rawLine); m != nil && isAVOptionFlags(m[4]) {
+			options = append(options, model.HelpOption{
+				Section:     currentSection,
+				Name:        m[2],
+				Type:        m[3],
+				Flags:       decodeHelpOptionFlags(m[4]),
+				Description: strings.TrimSpace(m[5]),
+			})
+			lastOptionIndent = len(m[1])
+			lastOptionIsAVOption = true
+			continue
+		}
+
+		// 3. Filter AVOption without leading '-' (e.g. `   w   <string>   ..FV.....T. Output video width`).
+		if m := helpAVOptionBareRe.FindStringSubmatch(rawLine); m != nil && isAVOptionFlags(m[4]) {
+			options = append(options, model.HelpOption{
+				Section:     currentSection,
+				Name:        m[2],
+				Type:        m[3],
+				Flags:       decodeHelpOptionFlags(m[4]),
+				Description: strings.TrimSpace(m[5]),
+			})
+			lastOptionIndent = len(m[1])
+			lastOptionIsAVOption = true
+			continue
+		}
+
+		// 4. Common / global CLI option starting at column 0 (from `ffmpeg -h`, `-h long`, `-h full`).
+		if strings.HasPrefix(rawLine, "-") {
+			if m := helpCLIOptionLineRe.FindStringSubmatch(rawLine); m != nil {
+				argType := strings.TrimSpace(m[2])
+				if argType == "<>" {
+					argType = ""
+				}
+				options = append(options, model.HelpOption{
+					Section:     currentSection,
+					Name:        m[1],
+					Type:        argType,
+					Description: strings.TrimSpace(m[3]),
+				})
+				lastOptionIndent = 0
+				lastOptionIsAVOption = false
+				continue
+			}
 		}
 	}
 	return summary, caps, options
 }
 
+// isAVOptionFlags checks whether token looks like an FFmpeg AVOption flag
+// column (e.g. "E..V.......", "..FV.....T.", ".D.V..X...."). Requiring at
+// least one '.' prevents matching plain words in free-form descriptions.
+func isAVOptionFlags(token string) bool {
+	if len(token) < 4 || len(token) > 12 {
+		return false
+	}
+	return strings.ContainsRune(token, '.')
+}
+
 func isHelpCapabilityLine(line string) bool {
 	lower := strings.ToLower(line)
 	for _, prefix := range []string{
+		"usage:",
 		"general capabilities:",
 		"threading capabilities:",
 		"supported hardware devices:",
@@ -282,6 +377,7 @@ func isHelpCapabilityLine(line string) bool {
 		"supported sample rates:",
 		"supported sample formats:",
 		"supported channel layouts:",
+		"supported codecs:",
 		"common extensions:",
 		"mime type:",
 		"default video codec:",

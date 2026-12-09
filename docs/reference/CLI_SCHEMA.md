@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.2.5（唯一受支持版本），CLI 外部契约已冻结
+> 状态：v1.2.6（唯一受支持版本），CLI 外部契约已冻结
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -15,7 +15,7 @@
 规则：
 
 - stdout 只写机器结果；
-- stderr 只写日志、进度、人类错误，以及人类非 `--quiet` 模式下调用 FFmpeg 时的 `running: <可复现命令>` 提示；`--json` 与 `--quiet` 下不输出进度条与 `running:` 行；
+- stderr 只写日志、进度、人类错误；调用 FFmpeg 的具体命令行默认不展示，开启日志（`--log-level info|debug|trace`）时以结构化日志输出到 stderr；`--json` 与 `--quiet` 下默认不输出进度条与命令日志；
 - `--json` 成功/失败都必须返回 JSON；
 - `--help` 与 `--json` 互斥：`--json help [cmd]` 或 `--json --help` 会以 `OMF-E1001` 错误信封拒绝（退出码 1），因为帮助文本是纯文本，无法放进 stdout JSON；需要帮助请用不带 `--json` 的调用；
 - 无 `--json` 时输出人类可读文本，但不能混入 stdout JSON；
@@ -75,8 +75,8 @@
 | `--config <PATH>` / `-c` | `<data-root>/config.toml`（存在时） | 显式指定 TOML；显式路径不存在、或 `ONE_MORE_FFMPEG_HOME` 非绝对路径 → `OMF-E7007` |
 | `--proxy <URL>` | 环境变量或配置值 | HTTP/HTTPS/SOCKS5/SOCKS5H 代理（优先级：`--proxy` > `ONE_MORE_FFMPEG_PROXY` > `config.toml` > `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` + `NO_PROXY`） |
 | `--github-mirror <MODE>` | `auto` | GitHub 资产下载加速：`auto`（直连失败回退 `gh-proxy.com`/`gh-proxy.org`）、`gh-proxy`（镜像优先）、`off`（仅直连）或逗号分隔 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |
-| `--log-level <LEVEL>` | 配置值或 `info` | 覆盖 `[log] level`；`trace` 比 `debug` 更详细（分别对应 `slog` Debug-4 与 Debug） |
-| `--quiet` | false | 强制 `error` 级；与 `--log-level` 同时出现时 `--quiet` 优先，并抑制 `running:` 提示与进度条 |
+| `--log-level <LEVEL>` | 配置值或 `info` | 覆盖 `[log] level`；显式传入 `info`/`debug`/`trace`（或配置 `debug`/`trace`）时在 stderr 输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细 |
+| `--quiet` | false | 强制 `error` 级；与 `--log-level` 同时出现时 `--quiet` 优先，并抑制命令日志与进度条 |
 | `--in-detail-usage` | false | 打印内置完整使用指南并退出 0；与 `--json` 互斥（stdout 只留 JSON，冲突返回 `OMF-E1001`）。程序启动不再打印任何提示 |
 
 配置加载顺序（已实现）：
@@ -226,8 +226,9 @@ one-more-ffmpeg validate --installation-id <ID>
 one-more-ffmpeg capabilities [all] [--dir PATH | --ffmpeg EXE | --installation-id ID] [--raw] [--json]
 one-more-ffmpeg capabilities <kind> [--match Q] [--flags F] [--raw] [--json]
 one-more-ffmpeg capabilities list <kind> [--match Q] [--flags F] [--raw] [--json]
-one-more-ffmpeg capabilities topic <topic> [--raw] [--json]
-one-more-ffmpeg capabilities --help-topic <topic> [--raw] [--json]
+one-more-ffmpeg capabilities options [basic|long|full] [--scope basic|long|full] [--match Q] [--raw] [--json]
+one-more-ffmpeg capabilities topic <topic> [--match Q] [--raw] [--json]
+one-more-ffmpeg capabilities --help-topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--json]
 ```
 
@@ -237,9 +238,9 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--help-topic` | 无 | 仅运行 `-h <topic>` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `full` / `long` / `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` |
+| `--help-topic` | 无 | 仅运行 `-h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` |
 | `--only` | 无 | 仅运行并输出单个能力列表（`onemoreffmpeg.capability-list/v1`） |
-| `--match` / `--flags` | 无 | 对单列表结果按名称/描述子串（不区分大小写）或可读标志关键词（如 `video`/`hardware`/`timeline`）/ FFmpeg 标志代码过滤 |
+| `--match` / `--flags` | 无 | `--match` 对单列表条目或 `options`/`topic`/`--help-topic` 解析出的选项（含分区/说明/枚举值）按不区分大小写子串过滤；`--flags` 仅用于单列表，支持可读标志关键词（如 `video`/`hardware`/`timeline`）或 FFmpeg 标志代码 |
 | `--raw`（全局） | false | 包含原始 FFmpeg 文本（`raw`）；默认不输出 `raw` |
 | `--cache-dir` | `<data-root>/cache/capabilities` | capability cache 目录；显式传入时必须为绝对路径，否则 `OMF-E7001` |
 | `--refresh` | false | 忽略旧缓存并重新执行 |
@@ -267,7 +268,7 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 | `help` | object | key 为 help topic；值为 `{topic, docs_url?, stdout_sha256, found, summary, capabilities, options}`（加 `--raw` 时含 `raw`） |
 | `warnings` | array | `OMF-W*` 列表 |
 
-当使用 `--help-topic <topic>` 或 `capabilities topic <topic>` 时，只执行 `ffmpeg -h <topic>` 并返回 `onemoreffmpeg.capability-help/v1`（含可选 `command_line` 与 `docs_url`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 18 个命令全部失败时返回 `OMF-E2001`，不写缓存。
+当使用 `--help-topic <topic>`、`capabilities topic <topic>` 或 `capabilities options [basic|long|full]` 时，只执行单条 `ffmpeg -h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 18 个命令全部失败时返回 `OMF-E2001`，不写缓存。
 
 `CapabilityEntry`（默认不含 `raw`，传 `--raw` 时附带 `raw`）：
 

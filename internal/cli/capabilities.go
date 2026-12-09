@@ -34,9 +34,9 @@ func capabilitiesBaseFlags() []urfave.Flag {
 func capabilitiesRootFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: full|long|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
+		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
 		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
-		&urfave.StringFlag{Name: "match", Usage: "filter list entries by case-insensitive substring (name or description)"},
+		&urfave.StringFlag{Name: "match", Usage: "filter list entries or help options by case-insensitive substring"},
 		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
 	)
 }
@@ -52,7 +52,16 @@ func capabilitiesListFlags() []urfave.Flag {
 func capabilitiesTopicFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "topic", Usage: "help topic: full|long|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
+		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
+		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
+	)
+}
+
+func capabilitiesOptionsFlags() []urfave.Flag {
+	flags := capabilitiesBaseFlags()
+	return append(flags,
+		&urfave.StringFlag{Name: "scope", Usage: "common option scope: basic|long|full (default: long)"},
+		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
 	)
 }
 
@@ -73,6 +82,7 @@ func capabilitiesCommand() *urfave.Command {
 		capabilitiesAllCommand(),
 		capabilitiesListCommand(),
 		capabilitiesTopicCommand(),
+		capabilitiesOptionsCommand(),
 		capabilitiesKindShortcutCommand("encoders", nil, "list supported encoders"),
 		capabilitiesKindShortcutCommand("decoders", nil, "list supported decoders"),
 		capabilitiesKindShortcutCommand("codecs", nil, "list supported codecs"),
@@ -105,10 +115,13 @@ func capabilitiesCommand() *urfave.Command {
 					"--only cannot be combined with --help-topic").WithDetails(map[string]any{"only": only})
 			}
 			if hasHelpTopic {
+				if strings.TrimSpace(cmd.String("flags")) != "" {
+					return apperrors.New(apperrors.E7001, "--flags is only supported for capability lists, not --help-topic")
+				}
 				if err := appcaps.ValidateHelpTopic(topic); err != nil {
 					return err
 				}
-				return runCapabilitiesHelp(ctx, cmd, "capabilities --help-topic "+topic, topic)
+				return runCapabilitiesHelp(ctx, cmd, "capabilities --help-topic "+topic, topic, cmd.String("match"))
 			}
 			if only != "" {
 				canonical, ok := appcaps.ResolveCapabilityKind(only)
@@ -119,7 +132,7 @@ func capabilitiesCommand() *urfave.Command {
 				return runCapabilitiesList(ctx, cmd, "capabilities --only "+canonical, canonical, cmd.String("match"), cmd.String("flags"))
 			}
 			if strings.TrimSpace(cmd.String("match")) != "" || strings.TrimSpace(cmd.String("flags")) != "" {
-				return apperrors.New(apperrors.E7001, "--match and --flags require --only or a capability list subcommand")
+				return apperrors.New(apperrors.E7001, "--match and --flags require --only, --help-topic, or a capability subcommand")
 			}
 			return runCapabilitiesAll(ctx, cmd, "capabilities")
 		},
@@ -167,7 +180,7 @@ func capabilitiesTopicCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:      "topic",
 		Aliases:   []string{"help-topic"},
-		Usage:     "query help for one specific FFmpeg topic (e.g. encoder=libx264, filter=scale_cuda)",
+		Usage:     "query help for one FFmpeg topic (e.g. basic, long, full, encoder=libx264, filter=scale)",
 		ArgsUsage: "<topic>",
 		Flags:     capabilitiesTopicFlags(),
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
@@ -184,12 +197,47 @@ func capabilitiesTopicCommand() *urfave.Command {
 				topic = strings.TrimSpace(cmd.Args().First())
 			}
 			if topic == "" {
-				return apperrors.New(apperrors.E7001, "topic is required (e.g. encoder=libx264, filter=scale, full)")
+				return apperrors.New(apperrors.E7001, "topic is required (e.g. basic, long, encoder=libx264, filter=scale, full)")
 			}
 			if err := appcaps.ValidateHelpTopic(topic); err != nil {
 				return err
 			}
-			return runCapabilitiesHelp(ctx, cmd, "capabilities topic "+topic, topic)
+			return runCapabilitiesHelp(ctx, cmd, "capabilities topic "+topic, topic, stringFlagInChain(cmd, "match"))
+		},
+	}
+}
+
+func capabilitiesOptionsCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:      "options",
+		Aliases:   []string{"common"},
+		Usage:     "query and parse common FFmpeg CLI options (basic, long, or full; default: long)",
+		ArgsUsage: "[basic|long|full]",
+		Flags:     capabilitiesOptionsFlags(),
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			scopeFlag := strings.TrimSpace(cmd.String("scope"))
+			if cmd.NArg() > 1 {
+				return apperrors.New(apperrors.E7001, "unexpected positional arguments").
+					WithDetails(map[string]any{"args": cmd.Args().Slice()})
+			}
+			if scopeFlag != "" && cmd.NArg() == 1 {
+				return apperrors.New(apperrors.E7001, "specify scope either as an argument or via --scope, not both")
+			}
+			scope := scopeFlag
+			if scope == "" && cmd.NArg() == 1 {
+				scope = strings.TrimSpace(cmd.Args().First())
+			}
+			if scope == "" {
+				scope = "long"
+			}
+			topic := appcaps.NormalizeHelpTopic(scope)
+			switch topic {
+			case "basic", "long", "full":
+			default:
+				return apperrors.New(apperrors.E2005, "invalid options scope (expected basic, long, or full)").
+					WithDetails(map[string]any{"scope": scope, "allowed": []string{"basic", "long", "full"}})
+			}
+			return runCapabilitiesHelp(ctx, cmd, "capabilities options "+topic, topic, stringFlagInChain(cmd, "match"))
 		},
 	}
 }
@@ -249,6 +297,11 @@ func runCapabilitiesAll(ctx context.Context, cmd *urfave.Command, commandLabel s
 	if err != nil {
 		return err
 	}
+	if set.CacheHit {
+		if verCmd, ok := set.Commands["-version"]; ok && verCmd.CommandLine != "" {
+			logFFmpegCommand(ctx, "exec ffmpeg (cached)", verCmd.CommandLine)
+		}
+	}
 	includeRaw := rawEnabled(cmd)
 	if !includeRaw {
 		set = set.StripRaw()
@@ -265,6 +318,9 @@ func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel,
 	if err != nil {
 		return err
 	}
+	if list.CacheHit && list.CommandLine != "" {
+		logFFmpegCommand(ctx, "exec ffmpeg (cached)", list.CommandLine)
+	}
 	list = appcaps.FilterList(list, match, flagsFilter)
 	includeRaw := rawEnabled(cmd)
 	if !includeRaw {
@@ -273,7 +329,7 @@ func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel,
 	return writeResult(cmd, "capabilities", list, formatCapabilitiesListHuman(list, includeRaw))
 }
 
-func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel, topic string) error {
+func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel, topic, match string) error {
 	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
 	if err != nil {
 		return err
@@ -282,6 +338,10 @@ func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel,
 	if err != nil {
 		return err
 	}
+	if helpData.CacheHit && helpData.CommandLine != "" {
+		logFFmpegCommand(ctx, "exec ffmpeg (cached)", helpData.CommandLine)
+	}
+	helpData = appcaps.FilterHelpOptions(helpData, match)
 	includeRaw := rawEnabled(cmd)
 	if !includeRaw {
 		helpData = helpData.StripRaw()
@@ -303,13 +363,6 @@ func formatCapabilitiesAllHuman(set model.CapabilitySet, includeRaw bool) string
 	if set.License.Summary != "" {
 		fmt.Fprintf(&b, "license: %s\n", set.License.Summary)
 	}
-	if verCmd, ok := set.Commands["-version"]; ok && verCmd.CommandLine != "" {
-		if len(set.Commands) > 1 {
-			fmt.Fprintf(&b, "command: %s (+%d probes; pass --json for all commands)\n", verCmd.CommandLine, len(set.Commands)-1)
-		} else {
-			fmt.Fprintf(&b, "command: %s\n", verCmd.CommandLine)
-		}
-	}
 	fmt.Fprintf(&b, "docs: %s\n", appcaps.FFmpegDocsIndexURL)
 	if includeRaw && strings.TrimSpace(set.Version.Raw) != "" {
 		fmt.Fprintf(&b, "--- version raw ---\n%s\n", strings.TrimRight(set.Version.Raw, "\r\n"))
@@ -328,9 +381,6 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	}
 	fmt.Fprintf(&b, "%s: %s entries (installation=%s, cache=%t)\n",
 		list.Kind, countText, list.InstallationID, list.CacheHit)
-	if cmdLine := emptyAs(list.CommandLine, "ffmpeg "+list.Command); cmdLine != "" && cmdLine != "ffmpeg " {
-		fmt.Fprintf(&b, "command: %s\n", cmdLine)
-	}
 	if docsURL := emptyAs(list.DocsURL, appcaps.DocsURLForKind(list.Kind)); docsURL != "" {
 		fmt.Fprintf(&b, "docs: %s\n", docsURL)
 	}
@@ -356,18 +406,35 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	return b.String()
 }
 
+func shouldShowHelpSections(options []model.HelpOption) bool {
+	seen := ""
+	for _, opt := range options {
+		sec := strings.TrimSpace(opt.Section)
+		if sec == "" {
+			continue
+		}
+		if seen == "" {
+			seen = sec
+		} else if sec != seen {
+			return true
+		}
+		// Always show section headers for common/CLI option sections (anything
+		// other than a single component's `<name> AVOptions`).
+		if !strings.HasSuffix(sec, "AVOptions") {
+			return true
+		}
+	}
+	return false
+}
+
 func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool) string {
 	var b strings.Builder
 	docsURL := emptyAs(help.DocsURL, appcaps.DocsURLForTopic(help.Topic))
-	cmdLine := emptyAs(help.CommandLine, "ffmpeg "+help.Command)
 	if includeRaw {
 		if strings.TrimSpace(help.Raw) != "" {
 			b.WriteString(help.Raw)
 			if !strings.HasSuffix(help.Raw, "\n") {
 				b.WriteByte('\n')
-			}
-			if cmdLine != "" && cmdLine != "ffmpeg " {
-				fmt.Fprintf(&b, "command: %s\n", cmdLine)
 			}
 			if docsURL != "" {
 				fmt.Fprintf(&b, "docs: %s (index: %s)\n", docsURL, appcaps.FFmpegDocsIndexURL)
@@ -381,9 +448,6 @@ func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool)
 	}
 	fmt.Fprintf(&b, "help %s: %s (installation=%s, cache=%t)\n",
 		help.Topic, status, help.InstallationID, help.CacheHit)
-	if cmdLine != "" && cmdLine != "ffmpeg " {
-		fmt.Fprintf(&b, "command: %s\n", cmdLine)
-	}
 	if docsURL != "" {
 		if docsURL != appcaps.FFmpegDocsIndexURL {
 			fmt.Fprintf(&b, "docs: %s (index: %s)\n", docsURL, appcaps.FFmpegDocsIndexURL)
@@ -398,8 +462,18 @@ func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool)
 		fmt.Fprintf(&b, "  %s\n", line)
 	}
 	if len(help.Options) > 0 {
-		fmt.Fprintf(&b, "options (%d):\n", len(help.Options))
+		if help.TotalOptions > 0 && help.Match != "" {
+			fmt.Fprintf(&b, "options (%d/%d, match=%q):\n", len(help.Options), help.TotalOptions, help.Match)
+		} else {
+			fmt.Fprintf(&b, "options (%d):\n", len(help.Options))
+		}
+		showSections := shouldShowHelpSections(help.Options)
+		lastSection := ""
 		for _, opt := range help.Options {
+			if showSections && opt.Section != "" && opt.Section != lastSection {
+				fmt.Fprintf(&b, "  [%s]\n", opt.Section)
+				lastSection = opt.Section
+			}
 			switch {
 			case opt.Type != "" && opt.Flags != "":
 				fmt.Fprintf(&b, "  %-20s %-12s [%s]  %s\n", opt.Name, opt.Type, opt.Flags, opt.Description)
@@ -410,7 +484,33 @@ func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool)
 			default:
 				fmt.Fprintf(&b, "  %-20s %s\n", opt.Name, opt.Description)
 			}
+			for _, val := range opt.Values {
+				valToken := ""
+				if val.Value != "" {
+					valToken = "= " + val.Value
+				}
+				switch {
+				case valToken != "" && val.Flags != "" && val.Description != "":
+					fmt.Fprintf(&b, "      %-16s %-12s [%s]  %s\n", val.Name, valToken, val.Flags, val.Description)
+				case valToken != "" && val.Flags != "":
+					fmt.Fprintf(&b, "      %-16s %-12s [%s]\n", val.Name, valToken, val.Flags)
+				case valToken != "" && val.Description != "":
+					fmt.Fprintf(&b, "      %-16s %-12s %s\n", val.Name, valToken, val.Description)
+				case valToken != "":
+					fmt.Fprintf(&b, "      %-16s %s\n", val.Name, valToken)
+				case val.Flags != "" && val.Description != "":
+					fmt.Fprintf(&b, "      %-16s              [%s]  %s\n", val.Name, val.Flags, val.Description)
+				case val.Flags != "":
+					fmt.Fprintf(&b, "      %-16s              [%s]\n", val.Name, val.Flags)
+				case val.Description != "":
+					fmt.Fprintf(&b, "      %-16s %s\n", val.Name, val.Description)
+				default:
+					fmt.Fprintf(&b, "      %s\n", val.Name)
+				}
+			}
 		}
+	} else if help.Found && help.Match != "" {
+		fmt.Fprintf(&b, "options (0/%d, match=%q)\n", help.TotalOptions, help.Match)
 	} else if help.Found && !includeRaw {
 		b.WriteString("hint: pass --raw to display full FFmpeg help output\n")
 	}

@@ -18,7 +18,7 @@ OMF_BINARY=/path/to/one-more-ffmpeg python examples/external-caller/call_omf.py
 4. **schema 主版本冻结**：全部 `data.schema` 为 `/v1`；`internal/core/contracts/freeze_test.go` 在 CI 中守护命令集 / schema 集 / 退出码。
 5. **只读 vs 写入**：`detect`/`validate`/`capabilities`/`doctor`/`env status`/`journal list`/`update`（默认检查）只读；`install`/`uninstall`/`env set|unset|rollback`/`journal rollback`/`provider add`/`update --apply` 默认 dry-run，需 `--apply` 才落盘；一键命令 `one-key-install-ffmpeg`（别名 `one-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`）默认直接生效并支持 `--dry-run`。
 6. **doctor 默认退出 0**：即使 `data.healthy=false` 也退出 0；需非零退出用 `doctor --strict`。
-7. **进度与命令提示不污染 stdout**：进度条与人类模式 `running: <ffmpeg ...>` 命令提示只写 stderr；`--json` 下完全不渲染动画也不打印 `running:` 行，需要可复现 FFmpeg 命令时可直接读取 JSON 中的 `command_line` 字段。下游可安全解析 stdout 为单个 JSON 信封。
+7. **进度与日志不污染 stdout**：进度条与日志（开启 `--log-level info|debug|trace` 时的 FFmpeg 执行命令日志）只写 stderr；`--json` 下默认完全不渲染动画也不输出命令日志，需要可复现 FFmpeg 命令时可直接读取 JSON 中的 `command_line` 字段。下游可安全解析 stdout 为单个 JSON 信封。
 8. **自更新**：`update --json` 返回 `onemoreffmpeg.update/v1`（`update_available`、`applied` 等）；外部程序可据此提示用户，是否执行更新由用户决定（`update --apply`）。
 
 ## 典型流程

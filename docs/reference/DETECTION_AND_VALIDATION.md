@@ -314,5 +314,5 @@ validate [--dir <PATH> | --ffmpeg <EXE> | --installation-id <ID>] [--json]
 - `validate` 省略定位参数时自动发现：仅 1 个候选自动选中；多个候选时交互终端提示编号选择，非交互/CI/`--json` 返回 `OMF-E7001` 及候选清单；
 - `validate --installation-id` 不依赖持久化数据库，会重新执行默认发现但不启用 `--scan`；
 - `validate --dir` / `--ffmpeg` 只校验显式路径；
-- 人类非 `--quiet` 模式下，调用 `ffmpeg`/`ffprobe`/`ffplay` 前会在 stderr 打印可复现命令 `running: <command>`；
+- 调用 `ffmpeg`/`ffprobe`/`ffplay` 的命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr；
 - 所有命令都不写磁盘、不改 PATH、不下载、不安装。

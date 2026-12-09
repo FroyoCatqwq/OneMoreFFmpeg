@@ -1,6 +1,6 @@
 # 技术点与注意点
 
-> 状态：v1.2.5 现行，CLI 外部契约已冻结
+> 状态：v1.2.6 现行，CLI 外部契约已冻结
 > Go：`go.mod` 声明 `go 1.27`；CI 采用 `1.27.x` 补丁版本
 > 平台：Windows x64 + Linux x86_64
 > 当前范围：CLI-first；不做包管理器识别；不做 Go API / 插件
@@ -113,7 +113,7 @@ Phase 1 建议采用：
 - Windows 用 `taskkill /T /F` + `Process.Kill` 终止进程树（D7：Job Object 永久不实现）；
 - Linux 设置 process group，`kill(-pgid)`；
 - 记录 exit code、duration、stdout hash、stderr hash；
-- 人类非 `--quiet` 模式下通过 `ffexec.WithCommandReporter` 在 stderr 实时回显可复现命令 `running: <FormatCommand>`，`--json` 下静默；
+- 默认不回显底层命令；开启日志（`--log-level info|debug|trace` 或配置 `log.level = "debug"|"trace"`，且非 `--quiet`）时通过 `ffexec.WithCommandReporter` 写入结构化 stderr 日志；
 - 不把 stderr 全部写入日志，防止噪声。
 
 能力命令和校验命令都不得绕过此执行器。

@@ -79,15 +79,18 @@ func TestDecodeFilterIOAndDemuxerDeviceSpacing(t *testing.T) {
 }
 
 func TestDocsURLMappings(t *testing.T) {
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", DocsURLForTopic("encoder=libx264"))
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", DocsURLForTopic("decoder=h264"))
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-filters.html", DocsURLForTopic("filter=scale"))
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", DocsURLForTopic("muxer=mp4"))
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", DocsURLForTopic("demuxer=matroska"))
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-bitstream-filters.html", DocsURLForTopic("bsf=h264_mp4toannexb"))
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-protocols.html", DocsURLForTopic("protocol=http"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html#libx264", DocsURLForTopic("encoder=libx264"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html#libopenh264", DocsURLForTopic("encoder=libopenh264"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html#h264", DocsURLForTopic("decoder=h264"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-filters.html#scale", DocsURLForTopic("filter=scale"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html#mp4", DocsURLForTopic("muxer=mp4"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html#matroska", DocsURLForTopic("demuxer=matroska"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-bitstream-filters.html#h264_mp4toannexb", DocsURLForTopic("bsf=h264_mp4toannexb"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-protocols.html#http", DocsURLForTopic("protocol=http"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-all.html", DocsURLForTopic("full"))
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-all.html", DocsURLForTopic("long"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-all.html#Options", DocsURLForTopic("long"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-all.html#Options", DocsURLForTopic("basic"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-all.html#Options", DocsURLForTopic("common"))
 
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", DocsURLForKind("encoders"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", DocsURLForKind("decoders"))
@@ -103,4 +106,138 @@ func TestDocsURLMappings(t *testing.T) {
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-utils.html", DocsURLForKind("sample_formats"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg.html", DocsURLForKind("hwaccels"))
 	require.Equal(t, "https://ffmpeg.org/general.html", DocsURLForKind("buildconf"))
+}
+
+func TestParseHelpTopicEnumAndFlagValues(t *testing.T) {
+	rawEncoder := `Encoder libopenh264 [OpenH264 H.264 / AVC]:
+    General capabilities: dr1 threads reorderedopaque
+    Supported pixel formats: yuv420p yuvj420p
+libopenh264 AVOptions:
+  -profile           <int>        E..V....... set profile restrictions (from -99 to 65535) (default -99)
+     constrained_baseline 578          E..V.......
+     main            77           E..V.......
+     high            100          E..V.......
+  -rc_mode           <int>        E..V....... Select rate control mode (from -1 to 3) (default quality)
+     off             -1           E..V....... bit rate control off
+     quality         0            E..V....... quality mode
+     bitrate         1            E..V....... bitrate mode
+`
+	summary, caps, opts := parseHelpTopic(rawEncoder)
+	require.Equal(t, "Encoder libopenh264 [OpenH264 H.264 / AVC]:", summary)
+	require.Len(t, caps, 2)
+	require.Len(t, opts, 2)
+	require.Equal(t, "libopenh264 AVOptions", opts[0].Section)
+	require.Equal(t, "-profile", opts[0].Name)
+	require.Len(t, opts[0].Values, 3)
+	require.Equal(t, "constrained_baseline", opts[0].Values[0].Name)
+	require.Equal(t, "578", opts[0].Values[0].Value)
+	require.Equal(t, "Encoding, Video", opts[0].Values[0].Flags)
+	require.Empty(t, opts[0].Values[0].Description)
+
+	require.Equal(t, "-rc_mode", opts[1].Name)
+	require.Len(t, opts[1].Values, 3)
+	require.Equal(t, "off", opts[1].Values[0].Name)
+	require.Equal(t, "-1", opts[1].Values[0].Value)
+	require.Equal(t, "Encoding, Video", opts[1].Values[0].Flags)
+	require.Equal(t, "bit rate control off", opts[1].Values[0].Description)
+
+	rawMuxer := `Muxer mp4 [MP4 (MPEG-4 Part 14)]:
+    Common extensions: mp4.
+mp4 muxer AVOptions:
+  -movflags          <flags>      E.......... MOV muxer flags (default 0)
+     faststart                    E.......... Run a second pass to put the index (moov atom) at the beginning of the file
+     frag_keyframe                E.......... Fragment at video keyframes
+`
+	_, _, muxOpts := parseHelpTopic(rawMuxer)
+	require.Len(t, muxOpts, 1)
+	require.Equal(t, "-movflags", muxOpts[0].Name)
+	require.Equal(t, "<flags>", muxOpts[0].Type)
+	require.Len(t, muxOpts[0].Values, 2)
+	require.Equal(t, "faststart", muxOpts[0].Values[0].Name)
+	require.Empty(t, muxOpts[0].Values[0].Value)
+	require.Equal(t, "Encoding", muxOpts[0].Values[0].Flags)
+	require.Contains(t, muxOpts[0].Values[0].Description, "moov atom")
+
+	rawFilter := `Filter scale
+  Scale the input video size and/or convert the image format.
+    Inputs:
+       #0: default (video)
+    Outputs:
+       #0: default (video)
+scale AVOptions:
+   w                 <string>     ..FV.....T. Output video width
+   in_color_matrix   <int>        ..FV....... set input YCbCr type (from -1 to 17) (default auto)
+     auto            -1           ..FV.......
+     bt709           1            ..FV.......
+`
+	_, _, filterOpts := parseHelpTopic(rawFilter)
+	require.Len(t, filterOpts, 2)
+	require.Equal(t, "w", filterOpts[0].Name)
+	require.Equal(t, "<string>", filterOpts[0].Type)
+	require.Equal(t, "Filtering, Video, Runtime", filterOpts[0].Flags)
+	require.Equal(t, "in_color_matrix", filterOpts[1].Name)
+	require.Len(t, filterOpts[1].Values, 2)
+	require.Equal(t, "auto", filterOpts[1].Values[0].Name)
+	require.Equal(t, "-1", filterOpts[1].Values[0].Value)
+	require.Equal(t, "Filtering, Video", filterOpts[1].Values[0].Flags)
+	require.Equal(t, "bt709", filterOpts[1].Values[1].Name)
+	require.Equal(t, "1", filterOpts[1].Values[1].Value)
+}
+
+func TestParseHelpTopicCommonCLIOptions(t *testing.T) {
+	rawCommon := `Universal media converter
+usage: ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...
+
+Getting help:
+    -h      -- print basic options
+    -h long -- print more options
+
+Global options (affect whole program instead of just one file):
+-v <loglevel>       set logging level
+-y                  overwrite output files
+
+Per-file options (input and output):
+-f <fmt>            force container format (auto-detected otherwise)
+-ss <time_off>      start transcoding at specified time
+
+Per-stream options:
+-c[:<stream_spec>] <codec>  select encoder/decoder ('copy' to copy stream without reencoding)
+
+Advanced per-file options (input-only):
+-re <>              read input at native frame rate; equivalent to -readrate 1
+
+AVCodecContext AVOptions:
+  -b                 <int64>      E..VA...... set bitrate (in bits/s) (from 0 to I64_MAX) (default 200000)
+  -flags             <flags>      ED.VAS..... (default 0)
+     cgop                         E..V....... closed GOP
+`
+	summary, caps, opts := parseHelpTopic(rawCommon)
+	require.Equal(t, "Universal media converter", summary)
+	require.Len(t, caps, 1)
+	require.Contains(t, caps[0], "usage: ffmpeg")
+	require.Len(t, opts, 8)
+
+	require.Equal(t, "Global options (affect whole program instead of just one file)", opts[0].Section)
+	require.Equal(t, "-v", opts[0].Name)
+	require.Equal(t, "<loglevel>", opts[0].Type)
+	require.Equal(t, "set logging level", opts[0].Description)
+
+	require.Equal(t, "-y", opts[1].Name)
+	require.Empty(t, opts[1].Type)
+	require.Equal(t, "overwrite output files", opts[1].Description)
+
+	require.Equal(t, "Per-stream options", opts[4].Section)
+	require.Equal(t, "-c[:<stream_spec>]", opts[4].Name)
+	require.Equal(t, "<codec>", opts[4].Type)
+
+	require.Equal(t, "-re", opts[5].Name)
+	require.Empty(t, opts[5].Type, "<> placeholder should normalize to empty type")
+
+	require.Equal(t, "AVCodecContext AVOptions", opts[6].Section)
+	require.Equal(t, "-b", opts[6].Name)
+	require.Equal(t, "Encoding, Video, Audio", opts[6].Flags)
+
+	require.Equal(t, "-flags", opts[7].Name)
+	require.Len(t, opts[7].Values, 1)
+	require.Equal(t, "cgop", opts[7].Values[0].Name)
 }

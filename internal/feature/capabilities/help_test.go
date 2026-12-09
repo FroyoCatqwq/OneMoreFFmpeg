@@ -27,7 +27,7 @@ func TestCollectHelpRunsOnlyTopicCommandAndCaches(t *testing.T) {
 	require.Equal(t, model.CapabilityHelpSchema, first.Schema)
 	require.Equal(t, "encoder=libx264", first.Topic)
 	require.Equal(t, "-h encoder=libx264", first.Command)
-	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", first.DocsURL)
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html#libx264", first.DocsURL)
 	require.True(t, first.Found)
 	require.False(t, first.CacheHit)
 	require.Contains(t, first.Summary, "Encoder libx264")
@@ -50,6 +50,22 @@ func TestCollectHelpRunsOnlyTopicCommandAndCaches(t *testing.T) {
 	stripped := second.StripRaw()
 	require.Empty(t, stripped.Raw)
 	require.NotEmpty(t, second.Raw)
+
+	// Basic / common alias runs `ffmpeg -h` and parses common CLI options.
+	collector.Runner.Env = fake.CapabilityEnv()
+	basic, err := collector.CollectHelp(t.Context(), appcaps.Options{Installation: testInstallation(fake), NoCache: true}, "common")
+	require.NoError(t, err)
+	require.Equal(t, "basic", basic.Topic)
+	require.Equal(t, "-h", basic.Command)
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-all.html#Options", basic.DocsURL)
+	require.True(t, basic.Found)
+	require.NotEmpty(t, basic.Options)
+
+	matched := appcaps.FilterHelpOptions(basic, "overwrite")
+	require.Equal(t, len(basic.Options), matched.TotalOptions)
+	require.Equal(t, "overwrite", matched.Match)
+	require.Len(t, matched.Options, 1)
+	require.Equal(t, "-y", matched.Options[0].Name)
 }
 
 func TestCollectListExtendedKindsAndFiltering(t *testing.T) {

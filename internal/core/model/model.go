@@ -215,11 +215,20 @@ type LicenseInfo struct {
 	Summary string `json:"summary,omitempty"`
 }
 
-type HelpOption struct {
+type HelpOptionValue struct {
 	Name        string `json:"name"`
-	Type        string `json:"type,omitempty"`
+	Value       string `json:"value,omitempty"`
 	Flags       string `json:"flags,omitempty"`
 	Description string `json:"description,omitempty"`
+}
+
+type HelpOption struct {
+	Section     string            `json:"section,omitempty"`
+	Name        string            `json:"name"`
+	Type        string            `json:"type,omitempty"`
+	Flags       string            `json:"flags,omitempty"`
+	Description string            `json:"description,omitempty"`
+	Values      []HelpOptionValue `json:"values,omitempty"`
 }
 
 type HelpInfo struct {
@@ -233,8 +242,8 @@ type HelpInfo struct {
 	Options      []HelpOption `json:"options,omitempty"`
 }
 
-// CapabilityHelpData is the data object of `capabilities --help-topic <topic>`
-// and `capabilities topic <topic>`.
+// CapabilityHelpData is the data object of `capabilities --help-topic <topic>`,
+// `capabilities topic <topic>`, and `capabilities options`.
 type CapabilityHelpData struct {
 	Schema         string       `json:"schema"`
 	InstallationID string       `json:"installation_id"`
@@ -247,6 +256,8 @@ type CapabilityHelpData struct {
 	StdoutSHA256   string       `json:"stdout_sha256,omitempty"`
 	Summary        string       `json:"summary,omitempty"`
 	Capabilities   []string     `json:"capabilities,omitempty"`
+	Match          string       `json:"match,omitempty"`
+	TotalOptions   int          `json:"total_options,omitempty"`
 	Options        []HelpOption `json:"options"`
 	Raw            string       `json:"raw,omitempty"`
 	CacheHit       bool         `json:"cache_hit,omitempty"`

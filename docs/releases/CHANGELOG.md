@@ -2,6 +2,25 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.6] — 2026-12-09
+
+按需日志展示 FFmpeg 命令行、`parseHelpTopic` 缩进枚举/标志可选值与滤镜 AVOptions 解析、官方文档锚点与常用参数查询解析版本。
+
+### Added
+- **枚举/位掩码可选值解析（`values`）与滤镜无 `-` AVOptions 修复**：
+  - 在 `internal/core/model` 新增 `HelpOptionValue` 结构体，并为 `HelpOption` 增加可选字段 `section` 与 `values`（`omitempty`，完全兼容冻结的 `onemoreffmpeg.capability-help/v1` 契约）；
+  - 升级 `parseHelpTopic`：完整解析缩进的 `<int>` 数值枚举（名称、数值、完整可读标志、说明，如 `libopenh264` 的 `-profile` / `-coder` / `-rc_mode`）与 `<flags>` 位掩码常量（如 `mp4` 的 `-movflags faststart`），同时修复滤镜 AVOptions（如 `filter=scale` 无前导 `-` 的选项与枚举值）无法解析的问题；人类模式缩进展示，JSON 模式输出于可选 `values` 字段。
+- **FFmpeg 官方文档链接自动附带锚点**：
+  - `DocsURLForTopic` 为 `encoder=<name>`、`decoder=<name>`、`filter=<name>`、`muxer=<name>`、`demuxer=<name>`、`bsf=<name>`、`protocol=<name>` 自动附加 `#<name>` 锚点（例如 `https://ffmpeg.org/ffmpeg-codecs.html#libopenh264`、`https://ffmpeg.org/ffmpeg-filters.html#scale`）；`basic`/`common`/`long` 指向 `https://ffmpeg.org/ffmpeg-all.html#Options`，`full` 指向 `https://ffmpeg.org/ffmpeg-all.html`。
+- **FFmpeg 常用参数查询与解析**：
+  - `ValidateHelpTopic` / `NormalizeHelpTopic` 新增 `basic`（别名 `common`，调用 `ffmpeg -h`）支持，并与 `long`（`ffmpeg -h long`）、`full`（`ffmpeg -h full`）共用结构化分区选项解析（`Global options`、`Per-file options`、`Per-stream options`、`Video options`、`Audio options`、`Subtitle options`、`AVCodecContext AVOptions` 等）；
+  - 新增 `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）子命令，并为 `capabilities options`、`capabilities topic` 与 `capabilities --help-topic` 增加 `--match <子串>` 过滤（匹配分区、名称、类型、标志、说明及枚举值，JSON 附可选 `match`/`total_options`）；能力缓存规格升至 `capability-commands-v7`。
+
+### Changed
+- **FFmpeg 命令行改为默认隐藏、开启日志时展示**：
+  - 移除默认人类模式 stderr `running:` 回显及能力输出中的默认 `command:` 行，保持终端输出简洁；
+  - 开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`，且未启用 `--quiet`）时，通过结构化日志在 stderr 输出所执行的 `ffmpeg`/`ffprobe`/`ffplay` 完整可复现命令（含能力缓存命中时的 `exec ffmpeg (cached)`）；JSON 模式下可选 `command_line` 字段仍保持输出且默认不污染 stderr。
+
 ## [1.2.5] — 2026-12-09
 
 调用 FFmpeg 可复现命令透明展示、全量代码审查缺陷修复与全套文档对齐版本。

@@ -13,10 +13,10 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 )
 
-// CollectHelp runs only `ffmpeg -h <topic>` and returns the parsed topic help.
+// CollectHelp runs only `ffmpeg -h [topic]` and returns the parsed topic help.
 // Unlike Collect, it never runs the full capability suite.
 func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string) (model.CapabilityHelpData, error) {
-	topic = strings.TrimSpace(topic)
+	topic = NormalizeHelpTopic(topic)
 	if topic == "" {
 		return model.CapabilityHelpData{}, apperrors.New(apperrors.E2005, "help topic is required")
 	}
@@ -37,12 +37,7 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 		return model.CapabilityHelpData{}, apperrors.New(apperrors.E1005, "ffmpeg is not executable")
 	}
 
-	spec := commandSpec{
-		Key:     "-h " + topic,
-		Args:    []string{"-h", topic},
-		Timeout: shortTimeout,
-		Kind:    "help",
-	}
+	spec := helpCommandSpec(topic)
 	fingerprint := c.capabilityFingerprint(opts.Installation, topic, []commandSpec{spec}, opts.CommandTimeout)
 	cacheDir := ""
 	cacheKey := "help:" + topic + ":" + fingerprint
@@ -155,4 +150,45 @@ func writeHelpCache(cacheDir, cacheKey string, value model.CapabilityHelpData) *
 		return new(newWarning(apperrors.W1007, "cannot write capability help cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
 	return nil
+}
+
+// FilterHelpOptions narrows data.Options by case-insensitive substring match
+// across option section, name, type, flags, description, and enum/flag values.
+// When match is empty, data is returned normalized without setting TotalOptions.
+func FilterHelpOptions(data model.CapabilityHelpData, match string) model.CapabilityHelpData {
+	data = data.Normalize()
+	match = strings.TrimSpace(match)
+	if match == "" {
+		return data
+	}
+	needle := strings.ToLower(match)
+	filtered := make([]model.HelpOption, 0, len(data.Options))
+	for _, opt := range data.Options {
+		if helpOptionMatches(opt, needle) {
+			filtered = append(filtered, opt)
+		}
+	}
+	data.TotalOptions = len(data.Options)
+	data.Match = match
+	data.Options = filtered
+	return data
+}
+
+func helpOptionMatches(opt model.HelpOption, needle string) bool {
+	if strings.Contains(strings.ToLower(opt.Name), needle) ||
+		strings.Contains(strings.ToLower(opt.Section), needle) ||
+		strings.Contains(strings.ToLower(opt.Type), needle) ||
+		strings.Contains(strings.ToLower(opt.Flags), needle) ||
+		strings.Contains(strings.ToLower(opt.Description), needle) {
+		return true
+	}
+	for _, val := range opt.Values {
+		if strings.Contains(strings.ToLower(val.Name), needle) ||
+			strings.Contains(strings.ToLower(val.Value), needle) ||
+			strings.Contains(strings.ToLower(val.Flags), needle) ||
+			strings.Contains(strings.ToLower(val.Description), needle) {
+			return true
+		}
+	}
+	return false
 }

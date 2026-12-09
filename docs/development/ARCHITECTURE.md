@@ -1,10 +1,10 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档性质**：当前架构说明（v1.2.5 现行）+ 重构边界约束  
+> **文档性质**：当前架构说明（v1.2.6 现行）+ 重构边界约束  
 > **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，35 个 Go 包）  
-> **当前现行分层（v1.2.0–v1.2.5 已落地）**：  
+> **当前现行分层（v1.2.0–v1.2.6 已落地）**：  
 > - `cmd/one-more-ffmpeg`：薄进程入口；  
-> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出与 `ffexec.WithCommandReporter` 可复现命令回显；  
+> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出与 `ffexec.WithCommandReporter` 按需日志命令输出；  
 > - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `env` / `journal` / `onekey`）；  
 > - `internal/feature/*`：业务领域（`archive` / `capabilities` / `detect` / `doctor` / `download` / `env` / `install` / `journal` / `provider` / `selfupdate`）；  
 > - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；  

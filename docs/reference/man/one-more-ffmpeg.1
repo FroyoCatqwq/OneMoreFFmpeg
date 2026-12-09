@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-09" "OneMoreFFmpeg v1.2.5" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-09" "OneMoreFFmpeg v1.2.6" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -18,18 +18,18 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 OneMoreFFmpeg is a CLI-first FFmpeg manager. Human-readable output is the
 default; stdout contains a single JSON envelope when
 .B --json
-is used, and diagnostics go to stderr. Whenever OneMoreFFmpeg invokes
+is used, and diagnostics go to stderr. Executed
 .BR ffmpeg ,
 .B ffprobe
-or
+and
 .B ffplay
-in human mode (without
-.B --quiet
-or
-.BR --json ),
-stderr prints the exact shell-quoted command line
-.RB ( "running: <cmd>" )
-so users can reproduce the call directly. Regular write commands are
+command lines stay hidden by default; enable logging with
+.B --log-level info|debug|trace
+(or
+.B log.level = "debug"
+in config) to print reproducible commands to stderr (never under
+.BR --quiet ).
+Regular write commands are
 dry-run by default and require
 .B --apply
 to change files; one-key commands apply by default (use
@@ -53,19 +53,21 @@ Discover FFmpeg installations.
 .B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--json]
 Validate one installation (auto-discovers when omitted); always returns a report in data.status.
 .TP
-.B capabilities [all | KIND | list KIND | topic TOPIC] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--match Q] [--flags F] [--raw] [--json]
+.B capabilities [all | KIND | list KIND | options [basic|long|full] | topic TOPIC] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
 Run all 18 capability probes, one list with
 .B KIND
-(encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), or one help topic
-.RB ( "encoder=libx264" , " filter=scale_cuda" , " full" , " long" , " ..." ).
-Flags are decoded into complete readable FFmpeg legend labels, accompanied by a
-reproducible
-.B command:
-line (JSON
-.BR command_line )
+(encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
+.B options
+.RB ( "basic" , " long" , " full" ),
+or one help topic
+.RB ( "basic" , " common" , " long" , " full" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " ..." ).
+Flags are decoded into complete readable FFmpeg legend labels, indented enum/flag option values are parsed into
+.BR values ,
 and official ffmpeg.org documentation links (JSON
-.BR docs_url ).
---cache-dir, --no-cache and --refresh apply to full, single-list, and topic probes.
+.BR docs_url )
+automatically include component anchors such as
+.BR #libopenh264 .
+--cache-dir, --no-cache and --refresh apply to full, single-list, options, and topic probes.
 .TP
 .B provider list|add ...
 List the built-in official provider alongside registered custom providers, or

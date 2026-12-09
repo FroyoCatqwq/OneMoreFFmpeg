@@ -8,7 +8,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 
 	urfave "github.com/urfave/cli/v3"
 
@@ -34,6 +33,36 @@ type configContextKey struct{}
 type stderrContextKey struct{}
 type stdinContextKey struct{}
 type interactiveContextKey struct{}
+type cmdLogInfoContextKey struct{}
+
+func logFFmpegCommand(ctx context.Context, msg, cmdline string) {
+	if cmdline == "" {
+		return
+	}
+	logger := logging.FromContext(ctx)
+	if logAtInfo, _ := ctx.Value(cmdLogInfoContextKey{}).(bool); logAtInfo {
+		logger.Info(msg, "command", cmdline)
+		return
+	}
+	logger.Debug(msg, "command", cmdline)
+}
+
+func hasLogLevelFlag(args []string) bool {
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		if arg == "--" {
+			break
+		}
+		name, _, hasEquals := strings.Cut(arg, "=")
+		if name == "--log-level" || name == "-log-level" {
+			return true
+		}
+		if takesValue[name] && !hasEquals {
+			index++
+		}
+	}
+	return false
+}
 
 func withConfig(ctx context.Context, cfg config.Config) context.Context {
 	return context.WithValue(ctx, configContextKey{}, cfg)
@@ -247,17 +276,16 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			)
 			ctx = withConfig(ctx, cfg)
 			ctx = logging.WithLogger(ctx, logger)
-			echoCommands := !wantsJSON(opts.Args) && !wantsQuiet(opts.Args) && !jsonEnabled(cmd) && !quietEnabled(cmd)
-			var echoMu sync.Mutex
+			// Executed FFmpeg commands stay hidden by default; only show them via
+			// the structured logger when logging is enabled (--log-level
+			// info|debug|trace or config log.level=debug|trace), never under --quiet.
+			explicitLog := cmd.IsSet("log-level") || hasLogLevelFlag(opts.Args)
+			quiet := wantsQuiet(opts.Args) || quietEnabled(cmd)
+			logAtInfo := !quiet && explicitLog && cfg.Log.Level == "info"
+			ctx = context.WithValue(ctx, cmdLogInfoContextKey{}, logAtInfo)
 			ctx = ffexec.WithCommandReporter(ctx, func(executable string, args []string) {
 				cmdline := ffexec.FormatCommand(executable, args)
-				logger.Debug("exec ffmpeg", "command", cmdline)
-				if !echoCommands {
-					return
-				}
-				echoMu.Lock()
-				_, _ = fmt.Fprintf(opts.Stderr, "running: %s\n", cmdline)
-				echoMu.Unlock()
+				logFFmpegCommand(ctx, "exec ffmpeg", cmdline)
 			})
 			return ctx, nil
 		},
@@ -307,7 +335,7 @@ var takesValue = map[string]bool{
 	"--license-hint": true, "--mode": true, "--name": true,
 	"--max-bytes": true, "--only": true, "--release-line": true, "--release-tag": true,
 	"--installation-id": true, "--help-topic": true, "--cache-dir": true,
-	"--ffmpeg": true, "--match": true, "--flags": true, "--topic": true,
+	"--ffmpeg": true, "--match": true, "--flags": true, "--topic": true, "--scope": true,
 	"--proxy": true, "--github-mirror": true,
 }
 

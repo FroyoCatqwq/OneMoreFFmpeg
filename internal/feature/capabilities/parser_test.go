@@ -117,6 +117,9 @@ func TestParseChannelLayoutsOnlyStandardSection(t *testing.T) {
 
 func TestValidateHelpTopic(t *testing.T) {
 	for _, topic := range []string{
+		"basic",
+		"common",
+		"long",
 		"full",
 		"decoder=h264",
 		"encoder=libx264",

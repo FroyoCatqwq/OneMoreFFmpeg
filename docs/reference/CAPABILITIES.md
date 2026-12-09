@@ -1,9 +1,9 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.5 现行，契约已冻结
-> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表与单 `-h <topic>` 快速查询；所有能力列表与帮助选项均使用**完整可读标志**取代单字母代码，附带 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html`）以及可直接复现的 `ffmpeg` 命令（人类模式 stderr 打印 `running:`、输出附 `command:` 行、JSON 附 `command_line`）；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
+> 状态：v1.2.6 现行，契约已冻结
+> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表、常用参数（`options` / `basic` / `long` / `full`）与单 `-h <topic>` 快速查询；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
-> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
+> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
 > 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)
 
 ---
@@ -51,25 +51,33 @@
 
 ---
 
-## 3. Help Topic 与 FFmpeg 官方文档映射
+## 3. Help Topic、常用参数与 FFmpeg 官方文档锚点映射
 
-`-h <topic>` 允许的 topic allowlist：
+`-h [topic]` 允许的 topic allowlist（含带锚点的官方文档链接）：
 
-- `full` / `long` → `https://ffmpeg.org/ffmpeg-all.html`
-- `encoder=<name>` / `decoder=<name>` → `https://ffmpeg.org/ffmpeg-codecs.html`
-- `filter=<name>` → `https://ffmpeg.org/ffmpeg-filters.html`
-- `muxer=<name>` / `demuxer=<name>` → `https://ffmpeg.org/ffmpeg-formats.html`
-- `bsf=<name>` → `https://ffmpeg.org/ffmpeg-bitstream-filters.html`
-- `protocol=<name>` → `https://ffmpeg.org/ffmpeg-protocols.html`
+- `basic`（别名 `common`，对应 `ffmpeg -h` 基础常用参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
+- `long`（对应 `ffmpeg -h long` 常用与高级 CLI 参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
+- `full`（对应 `ffmpeg -h full` 全部 CLI 参数与 AVOptions）→ `https://ffmpeg.org/ffmpeg-all.html`
+- `encoder=<name>` / `decoder=<name>` → `https://ffmpeg.org/ffmpeg-codecs.html#<name>`
+- `filter=<name>` → `https://ffmpeg.org/ffmpeg-filters.html#<name>`
+- `muxer=<name>` / `demuxer=<name>` → `https://ffmpeg.org/ffmpeg-formats.html#<name>`
+- `bsf=<name>` → `https://ffmpeg.org/ffmpeg-bitstream-filters.html#<name>`
+- `protocol=<name>` → `https://ffmpeg.org/ffmpeg-protocols.html#<name>`
 
-不在 allowlist 的 topic 直接拒绝（`OMF-E2005`），防止参数注入。`capabilities --help-topic <topic>` 或 `capabilities topic <topic>` 仅执行单条 `ffmpeg -h <topic>` 命令，并在人类输出与 JSON `docs_url` 字段中给出对应的 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
+不在 allowlist 的 topic 直接拒绝（`OMF-E2005`），防止参数注入。
+
+- `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）、`capabilities topic <topic>` 与 `capabilities --help-topic <topic>` 仅执行单条 `ffmpeg -h [topic]` 命令，支持 `--match <子串>` 按分组/名称/类型/标志/说明/枚举值过滤，并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
+- `parseHelpTopic` 同时解析：
+  1. 通用 CLI 常用参数分区（如 `Global options`、`Per-file options`、`Per-stream options`、`Video options`、`Audio options`、`Subtitle options` 等）及其选项；
+  2. 带 `-` 的组件 AVOptions（编码器/解码器/封装器/解封装器/协议/BSF/`AVCodecContext` 等）与不带 `-` 的滤镜 AVOptions（如 `filter=scale`）；
+  3. 选项下缩进的枚举常量与位掩码可选值（`values[]`：名称 `name`、数值 `value`、完整可读标志 `flags`、说明 `description`），人类模式下缩进展示，JSON 模式下以可选字段兼容冻结 v1 契约。
 
 ---
 
 ## 4. 调用规则与解析原则
 
 - 未指定 `--installation-id`/`--dir`/`--ffmpeg` 时自动发现已验证的 `ffmpeg`；存在多个 FFmpeg 时交互终端提示选择，非交互/CI/`--json` 返回候选列表与可执行命令指引；
-- 人类非 `--quiet` 模式下，实际调用每个 `ffmpeg` 命令前会在 stderr 打印 `running: <shell-quoted command>`，能力输出（包括缓存命中）也会展示 `command: <shell-quoted command>`，JSON 模式下通过可选 `command_line` 字段提供可复现命令且 stderr 保持干净；
+- 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行**默认不展示**以保持输出整洁；仅在开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`，且未指定 `--quiet`）时通过结构化日志写入 stderr（缓存命中也会记录 `exec ffmpeg (cached)`）；JSON 模式下可选字段 `command_line` 始终提供可复现命令且 stderr 默认保持干净；
 - 不通过 shell，参数数组直接传递；每个命令独立 timeout 与 context；stdout/stderr 分离；stdout 默认上限 8 MiB；
 - 宽松解析、未知行计入 `OMF-W1002`、去重稳定排序、跳过 `-pix_fmts` 表头、`-layouts` 只保留 `Standard channel layouts`、识别 `-h` 退出码 0 时的“未命中”文本为 `found=false`。
 
@@ -79,7 +87,7 @@
 
 缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
 
-- 缓存规格版本：`capability-commands-v6`（纳入 18 项命令、完整可读标志、可复现 `command_line` 与官方文档链接；缓存命中时会按当前 `ffmpeg` 路径刷新 `command_line`，旧缓存因 fingerprint 变化自动刷新）；
+- 缓存规格版本：`capability-commands-v7`（纳入 18 项命令、完整可读标志、枚举可选值 `values`、常用参数解析、带锚点官方文档链接与可复现 `command_line`；旧缓存因 fingerprint 变化自动刷新）；
 - `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
 - 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。
@@ -90,8 +98,8 @@
 
 | 命令 | 默认超时 |
 |---|---:|
-| `-version` / `-L` / `-license` / `-hwaccels` / `-buildconf` / `-h <topic>` | 5s |
-| 其余列表类命令 | 15s |
+| `-version` / `-L` / `-license` / `-hwaccels` / `-buildconf` / `-h` / `-h <topic>`（非 `full`） | 5s |
+| `-h full` 及列表类命令 | 15s |
 
 全量 18 项探测默认以最多 4 个并发进程执行（`Collector.MaxParallel`）；显式 `--probe-timeout <秒>` 可覆盖所有单命令超时。
 
@@ -102,7 +110,11 @@
 ```text
 one-more-ffmpeg capabilities                                       # 自动发现并输出 18 项能力摘要
 one-more-ffmpeg capabilities encoders --match h264 --flags video   # 单列表查询 + 可读标志过滤
-one-more-ffmpeg capabilities topic encoder=libx264                 # 单 topic 查询 + AVOptions 可读标志 + 官方文档链接
-one-more-ffmpeg capabilities --help-topic filter=scale_cuda --json # JSON 模式（capability-help/v1）
+one-more-ffmpeg capabilities options                               # 常用与高级 FFmpeg CLI 参数（ffmpeg -h long）
+one-more-ffmpeg capabilities options basic                         # 基础常用 FFmpeg CLI 参数（ffmpeg -h）
+one-more-ffmpeg capabilities options --match pix_fmt               # 按关键字搜索常用参数
+one-more-ffmpeg capabilities topic encoder=libopenh264             # 编码器 AVOptions + 缩进枚举值 + #libopenh264 文档锚点
+one-more-ffmpeg capabilities topic filter=scale --match matrix     # 滤镜 AVOptions（无 - 前缀）+ 枚举值过滤
+one-more-ffmpeg --log-level debug capabilities topic encoder=libx264  # 开启日志查看所执行的 ffmpeg 命令
 one-more-ffmpeg capabilities --raw topic encoder=libx264           # 附带 FFmpeg 原始输出
 ```

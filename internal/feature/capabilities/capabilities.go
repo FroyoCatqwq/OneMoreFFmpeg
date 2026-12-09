@@ -29,7 +29,7 @@ const (
 	maxOutput        = 8 << 20
 	defaultParallel  = 4
 	defaultWaitDelay = 500 * time.Millisecond
-	commandSpecVer   = "capability-commands-v6"
+	commandSpecVer   = "capability-commands-v7"
 )
 
 var topicNamePattern = regexp.MustCompile(`^[A-Za-z0-9._+,-]+$`)
@@ -70,11 +70,27 @@ func New() *Collector {
 	}
 }
 
+// NormalizeHelpTopic normalizes friendly help-topic aliases (such as "common"
+// -> "basic") while preserving `<kind>=<name>` casing.
+func NormalizeHelpTopic(topic string) string {
+	trimmed := strings.TrimSpace(topic)
+	switch strings.ToLower(trimmed) {
+	case "basic", "common":
+		return "basic"
+	case "long":
+		return "long"
+	case "full":
+		return "full"
+	}
+	return trimmed
+}
+
 func ValidateHelpTopic(topic string) error {
-	if topic == "full" || topic == "long" {
+	normalized := NormalizeHelpTopic(topic)
+	if normalized == "full" || normalized == "long" || normalized == "basic" {
 		return nil
 	}
-	kind, name, ok := strings.Cut(topic, "=")
+	kind, name, ok := strings.Cut(normalized, "=")
 	if !ok || name == "" {
 		return apperrors.New(apperrors.E2005, "invalid help topic")
 	}
@@ -89,11 +105,33 @@ func ValidateHelpTopic(topic string) error {
 	return nil
 }
 
+func helpCommandSpec(topic string) commandSpec {
+	topic = NormalizeHelpTopic(topic)
+	if topic == "basic" {
+		return commandSpec{
+			Key:     "-h basic",
+			Args:    []string{"-h"},
+			Timeout: shortTimeout,
+			Kind:    "help",
+		}
+	}
+	timeout := shortTimeout
+	if topic == "full" {
+		timeout = listTimeout
+	}
+	return commandSpec{
+		Key:     "-h " + topic,
+		Args:    []string{"-h", topic},
+		Timeout: timeout,
+		Kind:    "help",
+	}
+}
+
 func commandSpecs(topic string) []commandSpec {
 	return []commandSpec{
 		{Key: "-L", Args: []string{"-L"}, Timeout: shortTimeout, Kind: "license"},
 		{Key: "-license", Args: []string{"-license"}, Timeout: shortTimeout, Kind: "license"},
-		{Key: "-h " + topic, Args: []string{"-h", topic}, Timeout: shortTimeout, Kind: "help"},
+		helpCommandSpec(topic),
 		{Key: "-version", Args: []string{"-version"}, Timeout: shortTimeout, Kind: "version"},
 		{Key: "-muxers", Args: []string{"-muxers"}, Timeout: listTimeout, Kind: "muxers"},
 		{Key: "-demuxers", Args: []string{"-demuxers"}, Timeout: listTimeout, Kind: "demuxers"},
@@ -124,6 +162,7 @@ func (c *Collector) Collect(ctx context.Context, opts Options) (model.Capability
 	if opts.HelpTopic == "" {
 		opts.HelpTopic = "full"
 	}
+	opts.HelpTopic = NormalizeHelpTopic(opts.HelpTopic)
 	if err := ValidateHelpTopic(opts.HelpTopic); err != nil {
 		return model.CapabilitySet{}, err
 	}
