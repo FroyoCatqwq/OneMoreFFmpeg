@@ -18,7 +18,17 @@ type CapabilityListData struct {
 	DocsURL        string            `json:"docs_url,omitempty"`
 	CacheHit       bool              `json:"cache_hit,omitempty"`
 	Warnings       []Warning         `json:"warnings"`
+
+	// rawStdout is the full FFmpeg stdout captured for this list. It is kept
+	// out of the public JSON contract and is only used by --raw human output.
+	rawStdout string
 }
+
+// NativeRaw returns the full FFmpeg stdout captured for this list.
+func (c CapabilityListData) NativeRaw() string { return c.rawStdout }
+
+// SetNativeRaw stores the full FFmpeg stdout for --raw human rendering.
+func (c *CapabilityListData) SetNativeRaw(raw string) { c.rawStdout = raw }
 
 // Normalize replaces nil slices with empty slices.
 func (c CapabilityListData) Normalize() CapabilityListData {
@@ -34,6 +44,7 @@ func (c CapabilityListData) Normalize() CapabilityListData {
 // StripRaw returns a copy with Raw cleared on every entry.
 func (c CapabilityListData) StripRaw() CapabilityListData {
 	c = c.Normalize()
+	c.rawStdout = ""
 	c.Entries = stripEntriesRaw(c.Entries)
 	return c
 }

@@ -2,6 +2,21 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.7] — 2026-12-09
+
+`capabilities --raw` 原生完整表格展示完善（含过滤保留列头与缓存持久化）及 Windows 受限沙盒 NTFS junction 遍历回退修复版本。
+
+### Added
+- **`capabilities --raw` 原生完整表格输出（含过滤与缓存支持）**：
+  - 针对 FFmpeg 原生输出自带列头的三类列表（`pixel_formats`/`pix-fmts`、`sample_formats`/`sample-fmts`、`channel_layouts`/`layouts`），在 `--raw` 人类输出模式下直接展示完整 FFmpeg 原生表格（含图例、列头、分隔线与列对齐数据行），并自动剥离可能泄漏至 stdout 的版本横幅；
+  - `CapabilityListData` 新增非导出内部字段 `rawStdout`（配 `NativeRaw()` / `SetNativeRaw()`，`StripRaw()` 自动清除），`CollectList` 改用 `cachedListData` 包装与 `list-v2:` 缓存键（能力缓存规格升至 `capability-commands-v8`），确保缓存命中后 `--raw` 依然能展示完整表头，且默认输出（完整可读标志）与冻结 JSON v1 契约完全不变。
+
+### Fixed
+- **`--raw` 原生表格与 `--match`/`--flags` 组合过滤修复**：修复对 `pix-fmts`、`sample-fmts`、`layouts` 同时传入 `--raw` 与 `--match`/`--flags` 时忽略过滤条件输出全量未过滤表格的缺陷；现保留原生图例与列头，仅输出过滤命中的原始列对齐数据行，并在 `readListCache` 中校验原生表输出非空、在 `CollectList` 统一执行 `Normalize()`。
+- **Windows 受限沙盒 `ERROR_UNTRUSTED_MOUNT_POINT` 修复（同时解决 `platform` 与 `doctor` 沙盒失败）**：
+  - 在 `internal/infra/platform/link_windows.go` 的 `createJunction` 中关闭句柄后立即执行 `os.Stat` 遍历校验：当受限令牌沙盒允许写入 `FSCTL_SET_REPARSE_POINT` 但 NTFS 以 `ERROR_UNTRUSTED_MOUNT_POINT` 拒绝遍历该挂载点时，立即清理该不可用 junction，使 `CreateLink` 正常回退至 `os.Symlink`（开发者模式）或 `install` 的 `current.pointer`，并在无链接权限沙盒下优雅跳过链接测试；
+  - 在 `internal/feature/doctor/doctor.go` 的 `checkTrio` 中增加 `current` 链接可遍历性显式检查与清晰诊断信息。
+
 ## [1.2.6] — 2026-12-09
 
 按需日志展示 FFmpeg 命令行、`parseHelpTopic` 缩进枚举/标志可选值与滤镜 AVOptions 解析、官方文档锚点与常用参数查询解析版本。

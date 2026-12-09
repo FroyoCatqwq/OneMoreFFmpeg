@@ -10,8 +10,22 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
+
+func skipIfNoWindowsLinkSupport(t *testing.T, err error) {
+	t.Helper()
+	if err == nil {
+		return
+	}
+	if typed, ok := apperrors.As(err); ok {
+		lower := strings.ToLower(typed.Cause)
+		if strings.Contains(lower, "required privilege is not held") {
+			t.Skipf("sandbox blocks junctions and host lacks symlink privilege: %v", err)
+		}
+	}
+}
 
 func canonicalWindowsPath(t *testing.T, p string) string {
 	t.Helper()
@@ -33,7 +47,9 @@ func TestCreateLinkFallsBackToSymlink(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(target, "marker.txt"), []byte("ok"), 0o644))
 
 	link := filepath.Join(dir, "current")
-	require.NoError(t, platform.CreateLink(link, target))
+	err := platform.CreateLink(link, target)
+	skipIfNoWindowsLinkSupport(t, err)
+	require.NoError(t, err)
 
 	resolved, err := platform.ResolveLink(link)
 	require.NoError(t, err)
@@ -50,6 +66,7 @@ func TestReplaceLinkReportsActualKind(t *testing.T) {
 
 	link := filepath.Join(dir, "current")
 	kind, err := platform.ReplaceLink(link, target)
+	skipIfNoWindowsLinkSupport(t, err)
 	require.NoError(t, err)
 	require.Contains(t, []platform.LinkKind{platform.LinkKindSymlink, platform.LinkKindJunction}, kind)
 

@@ -29,7 +29,7 @@ const (
 	maxOutput        = 8 << 20
 	defaultParallel  = 4
 	defaultWaitDelay = 500 * time.Millisecond
-	commandSpecVer   = "capability-commands-v7"
+	commandSpecVer   = "capability-commands-v8"
 )
 
 var topicNamePattern = regexp.MustCompile(`^[A-Za-z0-9._+,-]+$`)

@@ -247,7 +247,7 @@ func (f *FakeFFmpeg) CapabilityEnv() []string {
 		"OMF_FAKE_STDOUT_HWACCELS=Hardware acceleration methods:\ncuda\nvulkan\n",
 		"OMF_FAKE_STDOUT_PROTOCOLS=Supported file protocols:\nInput:\n  file\n  http\nOutput:\n  file\n  pipe\n",
 		"OMF_FAKE_STDOUT_BSFS=Bitstream filters:\nh264_mp4toannexb\naac_adtstoasc\n",
-		"OMF_FAKE_STDOUT_PIX_FMTS=Pixel formats:\n I.... = Supported Input\n .O... = Supported Output\n --\n IO... yuv420p planar YUV 4:2:0, 12bpp\n",
+		"OMF_FAKE_STDOUT_PIX_FMTS=Pixel formats:\nI.... = Supported Input  format for conversion\n.O... = Supported Output format for conversion\n..H.. = Hardware accelerated format\n...P. = Paletted format\n....B = Bitstream format\nFLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS\n-----\nIO... yuv420p                3             12      8-8-8\n..H.. cuda                   0              0\n",
 		"OMF_FAKE_STDOUT_LAYOUTS=Individual channels:\n NAME DESCRIPTION\n FL front left\n FR front right\n\nStandard channel layouts:\n NAME DECOMPOSITION\n stereo FL+FR\n",
 		"OMF_FAKE_STDOUT_SAMPLE_FMTS=name depth\n u8 8\n s16 16\n",
 		"OMF_FAKE_STDOUT_BUILDCONF=  configuration:\n    --enable-gpl\n    --enable-version3\n    --enable-cuda-nvcc\n",

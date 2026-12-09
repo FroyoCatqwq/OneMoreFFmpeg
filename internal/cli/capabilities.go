@@ -384,20 +384,28 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	if docsURL := emptyAs(list.DocsURL, appcaps.DocsURLForKind(list.Kind)); docsURL != "" {
 		fmt.Fprintf(&b, "docs: %s\n", docsURL)
 	}
-	for _, entry := range list.Entries {
-		if includeRaw && strings.TrimSpace(entry.Raw) != "" {
-			b.WriteString(entry.Raw + "\n")
-			continue
-		}
-		switch {
-		case entry.Flags != "" && entry.Description != "":
-			fmt.Fprintf(&b, "  %-24s [%s]  %s\n", entry.Name, entry.Flags, entry.Description)
-		case entry.Flags != "":
-			fmt.Fprintf(&b, "  %-24s [%s]\n", entry.Name, entry.Flags)
-		case entry.Description != "":
-			fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Description)
-		default:
-			fmt.Fprintf(&b, "  %s\n", entry.Name)
+	nativeRaw := ""
+	if includeRaw && appcaps.HasNativeTable(list.Kind) {
+		nativeRaw = appcaps.FormatNativeTableRaw(list)
+	}
+	if nativeRaw != "" {
+		b.WriteString(nativeRaw + "\n")
+	} else {
+		for _, entry := range list.Entries {
+			if includeRaw && strings.TrimSpace(entry.Raw) != "" {
+				b.WriteString(entry.Raw + "\n")
+				continue
+			}
+			switch {
+			case entry.Flags != "" && entry.Description != "":
+				fmt.Fprintf(&b, "  %-24s [%s]  %s\n", entry.Name, entry.Flags, entry.Description)
+			case entry.Flags != "":
+				fmt.Fprintf(&b, "  %-24s [%s]\n", entry.Name, entry.Flags)
+			case entry.Description != "":
+				fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Description)
+			default:
+				fmt.Fprintf(&b, "  %s\n", entry.Name)
+			}
 		}
 	}
 	for _, w := range list.Warnings {

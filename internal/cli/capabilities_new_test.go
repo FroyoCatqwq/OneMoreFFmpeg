@@ -103,6 +103,87 @@ func TestRawFlagControlsRawOutputAcrossCapabilitiesModes(t *testing.T) {
 	require.Contains(t, outHumanRaw.String(), "libx264 AVOptions:")
 }
 
+func TestNativeTableRawHumanOutput(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	setCapabilityEnv(t, fake)
+	const fullPixFmts = "ffmpeg version n9.0.2 Copyright (c) 2000-2026\n" +
+		"  built with gcc 16.2.0\n" +
+		"Pixel formats:\n" +
+		"I.... = Supported Input  format for conversion\n" +
+		".O... = Supported Output format for conversion\n" +
+		"..H.. = Hardware accelerated format\n" +
+		"...P. = Paletted format\n" +
+		"....B = Bitstream format\n" +
+		"FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS\n" +
+		"-----\n" +
+		"IO... yuv420p                3             12      8-8-8\n" +
+		"..H.. cuda                   0              0\n"
+	t.Setenv("OMF_FAKE_STDOUT_PIX_FMTS", fullPixFmts)
+
+	// 1. Default human output stays concise with readable flags and no native header.
+	optsDefault, outDefault, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsDefault))
+	require.NotContains(t, outDefault.String(), "NB_COMPONENTS")
+	require.Contains(t, outDefault.String(), "[Supported input format, Supported output format]")
+	require.Contains(t, outDefault.String(), "[Hardware accelerated format]")
+
+	// 2. Unfiltered --raw prints complete native table (legend + header + rows), stripping leaked banner.
+	optsRaw, outRaw, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--no-cache", "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsRaw))
+	require.NotContains(t, outRaw.String(), "built with gcc")
+	require.Contains(t, outRaw.String(), "FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS")
+	require.Contains(t, outRaw.String(), "I.... = Supported Input  format for conversion")
+	require.Contains(t, outRaw.String(), "IO... yuv420p")
+	require.Contains(t, outRaw.String(), "..H.. cuda")
+
+	// 3. Filtered --raw (--match / --flags) keeps legend + column header but filters data rows!
+	optsRawFiltered, outRawFiltered, _ := testOptions("capabilities", "pix-fmts", "--match", "cuda", "--dir", fake.Dir, "--no-cache", "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsRawFiltered))
+	require.Contains(t, outRawFiltered.String(), "pixel_formats: 1/2 entries")
+	require.Contains(t, outRawFiltered.String(), "FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS")
+	require.Contains(t, outRawFiltered.String(), "..H.. cuda")
+	require.NotContains(t, outRawFiltered.String(), "IO... yuv420p")
+
+	// 4. sample-fmts and layouts also preserve their native column headers under --raw (unfiltered and filtered).
+	optsSampleRaw, outSampleRaw, _ := testOptions("capabilities", "sample-fmts", "--match", "s16", "--dir", fake.Dir, "--no-cache", "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsSampleRaw))
+	require.Contains(t, outSampleRaw.String(), "sample_formats: 1/2 entries")
+	require.Contains(t, outSampleRaw.String(), "name depth")
+	require.Contains(t, outSampleRaw.String(), "s16 16")
+	require.NotContains(t, outSampleRaw.String(), "u8 8")
+
+	optsLayoutsRaw, outLayoutsRaw, _ := testOptions("capabilities", "layouts", "--dir", fake.Dir, "--no-cache", "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsLayoutsRaw))
+	require.Contains(t, outLayoutsRaw.String(), "Individual channels:")
+	require.Contains(t, outLayoutsRaw.String(), "NAME DESCRIPTION")
+	require.Contains(t, outLayoutsRaw.String(), "Standard channel layouts:")
+	require.Contains(t, outLayoutsRaw.String(), "NAME DECOMPOSITION")
+
+	optsLayoutsFiltered, outLayoutsFiltered, _ := testOptions("capabilities", "layouts", "--match", "stereo", "--dir", fake.Dir, "--no-cache", "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsLayoutsFiltered))
+	require.Contains(t, outLayoutsFiltered.String(), "Standard channel layouts:")
+	require.Contains(t, outLayoutsFiltered.String(), "NAME DECOMPOSITION")
+	require.Contains(t, outLayoutsFiltered.String(), "stereo FL+FR")
+	require.NotContains(t, outLayoutsFiltered.String(), "Individual channels:")
+
+	// 5. JSON v1 contract stays untouched (no raw_stdout field).
+	optsJSON, outJSON, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--no-cache", "--json", "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsJSON))
+	require.NotContains(t, outJSON.String(), "raw_stdout")
+
+	// 6. Cache hit still renders full native table with header.
+	cacheDir := t.TempDir()
+	optsCached, outCached, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsCached))
+	require.Contains(t, outCached.String(), "FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS")
+
+	t.Setenv("OMF_FAKE_FAIL_ARGS", "-pix_fmts")
+	optsCachedAgain, outCachedAgain, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsCachedAgain))
+	require.Contains(t, outCachedAgain.String(), "cache=true")
+	require.Contains(t, outCachedAgain.String(), "FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS")
+}
+
 func TestCapabilitiesSubcommandsAndFilters(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	setCapabilityEnv(t, fake)

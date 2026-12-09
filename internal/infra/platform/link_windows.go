@@ -19,6 +19,10 @@ const (
 	reparseTagMountPoint = 0xA0000003
 )
 
+// statJunctionTarget is indirected for unit tests simulating restricted-token
+// sandboxes where NTFS rejects junction traversal with ERROR_UNTRUSTED_MOUNT_POINT.
+var statJunctionTarget = os.Stat
+
 // CreateLink creates a directory link. It prefers a junction (no privilege
 // needed) and falls back to a directory symlink, which developer mode, sudo
 // (Win11 24H2+) or gsudo permits.
@@ -54,19 +58,33 @@ func createJunction(link, target string) error {
 	if err != nil {
 		return apperrors.New(apperrors.E5004, "junction directory cannot be opened").WithCause(err.Error())
 	}
-	defer windows.CloseHandle(handle)
 
 	absTarget, err := filepath.Abs(target)
 	if err != nil {
+		_ = windows.CloseHandle(handle)
 		return apperrors.New(apperrors.E5004, "junction target path is invalid").WithCause(err.Error())
 	}
 	substitute := junctionSubstituteName(absTarget)
 	printName := strings.ReplaceAll(absTarget, "/", `\`)
 	buffer := buildMountPointBuffer(substitute, printName)
 	var returned uint32
-	if err := windows.DeviceIoControl(handle, fsctlSetReparsePoint,
-		&buffer[0], uint32(len(buffer)), nil, 0, &returned, nil); err != nil {
-		return apperrors.New(apperrors.E5004, "junction reparse point cannot be written").WithCause(err.Error())
+	ioctlErr := windows.DeviceIoControl(handle, fsctlSetReparsePoint,
+		&buffer[0], uint32(len(buffer)), nil, 0, &returned, nil)
+	_ = windows.CloseHandle(handle)
+	if ioctlErr != nil {
+		return apperrors.New(apperrors.E5004, "junction reparse point cannot be written").WithCause(ioctlErr.Error())
+	}
+	// Verify the junction is actually traversable. Under Windows restricted-token
+	// sandboxes, FSCTL_SET_REPARSE_POINT can succeed while NTFS blocks traversing
+	// the mount point with ERROR_UNTRUSTED_MOUNT_POINT; failing fast here lets
+	// CreateLink clean up the untrusted junction and fall back to os.Symlink
+	// (or install's pointer_file fallback).
+	if info, statErr := statJunctionTarget(link); statErr != nil || !info.IsDir() {
+		cause := "junction target is not a directory"
+		if statErr != nil {
+			cause = statErr.Error()
+		}
+		return apperrors.New(apperrors.E5004, "junction reparse point is not traversable").WithCause(cause)
 	}
 	cleanup = false
 	return nil

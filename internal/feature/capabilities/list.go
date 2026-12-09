@@ -50,6 +50,122 @@ func FilterList(list model.CapabilityListData, match, flagsFilter string) model.
 	return list.Normalize()
 }
 
+// kindsWithNativeTable lists capability kinds whose FFmpeg output contains a
+// real column header. Their --raw human output prints the complete original
+// table instead of reconstructed per-entry lines.
+var kindsWithNativeTable = map[string]bool{
+	"pixel_formats":   true,
+	"channel_layouts": true,
+	"sample_formats":  true,
+}
+
+// HasNativeTable reports whether kind has an FFmpeg-native column header.
+func HasNativeTable(kind string) bool {
+	canonical, ok := ResolveCapabilityKind(kind)
+	return ok && kindsWithNativeTable[canonical]
+}
+
+// FormatNativeTableRaw formats the --raw human table for capability kinds that
+// have a genuine FFmpeg column header (pixel_formats, sample_formats,
+// channel_layouts). When no --match / --flags filter is active, it returns the
+// complete original FFmpeg table (with any leaked leading version banner
+// stripped). When a filter is active, it preserves the native legend and column
+// header while emitting only the matching raw rows.
+func FormatNativeTableRaw(list model.CapabilityListData) string {
+	if !HasNativeTable(list.Kind) {
+		return ""
+	}
+	cleaned := stripLeadingBannerLines(list.NativeRaw())
+	trimmed := strings.TrimRight(cleaned, "\r\n")
+	if strings.TrimSpace(trimmed) == "" {
+		return ""
+	}
+	if list.Match == "" && list.FlagsFilter == "" {
+		return trimmed
+	}
+	header := extractNativeTableHeader(list.Kind, trimmed)
+	var b strings.Builder
+	if header != "" {
+		b.WriteString(header)
+	}
+	for _, entry := range list.Entries {
+		row := strings.TrimRight(entry.Raw, "\r\n")
+		if strings.TrimSpace(row) == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(row)
+	}
+	return b.String()
+}
+
+func stripLeadingBannerLines(raw string) string {
+	lines := strings.Split(raw, "\n")
+	start := 0
+	for start < len(lines) {
+		trimmed := strings.TrimSpace(lines[start])
+		if trimmed == "" || isBannerLine(trimmed) {
+			start++
+			continue
+		}
+		break
+	}
+	if start == 0 {
+		return raw
+	}
+	return strings.Join(lines[start:], "\n")
+}
+
+func extractNativeTableHeader(kind, raw string) string {
+	canonical, _ := ResolveCapabilityKind(kind)
+	lines := strings.Split(raw, "\n")
+	switch canonical {
+	case "channel_layouts":
+		stdIdx := -1
+		for i, line := range lines {
+			if strings.EqualFold(strings.Join(strings.Fields(line), " "), "standard channel layouts:") {
+				stdIdx = i
+				break
+			}
+		}
+		if stdIdx >= 0 {
+			end := stdIdx + 1
+			for end < len(lines) {
+				trimmed := strings.TrimSpace(lines[end])
+				if trimmed == "" || skipCapabilityLine(trimmed) {
+					end++
+					continue
+				}
+				break
+			}
+			return joinTrimmedCR(lines[stdIdx:end])
+		}
+	}
+	end := 0
+	for end < len(lines) {
+		trimmed := strings.TrimSpace(lines[end])
+		if trimmed == "" || skipCapabilityLine(trimmed) || isColumnHeader(strings.Fields(trimmed)) {
+			end++
+			continue
+		}
+		break
+	}
+	return joinTrimmedCR(lines[:end])
+}
+
+func joinTrimmedCR(lines []string) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		out = append(out, strings.TrimRight(line, "\r"))
+	}
+	return strings.TrimRight(strings.Join(out, "\n"), "\n")
+}
+
 // CollectList runs only the FFmpeg command needed for one capability kind.
 func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) (model.CapabilityListData, error) {
 	if !IsCapabilityKind(kind) {
@@ -81,7 +197,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 	}
 	fingerprint := c.capabilityFingerprint(opts.Installation, kind, []commandSpec{spec}, opts.CommandTimeout)
 	cacheDir := ""
-	cacheKey := "list:" + kind + ":" + fingerprint
+	cacheKey := "list-v2:" + kind + ":" + fingerprint
 	warnings := []model.Warning{}
 	var cacheReadWarnings []model.Warning
 	if !opts.NoCache {
@@ -143,7 +259,8 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 		CommandLine:    ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args),
 		DocsURL:        DocsURLForKind(kind),
 		Warnings:       warnings,
-	}
+	}.Normalize()
+	result.SetNativeRaw(raw[spec.Key].Stdout)
 	if cacheDir != "" {
 		if warning := writeListCache(cacheDir, cacheKey, result); warning != nil {
 			result.Warnings = ensureWarning(result.Warnings, *warning)
@@ -153,8 +270,15 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 	return result, nil
 }
 
+// cachedListData keeps the full FFmpeg stdout alongside the public DTO. The
+// stdout is cache-internal only and never appears in the CLI JSON contract.
+type cachedListData struct {
+	Data      model.CapabilityListData `json:"data"`
+	RawStdout string                   `json:"raw_stdout,omitempty"`
+}
+
 func readListCache(cacheDir, cacheKey, kind, fingerprint, installationID string) (model.CapabilityListData, bool, []model.Warning) {
-	store, err := cache.New[string, model.CapabilityListData](cache.Options{Dir: cacheDir, MaxSize: 16})
+	store, err := cache.New[string, cachedListData](cache.Options{Dir: cacheDir, MaxSize: 16})
 	if err != nil {
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache store cannot be opened", map[string]any{"dir": cacheDir, "cause": err.Error()})}
 	}
@@ -165,18 +289,24 @@ func readListCache(cacheDir, cacheKey, kind, fingerprint, installationID string)
 	if !ok {
 		return model.CapabilityListData{}, false, nil
 	}
-	if cached.Schema != model.CapabilityListSchema || cached.Kind != kind || cached.Fingerprint != fingerprint || cached.InstallationID != installationID {
+	if cached.Data.Schema != model.CapabilityListSchema || cached.Data.Kind != kind || cached.Data.Fingerprint != fingerprint || cached.Data.InstallationID != installationID {
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache is stale or corrupt", map[string]any{"dir": cacheDir})}
 	}
-	return cached, true, nil
+	data := cached.Data.Normalize()
+	if HasNativeTable(kind) && len(data.Entries) > 0 && strings.TrimSpace(cached.RawStdout) == "" {
+		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache is missing native raw output", map[string]any{"dir": cacheDir})}
+	}
+	data.SetNativeRaw(cached.RawStdout)
+	return data, true, nil
 }
 
 func writeListCache(cacheDir, cacheKey string, value model.CapabilityListData) *model.Warning {
-	store, err := cache.New[string, model.CapabilityListData](cache.Options{Dir: cacheDir, MaxSize: 16})
+	store, err := cache.New[string, cachedListData](cache.Options{Dir: cacheDir, MaxSize: 16})
 	if err != nil {
 		return new(newWarning(apperrors.W1007, "cannot write capability list cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
-	if err := store.Set(cacheKey, value); err != nil {
+	entry := cachedListData{Data: value.Normalize(), RawStdout: value.NativeRaw()}
+	if err := store.Set(cacheKey, entry); err != nil {
 		return new(newWarning(apperrors.W1007, "cannot write capability list cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
 	return nil

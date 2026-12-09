@@ -99,7 +99,14 @@ func checkTrio(ctx context.Context, opts Options, status model.EnvStatusData) (b
 	if status.CurrentType == model.CurrentPointerFile {
 		return false, "current is a pointer file; run env set or use current_target/bin", nil
 	}
-	binDir := filepath.Join(opts.DataRoot, "current", "bin")
+	currentDir := filepath.Join(opts.DataRoot, "current")
+	if info, err := os.Stat(currentDir); err != nil || !info.IsDir() {
+		if err != nil {
+			return false, "current link is not traversable: " + err.Error(), nil
+		}
+		return false, "current link does not resolve to a directory", nil
+	}
+	binDir := filepath.Join(currentDir, "bin")
 	runner := opts.Runner
 	if runner.Timeout <= 0 {
 		runner.Timeout = defaultProbeTimeout

@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.6 现行，契约已冻结
+> 状态：v1.2.7 现行，契约已冻结
 > 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表、常用参数（`options` / `basic` / `long` / `full`）与单 `-h <topic>` 快速查询；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
 > 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
@@ -31,7 +31,7 @@
 | `-sample_fmts` | sample_formats | `sample_formats[]` | `https://ffmpeg.org/ffmpeg-utils.html` |
 | `-buildconf` | buildconf | `buildconf[]` | `https://ffmpeg.org/general.html` |
 
-注：默认输出精简结构化数据（不含 `raw` 字段）；仅当传入全局 `--raw` 标志时才输出 `raw`。
+注：默认输出精简结构化数据（不含 `raw` 字段）；仅当传入全局 `--raw` 标志时才输出 `raw`。对于原生输出带列头的三类列表（`-pix_fmts` / `-sample_fmts` / `-layouts`），`--raw` 的人类输出直接展示 FFmpeg 完整原始表格（含图例、表头和数据行；若同时传入 `--match` 或 `--flags`，则保留原生图例与列头并仅展示匹配行）；默认输出仍为精简结构化文本，FLAGS 仍使用完整可读标签，JSON v1 契约不新增任何额外字段。
 
 ---
 
@@ -87,7 +87,7 @@
 
 缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
 
-- 缓存规格版本：`capability-commands-v7`（纳入 18 项命令、完整可读标志、枚举可选值 `values`、常用参数解析、带锚点官方文档链接与可复现 `command_line`；旧缓存因 fingerprint 变化自动刷新）；
+- 缓存规格版本：`capability-commands-v8`（单列表缓存前缀 `list-v2:`，内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
 - `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
 - 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。
@@ -116,5 +116,6 @@ one-more-ffmpeg capabilities options --match pix_fmt               # 按关键�
 one-more-ffmpeg capabilities topic encoder=libopenh264             # 编码器 AVOptions + 缩进枚举值 + #libopenh264 文档锚点
 one-more-ffmpeg capabilities topic filter=scale --match matrix     # 滤镜 AVOptions（无 - 前缀）+ 枚举值过滤
 one-more-ffmpeg --log-level debug capabilities topic encoder=libx264  # 开启日志查看所执行的 ffmpeg 命令
+one-more-ffmpeg capabilities pix-fmts --raw                        # 展示 FFmpeg 原生完整表格（含图例与列头）
 one-more-ffmpeg capabilities --raw topic encoder=libx264           # 附带 FFmpeg 原始输出
 ```
