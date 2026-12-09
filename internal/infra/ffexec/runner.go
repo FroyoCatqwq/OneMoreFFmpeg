@@ -198,6 +198,10 @@ func (r Runner) Run(ctx context.Context, executable string, args ...string) (Res
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 
+	if reporter := commandReporterFrom(ctx); reporter != nil {
+		reporter(executable, append([]string(nil), args...))
+	}
+
 	start := time.Now()
 	err := cmd.Run()
 	duration := time.Since(start)

@@ -1,6 +1,6 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.2.1+ 现行；CLI 外部契约冻结（20 命令：18 冻结 + 2 实验性 / 17 个 `/v1` schema）
+> 状态：v1.2.5 现行；CLI 外部契约冻结（20 个冻结命令 / 18 个 `/v1` schema）
 > 默认 provider：**official**（FFmpeg-Builds 官方 latest 快照）；可选：用户自定义 URL。
 > 解析细则：[`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md)；CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
@@ -18,7 +18,7 @@
 
 ### 命名规则（数据驱动，不写死在逻辑中）
 
-所有上游命名约定集中在 `internal/provider/official` 的 `Rules` 结构中：
+所有上游命名约定集中在 `internal/feature/provider/official` 的 `Rules` 结构中：
 
 | 字段 | 默认值 | 说明 |
 |---|---|---|
@@ -41,7 +41,7 @@ omf provider list --json
 omf resolve --provider my-ffmpeg --json > release.json
 ```
 
-- URL 必须指向 `zip` / `tar.xz` / `tar.gz` / `tar.zst` 归档；
+- URL 必须指向 `zip` / `tar.xz` / `tar.gz` / `tar.zst` 归档（`official` 与 `custom` 为保留 provider ID）；
 - SHA-256 必填（64 位 hex），下载时强制校验；可选 `checksums_url` 提供第二信源；
 - `provider list` 显示内置 official + 用户自定义。
 

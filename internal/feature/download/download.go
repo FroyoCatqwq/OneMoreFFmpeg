@@ -50,6 +50,7 @@ type Options struct {
 	Timeout      time.Duration
 	Proxy        string // optional http(s):// or socks5(h):// proxy URL
 	GitHubMirror string // auto (default), gh-proxy, off, or comma-separated https:// mirror URLs
+	CAPath       string // optional PEM bundle for private CA custom URLs
 	HTTPClient   *http.Client
 	Now          func() time.Time
 
@@ -92,7 +93,7 @@ func New(options Options) (*Downloader, error) {
 	var tr *http.Transport
 	if options.HTTPClient == nil {
 		var err error
-		tr, err = netpolicy.NewTransport(options.Timeout, options.Proxy)
+		tr, err = netpolicy.NewTransportWithCA(options.Timeout, options.Proxy, options.CAPath)
 		if err != nil {
 			return nil, err
 		}

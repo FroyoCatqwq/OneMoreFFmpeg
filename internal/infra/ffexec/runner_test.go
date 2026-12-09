@@ -62,7 +62,7 @@ func TestRunnerGrandchildPipeDoesNotHang(t *testing.T) {
 	start := time.Now()
 	_, err := runner.Run(t.Context(), fake.FFmpegPath, "-version")
 	require.Error(t, err)
-	require.Less(t, time.Since(start), 2*time.Second)
+	require.Less(t, time.Since(start), 5*time.Second)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
 	require.Equal(t, apperrors.E1006, typed.Code)

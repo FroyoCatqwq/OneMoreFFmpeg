@@ -1,6 +1,6 @@
 # FFmpeg 发现与可用性校验
 
-> 状态：v1.2.1+ 现行，契约已冻结
+> 状态：v1.2.5 现行，契约已冻结
 > 原则：先只读、显式扫描、结果可审计、不误删
 > 当前不做包管理器识别
 > 实现入口：`internal/feature/detect/`；CLI：`detect` / `validate`
@@ -89,7 +89,7 @@ LAE_FFMPEG_DIR
 
 ## 4. 常见目录：Windows
 
-当前只检查常见目录，不专门解析包管理器：
+当前检查 OneMoreFFmpeg 受管目录（`<data-root>/current/bin`、`<data-root>/apps/<provider>/<tag>/<sha>/bin`）与常见系统目录，不专门解析包管理器：
 
 ```text
 C:\ffmpeg\bin
@@ -115,7 +115,7 @@ C:\Program Files\ffmpeg\bin
 
 ## 5. 常见目录：Linux
 
-当前只检查常见目录，不专门解析包管理器：
+当前检查 OneMoreFFmpeg 受管目录（`<data-root>/current/bin`、`<data-root>/apps/<provider>/<tag>/<sha>/bin`）与常见系统目录，不专门解析包管理器：
 
 ```text
 /usr/bin
@@ -202,6 +202,7 @@ rootKey(canonical(root_dir))     # canonical 解析 symlink；Windows 转小写
 规则：
 
 - 只按根目录去重，不把二进制 hash 放进 key；hash 只用于 `fingerprint` / `id`；
+- Windows 沿路径链解析 NTFS junction（如 `<data-root>/current/bin` → `<data-root>/apps/.../bin`），Linux 识别受管 POSIX shim（含 `# OneMoreFFmpeg managed shim`）并映射回真实二进制目录，避免同一次安装被重复发现；
 - 同一目录多个硬链接只保留一个；
 - 同一目录被多个 source 发现时合并 `sources[]`，priority 取最小值；
 - 无任何 ffmpeg/ffprobe/ffplay 的候选会被丢弃，不产出“幽灵安装”；
@@ -304,13 +305,14 @@ scan
 detect --dir <PATH> [--recursive] [--json]
 detect --scan [--roots <CSV>] [--max-depth N] [--max-files N] [--timeout SEC] [--json]
 detect --no-path --no-env --no-common --json
-validate --dir <PATH> --json
-validate --installation-id <ID> --json
+validate [--dir <PATH> | --ffmpeg <EXE> | --installation-id <ID>] [--json]
 ```
 
 实现规则：
 
 - `detect` 默认执行校验；`--no-validate` 只做发现与 hash；
+- `validate` 省略定位参数时自动发现：仅 1 个候选自动选中；多个候选时交互终端提示编号选择，非交互/CI/`--json` 返回 `OMF-E7001` 及候选清单；
 - `validate --installation-id` 不依赖持久化数据库，会重新执行默认发现但不启用 `--scan`；
-- `validate --dir` 只校验显式目录；
+- `validate --dir` / `--ffmpeg` 只校验显式路径；
+- 人类非 `--quiet` 模式下，调用 `ffmpeg`/`ffprobe`/`ffplay` 前会在 stderr 打印可复现命令 `running: <command>`；
 - 所有命令都不写磁盘、不改 PATH、不下载、不安装。

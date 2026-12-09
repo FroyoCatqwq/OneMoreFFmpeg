@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> 状态：v1.2.1+ 现行，CLI 外部契约已冻结
+> 状态：v1.2.5 现行，CLI 外部契约已冻结
 > 原则：默认只读、显式写入、先备份后修改、可回滚
 > 当前不做包管理器识别与包管理器共存逻辑
 
@@ -15,7 +15,8 @@
 | `FFMPEG_DIR` | 通用 FFmpeg 根目录 | 可选写入，需显式 |
 | `LAE_FFMPEG_DIR` | 与 LAE / VideoDamage 兼容 | 默认不写，除非 `--lae-compat` |
 | `GITHUB_TOKEN` | GitHub API 可选 token | 只读，不持久化 |
-| `HTTPS_PROXY` / `HTTP_PROXY` | 网络代理 | 只读，不持久化 |
+| `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 网络代理（含 HTTP/HTTPS/SOCKS5/SOCKS5H） | 只读，不持久化 |
+| `ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` | 覆盖 `config.toml` 的代理与 GitHub 镜像加速设置 | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_HOME` | data root 覆盖 | 只读，本项目不写 |
 
 覆盖本项目管理的三个变量（旧值写入 journal 供回滚），不触碰其它变量。
@@ -50,7 +51,7 @@ Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_
 
 规则：
 
-- `internal/paths` 是唯一解析入口，命令不得自行拼接平台路径；
+- `internal/infra/paths` 是唯一解析入口，命令不得自行拼接平台路径；
 - `--cache-dir`（CLI）优先于默认值；下载目录由 `[download] dir` 覆盖 `<data-root>/downloads`；
 - data root 不可判定时返回 `OMF-E9003`，不静默回退到当前工作目录；
 - Windows 不使用 `XDG_*`；Linux 不读 `LOCALAPPDATA`；
@@ -139,10 +140,9 @@ Chocolatey
 
 - 不改 `/etc/profile`；
 - 不改 `/etc/environment`；
-- 在 `~/.profile` 维护一个托管块（可用 `--no-shell-rc` 跳过），没有指定任意 rc 路径的参数；
-- 不要求 root；
-- 优先在 `~/.local/bin` 创建 shim/symlink；
-- 若 `~/.local/bin` 不在 PATH，报告 warning 并给出添加命令，但默认会在 ~/.profile 写入一个托管块（可用 --no-shell-rc 跳过）。
+- 在 `~/.profile`、`~/.bashrc`、`~/.zshrc` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块（可用 `--no-shell-rc` 跳过），系统级写 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`（若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）；
+- 不要求 root（用户级）；
+- 在 `~/.local/bin` 创建受管 shims（`ffmpeg` / `ffprobe` / `ffplay` / `one-more-ffmpeg`）；
 
 ### 4.2 shim
 
@@ -210,7 +210,7 @@ Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / poin
 
 ## 6. Journal
 
-每次写入在 `<data-root>/journal/<id>.json` 生成一条记录（`internal/journal.Record`）：
+每次写入在 `<data-root>/journal/<id>.json` 生成一条记录（`internal/feature/journal.Record`）：
 
 ```json
 {
@@ -234,7 +234,7 @@ Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / poin
 
 - 先写 journal，再改系统；每步成功后更新记录；全部成功才标记 `committed`；
 - 失败自动 rollback 并把状态置为 `failed`（含 `error` / `undo_error`）；rollback 失败也要保留记录并报错；
-- journal 文件由 `lockedfile.Write` 原子写入（可能在同目录留下锁/sidecar 文件，勿手工删除）；
+- journal 文件由 `internal/infra/fsatomic.WriteFile` 原子写入（temp + Sync + Rename）；
 - journal 不保存 token / 密码。
 
 ---

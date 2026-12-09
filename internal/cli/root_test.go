@@ -258,6 +258,26 @@ func TestCapabilitiesProbeTimeoutIsIndependentOfDetectBudget(t *testing.T) {
 	require.Equal(t, "OMF-E1001", obj.Code)
 }
 
+func TestEnvProxyOverridesConfigFile(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(paths.HomeEnv, root)
+	cfgPath := filepath.Join(root, "config.toml")
+	// Config sets a valid proxy; ONE_MORE_FFMPEG_PROXY sets an invalid scheme.
+	// If env correctly takes precedence over config.toml, resolve must reject
+	// the env proxy with OMF-E7005 instead of keeping the config.toml proxy.
+	body := "schema = \"onemoreffmpeg.config/v1\"\n[network]\nproxy = \"http://127.0.0.1:7890\"\n"
+	require.NoError(t, os.WriteFile(cfgPath, []byte(body), 0o644))
+	t.Setenv("ONE_MORE_FFMPEG_PROXY", "ftp://invalid.proxy:21")
+
+	opts, stdout, _ := testOptions("--config", cfgPath, "resolve", "--json")
+	code := appcli.Run(t.Context(), opts)
+	require.Equal(t, 2, code)
+
+	var obj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E7005", obj.Code)
+}
+
 func TestCapabilitiesRejectsRelativeCacheDir(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	setCapabilityEnv(t, fake)

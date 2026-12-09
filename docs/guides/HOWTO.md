@@ -22,33 +22,36 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器�
 |---|---|
 | **data-root** | 所有下载/安装/记录的「家目录」。Linux：`~/.local/share/onemoreffmpeg`；Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`。 |
 | **current** | 一个指向「当前启用版本」的链接。`ffmpeg` 命令最终就是指向 `current/bin/ffmpeg`。**没有 current，ffmpeg 就用不了。** |
-| **PATH / shim** | 让终端能找到 `ffmpeg` 的机制。Linux 在 `~/.local/bin` 放转发脚本（shim）；Windows 改用户 PATH。**这一步由 `env set` 完成，`install` 不会自动做。** |
-| **dry-run** | 所有写操作（install/uninstall/env/provider add）**默认只预览、不改动**，必须加 `--apply` 才真正执行。 |
+| **PATH / shim** | 让终端能找到 `ffmpeg` 与 `one-more-ffmpeg` 的机制。Linux 在 `~/.local/bin` 放转发脚本（shim）并更新 `~/.profile`/`~/.bashrc`/`~/.zshrc`/fish 配置；Windows 改用户 PATH 并为带版本后缀的 exe 生成 `one-more-ffmpeg.cmd`。**`install --apply` 与 `one-install` 默认会自动完成这一步（传 `--no-env` 可跳过），也可单独执行 `env set --apply`。** |
+| **dry-run** | 常规写操作（`install`/`uninstall`/`env`/`provider add`/`update`）**默认只预览、不改动**，必须加 `--apply` 才真正执行；一键命令 `one-install` / `one-uninstall` 默认直接生效，传 `--dry-run` 预览。 |
 | **journal** | 每次写操作的流水记录，出了问题可以 `journal rollback` 回滚。 |
 
-> 一句话记住正确顺序：**install --apply（装好，建立 current）→ env set --apply（接进 PATH）→ 开新终端 → ffmpeg 可用**。
-> 想一步到位也可直接运行一键命令 `omf one-key-install-ffmpeg`（或简写 `omf one-install`，默认包含下载 + 安装 + `env set`；预览加 `--dry-run`，下载支持 `--proxy` 与 `--github-mirror gh-proxy` 加速），然后开新终端。
+> 一句话记住最省事用法：直接运行 **`omf one-install`**（`one-key-install-ffmpeg` 的别名，默认完成解析、下载、安装、建立 `current` 与多 Shell PATH/env 配置；支持 `--proxy` 与 `--github-mirror gh-proxy` 加速），然后**开新终端**即可使用 `ffmpeg` 和 `one-more-ffmpeg`。
+> 如需分步可控流程：**`resolve` → `download` → `install --apply`（自动建 `current` 并配好 PATH/env，加 `--no-env` 则手动 `env set --apply`）→ 开新终端 → `ffmpeg` 可用**。
 
 ---
 
 ## 2. 最短正确流程（Linux）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.2.1-linux-amd64`。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.2.5-linux-amd64`。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.2.1-linux-amd64
-alias omf=./one-more-ffmpeg-v1.2.1-linux-amd64
+chmod +x one-more-ffmpeg-v1.2.5-linux-amd64
+alias omf=./one-more-ffmpeg-v1.2.5-linux-amd64
 
 # 1) 确认能跑
 omf version
-# 期望：OneMoreFFmpeg 1.2.1 (...) linux/amd64 ...
+# 期望：OneMoreFFmpeg 1.2.5 (...) linux/amd64 ...
 
-# 可选捷径（一键安装）：一条命令完成解析、下载、安装并写 PATH/shim（也可用别名 one-install）
-# omf one-key-install-ffmpeg
+# 推荐捷径（一键安装）：一条命令完成解析、下载、安装并写 bash/zsh/fish PATH/shim
+omf one-install
+# 如需走代理或优先使用 gh-proxy 加速：
+# omf --proxy socks5://127.0.0.1:1080 one-install
+# omf --github-mirror gh-proxy one-install
 
-# 2) 标准分步流程：解析官方 FFmpeg-Builds 最新快照（默认 gpl/static/x86_64），然后下载安装。
-#    无需注册 provider：official 是内置默认来源，且会自动匹配当前平台 target。
+# 或标准分步流程：解析官方 FFmpeg-Builds 最新快照（默认 gpl/static/x86_64），然后下载安装。
+# 无需注册 provider：official 是内置默认来源，且会自动匹配当前平台 target。
 omf resolve --json > release.json
 omf download --release release.json
 omf install --release release.json --apply
@@ -56,23 +59,18 @@ omf install --release release.json --apply
 #   root: /home/you/.local/share/onemoreffmpeg/apps/official/...
 #   current: symlink          <-- 看到 current 不是 missing 就对了
 #   installation: inst-...
+#   env: applied=true journal=journal-...
+#   open a new shell to use ffmpeg and one-more-ffmpeg
+# （若 install 时加了 --no-env，可再单独执行 omf env set --apply）
 
-# 3) 体检：此时 current 应已存在，但 PATH 还没接
-omf doctor
-# current_exists: true ... 但 path_contains_current 可能还是 false（正常，下一步解决）
-
-# 4) 把 ffmpeg 接进 PATH（创建 shim + 写 ~/.profile）
-omf env set --apply
-# 期望：set: applied=true journal=journal-...
-
-# 5) 关键：打开一个【新终端】（或执行 source ~/.profile）
+# 2) 关键：打开一个【新终端】（或执行 source ~/.profile / ~/.bashrc / ~/.zshrc）
 #    当前这个终端不会立刻看到新 PATH！
 
-# 6) 在新终端里验证
+# 3) 在新终端里验证
 ffmpeg -version
-# 期望：ffmpeg version 9.0 ... （成功！）
+# 期望：ffmpeg version ... （成功！）
 
-# 7) 再体检，应全绿
+# 4) 体检，应全绿
 omf doctor
 # healthy: true
 ```
@@ -83,19 +81,22 @@ omf doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.2.1-windows-amd64.exe`，在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.2.5-windows-amd64.exe`，在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.2.1-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.2.5-windows-amd64.exe omf.exe
 
 .\omf.exe version
-.\omf.exe resolve --json > release.json && .\omf.exe download --release release.json && .\omf.exe install --release release.json --apply  # 下载安装并建 current
-.\omf.exe env set --apply                    # 写 HKCU 用户环境并广播
-# 或者使用一键命令替代上面两步：.\omf.exe one-key-install-ffmpeg（或 .\omf.exe one-install）
+# 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
+.\omf.exe one-install
+# 或分步执行：
+# .\omf.exe resolve --json | Out-File -Encoding utf8 release.json
+# .\omf.exe download --release release.json
+# .\omf.exe install --release release.json --apply
 # 关键：【关掉当前 PowerShell，开一个新的】
 ffmpeg -version                              # 新窗口里验证
-.\omf.exe doctor                             # healthy: true
+one-more-ffmpeg doctor                       # healthy: true
 ```
 
 > Windows 不需要 `source`，但**必须开新终端**才能看到新 PATH。
@@ -107,19 +108,19 @@ ffmpeg -version                              # 新窗口里验证
 | 命令 | 作用 | 会改东西吗 |
 |---|---|---|
 | `version` | 看版本 | 否 |
-| `install --apply` | 从 release/artifact 校验+解压+建立 current（仅 `--release` 未提供 `--artifact` 时触发下载） | 是（默认 dry-run） |
-| `env set --apply` | 接 PATH / 写 shim / 写环境变量 | 是（默认 dry-run） |
+| `install --apply` | 从 release/artifact 校验+解压+建立 current，并默认配置多 Shell PATH/env（传 `--no-env` 或 `--no-current` 可跳过环境写入） | 是（默认 dry-run） |
+| `env set --apply` | 单独接 PATH / 写 shim / 写多 Shell profile 与环境变量 | 是（默认 dry-run） |
 | `doctor` | 体检，看哪里没接好 | 否 |
 | `env status` | 看 current / PATH / 变量现状 | 否 |
-| `detect` | 扫描系统里**已有的** FFmpeg（PATH/常见目录） | 否 |
+| `detect` | 扫描系统里**已有的**与受管目录下的 FFmpeg（自动去重 POSIX shim 与 junction） | 否 |
 | `uninstall --apply` | 把某版本移入 quarantine（省略 `--root` 时自动匹配 `current` 或唯一安装，可用 `--unset-env` 一并清理环境） | 是（默认 dry-run） |
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 一键安装 / 一键卸载（别名 `one-install` / `one-uninstall`，组合 download+install+env，默认直接生效，加 `--dry-run` 预览） | 是（默认 apply） |
 | `journal list` / `journal rollback --apply` | 看流水 / 回滚 | rollback 是 |
 | `provider list` / `provider add --apply` | 看 / 添加 provider | add 是（默认 dry-run） |
-| `capabilities --dir <root>` / `--only <kind>` | 检查 FFmpeg 能力（默认走缓存） | 否（只读，写缓存文件） |
-| `update` / `update --apply` | 检查新版 / 自更新本程序 | apply 是（默认 dry-run） |
+| `capabilities` / `capabilities <kind>` / `capabilities topic <topic>` | 检查 FFmpeg 18 项能力（自动发现、完整可读标志、官方文档链接、可复现 FFmpeg 命令，默认走缓存） | 否（只读，写缓存文件） |
+| `update` / `update --apply` | 检查新版（严格只读） / 自更新本程序 | apply 是（默认 dry-run） |
 
-> `detect` 扫的是「系统里已经能找到的」FFmpeg。你刚 `install` 完、还没 `env set` 时，它不在 PATH 里，`detect` 可能显示 0——这**不代表安装失败**，用 `doctor` 看托管安装才准。
+> **透明可复现命令**：每当 OneMoreFFmpeg 在人类模式下调用 `ffmpeg`/`ffprobe`/`ffplay`（如 `detect`、`validate`、`capabilities`、`doctor`、`install`），stderr 会打印 `running: <完整命令>`，能力列表与帮助输出还会附带 `command: ...` 行与 FFmpeg 官方文档链接——你可以直接复制命令用 `ffmpeg` 手动复现（传 `--quiet` 或 `--json` 时隐藏 `running:` 行）。
 
 ---
 
@@ -127,9 +128,9 @@ ffmpeg -version                              # 新窗口里验证
 
 对照常见踩坑（很多人第一次都会遇到）：
 
-### 坑 1：`install` 后直接敲 `ffmpeg` → command not found
-**原因**：`install` 只把 FFmpeg 放进 data-root 并建立 current，**没有接 PATH**。
-**解决**：还要跑 `omf env set --apply`，然后开新终端。
+### 坑 1：`install` 时传了 `--no-env` / `--no-current` 或漏了 `--apply`
+**原因**：默认 `install` 只是预览（dry-run），不会写入任何文件；若传入 `--no-env` 或 `--no-current`，则不会写 PATH/shim。
+**解决**：执行 `omf install --release release.json --apply`（或 `omf one-install`）；若只缺 PATH，再执行 `omf env set --apply` 并开新终端。
 
 ### 坑 2：跑了 `env set` 还是不行
 **原因**：没加 `--apply`，那只是预览（输出 `applied=false`）。
@@ -259,16 +260,17 @@ omf update --json     # 机器可读输出；外部程序据此决定是否提�
 ```
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；
-- Windows 上正在运行的程序不能直接删除，新版本会先原子就位；遗留的 `.old` 备份会在下次运行 `update` 时自动清理，且不会干扰进度条显示。
+- Windows 上正在运行的程序不能直接删除，新版本会先原子就位；遗留的 `.old` 备份会在下次运行 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读），且不会干扰进度条显示。
 
-> 下载 FFmpeg 或 CLI 更新包时，如果终端是交互式的会使用 `vbauerster/mpb/v8` 渲染动画进度条（含百分比、速率与 ETA）；在 CI、`--json` 或输出被重定向（pipe）时改为纯文本阶段日志或完全不输出动画字符，stdout 始终只有 JSON。
+> 下载 FFmpeg 或 CLI 更新包时，如果终端是交互式的会使用 `vbauerster/mpb/v8` 渲染动画进度条（含百分比、速率与 ETA）；在 CI、`--json`、`--quiet` 或输出被重定向（pipe）时改为纯文本阶段日志或不输出，stdout 始终只有 JSON。
 
 ## 10. 下一步
 
 - 内置完整教程：`omf --in-detail-usage`
 - 进阶教程：[`USAGE.md`](USAGE.md)
+- 能力探测与可读标志：[`CAPABILITIES.md`](../reference/CAPABILITIES.md)
 - 系统要求与权限模型：[`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)
 - 全部错误码：[`ERROR_CODES.md`](../reference/ERROR_CODES.md)
 - 命令契约：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 
-记住那条黄金顺序就不会迷路：**`resolve` → `download` → `install --apply` → `env set --apply` → 开新终端 → `ffmpeg`**。
+记住最短用法就不会迷路：**`one-install` → 开新终端 → `ffmpeg`**（或分步 `resolve` → `download` → `install --apply` → 开新终端）。

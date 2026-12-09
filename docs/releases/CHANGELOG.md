@@ -2,6 +2,24 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.5] — 2026-12-09
+
+调用 FFmpeg 可复现命令透明展示、全量代码审查缺陷修复与全套文档对齐版本。
+
+### Added
+- **调用 FFmpeg 时展示可复现命令**：
+  - 在 `internal/infra/ffexec` 新增 `CommandReporter`、`WithCommandReporter` 与跨平台命令格式化 `FormatCommand`（POSIX 单引号转义与 Windows `CommandLineToArgvW` 兼容双引号转义）；
+  - 人类非 `--quiet` 模式下，每次实际调用 `ffmpeg`/`ffprobe`/`ffplay` 前会在 stderr 线程安全地打印 `running: <完整命令>`，方便用户直接复制复现；`--json` 与 `--quiet` 下静默不污染 stderr，`--log-level debug|trace` 下同步写入结构化调试日志；
+  - `capabilities` 全量/单列表/单 topic 人类输出附带 `command: <完整命令>` 行（缓存命中同样展示并按当前路径刷新）；JSON 输出新增可选字段 `command_line`（`CapabilityListData`、`CapabilityHelpData`、`CapabilityCommand`），能力缓存规格升至 `capability-commands-v6`。
+
+### Fixed
+- **受管目录 3 级路径发现**：修复 `detect` 的 `managedDirs()` 仅扫描 2 级目录（`apps/<provider>/<tag>`）而漏掉实际安装目录 `apps/<provider>/<tag>/<short-sha>/bin` 的 Bug。
+- **代理环境变量与 `NO_PROXY` 端口修复**：修复 `networkConfigFor` 中 `ONE_MORE_FFMPEG_PROXY` 无法覆盖 `config.toml` `[network].proxy` 的优先级缺陷；修复 `bypassNoProxy` 在默认端口（80/443）省略时被带显式非默认端口（如 `example.com:8443`）的 `NO_PROXY` 误命中的 Bug。
+- **`ca_path` 私密 CA 全链路透传**：新增 `netpolicy.ApplyCAPath` / `NewTransportWithCA` / `NewHTTPClientWithCA`，将 `config.toml` `[network].ca_path` 透传至 `resolve`、`download`、`install`、`one-key-install-ffmpeg` 与 `update` 全链路；`urlpolicy` 不可读 CA 文件改为返回规范错误码 `OMF-E7007`。
+- **自更新可靠性修复**：修复 `update --apply` 复用 30 秒整包请求超时导致慢网速下大二进制下载中断的问题（改为仅连接阶段超时）；修复镜像回退时 `selfupdate` 进度条资源未关闭重置的缺陷；默认无参数 `update` 恢复严格只读（仅 `--apply`/`--recover` 清理 `.old` 备份）。
+- **Provider / CLI / 缓存 / 测试稳定性修复**：保留 `"official"` provider ID 防止 `provider add --id official` 遮蔽内置官方源；`--quiet` 同步抑制 `download`/`install`/`one-install`/`update` 进度条；同步 `capabilities list` / `<kind>` 的 `--flags` 帮助文案；`readListCache` 补齐 `installation_id` 校验与 `cacheWarnings` 合并；放宽 Windows 负载下 `TestRunnerGrandchildPipeDoesNotHang` 的耗时上限避免偶发误报。
+- **全套文档与内置 Detail Usage 对齐**：更新 `internal/cli/usage.go`（`--in-detail-usage`）、`README.md`、`docs/README.md`、`docs/guides/*`、`docs/reference/*`（含 man 页、`contract.schema.json` 与 golden 示例）、`config.example.toml`、`SECURITY.md` 与 `examples/external-caller/README.md` 至 `v1.2.5`。
+
 ## [1.2.4] — 2026-12-08
 
 能力探测标志全面可读化、FFmpeg 官方文档指引、HTTP/SOCKS5 代理与 `gh-proxy` 加速回退、Linux `.tar.xz` 大字典修复与一键命令转正版本。

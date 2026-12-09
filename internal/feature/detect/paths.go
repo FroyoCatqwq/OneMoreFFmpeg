@@ -324,6 +324,19 @@ func managedDirs() []string {
 			tagDir := filepath.Join(provDir, tag.Name())
 			addIfDir(filepath.Join(tagDir, "bin"))
 			addIfDir(tagDir)
+			// Managed installs live at <data-root>/apps/<provider>/<tag>/<short-sha>/bin.
+			shas, err := os.ReadDir(tagDir)
+			if err != nil {
+				continue
+			}
+			for _, sha := range shas {
+				if !sha.IsDir() || sha.Name() == "bin" {
+					continue
+				}
+				installDir := filepath.Join(tagDir, sha.Name())
+				addIfDir(filepath.Join(installDir, "bin"))
+				addIfDir(installDir)
+			}
 		}
 	}
 	return out

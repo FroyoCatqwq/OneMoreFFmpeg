@@ -1,6 +1,6 @@
 # 平台环境变量与 current 指针细则
 
-> 状态：v1.2.1+ 现行，CLI 外部契约已冻结
+> 状态：v1.2.5 现行，CLI 外部契约已冻结
 > 日期：2026-11-10
 > 配套：[`ENVIRONMENT.md`](ENVIRONMENT.md)、[`ERROR_CODES.md`](ERROR_CODES.md)、[`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
@@ -192,7 +192,7 @@ LAE_FFMPEG_DIR
 ## 6. Linux shell rc
 
 `--no-shell-rc`（bool）可跳过修改 shell rc。**没有**「指定任意 rc 路径」的参数：
-写哪一份 profile 由平台规则与 `internal/env/rollback_guard.go` 的白名单决定
+写哪一份 profile 由平台规则与 `internal/feature/env/rollback_guard.go` 的白名单决定
 （`~/.profile` / `/etc/profile.d/onemoreffmpeg.sh`），这是防止 journal 被改写到任意路径的安全边界。
 
 限制：
@@ -200,7 +200,7 @@ LAE_FFMPEG_DIR
 - 只接受两个固定路径：用户级 `~/.profile` 与系统级 `/etc/profile.d/onemoreffmpeg.sh`
   （系统级需要真实提权；不校验 owner，而是通过临时文件 + 原子 rename 替换）；
 - 写入前备份到 `<data-root>/journal/profile-*.bak`；
-- 使用受控块（标记来自 `internal/env` 的 `shellRCMarkerStart/End`）：
+- 使用受控块（标记来自 `internal/feature/env` 的 `shellRCMarkerStart/End`）：
 
 ```text
 # >>> OneMoreFFmpeg >>>
@@ -217,7 +217,7 @@ export PATH="..."
 
 ## 7. journal
 
-每次 env / install 写入必须在 `<data-root>/journal/<id>.json` 生成 `internal/journal.Record`：
+每次 env / install 写入必须在 `<data-root>/journal/<id>.json` 生成 `internal/feature/journal.Record`：
 
 ```json
 {

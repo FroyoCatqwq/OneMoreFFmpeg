@@ -5,7 +5,7 @@
   "data": {
     "schema": "onemoreffmpeg.capability-list/v1",
     "installation_id": "inst-0123456789abcdef",
-    "fingerprint": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "kind": "encoders",
     "entries": [
       {
@@ -14,7 +14,8 @@
         "description": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10"
       }
     ],
-    "command": "ffmpeg -hide_banner -encoders",
+    "command": "-encoders",
+    "command_line": "/usr/bin/ffmpeg -encoders",
     "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html",
     "warnings": []
   }

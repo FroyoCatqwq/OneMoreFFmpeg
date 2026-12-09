@@ -10,6 +10,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/cache"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 )
 
 // CollectHelp runs only `ffmpeg -h <topic>` and returns the parsed topic help.
@@ -57,9 +58,11 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 		if !opts.Refresh {
 			if cached, ok, cacheWarnings := readHelpCache(cacheDir, cacheKey, topic, fingerprint, opts.Installation.ID); ok {
 				cached.CacheHit = true
+				cached.CommandLine = ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args)
 				if opts.Installation.FFplay == "" {
 					cached.Warnings = ensureWarning(cached.Warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
 				}
+				cached.Warnings = mergeWarnings(cached.Warnings, cacheWarnings)
 				return cached.Normalize(), nil
 			} else {
 				cacheReadWarnings = cacheWarnings
@@ -105,6 +108,7 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 		Fingerprint:    fingerprint,
 		Topic:          topic,
 		Command:        strings.Join(spec.Args, " "),
+		CommandLine:    ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args),
 		DocsURL:        DocsURLForTopic(topic),
 		Found:          command.OK,
 		StdoutSHA256:   raw[spec.Key].StdoutSHA256,

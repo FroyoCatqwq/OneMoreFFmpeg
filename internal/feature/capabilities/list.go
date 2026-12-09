@@ -10,6 +10,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/cache"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 )
 
 // IsCapabilityKind reports whether kind is a supported single-list query.
@@ -90,14 +91,16 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 			return model.CapabilityListData{}, cacheErr
 		}
 		if !opts.Refresh {
-			if cached, ok, cacheWarnings := readListCache(cacheDir, cacheKey, kind, fingerprint); ok {
+			if cached, ok, cacheWarnings := readListCache(cacheDir, cacheKey, kind, fingerprint, opts.Installation.ID); ok {
 				cached.CacheHit = true
+				cached.CommandLine = ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args)
 				// A cached list must reflect the CURRENT trio state: ffplay may
 				// have gone missing after this list was cached. The full
 				// collector adds the same W1001 on a cache hit (see collect()).
 				if opts.Installation.FFplay == "" {
 					cached.Warnings = ensureWarning(cached.Warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
 				}
+				cached.Warnings = mergeWarnings(cached.Warnings, cacheWarnings)
 				return cached.Normalize(), nil
 			} else {
 				cacheReadWarnings = cacheWarnings
@@ -137,6 +140,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 		Kind:           kind,
 		Entries:        entries,
 		Command:        strings.Join(spec.Args, " "),
+		CommandLine:    ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args),
 		DocsURL:        DocsURLForKind(kind),
 		Warnings:       warnings,
 	}
@@ -149,7 +153,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 	return result, nil
 }
 
-func readListCache(cacheDir, cacheKey, kind, fingerprint string) (model.CapabilityListData, bool, []model.Warning) {
+func readListCache(cacheDir, cacheKey, kind, fingerprint, installationID string) (model.CapabilityListData, bool, []model.Warning) {
 	store, err := cache.New[string, model.CapabilityListData](cache.Options{Dir: cacheDir, MaxSize: 16})
 	if err != nil {
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache store cannot be opened", map[string]any{"dir": cacheDir, "cause": err.Error()})}
@@ -161,7 +165,7 @@ func readListCache(cacheDir, cacheKey, kind, fingerprint string) (model.Capabili
 	if !ok {
 		return model.CapabilityListData{}, false, nil
 	}
-	if cached.Schema != model.CapabilityListSchema || cached.Kind != kind || cached.Fingerprint != fingerprint {
+	if cached.Schema != model.CapabilityListSchema || cached.Kind != kind || cached.Fingerprint != fingerprint || cached.InstallationID != installationID {
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache is stale or corrupt", map[string]any{"dir": cacheDir})}
 	}
 	return cached, true, nil

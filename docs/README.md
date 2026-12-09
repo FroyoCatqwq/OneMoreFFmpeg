@@ -1,7 +1,7 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
-> 当前版本 **v1.2.4**（唯一受支持版本）；CLI 外部契约（20 个命令 / 18 个 `/v1` schema）保持冻结兼容。
+> 当前版本 **v1.2.5**（唯一受支持版本）；CLI 外部契约（20 个命令 / 18 个 `/v1` schema）保持冻结兼容。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为四类（guides / reference / development / releases）；描述当前 `main` 分支的现行实现。
@@ -46,7 +46,7 @@
 ## 4. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 完整变更记录；
-- [`releases/release-v1.2.4.md`](releases/release-v1.2.4.md) — 当前版本发布说明。
+- [`releases/release-v1.2.5.md`](releases/release-v1.2.5.md) — 当前版本发布说明。
 
 ## 5. 决策快照
 
@@ -57,10 +57,10 @@
 | CLI | `one-more-ffmpeg`（一键命令提供 `one-install` / `one-uninstall` 子命令别名） |
 | 安装来源 | 默认 official（FFmpeg-Builds latest 快照，gpl/static/x86_64）+ 可选自定义 URL |
 | 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`）与 `--github-mirror`（默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
-| 能力命令 | 18 项 FFmpeg 探测（完整可读标志 + 官方 `ffmpeg.org` 文档链接 + 单列表与单 `-h <topic>` 快速查询） |
+| 能力命令 | 18 项 FFmpeg 探测（完整可读标志 + 官方 `ffmpeg.org` 文档链接 + 可复现命令展示 + 单列表与单 `-h <topic>` 快速查询） |
 | 对外契约 | 20 个冻结命令 / 18 个 `/v1` data schema / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
 | 外部集成 | 只调用 CLI 可执行文件；不提供 Go API / 插件 / JSON-RPC / C ABI |
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
 | 质量门禁 | gofmt / vet / golangci-lint v2（含 gosec） / test -race / govulncheck / fuzz + Windows/Linux e2e |
-| 当前基线 | **v1.2.4**（唯一受支持版本） |
+| 当前基线 | **v1.2.5**（唯一受支持版本） |

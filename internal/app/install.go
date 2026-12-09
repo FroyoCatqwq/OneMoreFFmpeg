@@ -31,6 +31,7 @@ type InstallRequest struct {
 	Timeout      time.Duration
 	Proxy        string
 	GitHubMirror string
+	CAPath       string
 	Apply        bool
 	Force        bool
 	NoCurrent    bool
@@ -102,6 +103,7 @@ func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, err
 		Timeout:      req.Timeout,
 		Proxy:        req.Proxy,
 		GitHubMirror: req.GitHubMirror,
+		CAPath:       req.CAPath,
 		Warn:         req.Warn,
 		Progress:     req.Progress,
 	})

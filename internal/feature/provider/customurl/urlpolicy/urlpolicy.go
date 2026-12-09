@@ -6,7 +6,6 @@ package urlpolicy
 import (
 	"crypto/tls"
 	"crypto/x509"
-	"fmt"
 	"net/http"
 	"os"
 
@@ -71,7 +70,7 @@ func NewClient(base *http.Client, p Policy) (*http.Client, error) {
 		if p.CAPath != "" {
 			pem, err := os.ReadFile(p.CAPath)
 			if err != nil {
-				return nil, fmt.Errorf("read CA file: %w", err)
+				return nil, apperrors.New(apperrors.E7007, "CA file cannot be read").WithCause(err.Error())
 			}
 			pool, err := x509.SystemCertPool()
 			if err != nil || pool == nil {

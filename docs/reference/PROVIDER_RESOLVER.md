@@ -1,6 +1,6 @@
 # Provider 解析细则
 
-> 状态：v1.2.1+ 现行；默认 **official**（FFmpeg-Builds latest 快照）+ 可选自定义 URL provider。
+> 状态：v1.2.5 现行；默认 **official**（FFmpeg-Builds latest 快照）+ 可选自定义 URL provider。
 > CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)；错误码见 [`ERROR_CODES.md`](ERROR_CODES.md)
 
 ---

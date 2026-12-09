@@ -226,10 +226,68 @@ func TestDefaultHumanOutputIsConciseAcrossCommands(t *testing.T) {
 	require.Contains(t, stdout.String(), "status=")
 
 	// capabilities all human prints concise counts summary
-	opts, stdout, _ = testOptions("capabilities", "--dir", fake.Dir, "--no-cache")
+	opts, stdout, stderr := testOptions("capabilities", "--dir", fake.Dir, "--no-cache")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts))
 	require.False(t, json.Valid(stdout.Bytes()))
 	require.Contains(t, stdout.String(), "capabilities: inst-")
 	require.Contains(t, stdout.String(), "hwaccels=")
 	require.Contains(t, stdout.String(), "buildconf=")
+	require.Contains(t, stdout.String(), "command: ")
+	require.Contains(t, stderr.String(), "running: ")
+	require.Contains(t, stderr.String(), "-encoders")
+}
+
+func TestFFmpegCommandEchoAndReproducibility(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	setCapabilityEnv(t, fake)
+	cacheDir := t.TempDir()
+
+	// 1. Human mode prints reproducible `running:` commands to stderr and `command:` on stdout.
+	opts, stdout, stderr := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--cache-dir", cacheDir)
+	require.Equal(t, 0, appcli.Run(t.Context(), opts))
+	require.Contains(t, stderr.String(), "running: ")
+	require.Contains(t, stderr.String(), "-encoders")
+	require.Contains(t, stdout.String(), "command: ")
+	require.Contains(t, stdout.String(), "-encoders")
+
+	// 2. Cache hit still reports reproducible `command:` on stdout.
+	optsCached, stdoutCached, stderrCached := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--cache-dir", cacheDir)
+	require.Equal(t, 0, appcli.Run(t.Context(), optsCached))
+	require.Contains(t, stdoutCached.String(), "cache=true")
+	require.Contains(t, stdoutCached.String(), "command: ")
+	require.Contains(t, stdoutCached.String(), "-encoders")
+	require.NotContains(t, stderrCached.String(), "-encoders")
+
+	// 3. Help topic human output reports `command:` and `running:`.
+	optsTopic, stdoutTopic, stderrTopic := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsTopic))
+	require.Contains(t, stderrTopic.String(), "running: ")
+	require.Contains(t, stderrTopic.String(), "-h encoder=libx264")
+	require.Contains(t, stdoutTopic.String(), "command: ")
+	require.Contains(t, stdoutTopic.String(), "-h encoder=libx264")
+
+	// 4. --quiet suppresses `running:` lines on stderr.
+	optsQuiet, stdoutQuiet, stderrQuiet := testOptions("--quiet", "capabilities", "encoders", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsQuiet))
+	require.NotContains(t, stderrQuiet.String(), "running:")
+	require.Contains(t, stdoutQuiet.String(), "command: ")
+
+	// 5. --json never emits `running:` lines on stderr and includes `command_line` in JSON payload.
+	optsJSON, stdoutJSON, stderrJSON := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsJSON))
+	require.Empty(t, strings.TrimSpace(stderrJSON.String()))
+	var listEnv struct {
+		Data model.CapabilityListData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdoutJSON.Bytes(), &listEnv))
+	require.Contains(t, listEnv.Data.CommandLine, "-encoders")
+
+	optsTopicJSON, stdoutTopicJSON, stderrTopicJSON := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsTopicJSON))
+	require.Empty(t, strings.TrimSpace(stderrTopicJSON.String()))
+	var helpEnv struct {
+		Data model.CapabilityHelpData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdoutTopicJSON.Bytes(), &helpEnv))
+	require.Contains(t, helpEnv.Data.CommandLine, "-h encoder=libx264")
 }

@@ -54,6 +54,45 @@ func jsonEnabled(cmd *urfave.Command) bool {
 	return false
 }
 
+func wantsQuiet(args []string) bool {
+	value := false
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			break
+		}
+		if takesValue[arg] {
+			i++
+			continue
+		}
+		switch {
+		case arg == "--quiet" || arg == "-quiet":
+			value = true
+		case strings.HasPrefix(arg, "--quiet=") || strings.HasPrefix(arg, "-quiet="):
+			_, raw, _ := strings.Cut(arg, "=")
+			parsed, err := strconv.ParseBool(raw)
+			if err == nil {
+				value = parsed
+			}
+		}
+	}
+	return value
+}
+
+func quietEnabled(cmd *urfave.Command) bool {
+	if cmd == nil {
+		return false
+	}
+	if cmd.Bool("quiet") {
+		return true
+	}
+	root := cmd.Root()
+	if root != nil && root != cmd && root.Bool("quiet") {
+		return true
+	}
+	return false
+}
+
 func rawEnabled(cmd *urfave.Command) bool {
 	if cmd == nil {
 		return false

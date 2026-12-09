@@ -92,6 +92,10 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 	}
 
 	if err := o.downloadAndStage(ctx, u, dir, staging, ops, func(total int64) {
+		if progress != nil {
+			progress.Close()
+			progress = nil
+		}
 		if o.Progress != nil {
 			progress = o.Progress(u.AssetName, total)
 		}
@@ -99,7 +103,13 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		if progress != nil {
 			progress.Update(written)
 		}
-	}, failProgress); err != nil {
+	}, func(err error) {
+		failProgress(err)
+		if progress != nil {
+			progress.Close()
+			progress = nil
+		}
+	}); err != nil {
 		if progress != nil {
 			progress.Close()
 		}

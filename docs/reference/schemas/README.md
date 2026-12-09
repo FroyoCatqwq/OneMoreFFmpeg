@@ -1,7 +1,7 @@
 # CLI JSON 示例
 
-> 状态：v1.1.2 契约冻结基准。命令集、`data.schema` 集与退出码映射由
-> `internal/contracts/freeze_test.go` 守护。
+> 状态：v1.2.5 契约冻结基准。命令集、`data.schema` 集与退出码映射由
+> `internal/core/contracts/freeze_test.go` 守护。
 > 配套：[`../CLI_SCHEMA.md`](../CLI_SCHEMA.md)、[`../ERROR_CODES.md`](../ERROR_CODES.md)、
 > [`contract.schema.json`](contract.schema.json)（机器可读 JSON Schema）
 
@@ -17,10 +17,10 @@
 - 这些是示例，不是完整 JSON Schema Draft 文件；
 - 字段名和类型以 `CLI_SCHEMA.md` 为准；
 - 错误码以 `ERROR_CODES.md` 为准；
-- **全部 18 个命令均已实现**（含 `env.*` / `doctor` / `uninstall` / `journal.list|rollback` / `capabilities --only` / `update`），
-  17 个 `data.schema` 全为 `/v1`；命令集与 schema 集已冻结，由 `internal/contracts/freeze_test.go` 守护。
+- **全部 20 个冻结命令均已实现**（含 `env.*` / `doctor` / `uninstall` / `journal.list|rollback` / `capabilities` 单列表与单 topic / `update` / `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`），
+  18 个 `data.schema` 全为 `/v1`；命令集与 schema 集已冻结，由 `internal/core/contracts/freeze_test.go` 守护。
 - `provider-resolve.example.json` 已按 D1 使用真实可达组合：`release_tag=latest` + `release_id` + `published_at` + `asset_sha256`；示例中的 SHA-256 仍是占位值，真实解析必须来自 checksums 或上游 API。
-- release / artifact / provider-list / provider-add 示例已由 `internal/contracts` 做字段级校验（HTTPS、SHA-256、RFC 3339、枚举、nonfree 不可再分发）。
+- release / artifact / provider-list / provider-add 示例已由 `internal/core/contracts` 做字段级校验（HTTPS、SHA-256、RFC 3339、枚举、nonfree 不可再分发）。
 
 文件：
 
@@ -44,6 +44,9 @@
 - [`examples/journal-list.example.json`](examples/journal-list.example.json)
 - [`examples/journal-action.example.json`](examples/journal-action.example.json)
 - [`examples/capability-list.example.json`](examples/capability-list.example.json)
+- [`examples/capability-help.example.json`](examples/capability-help.example.json)
+- [`examples/one-key-install-ffmpeg.example.json`](examples/one-key-install-ffmpeg.example.json)
+- [`examples/one-key-uninstall-ffmpeg.example.json`](examples/one-key-uninstall-ffmpeg.example.json)
 
-17 个 `data.schema` 现在**每个都有对应样例**，`internal/contracts` 的
-`TestValidateExamples` 会逐个核对，缺一份即失败。
+18 个 `data.schema` 与 20 个冻结命令现在**每个都有对应样例**，`internal/core/contracts` 的
+`TestValidateExamples` 与 `TestGoldenExamplesCoverEveryFrozenCommand` 会逐个核对，缺一份即失败。

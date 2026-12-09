@@ -1,6 +1,6 @@
 # 技术点与注意点
 
-> 状态：v1.2.1+ 现行，CLI 外部契约已冻结
+> 状态：v1.2.5 现行，CLI 外部契约已冻结
 > Go：`go.mod` 声明 `go 1.27`；CI 采用 `1.27.x` 补丁版本
 > 平台：Windows x64 + Linux x86_64
 > 当前范围：CLI-first；不做包管理器识别；不做 Go API / 插件
@@ -79,7 +79,7 @@ Phase 1 建议采用：
 | TTY | `github.com/mattn/go-isatty` |
 | 压缩 | `github.com/klauspost/compress` |
 | xz | `github.com/ulikunitz/xz` |
-| HTTP retry | `net/http` 自带退避（`go-retry` 保留未使用） |
+| HTTP retry | `net/http` 自带指数退避与 `Retry-After` 解析（`internal/feature/provider/github`、`internal/feature/selfupdate`） |
 | 限流 | `golang.org/x/time/rate` |
 | 可读大小 | `github.com/dustin/go-humanize` |
 | 测试 | `github.com/stretchr/testify` |
@@ -113,6 +113,7 @@ Phase 1 建议采用：
 - Windows 用 `taskkill /T /F` + `Process.Kill` 终止进程树（D7：Job Object 永久不实现）；
 - Linux 设置 process group，`kill(-pgid)`；
 - 记录 exit code、duration、stdout hash、stderr hash；
+- 人类非 `--quiet` 模式下通过 `ffexec.WithCommandReporter` 在 stderr 实时回显可复现命令 `running: <FormatCommand>`，`--json` 下静默；
 - 不把 stderr 全部写入日志，防止噪声。
 
 能力命令和校验命令都不得绕过此执行器。
@@ -121,19 +122,17 @@ Phase 1 建议采用：
 
 ## 5. 下载安全
 
-- 只允许 `https://`；
-- 禁止明文 HTTP；
-- 禁止 `file://`；
-- 限制重定向次数；
-- 限制下载大小；
-- 超时只约束连接阶段（dial / TLS 握手 / 响应头），不设整体 `http.Client.Timeout`，避免大资产在慢链路上被 body 读取超时中断；代理取自环境变量（`ProxyFromEnvironment`）；
+- 控制平面强制 HTTPS（允许 loopback 测试），自定义 URL 支持 `http`/`https` 并阻止重定向链 `https -> http` 降级；
+- 禁止 `file://` 与 URL 内嵌凭据；
+- 限制重定向次数与下载大小；
+- 大文件下载超时只约束连接阶段（dial / TLS 握手 / 响应头），不设整体 `http.Client.Timeout`，避免大资产与自更新包在慢链路上被 body 读取超时中断；代理支持 `--proxy`、`ONE_MORE_FFMPEG_PROXY`、`config.toml` 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`；`ca_path` 私密 CA 透传至 resolve / download / install / update；公开 GitHub 资产支持 `gh-proxy` 镜像回退加速；
 - 使用 checksums.sha256；
 - direct URL 必须显式提供 SHA-256；
 - 先下载到临时文件，再原子移动；
 - 下载完成前不执行、不解压；
 - token 不写日志；
 - 不执行下载包里的 `.ps1` / `.sh` / installer；
-- `net/http` 自带指数退避与 `Retry-After` 解析（`internal/provider/github`）；`sethvargo/go-retry` 仍保留在 `go.mod`，但运行时未使用，避免两套退避语义并存。
+- `net/http` 自带指数退避与 `Retry-After` 解析（`internal/feature/provider/github`、`internal/feature/selfupdate`）。
 
 ---
 

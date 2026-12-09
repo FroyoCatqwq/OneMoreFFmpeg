@@ -186,6 +186,7 @@ func (d DetectData) MarshalJSON() ([]byte, error) {
 type CapabilityCommand struct {
 	OK            bool   `json:"ok"`
 	ExitCode      int    `json:"exit_code"`
+	CommandLine   string `json:"command_line,omitempty"`
 	StdoutSHA256  string `json:"stdout_sha256"`
 	StderrSHA256  string `json:"stderr_sha256"`
 	DurationMs    int64  `json:"duration_ms"`
@@ -240,6 +241,7 @@ type CapabilityHelpData struct {
 	Fingerprint    string       `json:"fingerprint"`
 	Topic          string       `json:"topic"`
 	Command        string       `json:"command"`
+	CommandLine    string       `json:"command_line,omitempty"`
 	DocsURL        string       `json:"docs_url,omitempty"`
 	Found          bool         `json:"found"`
 	StdoutSHA256   string       `json:"stdout_sha256,omitempty"`

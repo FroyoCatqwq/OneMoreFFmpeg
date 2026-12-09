@@ -21,6 +21,8 @@ proxy = ""
 # GitHub asset acceleration: "auto" (direct then gh-proxy fallback), "gh-proxy" (gh-proxy first),
 # "off" (direct only), or comma-separated https:// mirror prefixes
 github_mirror = "auto"
+# optional PEM bundle for a private CA (applied across resolve, download, install and update)
+ca_path = ""
 
 [download]
 # hard cap for one downloaded asset in bytes

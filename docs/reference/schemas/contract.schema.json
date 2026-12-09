@@ -649,6 +649,9 @@
         "command": {
           "type": "string"
         },
+        "command_line": {
+          "type": "string"
+        },
         "docs_url": {
           "type": "string"
         },
@@ -682,6 +685,9 @@
           "type": "string"
         },
         "command": {
+          "type": "string"
+        },
+        "command_line": {
           "type": "string"
         },
         "docs_url": {

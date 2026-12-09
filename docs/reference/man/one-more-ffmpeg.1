@@ -1,21 +1,40 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-07" "OneMoreFFmpeg v1.2.2" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-09" "OneMoreFFmpeg v1.2.5" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
 .B one-more-ffmpeg
 .RI [ --json ]
+.RI [ --raw ]
+.RI [ --proxy " URL" ]
+.RI [ --github-mirror " MODE" ]
+.RI [ --log-level " LEVEL" ]
+.RI [ --quiet ]
 .RI COMMAND
 .RI [ OPTIONS ]
 .br
 .B one-more-ffmpeg
 .B --in-detail-usage
 .SH DESCRIPTION
-OneMoreFFmpeg is a CLI-first FFmpeg manager. stdout contains JSON when
+OneMoreFFmpeg is a CLI-first FFmpeg manager. Human-readable output is the
+default; stdout contains a single JSON envelope when
 .B --json
-is used; diagnostics go to stderr. Write commands are
+is used, and diagnostics go to stderr. Whenever OneMoreFFmpeg invokes
+.BR ffmpeg ,
+.B ffprobe
+or
+.B ffplay
+in human mode (without
+.B --quiet
+or
+.BR --json ),
+stderr prints the exact shell-quoted command line
+.RB ( "running: <cmd>" )
+so users can reproduce the call directly. Regular write commands are
 dry-run by default and require
 .B --apply
-to change files; download and capability cache writes are immediate.
+to change files; one-key commands apply by default (use
+.B --dry-run
+to preview); download and capability cache writes are immediate.
 .SH CONFIGURATION
 No configuration file means built-in defaults. The program prints nothing on
 start-up and writes no marker files. The data root
@@ -31,15 +50,22 @@ Show build and runtime information.
 .B detect --json
 Discover FFmpeg installations.
 .TP
-.B validate --dir DIR --json
-Validate one installation; always returns a report in data.status.
+.B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--json]
+Validate one installation (auto-discovers when omitted); always returns a report in data.status.
 .TP
-.B capabilities --dir DIR [--only KIND] --json
-Run all capability probes, or only one list with
-.BR --only .
-KIND may be muxers, demuxers, devices, decoders, encoders, filters,
-pixel_formats, channel_layouts or sample_formats. --cache-dir, --no-cache and
---refresh also apply to single-list probes.
+.B capabilities [all | KIND | list KIND | topic TOPIC] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--match Q] [--flags F] [--raw] [--json]
+Run all 18 capability probes, one list with
+.B KIND
+(encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), or one help topic
+.RB ( "encoder=libx264" , " filter=scale_cuda" , " full" , " long" , " ..." ).
+Flags are decoded into complete readable FFmpeg legend labels, accompanied by a
+reproducible
+.B command:
+line (JSON
+.BR command_line )
+and official ffmpeg.org documentation links (JSON
+.BR docs_url ).
+--cache-dir, --no-cache and --refresh apply to full, single-list, and topic probes.
 .TP
 .B provider list|add ...
 List the built-in official provider alongside registered custom providers, or
@@ -57,8 +83,11 @@ registered custom providers support direct URL pins or directory-mode resolution
 .B download --release FILE --json
 Download and verify the pinned asset. FILE may be UTF-8 or UTF-16 JSON.
 .TP
-.B install --release FILE [--apply] --json
-Extract into a versioned directory, validate the trio and switch current.
+.B install --release FILE [--apply] [--no-env] [--emit-trio-lock] [--json]
+Extract into a versioned directory, validate the trio, switch current, and
+configure PATH/env (pass
+.B --no-env
+to skip environment setup; dry-run by default).
 .TP
 .B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--apply] --json
 Move a managed installation into quarantine; defaults to the active
@@ -103,10 +132,13 @@ exits 0 with a report; scripts must read healthy.
 .B --strict
 exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .TP
-.B update [--check] [--apply] [--json]
-Check for CLI self-update releases or atomically replace the current executable
-under its per-executable update lock (dry-run by default; requires
-.BR --apply ).
+.B update [--check] [--apply] [--recover] [--json]
+Check for CLI self-update releases (strictly read-only dry-run by default),
+atomically replace the current executable with
+.BR --apply ,
+or recover from an interrupted update with
+.B --recover
+under its per-executable update lock.
 .TP
 .B journal list|rollback
 List transactions or roll back install, uninstall and env transactions.
@@ -120,7 +152,8 @@ uninstall never removes unmanaged directories and quarantines managed ones.
 Windows uses a directory junction for current, falling back to a directory
 symlink (developer mode / sudo / gsudo) then a pointer file; Linux uses a
 symlink. env writes are journaled with pending state and can be rolled back.
-env set writes HKCU environment on Windows and shims plus ~/.profile on Linux;
+env set writes HKCU environment on Windows and shims plus ~/.profile, ~/.bashrc,
+~/.zshrc and ~/.config/fish/conf.d/onemoreffmpeg.fish on Linux;
 new terminals are required to see the new PATH.
 provider add uses a cross-process lock around read-modify-write. install,
 uninstall and env writes hold a global data-root transaction lock
@@ -138,7 +171,6 @@ Versioned installations.
 .TP
 .I ONE_MORE_FFMPEG_HOME/journal
 Transaction records.
-.TP
 .TP
 .I ONE_MORE_FFMPEG_HOME/quarantine
 Uninstalled installations awaiting rollback or cleanup.

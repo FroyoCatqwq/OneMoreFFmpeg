@@ -155,3 +155,27 @@ func TestDetectDeduplicatesManagedPosixShim(t *testing.T) {
 	require.Len(t, result.Installations, 1, "managed shim and underlying binary must deduplicate")
 	require.Equal(t, normalizeTestPath(fake.Dir), normalizeTestPath(result.Installations[0].RootDir))
 }
+
+func TestDetectFindsThreeLevelManagedAppsDir(t *testing.T) {
+	dataRoot := t.TempDir()
+	t.Setenv("ONE_MORE_FFMPEG_HOME", dataRoot)
+	binDir := filepath.Join(dataRoot, "apps", "official", "latest", "0123456789abcdef", "bin")
+	fake := testutil.NewFakeFFmpegAt(t, binDir)
+
+	opts := appdetect.DefaultOptions()
+	opts.NoPath = true
+	opts.NoEnv = true
+	opts.NoCommon = false
+	opts.NoValidate = true
+
+	result, err := appdetect.New().Detect(t.Context(), opts)
+	require.NoError(t, err)
+	found := false
+	for _, inst := range result.Installations {
+		if normalizeTestPath(inst.RootDir) == normalizeTestPath(fake.Dir) {
+			found = true
+			break
+		}
+	}
+	require.True(t, found, "detect must discover 3-level managed install at <data-root>/apps/<provider>/<tag>/<sha>/bin")
+}

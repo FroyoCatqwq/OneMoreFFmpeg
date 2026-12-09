@@ -1,7 +1,7 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.4 现行，契约已冻结
-> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表与单 `-h <topic>` 快速查询；所有能力列表与帮助选项均使用**完整可读标志**取代单字母代码，并附带 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html`）；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
+> 状态：v1.2.5 现行，契约已冻结
+> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表与单 `-h <topic>` 快速查询；所有能力列表与帮助选项均使用**完整可读标志**取代单字母代码，附带 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html`）以及可直接复现的 `ffmpeg` 命令（人类模式 stderr 打印 `running:`、输出附 `command:` 行、JSON 附 `command_line`）；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
 > 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
 > 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)
@@ -69,6 +69,7 @@
 ## 4. 调用规则与解析原则
 
 - 未指定 `--installation-id`/`--dir`/`--ffmpeg` 时自动发现已验证的 `ffmpeg`；存在多个 FFmpeg 时交互终端提示选择，非交互/CI/`--json` 返回候选列表与可执行命令指引；
+- 人类非 `--quiet` 模式下，实际调用每个 `ffmpeg` 命令前会在 stderr 打印 `running: <shell-quoted command>`，能力输出（包括缓存命中）也会展示 `command: <shell-quoted command>`，JSON 模式下通过可选 `command_line` 字段提供可复现命令且 stderr 保持干净；
 - 不通过 shell，参数数组直接传递；每个命令独立 timeout 与 context；stdout/stderr 分离；stdout 默认上限 8 MiB；
 - 宽松解析、未知行计入 `OMF-W1002`、去重稳定排序、跳过 `-pix_fmts` 表头、`-layouts` 只保留 `Standard channel layouts`、识别 `-h` 退出码 0 时的“未命中”文本为 `found=false`。
 
@@ -78,7 +79,7 @@
 
 缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
 
-- 缓存规格版本：`capability-commands-v5`（纳入 18 项命令、完整可读标志与官方文档链接；旧缓存因 fingerprint 变化自动刷新）；
+- 缓存规格版本：`capability-commands-v6`（纳入 18 项命令、完整可读标志、可复现 `command_line` 与官方文档链接；缓存命中时会按当前 `ffmpeg` 路径刷新 `command_line`，旧缓存因 fingerprint 变化自动刷新）；
 - `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
 - 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。

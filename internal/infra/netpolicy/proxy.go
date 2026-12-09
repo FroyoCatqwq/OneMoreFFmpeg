@@ -1,6 +1,8 @@
 package netpolicy
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"net"
 	"net/http"
 	"net/url"
@@ -52,7 +54,7 @@ func ProxyFromEnvironment(req *http.Request) (*url.URL, error) {
 	if allProxy == "" {
 		return nil, nil
 	}
-	if bypassNoProxy(host, req.URL.Port(), firstEnv("NO_PROXY", "no_proxy")) {
+	if bypassNoProxy(host, effectivePort(req.URL), firstEnv("NO_PROXY", "no_proxy")) {
 		return nil, nil
 	}
 	if !strings.Contains(allProxy, "://") {
@@ -81,6 +83,12 @@ func NewProxyFunc(explicitProxy string) (func(*http.Request) (*url.URL, error), 
 // NewTransport constructs an http.Transport with phase timeouts and proxy
 // support for http, https, socks5, and socks5h.
 func NewTransport(timeout time.Duration, explicitProxy string) (*http.Transport, error) {
+	return NewTransportWithCA(timeout, explicitProxy, "")
+}
+
+// NewTransportWithCA constructs an http.Transport with phase timeouts, proxy
+// support, and an optional PEM CA bundle appended to the system cert pool.
+func NewTransportWithCA(timeout time.Duration, explicitProxy, caPath string) (*http.Transport, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
@@ -88,13 +96,50 @@ func NewTransport(timeout time.Duration, explicitProxy string) (*http.Transport,
 	if err != nil {
 		return nil, err
 	}
-	return &http.Transport{
+	tr := &http.Transport{
 		Proxy:                 proxyFn,
 		DialContext:           (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
 		TLSHandshakeTimeout:   timeout,
 		ResponseHeaderTimeout: timeout,
 		ExpectContinueTimeout: 1 * time.Second,
-	}, nil
+	}
+	if err := ApplyCAPath(tr, caPath); err != nil {
+		return nil, err
+	}
+	return tr, nil
+}
+
+// ApplyCAPath appends PEM certificates from caPath onto tr.TLSClientConfig.RootCAs
+// (merging with the system trust store) and enforces TLS >= 1.2. Empty caPath is a no-op.
+func ApplyCAPath(tr *http.Transport, caPath string) error {
+	trimmed := strings.TrimSpace(caPath)
+	if tr == nil || trimmed == "" {
+		return nil
+	}
+	pemBytes, err := os.ReadFile(trimmed)
+	if err != nil {
+		return apperrors.New(apperrors.E7007, "CA file cannot be read").WithCause(err.Error())
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pemBytes) {
+		return apperrors.New(apperrors.E7007, "CA file contains no valid certificates")
+	}
+	var tlsCfg *tls.Config
+	if tr.TLSClientConfig != nil {
+		tlsCfg = tr.TLSClientConfig.Clone()
+	} else {
+		tlsCfg = &tls.Config{}
+	}
+	if tlsCfg.MinVersion < tls.VersionTLS12 {
+		tlsCfg.MinVersion = tls.VersionTLS12
+	}
+	tlsCfg.InsecureSkipVerify = false
+	tlsCfg.RootCAs = pool
+	tr.TLSClientConfig = tlsCfg
+	return nil
 }
 
 // NewHTTPClient constructs an http.Client with a whole-request timeout and
@@ -102,10 +147,16 @@ func NewTransport(timeout time.Duration, explicitProxy string) (*http.Transport,
 // downloads where only connection-phase timeouts should apply; use NewTransport
 // directly instead.
 func NewHTTPClient(timeout time.Duration, explicitProxy string) (*http.Client, error) {
+	return NewHTTPClientWithCA(timeout, explicitProxy, "")
+}
+
+// NewHTTPClientWithCA constructs an http.Client with whole-request timeout,
+// proxy support, and an optional PEM CA bundle.
+func NewHTTPClientWithCA(timeout time.Duration, explicitProxy, caPath string) (*http.Client, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	tr, err := NewTransport(timeout, explicitProxy)
+	tr, err := NewTransportWithCA(timeout, explicitProxy, caPath)
 	if err != nil {
 		return nil, err
 	}
@@ -113,6 +164,23 @@ func NewHTTPClient(timeout time.Duration, explicitProxy string) (*http.Client, e
 		Timeout:   timeout,
 		Transport: tr,
 	}, nil
+}
+
+func effectivePort(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	if p := u.Port(); p != "" {
+		return p
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http":
+		return "80"
+	case "https":
+		return "443"
+	default:
+		return ""
+	}
 }
 
 func firstEnv(keys ...string) string {
@@ -148,7 +216,7 @@ func bypassNoProxy(host, port, noProxy string) bool {
 		if h, p, err := net.SplitHostPort(entry); err == nil {
 			entryHost, entryPort = h, p
 		}
-		if entryPort != "" && port != "" && entryPort != port {
+		if entryPort != "" && entryPort != port {
 			continue
 		}
 		entryHost = strings.TrimSuffix(entryHost, ".")

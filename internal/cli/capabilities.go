@@ -45,7 +45,7 @@ func capabilitiesListFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
 		&urfave.StringFlag{Name: "match", Usage: "filter entries by case-insensitive substring (name or description)"},
-		&urfave.StringFlag{Name: "flags", Usage: "filter entries whose flags contain this substring"},
+		&urfave.StringFlag{Name: "flags", Usage: "filter entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
 	)
 }
 
@@ -303,6 +303,13 @@ func formatCapabilitiesAllHuman(set model.CapabilitySet, includeRaw bool) string
 	if set.License.Summary != "" {
 		fmt.Fprintf(&b, "license: %s\n", set.License.Summary)
 	}
+	if verCmd, ok := set.Commands["-version"]; ok && verCmd.CommandLine != "" {
+		if len(set.Commands) > 1 {
+			fmt.Fprintf(&b, "command: %s (+%d probes; pass --json for all commands)\n", verCmd.CommandLine, len(set.Commands)-1)
+		} else {
+			fmt.Fprintf(&b, "command: %s\n", verCmd.CommandLine)
+		}
+	}
 	fmt.Fprintf(&b, "docs: %s\n", appcaps.FFmpegDocsIndexURL)
 	if includeRaw && strings.TrimSpace(set.Version.Raw) != "" {
 		fmt.Fprintf(&b, "--- version raw ---\n%s\n", strings.TrimRight(set.Version.Raw, "\r\n"))
@@ -321,6 +328,9 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	}
 	fmt.Fprintf(&b, "%s: %s entries (installation=%s, cache=%t)\n",
 		list.Kind, countText, list.InstallationID, list.CacheHit)
+	if cmdLine := emptyAs(list.CommandLine, "ffmpeg "+list.Command); cmdLine != "" && cmdLine != "ffmpeg " {
+		fmt.Fprintf(&b, "command: %s\n", cmdLine)
+	}
 	if docsURL := emptyAs(list.DocsURL, appcaps.DocsURLForKind(list.Kind)); docsURL != "" {
 		fmt.Fprintf(&b, "docs: %s\n", docsURL)
 	}
@@ -349,11 +359,15 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool) string {
 	var b strings.Builder
 	docsURL := emptyAs(help.DocsURL, appcaps.DocsURLForTopic(help.Topic))
+	cmdLine := emptyAs(help.CommandLine, "ffmpeg "+help.Command)
 	if includeRaw {
 		if strings.TrimSpace(help.Raw) != "" {
 			b.WriteString(help.Raw)
 			if !strings.HasSuffix(help.Raw, "\n") {
 				b.WriteByte('\n')
+			}
+			if cmdLine != "" && cmdLine != "ffmpeg " {
+				fmt.Fprintf(&b, "command: %s\n", cmdLine)
 			}
 			if docsURL != "" {
 				fmt.Fprintf(&b, "docs: %s (index: %s)\n", docsURL, appcaps.FFmpegDocsIndexURL)
@@ -367,6 +381,9 @@ func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool)
 	}
 	fmt.Fprintf(&b, "help %s: %s (installation=%s, cache=%t)\n",
 		help.Topic, status, help.InstallationID, help.CacheHit)
+	if cmdLine != "" && cmdLine != "ffmpeg " {
+		fmt.Fprintf(&b, "command: %s\n", cmdLine)
+	}
 	if docsURL != "" {
 		if docsURL != appcaps.FFmpegDocsIndexURL {
 			fmt.Fprintf(&b, "docs: %s (index: %s)\n", docsURL, appcaps.FFmpegDocsIndexURL)

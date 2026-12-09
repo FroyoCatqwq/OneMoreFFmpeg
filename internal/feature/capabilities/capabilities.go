@@ -29,7 +29,7 @@ const (
 	maxOutput        = 8 << 20
 	defaultParallel  = 4
 	defaultWaitDelay = 500 * time.Millisecond
-	commandSpecVer   = "capability-commands-v5"
+	commandSpecVer   = "capability-commands-v6"
 )
 
 var topicNamePattern = regexp.MustCompile(`^[A-Za-z0-9._+,-]+$`)
@@ -165,6 +165,12 @@ func (c *Collector) Collect(ctx context.Context, opts Options) (model.Capability
 		if ok {
 			logger.Debug("capability cache hit", "dir", cacheDir, "fingerprint", fingerprint)
 			cached.CacheHit = true
+			for _, spec := range specs {
+				if entry, exists := cached.Commands[spec.Key]; exists {
+					entry.CommandLine = ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args)
+					cached.Commands[spec.Key] = entry
+				}
+			}
 			if opts.Installation.FFplay == "" {
 				cached.Warnings = ensureWarning(cached.Warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
 			}
@@ -290,6 +296,7 @@ func (c *Collector) runOne(ctx context.Context, installation model.Installation,
 	cmd := model.CapabilityCommand{
 		OK:            runErr == nil && result.ExitCode == 0,
 		ExitCode:      result.ExitCode,
+		CommandLine:   ffexec.FormatCommand(installation.FFmpeg, spec.Args),
 		StdoutSHA256:  result.StdoutSHA256,
 		StderrSHA256:  result.StderrSHA256,
 		DurationMs:    result.DurationMs,

@@ -109,7 +109,7 @@ func downloadCommand() *urfave.Command {
 			// A progress bar is human output only: it goes to stderr and is
 			// disabled under --json so stdout stays a pure JSON envelope.
 			var progress download.ProgressFactory
-			if !jsonEnabled(cmd) {
+			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
 				stderr := stderrFrom(ctx)
 				progress = func(label string, total int64) download.Progress {
 					return output.NewProgress(stderr, label, total)
@@ -122,6 +122,7 @@ func downloadCommand() *urfave.Command {
 				Timeout:      timeout,
 				Proxy:        netCfg.Proxy,
 				GitHubMirror: netCfg.GitHubMirror,
+				CAPath:       netCfg.CAPath,
 				Warn:         warnToStderr(ctx),
 				Progress:     progress,
 			})

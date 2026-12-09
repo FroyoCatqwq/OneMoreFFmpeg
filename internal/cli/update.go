@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"time"
 
@@ -46,7 +47,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return err
 			}
 			timeout, _ := time.ParseDuration(netCfg.Timeout)
-			httpClient, err := netpolicy.NewHTTPClient(timeout, netCfg.Proxy)
+			httpClient, err := netpolicy.NewHTTPClientWithCA(timeout, netCfg.Proxy, netCfg.CAPath)
 			if err != nil {
 				return err
 			}
@@ -70,7 +71,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				data.Operations = []string{"recover: " + disposition}
 				return writeResult(cmd, "update", data, fmt.Sprintf("recover: %s\n", disposition))
 			}
-			if !cmd.Bool("check") {
+			if cmd.Bool("apply") {
 				_ = opts.CleanupCommittedBackup()
 			}
 			update, err := opts.Check(ctx)
@@ -96,12 +97,19 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return writeResult(cmd, "update", data, human)
 			}
 
-			if !jsonEnabled(cmd) {
+			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
 				stderr := stderrFrom(ctx)
 				opts.Progress = func(label string, total int64) selfupdate.Progress {
 					return output.NewProgress(stderr, label, total)
 				}
 			}
+			// Binary downloads can take longer than the short API timeout; use
+			// phase timeouts on the transport without capping total body transfer.
+			applyTr, err := netpolicy.NewTransportWithCA(timeout, netCfg.Proxy, netCfg.CAPath)
+			if err != nil {
+				return err
+			}
+			opts.HTTPClient = &http.Client{Transport: applyTr}
 			if err := opts.Apply(ctx, update); err != nil {
 				return err
 			}

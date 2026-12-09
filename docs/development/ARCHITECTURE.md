@@ -1,11 +1,16 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档性质**：当前实现说明 + 重构边界约束（As-Is first）  
-> **项目形态**：Go CLI / Modular Monolith  
-> **审计日期**：2026-11-21  
-> **审计依据**：仓库 `main` 分支可访问源码、`go.mod`、当前架构文档，以及本轮提供的全仓架构审计材料。  
-> **重构设计**：见 [`ADR-0004：轻量化 Modular Monolith 架构重构方案`](adr/0004-modular-architecture.md)。  
-> **重要说明**：架构图描述真实包依赖，不代表所有包必须迁入某个机械分层。没有落地的 `internal/app`、`netpolicy`、`httpfetch`、`fsatomic` 不得画成当前实现。
+> **文档性质**：当前架构说明（v1.2.5 现行）+ 重构边界约束  
+> **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，35 个 Go 包）  
+> **当前现行分层（v1.2.0–v1.2.5 已落地）**：  
+> - `cmd/one-more-ffmpeg`：薄进程入口；  
+> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出与 `ffexec.WithCommandReporter` 可复现命令回显；  
+> - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `env` / `journal` / `onekey`）；  
+> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `detect` / `doctor` / `download` / `env` / `install` / `journal` / `provider` / `selfupdate`）；  
+> - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；  
+> - `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `errors` / `model`）。  
+> **重构决策记录**：见 [`ADR-0004：轻量化 Modular Monolith 架构重构方案`](adr/0004-modular-architecture.md)。  
+> **说明**：下方 §2–§3 保留了 v1.1.2（重构前基线 `24a3f9f`）的 As-Is 审计快照作为重构对照；最新目录结构以 `internal/{core,infra,app,feature,cli}` 与 ADR-0004 为准。
 
 ---
 

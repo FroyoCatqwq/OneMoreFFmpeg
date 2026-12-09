@@ -8,6 +8,7 @@
     "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "topic": "encoder=libx264",
     "command": "-h encoder=libx264",
+    "command_line": "/usr/bin/ffmpeg -h encoder=libx264",
     "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html",
     "found": true,
     "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",

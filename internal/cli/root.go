@@ -8,12 +8,14 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 
 	urfave "github.com/urfave/cli/v3"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
@@ -84,7 +86,7 @@ func configFrom(ctx context.Context) config.Config {
 // CLI flag (--proxy / --github-mirror) > ONE_MORE_FFMPEG_* env > config.toml > defaults.
 func networkConfigFor(ctx context.Context, cmd *urfave.Command) (config.NetworkConfig, error) {
 	netCfg := configFrom(ctx).Network
-	if envProxy := strings.TrimSpace(os.Getenv("ONE_MORE_FFMPEG_PROXY")); envProxy != "" && netCfg.Proxy == "" {
+	if envProxy := strings.TrimSpace(os.Getenv("ONE_MORE_FFMPEG_PROXY")); envProxy != "" {
 		netCfg.Proxy = envProxy
 	}
 	if envMirror := strings.TrimSpace(os.Getenv("ONE_MORE_FFMPEG_GITHUB_MIRROR")); envMirror != "" {
@@ -225,14 +227,12 @@ func New(opts RunOptions) (*urfave.Command, error) {
 				cfg.Log.Level = "error"
 			}
 			if cmd.IsSet("proxy") {
-				cfg.Network.Proxy = strings.TrimSpace(cmd.String("proxy"))
-				if _, err := netpolicy.ValidateProxyURL(cfg.Network.Proxy); err != nil {
+				if _, err := netpolicy.ValidateProxyURL(strings.TrimSpace(cmd.String("proxy"))); err != nil {
 					return ctx, err
 				}
 			}
 			if cmd.IsSet("github-mirror") {
-				cfg.Network.GitHubMirror = strings.TrimSpace(cmd.String("github-mirror"))
-				if err := netpolicy.ValidateGitHubMirror(cfg.Network.GitHubMirror); err != nil {
+				if err := netpolicy.ValidateGitHubMirror(strings.TrimSpace(cmd.String("github-mirror"))); err != nil {
 					return ctx, err
 				}
 			}
@@ -246,7 +246,20 @@ func New(opts RunOptions) (*urfave.Command, error) {
 				"log_json", cfg.Log.JSON,
 			)
 			ctx = withConfig(ctx, cfg)
-			return logging.WithLogger(ctx, logger), nil
+			ctx = logging.WithLogger(ctx, logger)
+			echoCommands := !wantsJSON(opts.Args) && !wantsQuiet(opts.Args) && !jsonEnabled(cmd) && !quietEnabled(cmd)
+			var echoMu sync.Mutex
+			ctx = ffexec.WithCommandReporter(ctx, func(executable string, args []string) {
+				cmdline := ffexec.FormatCommand(executable, args)
+				logger.Debug("exec ffmpeg", "command", cmdline)
+				if !echoCommands {
+					return
+				}
+				echoMu.Lock()
+				_, _ = fmt.Fprintf(opts.Stderr, "running: %s\n", cmdline)
+				echoMu.Unlock()
+			})
+			return ctx, nil
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if cmd.NArg() > 0 {

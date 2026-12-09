@@ -75,6 +75,27 @@ func TestProxyFromEnvironmentSupportsAllProxyAndNoProxy(t *testing.T) {
 		require.NoError(t, pErr)
 		require.Nil(t, got, target)
 	}
+
+	// NO_PROXY with an explicit non-default port must NOT bypass default port 443.
+	t.Setenv("NO_PROXY", "ported.example:8443")
+	r443, err := http.NewRequest(http.MethodGet, "https://ported.example/file", nil)
+	require.NoError(t, err)
+	got443, err := ProxyFromEnvironment(r443)
+	require.NoError(t, err)
+	require.NotNil(t, got443, "port 443 must not match NO_PROXY entry for port 8443")
+
+	r8443, err := http.NewRequest(http.MethodGet, "https://ported.example:8443/file", nil)
+	require.NoError(t, err)
+	got8443, err := ProxyFromEnvironment(r8443)
+	require.NoError(t, err)
+	require.Nil(t, got8443, "explicit port 8443 must match NO_PROXY entry")
+}
+
+func TestNewTransportWithCAInvalidFiles(t *testing.T) {
+	_, err := NewTransportWithCA(0, "", "/nonexistent/omf-ca.pem")
+	typed, ok := apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E7007, typed.Code)
 }
 
 func TestValidateGitHubMirror(t *testing.T) {

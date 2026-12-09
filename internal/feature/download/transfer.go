@@ -257,7 +257,7 @@ func (d *Downloader) get(ctx context.Context, rawURL string) (*http.Response, er
 	if client == nil {
 		tr := d.defaultTransport
 		if tr == nil {
-			tr, err = netpolicy.NewTransport(d.options.Timeout, d.options.Proxy)
+			tr, err = netpolicy.NewTransportWithCA(d.options.Timeout, d.options.Proxy, d.options.CAPath)
 			if err != nil {
 				return nil, err
 			}

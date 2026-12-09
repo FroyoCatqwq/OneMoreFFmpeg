@@ -6,30 +6,43 @@ BASICS
   one-more-ffmpeg <command>               concise human-readable output (default)
   one-more-ffmpeg --json <command>        machine-readable JSON output on stdout
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default)
-  one-more-ffmpeg --proxy URL <cmd>       use http(s):// or socks5(h):// proxy (or HTTP_PROXY/HTTPS_PROXY/ALL_PROXY)
+  one-more-ffmpeg --proxy URL <cmd>       use http(s):// or socks5(h):// proxy (or ONE_MORE_FFMPEG_PROXY /
+                                          HTTP_PROXY / HTTPS_PROXY / ALL_PROXY)
   one-more-ffmpeg --github-mirror M <cmd> GitHub download acceleration: auto (default: direct then gh-proxy),
                                           gh-proxy (gh-proxy first), off (direct only), or https:// mirror URL
   one-more-ffmpeg <command> --help        per-command help
   one-more-ffmpeg --in-detail-usage       this guide
   one-more-ffmpeg version                 build/runtime information
 
+FFMPEG COMMAND TRANSPARENCY
+  - Whenever OneMoreFFmpeg invokes ffmpeg, ffprobe, or ffplay in human mode,
+    stderr prints the exact shell-quoted command line:
+      running: <ffmpeg> <args...>
+    so you can copy, paste, and reproduce the call directly with FFmpeg.
+  - Capability list/topic outputs also show a 'command: ...' line even on cache
+    hits; under --json, 'command_line' carries the reproducible command and
+    stderr stays free of human progress/running lines.
+  - Pass --quiet to suppress 'running:' lines and download progress bars.
+
 DISCOVERY & CAPABILITIES
-  detect                                  all discovered installations (includes managed dirs)
-  detect --dir C:\ffmpeg                  one explicit directory
+  detect                                  all discovered installations (PATH, env, common & managed dirs)
+  detect --dir C:\ffmpeg                  one explicit directory or executable path
+  detect --scan --roots D:\tools          recursive scan of explicit roots (root/drive scan requires Admin/root)
   validate [--dir PATH|--ffmpeg EXE|--installation-id ID]
                                           auto-discovers when omitted; interactive prompt if multiple
                                           (non-interactive/CI/--json lists candidates + hint)
   capabilities                            all 18 capability probes (auto-discovers installation)
   capabilities all                        explicit full capability probe
   capabilities <kind> [--match Q] [--flags F]
-                                          single list with readable flags & FFmpeg docs link:
+                                          single list with readable flags, reproducible command & docs link:
                                           encoders, decoders, codecs, filters, hwaccels, protocols,
                                           bsfs, muxers, demuxers, devices, pix-fmts, layouts,
                                           sample-fmts, buildconf
   capabilities list <kind> [--match Q] [--flags F]
-                                          generic single-list query (alias of --only <kind>)
-  capabilities topic <topic>              query only one FFmpeg help topic with readable option flags
-                                          and official ffmpeg.org docs link (same as --help-topic)
+                                          generic single-list query (same as --only <kind>)
+  capabilities topic <topic>              query only one FFmpeg help topic with readable option flags,
+                                          reproducible command & official ffmpeg.org docs link
+                                          (alias: help-topic; same as --help-topic)
                                           e.g. encoder=libx264, filter=scale_cuda, bsf=..., protocol=...
   capabilities --help-topic encoder=libx264 --json
                                           runs only '-h encoder=libx264' (schema capability-help/v1)
@@ -37,7 +50,7 @@ DISCOVERY & CAPABILITIES
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers
   provider add --id my --url https://.../ffmpeg.zip --sha256 <64hex> --apply
-      Direct mode (default): one archive URL + SHA-256 pin.
+      Direct mode (default): one archive URL + SHA-256 pin ('official' and 'custom' ids are reserved).
   provider add --id mydir --mode directory --name ffmpeg --url https://host/ffmpeg --apply
       Directory mode: plain static hosting; resolves latest.txt or --release-line
       and builds file names + checksum.sha256 by the documented convention.
@@ -51,20 +64,24 @@ PROVIDERS / DOWNLOAD / INSTALL
   install --release release.json --json   preview (no writes)
   install --release release.json --apply --emit-trio-lock
                                           install and add ffmpeg + one-more-ffmpeg to PATH/env
-                                          (--no-env to skip env; --system requires Admin/root)
-  uninstall --root <abs-install-dir> --apply --json
-  uninstall --release release.json --apply --json
+                                          (--no-env to skip env; --no-current skips pointer + env;
+                                          --system requires Admin/root)
+  uninstall [--current|--root DIR|--installation-id ID|--release FILE|--provider P --release-tag T]
+            [--unset-env] [--apply] [--json]
+                                          defaults to current or sole managed install (dry-run by default)
 
 ONE-KEY
-  one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--json]
+  one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--system] [--json]
       (aliases: one-install, one-key-install)
-  one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--json]
+      resolves, downloads, installs FFmpeg and configures PATH/env in one step.
+  one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--system] [--json]
       (aliases: one-uninstall, one-key-uninstall)
+      cleans managed PATH/env and quarantines the active or selected FFmpeg install.
 
 ENVIRONMENT / HEALTH
   env status --json                       current pointer, PATH, variables
   env set --json                          dry-run plan
-  env set --apply --json                  Windows HKCU env / Linux shims + ~/.profile
+  env set --apply --json                  Windows HKCU env / Linux shims + shell profiles
   env unset --apply --json
   env rollback --journal <id> --apply --json
   --release FILE accepts UTF-8/UTF-16 JSON; PowerShell 7: Out-File -Encoding utf8
@@ -74,18 +91,18 @@ ENVIRONMENT / HEALTH
                                           install/uninstall/env rollback (default dry-run)
 
 SELF-UPDATE / OUTPUT
-  update --json                           check for a newer CLI (dry-run)
+  update --json                           check for a newer CLI (read-only dry-run)
   update --apply --json                   download, verify SHA-256, replace this binary
   update --recover --json                 recover from an update interrupted by a crash
       --check and --apply are mutually exclusive; --recover cannot combine with either;
       amd64 only; data schema update/v1.
   --log-level debug|trace                 diagnostics on stderr (trace is more verbose)
-  --quiet                                 only errors (overrides --log-level)
+  --quiet                                 only errors (overrides --log-level; hides running/progress)
   Download/update progress: TTY shows animated bar (ETA), CI/pipes show plain
-      stage lines, --json suppresses it; progress never writes to stdout.
+      stage lines, --json and --quiet suppress it; progress never writes to stdout.
 
 SAFETY
-  - Install/uninstall/rollback/provider add are dry-run by default.
+  - Install/uninstall/rollback/provider add/update are dry-run by default (one-key-* apply by default).
   - download and capabilities cache can write without --apply.
   - install/uninstall/env writes are journaled; use journal rollback to restore.
   - uninstall moves managed directories to <data-root>/quarantine instead of deleting them.
@@ -98,12 +115,14 @@ SAFETY
     both <data-root>\current\bin and the one-more-ffmpeg binary directory for cmd,
     Windows PowerShell 5 and PowerShell 7.
   - data root: ONE_MORE_FFMPEG_HOME, else %LOCALAPPDATA%\\OneMoreFFmpeg (Windows)
-    or ~/.local/share/onemoreffmpeg (Linux).
+    or $XDG_DATA_HOME/onemoreffmpeg / ~/.local/share/onemoreffmpeg (Linux).
 
 FULL DOCUMENTATION
   docs/guides/INSTALL.md                  installation (manual binary + checksum)
   docs/guides/HOWTO.md                    beginner guide (start here)
   docs/guides/USAGE.md                    tutorial
+  docs/reference/CAPABILITIES.md          capability probes, readable flags & docs links
+  docs/reference/CLI_SCHEMA.md            frozen JSON contract & schema reference
   docs/reference/man/one-more-ffmpeg.1    man page: man ./docs/reference/man/one-more-ffmpeg.1
   docs/development/E2E_TESTING.md         Windows/Linux e2e and CI
 `

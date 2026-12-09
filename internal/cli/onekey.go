@@ -70,7 +70,7 @@ func oneKeyInstallCommand() *urfave.Command {
 			}
 			timeout, _ := time.ParseDuration(netCfg.Timeout)
 			var progress download.ProgressFactory
-			if !jsonEnabled(cmd) {
+			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
 				stderr := stderrFrom(ctx)
 				progress = func(label string, total int64) download.Progress {
 					return output.NewProgress(stderr, label, total)
@@ -88,6 +88,7 @@ func oneKeyInstallCommand() *urfave.Command {
 					Timeout:      timeout,
 					Proxy:        netCfg.Proxy,
 					GitHubMirror: netCfg.GitHubMirror,
+					CAPath:       netCfg.CAPath,
 					Apply:        apply,
 					Force:        cmd.Bool("force"),
 					EmitLock:     cmd.Bool("emit-trio-lock"),
