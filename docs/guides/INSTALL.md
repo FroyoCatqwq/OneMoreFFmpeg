@@ -1,7 +1,7 @@
 # 安装 OneMoreFFmpeg
 
-当前稳定版：**v1.2.7**。所有产物由 GitHub Actions 从源码构建，带 SHA-256 校验和与 build provenance。
-发布页：<https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.2.7>
+当前稳定版：**v1.2.8**。所有产物由 GitHub Actions 从源码构建，带 SHA-256 校验和与 build provenance。
+发布页：<https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.2.8>
 
 > 仅最新正式版受支持；更早的 Release/tag 已撤回，请勿使用旧版本下载链接。
 >
@@ -9,29 +9,29 @@
 
 ## Windows（手动下载）
 
-从 Release 下载 `one-more-ffmpeg-v1.2.7-windows-amd64.exe` 与 `SHA256SUMS.txt`：
+从 Release 下载 `one-more-ffmpeg-v1.2.8-windows-amd64.exe` 与 `SHA256SUMS.txt`：
 
 ```powershell
 # 校验（详见下方「校验和验证」）
-Get-FileHash .\one-more-ffmpeg-v1.2.7-windows-amd64.exe -Algorithm SHA256
+Get-FileHash .\one-more-ffmpeg-v1.2.8-windows-amd64.exe -Algorithm SHA256
 
 # 可直接运行一键安装 FFmpeg 并自动将 ffmpeg 与 one-more-ffmpeg 加入用户 PATH：
-.\one-more-ffmpeg-v1.2.7-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.2.8-windows-amd64.exe one-install
 # 如需代理或优先走 gh-proxy 加速：
-.\one-more-ffmpeg-v1.2.7-windows-amd64.exe --github-mirror gh-proxy one-install
-.\one-more-ffmpeg-v1.2.7-windows-amd64.exe --proxy socks5://127.0.0.1:1080 one-install
+.\one-more-ffmpeg-v1.2.8-windows-amd64.exe --github-mirror gh-proxy one-install
+.\one-more-ffmpeg-v1.2.8-windows-amd64.exe --proxy socks5://127.0.0.1:1080 one-install
 ```
 
 ## Linux（手动下载）
 
 ```bash
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.2.7/one-more-ffmpeg-v1.2.7-linux-amd64
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.2.7/SHA256SUMS.txt
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.2.8/one-more-ffmpeg-v1.2.8-linux-amd64
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.2.8/SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
-chmod +x one-more-ffmpeg-v1.2.7-linux-amd64
-./one-more-ffmpeg-v1.2.7-linux-amd64 version
+chmod +x one-more-ffmpeg-v1.2.8-linux-amd64
+./one-more-ffmpeg-v1.2.8-linux-amd64 version
 # 一键安装 FFmpeg 并配置 bash/zsh/fish shims 与 profile：
-./one-more-ffmpeg-v1.2.7-linux-amd64 one-install
+./one-more-ffmpeg-v1.2.8-linux-amd64 one-install
 ```
 
 ## 校验和验证
@@ -41,7 +41,7 @@ chmod +x one-more-ffmpeg-v1.2.7-linux-amd64
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing        # Linux/macOS
 # Windows PowerShell:
-Get-FileHash .\one-more-ffmpeg-v1.2.7-windows-amd64.exe -Algorithm SHA256
+Get-FileHash .\one-more-ffmpeg-v1.2.8-windows-amd64.exe -Algorithm SHA256
 ```
 
 Release 同时附带 Sigstore build provenance attestation，可用 `gh attestation verify` 校验来源。

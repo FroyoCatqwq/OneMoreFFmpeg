@@ -4,10 +4,10 @@
 
 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · 许可证：GPL-3.0-only
 
-**状态：v1.2.7** — `capabilities --raw` 对带原生表头的列表（`pix-fmts` / `sample-fmts` / `layouts`）直接输出完整 FFmpeg 原生表格（含图例、列头与对齐数据行，结合 `--match`/`--flags` 时保留表头过滤行，缓存命中仍保留完整表头，默认输出与 JSON v1 契约不变）、修复 Windows 受限沙盒下 NTFS junction 触发 `ERROR_UNTRUSTED_MOUNT_POINT` 不可遍历的问题并自动回退 symlink / `current.pointer`、`parseHelpTopic` 完整解析缩进枚举/位掩码可选值（`values`）与滤镜无 `-` AVOptions、`docs:` 链接按 `<kind>=<name>` 自动附带官方锚点、常用参数查询解析（`capabilities options`）、调用 `ffmpeg` 命令行默认隐藏并在开启日志时输出、`--proxy` + `ca_path` + `gh-proxy` 加速、`one-key-*`（别名 `one-install` / `one-uninstall`）；CLI JSON v1 / 20 个命令 / 18 个 `/v1` schema 保持冻结兼容；Windows + WSL2 Arch Linux 全量测试通过，
+**状态：v1.2.8** — `capabilities` 对带真实列头的三类列表（`pix-fmts` / `sample-fmts` / `layouts`）无需 `--raw` 即可直接输出完整表格（含图例、列头、分隔线与解释后的可读数据行；传入 `--raw` 输出 FFmpeg 原生未展开原始表，支持 `--match`/`--flags` 过滤与缓存复用，JSON v1 契约不变）、`parseHelpTopic` 完整解析缩进枚举/位掩码可选值（`values`）与滤镜无 `-` AVOptions、`docs:` 链接按 `<kind>=<name>` 自动附带官方锚点、常用参数查询解析（`capabilities options`）、调用 `ffmpeg` 命令行默认隐藏并在开启日志时输出、`--proxy` + `ca_path` + `gh-proxy` 加速、`one-key-*`（别名 `one-install` / `one-uninstall`）；CLI JSON v1 / 20 个命令 / 18 个 `/v1` schema 保持冻结兼容；Windows + WSL2 Arch Linux 全量测试通过，
 GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)。
 
-> **仅 v1.2.7 受支持**：旧版本（v1.2.6 及更早）不再维护，请始终使用当前版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)。
+> **仅 v1.2.8 受支持**：旧版本（v1.2.7 及更早）不再维护，请始终使用当前版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)。
 
 🟢 **第一次用？先看 [`新手上手指南`](docs/guides/HOWTO.md)。推荐直接使用一键命令 `one-key-install-ffmpeg`（别名 `one-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`）；或按分步顺序：`resolve`（默认官方 latest）→ `download` → `install --apply`（自动配置 `current` 与多 Shell PATH/env，可用 `--no-env` 跳过）→ 开新终端 → `ffmpeg` 与 `one-more-ffmpeg` 均可用。**
 
@@ -58,7 +58,7 @@ GitHub Actions 提供质量门禁与 tag 发布流水线。产物见 [Releases](
 - 上手：[`HOWTO.md`](docs/guides/HOWTO.md) · [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md)
 - 契约：[`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md)
 - 开发：[`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`development/adr/`](docs/development/adr/)
-- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.7.md`](docs/releases/release-v1.2.7.md)
+- 发布：[`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.8.md`](docs/releases/release-v1.2.8.md)
 
 ## 5. 开发命令
 

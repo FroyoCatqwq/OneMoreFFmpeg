@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.2.7（唯一受支持版本），CLI 外部契约已冻结
+> 状态：v1.2.8（唯一受支持版本），CLI 外部契约已冻结
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -71,7 +71,7 @@
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `--json` | false | stdout 输出 v1 JSON；错误也输出错误对象（未指定时默认输出精简的人类可读文本） |
-| `--raw` | false | 包含 FFmpeg 原始输出字段（`raw`）；人类模式下对 `pix-fmts`/`sample-fmts`/`layouts` 展示含图例与列头的完整原生表格；默认不输出 `raw` |
+| `--raw` | false | 包含 FFmpeg 原始输出字段（`raw`）；`pix-fmts`/`sample-fmts`/`layouts` 默认直接展示解释过的完整表格，加 `--raw` 输出 FFmpeg 原生未展开原始表 |
 | `--config <PATH>` / `-c` | `<data-root>/config.toml`（存在时） | 显式指定 TOML；显式路径不存在、或 `ONE_MORE_FFMPEG_HOME` 非绝对路径 → `OMF-E7007` |
 | `--proxy <URL>` | 环境变量或配置值 | HTTP/HTTPS/SOCKS5/SOCKS5H 代理（优先级：`--proxy` > `ONE_MORE_FFMPEG_PROXY` > `config.toml` > `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` + `NO_PROXY`） |
 | `--github-mirror <MODE>` | `auto` | GitHub 资产下载加速：`auto`（直连失败回退 `gh-proxy.com`/`gh-proxy.org`）、`gh-proxy`（镜像优先）、`off`（仅直连）或逗号分隔 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |

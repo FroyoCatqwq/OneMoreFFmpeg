@@ -120,14 +120,28 @@ func TestNativeTableRawHumanOutput(t *testing.T) {
 		"..H.. cuda                   0              0\n"
 	t.Setenv("OMF_FAKE_STDOUT_PIX_FMTS", fullPixFmts)
 
-	// 1. Default human output stays concise with readable flags and no native header.
+	// 1. Default human output (without --raw) directly prints full native-style table
+	//    (legend + column headers + separator + rows) with EXPLAINED readable flags.
 	optsDefault, outDefault, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--no-cache")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsDefault))
-	require.NotContains(t, outDefault.String(), "NB_COMPONENTS")
-	require.Contains(t, outDefault.String(), "[Supported input format, Supported output format]")
-	require.Contains(t, outDefault.String(), "[Hardware accelerated format]")
+	require.Contains(t, outDefault.String(), "Pixel formats:")
+	require.Contains(t, outDefault.String(), "I.... = Supported input format")
+	require.Contains(t, outDefault.String(), "NB_COMPONENTS")
+	require.Contains(t, outDefault.String(), "BITS_PER_PIXEL")
+	require.Contains(t, outDefault.String(), "BIT_DEPTHS")
+	require.Contains(t, outDefault.String(), "Supported input format, Supported output format")
+	require.Contains(t, outDefault.String(), "Hardware accelerated format")
+	require.NotContains(t, outDefault.String(), "IO... yuv420p")
 
-	// 2. Unfiltered --raw prints complete native table (legend + header + rows), stripping leaked banner.
+	// Default filtered human output keeps legend/headers/separator and filters rows.
+	optsDefaultFiltered, outDefaultFiltered, _ := testOptions("capabilities", "pix-fmts", "--flags", "hardware", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsDefaultFiltered))
+	require.Contains(t, outDefaultFiltered.String(), "pixel_formats: 1/2 entries")
+	require.Contains(t, outDefaultFiltered.String(), "NB_COMPONENTS")
+	require.Contains(t, outDefaultFiltered.String(), "cuda")
+	require.NotContains(t, outDefaultFiltered.String(), "yuv420p")
+
+	// 2. Unfiltered --raw prints FFmpeg's original raw table (legend + header + raw codes), stripping leaked banner.
 	optsRaw, outRaw, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--no-cache", "--raw")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsRaw))
 	require.NotContains(t, outRaw.String(), "built with gcc")
@@ -136,7 +150,7 @@ func TestNativeTableRawHumanOutput(t *testing.T) {
 	require.Contains(t, outRaw.String(), "IO... yuv420p")
 	require.Contains(t, outRaw.String(), "..H.. cuda")
 
-	// 3. Filtered --raw (--match / --flags) keeps legend + column header but filters data rows!
+	// 3. Filtered --raw (--match / --flags) keeps original legend + column header but filters raw data rows.
 	optsRawFiltered, outRawFiltered, _ := testOptions("capabilities", "pix-fmts", "--match", "cuda", "--dir", fake.Dir, "--no-cache", "--raw")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsRawFiltered))
 	require.Contains(t, outRawFiltered.String(), "pixel_formats: 1/2 entries")
@@ -144,13 +158,27 @@ func TestNativeTableRawHumanOutput(t *testing.T) {
 	require.Contains(t, outRawFiltered.String(), "..H.. cuda")
 	require.NotContains(t, outRawFiltered.String(), "IO... yuv420p")
 
-	// 4. sample-fmts and layouts also preserve their native column headers under --raw (unfiltered and filtered).
+	// 4. sample-fmts and layouts: default prints explained table (with headers & separator), --raw prints raw table.
+	optsSampleDefault, outSampleDefault, _ := testOptions("capabilities", "sample-fmts", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsSampleDefault))
+	require.Contains(t, outSampleDefault.String(), "Sample formats:")
+	require.Contains(t, outSampleDefault.String(), "DEPTH")
+	require.Contains(t, outSampleDefault.String(), "DESCRIPTION")
+	require.Contains(t, outSampleDefault.String(), "16-bit signed integer, interleaved")
+
 	optsSampleRaw, outSampleRaw, _ := testOptions("capabilities", "sample-fmts", "--match", "s16", "--dir", fake.Dir, "--no-cache", "--raw")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsSampleRaw))
 	require.Contains(t, outSampleRaw.String(), "sample_formats: 1/2 entries")
 	require.Contains(t, outSampleRaw.String(), "name depth")
 	require.Contains(t, outSampleRaw.String(), "s16 16")
 	require.NotContains(t, outSampleRaw.String(), "u8 8")
+
+	optsLayoutsDefault, outLayoutsDefault, _ := testOptions("capabilities", "layouts", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsLayoutsDefault))
+	require.Contains(t, outLayoutsDefault.String(), "Individual channels:")
+	require.Contains(t, outLayoutsDefault.String(), "Standard channel layouts:")
+	require.Contains(t, outLayoutsDefault.String(), "DECOMPOSITION")
+	require.Contains(t, outLayoutsDefault.String(), "2 ch (front left + front right)")
 
 	optsLayoutsRaw, outLayoutsRaw, _ := testOptions("capabilities", "layouts", "--dir", fake.Dir, "--no-cache", "--raw")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsLayoutsRaw))
@@ -171,17 +199,23 @@ func TestNativeTableRawHumanOutput(t *testing.T) {
 	require.Equal(t, 0, appcli.Run(t.Context(), optsJSON))
 	require.NotContains(t, outJSON.String(), "raw_stdout")
 
-	// 6. Cache hit still renders full native table with header.
+	// 6. Cache hit renders BOTH explained default table and raw native table cleanly.
 	cacheDir := t.TempDir()
-	optsCached, outCached, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw")
+	optsCached, outCached, _ := testOptions("capabilities", "layouts", "--dir", fake.Dir, "--cache-dir", cacheDir)
 	require.Equal(t, 0, appcli.Run(t.Context(), optsCached))
-	require.Contains(t, outCached.String(), "FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS")
+	require.Contains(t, outCached.String(), "2 ch (front left + front right)")
 
-	t.Setenv("OMF_FAKE_FAIL_ARGS", "-pix_fmts")
-	optsCachedAgain, outCachedAgain, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw")
-	require.Equal(t, 0, appcli.Run(t.Context(), optsCachedAgain))
-	require.Contains(t, outCachedAgain.String(), "cache=true")
-	require.Contains(t, outCachedAgain.String(), "FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS")
+	t.Setenv("OMF_FAKE_FAIL_ARGS", "-layouts,-pix_fmts")
+	optsCachedDefaultAgain, outCachedDefaultAgain, _ := testOptions("capabilities", "layouts", "--dir", fake.Dir, "--cache-dir", cacheDir)
+	require.Equal(t, 0, appcli.Run(t.Context(), optsCachedDefaultAgain))
+	require.Contains(t, outCachedDefaultAgain.String(), "cache=true")
+	require.Contains(t, outCachedDefaultAgain.String(), "Individual channels:")
+	require.Contains(t, outCachedDefaultAgain.String(), "2 ch (front left + front right)")
+
+	optsCachedRawAgain, outCachedRawAgain, _ := testOptions("capabilities", "layouts", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsCachedRawAgain))
+	require.Contains(t, outCachedRawAgain.String(), "cache=true")
+	require.Contains(t, outCachedRawAgain.String(), "NAME DECOMPOSITION")
 }
 
 func TestCapabilitiesSubcommandsAndFilters(t *testing.T) {

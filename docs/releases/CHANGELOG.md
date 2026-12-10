@@ -2,6 +2,18 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.8] — 2026-12-10
+
+`capabilities` 原生带列头三类列表（`pix-fmts` / `sample-fmts` / `layouts`）默认直接输出完整解释表格（无需 `--raw`），`--raw` 保留原始表输出版本。
+
+### Changed
+- **默认人类输出即展示完整解释表格，无需 `--raw`**：
+  - 新增 `internal/feature/capabilities/native_table.go`（`FormatNativeTableExplained`），为带真实列头的三类列表（`pixel_formats`/`pix-fmts`、`sample_formats`/`sample-fmts`、`channel_layouts`/`layouts`）在默认（不加 `--raw`）人类模式下直接输出完整表格（含图例、对齐列头、分隔线与解释后的数据行）：
+    - `pix-fmts`：保留五项图例并对齐输出 `NAME / NB_COMPONENTS / BITS_PER_PIXEL / BIT_DEPTHS / FLAGS`（`FLAGS` 使用完整可读标签而非单字母）；
+    - `sample-fmts`：提供 planar/interleaved 图例并对齐输出 `NAME / DEPTH / DESCRIPTION`（解释位深、有/无符号/浮点及 planar/interleaved 布局）；
+    - `layouts`：默认展示 `Individual channels` 与 `Standard channel layouts`，对齐输出 `NAME / DECOMPOSITION / DESCRIPTION`（自动基于 FFmpeg 声道定义展开如 `2 ch (front left + front right)`）。
+  - 传入 `--raw` 时切换输出 FFmpeg 原生未展开的原始表格；两种模式均支持 `--match`/`--flags` 过滤保留图例与表头，支持 `list-v2:` 缓存命中完整渲染，JSON v1 契约完全保持不变。
+
 ## [1.2.7] — 2026-12-09
 
 `capabilities --raw` 原生完整表格展示完善（含过滤保留列头与缓存持久化）及 Windows 受限沙盒 NTFS junction 遍历回退修复版本。

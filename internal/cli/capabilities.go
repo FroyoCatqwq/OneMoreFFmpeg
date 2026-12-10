@@ -323,10 +323,11 @@ func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel,
 	}
 	list = appcaps.FilterList(list, match, flagsFilter)
 	includeRaw := rawEnabled(cmd)
+	human := formatCapabilitiesListHuman(list, includeRaw)
 	if !includeRaw {
 		list = list.StripRaw()
 	}
-	return writeResult(cmd, "capabilities", list, formatCapabilitiesListHuman(list, includeRaw))
+	return writeResult(cmd, "capabilities", list, human)
 }
 
 func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel, topic, match string) error {
@@ -384,28 +385,35 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	if docsURL := emptyAs(list.DocsURL, appcaps.DocsURLForKind(list.Kind)); docsURL != "" {
 		fmt.Fprintf(&b, "docs: %s\n", docsURL)
 	}
-	nativeRaw := ""
-	if includeRaw && appcaps.HasNativeTable(list.Kind) {
-		nativeRaw = appcaps.FormatNativeTableRaw(list)
+	if appcaps.HasNativeTable(list.Kind) {
+		var rendered string
+		if includeRaw {
+			rendered = appcaps.FormatNativeTableRaw(list)
+		} else {
+			rendered = appcaps.FormatNativeTableExplained(list)
+		}
+		if rendered != "" {
+			b.WriteString(rendered + "\n")
+			for _, w := range list.Warnings {
+				fmt.Fprintf(&b, "warning: %s: %s\n", w.Code, w.Message)
+			}
+			return b.String()
+		}
 	}
-	if nativeRaw != "" {
-		b.WriteString(nativeRaw + "\n")
-	} else {
-		for _, entry := range list.Entries {
-			if includeRaw && strings.TrimSpace(entry.Raw) != "" {
-				b.WriteString(entry.Raw + "\n")
-				continue
-			}
-			switch {
-			case entry.Flags != "" && entry.Description != "":
-				fmt.Fprintf(&b, "  %-24s [%s]  %s\n", entry.Name, entry.Flags, entry.Description)
-			case entry.Flags != "":
-				fmt.Fprintf(&b, "  %-24s [%s]\n", entry.Name, entry.Flags)
-			case entry.Description != "":
-				fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Description)
-			default:
-				fmt.Fprintf(&b, "  %s\n", entry.Name)
-			}
+	for _, entry := range list.Entries {
+		if includeRaw && strings.TrimSpace(entry.Raw) != "" {
+			b.WriteString(entry.Raw + "\n")
+			continue
+		}
+		switch {
+		case entry.Flags != "" && entry.Description != "":
+			fmt.Fprintf(&b, "  %-24s [%s]  %s\n", entry.Name, entry.Flags, entry.Description)
+		case entry.Flags != "":
+			fmt.Fprintf(&b, "  %-24s [%s]\n", entry.Name, entry.Flags)
+		case entry.Description != "":
+			fmt.Fprintf(&b, "  %-24s %s\n", entry.Name, entry.Description)
+		default:
+			fmt.Fprintf(&b, "  %s\n", entry.Name)
 		}
 	}
 	for _, w := range list.Warnings {

@@ -6,8 +6,8 @@ BASICS
   one-more-ffmpeg <command>               concise human-readable output (default)
   one-more-ffmpeg --json <command>        machine-readable JSON output on stdout
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
-                                          for pix-fmts/sample-fmts/layouts human output, prints
-                                          FFmpeg's full native table with legend & column headers)
+                                          pix-fmts/sample-fmts/layouts always render full tables:
+                                          explained by default, or FFmpeg native raw table with --raw)
   one-more-ffmpeg --proxy URL <cmd>       use http(s):// or socks5(h):// proxy (or ONE_MORE_FFMPEG_PROXY /
                                           HTTP_PROXY / HTTPS_PROXY / ALL_PROXY)
   one-more-ffmpeg --github-mirror M <cmd> GitHub download acceleration: auto (default: direct then gh-proxy),
