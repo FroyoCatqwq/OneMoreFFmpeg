@@ -149,6 +149,7 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	if len(opts.Args) == 0 {
 		opts.Args = []string{"one-more-ffmpeg"}
 	}
+	opts.Args = rewriteCapabilitiesCommonArgs(opts.Args)
 	// urfave registers a built-in `help` subcommand that writes plain text to
 	// root.Writer (stdout), bypassing the flag-based help checks and the
 	// per-command rejectPlainTextUnderJSON guard. Treat it as a plain-text

@@ -245,23 +245,28 @@ type HelpInfo struct {
 // CapabilityHelpData is the data object of `capabilities --help-topic <topic>`,
 // `capabilities topic <topic>`, and `capabilities options`.
 type CapabilityHelpData struct {
-	Schema         string       `json:"schema"`
-	InstallationID string       `json:"installation_id"`
-	Fingerprint    string       `json:"fingerprint"`
-	Topic          string       `json:"topic"`
-	Command        string       `json:"command"`
-	CommandLine    string       `json:"command_line,omitempty"`
-	DocsURL        string       `json:"docs_url,omitempty"`
-	Found          bool         `json:"found"`
-	StdoutSHA256   string       `json:"stdout_sha256,omitempty"`
-	Summary        string       `json:"summary,omitempty"`
-	Capabilities   []string     `json:"capabilities,omitempty"`
-	Match          string       `json:"match,omitempty"`
-	TotalOptions   int          `json:"total_options,omitempty"`
-	Options        []HelpOption `json:"options"`
-	Raw            string       `json:"raw,omitempty"`
-	CacheHit       bool         `json:"cache_hit,omitempty"`
-	Warnings       []Warning    `json:"warnings"`
+	Schema          string       `json:"schema"`
+	InstallationID  string       `json:"installation_id"`
+	Fingerprint     string       `json:"fingerprint"`
+	Topic           string       `json:"topic"`
+	Query           string       `json:"query,omitempty"`
+	NormalizedArg   string       `json:"normalized_arg,omitempty"`
+	StreamSpecifier string       `json:"stream_specifier,omitempty"`
+	StreamTarget    string       `json:"stream_target,omitempty"`
+	Aliases         []string     `json:"aliases,omitempty"`
+	Command         string       `json:"command"`
+	CommandLine     string       `json:"command_line,omitempty"`
+	DocsURL         string       `json:"docs_url,omitempty"`
+	Found           bool         `json:"found"`
+	StdoutSHA256    string       `json:"stdout_sha256,omitempty"`
+	Summary         string       `json:"summary,omitempty"`
+	Capabilities    []string     `json:"capabilities,omitempty"`
+	Match           string       `json:"match,omitempty"`
+	TotalOptions    int          `json:"total_options,omitempty"`
+	Options         []HelpOption `json:"options"`
+	Raw             string       `json:"raw,omitempty"`
+	CacheHit        bool         `json:"cache_hit,omitempty"`
+	Warnings        []Warning    `json:"warnings"`
 }
 
 // Normalize replaces nil slices with empty slices so JSON output is stable.

@@ -23,6 +23,9 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 	if err := ValidateHelpTopic(topic); err != nil {
 		return model.CapabilityHelpData{}, err
 	}
+	if kind, argExpr, ok := strings.Cut(topic, "="); ok && strings.EqualFold(strings.TrimSpace(kind), "common-args") {
+		return c.CollectCommonArg(ctx, opts, argExpr, "")
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}

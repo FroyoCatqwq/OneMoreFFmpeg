@@ -1,9 +1,9 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.8 现行，契约已冻结
-> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表、常用参数（`options` / `basic` / `long` / `full`）与单 `-h <topic>` 快速查询；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
+> 状态：v1.2.9 现行，契约已冻结
+> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、单个常用参数智能查询（`common-args <-arg>`，支持 `-bufsize` / `-crf` / `-c:v` / `-b:v` / `-ac` 等）与单 `-h <topic>` 快速查询；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
-> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
+> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `common-args` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
 > 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)
 
 ---
@@ -63,9 +63,14 @@
 - `muxer=<name>` / `demuxer=<name>` → `https://ffmpeg.org/ffmpeg-formats.html#<name>`
 - `bsf=<name>` → `https://ffmpeg.org/ffmpeg-bitstream-filters.html#<name>`
 - `protocol=<name>` → `https://ffmpeg.org/ffmpeg-protocols.html#<name>`
+- `common-args=-<arg>`（单参数专用 topic，需带前导 `-`，如 `common-args=-bufsize`、`common-args=-crf`、`common-args=-c:v`）→ 按命中的 CLI 分区、`AVCodecContext` / `AVFormatContext` 或组件自动映射对应手册与锚点；若仅传 `common-args` 未带 `=-<arg>`，直接返回 `OMF-E2005` 提示补充具体参数
 
 不在 allowlist 的 topic 直接拒绝（`OMF-E2005`），防止参数注入。
 
+- `capabilities common-args <-arg> [--help-topic <topic>]` 支持直接传入带 `-` 的单个 FFmpeg 参数（免 `--`，一次仅允许查单个参数表达式，暂不解析 `-vf "yadif"` 等复合滤镜值；缺省参数或遗漏 `-` 时返回 `OMF-E7001` 明确提示）：
+  1. 自动拆解并解释流限定符 `:<stream_spec>`（如 `-c:v` / `-b:a:0`）及常见别名关联（如 `-c:v`↔`-vcodec`、`-vf`↔`-filter:v`、`-vb`↔`-b:v`）；
+  2. 先查询 `-h long`，若命中编码器/上下文专属参数（如 `-bufsize`、`-crf`、`-probesize`）或码控桥接参数（如 `-b:v`、`-profile`、`-g`）则自动从 `-h full`（带缓存）补充 `AVCodecContext` / `AVFormatContext` / 编码器专属 `AVOptions`，并过滤掉非 `-` 开头的滤镜局部参数避免混淆；
+  3. 可选 `--help-topic <topic>` 将检索收窄至单一上下文（如 `capabilities common-args -crf --help-topic encoder=libx264`）；JSON 输出继续沿用冻结的 `capability-help/v1` 契约，附带可选 `query`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases` 字段。
 - `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）、`capabilities topic <topic>` 与 `capabilities --help-topic <topic>` 仅执行单条 `ffmpeg -h [topic]` 命令，支持 `--match <子串>` 按分组/名称/类型/标志/说明/枚举值过滤，并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
 - `parseHelpTopic` 同时解析：
   1. 通用 CLI 常用参数分区（如 `Global options`、`Per-file options`、`Per-stream options`、`Video options`、`Audio options`、`Subtitle options` 等）及其选项；
@@ -113,6 +118,10 @@ one-more-ffmpeg capabilities encoders --match h264 --flags video   # 单列表�
 one-more-ffmpeg capabilities options                               # 常用与高级 FFmpeg CLI 参数（ffmpeg -h long）
 one-more-ffmpeg capabilities options basic                         # 基础常用 FFmpeg CLI 参数（ffmpeg -h）
 one-more-ffmpeg capabilities options --match pix_fmt               # 按关键字搜索常用参数
+one-more-ffmpeg capabilities common-args -bufsize                  # 精确查询单个 FFmpeg 参数（自动回落 -h full 命中 AVCodecContext）
+one-more-ffmpeg capabilities common-args -c:v                      # 查询带流限定符与别名的常用参数
+one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264  # 限定编码器上下文查询 -crf
+one-more-ffmpeg capabilities --help-topic common-args=-bufsize     # 通过 --help-topic 直接查询单个常用参数
 one-more-ffmpeg capabilities topic encoder=libopenh264             # 编码器 AVOptions + 缩进枚举值 + #libopenh264 文档锚点
 one-more-ffmpeg capabilities topic filter=scale --match matrix     # 滤镜 AVOptions（无 - 前缀）+ 枚举值过滤
 one-more-ffmpeg --log-level debug capabilities topic encoder=libx264  # 开启日志查看所执行的 ffmpeg 命令

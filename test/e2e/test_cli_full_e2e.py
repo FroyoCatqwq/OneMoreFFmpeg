@@ -211,6 +211,99 @@ def test_capabilities_no_cache_writes_nothing(cli, fake_trio: Path):
     assert not cache_dir.exists() or not list(cache_dir.rglob("*.json"))
 
 
+def test_capabilities_common_args_queries(cli, fake_trio: Path):
+    # -bufsize misses -h long and resolves from -h full AVCodecContext AVOptions (and caches).
+    buf = assert_result(
+        cli.run("capabilities", "common-args", "-bufsize", "--dir", str(fake_trio), "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert buf["found"] is True
+    assert buf["topic"] == "common-args=-bufsize"
+    assert buf["query"] == "-bufsize"
+    assert buf["docs_url"] == "https://ffmpeg.org/ffmpeg-codecs.html#Codec-Options"
+    assert buf["options"][0]["section"] == "AVCodecContext AVOptions"
+    assert buf["options"][0]["name"] == "-bufsize"
+
+    # Cached human output on second invocation includes section and docs link.
+    buf_human = cli.run("capabilities", "common-args", "-bufsize", "--dir", str(fake_trio))
+    assert buf_human.returncode == 0, buf_human.stderr
+    assert "[AVCodecContext AVOptions]" in buf_human.stdout
+    assert "cache=true" in buf_human.stdout
+
+    # -crf resolves encoder AVOptions across -h full.
+    crf = assert_result(
+        cli.run("capabilities", "common-args", "-crf", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert crf["found"] is True
+    assert any(opt["section"] == "libx264 AVOptions" and opt["name"] == "-crf" for opt in crf["options"])
+
+    # -c:v decomposes stream specifier and aliases without needing `--`.
+    cv = assert_result(
+        cli.run("capabilities", "common-args", "-c:v", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert cv["found"] is True
+    assert cv["query"] == "-c:v"
+    assert cv["normalized_arg"] == "-c"
+    assert cv["stream_specifier"] == "v"
+    assert cv["stream_target"] == "video streams"
+    assert "-vcodec" in cv["aliases"]
+
+    # -b:v bridges Video options and AVCodecContext while excluding bare filter `b`.
+    bv = assert_result(
+        cli.run("capabilities", "common-args", "-b:v", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert bv["found"] is True
+    assert all(opt.get("section") != "bandpass AVOptions" for opt in bv["options"])
+
+    # -ac excludes bare filter `avectorscope` `ac`.
+    ac = assert_result(
+        cli.run("capabilities", "common-args", "-ac", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert ac["found"] is True
+    assert all(opt.get("section") != "avectorscope AVOptions" for opt in ac["options"])
+
+    # -c queries FFmpeg's -c option rather than failing as root --config.
+    c_only = assert_result(
+        cli.run("capabilities", "common-args", "-c", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert c_only["found"] is True
+    assert c_only["query"] == "-c"
+
+    # --help-topic restricts lookup scope and sets anchored docs URL.
+    scoped = assert_result(
+        cli.run("capabilities", "common-args", "-crf", "--help-topic", "encoder=libx264",
+                "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert scoped["found"] is True
+    assert scoped["docs_url"] == "https://ffmpeg.org/ffmpeg-codecs.html#libx264"
+    assert len(scoped["options"]) == 1
+
+    # Root --help-topic common-args=-<arg> works equivalently.
+    via_root = assert_result(
+        cli.run("capabilities", "--help-topic", "common-args=-bufsize", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert via_root["found"] is True
+    assert via_root["topic"] == "common-args=-bufsize"
+
+
+def test_capabilities_common_args_validation_errors(cli, fake_trio: Path):
+    for bad_args, code in (
+        (("capabilities", "common-args", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
+        (("capabilities", "common-args", "bufsize", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
+        (("capabilities", "common-args", "-vf", "yadif", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
+        (("capabilities", "common-args", "-vf yadif", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
+        (("capabilities", "--help-topic", "common-args", "--dir", str(fake_trio), "--json"), "OMF-E2005"),
+    ):
+        assert_error(cli.run(*bad_args), code, 2)
+
+
 # --------------------------------------------------------------------------
 # provider / resolve / download / release — argument guards
 # --------------------------------------------------------------------------

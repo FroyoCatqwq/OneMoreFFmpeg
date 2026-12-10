@@ -90,11 +90,20 @@ func ValidateHelpTopic(topic string) error {
 	if normalized == "full" || normalized == "long" || normalized == "basic" {
 		return nil
 	}
+	if strings.EqualFold(normalized, "common-args") {
+		return apperrors.New(apperrors.E2005,
+			"common-args requires a specific FFmpeg argument starting with '-' (e.g. common-args=-bufsize)")
+	}
 	kind, name, ok := strings.Cut(normalized, "=")
 	if !ok || name == "" {
 		return apperrors.New(apperrors.E2005, "invalid help topic")
 	}
-	switch kind {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "common-args":
+		if _, err := ParseCommonArgQuery(name); err != nil {
+			return apperrors.New(apperrors.E2005, "invalid common-args help topic").WithCause(err.Error())
+		}
+		return nil
 	case "decoder", "encoder", "filter", "muxer", "demuxer", "bsf", "protocol":
 	default:
 		return apperrors.New(apperrors.E2005, "invalid help topic kind")

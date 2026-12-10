@@ -1,6 +1,10 @@
 package capabilities
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+)
 
 const (
 	// FFmpegDocsIndexURL is the official FFmpeg documentation portal.
@@ -38,6 +42,11 @@ func DocsURLForTopic(topic string) string {
 		base = "https://ffmpeg.org/ffmpeg-bitstream-filters.html"
 	case "protocol":
 		base = "https://ffmpeg.org/ffmpeg-protocols.html"
+	case "common-args":
+		if q, err := ParseCommonArgQuery(name); err == nil {
+			return DocsURLForCommonArg(q, nil, "")
+		}
+		return "https://ffmpeg.org/ffmpeg-all.html#Options"
 	default:
 		return FFmpegDocsIndexURL
 	}
@@ -45,6 +54,99 @@ func DocsURLForTopic(topic string) string {
 		return base + "#" + name
 	}
 	return base
+}
+
+// DocsURLForCommonArg maps a common FFmpeg parameter query and its resolved
+// option sections to the most specific official FFmpeg manual page and anchor.
+func DocsURLForCommonArg(q CommonArgQuery, options []model.HelpOption, scopeTopic string) string {
+	if strings.TrimSpace(scopeTopic) != "" {
+		return DocsURLForTopic(scopeTopic)
+	}
+	sections := make([]string, 0, len(options))
+	for _, opt := range options {
+		sec := strings.TrimSpace(opt.Section)
+		if sec != "" {
+			sections = appendUniqueStr(sections, sec)
+		}
+	}
+	if len(sections) == 1 {
+		if url := docsURLForSectionName(sections[0]); url != "" {
+			return url
+		}
+	}
+	for _, sec := range sections {
+		lower := strings.ToLower(sec)
+		if !strings.HasSuffix(lower, "avoptions") || strings.HasPrefix(lower, "avcodeccontext") || strings.HasPrefix(lower, "avformatcontext") {
+			if url := docsURLForSectionName(sec); url != "" {
+				return url
+			}
+		}
+	}
+	if len(sections) > 1 {
+		allAV := true
+		for _, sec := range sections {
+			if !strings.HasSuffix(sec, "AVOptions") {
+				allAV = false
+				break
+			}
+		}
+		if allAV {
+			return "https://ffmpeg.org/ffmpeg-codecs.html"
+		}
+	}
+	switch q.BaseFlag {
+	case "-vf", "-vcodec", "-vframes", "-vb":
+		return "https://ffmpeg.org/ffmpeg-all.html#Video-Options"
+	case "-af", "-acodec", "-aframes", "-ab", "-ac", "-ar", "-aq":
+		return "https://ffmpeg.org/ffmpeg-all.html#Audio-Options"
+	case "-scodec":
+		return "https://ffmpeg.org/ffmpeg-all.html#Subtitle-Options"
+	case "-bufsize", "-maxrate", "-bt", "-g":
+		return "https://ffmpeg.org/ffmpeg-codecs.html#Codec-Options"
+	case "-crf":
+		return "https://ffmpeg.org/ffmpeg-codecs.html"
+	}
+	switch firstStreamTypeToken(q.StreamSpecifier) {
+	case "v":
+		return "https://ffmpeg.org/ffmpeg-all.html#Video-Options"
+	case "a":
+		return "https://ffmpeg.org/ffmpeg-all.html#Audio-Options"
+	case "s":
+		return "https://ffmpeg.org/ffmpeg-all.html#Subtitle-Options"
+	}
+	return "https://ffmpeg.org/ffmpeg-all.html#Options"
+}
+
+func docsURLForSectionName(section string) string {
+	sec := strings.TrimSpace(section)
+	if sec == "" {
+		return ""
+	}
+	lower := strings.ToLower(sec)
+	switch {
+	case strings.HasPrefix(lower, "avcodeccontext"):
+		return "https://ffmpeg.org/ffmpeg-codecs.html#Codec-Options"
+	case strings.HasPrefix(lower, "avformatcontext"):
+		return "https://ffmpeg.org/ffmpeg-formats.html#Format-Options"
+	case strings.Contains(lower, "video options"):
+		return "https://ffmpeg.org/ffmpeg-all.html#Video-Options"
+	case strings.Contains(lower, "audio options"):
+		return "https://ffmpeg.org/ffmpeg-all.html#Audio-Options"
+	case strings.Contains(lower, "subtitle options"):
+		return "https://ffmpeg.org/ffmpeg-all.html#Subtitle-Options"
+	case strings.Contains(lower, "global options"), strings.Contains(lower, "per-file options"), strings.Contains(lower, "per-stream options"):
+		return "https://ffmpeg.org/ffmpeg-all.html#Main-options"
+	case strings.HasSuffix(lower, "avoptions"):
+		comp := strings.TrimSpace(strings.TrimSuffix(sec, "AVOptions"))
+		comp = strings.TrimSpace(strings.TrimSuffix(comp, "encoder"))
+		comp = strings.TrimSpace(strings.TrimSuffix(comp, "decoder"))
+		if comp != "" && !strings.ContainsAny(comp, " ()/") {
+			return "https://ffmpeg.org/ffmpeg-codecs.html#" + comp
+		}
+		return "https://ffmpeg.org/ffmpeg-codecs.html"
+	default:
+		return ""
+	}
 }
 
 // DocsURLForKind returns the official FFmpeg documentation page corresponding

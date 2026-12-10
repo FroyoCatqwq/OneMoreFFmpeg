@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前版本**：[`v1.2.8`](docs/releases/release-v1.2.8.md)（唯一受支持版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前版本**：[`v1.2.9`](docs/releases/release-v1.2.9.md)（唯一受支持版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows x64 / Linux x86_64 · **许可证**：`GPL-3.0-only`
 
@@ -17,13 +17,13 @@
 
 ```bash
 # Linux
-chmod +x one-more-ffmpeg-v1.2.8-linux-amd64
-./one-more-ffmpeg-v1.2.8-linux-amd64 one-install
+chmod +x one-more-ffmpeg-v1.2.9-linux-amd64
+./one-more-ffmpeg-v1.2.9-linux-amd64 one-install
 ```
 
 ```powershell
 # Windows (PowerShell)
-.\one-more-ffmpeg-v1.2.8-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.2.9-windows-amd64.exe one-install
 ```
 
 > 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。
@@ -43,9 +43,13 @@ one-more-ffmpeg capabilities pix-fmts --raw          # 加 --raw 输出 FFmpeg �
 one-more-ffmpeg capabilities topic encoder=libopenh264
 one-more-ffmpeg capabilities topic filter=scale --match matrix
 
-# FFmpeg 常用 CLI 参数分区查询与过滤
+# FFmpeg 常用 CLI 参数分区查询与单参数精确查询（带 `-` 传入）
 one-more-ffmpeg capabilities options
 one-more-ffmpeg capabilities options basic --match pix_fmt
+one-more-ffmpeg capabilities common-args -bufsize
+one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264
+one-more-ffmpeg capabilities common-args -c:v
+one-more-ffmpeg capabilities --help-topic common-args=-bufsize
 ```
 
 ---
@@ -94,7 +98,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（20 个命令 / 18 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 18 项能力入口、可读标志表、原生表格与文档锚点规则 |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.8.md`](docs/releases/release-v1.2.8.md) | 变更历史与当前版本发布说明 |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.9.md`](docs/releases/release-v1.2.9.md) | 变更历史与当前版本发布说明 |
 
 ---
 

@@ -2,6 +2,19 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.9] — 2026-12-10
+
+新增 `capabilities common-args` 常用 FFmpeg 参数精准查询（免 `--` 带 `-` 直传、严格单参数、支持 `--help-topic`）并同步全套单元测试与 E2E 覆盖版本。
+
+### Added
+- **`capabilities common-args <-arg>` 单参数智能查询与 `--help-topic` 集成**：
+  - 新增 `internal/feature/capabilities/common_args.go`（`ParseCommonArgQuery`、`CollectCommonArg`、`DocsURLForCommonArg`）及 `capabilities common-args` 子命令（`internal/cli/capabilities.go`、`internal/cli/root.go`），支持直接以带 `-` 形式查询单个常用 FFmpeg CLI 参数或 AVOption（如 `-bufsize`、`-crf`、`-c:v`、`-c`、`-b:v`、`-ac`、`-vf`、`-probesize`、`-flags`、`-preset`）；
+  - **严格单参数与前导 `-` 约束**：缺省参数、遗漏前导 `-`（如 `bufsize`）或传入多段/带空格表达式（如 `-vf yadif`，暂不解析滤镜值）时返回 `OMF-E7001` 明确提示；
+  - **多源分级检索与去噪**：优先检索 `-h long`，对 `-bufsize`/`-crf`/`-preset`/`-probesize` 及桥接选项 `-b:v`/`-profile`/`-g` 自动从缓存的 `-h full` 补充 `AVCodecContext`/`AVFormatContext`/编码器 `AVOptions`，并过滤非 `filter=<name>` 作用域下的无 `-` 滤镜局部参数避免污染（`bandpass b`、`avectorscope ac`）；
+  - **流限定符与别名解析**：自动拆解 `:<stream_spec>`（如 `:v`、`a:0`）及常见别名（`-vcodec`↔`-c:v`、`-vf`↔`-filter:v`、`-vb`↔`-b:v` 等），映射至精准 `ffmpeg.org` 文档页与锚点；
+  - **双向打通 `--help-topic`**：支持 `capabilities common-args -crf --help-topic encoder=libx264` 与 `capabilities --help-topic common-args=-bufsize`（裸 `common-args` 未带 `=-<arg>` 时返回 `OMF-E2005` 提示）；JSON 输出沿用冻结的 `onemoreffmpeg.capability-help/v1` 契约，在 `model.CapabilityHelpData` 新增向后兼容 `omitempty` 字段（`query`、`normalized_arg`、`stream_specifier`、`stream_target`、`aliases`）；
+  - **测试覆盖**：新增 `common_args_test.go`、`capabilities_common_args_test.go`、`cmd/one-more-ffmpeg/testdata/common_args.txtar` 与 `test/e2e/test_cli_full_e2e.py` E2E 用例（同步增强 `test/e2e/conftest.py` fake FFmpeg 模拟）。
+
 ## [1.2.8] — 2026-12-10
 
 `capabilities` 原生带列头三类列表（`pix-fmts` / `sample-fmts` / `layouts`）默认直接输出完整解释表格（无需 `--raw`），`--raw` 保留原始表输出版本。

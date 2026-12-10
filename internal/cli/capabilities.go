@@ -34,7 +34,7 @@ func capabilitiesBaseFlags() []urfave.Flag {
 func capabilitiesRootFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
+		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>"},
 		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
 		&urfave.StringFlag{Name: "match", Usage: "filter list entries or help options by case-insensitive substring"},
 		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
@@ -52,7 +52,7 @@ func capabilitiesListFlags() []urfave.Flag {
 func capabilitiesTopicFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>"},
+		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>"},
 		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
 	)
 }
@@ -62,6 +62,13 @@ func capabilitiesOptionsFlags() []urfave.Flag {
 	return append(flags,
 		&urfave.StringFlag{Name: "scope", Usage: "common option scope: basic|long|full (default: long)"},
 		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
+	)
+}
+
+func capabilitiesCommonArgsFlags() []urfave.Flag {
+	flags := capabilitiesBaseFlags()
+	return append(flags,
+		&urfave.StringFlag{Name: "help-topic", Aliases: []string{"topic"}, Usage: "limit parameter lookup to a specific FFmpeg help topic (e.g. encoder=libx264, long, full)"},
 	)
 }
 
@@ -83,6 +90,7 @@ func capabilitiesCommand() *urfave.Command {
 		capabilitiesListCommand(),
 		capabilitiesTopicCommand(),
 		capabilitiesOptionsCommand(),
+		capabilitiesCommonArgsCommand(),
 		capabilitiesKindShortcutCommand("encoders", nil, "list supported encoders"),
 		capabilitiesKindShortcutCommand("decoders", nil, "list supported decoders"),
 		capabilitiesKindShortcutCommand("codecs", nil, "list supported codecs"),
@@ -242,6 +250,36 @@ func capabilitiesOptionsCommand() *urfave.Command {
 	}
 }
 
+func capabilitiesCommonArgsCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:      "common-args",
+		Usage:     "query a single FFmpeg CLI argument or AVOption (must start with '-', e.g. -bufsize, -crf, -c:v)",
+		ArgsUsage: "<-arg>",
+		Flags:     capabilitiesCommonArgsFlags(),
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if cmd.NArg() == 0 {
+				return apperrors.New(apperrors.E7001,
+					"argument is required: pass a single FFmpeg argument starting with '-' (e.g. -bufsize, -crf, -c:v, -b:v, -ac)").
+					WithDetails(map[string]any{"examples": []string{"-bufsize", "-crf", "-c:v", "-b:v", "-ac", "-vf"}})
+			}
+			if cmd.NArg() > 1 {
+				return apperrors.New(apperrors.E7001,
+					"common-args accepts only a single FFmpeg argument per query (e.g. -bufsize, -crf, -c:v)").
+					WithDetails(map[string]any{"args": cmd.Args().Slice()})
+			}
+			rawArg := cmd.Args().First()
+			if _, err := appcaps.ParseCommonArgQuery(rawArg); err != nil {
+				return err
+			}
+			scopeTopic := strings.TrimSpace(stringFlagInChain(cmd, "help-topic"))
+			if scopeTopic == "" {
+				scopeTopic = strings.TrimSpace(stringFlagInChain(cmd, "topic"))
+			}
+			return runCapabilitiesCommonArg(ctx, cmd, "capabilities common-args "+strings.TrimSpace(rawArg), rawArg, scopeTopic)
+		},
+	}
+}
+
 func capabilitiesKindShortcutCommand(name string, aliases []string, usage string) *urfave.Command {
 	canonical, _ := appcaps.ResolveCapabilityKind(name)
 	return &urfave.Command{
@@ -350,6 +388,113 @@ func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel,
 	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, includeRaw))
 }
 
+func runCapabilitiesCommonArg(ctx context.Context, cmd *urfave.Command, commandLabel, rawArg, scopeTopic string) error {
+	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	if err != nil {
+		return err
+	}
+	helpData, err := appcaps.New().CollectCommonArg(ctx, opts, rawArg, scopeTopic)
+	if err != nil {
+		return err
+	}
+	if helpData.CacheHit && helpData.CommandLine != "" {
+		logFFmpegCommand(ctx, "exec ffmpeg (cached)", helpData.CommandLine)
+	}
+	includeRaw := rawEnabled(cmd)
+	if !includeRaw {
+		helpData = helpData.StripRaw()
+	}
+	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, includeRaw))
+}
+
+// rewriteCapabilitiesCommonArgs inserts `--` before single-dash FFmpeg argument
+// queries passed to `capabilities common-args` (such as -bufsize, -crf, -c:v)
+// while keeping CLI flags (such as --json, --help-topic, --dir) parsed normally.
+func rewriteCapabilitiesCommonArgs(args []string) []string {
+	if len(args) < 3 {
+		return args
+	}
+	i := 1
+	skipFlags := func() int {
+		for i < len(args) {
+			arg := args[i]
+			if arg == "--" {
+				return -1
+			}
+			if !strings.HasPrefix(arg, "-") {
+				return i
+			}
+			name, _, hasEquals := strings.Cut(arg, "=")
+			i++
+			if takesValue[name] && !hasEquals && i < len(args) {
+				i++
+			}
+		}
+		return -1
+	}
+
+	capIdx := skipFlags()
+	if capIdx < 0 || args[capIdx] != "capabilities" {
+		return args
+	}
+	i = capIdx + 1
+	subIdx := skipFlags()
+	if subIdx < 0 || args[subIdx] != "common-args" {
+		return args
+	}
+
+	flagsPart := make([]string, 0)
+	posPart := make([]string, 0)
+	tail := args[subIdx+1:]
+	for idx := 0; idx < len(tail); idx++ {
+		arg := tail[idx]
+		if arg == "--" {
+			posPart = append(posPart, tail[idx+1:]...)
+			break
+		}
+		name, _, hasEquals := strings.Cut(arg, "=")
+		switch {
+		case isCommonArgsCLIFlag(arg, name):
+			flagsPart = append(flagsPart, arg)
+			if strings.HasPrefix(name, "--") && takesValue[name] && !hasEquals && idx+1 < len(tail) {
+				idx++
+				flagsPart = append(flagsPart, tail[idx])
+			}
+		case strings.HasPrefix(arg, "--") && len(arg) > 2:
+			flagsPart = append(flagsPart, arg)
+		default:
+			posPart = append(posPart, arg)
+		}
+	}
+
+	out := make([]string, 0, subIdx+1+len(flagsPart)+1+len(posPart))
+	out = append(out, args[:subIdx+1]...)
+	out = append(out, flagsPart...)
+	if len(posPart) > 0 {
+		out = append(out, "--")
+		out = append(out, posPart...)
+	}
+	return out
+}
+
+func isCommonArgsCLIFlag(arg, name string) bool {
+	if name == "--help" || name == "-h" || name == "-help" {
+		return true
+	}
+	if strings.HasPrefix(name, "--") && takesValue[name] {
+		return true
+	}
+	return matchesBoolFlag(arg,
+		"--json", "-json",
+		"--raw", "-raw",
+		"--quiet", "-quiet",
+		"--in-detail-usage", "-in-detail-usage",
+		"--recursive", "--scan", "--include-removable", "--include-network",
+		"--no-path", "--no-env", "--no-common", "--no-validate",
+		"--refresh", "--no-cache",
+	)
+}
+
 func formatCapabilitiesAllHuman(set model.CapabilitySet, includeRaw bool) string {
 	var b strings.Builder
 	version := emptyAs(set.Version.Version, "unknown")
@@ -422,9 +567,12 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	return b.String()
 }
 
-func shouldShowHelpSections(options []model.HelpOption) bool {
+func shouldShowHelpSections(help model.CapabilityHelpData) bool {
+	if help.Query != "" {
+		return true
+	}
 	seen := ""
-	for _, opt := range options {
+	for _, opt := range help.Options {
 		sec := strings.TrimSpace(opt.Section)
 		if sec == "" {
 			continue
@@ -483,7 +631,7 @@ func formatCapabilitiesHelpHuman(help model.CapabilityHelpData, includeRaw bool)
 		} else {
 			fmt.Fprintf(&b, "options (%d):\n", len(help.Options))
 		}
-		showSections := shouldShowHelpSections(help.Options)
+		showSections := shouldShowHelpSections(help)
 		lastSection := ""
 		for _, opt := range help.Options {
 			if showSections && opt.Section != "" && opt.Section != lastSection {

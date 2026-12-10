@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-10" "OneMoreFFmpeg v1.2.8" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-10" "OneMoreFFmpeg v1.2.9" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -53,14 +53,17 @@ Discover FFmpeg installations.
 .B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--json]
 Validate one installation (auto-discovers when omitted); always returns a report in data.status.
 .TP
-.B capabilities [all | KIND | list KIND | options [basic|long|full] | topic TOPIC] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
+.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg> | topic TOPIC] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
 Run all 18 capability probes, one list with
 .B KIND
 (encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
 .B options
 .RB ( "basic" , " long" , " full" ),
+one single dashed FFmpeg argument via
+.B common-args
+.RB ( "-bufsize" , " -crf" , " -c:v" , " -b:v" , " -ac" , " -vf" , " ..." ),
 or one help topic
-.RB ( "basic" , " common" , " long" , " full" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " ..." ).
+.RB ( "basic" , " common" , " long" , " full" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " ..." ).
 Flags are decoded into complete readable FFmpeg legend labels, indented enum/flag option values are parsed into
 .BR values ,
 and official ffmpeg.org documentation links (JSON

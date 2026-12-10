@@ -45,11 +45,14 @@ DISCOVERY & CAPABILITIES
   capabilities options [basic|long|full] [--scope basic|long|full] [--match Q]
                                           query and parse common FFmpeg CLI options (alias: common;
                                           default: long; maps to https://ffmpeg.org/ffmpeg-all.html#Options)
+  capabilities common-args <-arg> [--help-topic <topic>] [--json]
+                                          query a single FFmpeg argument/AVOption (must start with '-',
+                                          e.g. -bufsize, -crf, -c:v, -b:v, -ac, -vf)
   capabilities topic <topic> [--match Q]  query one FFmpeg help topic with readable option flags,
                                           indented enum/flag values & anchored ffmpeg.org docs link
                                           (alias: help-topic; same as --help-topic)
                                           e.g. basic, long, full, encoder=libopenh264, filter=scale,
-                                          muxer=mp4, bsf=..., protocol=...
+                                          muxer=mp4, bsf=..., protocol=..., common-args=-bufsize
   capabilities --help-topic encoder=libx264 [--match Q] --json
                                           runs only '-h encoder=libx264' (schema capability-help/v1)
 

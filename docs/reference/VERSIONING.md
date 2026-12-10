@@ -65,4 +65,5 @@ SHA256SUMS.txt
 | v1.2.5 | 2026-12-09 | PATCH：调用 FFmpeg 时展示可复现命令、全量代码审查修复 3 级受管目录发现 / `ONE_MORE_FFMPEG_PROXY` 优先级 / `NO_PROXY` 端口匹配 / `ca_path` 下载透传 / `update --apply` 超时与只读默认 / `official` ID 保留 / `--quiet` 进度抑制，全量文档对齐 |
 | v1.2.6 | 2026-12-09 | PATCH：调用 FFmpeg 命令行改为默认不展示而在开启日志时输出、`parseHelpTopic` 解析缩进枚举/标志可选值 `values` 并修复滤镜无 `-` AVOptions、`docs:` 链接按 `<kind>=<name>` 自动附带锚点、新增常用参数查询解析（`capabilities options` / `basic`/`common`/`long`/`full` + `--match`） |
 | v1.2.7 | 2026-12-09 | PATCH：`capabilities --raw` 对 `pix-fmts`/`sample-fmts`/`layouts` 展示完整 FFmpeg 原生表格（含图例、列头及 `--match`/`--flags` 保表头过滤与 `list-v2:` 缓存持久化，JSON v1 契约不变），修复 Windows 受限沙盒 NTFS junction `ERROR_UNTRUSTED_MOUNT_POINT` 遍历校验与自动回退 |
-| v1.2.8 | 2026-12-10 | PATCH：`pix-fmts`/`sample-fmts`/`layouts` 默认人类输出无需 `--raw` 即可直接展示含图例、列头、分隔线与可读解释的完整表格（加 `--raw` 输出 FFmpeg 原始表）。详见 [`release-v1.2.8.md`](../releases/release-v1.2.8.md) |
+| v1.2.8 | 2026-12-10 | PATCH：`pix-fmts`/`sample-fmts`/`layouts` 默认人类输出无需 `--raw` 即可直接展示含图例、列头、分隔线与可读解释的完整表格（加 `--raw` 输出 FFmpeg 原始表）。 |
+| v1.2.9 | 2026-12-10 | PATCH：新增 `capabilities common-args <-arg>` 常用 FFmpeg 参数查询（带 `-` 直传、严格单参数、支持 `--help-topic` 与流限定符/别名拆解，兼容冻结 JSON v1 契约）。详见 [`release-v1.2.9.md`](../releases/release-v1.2.9.md) |
