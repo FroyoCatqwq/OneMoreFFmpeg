@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.2.10（唯一受支持版本），CLI 外部契约已冻结
+> 状态：v1.2.11（唯一受支持版本），CLI 外部契约已冻结
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -227,7 +227,7 @@ one-more-ffmpeg capabilities [all] [--dir PATH | --ffmpeg EXE | --installation-i
 one-more-ffmpeg capabilities <kind> [--match Q] [--flags F] [--raw] [--json]
 one-more-ffmpeg capabilities list <kind> [--match Q] [--flags F] [--raw] [--json]
 one-more-ffmpeg capabilities options [basic|long|full] [--scope basic|long|full] [--match Q] [--raw] [--json]
-one-more-ffmpeg capabilities common-args <-arg> [--help-topic <topic>] [--raw] [--json]
+one-more-ffmpeg capabilities common-args <-arg | [-args1|-args2]> [--help-topic <topic>] [--raw] [--json]
 one-more-ffmpeg capabilities topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --help-topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--json]
@@ -239,7 +239,7 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--help-topic` | 无 | 仅运行 `-h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>`（未带 `=-<arg>` 时提示补充具体参数；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
+| `--help-topic` | 无 | 仅运行 `-h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>` / `common-args=[-<arg1>|-<arg2>]`（未带 `=<expr>` 时提示补充具体参数；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
 | `--only` | 无 | 仅运行并输出单个能力列表（`onemoreffmpeg.capability-list/v1`） |
 | `--match` / `--flags` | 无 | `--match` 对单列表条目或 `options`/`topic`/`--help-topic` 解析出的选项（含分区/说明/枚举值）按不区分大小写子串过滤；`--flags` 仅用于单列表，支持可读标志关键词（如 `video`/`hardware`/`timeline`）或 FFmpeg 标志代码 |
 | `--raw`（全局） | false | 包含原始 FFmpeg 文本（`raw`）；默认不输出 `raw` |
@@ -269,7 +269,7 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 | `help` | object | key 为 help topic；值为 `{topic, docs_url?, stdout_sha256, found, summary, capabilities, options}`（加 `--raw` 时含 `raw`） |
 | `warnings` | array | `OMF-W*` 列表 |
 
-当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg>` 时，返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 18 个命令全部失败时返回 `OMF-E2001`，不写缓存。
+当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg | [-args1|-args2]>` 时，返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 18 个命令全部失败时返回 `OMF-E2001`，不写缓存。
 
 `CapabilityEntry`（默认不含 `raw`，传 `--raw` 时附带 `raw`）：
 
@@ -566,6 +566,7 @@ provider 摘要：
 | `update_available` | bool | 是否存在更新 |
 | `asset_name` | string | 对应平台的产物名（有更新时） |
 | `release_url` | string | Release 页面（有更新时） |
+| `changelog_url` | string | 完整更新日志页面链接（`docs/releases/CHANGELOG.md`） |
 | `applied` | bool | 是否已执行替换（仅 `--apply` 成功为 true） |
 | `recovered` | string | 仅 `--recover` 时返回恢复处置结果（如 `none` / `already-committed` / `restored-previous`） |
 | `operations` | array | 检查/应用的操作摘要 |

@@ -21,8 +21,9 @@ import (
 // --apply performs the download + verified replacement.
 func updateCommand(info buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
-		Name:  "update",
-		Usage: "check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)",
+		Name:        "update",
+		Usage:       "check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)",
+		Description: "Changelog: https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/releases/CHANGELOG.md\nReleases:  https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases",
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "check", Usage: "only check for updates without applying (default)"},
 			&urfave.BoolFlag{Name: "apply", Usage: "actually download and install the update"},
@@ -61,7 +62,11 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				MaxAttempts:    netCfg.MaxAttempts,
 				Warn:           warnToStderr(ctx),
 			}
-			data := model.UpdateData{Schema: model.UpdateSchema, CurrentVersion: info.Version}
+			data := model.UpdateData{
+				Schema:         model.UpdateSchema,
+				CurrentVersion: info.Version,
+				ChangelogURL:   opts.ChangelogURL(),
+			}
 			if cmd.Bool("recover") {
 				disposition, err := opts.Recover()
 				if err != nil {
@@ -69,7 +74,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				}
 				data.Recovered = disposition
 				data.Operations = []string{"recover: " + disposition}
-				return writeResult(cmd, "update", data, fmt.Sprintf("recover: %s\n", disposition))
+				return writeResult(cmd, "update", data, fmt.Sprintf("recover: %s\nchangelog: %s\n", disposition, opts.ChangelogURL()))
 			}
 			if cmd.Bool("apply") {
 				_ = opts.CleanupCommittedBackup()
@@ -87,10 +92,12 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			human := fmt.Sprintf("current: %s\n", info.Version)
 			if update == nil {
 				human += "already up to date\n"
+				human += fmt.Sprintf("changelog: %s\nreleases: %s\n", opts.ChangelogURL(), opts.ReleasesURL())
 				data.Operations = []string{"check: up to date"}
 				return writeResult(cmd, "update", data, human)
 			}
 			human += fmt.Sprintf("update available: %s (%s)\n", update.Version, update.ReleaseURL)
+			human += fmt.Sprintf("release notes: %s\nchangelog: %s\n", update.ReleaseURL, opts.ChangelogURL())
 			if !cmd.Bool("apply") {
 				human += "dry run: pass --apply to install\n"
 				data.Operations = []string{"check: update available"}

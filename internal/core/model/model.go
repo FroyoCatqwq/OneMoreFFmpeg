@@ -69,6 +69,7 @@ type UpdateData struct {
 	UpdateAvailable bool     `json:"update_available"`
 	AssetName       string   `json:"asset_name,omitempty"`
 	ReleaseURL      string   `json:"release_url,omitempty"`
+	ChangelogURL    string   `json:"changelog_url,omitempty"`
 	Applied         bool     `json:"applied"`
 	Recovered       string   `json:"recovered,omitempty"`
 	Operations      []string `json:"operations,omitempty"`
@@ -250,6 +251,7 @@ type CapabilityHelpData struct {
 	Fingerprint     string       `json:"fingerprint"`
 	Topic           string       `json:"topic"`
 	Query           string       `json:"query,omitempty"`
+	Queries         []string     `json:"queries,omitempty"`
 	NormalizedArg   string       `json:"normalized_arg,omitempty"`
 	StreamSpecifier string       `json:"stream_specifier,omitempty"`
 	StreamTarget    string       `json:"stream_target,omitempty"`

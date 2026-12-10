@@ -45,9 +45,9 @@ DISCOVERY & CAPABILITIES
   capabilities options [basic|long|full] [--scope basic|long|full] [--match Q]
                                           query and parse common FFmpeg CLI options (alias: common;
                                           default: long; maps to https://ffmpeg.org/ffmpeg-all.html#Options)
-  capabilities common-args <-arg> [--help-topic <topic>] [--json]
-                                          query a single FFmpeg argument/AVOption (must start with '-',
-                                          e.g. -bufsize, -crf, -c:v, -b:v, -ac, -vf)
+  capabilities common-args <-arg | [-args1|-args2]> [--help-topic <topic>] [--json]
+                                          query one FFmpeg arg or bracket list (must start with '-',
+                                          e.g. -bufsize, [-bufsize|-crf], [-c:v|-b:v|-ac])
   capabilities topic <topic> [--match Q]  query one FFmpeg help topic with readable option flags,
                                           indented enum/flag values & anchored ffmpeg.org docs link
                                           (alias: help-topic; same as --help-topic)
@@ -110,7 +110,7 @@ ENVIRONMENT / HEALTH
                                           install/uninstall/env rollback (default dry-run)
 
 SELF-UPDATE / OUTPUT
-  update --json                           check for a newer CLI (read-only dry-run)
+  update --json                           check for a newer CLI (read-only dry-run; prints changelog & release links)
   update --apply --json                   download, verify SHA-256, replace this binary
   update --recover --json                 recover from an update interrupted by a crash
       --check and --apply are mutually exclusive; --recover cannot combine with either;

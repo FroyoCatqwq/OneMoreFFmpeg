@@ -217,6 +217,58 @@ func ParseCommonArgQuery(raw string) (CommonArgQuery, error) {
 	return q, nil
 }
 
+// ParseCommonArgQueries parses either a single dashed FFmpeg argument
+// (`-bufsize`) or a pipe-delimited bracket list (`[-bufsize|-crf]`,
+// `[-args1|-args2]`). Each item must still be a valid single dashed argument
+// without embedded spaces (compound expressions like `-vf yadif` are rejected).
+func ParseCommonArgQueries(raw string) ([]CommonArgQuery, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, apperrors.New(apperrors.E7001,
+			"argument is required: pass a single FFmpeg argument (-bufsize) or bracket list ([-bufsize|-crf])")
+	}
+	if strings.HasPrefix(trimmed, "[") || strings.HasSuffix(trimmed, "]") {
+		if !strings.HasPrefix(trimmed, "[") || !strings.HasSuffix(trimmed, "]") {
+			return nil, apperrors.New(apperrors.E7001,
+				"invalid multi-argument syntax; use [-args1|-args2] (e.g. [-bufsize|-crf])").
+				WithDetails(map[string]any{"arg": raw})
+		}
+		inner := strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+		if inner == "" || strings.ContainsAny(inner, "[]") {
+			return nil, apperrors.New(apperrors.E7001,
+				"invalid multi-argument syntax; use [-args1|-args2] with non-empty arguments starting with '-'").
+				WithDetails(map[string]any{"arg": raw})
+		}
+		parts := strings.Split(inner, "|")
+		queries := make([]CommonArgQuery, 0, len(parts))
+		seen := make(map[string]struct{}, len(parts))
+		for _, part := range parts {
+			item := strings.TrimSpace(part)
+			if item == "" {
+				return nil, apperrors.New(apperrors.E7001,
+					"empty argument in list; expected [-args1|-args2] (e.g. [-bufsize|-crf])").
+					WithDetails(map[string]any{"arg": raw})
+			}
+			q, err := ParseCommonArgQuery(item)
+			if err != nil {
+				return nil, err
+			}
+			if _, ok := seen[q.Flag]; ok {
+				continue
+			}
+			seen[q.Flag] = struct{}{}
+			queries = append(queries, q)
+		}
+		return queries, nil
+	}
+
+	q, err := ParseCommonArgQuery(trimmed)
+	if err != nil {
+		return nil, err
+	}
+	return []CommonArgQuery{q}, nil
+}
+
 func applyCommonArgAliases(q *CommonArgQuery) {
 	if q == nil {
 		return
@@ -392,13 +444,15 @@ func appendUniqueStr(dst []string, items ...string) []string {
 	return dst
 }
 
-// CollectCommonArg queries FFmpeg's option definitions for a single common CLI
-// argument or AVOption (such as -bufsize, -crf, -c:v, -b:v, -ac). If scopeTopic
-// is non-empty (e.g. "encoder=libx264", "long", "full"), lookup is restricted
-// to that FFmpeg help topic; otherwise it queries `-h long` and falls back to or
-// enriches from `-h full` (cached) when options live in AVOptions sections.
+// CollectCommonArg queries FFmpeg's option definitions for either a single
+// common CLI/AVOption argument (`-bufsize`, `-crf`, `-c:v`, `-b:v`, `-ac`) or
+// a pipe-delimited bracket list (`[-bufsize|-crf]`, `[-args1|-args2]`). If
+// scopeTopic is non-empty (e.g. "encoder=libx264", "long", "full"), lookup is
+// restricted to that FFmpeg help topic; otherwise it queries `-h long` and falls
+// back to or enriches from `-h full` (cached) when options live in AVOptions
+// sections.
 func (c *Collector) CollectCommonArg(ctx context.Context, opts Options, rawArg, scopeTopic string) (model.CapabilityHelpData, error) {
-	q, err := ParseCommonArgQuery(rawArg)
+	queries, err := ParseCommonArgQueries(rawArg)
 	if err != nil {
 		return model.CapabilityHelpData{}, err
 	}
@@ -415,12 +469,20 @@ func (c *Collector) CollectCommonArg(ctx context.Context, opts Options, rawArg, 
 		}
 	}
 
+	if len(queries) == 1 {
+		return c.collectSingleCommonArg(ctx, opts, queries[0], normalizedScope)
+	}
+	return c.collectMultiCommonArgs(ctx, opts, queries, normalizedScope)
+}
+
+func (c *Collector) collectSingleCommonArg(ctx context.Context, opts Options, q CommonArgQuery, normalizedScope string) (model.CapabilityHelpData, error) {
 	var baseHelp model.CapabilityHelpData
 	var matched []model.HelpOption
 	var related []string
 	var sourceScopes []string
 
 	if normalizedScope != "" {
+		var err error
 		baseHelp, err = c.CollectHelp(ctx, opts, normalizedScope)
 		if err != nil {
 			return model.CapabilityHelpData{}, err
@@ -497,6 +559,136 @@ func (c *Collector) CollectCommonArg(ctx context.Context, opts Options, rawArg, 
 		out.Summary = fmt.Sprintf("No exact definition found for %s", q.Flag)
 	}
 	out.Capabilities = caps
+	return out.Normalize(), nil
+}
+
+func (c *Collector) collectMultiCommonArgs(ctx context.Context, opts Options, queries []CommonArgQuery, normalizedScope string) (model.CapabilityHelpData, error) {
+	flags := make([]string, len(queries))
+	for i, q := range queries {
+		flags[i] = q.Flag
+	}
+	bracketQuery := "[" + strings.Join(flags, "|") + "]"
+
+	var (
+		baseHelp     model.CapabilityHelpData
+		longHelp     model.CapabilityHelpData
+		fullHelp     model.CapabilityHelpData
+		haveFull     bool
+		sourceScopes []string
+	)
+	if normalizedScope != "" {
+		var err error
+		baseHelp, err = c.CollectHelp(ctx, opts, normalizedScope)
+		if err != nil {
+			return model.CapabilityHelpData{}, err
+		}
+		sourceScopes = append(sourceScopes, normalizedScope)
+	} else {
+		var err error
+		longHelp, err = c.CollectHelp(ctx, opts, "long")
+		if err != nil {
+			return model.CapabilityHelpData{}, err
+		}
+		baseHelp = longHelp
+		sourceScopes = append(sourceScopes, "long")
+	}
+
+	ensureFull := func() (model.CapabilityHelpData, bool) {
+		if haveFull {
+			return fullHelp, fullHelp.Found
+		}
+		haveFull = true
+		loaded, fullErr := c.CollectHelp(ctx, opts, "full")
+		if fullErr == nil && loaded.Found {
+			fullHelp = loaded
+			baseHelp = loaded
+			sourceScopes = appendUniqueStr(sourceScopes, "full")
+			return fullHelp, true
+		}
+		return model.CapabilityHelpData{}, false
+	}
+
+	allMatched := make([]model.HelpOption, 0)
+	perArgSummary := make([]string, 0, len(queries))
+	missingArgs := make([]string, 0)
+	matchedArgCount := 0
+	var caps []string
+
+	allowBare := strings.HasPrefix(strings.ToLower(normalizedScope), "filter=")
+	for _, q := range queries {
+		var qMatched []model.HelpOption
+		var qRelated []string
+
+		if normalizedScope != "" {
+			if baseHelp.Found {
+				qMatched, qRelated = matchCommonArgOptions(q, baseHelp.Options, allowBare)
+			}
+		} else {
+			qMatchedLong, relLong := matchCommonArgOptions(q, longHelp.Options, false)
+			qMatched = append(qMatched, qMatchedLong...)
+			qRelated = appendUniqueStr(qRelated, relLong...)
+			if len(qMatchedLong) == 0 || isCodecOrFormatBridgeArg(q.BaseFlag) {
+				if fh, ok := ensureFull(); ok {
+					qMatchedFull, relFull := matchCommonArgOptions(q, fh.Options, false)
+					qMatched = mergeUniqueHelpOptions(qMatched, qMatchedFull)
+					qRelated = appendUniqueStr(qRelated, relFull...)
+				}
+			}
+		}
+
+		qMatched = deduplicateHelpOptions(qMatched)
+		if len(qMatched) > 0 {
+			matchedArgCount++
+			perArgSummary = append(perArgSummary, fmt.Sprintf("%s (%d)", q.Flag, len(qMatched)))
+			allMatched = append(allMatched, qMatched...)
+		} else {
+			missingArgs = append(missingArgs, q.Flag)
+			if len(qRelated) > 0 {
+				limit := min(len(qRelated), 5)
+				caps = append(caps, fmt.Sprintf("Did you mean for %s: %s", q.Flag, strings.Join(qRelated[:limit], ", ")))
+			}
+		}
+		if q.StreamSpecifier != "" {
+			caps = append(caps, fmt.Sprintf("%s stream specifier ':%s' applies to: %s", q.Flag, q.StreamSpecifier, q.StreamTarget))
+		}
+		if len(q.Aliases) > 0 {
+			caps = append(caps, fmt.Sprintf("%s aliases: %s", q.Flag, strings.Join(q.Aliases, ", ")))
+		}
+	}
+
+	allMatched = deduplicateHelpOptions(allMatched)
+	out := baseHelp
+	out.Topic = "common-args=" + bracketQuery
+	out.Query = bracketQuery
+	out.Queries = flags
+	out.Options = allMatched
+	out.TotalOptions = len(allMatched)
+	out.Match = bracketQuery
+	out.Found = baseHelp.Found && len(allMatched) > 0
+	out.DocsURL = DocsURLForCommonArgs(queries, allMatched, normalizedScope)
+
+	headerCaps := make([]string, 0, 3+len(caps))
+	if len(sourceScopes) > 0 {
+		headerCaps = append(headerCaps, "Sources queried: "+strings.Join(sourceScopes, ", "))
+	}
+	if len(perArgSummary) > 0 {
+		headerCaps = append(headerCaps, "Matched args: "+strings.Join(perArgSummary, ", "))
+	}
+	if len(missingArgs) > 0 {
+		headerCaps = append(headerCaps, "No exact match: "+strings.Join(missingArgs, ", "))
+	}
+	if normalizedScope != "" {
+		headerCaps = append(headerCaps, "Topic filter: "+normalizedScope)
+	}
+	headerCaps = append(headerCaps, caps...)
+	out.Capabilities = headerCaps
+
+	if out.Found {
+		out.Summary = fmt.Sprintf("FFmpeg parameters %s (%d/%d matched, %d definition(s))",
+			bracketQuery, matchedArgCount, len(queries), len(allMatched))
+	} else {
+		out.Summary = fmt.Sprintf("No exact definition found for %s", bracketQuery)
+	}
 	return out.Normalize(), nil
 }
 

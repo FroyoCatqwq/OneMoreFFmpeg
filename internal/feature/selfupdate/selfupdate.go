@@ -6,6 +6,7 @@
 package selfupdate
 
 import (
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"runtime"
@@ -65,6 +66,18 @@ type Update struct {
 	AssetURL   string `json:"asset_url"`
 	SHA256     string `json:"sha256"`
 	ReleaseURL string `json:"release_url"`
+}
+
+// ReleasesURL returns the GitHub Releases page for the configured repository.
+func (o Options) ReleasesURL() string {
+	o = o.normalized()
+	return fmt.Sprintf("https://github.com/%s/%s/releases", o.Owner, o.Repo)
+}
+
+// ChangelogURL returns the repository CHANGELOG.md page on GitHub.
+func (o Options) ChangelogURL() string {
+	o = o.normalized()
+	return fmt.Sprintf("https://github.com/%s/%s/blob/main/docs/releases/CHANGELOG.md", o.Owner, o.Repo)
 }
 
 func (o Options) normalized() Options {

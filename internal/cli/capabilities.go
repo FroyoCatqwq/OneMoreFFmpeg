@@ -34,7 +34,7 @@ func capabilitiesBaseFlags() []urfave.Flag {
 func capabilitiesRootFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>"},
+		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
 		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
 		&urfave.StringFlag{Name: "match", Usage: "filter list entries or help options by case-insensitive substring"},
 		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
@@ -52,7 +52,7 @@ func capabilitiesListFlags() []urfave.Flag {
 func capabilitiesTopicFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>"},
+		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
 		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
 	)
 }
@@ -298,8 +298,8 @@ func capabilitiesOptionsCommand() *urfave.Command {
 func capabilitiesCommonArgsCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:      "common-args",
-		Usage:     "query a single FFmpeg CLI argument or AVOption (must start with '-', e.g. -bufsize, -crf, -c:v)",
-		ArgsUsage: "<-arg>",
+		Usage:     "query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])",
+		ArgsUsage: "<-arg | [-args1|-args2]>",
 		Flags:     capabilitiesCommonArgsFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
 			_, last := completionLastArgs(cmd)
@@ -308,6 +308,7 @@ func capabilitiesCommonArgsCommand() *urfave.Command {
 				return
 			}
 			printCompletionItems(cmd, last, [][2]string{
+				{"[-bufsize|-crf]", "multi-argument query example (use [-args1|-args2])"},
 				{"-bufsize", "ratecontrol buffer size (AVCodecContext)"},
 				{"-crf", "constant rate factor quality (encoder AVOption)"},
 				{"-c:v", "select video encoder/decoder (alias: -vcodec)"},
@@ -338,16 +339,16 @@ func capabilitiesCommonArgsCommand() *urfave.Command {
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if cmd.NArg() == 0 {
 				return apperrors.New(apperrors.E7001,
-					"argument is required: pass a single FFmpeg argument starting with '-' (e.g. -bufsize, -crf, -c:v, -b:v, -ac)").
-					WithDetails(map[string]any{"examples": []string{"-bufsize", "-crf", "-c:v", "-b:v", "-ac", "-vf"}})
+					"argument is required: pass a single FFmpeg argument (-bufsize) or bracket list ([-bufsize|-crf])").
+					WithDetails(map[string]any{"examples": []string{"-bufsize", "-crf", "-c:v", "[-bufsize|-crf]", "[-c:v|-b:v|-ac]"}})
 			}
 			if cmd.NArg() > 1 {
 				return apperrors.New(apperrors.E7001,
-					"common-args accepts only a single FFmpeg argument per query (e.g. -bufsize, -crf, -c:v)").
+					"common-args expects one expression: pass -arg or [-args1|-args2] (e.g. [-bufsize|-crf])").
 					WithDetails(map[string]any{"args": cmd.Args().Slice()})
 			}
 			rawArg := cmd.Args().First()
-			if _, err := appcaps.ParseCommonArgQuery(rawArg); err != nil {
+			if _, err := appcaps.ParseCommonArgQueries(rawArg); err != nil {
 				return err
 			}
 			scopeTopic := strings.TrimSpace(stringFlagInChain(cmd, "help-topic"))

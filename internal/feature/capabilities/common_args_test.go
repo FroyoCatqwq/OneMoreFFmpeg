@@ -89,13 +89,44 @@ func TestParseCommonArgQueryValidationAndDecomposition(t *testing.T) {
 	require.Contains(t, qBA0.Aliases, "-ab")
 }
 
+func TestParseCommonArgQueriesMultiArg(t *testing.T) {
+	multi, err := appcaps.ParseCommonArgQueries("[-bufsize|-crf]")
+	require.NoError(t, err)
+	require.Len(t, multi, 2)
+	require.Equal(t, "-bufsize", multi[0].Flag)
+	require.Equal(t, "-crf", multi[1].Flag)
+
+	spacedAndDedup, err := appcaps.ParseCommonArgQueries("[-bufsize | -crf | -bufsize | -c:v]")
+	require.NoError(t, err)
+	require.Len(t, spacedAndDedup, 3)
+	require.Equal(t, "-c:v", spacedAndDedup[2].Flag)
+
+	for _, bad := range []string{
+		"[]",
+		"[-bufsize|",
+		"-bufsize|-crf]",
+		"[bufsize|-crf]",
+		"[-bufsize|]",
+		"[|-crf]",
+		"[-vf yadif|-crf]",
+		"[[-bufsize]]",
+	} {
+		_, err := appcaps.ParseCommonArgQueries(bad)
+		require.Error(t, err, bad)
+		typed, ok := apperrors.As(err)
+		require.True(t, ok, bad)
+		require.Equal(t, apperrors.E7001, typed.Code, bad)
+	}
+}
+
 func TestValidateHelpTopicCommonArgs(t *testing.T) {
 	require.NoError(t, appcaps.ValidateHelpTopic("common-args=-bufsize"))
 	require.NoError(t, appcaps.ValidateHelpTopic("common-args=-crf"))
 	require.NoError(t, appcaps.ValidateHelpTopic("common-args=-c:v"))
 	require.NoError(t, appcaps.ValidateHelpTopic("common-args=-b:v"))
+	require.NoError(t, appcaps.ValidateHelpTopic("common-args=[-bufsize|-crf]"))
 
-	for _, bad := range []string{"common-args", "common-args=", "common-args=bufsize", "common-args=-vf yadif"} {
+	for _, bad := range []string{"common-args", "common-args=", "common-args=bufsize", "common-args=-vf yadif", "common-args=[-vf yadif|-crf]"} {
 		err := appcaps.ValidateHelpTopic(bad)
 		require.Error(t, err, bad)
 		typed, ok := apperrors.As(err)
@@ -207,6 +238,33 @@ func TestCollectCommonArgResolutionAndFilterExclusion(t *testing.T) {
 	require.False(t, typo.Found)
 	require.Empty(t, typo.Options)
 	require.Contains(t, stringsJoin(typo.Capabilities), "-bufsize")
+
+	// 9. Bracket multi-arg query `[-bufsize|-crf]` merges matches cleanly.
+	multi, err := collector.CollectCommonArg(t.Context(), opts, "[-bufsize|-crf]", "")
+	require.NoError(t, err)
+	require.True(t, multi.Found)
+	require.Equal(t, "common-args=[-bufsize|-crf]", multi.Topic)
+	require.Equal(t, "[-bufsize|-crf]", multi.Query)
+	require.Equal(t, []string{"-bufsize", "-crf"}, multi.Queries)
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", multi.DocsURL)
+	require.Len(t, multi.Options, 3)
+
+	// 10. Multi-arg with CLI + stream specifiers + missing fallback still excludes bare filter options.
+	multiCLI, err := collector.CollectCommonArg(t.Context(), opts, "[-c:v|-b:v|-ac|-nonexistent_opt]", "")
+	require.NoError(t, err)
+	require.True(t, multiCLI.Found)
+	require.Equal(t, []string{"-c:v", "-b:v", "-ac", "-nonexistent_opt"}, multiCLI.Queries)
+	require.Contains(t, stringsJoin(multiCLI.Capabilities), "No exact match: -nonexistent_opt")
+	for _, opt := range multiCLI.Options {
+		require.NotEqual(t, "bandpass AVOptions", opt.Section)
+		require.NotEqual(t, "avectorscope AVOptions", opt.Section)
+	}
+
+	// 11. CollectHelp delegates `common-args=[-bufsize|-crf]`.
+	multiTopic, err := collector.CollectHelp(t.Context(), opts, "common-args=[-bufsize|-crf]")
+	require.NoError(t, err)
+	require.True(t, multiTopic.Found)
+	require.Equal(t, []string{"-bufsize", "-crf"}, multiTopic.Queries)
 }
 
 func stringsJoin(items []string) string {

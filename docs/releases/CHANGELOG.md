@@ -2,6 +2,19 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.11] — 2026-12-10
+
+新增 `capabilities common-args [-args1|-args2]` 多参数列表查询及 `update` 更新日志引导链接，并保持 `-vf yadif` 等复合滤镜值拒绝不变。
+
+### Added
+- **`capabilities common-args [-args1|-args2]` 多参数查询**：
+  - 在 `internal/feature/capabilities/common_args.go` 新增 `ParseCommonArgQueries` 与 `collectMultiCommonArgs`，支持传入方括号与 `|` 分隔的多参数列表（如 `[-bufsize|-crf]`、`[-c:v|-b:v|-ac]`）并兼容 `--help-topic "common-args=[-bufsize|-crf]"`；
+  - 复用单次 `-h long` / `-h full`（带缓存）读取并按查询参数顺序归集结果，保持滤镜无 `-` 局部参数屏蔽，JSON 输出复用 `onemoreffmpeg.capability-help/v1` 并附带可选 `queries[]` 字段；
+  - `-vf yadif`、`[-vf yadif|-crf]`、`[]`、`[bufsize|-crf]` 等复合表达式或非法格式继续返回 `OMF-E7001`（或 topic 入口 `OMF-E2005`）。
+- **`update` 更新日志与发布页引导链接**：
+  - 在 `internal/feature/selfupdate/selfupdate.go` 新增 `ChangelogURL()` / `ReleasesURL()`，在 `model.UpdateData` 增加可选 `changelog_url` 字段；`update --help`、检查更新（发现新版 / 已是最新）及 `--recover` 输出中直接提供 `changelog` 与 `release notes` 链接引导用户查看更新日志。
+- **测试覆盖**：扩展 `common_args_test.go`、`capabilities_common_args_test.go`、`selfupdate_test.go`、`common_args.txtar`、`test_cli_full_e2e.py` 与 `test_update_e2e.py`。
+
 ## [1.2.10] — 2026-12-10
 
 新增 5 类 Shell 动态自动补全（`bash` / `zsh` / `fish` / `pwsh` / `powershell`，显式拒绝 `cmd` 等其他 Shell）与当前 Shell 自动检测一键安装能力。

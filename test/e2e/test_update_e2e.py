@@ -17,6 +17,8 @@ def test_update_help_is_plain_text(cli):
     r = cli.run("update", "--help")
     assert r.returncode == 0
     assert "self-update" in r.stdout.lower() or "update" in r.stdout.lower()
+    assert "CHANGELOG.md" in r.stdout
+    assert "https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases" in r.stdout
 
 
 def test_update_json_help_is_refused(cli):

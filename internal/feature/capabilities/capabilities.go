@@ -100,7 +100,7 @@ func ValidateHelpTopic(topic string) error {
 	}
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "common-args":
-		if _, err := ParseCommonArgQuery(name); err != nil {
+		if _, err := ParseCommonArgQueries(name); err != nil {
 			return apperrors.New(apperrors.E2005, "invalid common-args help topic").WithCause(err.Error())
 		}
 		return nil

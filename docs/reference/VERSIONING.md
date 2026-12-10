@@ -67,4 +67,5 @@ SHA256SUMS.txt
 | v1.2.7 | 2026-12-09 | PATCH：`capabilities --raw` 对 `pix-fmts`/`sample-fmts`/`layouts` 展示完整 FFmpeg 原生表格（含图例、列头及 `--match`/`--flags` 保表头过滤与 `list-v2:` 缓存持久化，JSON v1 契约不变），修复 Windows 受限沙盒 NTFS junction `ERROR_UNTRUSTED_MOUNT_POINT` 遍历校验与自动回退 |
 | v1.2.8 | 2026-12-10 | PATCH：`pix-fmts`/`sample-fmts`/`layouts` 默认人类输出无需 `--raw` 即可直接展示含图例、列头、分隔线与可读解释的完整表格（加 `--raw` 输出 FFmpeg 原始表）。 |
 | v1.2.9 | 2026-12-10 | PATCH：新增 `capabilities common-args <-arg>` 常用 FFmpeg 参数查询（带 `-` 直传、严格单参数、支持 `--help-topic` 与流限定符/别名拆解，兼容冻结 JSON v1 契约）。 |
-| v1.2.10 | 2026-12-10 | PATCH：新增 `completion` 动态自动补全（仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`）与当前 Shell 自动检测一键安装（`completion install` / `detect` / `uninstall`）。详见 [`release-v1.2.10.md`](../releases/release-v1.2.10.md) |
+| v1.2.10 | 2026-12-10 | PATCH：新增 `completion` 动态自动补全（仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`）与当前 Shell 自动检测一键安装（`completion install` / `detect` / `uninstall`）。 |
+| v1.2.11 | 2026-12-10 | PATCH：`capabilities common-args` 支持 `[-args1|-args2]` 多参数列表查询（仍拒绝 `-vf yadif` 复合表达），`update` 新增更新日志与 Release 引导链接。详见 [`release-v1.2.11.md`](../releases/release-v1.2.11.md) |

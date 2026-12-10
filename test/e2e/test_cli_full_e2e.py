@@ -292,6 +292,25 @@ def test_capabilities_common_args_queries(cli, fake_trio: Path):
     assert via_root["found"] is True
     assert via_root["topic"] == "common-args=-bufsize"
 
+    # Multi-arg bracket syntax [-bufsize|-crf] and [-c:v|-b:v|-ac] work seamlessly.
+    multi = assert_result(
+        cli.run("capabilities", "common-args", "[-bufsize|-crf]", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert multi["found"] is True
+    assert multi["topic"] == "common-args=[-bufsize|-crf]"
+    assert multi["query"] == "[-bufsize|-crf]"
+    assert multi["queries"] == ["-bufsize", "-crf"]
+    opt_names = {opt["name"] for opt in multi["options"]}
+    assert {"-bufsize", "-crf"} <= opt_names
+
+    via_root_multi = assert_result(
+        cli.run("capabilities", "--help-topic", "common-args=[-bufsize|-crf]", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert via_root_multi["found"] is True
+    assert via_root_multi["queries"] == ["-bufsize", "-crf"]
+
 
 def test_capabilities_common_args_validation_errors(cli, fake_trio: Path):
     for bad_args, code in (
@@ -299,6 +318,9 @@ def test_capabilities_common_args_validation_errors(cli, fake_trio: Path):
         (("capabilities", "common-args", "bufsize", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
         (("capabilities", "common-args", "-vf", "yadif", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
         (("capabilities", "common-args", "-vf yadif", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
+        (("capabilities", "common-args", "[]", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
+        (("capabilities", "common-args", "[-vf yadif|-crf]", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
+        (("capabilities", "common-args", "[bufsize|-crf]", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
         (("capabilities", "--help-topic", "common-args", "--dir", str(fake_trio), "--json"), "OMF-E2005"),
     ):
         assert_error(cli.run(*bad_args), code, 2)

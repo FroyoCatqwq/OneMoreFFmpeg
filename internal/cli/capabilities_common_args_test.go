@@ -97,6 +97,26 @@ func TestCapabilitiesCommonArgsCLIAndHelpTopic(t *testing.T) {
 	require.NoError(t, contracts.ValidateCommandData("capabilities", topicRes.Data))
 	require.Equal(t, "common-args=-bufsize", topicRes.Data.Topic)
 	require.True(t, topicRes.Data.Found)
+
+	// 6. Bracket multi-arg `[-bufsize|-probesize]` works via `common-args` and `--help-topic`.
+	optsMulti, outMulti, errMulti := testOptions("capabilities", "common-args", "[-bufsize|-probesize]", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsMulti), errMulti.String())
+	var multiRes struct {
+		Data model.CapabilityHelpData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(outMulti.Bytes(), &multiRes))
+	require.NoError(t, contracts.ValidateCommandData("capabilities", multiRes.Data))
+	require.Equal(t, "common-args=[-bufsize|-probesize]", multiRes.Data.Topic)
+	require.Equal(t, "[-bufsize|-probesize]", multiRes.Data.Query)
+	require.Equal(t, []string{"-bufsize", "-probesize"}, multiRes.Data.Queries)
+	require.True(t, multiRes.Data.Found)
+	require.Len(t, multiRes.Data.Options, 2)
+
+	// 7. `update --help` surfaces changelog and releases links for guidance.
+	optsUpdHelp, outUpdHelp, errUpdHelp := testOptions("update", "--help")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsUpdHelp), errUpdHelp.String())
+	require.Contains(t, outUpdHelp.String(), "CHANGELOG.md")
+	require.Contains(t, outUpdHelp.String(), "https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases")
 }
 
 func TestCapabilitiesCommonArgsValidationErrors(t *testing.T) {
@@ -125,7 +145,7 @@ func TestCapabilitiesCommonArgsValidationErrors(t *testing.T) {
 			name:     "multiple arguments are rejected",
 			args:     []string{"capabilities", "common-args", "-vf", "yadif", "--dir", fake.Dir, "--json"},
 			wantCode: "OMF-E7001",
-			wantText: "single FFmpeg argument",
+			wantText: "common-args expects one expression",
 		},
 		{
 			name:     "embedded spaces in one argument are rejected",
@@ -138,6 +158,24 @@ func TestCapabilitiesCommonArgsValidationErrors(t *testing.T) {
 			args:     []string{"capabilities", "--help-topic", "common-args", "--dir", fake.Dir, "--json"},
 			wantCode: "OMF-E2005",
 			wantText: "common-args=-bufsize",
+		},
+		{
+			name:     "empty bracket list is rejected",
+			args:     []string{"capabilities", "common-args", "[]", "--dir", fake.Dir, "--json"},
+			wantCode: "OMF-E7001",
+			wantText: "[-args1|-args2]",
+		},
+		{
+			name:     "bracket list containing -vf yadif is rejected",
+			args:     []string{"capabilities", "common-args", "[-vf yadif|-crf]", "--dir", fake.Dir, "--json"},
+			wantCode: "OMF-E7001",
+			wantText: "single FFmpeg argument",
+		},
+		{
+			name:     "bracket list entry missing dash is rejected",
+			args:     []string{"capabilities", "common-args", "[bufsize|-crf]", "--dir", fake.Dir, "--json"},
+			wantCode: "OMF-E7001",
+			wantText: "start with '-'",
 		},
 	}
 

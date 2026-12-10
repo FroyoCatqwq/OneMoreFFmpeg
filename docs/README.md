@@ -1,7 +1,7 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
-> 当前版本 **v1.2.10**（唯一受支持版本）；CLI 外部契约（20 个命令 / 18 个 `/v1` schema）保持冻结兼容。
+> 当前版本 **v1.2.11**（唯一受支持版本）；CLI 外部契约（20 个命令 / 18 个 `/v1` schema）保持冻结兼容。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为四类（guides / reference / development / releases）；描述当前 `main` 分支的现行实现。
@@ -46,7 +46,7 @@
 ## 4. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 完整变更记录；
-- [`releases/release-v1.2.10.md`](releases/release-v1.2.10.md) — 当前版本发布说明。
+- [`releases/release-v1.2.11.md`](releases/release-v1.2.11.md) — 当前版本发布说明。
 
 ## 5. 决策快照
 
@@ -63,4 +63,4 @@
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
 | 质量门禁 | gofmt / vet / golangci-lint v2（含 gosec） / test -race / govulncheck / fuzz + Windows/Linux e2e |
-| 当前基线 | **v1.2.10**（唯一受支持版本） |
+| 当前基线 | **v1.2.11**（唯一受支持版本） |

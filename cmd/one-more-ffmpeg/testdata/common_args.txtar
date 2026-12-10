@@ -18,10 +18,23 @@ stdout '\-bufsize'
 stdout 'onemoreffmpeg.error/v1'
 stdout '"code":"OMF-E7001"'
 
-# Multi-token expressions (e.g. -vf yadif) are rejected cleanly.
+# Multi-token expressions (e.g. -vf yadif) and invalid bracket lists are rejected cleanly.
 ! omf capabilities common-args -vf yadif --json
 stdout 'onemoreffmpeg.error/v1'
 stdout '"code":"OMF-E7001"'
+
+! omf capabilities common-args '[-vf yadif|-crf]' --json
+stdout 'onemoreffmpeg.error/v1'
+stdout '"code":"OMF-E7001"'
+
+! omf capabilities common-args '[]' --json
+stdout 'onemoreffmpeg.error/v1'
+stdout '"code":"OMF-E7001"'
+
+# update --help surfaces changelog and release links.
+omf update --help
+stdout 'CHANGELOG.md'
+stdout 'https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases'
 
 # Bare `--help-topic common-args` without `=-<arg>` prompts for a concrete arg.
 ! omf capabilities --help-topic common-args --json

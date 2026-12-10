@@ -43,8 +43,8 @@ func DocsURLForTopic(topic string) string {
 	case "protocol":
 		base = "https://ffmpeg.org/ffmpeg-protocols.html"
 	case "common-args":
-		if q, err := ParseCommonArgQuery(name); err == nil {
-			return DocsURLForCommonArg(q, nil, "")
+		if queries, err := ParseCommonArgQueries(name); err == nil {
+			return DocsURLForCommonArgs(queries, nil, "")
 		}
 		return "https://ffmpeg.org/ffmpeg-all.html#Options"
 	default:
@@ -54,6 +54,35 @@ func DocsURLForTopic(topic string) string {
 		return base + "#" + name
 	}
 	return base
+}
+
+// DocsURLForCommonArgs maps one or more common FFmpeg parameter queries and
+// their resolved option sections to the most appropriate FFmpeg manual page.
+func DocsURLForCommonArgs(queries []CommonArgQuery, options []model.HelpOption, scopeTopic string) string {
+	if strings.TrimSpace(scopeTopic) != "" {
+		return DocsURLForTopic(scopeTopic)
+	}
+	if len(queries) == 1 {
+		return DocsURLForCommonArg(queries[0], options, scopeTopic)
+	}
+	if len(options) > 0 {
+		allAV := true
+		hasCLI := false
+		for _, opt := range options {
+			sec := strings.TrimSpace(opt.Section)
+			if sec == "" {
+				continue
+			}
+			if !strings.HasSuffix(strings.ToLower(sec), "avoptions") {
+				allAV = false
+				hasCLI = true
+			}
+		}
+		if allAV && !hasCLI {
+			return "https://ffmpeg.org/ffmpeg-codecs.html"
+		}
+	}
+	return "https://ffmpeg.org/ffmpeg-all.html#Options"
 }
 
 // DocsURLForCommonArg maps a common FFmpeg parameter query and its resolved
