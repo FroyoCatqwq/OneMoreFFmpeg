@@ -2,6 +2,18 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.10] — 2026-12-10
+
+新增 5 类 Shell 动态自动补全（`bash` / `zsh` / `fish` / `pwsh` / `powershell`，显式拒绝 `cmd` 等其他 Shell）与当前 Shell 自动检测一键安装能力。
+
+### Added
+- **5 类 Shell 动态自动补全与自动检测一键安装（`completion`）**：
+  - 新增 `internal/feature/completion/`（跨平台父进程树 + 环境变量 Shell 检测、严格 5-Shell 白名单、动态 `--generate-shell-completion` 脚本渲染与幂等一键安装/卸载）及 `internal/cli/completion.go`；
+  - 仅支持 `bash`、`zsh`、`fish`、`pwsh`（PowerShell 7+）与 `powershell`（Windows PowerShell 5.1）；传入或检测到 `cmd`、`nu`/`nushell`、`elvish`、`sh` 等时返回 `OMF-E7005` 明确拒绝（`cmd is not supported`）；
+  - 在 `internal/cli/root.go` 启用 `urfave/cli/v3` 动态补全（`EnableShellCompletion: true`），修复内置 PowerShell 模板缺少 `$commandAst` 子命令支持及 `bash` 含 `-` 函数名兼容性问题，并为 `capabilities list`/`options`/`topic`/`common-args` 及 `completion` 注册动态候选 `ShellComplete`（兼容带冒号参数如 `-b:v` / `-c:v`）；
+  - 新增 `completion install [--shell <shell>] [--path <file>] [--dry-run]`（自动识别当前终端 Shell 并写入 `~/.bashrc`、`~/.zshrc`、`~/.config/fish/completions/one-more-ffmpeg.fish` 或对应 PowerShell 5/7 `$PROFILE`，默认立即生效且幂等）、`completion detect` 与 `completion uninstall`，`one-install` 安装完成后同步提示一键补全命令；
+  - **测试覆盖**：新增 `internal/feature/completion/completion_test.go`、`internal/cli/completion_test.go`、`cmd/one-more-ffmpeg/testdata/completion.txtar` 与 `test/e2e/test_cli_full_e2e.py`（`test_shell_completion_dynamic_and_install`）。
+
 ## [1.2.9] — 2026-12-10
 
 新增 `capabilities common-args` 常用 FFmpeg 参数精准查询（免 `--` 带 `-` 直传、严格单参数、支持 `--help-topic`）并同步全套单元测试与 E2E 覆盖版本。

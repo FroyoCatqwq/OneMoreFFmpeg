@@ -149,13 +149,16 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	if len(opts.Args) == 0 {
 		opts.Args = []string{"one-more-ffmpeg"}
 	}
-	opts.Args = rewriteCapabilitiesCommonArgs(opts.Args)
+	generatingCompletion := hasGenerateShellCompletion(opts.Args)
+	if !generatingCompletion {
+		opts.Args = rewriteCapabilitiesCommonArgs(opts.Args)
+	}
 	// urfave registers a built-in `help` subcommand that writes plain text to
 	// root.Writer (stdout), bypassing the flag-based help checks and the
 	// per-command rejectPlainTextUnderJSON guard. Treat it as a plain-text
 	// request too, so `--json help [cmd]` cannot emit an envelope-less text
 	// dump on stdout.
-	plainTextRequest := hasInDetailUsage(opts.Args) || hasHelpFlag(opts.Args) || hasHelpSubcommand(opts.Args)
+	plainTextRequest := !generatingCompletion && (hasInDetailUsage(opts.Args) || hasHelpFlag(opts.Args) || hasHelpSubcommand(opts.Args))
 	if plainTextRequest {
 		if wantsJSON(opts.Args) {
 			// stdout is JSON-only by contract. Help/usage text has no JSON
@@ -213,11 +216,13 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		opts.Stderr = os.Stderr
 	}
 	root := &urfave.Command{
-		Name:        "one-more-ffmpeg",
-		Usage:       "Manage FFmpeg discovery, download, installation and environment",
-		HideVersion: true,
-		Writer:      opts.Stdout,
-		ErrWriter:   opts.Stderr,
+		Name:                            "one-more-ffmpeg",
+		Usage:                           "Manage FFmpeg discovery, download, installation and environment",
+		HideVersion:                     true,
+		EnableShellCompletion:           true,
+		ConfigureShellCompletionCommand: configureCompletionCommand,
+		Writer:                          opts.Stdout,
+		ErrWriter:                       opts.Stderr,
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "json", Usage: "write machine-readable JSON to stdout"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
@@ -253,7 +258,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			if level := cmd.String("log-level"); level != "" {
 				cfg.Log.Level = level
 			}
-			if cmd.Bool("quiet") {
+			if cmd.Bool("quiet") || hasGenerateShellCompletion(opts.Args) {
 				cfg.Log.Level = "error"
 			}
 			if cmd.IsSet("proxy") {
@@ -338,6 +343,7 @@ var takesValue = map[string]bool{
 	"--installation-id": true, "--help-topic": true, "--cache-dir": true,
 	"--ffmpeg": true, "--match": true, "--flags": true, "--topic": true, "--scope": true,
 	"--proxy": true, "--github-mirror": true,
+	"--shell": true, "--path": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

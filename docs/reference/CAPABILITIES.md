@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.9 现行，契约已冻结
+> 状态：v1.2.10 现行，契约已冻结
 > 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、单个常用参数智能查询（`common-args <-arg>`，支持 `-bufsize` / `-crf` / `-c:v` / `-b:v` / `-ac` 等）与单 `-h <topic>` 快速查询；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
 > 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `common-args` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）

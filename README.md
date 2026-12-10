@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前版本**：[`v1.2.9`](docs/releases/release-v1.2.9.md)（唯一受支持版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前版本**：[`v1.2.10`](docs/releases/release-v1.2.10.md)（唯一受支持版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows x64 / Linux x86_64 · **许可证**：`GPL-3.0-only`
 
@@ -17,13 +17,15 @@
 
 ```bash
 # Linux
-chmod +x one-more-ffmpeg-v1.2.9-linux-amd64
-./one-more-ffmpeg-v1.2.9-linux-amd64 one-install
+chmod +x one-more-ffmpeg-v1.2.10-linux-amd64
+./one-more-ffmpeg-v1.2.10-linux-amd64 one-install
+./one-more-ffmpeg-v1.2.10-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
 ```
 
 ```powershell
 # Windows (PowerShell)
-.\one-more-ffmpeg-v1.2.9-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.2.10-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.2.10-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
 ```
 
 > 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。
@@ -67,8 +69,9 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
   - 内置 `official`（FFmpeg-Builds `latest` 快照）与自定义 URL（直链模式 / 目录模式）来源，全程强制 SHA-256 校验；
   - 支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、`[network].ca_path` 私密 CA 透传与 `--github-mirror`（`auto` 直连失败自动回退 `gh-proxy` 加速）；
   - 安全解压（支持 256 MiB+ 字典 `.tar.xz`）、版本化安装、`current` 指针管理、事务日志与回滚，以及 `quarantine` 安全隔离卸载。
-- **跨 Shell 环境集成与体检（`env` / `doctor` / `update`）**
+- **跨 Shell 环境集成与动态自动补全（`env` / `completion` / `doctor` / `update`）**
   - 自动配置 Windows（HKCU/HKLM `PATH` + 受管 `.cmd`，兼容 `cmd` / PowerShell 5 / PowerShell 7）与 Linux（`~/.local/bin` shims + `bash` / `zsh` / `fish` 配置，支持 `--system`）；
+  - 内置动态自动补全（`completion install` 自动识别当前 Shell 并一键安装，仅支持 `bash`、`zsh`、`fish`、`pwsh` PowerShell 7 与 `powershell` Windows PowerShell 5.1，明确拒绝 `cmd` 等未支持 Shell），按 Tab 实时响应新版本命令与参数变化；
   - 提供 `doctor`（支持 `--strict`）健康检查，以及按需手动触发的 `update` / `update --apply` / `update --recover` 自更新。
 - **18 项 FFmpeg 能力与参数精细解析（`capabilities`）**
   - 支持全量 18 项探测、单列表快捷子命令（`encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）与 `--match` / `--flags` 过滤；
@@ -98,7 +101,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（20 个命令 / 18 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 18 项能力入口、可读标志表、原生表格与文档锚点规则 |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.9.md`](docs/releases/release-v1.2.9.md) | 变更历史与当前版本发布说明 |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.10.md`](docs/releases/release-v1.2.10.md) | 变更历史与当前版本发布说明 |
 
 ---
 

@@ -304,6 +304,62 @@ def test_capabilities_common_args_validation_errors(cli, fake_trio: Path):
         assert_error(cli.run(*bad_args), code, 2)
 
 
+def test_shell_completion_dynamic_and_install(cli, tmp_path: Path):
+    # Dynamic root and subcommand completions follow live registered commands/flags.
+    root_comp = cli.run("--generate-shell-completion")
+    assert root_comp.returncode == 0, root_comp.stderr
+    for expected in ("version:", "detect:", "capabilities:", "completion:", "one-key-install-ffmpeg:"):
+        assert expected in root_comp.stdout
+
+    cap_comp = cli.run("capabilities", "--generate-shell-completion")
+    assert cap_comp.returncode == 0, cap_comp.stderr
+    for expected in ("common-args:", "options:", "encoders:", "pix-fmts:"):
+        assert expected in cap_comp.stdout
+
+    common_comp = cli.run("capabilities", "common-args", "-b", "--generate-shell-completion")
+    assert common_comp.returncode == 0, common_comp.stderr
+    assert "-bufsize:" in common_comp.stdout
+
+    # All 5 supported shells render dynamic completion scripts.
+    for shell in ("bash", "zsh", "fish", "pwsh", "powershell"):
+        res = cli.run("completion", shell)
+        assert res.returncode == 0, (shell, res.stderr)
+        assert "--generate-shell-completion" in res.stdout
+
+    # Unsupported shells (including cmd) are strictly rejected.
+    for bad in ("cmd", "nushell", "elvish"):
+        res = cli.run("completion", bad)
+        assert res.returncode == 2, (bad, res.stdout, res.stderr)
+        assert "OMF-E7005" in res.stderr
+        res_install = cli.run("completion", "install", "--shell", bad)
+        assert res_install.returncode == 2, (bad, res_install.stdout, res_install.stderr)
+        assert "OMF-E7005" in res_install.stderr
+
+    # Auto-detect (via $SHELL=zsh on Unix or --shell fallback) + dry-run + install + idempotent + uninstall.
+    target = tmp_path / "custom_rc"
+    dry = cli.run("completion", "install", "--shell", "bash", "--path", str(target), "--dry-run")
+    assert dry.returncode == 0, dry.stderr
+    assert not target.exists()
+
+    installed = cli.run("completion", "install", "--shell", "bash", "--path", str(target))
+    assert installed.returncode == 0, installed.stderr
+    content1 = target.read_text(encoding="utf-8")
+    assert "# >>> OneMoreFFmpeg completion >>>" in content1
+    assert "one-more-ffmpeg completion bash" in content1
+
+    again = cli.run("completion", "install", "--shell", "bash", "--path", str(target))
+    assert again.returncode == 0, again.stderr
+    assert target.read_text(encoding="utf-8") == content1
+
+    uninstalled = cli.run("completion", "uninstall", "--shell", "bash", "--path", str(target))
+    assert uninstalled.returncode == 0, uninstalled.stderr
+    assert "# >>> OneMoreFFmpeg completion >>>" not in target.read_text(encoding="utf-8")
+
+    # --json is refused with OMF-E1001 on completion commands.
+    for args in (("completion", "--json"), ("completion", "bash", "--json"), ("completion", "install", "--shell", "bash", "--json")):
+        assert_error(cli.run(*args), "OMF-E1001", 1)
+
+
 # --------------------------------------------------------------------------
 # provider / resolve / download / release — argument guards
 # --------------------------------------------------------------------------

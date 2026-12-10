@@ -167,6 +167,18 @@ func capabilitiesListCommand() *urfave.Command {
 		Usage:     "query one capability list: " + strings.Join(appcaps.CapabilityKinds(), "|"),
 		ArgsUsage: "<kind>",
 		Flags:     capabilitiesListFlags(),
+		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
+			_, last := completionLastArgs(cmd)
+			if strings.HasPrefix(last, "-") {
+				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				return
+			}
+			for _, kind := range appcaps.CapabilityKinds() {
+				if last == "" || strings.HasPrefix(kind, last) {
+					_, _ = fmt.Fprintln(writerFor(cmd), kind)
+				}
+			}
+		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if cmd.NArg() != 1 {
 				return apperrors.New(apperrors.E7001, "expected exactly one capability kind argument").
@@ -191,6 +203,27 @@ func capabilitiesTopicCommand() *urfave.Command {
 		Usage:     "query help for one FFmpeg topic (e.g. basic, long, full, encoder=libx264, filter=scale)",
 		ArgsUsage: "<topic>",
 		Flags:     capabilitiesTopicFlags(),
+		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
+			_, last := completionLastArgs(cmd)
+			if strings.HasPrefix(last, "-") {
+				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				return
+			}
+			printCompletionItems(cmd, last, [][2]string{
+				{"basic", "basic FFmpeg CLI options (-h)"},
+				{"common", "alias for basic FFmpeg CLI options"},
+				{"long", "common and advanced FFmpeg CLI options (-h long)"},
+				{"full", "all CLI options and component AVOptions (-h full)"},
+				{"encoder=", "query encoder topic (e.g. encoder=libx264)"},
+				{"decoder=", "query decoder topic (e.g. decoder=h264)"},
+				{"filter=", "query filter topic (e.g. filter=scale)"},
+				{"muxer=", "query muxer topic (e.g. muxer=mp4)"},
+				{"demuxer=", "query demuxer topic (e.g. demuxer=mov)"},
+				{"bsf=", "query bitstream filter topic"},
+				{"protocol=", "query protocol topic"},
+				{"common-args=-", "query single FFmpeg parameter (e.g. common-args=-bufsize)"},
+			})
+		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			topicFlag := strings.TrimSpace(cmd.String("topic"))
 			if cmd.NArg() > 1 {
@@ -222,6 +255,18 @@ func capabilitiesOptionsCommand() *urfave.Command {
 		Usage:     "query and parse common FFmpeg CLI options (basic, long, or full; default: long)",
 		ArgsUsage: "[basic|long|full]",
 		Flags:     capabilitiesOptionsFlags(),
+		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
+			_, last := completionLastArgs(cmd)
+			if strings.HasPrefix(last, "-") {
+				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				return
+			}
+			printCompletionItems(cmd, last, [][2]string{
+				{"basic", "basic FFmpeg CLI options (-h)"},
+				{"long", "common and advanced FFmpeg CLI options (-h long)"},
+				{"full", "all CLI options and component AVOptions (-h full)"},
+			})
+		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			scopeFlag := strings.TrimSpace(cmd.String("scope"))
 			if cmd.NArg() > 1 {
@@ -256,6 +301,40 @@ func capabilitiesCommonArgsCommand() *urfave.Command {
 		Usage:     "query a single FFmpeg CLI argument or AVOption (must start with '-', e.g. -bufsize, -crf, -c:v)",
 		ArgsUsage: "<-arg>",
 		Flags:     capabilitiesCommonArgsFlags(),
+		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
+			_, last := completionLastArgs(cmd)
+			if strings.HasPrefix(last, "--") {
+				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				return
+			}
+			printCompletionItems(cmd, last, [][2]string{
+				{"-bufsize", "ratecontrol buffer size (AVCodecContext)"},
+				{"-crf", "constant rate factor quality (encoder AVOption)"},
+				{"-c:v", "select video encoder/decoder (alias: -vcodec)"},
+				{"-c:a", "select audio encoder/decoder (alias: -acodec)"},
+				{"-b:v", "video bitrate (alias: -vb)"},
+				{"-b:a", "audio bitrate (alias: -ab)"},
+				{"-ac", "number of audio channels"},
+				{"-ar", "audio sampling rate (Hz)"},
+				{"-vf", "video filtergraph (alias for -filter:v)"},
+				{"-af", "audio filtergraph (alias for -filter:a)"},
+				{"-ss", "start time offset"},
+				{"-t", "stop after duration"},
+				{"-to", "stop at timestamp"},
+				{"-f", "force container format"},
+				{"-map", "set input stream mapping"},
+				{"-preset", "encoder speed/quality preset"},
+				{"-profile", "codec profile"},
+				{"-g", "GOP size (keyframe interval)"},
+				{"-maxrate", "maximum bitrate for VBV"},
+				{"-pix_fmt", "set pixel format"},
+				{"-hwaccel", "hardware-accelerated decoding"},
+				{"-probesize", "input probing size (AVFormatContext)"},
+				{"-flags", "codec flags (AVCodecContext)"},
+				{"-y", "overwrite output files"},
+				{"-n", "never overwrite output files"},
+			})
+		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if cmd.NArg() == 0 {
 				return apperrors.New(apperrors.E7001,

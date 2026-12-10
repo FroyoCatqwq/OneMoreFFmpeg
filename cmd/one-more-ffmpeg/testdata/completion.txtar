@@ -1,0 +1,70 @@
+# Dynamic shell completion and one-key completion install/uninstall tests.
+omf completion --help
+stdout 'bash'
+stdout 'zsh'
+stdout 'fish'
+stdout 'pwsh'
+stdout 'powershell'
+stdout 'install'
+stdout 'cmd'
+
+omf completion bash
+stdout '--generate-shell-completion'
+stdout 'one-more-ffmpeg'
+
+omf completion zsh
+stdout '--generate-shell-completion'
+
+omf completion fish
+stdout '--generate-shell-completion'
+
+omf completion pwsh
+stdout 'Register-ArgumentCompleter'
+stdout '--generate-shell-completion'
+
+omf completion powershell
+stdout 'Register-ArgumentCompleter'
+stdout '--generate-shell-completion'
+
+# Unsupported shells (including cmd) are strictly rejected.
+! omf completion cmd
+stderr 'OMF-E7005'
+stderr 'cmd is not supported'
+
+! omf completion nushell
+stderr 'OMF-E7005'
+
+! omf completion install --shell cmd
+stderr 'OMF-E7005'
+
+# --json is refused cleanly for completion scripts and install.
+! omf completion bash --json
+stdout 'onemoreffmpeg.error/v1'
+stdout '"code":"OMF-E1001"'
+
+! omf completion install --shell bash --json
+stdout 'onemoreffmpeg.error/v1'
+stdout '"code":"OMF-E1001"'
+
+# Dry-run install does not create target file; apply installs and uninstall cleans up.
+omf completion install --shell pwsh --path $WORK/profile.ps1 --dry-run
+stdout 'dry_run=true'
+! exists $WORK/profile.ps1
+
+omf completion install --shell pwsh --path $WORK/profile.ps1
+stdout 'applied=true'
+exists $WORK/profile.ps1
+grep 'OneMoreFFmpeg completion' $WORK/profile.ps1
+
+omf completion uninstall --shell pwsh --path $WORK/profile.ps1
+stdout 'applied=true'
+! grep 'OneMoreFFmpeg completion' $WORK/profile.ps1
+
+# Dynamic --generate-shell-completion on capabilities subcommands reflects live commands/args.
+omf --generate-shell-completion
+stdout 'completion:'
+stdout 'capabilities:'
+
+omf capabilities common-args -b --generate-shell-completion
+stdout '\-bufsize:'
+stdout '\-b\\:v:'

@@ -87,6 +87,16 @@ ONE-KEY
       (aliases: one-uninstall, one-key-uninstall)
       cleans managed PATH/env and quarantines the active or selected FFmpeg install.
 
+SHELL COMPLETION (bash, zsh, fish, pwsh, powershell ONLY; cmd is NOT supported)
+  completion install [--shell <shell>] [--path <file>] [--dry-run]
+      auto-detects the current shell and installs an idempotent dynamic completion hook.
+  completion detect
+      prints the detected active shell and target profile/completion file path.
+  completion <bash|zsh|fish|pwsh|powershell>
+      outputs the dynamic completion script (queries --generate-shell-completion live on Tab).
+  completion uninstall [--shell <shell>] [--path <file>] [--dry-run]
+      removes the managed completion hook.
+
 ENVIRONMENT / HEALTH
   env status --json                       current pointer, PATH, variables
   env set --json                          dry-run plan

@@ -1,0 +1,120 @@
+package completion
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+)
+
+type DetectOptions struct {
+	GOOS      string
+	Ancestors []string
+	Getenv    func(string) string
+}
+
+type DetectResult struct {
+	Shell  string
+	Source string
+}
+
+// DetectShell identifies the active shell from ancestor processes first (so
+// Windows PowerShell 5 vs PowerShell 7 vs cmd vs Git Bash vs Linux bash/zsh/fish
+// are distinguished accurately) and falls back to environment variables.
+func DetectShell(opts DetectOptions) (DetectResult, error) {
+	goos := opts.GOOS
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	getenv := opts.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	ancestors := opts.Ancestors
+	if ancestors == nil {
+		ancestors = readAncestorProcesses()
+	}
+
+	// 1. Inspect ancestor process names from closest parent upwards.
+	// On Windows, a `.cmd` shim launches `cmd.exe` in front of PowerShell/Bash,
+	// so keep scanning past an immediate `cmd.exe` if a supported shell sits above it.
+	sawWindowsCmd := false
+	for _, proc := range ancestors {
+		if shell, recognized := classifyProcessName(proc); recognized {
+			if goos == "windows" && shell == "cmd" {
+				sawWindowsCmd = true
+				continue
+			}
+			canonical, err := NormalizeShell(shell)
+			if err != nil {
+				return DetectResult{}, err
+			}
+			return DetectResult{Shell: canonical, Source: "process:" + proc}, nil
+		}
+	}
+	if sawWindowsCmd {
+		return DetectResult{}, apperrors.New(apperrors.E7005,
+			"unsupported shell \"cmd\": cmd is not supported; supported shells: bash, zsh, fish, pwsh, powershell").
+			WithDetails(map[string]any{"shell": "cmd", "source": "process:cmd.exe", "supported": SupportedShells()})
+	}
+
+	// 2. Fallback to shell-specific environment variables.
+	if strings.TrimSpace(getenv("FISH_VERSION")) != "" {
+		return DetectResult{Shell: "fish", Source: "env:FISH_VERSION"}, nil
+	}
+	if strings.TrimSpace(getenv("ZSH_VERSION")) != "" {
+		return DetectResult{Shell: "zsh", Source: "env:ZSH_VERSION"}, nil
+	}
+	if strings.TrimSpace(getenv("BASH_VERSION")) != "" {
+		return DetectResult{Shell: "bash", Source: "env:BASH_VERSION"}, nil
+	}
+
+	if channel := strings.TrimSpace(getenv("POWERSHELL_DISTRIBUTION_CHANNEL")); channel != "" {
+		return DetectResult{Shell: "pwsh", Source: "env:POWERSHELL_DISTRIBUTION_CHANNEL"}, nil
+	}
+	if psModulePath := strings.TrimSpace(getenv("PSModulePath")); psModulePath != "" {
+		lower := strings.ToLower(psModulePath)
+		if strings.Contains(lower, `\powershell\7`) || strings.Contains(lower, `\powershell\modules`) || strings.Contains(lower, `/powershell/`) {
+			return DetectResult{Shell: "pwsh", Source: "env:PSModulePath"}, nil
+		}
+		if goos == "windows" && strings.Contains(lower, `windowspowershell\v1.0`) {
+			return DetectResult{Shell: "powershell", Source: "env:PSModulePath"}, nil
+		}
+	}
+
+	if rawShell := strings.TrimSpace(getenv("SHELL")); rawShell != "" {
+		base := filepath.Base(rawShell)
+		canonical, err := NormalizeShell(base)
+		if err != nil {
+			return DetectResult{}, apperrors.New(apperrors.E7005,
+				fmt.Sprintf("detected unsupported shell %q from $SHELL; supported shells: bash, zsh, fish, pwsh, powershell (cmd is not supported)", base)).
+				WithDetails(map[string]any{"shell": base, "source": "env:SHELL", "supported": SupportedShells()})
+		}
+		return DetectResult{Shell: canonical, Source: "env:SHELL"}, nil
+	}
+
+	if goos == "windows" && strings.TrimSpace(getenv("ComSpec")) != "" && strings.EqualFold(filepath.Base(strings.TrimSpace(getenv("ComSpec"))), "cmd.exe") {
+		return DetectResult{}, apperrors.New(apperrors.E7005,
+			"detected unsupported shell \"cmd\" (from ComSpec); supported shells: bash, zsh, fish, pwsh, powershell").
+			WithDetails(map[string]any{"shell": "cmd", "source": "env:ComSpec", "supported": SupportedShells()})
+	}
+
+	return DetectResult{}, apperrors.New(apperrors.E7005,
+		"could not detect current shell; pass --shell <bash|zsh|fish|pwsh|powershell>").
+		WithDetails(map[string]any{"supported": SupportedShells()})
+}
+
+func classifyProcessName(raw string) (string, bool) {
+	base := strings.ToLower(strings.TrimSpace(filepath.Base(raw)))
+	base = strings.TrimSuffix(base, ".exe")
+	switch base {
+	case "bash", "zsh", "fish", "pwsh", "powershell",
+		"cmd", "nu", "nushell", "elvish", "xonsh", "tcsh", "csh", "dash", "ash", "ksh", "mksh", "sh", "oil", "osh":
+		return base, true
+	default:
+		return "", false
+	}
+}

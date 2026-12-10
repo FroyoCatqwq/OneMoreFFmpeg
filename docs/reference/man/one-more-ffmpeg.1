@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-10" "OneMoreFFmpeg v1.2.9" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-10" "OneMoreFFmpeg v1.2.10" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -150,6 +150,19 @@ List transactions or roll back install, uninstall and env transactions.
 journal rollback is dry-run by default and needs
 .BR --apply .
 The journal id is validated even in dry-run: an unknown or malformed id exits 1 with OMF-E6005; an already rolled-back or non-applicable record exits 2 with OMF-E7001. env rollback only accepts env transactions.
+.TP
+.B completion [bash|zsh|fish|pwsh|powershell | install | uninstall | detect]
+Generate dynamic shell completion scripts or auto-detect the active shell and install an idempotent completion hook. Supported shells only:
+.BR bash ", " zsh ", " fish ", " pwsh " (PowerShell 7+), and " powershell " (Windows PowerShell 5.1); "
+.B cmd
+and other shells are rejected (OMF-E7005). Pass
+.B --dry-run
+to preview install/uninstall changes, or
+.B --shell
+/
+.B --path
+to override detection and target rc/profile path. Plain-text output only; refuses
+.BR --json .
 .SH SAFETY
 nonfree builds require
 .BR --allow-nonfree .

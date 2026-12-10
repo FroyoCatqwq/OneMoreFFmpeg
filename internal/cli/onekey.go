@@ -124,6 +124,7 @@ func oneKeyInstallCommand() *urfave.Command {
 				}
 				if res.Env.Applied {
 					human.WriteString("open a new shell to use ffmpeg and one-more-ffmpeg\n")
+					human.WriteString("tip: run \"one-more-ffmpeg completion install\" to enable dynamic shell completion\n")
 				}
 			}
 			return writeResult(cmd, "one-key-install-ffmpeg", res.Install, human.String())
