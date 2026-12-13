@@ -134,12 +134,14 @@ func oneKeyInstallCommand() *urfave.Command {
 
 func oneKeyUninstallCommand() *urfave.Command {
 	return &urfave.Command{
-		Name:    "one-key-uninstall-ffmpeg",
-		Aliases: []string{"one-uninstall", "one-key-uninstall"},
-		Usage:   "unset environment and uninstall the active managed FFmpeg in one command",
+		Name:          "one-key-uninstall-ffmpeg",
+		Aliases:       []string{"one-uninstall", "one-key-uninstall"},
+		Usage:         "unset environment and uninstall the active managed FFmpeg in one command",
+		ShellComplete: completeManagedInstallationID,
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{Name: "root", Usage: "explicit installation root under <data-root>/apps (defaults to current or sole install)"},
-			&urfave.StringFlag{Name: "installation-id", Usage: "installation_id reported by detect/install"},
+			&urfave.StringFlag{Name: "installation-id", Usage: "installation_id reported by detect or install"},
+			&urfave.BoolFlag{Name: "purge", Usage: "permanently delete the installation instead of moving it to quarantine (cannot be rolled back)"},
 			&urfave.BoolFlag{Name: "dry-run", Usage: "preview environment cleanup and uninstall without modifying files"},
 			&urfave.BoolFlag{Name: "no-env", Usage: "skip removing PATH, variables, shims and shell rc entries"},
 			&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during cleanup"},
@@ -157,12 +159,14 @@ func oneKeyUninstallCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
+			purgeFlag := cmd.Bool("purge")
 			res, err := app.OneKeyUninstall(ctx, app.OneKeyUninstallRequest{
 				DataRoot:        dataRoot,
 				Root:            strings.TrimSpace(cmd.String("root")),
 				InstallationID:  strings.TrimSpace(cmd.String("installation-id")),
 				SelfExecutable:  resolveSelfExecutable(),
 				Apply:           !cmd.Bool("dry-run"),
+				Purge:           purgeFlag,
 				NoEnv:           cmd.Bool("no-env"),
 				NoPath:          cmd.Bool("no-path"),
 				NoVariables:     cmd.Bool("no-variables"),
@@ -176,13 +180,23 @@ func oneKeyUninstallCommand() *urfave.Command {
 			}
 			var human strings.Builder
 			if res.Uninstall.DryRun {
-				fmt.Fprintf(&human, "dry-run (omit --dry-run to apply)\nroot: %s\n", res.Uninstall.RootDir)
+				human.WriteString("dry-run (omit --dry-run to apply)\n")
+				if res.Uninstall.InstallationID != "" {
+					fmt.Fprintf(&human, "installation: %s\n", res.Uninstall.InstallationID)
+				}
+				fmt.Fprintf(&human, "root: %s\n", res.Uninstall.RootDir)
+				if purgeFlag {
+					human.WriteString("mode: purge (permanent delete; cannot be rolled back)\n")
+				}
+			} else if res.Uninstall.Purged {
+				fmt.Fprintf(&human, "purged %s (permanent delete; journal=%s)\n",
+					res.Uninstall.RootDir, res.Uninstall.JournalID)
 			} else {
 				fmt.Fprintf(&human, "quarantined %s (rollback: journal rollback --journal %s --apply)\n",
 					res.Uninstall.RootDir, res.Uninstall.JournalID)
 			}
 			if res.EnvSkipped {
-				human.WriteString("env: skipped (--no-env)\n")
+				fmt.Fprintf(&human, "env: skipped (%s)\n", emptyAs(res.EnvSkippedReason, "--no-env"))
 			} else {
 				fmt.Fprintf(&human, "env: applied=%v journal=%s\n", res.Env.Applied, emptyAs(res.Env.JournalID, "-"))
 				for _, op := range res.Env.Operations {

@@ -154,7 +154,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 					}
 				}
 				data.JournalID = journalID
-				if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Installation: data}); err != nil {
+				if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: data}); err != nil {
 					return failReuse(err)
 				}
 				recordEntry.Status = journal.StatusCommitted
@@ -377,7 +377,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	if err := validateBinaries(ctx, opts.Runner, stage); err != nil {
 		return fail(err)
 	}
-	if err := writeRecord(stage, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Installation: installRecord}); err != nil {
+	if err := writeRecord(stage, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: installRecord}); err != nil {
 		return fail(err)
 	}
 	if opts.EmitLock {
@@ -403,7 +403,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		installRecord.CurrentPointer = pointer
 	}
 	// Refresh the record with the final pointer type.
-	if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Installation: installRecord}); err != nil {
+	if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: installRecord}); err != nil {
 		return fail(err)
 	}
 	// Keep the quarantine so `journal rollback` can restore the previous install.

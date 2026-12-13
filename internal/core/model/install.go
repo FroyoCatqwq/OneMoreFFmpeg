@@ -25,6 +25,32 @@ type InstallData struct {
 	DryRun          bool            `json:"dry_run"`
 }
 
+// UpgradeData is the data object of `upgrade`.
+type UpgradeData struct {
+	Schema                 string `json:"schema"`
+	Provider               string `json:"provider"`
+	Repository             string `json:"repository,omitempty"`
+	PreviousInstallationID string `json:"previous_installation_id,omitempty"`
+	PreviousRootDir        string `json:"previous_root_dir"`
+	PreviousReleaseTag     string `json:"previous_release_tag,omitempty"`
+	PreviousAssetSHA256    string `json:"previous_asset_sha256,omitempty"`
+	NewInstallationID      string `json:"new_installation_id,omitempty"`
+	NewRootDir             string `json:"new_root_dir"`
+	NewReleaseTag          string `json:"new_release_tag"`
+	NewAssetName           string `json:"new_asset_name,omitempty"`
+	NewAssetSHA256         string `json:"new_asset_sha256"`
+	CurrentPointer         string `json:"current_pointer"`
+	UpdateAvailable        bool   `json:"update_available"`
+	UpToDate               bool   `json:"up_to_date"`
+	SaveOld                bool   `json:"save_old"`
+	OldRemoved             bool   `json:"old_removed"`
+	DryRun                 bool   `json:"dry_run"`
+	Applied                bool   `json:"applied"`
+	JournalID              string `json:"journal_id,omitempty"`
+	InstallJournalID       string `json:"install_journal_id,omitempty"`
+	LockPath               string `json:"lock_path,omitempty"`
+}
+
 // Current pointer kinds.
 const (
 	CurrentJunction    = "directory_junction"

@@ -15,16 +15,18 @@ import (
 
 func uninstallCommand() *urfave.Command {
 	return &urfave.Command{
-		Name:  "uninstall",
-		Usage: "remove one managed installation (defaults to current or sole install; dry-run by default)",
+		Name:          "uninstall",
+		Usage:         "remove one managed installation (defaults to current or sole install; dry-run by default)",
+		ShellComplete: completeManagedInstallationID,
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{Name: "root", Usage: "installation root under <data-root>/apps"},
 			&urfave.StringFlag{Name: "release", Usage: "release JSON used to locate the install directory"},
 			&urfave.StringFlag{Name: "provider", Usage: "provider id (with --release-tag)"},
 			&urfave.StringFlag{Name: "release-tag", Usage: "release tag (with --provider)"},
-			&urfave.StringFlag{Name: "installation-id", Usage: "installation_id reported by detect/install"},
+			&urfave.StringFlag{Name: "installation-id", Usage: "installation_id reported by detect or install"},
 			&urfave.BoolFlag{Name: "current", Usage: "uninstall the active current installation"},
-			&urfave.BoolFlag{Name: "unset-env", Usage: "also unset managed PATH, variables and shims"},
+			&urfave.BoolFlag{Name: "unset-env", Usage: "also unset managed PATH, variables and shims (skipped when another current install remains)"},
+			&urfave.BoolFlag{Name: "purge", Usage: "permanently delete the installation instead of moving it to quarantine (cannot be rolled back)"},
 			&urfave.BoolFlag{Name: "apply", Usage: "actually delete (default is dry-run)"},
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
@@ -41,6 +43,7 @@ func uninstallCommand() *urfave.Command {
 			tagFlag := strings.TrimSpace(cmd.String("release-tag"))
 			idFlag := strings.TrimSpace(cmd.String("installation-id"))
 			currentFlag := cmd.Bool("current")
+			purgeFlag := cmd.Bool("purge")
 
 			locators := 0
 			if rootFlag != "" {
@@ -81,10 +84,12 @@ func uninstallCommand() *urfave.Command {
 				InstallationID: idFlag,
 				Current:        currentFlag,
 				Apply:          cmd.Bool("apply"),
+				Purge:          purgeFlag,
 			}
 
 			var data model.UninstallData
 			var envCleared bool
+			var envSkipReason string
 			if cmd.Bool("unset-env") {
 				resolvedRoot, err := app.ResolveUninstallRoot(req)
 				if err != nil {
@@ -95,12 +100,16 @@ func uninstallCommand() *urfave.Command {
 					Root:           resolvedRoot,
 					SelfExecutable: resolveSelfExecutable(),
 					Apply:          req.Apply,
+					Purge:          purgeFlag,
 				})
 				if err != nil {
 					return err
 				}
 				data = res.Uninstall
 				envCleared = res.Env.Applied
+				if res.EnvSkipped {
+					envSkipReason = res.EnvSkippedReason
+				}
 			} else {
 				var err error
 				data, err = app.Uninstall(req)
@@ -109,19 +118,78 @@ func uninstallCommand() *urfave.Command {
 				}
 			}
 			if data.DryRun {
-				human := "dry-run (use --apply to delete)\nroot: " + data.RootDir + "\n"
-				if cmd.Bool("unset-env") {
-					human += "env: will also unset managed entries (--unset-env)\n"
-				} else {
-					human += "tip: pass --unset-env (or run `one-key-uninstall-ffmpeg`) to also clean PATH/env\n"
+				var human strings.Builder
+				human.WriteString("dry-run (use --apply to delete)\n")
+				if data.InstallationID != "" {
+					fmt.Fprintf(&human, "installation: %s\n", data.InstallationID)
 				}
-				return writeResult(cmd, "uninstall", data, human)
+				fmt.Fprintf(&human, "root: %s\n", data.RootDir)
+				if purgeFlag {
+					human.WriteString("mode: purge (permanent delete; cannot be rolled back)\n")
+				} else {
+					human.WriteString("mode: quarantine (reversible via journal rollback)\n")
+				}
+				if cmd.Bool("unset-env") {
+					if envSkipReason != "" {
+						fmt.Fprintf(&human, "env: skipped (%s)\n", envSkipReason)
+					} else {
+						human.WriteString("env: will also unset managed entries (--unset-env)\n")
+					}
+				} else {
+					human.WriteString("tip: pass --unset-env (or run `one-key-uninstall-ffmpeg`) to also clean PATH/env\n")
+				}
+				return writeResult(cmd, "uninstall", data, human.String())
 			}
-			human := fmt.Sprintf("quarantined %s (rollback: journal rollback --journal %s --apply)\n", data.RootDir, data.JournalID)
+			var human strings.Builder
+			if data.Purged {
+				fmt.Fprintf(&human, "purged %s (permanent delete; journal=%s)\n", data.RootDir, data.JournalID)
+			} else {
+				fmt.Fprintf(&human, "quarantined %s (rollback: journal rollback --journal %s --apply)\n", data.RootDir, data.JournalID)
+			}
+			if data.InstallationID != "" {
+				fmt.Fprintf(&human, "installation: %s\n", data.InstallationID)
+			}
 			if envCleared {
-				human += "env: unset managed PATH/variables/shims\n"
+				human.WriteString("env: unset managed PATH/variables/shims\n")
+			} else if envSkipReason != "" {
+				fmt.Fprintf(&human, "env: skipped (%s)\n", envSkipReason)
 			}
-			return writeResult(cmd, "uninstall", data, human)
+			return writeResult(cmd, "uninstall", data, human.String())
 		},
 	}
+}
+
+func completeManagedInstallationID(ctx context.Context, cmd *urfave.Command) {
+	prev, last := completionLastArgs(cmd)
+	if prev == "--installation-id" {
+		dataRoot, err := paths.DataRoot()
+		if err != nil {
+			return
+		}
+		managed, err := app.ListManagedInstallations(dataRoot)
+		if err != nil {
+			return
+		}
+		prefix := last
+		if strings.HasPrefix(prefix, "-") {
+			prefix = ""
+		}
+		seen := map[string]bool{}
+		var items [][2]string
+		for _, m := range managed {
+			desc := fmt.Sprintf("%s/%s", emptyAs(m.Provider, "managed"), emptyAs(m.ReleaseTag, "-"))
+			if m.IsCurrent {
+				desc += " (current)"
+			}
+			for _, id := range []string{m.DetectID, m.InstallationID} {
+				if id != "" && !seen[id] {
+					seen[id] = true
+					items = append(items, [2]string{id, desc})
+				}
+			}
+		}
+		printCompletionItems(cmd, prefix, items)
+		return
+	}
+	urfave.DefaultCompleteWithFlags(ctx, cmd)
 }

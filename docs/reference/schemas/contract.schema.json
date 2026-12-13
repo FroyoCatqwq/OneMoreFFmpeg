@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/reference/schemas/contract.schema.json",
   "title": "OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)",
-  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 18 frozen /v1 data schemas. Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
+  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 19 frozen /v1 data schemas. Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
   "oneOf": [
     {
       "$ref": "#/$defs/result"
@@ -426,6 +426,26 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/update"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "schema": {
+                    "const": "onemoreffmpeg.upgrade/v1"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/upgrade"
               }
             }
           }
@@ -945,6 +965,9 @@
         "schema": {
           "const": "onemoreffmpeg.uninstall/v1"
         },
+        "installation_id": {
+          "type": "string"
+        },
         "root_dir": {
           "type": "string"
         },
@@ -952,6 +975,9 @@
           "type": "boolean"
         },
         "applied": {
+          "type": "boolean"
+        },
+        "purged": {
           "type": "boolean"
         },
         "journal_id": {
@@ -1146,6 +1172,92 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "upgrade": {
+      "type": "object",
+      "required": [
+        "schema",
+        "provider",
+        "previous_root_dir",
+        "new_root_dir",
+        "new_release_tag",
+        "new_asset_sha256",
+        "current_pointer",
+        "update_available",
+        "up_to_date",
+        "save_old",
+        "old_removed",
+        "dry_run",
+        "applied"
+      ],
+      "properties": {
+        "schema": {
+          "const": "onemoreffmpeg.upgrade/v1"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "previous_installation_id": {
+          "type": "string"
+        },
+        "previous_root_dir": {
+          "type": "string"
+        },
+        "previous_release_tag": {
+          "type": "string"
+        },
+        "previous_asset_sha256": {
+          "type": "string"
+        },
+        "new_installation_id": {
+          "type": "string"
+        },
+        "new_root_dir": {
+          "type": "string"
+        },
+        "new_release_tag": {
+          "type": "string"
+        },
+        "new_asset_name": {
+          "type": "string"
+        },
+        "new_asset_sha256": {
+          "type": "string"
+        },
+        "current_pointer": {
+          "type": "string"
+        },
+        "update_available": {
+          "type": "boolean"
+        },
+        "up_to_date": {
+          "type": "boolean"
+        },
+        "save_old": {
+          "type": "boolean"
+        },
+        "old_removed": {
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "applied": {
+          "type": "boolean"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "install_journal_id": {
+          "type": "string"
+        },
+        "lock_path": {
+          "type": "string"
         }
       }
     }

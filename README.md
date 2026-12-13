@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前版本**：[`v1.2.11`](docs/releases/release-v1.2.11.md)（唯一受支持版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前版本**：[`v1.2.12`](docs/releases/release-v1.2.12.md)（唯一受支持版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows x64 / Linux x86_64 · **许可证**：`GPL-3.0-only`
 
@@ -17,18 +17,18 @@
 
 ```bash
 # Linux
-chmod +x one-more-ffmpeg-v1.2.11-linux-amd64
-./one-more-ffmpeg-v1.2.11-linux-amd64 one-install
-./one-more-ffmpeg-v1.2.11-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
+chmod +x one-more-ffmpeg-v1.2.12-linux-amd64
+./one-more-ffmpeg-v1.2.12-linux-amd64 one-install
+./one-more-ffmpeg-v1.2.12-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
 ```
 
 ```powershell
 # Windows (PowerShell)
-.\one-more-ffmpeg-v1.2.11-windows-amd64.exe one-install
-.\one-more-ffmpeg-v1.2.11-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
+.\one-more-ffmpeg-v1.2.12-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.2.12-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
 ```
 
-> 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。
+> 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。后续升级 FFmpeg 直接运行 `one-more-ffmpeg upgrade`（自动更新并删除旧版本，加 `--save-old` 保留上一版本）；卸载指定受管版本可直接复制 `detect` 或 `install` 输出的 ID 运行 `one-more-ffmpeg uninstall --installation-id <id> --apply`（加 `--purge` 彻底删除）。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。
 
 ### 常用能力查询
 
@@ -66,10 +66,12 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 - **发现与校验（`detect` / `validate`）**
   - 自动发现 `PATH`、环境变量、3 级受管目录（含 POSIX shim 与 NTFS junction 自动去重）、指定目录（`--dir`/`--ffmpeg`）、常见目录及显式 `--scan` 全盘扫描；
   - 校验 `ffmpeg`/`ffprobe`/`ffplay` 三件套可用性与指纹；多版本并存时，交互终端提示编号选择，非交互 / CI / `--json` 返回候选清单与示例命令。
-- **下载、安装与回滚（`resolve` / `download` / `install` / `uninstall` / `one-install` / `one-uninstall` / `journal`）**
+- **下载、安装、升级与回滚（`resolve` / `download` / `install` / `upgrade` / `uninstall` / `one-install` / `one-uninstall` / `journal`）**
   - 内置 `official`（FFmpeg-Builds `latest` 快照）与自定义 URL（直链模式 / 目录模式）来源，全程强制 SHA-256 校验；
   - 支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、`[network].ca_path` 私密 CA 透传与 `--github-mirror`（`auto` 直连失败自动回退 `gh-proxy` 加速）；
-  - 安全解压（支持 256 MiB+ 字典 `.tar.xz`）、版本化安装、`current` 指针管理、事务日志与回滚，以及 `quarantine` 安全隔离卸载。
+  - 安全解压（支持 256 MiB+ 字典 `.tar.xz`）、版本化安装、`current` 指针管理、事务日志与回滚；
+  - 新增 `upgrade` 自更新 FFmpeg（默认自动继承当前安装来源与变体、先校验切换新版本再删除旧版本，传入 `--save-old` 保留上一版本，支持 `--dry-run`/`--check` 预览）；
+  - 完善 `uninstall --installation-id`（同时识别 `detect` 与 `install` 报告的安装 ID、支持动态补全、支持 `--purge` 彻底删除、卸载非当前版本时自动保护激活环境、拒绝卸载非受管外部 FFmpeg）。
 - **跨 Shell 环境集成与动态自动补全（`env` / `completion` / `doctor` / `update`）**
   - 自动配置 Windows（HKCU/HKLM `PATH` + 受管 `.cmd`，兼容 `cmd` / PowerShell 5 / PowerShell 7）与 Linux（`~/.local/bin` shims + `bash` / `zsh` / `fish` 配置，支持 `--system`）；
   - 内置动态自动补全（`completion install` 自动识别当前 Shell 并一键安装，仅支持 `bash`、`zsh`、`fish`、`pwsh` PowerShell 7 与 `powershell` Windows PowerShell 5.1，明确拒绝 `cmd` 等未支持 Shell），按 Tab 实时响应新版本命令与参数变化；
@@ -82,7 +84,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 
 ### 操作与安全约束
 
-- **默认输出与变更安全**：全部命令默认输出精简人类可读文本（`--json` 输出 JSON）；常规写入命令（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）默认 **dry-run**，需显式 `--apply`；一键命令（`one-install`/`one-uninstall`）默认直接应用并支持 `--dry-run` 预览；`download` 与能力缓存直接写文件。
+- **默认输出与变更安全**：全部命令默认输出精简人类可读文本（`--json` 输出 JSON）；常规写入命令（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）默认 **dry-run**，需显式 `--apply`；`upgrade` 与一键命令（`one-install`/`one-uninstall`）默认直接应用并支持 `--dry-run` 预览；`download` 与能力缓存直接写文件。
 - **明确不做**：
   - 不识别包管理器（Scoop / winget / apt）管理的第三方 FFmpeg；
   - 不提供 Go SDK / 插件 / JSON-RPC / C ABI；
@@ -99,10 +101,10 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **新手上手** | [`HOWTO.md`](docs/guides/HOWTO.md) · [`INSTALL.md`](docs/guides/INSTALL.md) | 零基础安装、一键命令、代理镜像与常见问题排查 |
 | **使用教程** | [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) | 全流程命令示例、版本迁移与回滚说明 |
 | **外部集成** | [`INTEGRATION.md`](docs/guides/INTEGRATION.md) · [`schemas/`](docs/reference/schemas/README.md) | 外部程序（Python / PowerShell）调用规范与 Schema 示例 |
-| **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（20 个命令 / 18 个 `/v1` schema / 退出码 0·1·2·130） |
+| **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（21 个命令 / 19 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 18 项能力入口、可读标志表、原生表格与文档锚点规则 |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.11.md`](docs/releases/release-v1.2.11.md) | 变更历史与当前版本发布说明 |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.12.md`](docs/releases/release-v1.2.12.md) | 变更历史与当前版本发布说明 |
 
 ---
 

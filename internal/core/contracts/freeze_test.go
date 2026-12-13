@@ -22,7 +22,7 @@ var frozenCommands = []string{
 	"env.status", "env.unset", "install", "journal.list", "journal.rollback",
 	"one-key-install-ffmpeg", "one-key-uninstall-ffmpeg",
 	"provider.add", "provider.list", "resolve", "uninstall",
-	"update", "validate", "version",
+	"update", "upgrade", "validate", "version",
 }
 
 var frozenDataSchemas = []string{
@@ -42,6 +42,7 @@ var frozenDataSchemas = []string{
 	"onemoreffmpeg.release/v1",
 	"onemoreffmpeg.uninstall/v1",
 	"onemoreffmpeg.update/v1",
+	"onemoreffmpeg.upgrade/v1",
 	"onemoreffmpeg.validate/v1",
 	"onemoreffmpeg.version/v1",
 }

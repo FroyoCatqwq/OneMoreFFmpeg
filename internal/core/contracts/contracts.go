@@ -36,6 +36,7 @@ var knownCommands = map[string]struct{}{
 	"env.rollback":             {},
 	"doctor":                   {},
 	"uninstall":                {},
+	"upgrade":                  {},
 	"one-key-install-ffmpeg":   {},
 	"one-key-uninstall-ffmpeg": {},
 	"journal.list":             {},
@@ -62,6 +63,7 @@ var commandDataSchemas = map[string][]string{
 	"env.rollback":             {model.EnvSetSchema},
 	"doctor":                   {model.DoctorSchema},
 	"uninstall":                {model.UninstallSchema},
+	"upgrade":                  {model.UpgradeSchema},
 	"one-key-install-ffmpeg":   {model.InstallSchema},
 	"one-key-uninstall-ffmpeg": {model.UninstallSchema},
 	"journal.list":             {model.JournalListSchema},
@@ -305,6 +307,8 @@ func validateDataFields(schema string, data map[string]any) error {
 		return validateJournalAction(raw)
 	case model.UpdateSchema:
 		return validateUpdateData(raw)
+	case model.UpgradeSchema:
+		return validateUpgradeData(raw)
 	}
 	return nil
 }

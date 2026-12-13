@@ -1,7 +1,7 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
-> 当前版本 **v1.2.11**（唯一受支持版本）；CLI 外部契约（20 个命令 / 18 个 `/v1` schema）保持冻结兼容。
+> 当前版本 **v1.2.12**（唯一受支持版本）；CLI 外部契约（21 个命令 / 19 个 `/v1` schema）保持冻结兼容。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为四类（guides / reference / development / releases）；描述当前 `main` 分支的现行实现。
@@ -22,7 +22,7 @@
 
 | 文档 | 权威范围 |
 |---|---|
-| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 唯一对外契约：CLI JSON v1（20 个命令 / 18 个 `/v1` schema / 字段） |
+| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 唯一对外契约：CLI JSON v1（21 个命令 / 19 个 `/v1` schema / 字段） |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码 / 警告码 / 退出码映射 |
 | [`reference/CAPABILITIES.md`](reference/CAPABILITIES.md) | 18 项能力检查、完整可读标志、官方文档映射与输出模型 |
 | [`reference/PROVIDERS.md`](reference/PROVIDERS.md) / [`PROVIDER_RESOLVER.md`](reference/PROVIDER_RESOLVER.md) | 来源、channel、release pin、GitHub 解析与校验 |
@@ -31,7 +31,7 @@
 | [`reference/ENVIRONMENT.md`](reference/ENVIRONMENT.md) / [`PLATFORM_ENVIRONMENT.md`](reference/PLATFORM_ENVIRONMENT.md) | 多 Shell PATH / 环境变量 / current / journal 的跨平台细则 |
 | [`reference/SYSTEM_REQUIREMENTS.md`](reference/SYSTEM_REQUIREMENTS.md) | 系统要求、权限与提权、事务锁 |
 | [`reference/VERSIONING.md`](reference/VERSIONING.md) | SemVer 版本与发布规范 |
-| [`reference/schemas/`](reference/schemas/README.md) | 18 个 `/v1` data schema 的 JSON Schema 与 golden 示例 |
+| [`reference/schemas/`](reference/schemas/README.md) | 19 个 `/v1` data schema 的 JSON Schema 与 golden 示例 |
 | [`reference/man/one-more-ffmpeg.1`](reference/man/one-more-ffmpeg.1) | Linux man 页 |
 
 ## 3. 开发与决策（development/）
@@ -46,7 +46,7 @@
 ## 4. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 完整变更记录；
-- [`releases/release-v1.2.11.md`](releases/release-v1.2.11.md) — 当前版本发布说明。
+- [`releases/release-v1.2.12.md`](releases/release-v1.2.12.md) — 当前版本发布说明。
 
 ## 5. 决策快照
 
@@ -58,9 +58,9 @@
 | 安装来源 | 默认 official（FFmpeg-Builds latest 快照，gpl/static/x86_64）+ 可选自定义 URL |
 | 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`）与 `--github-mirror`（默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
 | 能力命令 | 18 项 FFmpeg 探测（完整可读标志 + 原生表格默认解释 + 带锚点 `ffmpeg.org` 文档 + 常用参数与枚举 `values` 解析） |
-| 对外契约 | 20 个冻结命令 / 18 个 `/v1` data schema / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
+| 对外契约 | 21 个冻结命令 / 19 个 `/v1` data schema / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
 | 外部集成 | 只调用 CLI 可执行文件；不提供 Go API / 插件 / JSON-RPC / C ABI |
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
 | 质量门禁 | gofmt / vet / golangci-lint v2（含 gosec） / test -race / govulncheck / fuzz + Windows/Linux e2e |
-| 当前基线 | **v1.2.11**（唯一受支持版本） |
+| 当前基线 | **v1.2.12**（唯一受支持版本） |

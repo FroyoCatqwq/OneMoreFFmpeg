@@ -195,3 +195,15 @@ func buildFingerprint(root string, hashes map[string]string, _ string) string {
 	// `detect --no-validate` and validated `validate --installation-id` runs.
 	return checksum.SumHex([]byte(strings.Join(parts, "\n")))
 }
+
+// InstallationIDFor computes the deterministic detect installation ID for dir
+// and binary SHA-256 hashes (matching `detect` / `validate` / `capabilities`).
+func InstallationIDFor(dir string, hashes map[string]string) string {
+	filtered := make(map[string]string, len(hashes))
+	for k, v := range hashes {
+		if strings.TrimSpace(v) != "" {
+			filtered[k] = strings.ToLower(strings.TrimSpace(v))
+		}
+	}
+	return "inst-" + buildFingerprint(dir, filtered, "")[:16]
+}

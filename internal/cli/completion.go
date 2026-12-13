@@ -22,10 +22,16 @@ func hasGenerateShellCompletion(args []string) bool {
 }
 
 func completionLastArgs(cmd *urfave.Command) (prev, last string) {
-	// Check whether the user just typed a value-taking flag such as `--shell` right
-	// before `--generate-shell-completion`.
-	if n := len(os.Args); n >= 3 && os.Args[n-1] == "--generate-shell-completion" && os.Args[n-2] == "--shell" {
-		return "--shell", ""
+	// Check whether the user just typed a value-taking flag such as `--shell`
+	// or `--installation-id` right before `--generate-shell-completion` (optionally
+	// followed by a partial value prefix).
+	if n := len(os.Args); n >= 3 && os.Args[n-1] == "--generate-shell-completion" {
+		if takesValue[os.Args[n-2]] {
+			return os.Args[n-2], ""
+		}
+		if n >= 4 && takesValue[os.Args[n-3]] {
+			return os.Args[n-3], os.Args[n-2]
+		}
 	}
 	var args []string
 	if cmd != nil && cmd.Root() != cmd {

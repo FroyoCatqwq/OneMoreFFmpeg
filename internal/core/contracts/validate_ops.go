@@ -192,3 +192,47 @@ func validateUpdateData(raw []byte) error {
 	}
 	return nil
 }
+
+func validateUpgradeData(raw []byte) error {
+	var data model.UpgradeData
+	if err := json.Unmarshal(raw, &data); err != nil || data.Schema != model.UpgradeSchema {
+		return apperrors.New(apperrors.E7003, "upgrade data is malformed")
+	}
+	for field, value := range map[string]string{
+		"provider":          data.Provider,
+		"previous_root_dir": data.PreviousRootDir,
+		"new_root_dir":      data.NewRootDir,
+		"new_release_tag":   data.NewReleaseTag,
+		"new_asset_sha256":  data.NewAssetSHA256,
+	} {
+		if value == "" {
+			return apperrors.New(apperrors.E7003, "upgrade field is required").WithDetails(map[string]any{"field": field})
+		}
+	}
+	if !isAbsoluteLike(data.PreviousRootDir) || !isAbsoluteLike(data.NewRootDir) {
+		return apperrors.New(apperrors.E7003, "upgrade root paths must be absolute")
+	}
+	switch data.CurrentPointer {
+	case model.CurrentJunction, model.CurrentSymlink, model.CurrentPointerFile, model.CurrentMissing:
+	default:
+		return apperrors.New(apperrors.E7003, "upgrade current_pointer is invalid")
+	}
+	if !sha256Pattern.MatchString(data.NewAssetSHA256) {
+		return apperrors.New(apperrors.E7003, "upgrade new_asset_sha256 must be lowercase hex")
+	}
+	if data.PreviousAssetSHA256 != "" && !sha256Pattern.MatchString(data.PreviousAssetSHA256) {
+		return apperrors.New(apperrors.E7003, "upgrade previous_asset_sha256 must be lowercase hex")
+	}
+	if data.NewAssetName != "" && !safeAssetName(data.NewAssetName) {
+		return apperrors.New(apperrors.E7003, "upgrade new_asset_name must be a bare filename")
+	}
+	for _, key := range []string{"update_available", "up_to_date", "save_old", "old_removed", "dry_run", "applied"} {
+		if _, ok := rawField(raw, key); !ok {
+			return apperrors.New(apperrors.E7003, "upgrade boolean field is required").WithDetails(map[string]any{"field": key})
+		}
+	}
+	if data.Applied && data.JournalID == "" {
+		return apperrors.New(apperrors.E7003, "upgrade journal_id is required when applied")
+	}
+	return nil
+}

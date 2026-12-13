@@ -17,6 +17,9 @@ type record struct {
 	Schema       string            `json:"schema"`
 	InstalledAt  string            `json:"installed_at"`
 	AssetName    string            `json:"asset_name"`
+	Variant      string            `json:"variant,omitempty"`
+	Linkage      string            `json:"linkage,omitempty"`
+	Target       string            `json:"target,omitempty"`
 	Installation model.InstallData `json:"installation"`
 }
 

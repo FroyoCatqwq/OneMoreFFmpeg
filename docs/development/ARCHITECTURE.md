@@ -1,11 +1,11 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档性质**：当前架构说明（v1.2.11 现行）+ 重构边界约束
+> **文档性质**：当前架构说明（v1.2.12 现行）+ 重构边界约束
 > **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，35 个 Go 包）
-> **当前现行分层（v1.2.0–v1.2.11 已落地）**：
+> **当前现行分层（v1.2.0–v1.2.12 已落地）**：
 > - `cmd/one-more-ffmpeg`：薄进程入口；  
 > - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出与 `ffexec.WithCommandReporter` 按需日志命令输出；  
-> - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `env` / `journal` / `onekey`）；  
+> - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `upgrade` / `env` / `journal` / `onekey`）；  
 > - `internal/feature/*`：业务领域（`archive` / `capabilities` / `detect` / `doctor` / `download` / `env` / `install` / `journal` / `provider` / `selfupdate`）；  
 > - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；  
 > - `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `errors` / `model`）。  
@@ -470,7 +470,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 9. `internal/infra/netpolicy` 显式区分 Strict（控制平面 HTTPS）与 Custom（允许自定义 HTTP/HTTPS）策略，并先校验 redirect 目标合法性再判定最大跳数、阻止跨链降级并验证自定义回调后的 `req.URL`。
 10. `internal/infra/fsatomic` 封装 temp + Sync + Chmod + Rename 语义，不篡改 `lockedfile`、下载 `.bak` 提交、`selfupdate.FileOps` 与 `platform` 链接替换语义。
 11. `internal/deps` 等 dead code 及冗余 `cache/fileio.go`、`github.LatestRelease`/`ReleaseByTag`、`selfupdate.Options.Now`、`platform.LinkKind` 已移除；`cache.Store` 已实际接入 `feature/capabilities`。
-12. 对外 CLI JSON v1、18 个冻结基础命令（另加 2 个实验性一键命令共 20 命令）、17 个 `/v1` schema、错误码与安装目录布局保持完全兼容。
+12. 对外 CLI JSON v1（21 个冻结命令 / 19 个 `/v1` schema）、错误码与安装目录布局保持完全兼容。
 13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；`selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
 
 ## 14. 目录重组与实测规模（refactor/modular-cleanup）

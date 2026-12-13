@@ -32,9 +32,11 @@ type DoctorData struct {
 
 // UninstallData is the data object of `uninstall`.
 type UninstallData struct {
-	Schema    string `json:"schema"`
-	RootDir   string `json:"root_dir"`
-	DryRun    bool   `json:"dry_run"`
-	Applied   bool   `json:"applied"`
-	JournalID string `json:"journal_id,omitempty"`
+	Schema         string `json:"schema"`
+	InstallationID string `json:"installation_id,omitempty"`
+	RootDir        string `json:"root_dir"`
+	DryRun         bool   `json:"dry_run"`
+	Applied        bool   `json:"applied"`
+	Purged         bool   `json:"purged,omitempty"`
+	JournalID      string `json:"journal_id,omitempty"`
 }

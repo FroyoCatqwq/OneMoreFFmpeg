@@ -104,7 +104,8 @@
 | `install` | 已实现（默认 dry-run，同资产复用也记录审计 journal） |
 | `env status` / `doctor` | 已实现（只读） |
 | `env set` / `env unset` / `env rollback` | 已实现（默认 dry-run） |
-| `uninstall` | 已实现（默认 dry-run，隔离到 quarantine，支持 `--current`/`--installation-id`/`--unset-env` 与自动定位） |
+| `uninstall` | 已实现（默认 dry-run，支持隔离到 quarantine 或 `--purge` 彻底删除，支持 `--current`/`--installation-id`（双 ID 识别）/`--unset-env` 与自动定位） |
+| `upgrade` | 已实现（默认直接执行 FFmpeg 升级并在切换后删除上一版本，`--save-old` 保留上一版本，`--dry-run`/`--check` 预览，自动继承来源与变体） |
 | `journal list` / `journal rollback` | 已实现（rollback 默认 dry-run） |
 | `capabilities --only <kind>` / `capabilities <kind>` / `capabilities list <kind>` | 已实现（单命令、单列表输出，支持 `--match` / `--flags`） |
 | `capabilities --help-topic <topic>` / `capabilities topic <topic>` | 已实现（单命令 `-h <topic>` 结构化输出，schema `capability-help/v1`） |
@@ -113,7 +114,7 @@
 | `update` | 已实现（默认 dry-run 检查；`--apply` 原子自更新，Windows 自动延迟清理 `.old` 备份） |
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（正式一键命令，别名 `one-install` / `one-uninstall`，默认直接应用，可用 `--dry-run` 预览） |
 
-20 个冻结命令的 data 表与示例**均已实现**，包含 18 个 `/v1` schema（含 `capability-help/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
+21 个冻结命令的 data 表与示例**均已实现**，包含 19 个 `/v1` schema（含 `capability-help/v1` 与 `upgrade/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
 
 ### 4.1 `version`
 
@@ -528,17 +529,18 @@ provider 摘要：
 
 ### 4.13 `uninstall`（已实现，默认 dry-run）
 
-`data` 遵循 `onemoreffmpeg.uninstall/v1`：`root_dir` / `dry_run` / `applied` / `journal_id`。
+`data` 遵循 `onemoreffmpeg.uninstall/v1`：`root_dir` / `dry_run` / `applied` / 可选 `installation_id` / 可选 `purged` / 可选 `journal_id`。
 
 - 目标定位（以下至多五选一；全部省略时自动选择当前激活的 `current` 或 `<data-root>/apps` 下唯一受管安装）：
   - `--root <ABS>`：必须是 `<data-root>/apps/` 下的安装目录，否则 `OMF-E6007`；
   - `--release <json>`：根据 release pin 推导目标目录；
   - `--provider <id> --release-tag <tag>`：按来源与 release 标签唯一匹配；
-  - `--installation-id <ID>`：扫描 `<data-root>/apps/**/install.json` 按安装 ID 精确匹配；
+  - `--installation-id <ID>`：同时识别 `detect` 与 `install` 报告的安装 ID（支持动态 Tab 补全）；若命中受管目录之外的外部 FFmpeg 则返回 `OMF-E6007` 明确拒绝，未命中时返回 `OMF-E1002` 并列出受管候选；
   - `--current`：卸载当前 `current` 指向的受管安装（无激活指针返 `OMF-E1002`）；
-- `--unset-env`：先按一致边界清理本工具托管的 PATH / 环境变量 / shim，再将安装目录隔离到 quarantine（失败不执行删除）；
-- `--apply`：实际执行隔离（写入 journal）；不带时为 dry-run；
-- 隔离后若 `current` 指向该目录，同时移除 `current` / `current.pointer`；
+- `--unset-env`：清理本工具托管的 PATH / 环境变量 / shim 后再移除目录；若卸载的是非 `current` 旧版本且仍有另一激活 `current` 版本，自动跳过环境清理以保护当前可用环境；
+- `--purge`：在原子清理 `current` 后彻底删除安装目录（不保留 quarantine，无法通过 `journal rollback` 恢复）；不传时默认移入 `<data-root>/quarantine/<journal-id>/`（可回滚）；
+- `--apply`：实际执行隔离/删除（写入 journal 并清理 `<data-root>/apps` 下空父目录）；不带时为 dry-run；
+- 隔离或删除后若 `current` 指向该目录，同时移除 `current` / `current.pointer`；
 - 不删除下载归档、provider、配置或非本项目管理的目录。
 
 ---
@@ -586,11 +588,45 @@ provider 摘要：
 - `one-key-install-ffmpeg`（别名 `one-install` / `one-key-install`）：顺序执行 `resolve`（或 `--release`）→ `download`/`install`（支持 `--emit-trio-lock`、`--force`、`--system` 等）→ `env set`；重复执行且未传 `--force` 时幂等复用已有同 SHA-256 安装并写入新的复用回滚 `journal_id`，传入 `--force` 时则执行全新强制覆盖重装；
 - `one-key-uninstall-ffmpeg`（别名 `one-uninstall` / `one-key-uninstall`）：按 `--root` / `--installation-id` → 当前激活 `current` → `<data-root>/apps` 下唯一受管安装定位目标，校验边界后执行 `env unset` → `uninstall`（0 个安装报 `OMF-E1002`，多个且无激活 `current` 报 `OMF-E7001`）。
 
+### 4.18 `upgrade`（v1.2.12，FFmpeg 自更新，默认直接执行）
+
+`data.schema` = `onemoreffmpeg.upgrade/v1`（示例：[`schemas/examples/upgrade.example.json`](schemas/examples/upgrade.example.json)）。用于升级受管 FFmpeg 到最新构建，默认自动继承当前受管安装的 `provider` / `variant` / `linkage` / `target`（也可通过显式参数覆盖）。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `provider` | string | 升级使用的来源 ID |
+| `repository` | string | 可选；上游仓库标识 |
+| `previous_installation_id` | string | 可选；升级前的受管安装 ID |
+| `previous_root_dir` | string | 升级前的受管安装根目录（绝对路径） |
+| `previous_release_tag` | string | 可选；升级前 release 标签 |
+| `previous_asset_sha256` | string | 可选；升级前资产 SHA-256 |
+| `new_installation_id` | string | 可选；升级后的安装 ID |
+| `new_root_dir` | string | 目标/新安装根目录（绝对路径） |
+| `new_release_tag` | string | 目标 release 标签 |
+| `new_asset_name` | string | 可选；目标归档文件名 |
+| `new_asset_sha256` | string | 目标资产 SHA-256（64 位小写十六进制） |
+| `current_pointer` | string | 当前指针类型（`symlink`/`directory_junction`/`pointer_file`/`missing`） |
+| `update_available` | bool | 远端资产是否与当前不同 |
+| `up_to_date` | bool | 当前是否已是最新（同 SHA-256 且未传 `--force`） |
+| `save_old` | bool | 是否启用 `--save-old` 保留上一版本 |
+| `old_removed` | bool | 本次是否已彻底删除上一版本目录 |
+| `dry_run` | bool | 是否为演练/检查模式（`--dry-run` 或 `--check`） |
+| `applied` | bool | 是否已实际执行升级 |
+| `journal_id` | string | 升级审计日志 ID（`applied=true` 时必有） |
+| `install_journal_id` | string | 可选；内部新版本安装事务 ID |
+| `lock_path` | string | 可选；`--emit-trio-lock` 生成的锁文件路径 |
+
+规则：
+- 默认直接执行升级；`--dry-run` / `--check` 仅检查并预览升级计划，不下载、不落盘、不删旧；
+- 严格采用“先下载校验新归档 → 解压验证新三件套 → 原子切换 `current` 并刷新环境 → 最后处理旧版本”的顺序，任一前置步骤失败时原有 FFmpeg 与 `current` 保持完全完好；
+- 未传 `--save-old` 时，在切换完成后彻底删除上一版本目录并清理 `<data-root>/apps` 下空父目录；传入 `--save-old` 时保留上一版本目录（可用 `detect` 发现并通过 `uninstall --installation-id` 随时卸载）；
+- 若尚无任何受管 FFmpeg 安装，返回 `OMF-E1002` 并提示先执行 `one-key-install-ffmpeg`。
+
 ---
 
 ## 5. 版本与兼容性
 
-> **Phase 6 契约冻结（2026-11-14）**：CLI 命令集（20 个 `result.command`，含正式一键命令）、`data.schema` 集（18 个，全 `/v1`）与退出码映射已冻结，
+> **Phase 6 契约冻结（2026-11-14）**：CLI 命令集（21 个 `result.command`，含 `upgrade` 与正式一键命令）、`data.schema` 集（19 个，全 `/v1`）与退出码映射已冻结，
 > 由 `internal/core/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
 > 外部消费者见 [`../../examples/external-caller/`](../../examples/external-caller/README.md)。
 

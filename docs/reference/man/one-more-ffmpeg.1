@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-10" "OneMoreFFmpeg v1.2.11" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-13" "OneMoreFFmpeg v1.2.12" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -94,13 +94,32 @@ configure PATH/env (pass
 .B --no-env
 to skip environment setup; dry-run by default).
 .TP
-.B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--apply] --json
-Move a managed installation into quarantine; defaults to the active
+.B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--purge] [--apply] --json
+Move a managed installation into quarantine (or permanently delete with
+.BR --purge );
+defaults to the active
 .B current
-pointer or sole managed installation when no locator is provided. Reversible via
-journal rollback. Pass
+pointer or sole managed installation when no locator is provided.
+.B --installation-id
+accepts IDs reported by both
+.B detect
+and
+.B install
+and supports dynamic shell completion. Reversible via journal rollback unless
+.B --purge
+is used. Pass
 .B --unset-env
-to also remove managed PATH/variables/shims before quarantining.
+to also remove managed PATH/variables/shims (automatically skipped when removing
+a non-current installation while another active current remains).
+.TP
+.B upgrade [--save-old] [--dry-run | --check] [--force] [--no-env] [--json]
+Upgrade the managed FFmpeg installation to the latest release (applies by
+default; inherits provider, variant, linkage, and target from the active
+installation unless overridden). Installs, validates, and switches
+.B current
+before permanently deleting the previous version directory; pass
+.B --save-old
+to retain the previous version side by side.
 .TP
 .B one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--json]
 Resolve, download, install FFmpeg and configure environment in a

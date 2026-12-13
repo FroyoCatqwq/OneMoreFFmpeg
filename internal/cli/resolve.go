@@ -62,7 +62,10 @@ func resolveCommand() *urfave.Command {
 }
 
 func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, error) {
-	raw := requestFromFlags(cmd)
+	return resolveReleaseForRequest(ctx, cmd, requestFromFlags(cmd))
+}
+
+func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw provider.Request) (model.Release, error) {
 	cfg := configFrom(ctx)
 	netCfg, err := networkConfigFor(ctx, cmd)
 	if err != nil {

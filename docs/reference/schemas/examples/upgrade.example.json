@@ -1,0 +1,28 @@
+{
+  "schema": "onemoreffmpeg.result/v1",
+  "ok": true,
+  "command": "upgrade",
+  "data": {
+    "schema": "onemoreffmpeg.upgrade/v1",
+    "provider": "official",
+    "repository": "FFmpeg-Builds/FFmpeg-Builds",
+    "previous_installation_id": "inst-1111222233334444",
+    "previous_root_dir": "/home/user/.local/share/onemoreffmpeg/apps/official/latest/1111222233334444",
+    "previous_release_tag": "latest",
+    "previous_asset_sha256": "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000",
+    "new_installation_id": "inst-5555666677778888",
+    "new_root_dir": "/home/user/.local/share/onemoreffmpeg/apps/official/latest/5555666677778888",
+    "new_release_tag": "latest",
+    "new_asset_name": "ffmpeg-master-latest-linux64-gpl.tar.xz",
+    "new_asset_sha256": "55556666777788889999aaaabbbbccccddddeeeeffff00001111222233334444",
+    "current_pointer": "symlink",
+    "update_available": true,
+    "up_to_date": false,
+    "save_old": false,
+    "old_removed": true,
+    "dry_run": false,
+    "applied": true,
+    "journal_id": "j-20261213-192000-abcdef01",
+    "install_journal_id": "j-20261213-191959-12345678"
+  }
+}

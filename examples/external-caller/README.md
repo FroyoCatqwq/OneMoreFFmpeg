@@ -1,4 +1,4 @@
-# 外部调用示例（v1.2.11 冻结契约）
+# 外部调用示例（v1.2.12 冻结契约）
 
 下游项目（如 **LiveArchiveEncoder / LiveArchiveEncoder-VideoDamage**）通过**调用 CLI 可执行文件**使用 OneMoreFFmpeg，
 而不是 import Go 包或链接 Go runtime。本目录给出两种语言的最小可运行示例：
@@ -29,7 +29,7 @@ $env:OMF_BINARY = "C:\path\one-more-ffmpeg.exe"; ./call_omf.ps1
    ```
 3. **退出码由错误码唯一决定**：`0` 成功；`2` 用法/配置/契约错误；`1` 运行期错误；`130` 取消。
    消费者按 `code` 分支，不要解析人类文本。完整注册表见 [`ERROR_CODES.md`](../../docs/reference/ERROR_CODES.md)。
-4. **schema 主版本冻结**：当前所有 `data.schema` 均为 `/v1`（20 个冻结命令 / 18 个 `/v1` schema）。主版本变化即破坏性变更（见 [`VERSIONING.md`](../../docs/reference/VERSIONING.md)）；
+4. **schema 主版本冻结**：当前所有 `data.schema` 均为 `/v1`（21 个冻结命令 / 19 个 `/v1` schema）。主版本变化即破坏性变更（见 [`VERSIONING.md`](../../docs/reference/VERSIONING.md)）；
    `internal/core/contracts/freeze_test.go` 会在 CI 中拒绝命令集/schema 集/退出码的静默改动。
 5. **只读 vs 写入**：`detect` / `validate` / `capabilities` / `doctor` / `env status` / `journal list`  只读；
    `install` / `uninstall` / `env set|unset|rollback` / `journal rollback` / `provider add` 默认 dry-run，需 `--apply`。

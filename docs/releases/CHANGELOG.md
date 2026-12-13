@@ -2,6 +2,28 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.12] — 2026-12-13
+
+完善 `uninstall --installation-id`（双 ID 识别、`--purge` 彻底删除、非 `current` 环境保护与动态补全）并新增 `upgrade` FFmpeg 自更新命令（默认删旧、`--save-old` 保留上一版本）。
+
+### Added
+- **新增 `upgrade` 命令（受管 FFmpeg 自更新，默认直接执行）**：
+  - 新增 `internal/app/upgrade.go`、`internal/cli/upgrade.go` 与冻结 JSON 契约 `onemoreffmpeg.upgrade/v1`（配套 `contract.schema.json` 与 `docs/reference/schemas/examples/upgrade.example.json`）；
+  - 直接运行 `one-more-ffmpeg upgrade` 自动继承当前受管安装的 `provider` / `variant` / `linkage` / `target`（也可通过显式参数覆盖；新安装的 `install.json` 同步持久化 `variant`/`linkage`/`target` 字段），严格按“下载校验新归档 → 解压验证新三件套 → 原子切换 `current` 与刷新环境 → 最后彻底删除上一版本目录并清理 `<data-root>/apps` 下空父目录”顺序执行；任一步失败时原有 FFmpeg 与 `current` 指针完好无损；
+  - 新增 `--save-old`：切换至新版本后完整保留上一版本目录（可继续由 `detect` 发现并随时通过 `uninstall --installation-id` 卸载）；
+  - 支持 `--dry-run` / `--check` 只读预览与检查、同资产 SHA-256 幂等提示 `already up to date`、`--force` 强制重装以及离线 `--release` / `--artifact` 升级。
+- **完善 `uninstall` / `one-key-uninstall-ffmpeg`**：
+  - 新增 `--purge` 参数：允许跳过 quarantine 隔离区直接彻底删除安装目录释放空间（`model.UninstallData` 新增可选 `installation_id` 与 `purged` 字段；`journal rollback` 对已 purge 记录返回明确 `OMF-E6005` 拒绝提示）；
+  - 为 `uninstall --installation-id`、`one-key-uninstall-ffmpeg --installation-id` 与 `upgrade --installation-id` 注册动态 Shell 补全（自动列出受管安装 ID 与来源/当前标记），并清理卸载后的 `<data-root>/apps` 空父目录。
+
+### Fixed
+- **修复 `uninstall --installation-id` 无法识别 `detect` 输出 ID 的缺陷**：
+  - `install.json` 中的 `installation_id` 与 `detect` 基于路径+二进制哈希生成的指纹 ID 计算规则不同，导致直接复制 `detect` 报告的 `inst-...` 传入 `uninstall --installation-id` 时误报 `OMF-E1002`；
+  - 新增 `internal/app/managed.go` 与 `detect.InstallationIDFor`，使 `uninstall --installation-id` 与 `one-key-uninstall-ffmpeg --installation-id` 同时识别 `detect` ID 与 `install.json` ID（反向同步修复 `validate` / `capabilities --installation-id` 兼容 `install.json` ID）；若传入的是受管目录外的外部 FFmpeg ID，明确返回 `OMF-E6007` 拒绝卸载，未命中时返回 `OMF-E1002` 并附受管候选列表。
+- **修复卸载非 `current` 旧版本时误清理激活环境的问题**：
+  - 当卸载的并非当前激活的 `current` 版本且另一激活 `current` 仍有效时，`uninstall --unset-env` 与 `one-key-uninstall-ffmpeg` 自动跳过环境清理并给出明确提示，保护现有可用 PATH/shim。
+- **修复 `completion` 在 Windows 下对 POSIX 绝对路径（如 `/opt/bin/...`）测试误判的问题**。
+
 ## [1.2.11] — 2026-12-10
 
 新增 `capabilities common-args [-args1|-args2]` 多参数列表查询及 `update` 更新日志引导链接，并保持 `-vf yadif` 等复合滤镜值拒绝不变。

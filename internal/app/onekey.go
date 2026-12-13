@@ -92,6 +92,7 @@ type OneKeyUninstallRequest struct {
 	InstallationID  string
 	SelfExecutable  string
 	Apply           bool
+	Purge           bool
 	NoEnv           bool
 	NoPath          bool
 	NoVariables     bool
@@ -104,9 +105,10 @@ type OneKeyUninstallRequest struct {
 
 // OneKeyUninstallResult captures both env cleanup and installation quarantine results.
 type OneKeyUninstallResult struct {
-	Uninstall  model.UninstallData
-	Env        model.EnvSetData
-	EnvSkipped bool
+	Uninstall        model.UninstallData
+	Env              model.EnvSetData
+	EnvSkipped       bool
+	EnvSkippedReason string
 }
 
 // ResolveOneKeyUninstallRoot locates the managed FFmpeg directory to uninstall:
@@ -178,12 +180,27 @@ func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUni
 		DataRoot: req.DataRoot,
 		Root:     root,
 		Apply:    false,
+		Purge:    req.Purge,
 	})
 	if err != nil {
 		return OneKeyUninstallResult{}, err
 	}
-	res := OneKeyUninstallResult{Uninstall: dryData, EnvSkipped: req.NoEnv}
-	if !req.NoEnv {
+	skipEnv := req.NoEnv
+	skipReason := ""
+	if req.NoEnv {
+		skipReason = "--no-env"
+	} else {
+		// Preserve active PATH/variables/shims when removing a non-current managed
+		// installation while another valid active `current` installation remains.
+		if _, currentTarget := install.InspectCurrent(req.DataRoot); currentTarget != "" && !samePath(currentTarget, root) {
+			if _, statErr := os.Stat(filepath.Join(currentTarget, "install.json")); statErr == nil {
+				skipEnv = true
+				skipReason = "preserved for active current installation"
+			}
+		}
+	}
+	res := OneKeyUninstallResult{Uninstall: dryData, EnvSkipped: skipEnv, EnvSkippedReason: skipReason}
+	if !skipEnv {
 		envRes, err := WriteEnv(ctx, EnvWriteRequest{
 			DataRoot:        req.DataRoot,
 			SelfExecutable:  req.SelfExecutable,
@@ -209,9 +226,10 @@ func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUni
 		DataRoot: req.DataRoot,
 		Root:     root,
 		Apply:    true,
+		Purge:    req.Purge,
 	})
 	if err != nil {
-		if !req.NoEnv && res.Env.Applied && res.Env.JournalID != "" {
+		if !skipEnv && res.Env.Applied && res.Env.JournalID != "" {
 			if _, rbErr := RollbackEnvWithStore(context.Background(), req.DataRoot, res.Env.JournalID, true, req.EnvStore); rbErr != nil {
 				typed := apperrors.From(err)
 				details := map[string]any{

@@ -76,6 +76,9 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 
 	switch record.Action {
 	case "uninstall":
+		if record.Details["purged"] == "1" {
+			return "", apperrors.New(apperrors.E6005, "purged installation cannot be rolled back")
+		}
 		if _, err := os.Stat(target); err == nil {
 			return "target already exists; nothing to restore", nil
 		}

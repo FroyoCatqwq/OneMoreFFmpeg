@@ -1,0 +1,228 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	urfave "github.com/urfave/cli/v3"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/download"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
+)
+
+func upgradeCommand() *urfave.Command {
+	flags := providerFlags()
+	flags = append(flags,
+		&urfave.BoolFlag{Name: "save-old", Usage: "keep the previous FFmpeg installation directory instead of deleting it"},
+		&urfave.BoolFlag{Name: "dry-run", Usage: "preview upgrade without downloading, installing, or deleting the previous version"},
+		&urfave.BoolFlag{Name: "check", Usage: "only check whether a newer FFmpeg release is available (no changes)"},
+		&urfave.BoolFlag{Name: "force", Usage: "reinstall even if the latest release matches the current asset sha256"},
+		&urfave.StringFlag{Name: "root", Usage: "explicit managed installation root to upgrade from (defaults to current or sole install)"},
+		&urfave.StringFlag{Name: "installation-id", Usage: "installation_id (from detect or install) to upgrade from"},
+		&urfave.StringFlag{Name: "release", Usage: "offline release JSON (skips online resolve)"},
+		&urfave.StringFlag{Name: "artifact", Usage: "downloaded archive path (absolute)"},
+		&urfave.BoolFlag{Name: "emit-trio-lock", Usage: "write ffmpeg-trio.lock inside the new install directory"},
+		&urfave.BoolFlag{Name: "no-env", Usage: "skip PATH, variable, shim and shell rc refresh"},
+		&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during environment refresh"},
+		&urfave.BoolFlag{Name: "no-variables", Usage: "do not update ONE_MORE_FFMPEG_* variables"},
+		&urfave.BoolFlag{Name: "no-shell-rc", Usage: "do not update shell profile on Unix"},
+		&urfave.BoolFlag{Name: "lae-compat", Usage: "also update legacy LiveArchiveEncoder FFmpeg variables"},
+		&urfave.BoolFlag{Name: "system", Usage: "write system environment scope (requires elevation)"},
+		&urfave.BoolFlag{Name: "authorize-system", Usage: "permit system-scope dry-run preview when not elevated"},
+	)
+	return &urfave.Command{
+		Name:          "upgrade",
+		Usage:         "upgrade managed FFmpeg to the latest release (deletes old version unless --save-old)",
+		ShellComplete: completeManagedInstallationID,
+		Flags:         flags,
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectExtraArgs(cmd); err != nil {
+				return err
+			}
+			if err := rejectOfflineResolveFlags(cmd); err != nil {
+				return err
+			}
+			dataRoot, err := paths.DataRoot()
+			if err != nil {
+				return err
+			}
+			rootFlag := strings.TrimSpace(cmd.String("root"))
+			idFlag := strings.TrimSpace(cmd.String("installation-id"))
+			if rootFlag != "" && idFlag != "" {
+				return apperrors.New(apperrors.E7001, "use at most one of --root or --installation-id")
+			}
+
+			// Locate the current managed installation first so omitted provider
+			// flags inherit its provider, variant, linkage, and target.
+			prev, err := app.ResolveUpgradeCurrent(dataRoot, rootFlag, idFlag)
+			if err != nil {
+				return err
+			}
+
+			netCfg, err := networkConfigFor(ctx, cmd)
+			if err != nil {
+				return err
+			}
+			var release model.Release
+			if path := strings.TrimSpace(cmd.String("release")); path != "" {
+				release, err = loadReleaseFile(path)
+			} else {
+				req := upgradeProviderRequest(ctx, cmd, prev)
+				release, err = resolveReleaseForRequest(ctx, cmd, req)
+			}
+			if err != nil {
+				return err
+			}
+
+			cfg := configFrom(ctx)
+			downloadDir := strings.TrimSpace(cfg.Download.Dir)
+			if downloadDir == "" && strings.TrimSpace(cmd.String("artifact")) == "" {
+				downloadDir, err = paths.DownloadsDir()
+				if err != nil {
+					return err
+				}
+			}
+			timeout, _ := time.ParseDuration(netCfg.Timeout)
+			var progress download.ProgressFactory
+			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
+				stderr := stderrFrom(ctx)
+				progress = func(label string, total int64) download.Progress {
+					return output.NewProgress(stderr, label, total)
+				}
+			}
+
+			apply := !cmd.Bool("dry-run") && !cmd.Bool("check")
+			res, err := app.Upgrade(ctx, app.UpgradeRequest{
+				DataRoot:        dataRoot,
+				Root:            prev.RootDir,
+				Release:         release,
+				ArtifactPath:    strings.TrimSpace(cmd.String("artifact")),
+				DownloadDir:     downloadDir,
+				MaxBytes:        cfg.Download.MaxBytes,
+				MaxRedirects:    cfg.Download.MaxRedirects,
+				Timeout:         timeout,
+				Proxy:           netCfg.Proxy,
+				GitHubMirror:    netCfg.GitHubMirror,
+				CAPath:          netCfg.CAPath,
+				Apply:           apply,
+				Force:           cmd.Bool("force"),
+				SaveOld:         cmd.Bool("save-old"),
+				EmitLock:        cmd.Bool("emit-trio-lock"),
+				AllowNonfree:    cmd.Bool("allow-nonfree"),
+				SelfExecutable:  resolveSelfExecutable(),
+				NoEnv:           cmd.Bool("no-env"),
+				NoPath:          cmd.Bool("no-path"),
+				NoVariables:     cmd.Bool("no-variables"),
+				NoShellRC:       cmd.Bool("no-shell-rc"),
+				LAECompat:       cmd.Bool("lae-compat"),
+				System:          cmd.Bool("system"),
+				AuthorizeSystem: cmd.Bool("authorize-system"),
+				Warn:            warnToStderr(ctx),
+				Progress:        progress,
+				Runner:          newInstallRunner(),
+			})
+			if err != nil {
+				return err
+			}
+			return writeResult(cmd, "upgrade", res.Upgrade, formatUpgradeHuman(res))
+		},
+	}
+}
+
+func upgradeProviderRequest(ctx context.Context, cmd *urfave.Command, prev app.ManagedInstallation) provider.Request {
+	prov := strings.ToLower(strings.TrimSpace(prev.Provider))
+	if cmd.IsSet("provider") {
+		prov = strings.ToLower(strings.TrimSpace(cmd.String("provider")))
+	} else if prov == "" || prov == "custom" {
+		if prov == "custom" {
+			warnToStderr(ctx)("current installation was installed from an offline release; resolving latest from official provider (pass --provider or --release to override)")
+		}
+		prov = official.ProviderID
+	}
+
+	target := prev.EffectiveTarget()
+	if cmd.IsSet("target") {
+		target = strings.TrimSpace(cmd.String("target"))
+	}
+
+	variant := prev.EffectiveVariant()
+	if cmd.IsSet("variant") {
+		variant = strings.TrimSpace(cmd.String("variant"))
+	}
+
+	linkage := prev.EffectiveLinkage()
+	if cmd.IsSet("linkage") {
+		linkage = strings.TrimSpace(cmd.String("linkage"))
+	}
+
+	return provider.Request{
+		Provider:     prov,
+		Channel:      provider.ChannelDaily,
+		Target:       target,
+		Variant:      variant,
+		Linkage:      linkage,
+		AllowNonfree: cmd.Bool("allow-nonfree"),
+		ReleaseLine:  cmd.String("release-line"),
+	}
+}
+
+func formatUpgradeHuman(res app.UpgradeResult) string {
+	u := res.Upgrade
+	var b strings.Builder
+	if u.UpToDate && !u.Applied {
+		fmt.Fprintf(&b, "already up to date (%s/%s)\n", u.Provider, u.NewReleaseTag)
+		if u.NewInstallationID != "" {
+			fmt.Fprintf(&b, "installation: %s\n", u.NewInstallationID)
+		}
+		fmt.Fprintf(&b, "root: %s\n", u.NewRootDir)
+		return b.String()
+	}
+	if u.DryRun {
+		b.WriteString("dry-run (omit --dry-run/--check to upgrade)\n")
+		fmt.Fprintf(&b, "current: %s (%s)\n", emptyAs(u.PreviousInstallationID, "-"), u.PreviousRootDir)
+		fmt.Fprintf(&b, "target:  %s/%s -> %s\n", u.Provider, u.NewReleaseTag, u.NewRootDir)
+		if u.NewAssetName != "" {
+			fmt.Fprintf(&b, "asset:   %s (sha256=%s)\n", u.NewAssetName, shortDigest(u.NewAssetSHA256))
+		}
+		if u.SaveOld {
+			b.WriteString("old version: will be kept (--save-old)\n")
+		} else {
+			b.WriteString("old version: will be deleted after switch (pass --save-old to keep)\n")
+		}
+		return b.String()
+	}
+	fmt.Fprintf(&b, "upgraded %s/%s\n", u.Provider, u.NewReleaseTag)
+	oldStatus := "kept (--save-old)"
+	if u.OldRemoved {
+		oldStatus = "deleted"
+	} else if !u.SaveOld {
+		oldStatus = "retained (same directory)"
+	}
+	fmt.Fprintf(&b, "previous: %s (%s) [%s]\n", emptyAs(u.PreviousInstallationID, "-"), u.PreviousRootDir, oldStatus)
+	fmt.Fprintf(&b, "current:  %s (%s)\n", emptyAs(u.NewInstallationID, "-"), u.NewRootDir)
+	fmt.Fprintf(&b, "pointer:  %s\n", u.CurrentPointer)
+	if res.EnvSkipped {
+		b.WriteString("env: skipped (--no-env)\n")
+	} else {
+		fmt.Fprintf(&b, "env: applied=%v journal=%s\n", res.Env.Applied, emptyAs(res.Env.JournalID, "-"))
+		for _, op := range res.Env.Operations {
+			b.WriteString("- " + op + "\n")
+		}
+	}
+	return b.String()
+}
+
+func shortDigest(sha string) string {
+	if len(sha) > 16 {
+		return sha[:16]
+	}
+	return sha
+}

@@ -245,6 +245,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			envCommand(),
 			doctorCommand(),
 			uninstallCommand(),
+			upgradeCommand(),
 			oneKeyInstallCommand(),
 			oneKeyUninstallCommand(),
 			journalCommand(),

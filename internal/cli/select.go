@@ -10,10 +10,12 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
 type installationChoice struct {
@@ -129,6 +131,28 @@ func selectTargetInstallation(
 					return usable, result.Reports, nil
 				}
 				return installation, result.Reports, nil
+			}
+		}
+		// Also accept install.json installation_id values emitted by `install` / `one-install` / `upgrade`.
+		if dataRoot, rootErr := paths.DataRoot(); rootErr == nil && dataRoot != "" {
+			if managed, listErr := app.ListManagedInstallations(dataRoot); listErr == nil {
+				for _, m := range managed {
+					if !m.MatchesID(id) {
+						continue
+					}
+					for _, installation := range result.Installations {
+						if installation.ID == m.DetectID || m.MatchesID(installation.ID) {
+							if requireUsable {
+								usable, checkErr := requireUsableInstallation(installation)
+								if checkErr != nil {
+									return model.Installation{}, nil, checkErr
+								}
+								return usable, result.Reports, nil
+							}
+							return installation, result.Reports, nil
+						}
+					}
+				}
 			}
 		}
 		details := map[string]any{"installation_id": id}

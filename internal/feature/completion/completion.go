@@ -495,7 +495,7 @@ func applyCompletionConfig(opts InstallOptions, add bool) (InstallResult, error)
 
 func renderStartupBlock(shell, selfExe string) string {
 	exe := strings.TrimSpace(selfExe)
-	if exe != "" && !filepath.IsAbs(exe) {
+	if exe != "" && !filepath.IsAbs(exe) && !strings.HasPrefix(exe, "/") {
 		exe = ""
 	}
 	var body string

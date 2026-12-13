@@ -76,16 +76,22 @@ PROVIDERS / DOWNLOAD / INSTALL
                                           (--no-env to skip env; --no-current skips pointer + env;
                                           --system requires Admin/root)
   uninstall [--current|--root DIR|--installation-id ID|--release FILE|--provider P --release-tag T]
-            [--unset-env] [--apply] [--json]
-                                          defaults to current or sole managed install (dry-run by default)
+            [--unset-env] [--purge] [--apply] [--json]
+                                          defaults to current or sole managed install (dry-run by default);
+                                          --installation-id accepts IDs from both detect and install;
+                                          --purge permanently deletes instead of moving to quarantine
+  upgrade [--save-old] [--dry-run|--check] [--force] [--no-env] [--json]
+                                          upgrade managed FFmpeg to the latest release (applies by default);
+                                          deletes previous version after switch unless --save-old is set;
+                                          inherits provider/variant/linkage/target from current install
 
 ONE-KEY
   one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--system] [--json]
       (aliases: one-install, one-key-install)
       resolves, downloads, installs FFmpeg and configures PATH/env in one step.
-  one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--system] [--json]
+  one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--purge] [--dry-run] [--no-env] [--system] [--json]
       (aliases: one-uninstall, one-key-uninstall)
-      cleans managed PATH/env and quarantines the active or selected FFmpeg install.
+      cleans managed PATH/env (preserved if another current install remains) and removes the target FFmpeg install.
 
 SHELL COMPLETION (bash, zsh, fish, pwsh, powershell ONLY; cmd is NOT supported)
   completion install [--shell <shell>] [--path <file>] [--dry-run]
@@ -121,10 +127,11 @@ SELF-UPDATE / OUTPUT
       stage lines, --json and --quiet suppress it; progress never writes to stdout.
 
 SAFETY
-  - Install/uninstall/rollback/provider add/update are dry-run by default (one-key-* apply by default).
+  - Install/uninstall/rollback/provider add/update are dry-run by default (upgrade and one-key-* apply by default).
   - download and capabilities cache can write without --apply.
   - install/uninstall/env writes are journaled; use journal rollback to restore.
-  - uninstall moves managed directories to <data-root>/quarantine instead of deleting them.
+  - uninstall moves managed directories to <data-root>/quarantine by default (--purge deletes permanently).
+  - upgrade installs, verifies, and switches current BEFORE deleting the previous version (--save-old keeps it).
   - Windows uses directory junction for current; pointer_file is the fallback.
   - Linux writes shims in ~/.local/bin (or /usr/local/bin for --system) and updates
     ~/.profile, ~/.bashrc, ~/.zshrc, ~/.config/fish/conf.d/onemoreffmpeg.fish
