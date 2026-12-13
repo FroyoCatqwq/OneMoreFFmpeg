@@ -1,6 +1,6 @@
 module github.com/FroyoCatqwq/OneMoreFFmpeg
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/dustin/go-humanize v1.1.0

@@ -32,6 +32,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+          check-latest: true
           cache: true
 
       - name: Resolve version from ref
@@ -67,6 +68,8 @@ jobs:
           go vet ./...
           go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
           golangci-lint run ./...
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          govulncheck ./...
           go test -count=1 ./...
           go test ./internal/feature/capabilities -run='^$' -fuzz=FuzzParseList -fuzztime=10s
           go test ./internal/core/contracts -run='^$' -fuzz=FuzzSafeAssetName -fuzztime=10s
