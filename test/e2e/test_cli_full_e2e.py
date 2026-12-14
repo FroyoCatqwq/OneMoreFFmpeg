@@ -372,6 +372,69 @@ def test_capabilities_common_args_validation_errors(cli, fake_trio: Path):
         assert_error(cli.run(*bad_args), code, 2)
 
 
+def test_capabilities_experimental_inspect_and_batch(cli, fake_trio: Path):
+    # Experimental inspect: compound filter chain with misplaced filter option hint.
+    insp = assert_result(
+        cli.run("capabilities", "inspect", "-vf", "yadif,crop=640:480,round=down",
+                "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-inspect/v1",
+    )
+    assert insp["experimental"] is True
+    assert insp["found"] is False
+    filters = insp["items"][0]["filters"]
+    assert [f["name"] for f in filters] == ["yadif", "crop", "round"]
+    assert filters[0]["found"] is True
+    assert filters[1]["found"] is True
+    assert [p["option"]["name"] for p in filters[1]["params"]] == ["out_w", "out_h"]
+    assert filters[2]["found"] is False
+    assert "fps" in filters[2]["hint"]
+
+    # Experimental inspect: full compound pipeline with filter + codec + format + bsf + pix_fmt.
+    full = assert_result(
+        cli.run("capabilities", "inspect",
+                "-vf", "yadif,fps=15:round=down",
+                "-c:v", "libx264", "-f", "mp4", "-bsf:v", "h264_mp4toannexb", "-pix_fmt", "yuv420p",
+                "--dir", str(fake_trio), "--json"),
+        "capabilities", "onemoreffmpeg.capability-inspect/v1",
+    )
+    assert full["found"] is True
+    assert len(full["items"]) == 5
+    assert "enum: down = 2" in full["items"][0]["filters"][1]["params"][1]["note"]
+    assert full["items"][1]["component_topic"] == "encoder=libx264"
+    assert full["items"][2]["component_topic"] == "format=mp4"
+    assert full["items"][3]["component_topic"] == "bsf=h264_mp4toannexb"
+    assert full["items"][4]["list_kind"] == "pixel_formats"
+
+    # Experimental batch: shorthand multi-list + multi-topic + common-args + flag --inspect.
+    batch = assert_result(
+        cli.run("capabilities", "batch",
+                "encoders,decoders",
+                "encoder=libx264,decoder=wmv3",
+                "topic:formats,format=mp4",
+                "[-bufsize|-crf]",
+                "--inspect", "-vf yadif,crop=640:480",
+                "--dir", str(fake_trio), "--json"),
+        "capabilities", "onemoreffmpeg.capability-batch/v1",
+    )
+    assert batch["experimental"] is True
+    assert batch["total"] == 8
+    assert batch["succeeded"] == 8
+    assert batch["failed"] == 0
+    assert batch["items"][0]["kind"] == "inspect"
+    assert batch["items"][1]["kind"] == "list"
+    assert batch["items"][3]["kind"] == "topic"
+
+    # Human outputs render cleanly.
+    human = cli.run("capabilities", "batch", "encoders,decoders", "encoder=libx264,decoder=wmv3", "--dir", str(fake_trio))
+    assert human.returncode == 0, human.stderr
+    assert "[experimental] batch: 4 queries" in human.stdout
+    assert "=== [1/4] list:encoders" in human.stdout
+
+    # Validation errors on empty inspect / batch.
+    assert_error(cli.run("capabilities", "inspect", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
+    assert_error(cli.run("capabilities", "batch", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
+
+
 def test_shell_completion_dynamic_and_install(cli, tmp_path: Path):
     # Dynamic root and subcommand completions follow live registered commands/flags.
     root_comp = cli.run("--generate-shell-completion")
@@ -381,7 +444,7 @@ def test_shell_completion_dynamic_and_install(cli, tmp_path: Path):
 
     cap_comp = cli.run("capabilities", "--generate-shell-completion")
     assert cap_comp.returncode == 0, cap_comp.stderr
-    for expected in ("common-args:", "options:", "encoders:", "pix-fmts:"):
+    for expected in ("common-args:", "options:", "encoders:", "pix-fmts:", "inspect:", "batch:"):
         assert expected in cap_comp.stdout
 
     common_comp = cli.run("capabilities", "common-args", "-b", "--generate-shell-completion")

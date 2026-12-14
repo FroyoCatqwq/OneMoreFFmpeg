@@ -7,49 +7,53 @@ import (
 )
 
 const (
-	ResultSchema         = "onemoreffmpeg.result/v1"
-	ErrorSchema          = "onemoreffmpeg.error/v1"
-	VersionSchema        = "onemoreffmpeg.version/v1"
-	DetectSchema         = "onemoreffmpeg.detect/v1"
-	ValidateSchema       = "onemoreffmpeg.validate/v1"
-	CapabilitiesSchema   = "onemoreffmpeg.capabilities/v1"
-	ProviderListSchema   = "onemoreffmpeg.provider-list/v1"
-	ProviderAddSchema    = "onemoreffmpeg.provider-add/v1"
-	ReleaseSchema        = "onemoreffmpeg.release/v1"
-	ArtifactSchema       = "onemoreffmpeg.artifact/v1"
-	InstallSchema        = "onemoreffmpeg.install/v1"
-	EnvStatusSchema      = "onemoreffmpeg.env-status/v1"
-	EnvSetSchema         = "onemoreffmpeg.env-set/v1"
-	DoctorSchema         = "onemoreffmpeg.doctor/v1"
-	UninstallSchema      = "onemoreffmpeg.uninstall/v1"
-	JournalListSchema    = "onemoreffmpeg.journal-list/v1"
-	JournalActionSchema  = "onemoreffmpeg.journal-action/v1"
-	CapabilityListSchema = "onemoreffmpeg.capability-list/v1"
-	CapabilityHelpSchema = "onemoreffmpeg.capability-help/v1"
-	UpdateSchema         = "onemoreffmpeg.update/v1"
-	UpgradeSchema        = "onemoreffmpeg.upgrade/v1"
+	ResultSchema            = "onemoreffmpeg.result/v1"
+	ErrorSchema             = "onemoreffmpeg.error/v1"
+	VersionSchema           = "onemoreffmpeg.version/v1"
+	DetectSchema            = "onemoreffmpeg.detect/v1"
+	ValidateSchema          = "onemoreffmpeg.validate/v1"
+	CapabilitiesSchema      = "onemoreffmpeg.capabilities/v1"
+	ProviderListSchema      = "onemoreffmpeg.provider-list/v1"
+	ProviderAddSchema       = "onemoreffmpeg.provider-add/v1"
+	ReleaseSchema           = "onemoreffmpeg.release/v1"
+	ArtifactSchema          = "onemoreffmpeg.artifact/v1"
+	InstallSchema           = "onemoreffmpeg.install/v1"
+	EnvStatusSchema         = "onemoreffmpeg.env-status/v1"
+	EnvSetSchema            = "onemoreffmpeg.env-set/v1"
+	DoctorSchema            = "onemoreffmpeg.doctor/v1"
+	UninstallSchema         = "onemoreffmpeg.uninstall/v1"
+	JournalListSchema       = "onemoreffmpeg.journal-list/v1"
+	JournalActionSchema     = "onemoreffmpeg.journal-action/v1"
+	CapabilityListSchema    = "onemoreffmpeg.capability-list/v1"
+	CapabilityHelpSchema    = "onemoreffmpeg.capability-help/v1"
+	CapabilityInspectSchema = "onemoreffmpeg.capability-inspect/v1"
+	CapabilityBatchSchema   = "onemoreffmpeg.capability-batch/v1"
+	UpdateSchema            = "onemoreffmpeg.update/v1"
+	UpgradeSchema           = "onemoreffmpeg.upgrade/v1"
 )
 
 var knownDataSchemas = map[string]struct{}{
-	VersionSchema:        {},
-	DetectSchema:         {},
-	ValidateSchema:       {},
-	CapabilitiesSchema:   {},
-	ProviderListSchema:   {},
-	ProviderAddSchema:    {},
-	ReleaseSchema:        {},
-	ArtifactSchema:       {},
-	InstallSchema:        {},
-	EnvStatusSchema:      {},
-	EnvSetSchema:         {},
-	DoctorSchema:         {},
-	UninstallSchema:      {},
-	JournalListSchema:    {},
-	JournalActionSchema:  {},
-	CapabilityListSchema: {},
-	CapabilityHelpSchema: {},
-	UpdateSchema:         {},
-	UpgradeSchema:        {},
+	VersionSchema:           {},
+	DetectSchema:            {},
+	ValidateSchema:          {},
+	CapabilitiesSchema:      {},
+	ProviderListSchema:      {},
+	ProviderAddSchema:       {},
+	ReleaseSchema:           {},
+	ArtifactSchema:          {},
+	InstallSchema:           {},
+	EnvStatusSchema:         {},
+	EnvSetSchema:            {},
+	DoctorSchema:            {},
+	UninstallSchema:         {},
+	JournalListSchema:       {},
+	JournalActionSchema:     {},
+	CapabilityListSchema:    {},
+	CapabilityHelpSchema:    {},
+	CapabilityInspectSchema: {},
+	CapabilityBatchSchema:   {},
+	UpdateSchema:            {},
+	UpgradeSchema:           {},
 }
 
 // IsKnownDataSchema reports whether schema is in the published v1 data schema set.

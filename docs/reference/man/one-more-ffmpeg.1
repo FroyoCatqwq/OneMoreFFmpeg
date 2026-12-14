@@ -62,7 +62,7 @@ Discover FFmpeg installations.
 .B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--json]
 Validate one installation (auto-discovers when omitted); always returns a report in data.status.
 .TP
-.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2]> | topic TOPIC] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
+.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2]> | topic TOPIC | inspect EXPR... | batch QUERY...] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
 Run all 19 capability probes, one list with
 .B KIND
 (formats, encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
@@ -71,8 +71,17 @@ Run all 19 capability probes, one list with
 one or a bracketed list of dashed FFmpeg arguments via
 .B common-args
 .RB ( "-bufsize" , " [-bufsize|-crf]" , " -c:v" , " -b:v" , " -ac" , " -vf" , " ..." ),
-or one help topic
-.RB ( "basic" , " common" , " long" , " full" , " formats" , " format=mp4" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " common-args=[-bufsize|-crf]" , " ..." ).
+one help topic
+.RB ( "basic" , " common" , " long" , " full" , " formats" , " format=mp4" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " common-args=[-bufsize|-crf]" , " ..." ),
+or the experimental
+.B inspect
+(compound FFmpeg arguments and filter chains such as
+.BR "-vf yadif,crop=640:480,fps=15:round=down" )
+and
+.B batch
+(concurrent multi-capability queries such as
+.BR "encoders,decoders encoder=libx264,decoder=wmv3" )
+subcommands.
 Flags are decoded into complete readable FFmpeg legend labels, indented enum/flag option values are parsed into
 .BR values ,
 and official ffmpeg.org documentation links (JSON

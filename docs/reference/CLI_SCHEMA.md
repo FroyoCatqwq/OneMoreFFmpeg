@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.2.13 正式版 / v1.2.14-pre1 预览版，CLI 外部契约已冻结
+> 状态：v1.2.13 正式版 / v1.2.14-pre2 预览版，CLI 外部契约已冻结（含实验性 `capability-inspect/v1` 与 `capability-batch/v1`）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -109,13 +109,14 @@
 | `journal list` / `journal rollback` | 已实现（rollback 默认 dry-run） |
 | `capabilities --only <kind>` / `capabilities <kind>` / `capabilities list <kind>` | 已实现（单命令、单列表输出，支持 `--match` / `--flags`） |
 | `capabilities --help-topic <topic>` / `capabilities topic <topic>` / `capabilities options [basic\|long\|full]` / `capabilities common-args <-arg \| [-args1\|-args2]>` | 已实现（单命令 `-hide_banner -h <topic>` 结构化输出，schema `capability-help/v1`，支持常用参数单/多参数查询） |
+| `capabilities inspect <expr...>` / `capabilities batch [query...]` | 已实现（`[experimental]`，独立子命令，不动原有单查契约；分别输出 `capability-inspect/v1` 与 `capability-batch/v1`） |
 | official provider（默认） | 已实现（FFmpeg-Builds latest 快照，gpl/static/x86_64；`resolve` 默认匹配主机平台） |
 | 自定义 provider | 已实现（direct 模式 URL + SHA-256 pin 与 directory 模式，可选） |
 | `update` | 已实现（默认 dry-run 检查，附更新日志链接；`--apply` 原子自更新，`--recover` 崩溃恢复，Windows 自动延迟清理 `.old` 备份） |
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（正式一键命令，别名 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall`，默认直接应用，可用 `--dry-run` 预览；一键卸载支持 `--purge`） |
 | `completion` | 已实现（纯文本动态自动补全与自动检测安装，仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`；传入 `--json` 返回 `OMF-E1001`） |
 
-21 个冻结命令的 data 表与示例**均已实现**，包含 19 个 `/v1` schema（含 `capability-help/v1` 与 `upgrade/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
+21 个冻结命令的 data 表与示例**均已实现**，包含 21 个 `/v1` schema（其中 19 个稳定冻结 schema + 2 个标记 `experimental: true` 的实验性能力 schema：`capability-inspect/v1` 与 `capability-batch/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
 
 ### 4.1 `version`
 
@@ -233,6 +234,8 @@ one-more-ffmpeg capabilities common-args <-arg | [-args1|-args2]> [--help-topic 
 one-more-ffmpeg capabilities topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --help-topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--json]
+one-more-ffmpeg capabilities inspect <ffmpeg-expr...> [--raw] [--json]
+one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--match Q] [--flags F] [--fail-fast] [--raw] [--json]
 ```
 
 快捷子命令 `<kind>` 包括：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
@@ -283,7 +286,9 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 }
 ```
 
-示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)
+示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)、[`schemas/examples/capabilities-inspect.example.json`](schemas/examples/capabilities-inspect.example.json)、[`schemas/examples/capabilities-batch.example.json`](schemas/examples/capabilities-batch.example.json)
+
+当使用实验性 `capabilities inspect` 时，返回 `onemoreffmpeg.capability-inspect/v1`（包含 `experimental: true`、`expression`、`found`、`items[]`——每项标注 `kind` 为 `filtergraph`/`component`/`flag` 并内嵌匹配的 `filters[]`/`params[]`/`hint` 或 `component_help`/`list_entry`/`flag_help`）。当使用实验性 `capabilities batch` 时，返回 `onemoreffmpeg.capability-batch/v1`（包含 `experimental: true`、`total`、`succeeded`、`failed`、`items[]`——每项承载 `all`/`list`/`help`/`inspect` 之一或结构化 `error`）。
 
 ---
 

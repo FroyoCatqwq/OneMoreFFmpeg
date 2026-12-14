@@ -47,6 +47,18 @@ func main() {
         switch topic {
         case "encoder=libx264":
             fmt.Println("Encoder libx264 [libx264 H.264 / AVC]:\n    General capabilities: dr1 delay\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset\n  -crf               <float>      E..V.....T. Select the quality for constant quality mode")
+        case "decoder=wmv3":
+            fmt.Println("Decoder wmv3 [Windows Media Video 9]:\n    General capabilities: dr1 delay")
+        case "filter=yadif":
+            fmt.Println("Filter yadif\n  Deinterlace the input image.\nyadif AVOptions:\n  mode               <int>        ..FV....... set the interlacing mode (from 0 to 3) (default send_frame)\n     send_frame       0            ..FV....... send one frame for each frame")
+        case "filter=crop":
+            fmt.Println("Filter crop\n  Crop the input video.\ncrop AVOptions:\n  out_w              <string>     ..FV.....T. set the width crop area expression (default \"iw\")\n  w                  <string>     ..FV.....T. set the width crop area expression (default \"iw\")\n  out_h              <string>     ..FV.....T. set the height crop area expression (default \"ih\")\n  h                  <string>     ..FV.....T. set the height crop area expression (default \"ih\")")
+        case "filter=fps":
+            fmt.Println("Filter fps\n  Force constant framerate.\nfps AVOptions:\n  fps                <string>     ..FV....... A string describing desired output framerate (default \"25\")\n  round              <int>        ..FV....... set rounding method for timestamps (from 0 to 5) (default near)\n     down             2            ..FV....... round towards -infty")
+        case "filter=round":
+            fmt.Println("Unknown filter 'round'.")
+        case "bsf=h264_mp4toannexb":
+            fmt.Println("Bit stream filter h264_mp4toannexb")
         case "muxer=mp4":
             fmt.Println("Muxer mp4 [MP4 (MPEG-4 Part 14)]:\n    Default video codec: h264.\nmov/mp4 muxer AVOptions:\n  -brand             <string>     E.......... Override major brand")
         case "demuxer=mp4":

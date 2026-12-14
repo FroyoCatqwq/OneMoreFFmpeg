@@ -344,7 +344,8 @@ var takesValue = map[string]bool{
 	"--installation-id": true, "--help-topic": true, "--cache-dir": true,
 	"--ffmpeg": true, "--match": true, "--flags": true, "--topic": true, "--scope": true,
 	"--proxy": true, "--github-mirror": true,
-	"--shell": true, "--path": true,
+	"--shell": true, "--path": true, "--channel": true,
+	"--list": true, "--options": true, "--common-args": true, "--inspect": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

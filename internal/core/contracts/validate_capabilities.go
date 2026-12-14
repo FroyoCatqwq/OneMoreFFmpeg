@@ -36,6 +36,63 @@ func validateCapabilityHelp(raw []byte) error {
 	return validateWarnings(data.Warnings)
 }
 
+func validateCapabilityInspect(raw []byte) error {
+	var data model.CapabilityInspectData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return apperrors.New(apperrors.E7003, "capability inspect data is malformed").WithCause(err.Error())
+	}
+	if data.InstallationID == "" || data.Fingerprint == "" || data.Expression == "" {
+		return apperrors.New(apperrors.E7003, "capability inspect field is required")
+	}
+	if !sha256Pattern.MatchString(data.Fingerprint) {
+		return apperrors.New(apperrors.E7003, "capability inspect fingerprint must be lowercase hex sha256")
+	}
+	if _, ok := rawField(raw, "items"); !ok {
+		return apperrors.New(apperrors.E7003, "capability inspect items are required")
+	}
+	for _, item := range data.Items {
+		switch item.Kind {
+		case "filtergraph", "component", "flag":
+		default:
+			return apperrors.New(apperrors.E7003, "capability inspect item kind is invalid").WithDetails(map[string]any{"kind": item.Kind})
+		}
+		if err := validateWarnings(item.Warnings); err != nil {
+			return err
+		}
+	}
+	return validateWarnings(data.Warnings)
+}
+
+func validateCapabilityBatch(raw []byte) error {
+	var data model.CapabilityBatchData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return apperrors.New(apperrors.E7003, "capability batch data is malformed").WithCause(err.Error())
+	}
+	if data.InstallationID == "" || data.Fingerprint == "" {
+		return apperrors.New(apperrors.E7003, "capability batch field is required")
+	}
+	if !sha256Pattern.MatchString(data.Fingerprint) {
+		return apperrors.New(apperrors.E7003, "capability batch fingerprint must be lowercase hex sha256")
+	}
+	if _, ok := rawField(raw, "items"); !ok {
+		return apperrors.New(apperrors.E7003, "capability batch items are required")
+	}
+	if data.Total != len(data.Items) || data.Succeeded+data.Failed != data.Total {
+		return apperrors.New(apperrors.E7003, "capability batch counts do not match items")
+	}
+	for _, item := range data.Items {
+		switch item.Kind {
+		case "all", "list", "topic", "options", "common-args", "inspect":
+		default:
+			return apperrors.New(apperrors.E7003, "capability batch item kind is invalid").WithDetails(map[string]any{"kind": item.Kind})
+		}
+		if item.Error != nil && !apperrors.IsKnown(item.Error.Code) {
+			return apperrors.New(apperrors.E7003, "capability batch item error code is not registered").WithDetails(map[string]any{"code": item.Error.Code})
+		}
+	}
+	return validateWarnings(data.Warnings)
+}
+
 func validateCapabilities(data map[string]any) error {
 	commands, ok := data["commands"].(map[string]any)
 	if !ok {

@@ -1,0 +1,78 @@
+{
+  "schema": "onemoreffmpeg.result/v1",
+  "ok": true,
+  "command": "capabilities",
+  "data": {
+    "schema": "onemoreffmpeg.capability-inspect/v1",
+    "experimental": true,
+    "installation_id": "inst-0123456789abcdef",
+    "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "expression": "-vf yadif,crop=640:480",
+    "found": true,
+    "docs_url": "https://ffmpeg.org/ffmpeg-filters.html",
+    "items": [
+      {
+        "kind": "filtergraph",
+        "raw": "-vf yadif,crop=640:480",
+        "flag": "-vf",
+        "base_flag": "-vf",
+        "value": "yadif,crop=640:480",
+        "found": true,
+        "summary": "video filtergraph with 2 filters (2 found)",
+        "docs_url": "https://ffmpeg.org/ffmpeg-filters.html",
+        "filters": [
+          {
+            "chain_index": 0,
+            "index": 0,
+            "raw": "yadif",
+            "name": "yadif",
+            "found": true,
+            "summary": "Filter yadif [Deinterlace the input image.]",
+            "docs_url": "https://ffmpeg.org/ffmpeg-filters.html#yadif",
+            "options_count": 3
+          },
+          {
+            "chain_index": 0,
+            "index": 1,
+            "raw": "crop=640:480",
+            "name": "crop",
+            "found": true,
+            "summary": "Filter crop [Crop the input video.]",
+            "docs_url": "https://ffmpeg.org/ffmpeg-filters.html#crop",
+            "params": [
+              {
+                "raw": "640",
+                "value": "640",
+                "position": 1,
+                "matched": true,
+                "option": {
+                  "section": "crop AVOptions",
+                  "name": "-out_w",
+                  "type": "<string>",
+                  "flags": "Video, Filtering, Runtime",
+                  "description": "set the width crop area expression (default \"iw\")"
+                }
+              },
+              {
+                "raw": "480",
+                "value": "480",
+                "position": 2,
+                "matched": true,
+                "option": {
+                  "section": "crop AVOptions",
+                  "name": "-out_h",
+                  "type": "<string>",
+                  "flags": "Video, Filtering, Runtime",
+                  "description": "set the height crop area expression (default \"ih\")"
+                }
+              }
+            ],
+            "options_count": 6
+          }
+        ]
+      }
+    ],
+    "cache_hit": false,
+    "warnings": []
+  }
+}

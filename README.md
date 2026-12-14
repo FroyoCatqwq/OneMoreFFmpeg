@@ -58,6 +58,12 @@ one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"
 one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264
 one-more-ffmpeg capabilities common-args -c:v
 one-more-ffmpeg capabilities --help-topic common-args=-bufsize
+
+# [实验性] 复合 FFmpeg 参数/滤镜链解析（inspect）与并发多能力批量查询（batch）
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,round=down
+one-more-ffmpeg capabilities inspect -vf yadif,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p
+one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
+one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
 ```
 
 ---
@@ -85,6 +91,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
   - 支持全量 19 项探测（含 `-hide_banner -formats`）、单列表快捷子命令（`formats` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）与 `--match` / `--flags` 过滤；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；
   - 全列表与 AVOptions 使用**完整可读标志**取代单字母缩写（含滤镜流拓扑展开），`pix-fmts` / `sample-fmts` / `layouts` 默认直接输出完整解释表格（加 `--raw` 输出原生表）；
   - `topic` / `--help-topic`（现已支持 `formats` 与 `format=<name>` 自动合并 muxer+demuxer）、`options` 与 `common-args`（单参数与 `[-a|-b]` 多参数精确查询）支持常用 CLI 参数、滤镜无 `-` AVOptions、缩进枚举/位掩码可选值 `values` 解析，并附带含 `#<name>` 锚点的 FFmpeg 官方文档链接；
+  - `[实验性]` 新增 `capabilities inspect`（复合 FFmpeg 参数与滤镜链拆解，如 `-vf yadif,crop=640:480,round=down` / `-c:v libx264 -f mp4 -pix_fmt yuv420p`，自动参数槽位匹配、枚举值解析与误用 `,` 提示）与 `capabilities batch`（全能力并发批量查询，支持逗号速写、显式前缀与可重复标志，基于 `errgroup` + `singleflight` 并发去重）；
   - 默认输出精简整洁；传入 `--json` 输出冻结 v1 结构化数据（`raw` 默认省略，仅 `--raw` 输出；附可选 `command_line`）；开启 `--log-level info|debug|trace` 时在 stderr 输出实际执行的 FFmpeg 命令。
 
 ### 操作与安全约束
@@ -106,10 +113,10 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **新手上手** | [`HOWTO.md`](docs/guides/HOWTO.md) · [`INSTALL.md`](docs/guides/INSTALL.md) | 零基础安装、一键命令、代理镜像与常见问题排查 |
 | **使用教程** | [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) | 全流程命令示例、版本迁移与回滚说明 |
 | **外部集成** | [`INTEGRATION.md`](docs/guides/INTEGRATION.md) · [`schemas/`](docs/reference/schemas/README.md) | 外部程序（Python / PowerShell）调用规范与 Schema 示例 |
-| **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（21 个命令 / 19 个 `/v1` schema / 退出码 0·1·2·130） |
-| **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 19 项能力入口、可读标志表、原生表格与文档锚点规则 |
+| **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（21 个命令 / 21 个 `/v1` schema，含 2 个实验性能力 schema / 退出码 0·1·2·130） |
+| **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 19 项能力入口、可读标志表、原生表格、文档锚点与实验性 `inspect`/`batch` |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.13.md`](docs/releases/release-v1.2.13.md) · [`release-v1.2.14-pre1.md`](docs/releases/release-v1.2.14-pre1.md) | 变更历史、稳定版与最新预览版发布说明 |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.13.md`](docs/releases/release-v1.2.13.md) · [`release-v1.2.14-pre2.md`](docs/releases/release-v1.2.14-pre2.md) | 变更历史、稳定版与最新预览版发布说明 |
 
 ---
 

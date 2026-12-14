@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/reference/schemas/contract.schema.json",
   "title": "OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)",
-  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 19 frozen /v1 data schemas. Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
+  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 21 /v1 data schemas (including experimental capability-inspect/v1 and capability-batch/v1). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
   "oneOf": [
     {
       "$ref": "#/$defs/result"
@@ -186,6 +186,46 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/capabilityHelp"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "schema": {
+                    "const": "onemoreffmpeg.capability-inspect/v1"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/capabilityInspect"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "schema": {
+                    "const": "onemoreffmpeg.capability-batch/v1"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/capabilityBatch"
               }
             }
           }
@@ -836,6 +876,358 @@
         },
         "warnings": {
           "type": "array"
+        }
+      }
+    },
+    "capabilityInspect": {
+      "type": "object",
+      "required": [
+        "schema",
+        "experimental",
+        "installation_id",
+        "fingerprint",
+        "expression",
+        "found",
+        "items",
+        "warnings"
+      ],
+      "properties": {
+        "schema": {
+          "const": "onemoreffmpeg.capability-inspect/v1"
+        },
+        "experimental": {
+          "type": "boolean"
+        },
+        "installation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "docs_url": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "raw",
+              "found"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "filtergraph",
+                  "component",
+                  "flag"
+                ]
+              },
+              "raw": {
+                "type": "string"
+              },
+              "flag": {
+                "type": "string"
+              },
+              "base_flag": {
+                "type": "string"
+              },
+              "stream_specifier": {
+                "type": "string"
+              },
+              "stream_target": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "found": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "docs_url": {
+                "type": "string"
+              },
+              "flag_help": {
+                "$ref": "#/$defs/capabilityHelp"
+              },
+              "component_topic": {
+                "type": "string"
+              },
+              "component_help": {
+                "$ref": "#/$defs/capabilityHelp"
+              },
+              "list_kind": {
+                "type": "string"
+              },
+              "list_entry": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "flags": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "raw": {
+                    "type": "string"
+                  }
+                }
+              },
+              "filters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "chain_index",
+                    "index",
+                    "raw",
+                    "name",
+                    "found"
+                  ],
+                  "properties": {
+                    "chain_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "raw": {
+                      "type": "string"
+                    },
+                    "inputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "outputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "found": {
+                      "type": "boolean"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "docs_url": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "raw",
+                          "matched"
+                        ],
+                        "properties": {
+                          "raw": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "matched": {
+                            "type": "boolean"
+                          },
+                          "option": {
+                            "type": "object"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "options_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "hint": {
+                      "type": "string"
+                    },
+                    "help": {
+                      "$ref": "#/$defs/capabilityHelp"
+                    }
+                  }
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/warning"
+                }
+              }
+            }
+          }
+        },
+        "cache_hit": {
+          "type": "boolean"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        }
+      }
+    },
+    "capabilityBatch": {
+      "type": "object",
+      "required": [
+        "schema",
+        "experimental",
+        "installation_id",
+        "fingerprint",
+        "total",
+        "succeeded",
+        "failed",
+        "items",
+        "warnings"
+      ],
+      "properties": {
+        "schema": {
+          "const": "onemoreffmpeg.capability-batch/v1"
+        },
+        "experimental": {
+          "type": "boolean"
+        },
+        "installation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "succeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "index",
+              "query",
+              "kind",
+              "target",
+              "ok"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "query": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "list",
+                  "topic",
+                  "options",
+                  "common-args",
+                  "inspect"
+                ]
+              },
+              "target": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "cache_hit": {
+                "type": "boolean"
+              },
+              "all": {
+                "$ref": "#/$defs/capabilities"
+              },
+              "list": {
+                "$ref": "#/$defs/capabilityList"
+              },
+              "help": {
+                "$ref": "#/$defs/capabilityHelp"
+              },
+              "inspect": {
+                "$ref": "#/$defs/capabilityInspect"
+              },
+              "error": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^OMF-E[0-9]{4}$"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "type": "object"
+                  },
+                  "cause": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
         }
       }
     },

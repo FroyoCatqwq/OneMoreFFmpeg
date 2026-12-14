@@ -1,0 +1,61 @@
+{
+  "schema": "onemoreffmpeg.result/v1",
+  "ok": true,
+  "command": "capabilities",
+  "data": {
+    "schema": "onemoreffmpeg.capability-batch/v1",
+    "experimental": true,
+    "installation_id": "inst-0123456789abcdef",
+    "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "total": 2,
+    "succeeded": 2,
+    "failed": 0,
+    "items": [
+      {
+        "index": 0,
+        "query": "list:encoders",
+        "kind": "list",
+        "target": "encoders",
+        "ok": true,
+        "cache_hit": false,
+        "list": {
+          "schema": "onemoreffmpeg.capability-list/v1",
+          "installation_id": "inst-0123456789abcdef",
+          "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "kind": "encoders",
+          "entries": [
+            {
+              "name": "libx264",
+              "flags": "Video, Frame-level multithreading, Slice-level multithreading",
+              "description": "libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10"
+            }
+          ],
+          "command": "-encoders",
+          "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html#Video-Encoders",
+          "warnings": []
+        }
+      },
+      {
+        "index": 1,
+        "query": "topic:encoder=libx264",
+        "kind": "topic",
+        "target": "encoder=libx264",
+        "ok": true,
+        "cache_hit": false,
+        "help": {
+          "schema": "onemoreffmpeg.capability-help/v1",
+          "installation_id": "inst-0123456789abcdef",
+          "fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "topic": "encoder=libx264",
+          "command": "-h encoder=libx264",
+          "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html#libx264",
+          "found": true,
+          "summary": "Encoder libx264 [libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10]:",
+          "options": [],
+          "warnings": []
+        }
+      }
+    ],
+    "warnings": []
+  }
+}

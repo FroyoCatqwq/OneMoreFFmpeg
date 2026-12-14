@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.2.13 (2026-12-14)
+> Status: maintained; reviewed alongside v1.2.14-pre2 (2026-12-14)
 > Date: 2026-12-14
 > Project license: GPL-3.0-only (see root LICENSE)
 
@@ -15,6 +15,7 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/klauspost/compress` | `v1.20.5` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
 | `github.com/lmittmann/tint` | `v1.2.1` | MIT | `third_party/licenses/github.com_lmittmann_tint.txt` |
 | `github.com/mattn/go-isatty` | `v0.0.24` | MIT | `third_party/licenses/github.com_mattn_go-isatty.txt` |
+| `github.com/mattn/go-shellwords` | `v1.0.17` | MIT | `third_party/licenses/github.com_mattn_go-shellwords.txt` |
 | `github.com/maypok86/otter/v2` | `v2.4.0` | Apache-2.0 | `third_party/licenses/github.com_maypok86_otter_v2.txt` |
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | MIT | `third_party/licenses/github.com_pelletier_go-toml_v2.txt` |
 | `github.com/rogpeppe/go-internal` | `v1.16.0` | BSD-3-Clause | `third_party/licenses/github.com_rogpeppe_go-internal.txt` |
