@@ -11,7 +11,8 @@ data-root 解析优先级：`ONE_MORE_FFMPEG_HOME`（须绝对路径）→ Windo
 <data-root>/
 ├─ apps/<provider>/<tag>/<sha16>/   # 版本化安装 + install.json
 ├─ current（symlink / Windows junction / current.pointer 兜底）
-├─ downloads/  cache/  journal/
+├─ downloads/  cache/  journal/  quarantine/  tmp/
+├─ .transaction.lock
 ├─ providers.toml
 └─ config.toml
 ```
@@ -26,7 +27,7 @@ data-root 解析优先级：`ONE_MORE_FFMPEG_HOME`（须绝对路径）→ Windo
 
 ## 3. journal 与事务迁移
 
-- 每个写操作（install / uninstall / env set|unset|rollback）都有 journal 记录；`journal list --json` 查看，`journal rollback --journal <id> --apply` 回滚。
+- 写操作（`install` / `uninstall` / `upgrade` / `env set|unset`）会写入 journal 记录；`journal list --json` 查看，`journal rollback --journal <id> --apply` 支持回滚 `install`、未加 `--purge` 的 `uninstall`、`env-set` 与 `env-unset`（`env rollback` 会把原 `env-set`/`env-unset` 记录状态标记为 `rolled_back` 而不新建记录；`upgrade` 记录关联的 `install_journal_id`，若升级时使用了 `--save-old`，可通过回滚该 `install_journal_id` 恢复；`uninstall --purge` 为彻底删除，不可回滚）。
 - 有 pending 记录时 `doctor` 会显示失败检查项；先回滚 pending 再做其他写操作。
 - 跨进程互斥由 `<data-root>/.transaction.lock` 提供；不要手工删除该锁文件，除非确认没有正在运行的写命令。
 
@@ -44,7 +45,7 @@ ffmpeg -version
 omf doctor                       # healthy: true
 ```
 
-兜底：删除 data-root 前请先 `uninstall --unset-env --apply`（或 `env unset --apply` / `one-key-uninstall-ffmpeg`）清理 shim/profile/注册表，否则会留下失效条目；之后整个 data-root 删除只会移除本项目自己的文件：
+兜底：删除 data-root 前请先 `uninstall --unset-env --apply`（或 `env unset --apply` / `one-key-uninstall-ffmpeg`）清理 shim/profile/注册表，如通过 `completion install` 安装过自动补全也请一并执行 `completion uninstall`，否则会留下失效条目；之后整个 data-root 删除只会移除本项目自己的文件：
 Linux `rm -rf ~/.local/share/onemoreffmpeg`，Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，然后从 [`HOWTO.md`](HOWTO.md) §2 重走。
 
 ## 5. 版本兼容

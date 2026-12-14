@@ -1,6 +1,6 @@
 # 自定义 URL 产物规范（OneMoreFFmpeg 实现版）
 
-> 适用 v1.1.2+ / v1.2+。基于《自定义 URL 与软件产物规范 v2.0（简化版）》实现。
+> 适用 v1.1.2+ / v1.2+（当前对齐 v1.2.13）。基于《自定义 URL 与软件产物规范 v2.0（简化版）》实现。
 > 目标：普通静态文件服务器即可托管 FFmpeg 产物，**不锁死版本**——通过 `latest.txt` + 命名规则解析最新构建。
 
 ## 1. 两种 provider 模式
@@ -64,7 +64,7 @@ ffmpeg/
 
 - 只接受 http/https；拒绝 URL 内嵌凭据；
 - HTTPS 最低 TLS 1.2，正常验证证书（无 `InsecureSkipVerify`）；可选私有 CA（`[network] ca_path`）；
-- 重定向最多 10 次；**禁止 HTTPS→HTTP 降级（含 http→https→http）**；
+- 重定向次数受 `[download].max_redirects` 约束（CLI 默认 5 次，`urlpolicy` 未显式设置时兜底 10 次）；**禁止 HTTPS→HTTP 降级（含 http→https→http）**；
 - **不做 SSRF 主机过滤**（本机 CLI、用户自配 URL，按项目决定）；
 - 下载先临时文件 → SHA-256 校验 → 原子落盘；失败删临时文件。
 

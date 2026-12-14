@@ -1,6 +1,6 @@
 # FFmpeg 发现与可用性校验
 
-> 状态：v1.2.5 现行，契约已冻结
+> 状态：v1.2.13 现行，契约已冻结
 > 原则：先只读、显式扫描、结果可审计、不误删
 > 当前不做包管理器识别
 > 实现入口：`internal/feature/detect/`；CLI：`detect` / `validate`
@@ -80,10 +80,7 @@ LAE_FFMPEG_DIR
 - 路径不存在时记录 warning，不中断其他来源；
 - 不做 PATH 回退拼接猜测。
 
-另外扫描 PATH：
-
-- Windows：`where.exe ffmpeg` / `exec.LookPath`；
-- Linux：`exec.LookPath("ffmpeg")`。
+另外扫描 `PATH`：按平台分隔符遍历 `os.Getenv("PATH")` 各目录直接查找 `ffmpeg`（不调用外部 `where.exe`，也不做模糊拼接）。
 
 ---
 
@@ -182,9 +179,9 @@ one-more-ffmpeg detect --scan --roots /,/home,/opt --json
 只匹配文件名：
 
 ```text
-ffmpeg / ffmpeg.exe
-ffprobe / ffprobe.exe
-ffplay / ffplay.exe
+ffmpeg / ffmpeg.exe / ffmpeg.com（Windows）
+ffprobe / ffprobe.exe / ffprobe.com（Windows）
+ffplay / ffplay.exe / ffplay.com（Windows）
 ```
 
 匹配后按目录聚合 trio，不把散落在不同目录的二进制拼成一套。
@@ -216,10 +213,10 @@ rootKey(canonical(root_dir))     # canonical 解析 symlink；Windows 转小写
 
 1. 三个路径存在（ffplay 可 warning）；
 2. 文件可执行；
-3. `ffmpeg -version`；
-4. `ffprobe -version`；
-5. `ffplay -version`（若存在）；
-6. `ffmpeg -L`；
+3. `ffmpeg -hide_banner -version`；
+4. `ffprobe -hide_banner -version`；
+5. `ffplay -hide_banner -version`（若存在）；
+6. `ffmpeg -hide_banner -L`；
 7. 核心版本一致；
 8. 记录二进制 SHA-256；
 9. 记录 stdout/stderr 摘要；
@@ -312,7 +309,7 @@ validate [--dir <PATH> | --ffmpeg <EXE> | --installation-id <ID>] [--json]
 
 - `detect` 默认执行校验；`--no-validate` 只做发现与 hash；
 - `validate` 省略定位参数时自动发现：仅 1 个候选自动选中；多个候选时交互终端提示编号选择，非交互/CI/`--json` 返回 `OMF-E7001` 及候选清单；
-- `validate --installation-id` 不依赖持久化数据库，会重新执行默认发现但不启用 `--scan`；
+- `validate --installation-id` 不依赖持久化数据库，会重新执行默认发现（不启用 `--scan`），同时识别 `detect` 指纹 ID 与受管目录 `install.json` 写入的安装 ID；
 - `validate --dir` / `--ffmpeg` 只校验显式路径；
 - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr；
 - 所有命令都不写磁盘、不改 PATH、不下载、不安装。

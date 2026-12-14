@@ -1,6 +1,6 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.2.5 现行；CLI 外部契约冻结（20 个冻结命令 / 18 个 `/v1` schema）
+> 状态：v1.2.13 现行；CLI 外部契约冻结（21 个冻结命令 / 19 个 `/v1` schema）
 > 默认 provider：**official**（FFmpeg-Builds 官方 latest 快照）；可选：用户自定义 URL。
 > 解析细则：[`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md)；CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
@@ -33,25 +33,30 @@
 
 ## 2. 自定义 provider（可选）
 
-用你自己的 URL + SHA-256 登记来源（支持 http/https，便于自建服务器）：
+支持两种模式（均支持 `http`/`https`，适合自建静态文件服务器，`official` 与 `custom` 为保留 provider ID）：
+
+1. **直链模式（`--mode direct`，默认）**：URL 指向具体归档文件，`--sha256`（64 位 hex）必填；
+2. **目录模式（`--mode directory`）**：URL 指向静态目录，按命名规则与 `latest.txt` + `checksum.sha256` 动态解析最新构建（详见 [`CUSTOM_URL_SPEC.md`](CUSTOM_URL_SPEC.md)）。
 
 ```bash
-omf provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply
-omf provider list --json
-omf resolve --provider my-ffmpeg --json > release.json
+# 直链模式
+one-more-ffmpeg provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply
+# 目录模式
+one-more-ffmpeg provider add --id my-mirror --mode directory --name ffmpeg --url https://example.invalid/ffmpeg/ --apply
+one-more-ffmpeg provider list --json
+one-more-ffmpeg resolve --provider my-ffmpeg --json > release.json
 ```
 
-- URL 必须指向 `zip` / `tar.xz` / `tar.gz` / `tar.zst` 归档（`official` 与 `custom` 为保留 provider ID）；
-- SHA-256 必填（64 位 hex），下载时强制校验；可选 `checksums_url` 提供第二信源；
+- 归档格式支持 `zip` / `tar.xz` / `tar.gz` / `tgz` / `tar.zst`；
+- 直链模式下 SHA-256 必填，下载时强制校验，可选 `--checksums-url` 提供第二信源；目录模式从 `checksum.sha256` 自动拉取并校验；
 - `provider list` 显示内置 official + 用户自定义。
 
 ## 3. 共享流程
 
 ```bash
-omf resolve --json > release.json     # 默认 official
-omf download --release release.json   # 强制 SHA-256 校验
-omf install --release release.json --apply
-omf env set --apply
+one-more-ffmpeg resolve --json > release.json     # 默认 official
+one-more-ffmpeg download --release release.json   # 强制 SHA-256 校验
+one-more-ffmpeg install --release release.json --apply   # 默认自动完成 env set（--no-env 可跳过）
 ```
 
 `resolve` 只产出 `onemoreffmpeg.release/v1` pin，不下载；download/install 消费同一 pin，与来源无关。

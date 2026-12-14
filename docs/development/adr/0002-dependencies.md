@@ -1,6 +1,6 @@
 # Go 依赖库评估
 
-> 决策日期：2026-11-10；最近更新：2026-12-07（v1.2.1+，引入 `vbauerster/mpb/v8`、明确暂缓 `sonic`）
+> 决策日期：2026-11-10；最近更新：2026-12-14（v1.2.13，同步 `go 1.27.5` 与最新模块版本、清理已移除的 `golang.org/x/term`）
 > 状态：已接受。§1–§7 是 2026-11-10 的**历史评估快照**（版本表为当时数据，不再更新）；
 > **当前实际依赖以 §8 与 `go.mod` / `THIRD_PARTY_NOTICES.md` 为准**。
 > 适用：OneMoreFFmpeg CLI-first 范围
@@ -417,7 +417,7 @@ github.com/sethvargo/go-retry
 
 ---
 
-## 8. 当前实际依赖（v1.2.1+，权威）
+## 8. 当前实际依赖（v1.2.13，权威）
 
 以 `go.mod` 与 `THIRD_PARTY_NOTICES.md` 为准；许可证全文见 `third_party/licenses/`。
 
@@ -433,12 +433,12 @@ github.com/sethvargo/go-retry
 | `github.com/klauspost/compress` | v1.20.5 | zstd/gzip/deflate |
 | `github.com/ulikunitz/xz` | v0.5.18 | xz 解压 |
 | `golang.org/x/sync` | v0.25.0 | `errgroup` 并发 |
-| `golang.org/x/sys` | v0.50.0 | Windows 注册表 / syscall |
+| `golang.org/x/sys` | v0.51.0 | Windows 注册表 / syscall |
 | `github.com/stretchr/testify` | v1.12.1 | 测试断言 |
 | `github.com/gofrs/flock` | v0.13.2 | **v1.0.1 引入**：跨进程 OS 文件锁（替代手写 flock/LockFileEx） |
-| `github.com/rogpeppe/go-internal` | v1.16.0 | **v1.0.1 引入**：`lockedfile` 原子写 journal；**v1.1.2 引入** `testscript` CLI 脚本测试 |
+| `github.com/rogpeppe/go-internal` | v1.16.0 | **v1.0.1 引入**：`lockedfile`（用于 `internal/infra/cache`，`journal` 自 v1.2.2 改用 `fsatomic.WriteFile`）；**v1.1.2 引入** `testscript` CLI 脚本测试 |
 | `github.com/santhosh-tekuri/jsonschema/v6` | v6.0.3 | **v1.0.1 引入**：校验 golden examples 与 `contract.schema.json` |
-| `github.com/jedib0t/go-pretty/v6` | v6.9.5 | **v1.1 引入**：表格输出（封装在 `internal/infra/output`；进度条已由 `mpb/v8` 接管） |
+| `github.com/jedib0t/go-pretty/v6` | v6.9.6 | **v1.1 引入**：表格输出（封装在 `internal/infra/output`；进度条已由 `mpb/v8` 接管） |
 | `github.com/vbauerster/mpb/v8` | v8.17.0 | **v1.2.1+ 引入（采用）**：TTY 多行安全进度条与下载/自更新进度展示（Unlicense，封装在 `internal/infra/output`） |
 | `github.com/tidwall/pretty` | v1.3.1 | **v1.1 引入**：JSON 美化（封装在 `internal/infra/output`） |
 | `github.com/google/go-github/v93` | v93.0.0 | **v1.1.2 引入**：GitHub Releases 查询（自更新 + FFmpeg 资产获取） |
@@ -451,8 +451,8 @@ github.com/sethvargo/go-retry
 ### 8.2 间接依赖（`go.mod`）
 
 - `github.com/vbauerster/cupwriter` v0.0.5、`github.com/acarl005/stripansi` v0.0.0-20180116102854-5a71ef0e047d、`github.com/VividCortex/ewma` v1.2.0（`mpb/v8` 依赖）
-- `github.com/mattn/go-runewidth` v0.0.31、`github.com/rivo/uniseg` v0.4.7、`github.com/clipperhouse/uax29/v2` v2.7.0（`go-pretty` / `mpb` 终端宽度与 Unicode 宽度依赖）
-- `go.yaml.in/yaml/v3` v3.0.6、`golang.org/x/text` v0.44.0、`golang.org/x/tools` v0.53.0（以及构建/工具链传递依赖 `golang.org/x/term`）
+- `github.com/mattn/go-runewidth` v0.0.33、`github.com/rivo/uniseg` v0.4.7、`github.com/clipperhouse/uax29/v2` v2.7.0（`go-pretty` / `mpb` 终端宽度与 Unicode 宽度依赖）
+- `go.yaml.in/yaml/v3` v3.0.6、`golang.org/x/text` v0.45.0、`golang.org/x/tools` v0.54.0
 - `github.com/google/go-querystring` v1.2.0、`github.com/dlclark/regexp2` v1.12.0
 
 ### 8.3 开发工具链（不在 go.mod）
@@ -470,3 +470,4 @@ github.com/sethvargo/go-retry
 | v1.1.2 | 新增 `google/go-github/v93`（GitHub Releases 查询）与 `go-internal/testscript`（CLI 脚本测试）；移除 `go-retry`；所有依赖更新至最新版 |
 | v1.2.0 | 重组包路径至 `internal/infra/{output,cache}`，升级 `go-pretty/v6` / `klauspost/compress` / `tidwall/pretty` / `ulikunitz/xz` |
 | v1.2.2 | 新增 `github.com/vbauerster/mpb/v8` v8.17.0（采用）替代 `go-pretty/v6/progress`；`go-pretty/v6` 保留用于表格渲染；明确暂缓 `bytedance/sonic` |
+| v1.2.13 | 升级至 `go 1.27.5` 与最新模块版本（`urfave/cli/v3 v3.15.2`、`go-pretty/v6 v6.9.6`、`golang.org/x/sys v0.51.0`、`go-runewidth v0.0.33`、`x/text v0.45.0`、`x/tools v0.54.0`），同步升级 `golangci-lint@v2.16.0`、`govulncheck@v1.11.0` 与 Python `3.15` |

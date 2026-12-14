@@ -1,12 +1,12 @@
 # OneMoreFFmpeg 架构设计
 
 > **文档性质**：当前架构说明（v1.2.13 现行）+ 重构边界约束
-> **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，35 个 Go 包）
+> **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，36 个 Go 包）
 > **当前现行分层（v1.2.0–v1.2.13 已落地）**：
 > - `cmd/one-more-ffmpeg`：薄进程入口；  
 > - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出与 `ffexec.WithCommandReporter` 按需日志命令输出；  
 > - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `upgrade` / `env` / `journal` / `onekey`）；  
-> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `detect` / `doctor` / `download` / `env` / `install` / `journal` / `provider` / `selfupdate`）；  
+> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `install` / `journal` / `provider` / `selfupdate`）；
 > - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；  
 > - `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `errors` / `model`）。  
 > **重构决策记录**：见 [`ADR-0004：轻量化 Modular Monolith 架构重构方案`](adr/0004-modular-architecture.md)。  
@@ -217,22 +217,23 @@ errors / model / output / cache / buildinfo / deps / testutil
 
 | Package | 当前职责 | 边界要求 |
 |---|---|---|
-| `cli` | 命令树、参数/配置、日志和输出接线、调用 feature、部分多模块事务编排 | 不把业务规则散落进 flag callback；不把单模块调用包成 App 转发层 |
-| `detect` | 查找、去重、校验 FFmpeg 三件套、生成 fingerprint / installation id | 只发现与验证，不写安装布局或环境变量 |
-| `capabilities` | 运行 FFmpeg 能力命令、解析结果、协调缓存 | 进程调用统一走 `ffexec`；缓存路径走 `paths` / `cache` |
-| `provider` | 自定义 provider 数据、解析和 URL 命名协调 | 不直接写 PATH / install current；官方 provider 保持独立 package |
-| `provider/official` | 官方 FFmpeg-Builds release / asset 选择规则 | 上游命名规则集中在 `Rules`；API/网络失败映射稳定错误 |
-| `provider/github` | GitHub Releases API 客户端 | 不依赖 CLI；token 不写日志；网络策略语义需与其他客户端明确对齐 |
-| `customurl/*` | URL 命名、checksums、latest 元数据和 TLS/URL policy | 子包独立治理；不要只因目录相邻就把不同语义合并 |
-| `download` | 归档下载、大小限制、校验、进度和目标提交 | 只处理下载，不承担解压与安装事务；`.bak` 提交并发语义不能被普通原子写替代 |
-| `archive` | ZIP / TAR 安全解压 | 不依赖 install；路径逃逸、链接和权限边界必须由测试覆盖 |
-| `install` | 版本化目录、install metadata、current 指针、卸载/恢复基础动作 | 不自己取得 DataRoot 事务锁；由最外层协调者持锁 |
-| `env` | 环境变量、PATH、shell rc / shim 写入与回滚计划 | 不自行取得 DataRoot 事务锁；平台 IO 走 `platform` |
-| `journal` | 写操作状态记录与恢复数据 | journal 自己的文件级跨进程保护不能被 DataRoot 锁替代 |
-| `selfupdate` | 当前 CLI 检查、下载、暂存、替换、恢复（Windows 延迟清理 `.old` 备份并先完成进度刷新） | 与安装 data-root 事务分开；保留 `FileOps` 测试注入 |
-| `doctor` | 安装健康状态检查 | 尽量只读；汇总 feature 状态而不是实施修复 |
-| `ffexec` | 执行 FFmpeg 进程、超时/取消、输出限制、平台进程树终止 | 不拼 shell 命令；参数数组；统一进程终止行为 |
-| `platform` | Windows/Linux 文件系统、链接、环境和权限差异适配 | 不依赖 feature；目标状态不依赖 `model` |
+| `cli` | 命令树、参数/配置、日志和输出接线、调用 feature、单模块命令展示 | 不把业务规则散落进 flag callback；不把单模块调用包成 App 转发层 |
+| `feature/detect` | 查找、去重、校验 FFmpeg 三件套、生成 fingerprint / installation id | 只发现与验证，不写安装布局或环境变量 |
+| `feature/capabilities` | 运行 FFmpeg 能力命令（19 项探测 / 15 类单列表 / `options` / `common-args` / `topic`）、解析结果、协调缓存 | 进程调用统一走 `ffexec`；除 `-buildconf` 外统一 `-hide_banner`；缓存路径走 `paths` / `cache` |
+| `feature/completion` | 动态 Shell 自动补全脚本生成、当前 Shell 检测与 rc 托管块安装/卸载 | 仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`；纯文本输出，不接入 JSON 契约 |
+| `feature/provider` | 自定义 provider 数据、解析和 URL 命名协调 | 不直接写 PATH / install current；官方 provider 保持独立 package |
+| `feature/provider/official` | 官方 FFmpeg-Builds release / asset 选择规则 | 上游命名规则集中在 `Rules`；API/网络失败映射稳定错误 |
+| `feature/provider/github` | GitHub Releases API 客户端 | 不依赖 CLI；token 不写日志；网络策略语义需与其他客户端明确对齐 |
+| `feature/provider/customurl/*` | URL 命名、checksums、latest 元数据和 TLS/URL policy | 子包独立治理；不要只因目录相邻就把不同语义合并 |
+| `feature/download` | 归档下载、大小限制、校验、进度和目标提交 | 只处理下载，不承担解压与安装事务；`.bak` 提交并发语义不能被普通原子写替代 |
+| `feature/archive` | ZIP / TAR 安全解压 | 不依赖 install；路径逃逸、链接和权限边界必须由测试覆盖 |
+| `feature/install` | 版本化目录、install metadata、current 指针、卸载/恢复基础动作 | 不自己取得 DataRoot 事务锁；由最外层协调者持锁 |
+| `feature/env` | 环境变量、PATH、shell rc / shim 写入与回滚计划 | 不自行取得 DataRoot 事务锁；平台 IO 走 `platform` |
+| `feature/journal` | 写操作状态记录与恢复数据 | `fsatomic.WriteFile` 原子写与 journal 目录边界不可破坏 |
+| `feature/selfupdate` | 当前 CLI 检查、下载、暂存、替换、恢复（Windows 延迟清理 `.old` 备份并先完成进度刷新） | 与安装 data-root 事务分开；保留 `FileOps` 测试注入 |
+| `feature/doctor` | 安装健康状态检查 | 尽量只读；汇总 feature 状态而不是实施修复 |
+| `infra/ffexec` | 执行 FFmpeg 进程、超时/取消、输出限制、平台进程树终止 | 不拼 shell 命令；参数数组；统一进程终止行为 |
+| `infra/platform` | Windows/Linux 文件系统、链接、环境和权限差异适配 | 不依赖 feature；不依赖 `core/model` |
 | `infra/paths` | data-root、cache、downloads、配置等路径计算 | 所有命令使用统一入口，不自行拼系统路径 |
 | `infra/lock` | 文件级锁、executable 更新锁与 DataRoot 事务锁原语 | 由 `internal/app` 或各持久化模块按语义持有，不在子事务内重复加 DataRoot 锁 |
 | `infra/cache` | JSON cache 读取/写入及通用 `Store[K, V]` 容器 | 已通过 `otter/v2` 接入 `feature/capabilities` 缓存 |
@@ -246,7 +247,7 @@ errors / model / output / cache / buildinfo / deps / testutil
 | `core/buildinfo` | 编译注入的版本、commit、构建时间 | 零内部依赖 |
 | `infra/netpolicy` | Strict/Custom HTTP URL 校验、redirect-chain 策略与有界文本抓取 | 保持控制平面 HTTPS 与自定义来源 HTTP/HTTPS 风险域分离 |
 | `infra/fsatomic` | Tempfile + Sync + Chmod + Rename 原子写与路径预留 | 仅承载普通原子写，不合并 `lockedfile` 或下载 `.bak` 提交 |
-| `app` | `install`、`uninstall`、`env`、`journal` 跨模块写事务编排 | 唯一在生产路径获取 `lock.DataRoot` 的包 |
+| `app` | `install`、`uninstall`、`upgrade`、`onekey`、`env`、`journal` 跨模块写事务编排 | 唯一在生产路径获取 `lock.DataRoot` 的包 |
 | `testutil` | fake FFmpeg 等测试辅助 | 不被生产路径引用；零内部依赖 |
 
 ## 5. 外部契约
@@ -333,7 +334,7 @@ write/update journal → optional env update
 
 ### 7.1 DataRoot 事务锁
 
-- 当前 DataRoot 事务锁的唯一生产者所有者已收拢至 `internal/app`（涵盖 `Install`、`Uninstall`、`EnvApply`、`EnvRollback`、`JournalRollback` 事务）。
+- 当前 DataRoot 事务锁的唯一生产者所有者已收拢至 `internal/app`（涵盖 `Install`、`Uninstall`、`Upgrade`、`OneKeyInstall`、`OneKeyUninstall`、`EnvApply`、`EnvRollback`、`JournalRollback` 事务）。
 - `internal/feature/{install,env,journal}` 不自行获取 DataRoot 事务锁。
 - `internal/cli` 不直接 import `internal/infra/lock`。
 - `download` 的下载文件提交、`journal` 文件级锁和 `selfupdate` 的 executable 更新互斥锁（`.update.lock`）按各自锁语义独立，不与 DataRoot 锁混用。
@@ -381,7 +382,7 @@ write/update journal → optional env update
 
 ## 10. 依赖策略与当前 go.mod
 
-当前仓库 `go.mod` 声明 `go 1.27`；经 Stage 1 依赖升级后，实测 `go list -m all` 记录 17 个直接依赖、21 个间接依赖（共 38 个非主模块）；依赖版本和 license 以 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES.md` 为准。
+当前仓库 `go.mod` 声明 `go 1.27.5`；截至 v1.2.13 实测记录 **18 个直接依赖、11 个间接依赖（共 29 个非主模块）**；依赖版本和 license 以 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES.md` 为准。
 
 主要落点：
 
@@ -393,13 +394,14 @@ write/update journal → optional env update
 | 日志 | `log/slog` + `github.com/lmittmann/tint` |
 | 文件锁 | `github.com/gofrs/flock` |
 | 并发 | `golang.org/x/sync` |
-| OS / terminal API | `golang.org/x/sys`、`golang.org/x/term` |
+| OS / syscall API | `golang.org/x/sys` |
 | Archive | `github.com/klauspost/compress`、`github.com/ulikunitz/xz` |
+| 表格 / 进度条 / 美化 / 缓存 | `github.com/jedib0t/go-pretty/v6`、`github.com/vbauerster/mpb/v8`、`github.com/tidwall/pretty`、`github.com/maypok86/otter/v2` |
 | TTY | `github.com/mattn/go-isatty` |
 | 人类可读大小 | `github.com/dustin/go-humanize` |
-| JSON schema / tests | `github.com/santhosh-tekuri/jsonschema/v6`、`github.com/stretchr/testify` 等 |
+| JSON schema / tests | `github.com/santhosh-tekuri/jsonschema/v6`、`github.com/stretchr/testify`、`github.com/rogpeppe/go-internal` |
 
-重要纠错：当前 `go.mod` 不包含 `sethvargo/go-retry` 或 `golang.org/x/time/rate`。不要在架构图或依赖表中继续把它们写成现有依赖。重试/退避实际由项目当前代码控制；每次调整后必须以 `go list -m all` 和源码 import 重新核验直接 / 间接依赖。
+重要纠错：当前 `go.mod` 不包含 `sethvargo/go-retry`、`golang.org/x/term` 或 `golang.org/x/time/rate`。不要在架构图或依赖表中继续把它们写成现有依赖。重试/退避实际由项目当前代码控制；每次调整后必须以 `go list -m all` 和源码 import 重新核验直接 / 间接依赖。
 
 依赖治理原则：
 
@@ -460,7 +462,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 以下架构约束已在 `refactor/modular-cleanup` 分支落地并由 `go list` 与测试持续验证：
 
 1. `cmd/one-more-ffmpeg` 保持薄入口（`run()`）；`internal/cli` 负责 CLI 展示与组合，直接依赖内部包数由 22 降至 19（不再直接 import `lock`、`checksum`、`install`、`platform`）。
-2. `internal/app` 承担 `install` / `uninstall` / `env` / `journal` 跨模块写事务，并作为生产代码中唯一持有 `lock.DataRoot` 的包；单模块命令仍由 CLI 直接调用 `feature`。
+2. `internal/app` 承担 `install` / `uninstall` / `upgrade` / `onekey` / `env` / `journal` 跨模块写事务，并作为生产代码中唯一持有 `lock.DataRoot` 的包；单模块命令仍由 CLI 直接调用 `feature`。
 3. `internal/core/{errors,model,buildinfo}`、`internal/infra/output` 与 `internal/testutil` 均保持零内部依赖。
 4. `internal/infra/platform` 不依赖任何 feature 或 `core/model`（仅依赖 `core/errors`）。
 5. `internal/core/contracts` 不依赖 `cli` 或 `feature/capabilities`（仅依赖 `core/errors` 与 `core/model`）。
@@ -473,6 +475,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 12. 对外 CLI JSON v1（21 个冻结命令 / 19 个 `/v1` schema）、错误码与安装目录布局保持完全兼容。
 13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；`selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
 
-## 14. 目录重组与实测规模（refactor/modular-cleanup）
+## 14. 目录重组与实测规模（v1.2.13 基线）
 
-源码已重组为 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（`35` 个 Go package、`119` 个非测试 `.go` 文件、`90` 个 `*_test.go` 文件），已移除 `internal/deps` 并将 `.github/workflows` fuzz 路径、`contracts_test.go` / `config_test.go` 仓库根查找逻辑与本目录文档同步更新。
+源码采用 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（`36` 个 Go package、`139` 个非测试 `.go` 文件、`106` 个 `*_test.go` 文件），已移除 `internal/deps` 并将 `.github/workflows` fuzz 路径、`contracts_test.go` / `config_test.go` 仓库根查找逻辑与本目录文档同步更新。

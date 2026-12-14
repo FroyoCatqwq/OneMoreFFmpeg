@@ -39,8 +39,8 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 
 ## 3. CI
 
-- `.github/workflows/e2e.yml`（`quality-e2e`）：`quality` job 跑 gofmt / go vet / go test / govulncheck / fuzz 短跑；
-  `e2e` job 在 `windows-latest` + `ubuntu-latest` 矩阵构建 CLI 并跑 pytest（四个测试文件、`--junitxml`）与 Robot，
+- `.github/workflows/e2e.yml`（`quality-e2e`）：`quality` job 跑 `gofmt` / `go vet` / `golangci-lint@v2.16.0`（含 `gosec`）/ `go test -count=1 ./...`（`CGO_ENABLED=0`）/ `govulncheck@v1.11.0` / fuzz 短跑；
+  `e2e` job 在 `windows-latest` + `ubuntu-latest` 矩阵（通过 `actions/setup-go@v5` + `astral-sh/setup-uv@v6` 直接配置 Go `1.27.x` 与 Python `3.15`）构建 CLI 并跑 pytest（四个测试文件、`--junitxml`）与 Robot，
   Windows 额外跑带 `OMF_E2E_REAL_ENV=1` 的真实 HKCU 注册表 e2e；
   Linux 额外跑 pin 到 `v1.14.0` 的 Bats；`workflow_dispatch` 可额外触发远程 Linux server job。
   远程连接信息由仓库 secret `OMF_LINUX_SERVER_INFO` 提供。
@@ -73,11 +73,11 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - 非法 release 拒绝；
 - asyncio 并行只读命令；
 - Windows junction / Linux symlink 与 shim 路径差异由同一套 pytest 用例覆盖；
-- `test_cli_full_e2e.py`：全部 18 个冻结命令的 JSON 信封形状、stdout JSON-only（含 help/`--json` 冲突）、
-  capabilities 字段级解析（版本/许可证/13 条命令/9 类列表/缓存命中与刷新）、9 种 `--only`、
+- `test_cli_full_e2e.py`：全部 21 个冻结命令的 JSON 信封形状、stdout JSON-only（含 help/`completion`/`--json` 冲突）、
+  capabilities 字段级解析（版本/许可证/19 条命令/15 类列表含 `formats` 与 `buildconf`/缓存命中与刷新、除 `-buildconf` 外强制 `-hide_banner` 断言）、15 种 `--only`、`capabilities common-args` 单参数与 `[-a|-b]` 多参数查询、`completion` 动态补全与安装卸载、`upgrade`（`--save-old`/删旧）与 `uninstall --installation-id`（双 ID 识别与 `--purge`）、
   参数互斥（`--release` + provider flags、`--only` + `--help-topic`）、各错误码退出码；
-- Go CLI 脚本与集成测试（`cmd/one-more-ffmpeg/testdata/onekey.txtar`、`internal/cli/onekey_test.go`、`internal/app/onekey_test.go`）：
-  覆盖 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 完整在线下载与回滚链路、幂等复用与 `--force`、`--variant nonfree` / `--allow-nonfree` 门禁、以及 `uninstall --current` / `--installation-id` / `--unset-env`。
+- Go CLI 脚本与集成测试（`cmd/one-more-ffmpeg/testdata/{onekey,common_args,completion}.txtar`、`internal/cli/{onekey,upgrade_uninstall,completion,capabilities_common_args}_test.go`、`internal/app/{onekey,upgrade_uninstall}_test.go`）：
+  覆盖 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 完整在线下载与回滚链路、幂等复用与 `--force`、`--variant nonfree` / `--allow-nonfree` 门禁、`upgrade`（`--save-old`/删旧/回滚）、`uninstall --current` / `--installation-id` / `--purge` / `--unset-env`、`common-args` 与 `completion`。
 
 所有测试使用独立临时 `ONE_MORE_FFMPEG_HOME`。`test_cli_e2e.py` / `test_cli_full_e2e.py` 中的 `env` 用例只测 dry-run；
 `test_env_real_e2e.py` 会真实写入：Linux 通过临时 `HOME` 隔离（shim/`.profile` 写在临时目录），

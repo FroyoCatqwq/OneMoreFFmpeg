@@ -54,7 +54,7 @@ DISCOVERY & CAPABILITIES
                                           e.g. basic, long, full, encoder=libopenh264, filter=scale,
                                           muxer=mp4, bsf=..., protocol=..., common-args=-bufsize
   capabilities --help-topic encoder=libx264 [--match Q] --json
-                                          runs only '-h encoder=libx264' (schema capability-help/v1)
+                                          runs only '-hide_banner -h encoder=libx264' (schema capability-help/v1)
 
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers
@@ -127,7 +127,7 @@ SELF-UPDATE / OUTPUT
       stage lines, --json and --quiet suppress it; progress never writes to stdout.
 
 SAFETY
-  - Install/uninstall/rollback/provider add/update are dry-run by default (upgrade and one-key-* apply by default).
+  - Install/uninstall/rollback/provider add/update are dry-run by default (upgrade, one-key-*, and completion install|uninstall apply by default).
   - download and capabilities cache can write without --apply.
   - install/uninstall/env writes are journaled; use journal rollback to restore.
   - uninstall moves managed directories to <data-root>/quarantine by default (--purge deletes permanently).

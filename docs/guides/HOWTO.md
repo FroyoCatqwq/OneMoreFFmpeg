@@ -23,7 +23,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器�
 | **data-root** | 所有下载/安装/记录的「家目录」。Linux：`~/.local/share/onemoreffmpeg`；Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`。 |
 | **current** | 一个指向「当前启用版本」的链接。`ffmpeg` 命令最终就是指向 `current/bin/ffmpeg`。**没有 current，ffmpeg 就用不了。** |
 | **PATH / shim** | 让终端能找到 `ffmpeg` 与 `one-more-ffmpeg` 的机制。Linux 在 `~/.local/bin` 放转发脚本（shim）并更新 `~/.profile`/`~/.bashrc`/`~/.zshrc`/fish 配置；Windows 改用户 PATH 并为带版本后缀的 exe 生成 `one-more-ffmpeg.cmd`。**`install --apply` 与 `one-install` 默认会自动完成这一步（传 `--no-env` 可跳过），也可单独执行 `env set --apply`。** |
-| **dry-run** | 常规写操作（`install`/`uninstall`/`env`/`provider add`/`update`）**默认只预览、不改动**，必须加 `--apply` 才真正执行；一键命令 `one-install` / `one-uninstall` 默认直接生效，传 `--dry-run` 预览。 |
+| **dry-run** | 常规写操作（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）**默认只预览、不改动**，必须加 `--apply` 才真正执行；`upgrade`、一键命令 `one-install` / `one-uninstall` 与 `completion install|uninstall` 默认直接生效，传 `--dry-run` 预览。 |
 | **journal** | 每次写操作的流水记录，出了问题可以 `journal rollback` 回滚。 |
 
 > 一句话记住最省事用法：直接运行 **`omf one-install`**（`one-key-install-ffmpeg` 的别名，默认完成解析、下载、安装、建立 `current` 与多 Shell PATH/env 配置；支持 `--proxy` 与 `--github-mirror gh-proxy` 加速），然后**开新终端**即可使用 `ffmpeg` 和 `one-more-ffmpeg`。
@@ -108,17 +108,20 @@ one-more-ffmpeg doctor                       # healthy: true
 | 命令 | 作用 | 会改东西吗 |
 |---|---|---|
 | `version` | 看版本 | 否 |
+| `resolve` / `download` | 解析官方或自定义来源版本元数据 / 按 release 下载并校验 SHA-256 | `resolve` 否；`download` 直接写下载缓存 |
 | `install --apply` | 从 release/artifact 校验+解压+建立 current，并默认配置多 Shell PATH/env（传 `--no-env` 或 `--no-current` 可跳过环境写入） | 是（默认 dry-run） |
+| `upgrade` | 自动继承当前安装来源与变体升级 FFmpeg，先校验切换新版本再删旧版本（`--save-old` 保留旧版，`--check`/`--dry-run` 预览） | 是（默认 apply） |
 | `env set --apply` | 单独接 PATH / 写 shim / 写多 Shell profile 与环境变量 | 是（默认 dry-run） |
+| `completion install` / `detect` / `uninstall` | 自动检测并安装/卸载动态自动补全（仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`） | `install`/`uninstall` 是（默认 apply，支持 `--dry-run`）；`detect` 否 |
 | `doctor` | 体检，看哪里没接好 | 否 |
 | `env status` | 看 current / PATH / 变量现状 | 否 |
-| `detect` | 扫描系统里**已有的**与受管目录下的 FFmpeg（自动去重 POSIX shim 与 junction） | 否 |
-| `uninstall --apply` | 把某版本移入 quarantine（省略 `--root` 时自动匹配 `current` 或唯一安装，可用 `--unset-env` 一并清理环境） | 是（默认 dry-run） |
-| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 一键安装 / 一键卸载（别名 `one-install` / `one-uninstall`，组合 download+install+env，默认直接生效，加 `--dry-run` 预览） | 是（默认 apply） |
-| `journal list` / `journal rollback --apply` | 看流水 / 回滚 | rollback 是 |
+| `detect` / `validate` | 扫描系统里**已有的**与受管目录下的 FFmpeg（自动去重 POSIX shim 与 junction） / 校验指定安装 | 否 |
+| `uninstall --apply` | 把某版本移入 quarantine（支持 `--installation-id` 同时识别 `detect`/`install` ID、省略定位时自动匹配 `current` 或唯一安装、`--unset-env` 清理环境、`--purge` 彻底删除） | 是（默认 dry-run） |
+| `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 一键安装 / 一键卸载（别名 `one-install`/`one-key-install`、`one-uninstall`/`one-key-uninstall`，组合 download+install+env，默认直接生效，加 `--dry-run` 预览；一键卸载支持 `--purge`） | 是（默认 apply） |
+| `journal list` / `journal rollback --apply` | 看流水 / 回滚（支持 `install`、未 `--purge` 的 `uninstall`、`env-set`、`env-unset`） | rollback 是 |
 | `provider list` / `provider add --apply` | 看 / 添加 provider | add 是（默认 dry-run） |
-| `capabilities` / `capabilities <kind>` / `capabilities options` / `capabilities topic <topic>` | 检查 FFmpeg 19 项能力、常用参数与组件选项（自动发现、完整可读标志、枚举可选值、带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
-| `update` / `update --apply` | 检查新版（严格只读） / 自更新本程序 | apply 是（默认 dry-run） |
+| `capabilities` / `capabilities <kind>` / `capabilities options` / `capabilities common-args` / `capabilities topic <topic>` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件选项（自动发现、完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
+| `update` / `update --apply` / `update --recover` | 检查新版（严格只读，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
 > **按需查看可复现 FFmpeg 命令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 命令行以保持终端清爽；如需查看并手动复现 OneMoreFFmpeg 实际执行的 FFmpeg 指令，传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
 
@@ -207,13 +210,20 @@ omf install --release release.json --apply
 ## 7. 切换 / 卸载 / 回滚
 
 ```bash
-# 装新版本会自动把 current 切过去
+# 升级 FFmpeg（推荐）：自动继承当前来源与变体，先切新再删旧
+omf upgrade --check                        # 仅检查是否有新版 FFmpeg
+omf upgrade                                # 自更新 FFmpeg 并删除旧版本
+omf upgrade --save-old                     # 自更新 FFmpeg 并保留旧版本
+
+# 或手动分步装新版本（也会自动把 current 切过去）
 omf resolve --json > release.json && omf download --release release.json && omf install --release release.json --apply
 
-# 卸载当前或指定版本（移入 quarantine，不是真删，可恢复）
-omf uninstall --apply                      # 自动定位 active current 或唯一托管安装
-omf uninstall --current --unset-env --apply # 卸载并同时清理托管环境变量与 shim
-omf one-key-uninstall-ffmpeg               # 一键卸载（别名 one-uninstall，等价于 unset-env + uninstall --apply）
+# 卸载当前或指定版本（默认移入 quarantine，可恢复；加 --purge 彻底删除）
+omf uninstall --apply                                       # 自动定位 active current 或唯一托管安装
+omf uninstall --current --unset-env --apply                 # 卸载并同时清理托管环境变量与 shim
+omf uninstall --installation-id inst-... --apply            # 按 detect 或 install 输出的 ID 精准卸载
+omf uninstall --installation-id inst-... --purge --apply    # 彻底删除，不进 quarantine
+omf one-key-uninstall-ffmpeg                                # 一键卸载（别名 one-uninstall，等价于 unset-env + uninstall --apply）
 
 # 看历史事务
 omf journal list
@@ -244,8 +254,8 @@ ffmpeg -version
 omf doctor                 # healthy: true
 ```
 
-> 实在不行可以删除 data-root 重来，但**先执行 `env unset --apply`**：`env set --apply` 还写过 `~/.local/bin` shim、`~/.profile` 托管块或注册表变量，仅删目录会留下失效条目（见上一节）。清空 data-root 本身：
-> Linux `rm -rf ~/.local/share/onemoreffmpeg`，然后从 §2 重新走一遍。
+> 实在不行可以删除 data-root 重来，但**先执行 `env unset --apply`**（如装过补全也先 `completion uninstall`）：Linux 的 `env set --apply` 写过 `~/.local/bin` shim 以及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，Windows 写过 HKCU 用户 `PATH` 与受管 `one-more-ffmpeg.cmd`，仅删目录会留下失效条目。清空 data-root 本身：
+> Linux `rm -rf ~/.local/share/onemoreffmpeg`，Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，然后从 §2 重新走一遍。
 
 ---
 
@@ -254,9 +264,10 @@ omf doctor                 # healthy: true
 工具能**自己更新自己**（只更新 CLI 程序，不影响已安装的 FFmpeg）：
 
 ```bash
-omf update            # 只检查有没有新版，不改动（默认 dry-run）
+omf update            # 只检查有没有新版，不改动（默认 dry-run，附更新日志与 Releases 链接）
 omf update --apply    # 下载新版、校验 SHA-256、原子替换当前程序
-omf update --json     # 机器可读输出；外部程序据此决定是否提示用户
+omf update --recover  # 崩溃中断后的恢复与遗留 .old 清理
+omf update --json     # 机器可读输出；外部程序据此决定是否提示用户（含 changelog_url / release_url）
 ```
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；

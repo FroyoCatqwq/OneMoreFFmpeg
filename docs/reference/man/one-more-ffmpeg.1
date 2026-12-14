@@ -5,6 +5,7 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .B one-more-ffmpeg
 .RI [ --json ]
 .RI [ --raw ]
+.RI [ --config " PATH" | -c " PATH" ]
 .RI [ --proxy " URL" ]
 .RI [ --github-mirror " MODE" ]
 .RI [ --log-level " LEVEL" ]
@@ -32,9 +33,17 @@ in config) to print reproducible commands to stderr (never under
 Regular write commands are
 dry-run by default and require
 .B --apply
-to change files; one-key commands apply by default (use
+to change files;
+.BR upgrade ,
+one-key commands, and
+.B completion install|uninstall
+apply by default (use
 .B --dry-run
-to preview); download and capability cache writes are immediate.
+to preview, or
+.B --check
+for
+.BR upgrade );
+download and capability cache writes are immediate.
 .SH CONFIGURATION
 No configuration file means built-in defaults. The program prints nothing on
 start-up and writes no marker files. The data root
@@ -130,8 +139,10 @@ applies by default unless
 .B --dry-run
 is specified).
 .TP
-.B one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--json]
-Unset managed environment settings and quarantine the active or
+.B one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--purge] [--json]
+Unset managed environment settings and quarantine (or permanently delete with
+.BR --purge )
+the active or
 sole managed installation (aliases:
 .BR one-uninstall ,
 .BR one-key-uninstall ;
@@ -193,7 +204,8 @@ env set writes HKCU environment on Windows and shims plus ~/.profile, ~/.bashrc,
 ~/.zshrc and ~/.config/fish/conf.d/onemoreffmpeg.fish on Linux;
 new terminals are required to see the new PATH.
 provider add uses a cross-process lock around read-modify-write. install,
-uninstall and env writes hold a global data-root transaction lock
+uninstall, upgrade, one-key commands, env writes and journal rollback hold a
+global data-root transaction lock
 (.transaction.lock); a busy lock exits 1 with OMF-E6009.
 .SH FILES
 .TP

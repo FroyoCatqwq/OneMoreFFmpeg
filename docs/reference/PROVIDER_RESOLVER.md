@@ -1,6 +1,6 @@
 # Provider 解析细则
 
-> 状态：v1.2.5 现行；默认 **official**（FFmpeg-Builds latest 快照）+ 可选自定义 URL provider。
+> 状态：v1.2.13 现行；默认 **official**（FFmpeg-Builds latest 快照）+ 可选自定义 URL provider。
 > CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)；错误码见 [`ERROR_CODES.md`](ERROR_CODES.md)
 
 ---
@@ -30,7 +30,7 @@
 
 ## 3. 校验来源
 
-- **官方来源（`official`）**：从 FFmpeg-Builds `latest` release 的 `checksums.sha256` 读取目标资产 SHA-256；
+- **官方来源（`official`）**：从 GitHub Releases API 返回的目标资产原生 **`digest`** 字段（`sha256:...`）读取目标资产 SHA-256（不再依赖独立的 `checksums.sha256` 文件）；
 - **自定义 direct 模式**：登记的 `asset_sha256` 为必需 pin；若配置 `checksums_url` 则同时拉取并验证一致，不一致或拉取失败返回错误；
 - **自定义 directory 模式**：按静态目录命名规则组装资产 URL，并从目录内 `checksum.sha256` 拉取校验值。
 
@@ -49,6 +49,6 @@
 
 - 旧的 btbn / bnqdzj-nonfree 内置 provider、ffmpeg.org 官网版本列表与 `release list`/`release install` 命令已移除；
 - v1.1.2 新增的 **official** provider 是直接按 FFmpeg-Builds 官方推荐的 `latest` release 解析资产，**不是**恢复旧的内置来源或版本目录；
-- `--release-line` 仅用于 official 选择 line（默认 `master`；`n*` 稳定版暂不支持），`--release-tag`/`--snapshot` 未恢复。
+- `--release-line` 用于 `official` 选择 line（默认 `master`；`n*` 稳定版暂不支持）以及自定义 `directory` 模式显式指定稳定版本或快照 build id（自定义 `direct` 模式拒绝并返回 `OMF-E7001`）；`--release-tag`/`--snapshot` 未恢复。
 
 详见 [`PROVIDERS.md`](PROVIDERS.md) 的当前来源模型。

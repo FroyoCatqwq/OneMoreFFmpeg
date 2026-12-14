@@ -1,7 +1,7 @@
 # 技术点与注意点
 
 > 状态：v1.2.13 现行，CLI 外部契约已冻结
-> Go：`go.mod` 声明 `go 1.27`；CI 采用 `1.27.x` 补丁版本
+> Go：`go.mod` 声明 `go 1.27.5`；CI 采用 `1.27.x`（`check-latest: true`）最新补丁版本
 > 平台：Windows x64 + Linux x86_64
 > 当前范围：CLI-first；不做包管理器识别；不做 Go API / 插件
 
@@ -16,11 +16,13 @@ go1.27.0
 go1.27.1
 go1.27.2
 go1.27.3
+go1.27.4
+go1.27.5
 go1.27.x
 ```
 
-`go.mod` 声明 `go 1.27`（不锁定补丁号），CI 使用 `1.27.x` 浮动补丁版本。
-补丁版本由 CI/mise 的 `1.27.x` 浮动，不需要为每个补丁写 ADR。
+`go.mod` 当前声明 `go 1.27.5`（随最新安全补丁升级，修复 `go1.27.4` 标准库已知漏洞），CI 使用 `1.27.x`（`check-latest: true`）最新补丁版本。
+常规补丁升级不需要单独写 ADR。
 
 Go 业务代码已在 Phase 1–7 全部实现并通过测试；项目状态与现行文档见根 [`README.md`](../../README.md) 与 [`docs/README.md`](../README.md)。
 
@@ -67,22 +69,26 @@ Windows/Linux 可用
 许可证清晰
 ```
 
-Phase 1 建议采用：
+当前实际采用的主要直接依赖（完整清单见 `go.mod` 与 [`依赖决策记录`](adr/0002-dependencies.md) §8）：
 
 | 类别 | 库 |
 |---|---|
 | CLI | `github.com/urfave/cli/v3` |
 | TOML 1.1 | `github.com/pelletier/go-toml/v2` |
+| GitHub API | `github.com/google/go-github/v93` |
 | 日志 | `log/slog` + `github.com/lmittmann/tint` |
+| 文件锁 | `github.com/gofrs/flock` |
 | 并发 | `golang.org/x/sync` |
-| 系统 API | `golang.org/x/sys` / `golang.org/x/term` |
+| 系统 API | `golang.org/x/sys` |
 | TTY | `github.com/mattn/go-isatty` |
 | 压缩 | `github.com/klauspost/compress` |
 | xz | `github.com/ulikunitz/xz` |
+| 表格 / 进度条 / 缓存 / 美化 | `github.com/jedib0t/go-pretty/v6`、`github.com/vbauerster/mpb/v8`、`github.com/maypok86/otter/v2`、`github.com/tidwall/pretty` |
 | HTTP retry | `net/http` 自带指数退避与 `Retry-After` 解析（`internal/feature/provider/github`、`internal/feature/selfupdate`） |
-| 限流 | `golang.org/x/time/rate` |
 | 可读大小 | `github.com/dustin/go-humanize` |
-| 测试 | `github.com/stretchr/testify` |
+| 测试 / Schema | `github.com/stretchr/testify`、`github.com/rogpeppe/go-internal`、`github.com/santhosh-tekuri/jsonschema/v6` |
+
+> 注：早期规划中曾评估过的 `golang.org/x/term`、`golang.org/x/time/rate`、`sethvargo/go-retry` 当前均**不在** `go.mod` 中。
 
 完整版本、时间与拒绝理由见 [`依赖决策记录`](adr/0002-dependencies.md)。
 
@@ -126,7 +132,7 @@ Phase 1 建议采用：
 - 禁止 `file://` 与 URL 内嵌凭据；
 - 限制重定向次数与下载大小；
 - 大文件下载超时只约束连接阶段（dial / TLS 握手 / 响应头），不设整体 `http.Client.Timeout`，避免大资产与自更新包在慢链路上被 body 读取超时中断；代理支持 `--proxy`、`ONE_MORE_FFMPEG_PROXY`、`config.toml` 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`；`ca_path` 私密 CA 透传至 resolve / download / install / update；公开 GitHub 资产支持 `gh-proxy` 镜像回退加速；
-- 使用 checksums.sha256；
+- 校验来源：`official` provider 读取 GitHub Release Asset 原生 `digest`（`sha256:...`）；自定义 `directory` 模式读取 `checksum.sha256`；自定义 `direct` 模式强制 `--sha256` pin（可选 `--checksums-url` 二次核对）；
 - direct URL 必须显式提供 SHA-256；
 - 先下载到临时文件，再原子移动；
 - 下载完成前不执行、不解压；
@@ -161,7 +167,7 @@ Phase 1 建议采用：
 - 权限错误聚合而不是终止；
 - 最大深度、最大文件数、总超时；
 - 只读，不打开文件内容，除非路径名匹配；
-- 结果按 hash 去重；
+- 结果按规范化 `root_dir` 去重（Windows 沿路径链解析 NTFS junction、Linux 映射受管 POSIX shim 回真实目录，二进制 hash 仅用于 `fingerprint` / `id`）；
 - 日志显示扫描进度和取消原因；
 - 当前不识别包管理器 shim / prefix，避免额外复杂度。
 
@@ -189,8 +195,7 @@ Phase 1 建议采用：
 - 可执行位；
 - XDG 目录；
 - `~/.local/bin` 是否已在 PATH；
-- 不写 `/etc/profile`；
-- 不写 root 拥有文件；
+- 用户级默认不写 `/etc/profile`、不写 root 拥有文件（仅在显式 `--system --apply` 且已提权时写入 `/usr/local/bin/*`、`/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish` 与条件性的 `/etc/zsh/zshenv`）；
 - `current` 用 symlink 或 directory pointer；
 - 不覆盖 `/usr/bin/ffmpeg`；
 - 当前不解析 Homebrew prefix；
@@ -207,7 +212,7 @@ Phase 1 建议采用：
 - parser 必须容错；
 - 保留 raw stdout hash；
 - 不按 provider 名称推断能力；
-- 不把 `-buildconf` 混入 v1 公开能力集合；
+- 除 `-buildconf` 外，全部 FFmpeg 调用统一附加 `-hide_banner`；`-buildconf` 已纳入 v1 公开能力集合（全量 19 项探测 / 15 类单列表），解析采用 Shell 引号感知分词；
 - `-h <topic>` 必须 allowlist；
 - 未知行进入 warnings，不让整个命令失败；
 - 缓存必须包含二进制 hash 与 schema 版本。
@@ -252,8 +257,8 @@ Phase 1 建议采用：
 ## 13. 许可证注意点
 
 - 本项目采用 GPL-3.0-only，见根目录 `LICENSE` 与 [`许可证决策`](adr/0003-license.md)；
-- BtbN GPL/LGPL 与 BnqDzj nonfree 不是同一合规模型；
-- BnqDzj nonfree 二进制不得进入 public GitHub Release；
+- `official`（FFmpeg-Builds）GPL/LGPL 与 nonfree 变体不是同一合规模型；
+- nonfree 二进制不得进入 public GitHub Release（需要用户显式 `--allow-nonfree` 仅本地使用）；
 - 不随源码仓库提交任何 FFmpeg 二进制；
 - 不把 nonfree 资产缓存上传为 CI artifact；
 - `install.json` 记录 `redistributable`；
@@ -273,8 +278,8 @@ Phase 1 建议采用：
 - checksum 故意错误测试；
 - zip slip / tar escape 测试；
 - PATH rollback 测试；
-- 真机集成：BtbN 与 BnqDzj 各至少一次；
-- CI 双平台 + Go 1.27.x。
+- 真机集成：官方 `official`（FFmpeg-Builds）与自定义 URL（direct / directory）各至少一次；
+- CI 双平台 + Go 1.27.x；发布前必须按 [`VERSIONING.md`](../reference/VERSIONING.md) §2.1 执行全量文档对齐核查。
 
 当前不做：
 

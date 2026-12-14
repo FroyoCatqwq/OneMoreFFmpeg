@@ -5,7 +5,7 @@
   "data": {
     "schema": "onemoreffmpeg.env-status/v1",
     "current_type": "directory_junction",
-    "current_target": "D:/OneMoreFFmpeg/apps/btbn/autobuild-2026-11-09-12-42/0123456789abcdef",
+    "current_target": "D:/OneMoreFFmpeg/apps/official/latest/0123456789abcdef",
     "path_contains_current": true,
     "resolved_ffmpeg": "D:/OneMoreFFmpeg/current/bin/ffmpeg.exe",
     "variables": {

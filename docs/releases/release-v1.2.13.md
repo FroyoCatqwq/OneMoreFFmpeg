@@ -51,7 +51,7 @@ one-more-ffmpeg --log-level debug capabilities formats --no-cache
 
 ## 验证
 
-- **全量单元测试（`go test -count=1 ./...`）**：全部 35 个包通过（含 `contracts` 冻结测试与新增 `formats` / `buildconf` / `-hide_banner` 单测）；
+- **全量单元测试（`go test -count=1 ./...`）**：全部 35 个含测试包通过（共 36 个包，含 `contracts` 冻结测试与新增 `formats` / `buildconf` / `-hide_banner` 单测）；
 - **并发竞争检测（`go test -race -count=1`）**：核心包 0 data races；
 - **代码质量与安全门禁**：`gofmt`、`go vet`（Windows + Linux 交叉）、`golangci-lint v2.16.0`（含 `gosec`）、`govulncheck v1.11.0`（0 vulnerabilities）及全部 fuzz smoke 通过；
 - **Python 3.15 端到端测试**：`pytest`（56 passed, 1 skipped）与 `Robot Framework` 全量通过。

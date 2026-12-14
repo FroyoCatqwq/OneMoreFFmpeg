@@ -8,10 +8,10 @@ Go 工具链要求 `*_test.go` 与被测包**同目录**（内部测试 `package
 
 | 位置 | 覆盖 |
 |---|---|
-| `internal/{core,infra,app,feature}/<pkg>/*_test.go` / `internal/cli/*_test.go` | 对应包的单元测试（core: `buildinfo`/`contracts`/`errors`/`model`；infra: `cache`/`checksum`/`config`/`ffexec`/`fsatomic`/`lock`/`logging`/`netpolicy`/`output`/`paths`/`platform`；`app`；feature: `archive`/`capabilities`/`detect`/`doctor`/`download`/`env`/`install`/`journal`/`provider`/`selfupdate`） |
+| `internal/{core,infra,app,feature}/<pkg>/*_test.go` / `internal/cli/*_test.go` | 对应包的单元测试（core: `buildinfo`/`contracts`/`errors`/`model`；infra: `cache`/`checksum`/`config`/`ffexec`/`fsatomic`/`lock`/`logging`/`netpolicy`/`output`/`paths`/`platform`；`app`；feature: `archive`/`capabilities`/`completion`/`detect`/`doctor`/`download`/`env`/`install`/`journal`/`provider`（含子包）/`selfupdate`） |
 | `internal/<pkg>/*_internal_test.go` | 需要访问包内未导出符号的白盒测试 |
 | `internal/<pkg>/*_fuzz_test.go` | fuzz 目标 |
-| `cmd/one-more-ffmpeg/script_test.go` + `testdata/*.txtar` | testscript CLI 脚本测试 |
+| `cmd/one-more-ffmpeg/{main_test.go,script_test.go}` + `testdata/*.txtar` | CLI 入口与 testscript 脚本测试 |
 
 运行：`mise exec -- go test ./...`、`mise run fuzz`、`mise run quality`。
 
@@ -27,15 +27,16 @@ Go 工具链要求 `*_test.go` 与被测包**同目录**（内部测试 `package
 | `test/e2e/bats/cli.bats` | Bats（Linux shell）流程 |
 | `test/e2e/conftest.py` / `pytest.ini` / `requirements.txt` | pytest 配置与 fixture |
 
-运行：`mise run e2e-pytest`、`mise run e2e-robot`、`mise run e2e-bats`。
+运行：`mise run e2e-pytest`、`mise run e2e-robot`、`mise run e2e-all`（pytest + Robot，通过 `uv` 使用 Python 3.15）、`mise run e2e-bats`。
 
-## 3. 测试基础设施（`test/infra/`）
+## 3. 测试基础设施（`test/infra/` 与 Docker）
 
 | 路径 | 用途 |
 |---|---|
-| `test/infra/remote_linux.py` | 通过 SSH 把仓库部署到 Linux CI 服务器并运行全套 e2e（含 Docker 全新环境） |
+| `test/infra/remote_linux.py` | 通过 SSH 把仓库部署到 Linux 服务器并运行 `go test` + `pytest` + Robot + Bats（`bats-core v1.14.0`）全套 e2e |
+| `Dockerfile` / `docker-compose.yml` | 独立 Linux 容器化全新环境 e2e（服务 `e2e-fresh`，Go 1.27 + Python 3.15） |
 
-运行：`mise run e2e-linux-server`（需 `OMF_LINUX_SERVER_INFO` 或本地 `Linux-Server-Info.txt`）。
+运行：`mise run e2e-linux-server`（需 `OMF_LINUX_SERVER_INFO` 或本地 `Linux-Server-Info.txt`）；Docker 全新环境可用 `docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh`。
 
 ## 4. 运行产物
 

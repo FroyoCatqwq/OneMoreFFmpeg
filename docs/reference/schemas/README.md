@@ -19,7 +19,7 @@
 - 错误码以 `ERROR_CODES.md` 为准；
 - **全部 21 个冻结命令均已实现**（含 `env.*` / `doctor` / `uninstall` / `upgrade` / `journal.list|rollback` / `capabilities` 单列表与单 topic / `update` / `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`），
   19 个 `data.schema` 全为 `/v1`；命令集与 schema 集已冻结，由 `internal/core/contracts/freeze_test.go` 守护。
-- `provider-resolve.example.json` 已按 D1 使用真实可达组合：`release_tag=latest` + `release_id` + `published_at` + `asset_sha256`；示例中的 SHA-256 仍是占位值，真实解析必须来自 checksums 或上游 API。
+- `provider-resolve.example.json` 使用自定义 direct 模式真实可达的完整 pin 组合（`provider=my-ffmpeg`、`repository=custom`、`release_tag=direct-<sha16>` + `release_id` + `published_at` + `asset_sha256`）；示例中的 SHA-256 仍是占位值，真实解析来自官方 GitHub API `digest`、目录模式 `checksum.sha256` 或直链 `--sha256` pin。
 - release / artifact / provider-list / provider-add 示例已由 `internal/core/contracts` 做字段级校验（HTTPS、SHA-256、RFC 3339、枚举、nonfree 不可再分发）。
 
 文件：

@@ -60,9 +60,9 @@ GPL-3.0-only 只覆盖 OneMoreFFmpeg 自己的代码与文档，不自动覆盖�
 
 规则不变：
 
-- BtbN GPL 资产：按其 GPL 条款使用；
-- BtbN LGPL 资产：按其 LGPL 条款使用；
-- BnqDzj nonfree 资产：不可公开再分发；
+- 官方（`official`，FFmpeg-Builds；历史文档曾作 BtbN）GPL 资产：按其 GPL 条款使用；
+- 官方 LGPL 资产：按其 LGPL 条款使用；
+- nonfree 资产（历史文档曾作 BnqDzj，现由 `official` nonfree 变体或自定义 URL 提供，需 `--allow-nonfree`）：不可公开再分发；
 - nonfree 二进制不进入 public GitHub Release；
 - 不把 FFmpeg 二进制提交到 Git；
 - 不把 nonfree 资产上传为公开 CI artifact；
@@ -73,7 +73,7 @@ GPL-3.0-only 只覆盖 OneMoreFFmpeg 自己的代码与文档，不自动覆盖�
 
 ## 5. 对依赖库的影响
 
-当前建议依赖：
+Phase 1 历史建议依赖（当前实际依赖以 [`ADR-0002`](0002-dependencies.md) §8 与 [`THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md) 为准，`golang.org/x/term`、`golang.org/x/time`、`sethvargo/go-retry` 均已不在 `go.mod` 中）：
 
 ```text
 urfave/cli/v3

@@ -5,10 +5,10 @@
   "data": {
     "schema": "onemoreffmpeg.version/v1",
     "name": "OneMoreFFmpeg",
-    "version": "1.0.1",
+    "version": "1.2.13",
     "go_version": "go1.27.5",
     "git_commit": "0000000000000000000000000000000000000000",
-    "build_time": "2026-11-10T00:00:00Z",
+    "build_time": "2026-12-14T00:00:00Z",
     "os": "windows",
     "arch": "amd64"
   }

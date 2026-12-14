@@ -17,6 +17,8 @@ Get-FileHash .\one-more-ffmpeg-v1.2.13-windows-amd64.exe -Algorithm SHA256
 
 # 可直接运行一键安装 FFmpeg 并自动将 ffmpeg 与 one-more-ffmpeg 加入用户 PATH：
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe one-install
+# 可选：自动检测当前 Shell（pwsh / powershell）并一键安装动态补全（不支持 cmd）：
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe completion install
 # 如需代理或优先走 gh-proxy 加速：
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe --github-mirror gh-proxy one-install
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe --proxy socks5://127.0.0.1:1080 one-install
@@ -32,6 +34,8 @@ chmod +x one-more-ffmpeg-v1.2.13-linux-amd64
 ./one-more-ffmpeg-v1.2.13-linux-amd64 version
 # 一键安装 FFmpeg 并配置 bash/zsh/fish shims 与 profile：
 ./one-more-ffmpeg-v1.2.13-linux-amd64 one-install
+# 可选：自动检测当前 Shell（bash / zsh / fish）并一键安装动态补全：
+./one-more-ffmpeg-v1.2.13-linux-amd64 completion install
 ```
 
 ## 校验和验证
@@ -39,7 +43,7 @@ chmod +x one-more-ffmpeg-v1.2.13-linux-amd64
 每个 Release 提供 `SHA256SUMS.txt`，覆盖 Windows / Linux 双平台二进制：
 
 ```bash
-sha256sum -c SHA256SUMS.txt --ignore-missing        # Linux/macOS
+sha256sum -c SHA256SUMS.txt --ignore-missing        # Linux
 # Windows PowerShell:
 Get-FileHash .\one-more-ffmpeg-v1.2.13-windows-amd64.exe -Algorithm SHA256
 ```
@@ -48,11 +52,12 @@ Release 同时附带 Sigstore build provenance attestation，可用 `gh attestat
 
 ## 保持更新
 
-工具可检查并更新自身（支持 `--proxy` 与 `--github-mirror`）：
+`update` 用于检查并自更新 OneMoreFFmpeg CLI 本身（支持 `--proxy` 与 `--github-mirror`；如需升级受管 FFmpeg 二进制，请使用 `one-more-ffmpeg upgrade` / `upgrade --save-old`）：
 
 ```bash
-one-more-ffmpeg update            # 仅检查，输出是否有新版本
+one-more-ffmpeg update            # 仅检查，输出是否有新版本及更新日志/Releases 链接
 one-more-ffmpeg update --apply    # 下载校验后原子替换自身
+one-more-ffmpeg update --recover  # 崩溃中断后的恢复与遗留 .old 清理
 ```
 
 `--apply` 会校验新版本的 SHA-256 digest 并原子替换，失败自动回滚；Windows 上旧版本改名为 `.old` 并在下次 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读）。`--json` 下 stdout 只输出 JSON 信封，进度与日志走 stderr。

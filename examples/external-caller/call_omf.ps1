@@ -32,7 +32,7 @@ foreach ($check in $report.checks) {
 
 $detected = Invoke-Omf @("detect")
 if (-not $detected.installations -or $detected.installations.Count -eq 0) {
-    Write-Output "no FFmpeg discovered; install one first (see docs/HOWTO.md)"
+    Write-Output "no FFmpeg discovered; install one first (see docs/guides/HOWTO.md)"
     exit 0
 }
 $root = $detected.installations[0].root_dir

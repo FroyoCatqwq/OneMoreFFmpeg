@@ -4,7 +4,7 @@
 > 当前版本 **v1.2.13**（唯一受支持版本）；CLI 外部契约（21 个命令 / 19 个 `/v1` schema）保持冻结兼容。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
-本目录按用途分为四类（guides / reference / development / releases）；描述当前 `main` 分支的现行实现。
+本目录按用途分为五类（guides / reference / deployment / development / releases）；描述当前 `main` 分支的现行实现。
 
 ## 1. 上手与使用（guides/）
 
@@ -12,7 +12,7 @@
 |---|---|
 | [`guides/INSTALL.md`](guides/INSTALL.md) | 安装：手动二进制下载与 SHA-256 校验（无包管理器） |
 | [`guides/HOWTO.md`](guides/HOWTO.md) | 新手上手：一键安装（`one-install`）、下载代理与镜像加速、开新终端、`ffmpeg` 可用与排错 |
-| [`guides/USAGE.md`](guides/USAGE.md) | 详细教程：provider、resolve、download、install、capabilities、env、journal 的完整流程 |
+| [`guides/USAGE.md`](guides/USAGE.md) | 详细教程：provider、resolve、download、install、upgrade、uninstall、one-install/one-uninstall、capabilities、env、completion、journal、update 的完整流程 |
 | [`guides/INTEGRATION.md`](guides/INTEGRATION.md) | 外部项目如何调用 CLI（Python / PowerShell 示例） |
 | [`guides/MIGRATION.md`](guides/MIGRATION.md) | 版本间数据目录 / journal / 配置的迁移与回滚说明 |
 
@@ -34,7 +34,11 @@
 | [`reference/schemas/`](reference/schemas/README.md) | 19 个 `/v1` data schema 的 JSON Schema 与 golden 示例 |
 | [`reference/man/one-more-ffmpeg.1`](reference/man/one-more-ffmpeg.1) | Linux man 页 |
 
-## 3. 开发与决策（development/）
+## 3. 自建镜像与部署（deployment/）
+
+- [`deployment/README.md`](deployment/README.md) — 自定义 URL 目录模式静态文件服务器配置样例（Nginx / Apache httpd / Caddy / `nginx.repo`）。
+
+## 4. 开发与决策（development/）
 
 | 文档 | 用途 |
 |---|---|
@@ -43,24 +47,24 @@
 | [`development/E2E_TESTING.md`](development/E2E_TESTING.md) | 本机 / 远程 / Docker / CI 测试方式 |
 | [`development/adr/`](development/adr/) | 架构决策记录（依赖、许可证、provider pin、模块化架构） |
 
-## 4. 发布记录（releases/）
+## 5. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 完整变更记录；
 - [`releases/release-v1.2.13.md`](releases/release-v1.2.13.md) — 当前版本发布说明。
 
-## 5. 决策快照
+## 6. 决策快照
 
 | 项 | 值 |
 |---|---|
 | 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27.5`，CI 使用 `1.27.x` 最新补丁版本 |
 | 平台 | Windows x64 + Linux x86_64；`CGO_ENABLED=0` 纯 Go 交叉编译 |
-| CLI | `one-more-ffmpeg`（一键命令提供 `one-install` / `one-uninstall` 子命令别名） |
+| CLI | `one-more-ffmpeg`（一键命令提供 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall` 子命令别名） |
 | 安装来源 | 默认 official（FFmpeg-Builds latest 快照，gpl/static/x86_64）+ 可选自定义 URL |
-| 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`）与 `--github-mirror`（默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
+| 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）与 `--github-mirror`（`ONE_MORE_FFMPEG_GITHUB_MIRROR`，默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
 | 能力命令 | 19 项 FFmpeg 探测（含 `-hide_banner -formats`；除 `-buildconf` 外统一 `-hide_banner`；完整可读标志 + 原生表格默认解释 + 带锚点 `ffmpeg.org` 文档 + 常用参数与枚举 `values` 解析） |
 | 对外契约 | 21 个冻结命令 / 19 个 `/v1` data schema / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
 | 外部集成 | 只调用 CLI 可执行文件；不提供 Go API / 插件 / JSON-RPC / C ABI |
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
-| 质量门禁 | gofmt / vet / golangci-lint v2（含 gosec） / test -race / govulncheck / fuzz + Windows/Linux e2e |
+| 质量门禁 | gofmt / vet / golangci-lint v2.16.0（含 gosec） / `go test -count=1 ./...`（`CGO_ENABLED=0`；核心包手工补跑 `-race`） / govulncheck v1.11.0 / fuzz + Windows/Linux e2e |
 | 当前基线 | **v1.2.13**（唯一受支持版本） |

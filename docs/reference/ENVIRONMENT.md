@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> 状态：v1.2.5 现行，CLI 外部契约已冻结
+> 状态：v1.2.13 现行，CLI 外部契约已冻结
 > 原则：默认只读、显式写入、先备份后修改、可回滚
 > 当前不做包管理器识别与包管理器共存逻辑
 
@@ -23,7 +23,7 @@
 
 Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_DIR` / `ONE_MORE_FFMPEG_DIR` / `LAE_FFMPEG_DIR`）报告，进程环境中诸如 `ffmpeg_dir` 的小写写法也会被识别并归一到规范名。
 
-默认作用域为用户级。`env set/unset --system` 切换到系统级（Windows HKLM 系统环境；Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh`）。授权：已提权（root/Administrator）直接放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（consent 不能替代提权），否则 `OMF-E6003`。工具绝不自动提权。权限模型与系统要求见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
+默认作用域为用户级。`env set/unset --system` 切换到系统级（Windows HKLM 系统环境；Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。授权：已提权（root/Administrator）直接放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（consent 不能替代提权），否则 `OMF-E6003`。工具绝不自动提权。权限模型与系统要求见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
 
 ### 1.1 data root 解析
 
@@ -44,7 +44,9 @@ Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_
 ├─ current -> apps/<...>
 ├─ current.pointer          # Windows 无 symlink 权限时的回退
 ├─ journal/<id>.json
+├─ quarantine/<journal-id>/ # 卸载/强制重装时的隔离目录
 ├─ tmp/<journal-id>/        # 安装临时目录
+├─ .transaction.lock        # 跨进程全局事务锁
 ├─ config.toml
 └─ providers.toml
 ```
@@ -102,7 +104,7 @@ ONE_MORE_FFMPEG_DIR=<data-root>/current
 - 只修改当前用户 PATH；
 - 不修改 machine PATH，除非 `--system --apply` 且已提权；
 - 不删除 PATH 中已有项；
-- 不改变 PATH 顺序，固定追加 `current/bin`；
+- 不改变 PATH 顺序，固定追加 `current/bin`（同时将 `one-more-ffmpeg` 所在目录加入 PATH，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd` 包装脚本）；
 - 写入前保存旧值到 journal；
 - 写入后广播 `WM_SETTINGCHANGE`；
 - 新进程才生效，当前进程不假装已生效。
@@ -149,9 +151,10 @@ Chocolatey
 示例：
 
 ```text
-~/.local/bin/ffmpeg  -> <data-root>/current/bin/ffmpeg
-~/.local/bin/ffprobe -> <data-root>/current/bin/ffprobe
-~/.local/bin/ffplay  -> <data-root>/current/bin/ffplay
+~/.local/bin/ffmpeg          -> <data-root>/current/bin/ffmpeg
+~/.local/bin/ffprobe         -> <data-root>/current/bin/ffprobe
+~/.local/bin/ffplay          -> <data-root>/current/bin/ffplay
+~/.local/bin/one-more-ffmpeg -> <current one-more-ffmpeg executable>
 ```
 
 shim 由本项目管理，卸载时按 journal 删除；不删除同名但非本项目创建的文件。

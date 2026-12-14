@@ -1,7 +1,7 @@
 # 平台环境变量与 current 指针细则
 
-> 状态：v1.2.5 现行，CLI 外部契约已冻结
-> 日期：2026-11-10
+> 状态：v1.2.13 现行，CLI 外部契约已冻结
+> 日期：2026-12-14
 > 配套：[`ENVIRONMENT.md`](ENVIRONMENT.md)、[`ERROR_CODES.md`](ERROR_CODES.md)、[`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
 ---
@@ -35,7 +35,7 @@ v1 支持三种实现：
 | `symlink` | junction 失败时回退（开发者模式 / sudo / gsudo） | 默认 | 目录 symlink |
 | `pointer_file` | 回退 | 回退 | 写 `current.pointer` 指向版本化目录 |
 
-junction 限制：目标必须已存在；本机路径写入 `\??\<path>` 替换名，UNC 网络路径（`\\server\share`）写入 `\??\UNC\server\share`，因此支持本机跨卷与 UNC 目标。Windows 回退链为 junction → 目录 symlink → `pointer_file`；symlink 需要开发者模式（Win10 1809+）、Win11 24H2 `sudo` 或 `gsudo`（见 `scripts/elevate.ps1`、`scripts/enable-developer-mode.ps1`）。`ReplaceLink` 返回实际创建的 kind。
+junction 限制：目标必须已存在；本机路径写入 `\??\<path>` 替换名，UNC 网络路径（`\\server\share`）写入 `\??\UNC\server\share`，因此支持本机跨卷与 UNC 目标。创建 junction 后会通过 `os.Stat` 验证可遍历性（用于捕获 Windows 受限沙盒的 `ERROR_UNTRUSTED_MOUNT_POINT` 并回退）。Windows 回退链为 junction → 目录 symlink → `pointer_file`；symlink 需要开发者模式（Win10 1809+）、Win11 24H2 `sudo` 或 `gsudo`（见 `scripts/elevate.ps1`、`scripts/enable-developer-mode.ps1`）。`ReplaceLink` 返回实际创建的 kind。
 
 目录布局：
 
@@ -100,7 +100,7 @@ PATH 项处理：
 - 比较前规范化结尾反斜杠；
 - 使用 `filepath.Clean` 等价规范化；
 - PATH 顺序固定，CLI 不提供 `--prepend` 之类的调整参数；
-- 默认 append。
+- 默认 append（同时追加 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd` 包装脚本）。
 
 ### 3.3 写入流程
 
@@ -173,13 +173,14 @@ LAE_FFMPEG_DIR
 ~/.local/bin/ffmpeg
 ~/.local/bin/ffprobe
 ~/.local/bin/ffplay
+~/.local/bin/one-more-ffmpeg
 ```
 
 规则：
 
-- 写入带托管标记（`# OneMoreFFmpeg managed shim`）的 `#!/bin/sh` 脚本，`exec` 到 `<data-root>/current/bin/*`；目标路径用单引号包裹并转义其中的单引号，含空格/特殊字符的路径也安全；
-- 若 `~/.local/bin` 不存在，可创建；
-- 若 `~/.local/bin` 不在 PATH，默认在 `~/.profile` 维护托管块以持久化 PATH（可用 `--no-shell-rc` 跳过）；
+- 写入带托管标记（`# OneMoreFFmpeg managed shim`）的 `#!/bin/sh` 脚本，`exec` 到 `<data-root>/current/bin/*`（`one-more-ffmpeg` shim 指向当前 CLI 可执行文件）；目标路径用单引号包裹并转义其中的单引号，含空格/特殊字符的路径也安全；
+- 若 `~/.local/bin` 不存在，可创建（`--system` 作用域使用 `/usr/local/bin/*`）；
+- 默认在 `~/.profile`、`~/.bashrc`、`~/.zshrc` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块以持久化 PATH 与变量（可用 `--no-shell-rc` 跳过）；
 - 不写 `/etc/profile`；
 - 不写 `/etc/environment`；
 - 不调用 root；
@@ -192,13 +193,13 @@ LAE_FFMPEG_DIR
 ## 6. Linux shell rc
 
 `--no-shell-rc`（bool）可跳过修改 shell rc。**没有**「指定任意 rc 路径」的参数：
-写哪一份 profile 由平台规则与 `internal/feature/env/rollback_guard.go` 的白名单决定
-（`~/.profile` / `/etc/profile.d/onemoreffmpeg.sh`），这是防止 journal 被改写到任意路径的安全边界。
+写哪些 profile 由平台规则与 `internal/feature/env/rollback_guard.go` 的白名单决定，这是防止 journal 被改写到任意路径的安全边界。
 
 限制：
 
-- 只接受两个固定路径：用户级 `~/.profile` 与系统级 `/etc/profile.d/onemoreffmpeg.sh`
-  （系统级需要真实提权；不校验 owner，而是通过临时文件 + 原子 rename 替换）；
+- 仅接受受管白名单路径：
+  - 用户级：`~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；
+  - 系统级：`/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`，以及当 `/etc/zsh` 存在时的 `/etc/zsh/zshenv`（系统级需要真实提权；不校验 owner，而是通过临时文件 + 原子 rename 替换）；
 - 写入前备份到 `<data-root>/journal/profile-*.bak`；
 - 使用受控块（标记来自 `internal/feature/env` 的 `shellRCMarkerStart/End`）：
 
@@ -238,7 +239,7 @@ export PATH="..."
 
 - 先写 journal，再改系统；每步成功后更新记录；全部成功才标记 `committed`；
 - 失败自动 rollback 并置 `failed`（含 `error` / `undo_error`），保留现场；
-- journal 用 `lockedfile.Write` 原子写入，不保存 token / 密码；
+- journal 文件由 `internal/infra/fsatomic.WriteFile`（临时文件 + Sync + Rename）原子写入，不保存 token / 密码；
 - `doctor` 必须报告 pending journal；
 - 回滚时 `env` 记录强制校验 system scope 的提权状态与路径白名单。
 

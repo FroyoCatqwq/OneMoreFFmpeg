@@ -6,7 +6,7 @@
 
 ## 1. 第一次使用注意
 
-1. 写操作默认 dry-run：`install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要 `--apply` 才修改文件；一键命令 `one-key-install-ffmpeg`（别名 `one-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`）默认直接应用（可用 `--dry-run` 预览）；`download` 与能力缓存会立即写文件。
+1. 写操作默认 dry-run：`install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要 `--apply` 才修改文件；`upgrade`（支持 `--check`/`--dry-run`/`--save-old`）、一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）与 `completion install|uninstall` 默认直接应用（可用 `--dry-run` 预览）；`download` 与能力缓存会立即写文件。
 2. 所有命令默认输出精简人类可读文本；传入 `--json` 时 stdout 只输出 JSON、诊断写 stderr（脚本请始终加 `--json`）。
 3. 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；JSON 结果通过可选 `command_line` 字段提供可复现命令。
 4. 没有配置文件时使用内置默认值；启动时**不打印任何提示**，也不写标记文件。需要完整说明用 `--in-detail-usage` 或读本文档。
@@ -30,6 +30,9 @@
 只查一类能力、常用参数或单个 help topic（真正只运行对应 FFmpeg 命令，输出完整可读标志、缩进枚举可选值与带锚点的 FFmpeg 官方文档链接）：
 
 ```powershell
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities formats --match mp4
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities pix-fmts                  # 默认直接输出完整解释表格
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities pix-fmts --raw            # 加 --raw 输出 FFmpeg 原生原始表
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities encoders --match h264 --flags video
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities filters --flags timeline
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities options --match pix_fmt
@@ -55,10 +58,11 @@
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe resolve --json > release.json
 ```
 
-也可以注册自己的 URL + SHA-256（支持 http/https，`official` 与 `custom` ID 保留不可用）：
+也可以注册自己的 URL + SHA-256（直链模式）或自建索引目录（目录模式，支持 http/https，`official` 与 `custom` ID 保留不可用）：
 
 ```powershell
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe provider add --id my-mirror --mode directory --name ffmpeg --url https://example.invalid/ffmpeg/ --apply --json
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe provider list --json
 ```
 
@@ -80,7 +84,7 @@
 
 PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 UTF-16LE，程序也能读取，但建议显式指定编码。
 
-`install --apply` 会：校验归档 SHA-256 → 安全解压（支持 256 MiB+ 字典 `.tar.xz`）→ 保留 `bin/` 与 LICENSE/README → 运行 `ffmpeg -version` / `ffprobe -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。
+`install --apply` 会：校验归档 SHA-256 → 安全解压（支持 256 MiB+ 字典 `.tar.xz`）→ 保留 `bin/` 与 LICENSE/README → 运行 `ffmpeg -hide_banner -version` / `ffprobe -hide_banner -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。
 
 ## 5. 环境与健康检查
 
@@ -127,11 +131,11 @@ Windows `env set` 写 HKCU\Environment（包含 `<data-root>\current\bin` 与 `o
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe download --release .\release.json --log-level debug --json
 ```
 
-`update` 默认严格只读 dry-run；`--apply` 时按平台选产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--recover` 不能与两者同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
+`update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `changelog_url` / `release_url`）；`--apply` 时按平台选产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--recover` 不能与两者同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
 
-日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细）、`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。日志走 stderr，JSON 模式下为结构化 JSON handler，stdout 仍只有结果信封。
+日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细）、`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
 
-进度条：`download`、`install`、`one-install` 与 `update --apply` 输出进度。TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA）；CI（`CI` / `GITHUB_ACTIONS`）或输出重定向时改为阶段日志（`label: 25%` … `100%`，无控制字符）；`--json` 与 `--quiet` 不渲染。进度只写 stderr。
+进度条：`download`、`install`、`upgrade`、`one-install` 与 `update --apply` 输出进度。TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA）；在 CI（`CI` / `GITHUB_ACTIONS` / `GITLAB_CI`）、`TERM=dumb`、`NO_COLOR` 或非 TTY 输出重定向时改为阶段日志（`label: 25%` / `50%` / `75%` 与 `label: completed 100% (<size>)`，无控制字符）；`--json` 与 `--quiet` 不渲染。进度只写 stderr。
 
 ## 8. Linux man 页
 

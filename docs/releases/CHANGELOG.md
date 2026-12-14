@@ -13,7 +13,7 @@
 
 ### Changed
 - **除 `-buildconf` 外，所有 FFmpeg 调用统一附加 `-hide_banner`**：
-  - 统一在 `capabilities`（除 `-buildconf` 外的全部 18 个探测与 `-h [topic]` 帮助命令）、`detect`（`-version` / `-L`）、`doctor`（三件套 `-version`）与 `install`（三件套 `-version`）调用中传入 `-hide_banner`；`-buildconf` 显式保持不加 `-hide_banner`；
+  - 统一在 `capabilities`（除 `-buildconf` 外的全部 18 个探测与 `-h [topic]` 帮助命令）、`detect`（`-version` / `-L`）、`doctor`（三件套 `-version`）与 `install`（`ffmpeg` / `ffprobe` `-version` 校验）调用中传入 `-hide_banner`；`-buildconf` 显式保持不加 `-hide_banner`；
   - 能力缓存规格升级至 `capability-commands-v9`，确保旧缓存自动失效刷新。
 - **升级 Go 依赖、Python 版本与 CI 工具链至最新版本**：
   - 基于 Go `1.27.5` 升级全部 Go 模块至最新版本（`urfave/cli/v3` `v3.15.2`、`go-pretty/v6` `v6.9.6`、`mattn/go-runewidth` `v0.0.33`、`golang.org/x/sys` `v0.51.0`、`golang.org/x/text` `v0.45.0`、`golang.org/x/tools` `v0.54.0`），同步更新 `THIRD_PARTY_NOTICES.md`；

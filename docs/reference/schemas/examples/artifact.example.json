@@ -5,12 +5,12 @@
   "data": {
     "schema": "onemoreffmpeg.artifact/v1",
     "artifact_id": "art-0123456789abcdef",
-    "provider": "btbn",
-    "release_tag": "autobuild-2026-11-09-12-42",
-    "asset_name": "ffmpeg-n9.0-latest-win64-gpl-9.0.zip",
+    "provider": "official",
+    "release_tag": "latest",
+    "asset_name": "ffmpeg-master-latest-win64-gpl.zip",
     "asset_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-    "local_path": "D:/OneMoreFFmpeg/downloads/ffmpeg-n9.0-latest-win64-gpl-9.0.zip",
+    "local_path": "D:/OneMoreFFmpeg/downloads/0123456789abcdef/ffmpeg-master-latest-win64-gpl.zip",
     "verified": true,
-    "downloaded_at": "2026-11-10T00:00:00Z"
+    "downloaded_at": "2026-12-14T00:00:00Z"
   }
 }

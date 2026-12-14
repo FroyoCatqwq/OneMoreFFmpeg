@@ -1,8 +1,8 @@
 # 系统要求与权限模型
 
-> 状态：v1
-> 日期：2026-11-14
-> 适用：OneMoreFFmpeg CLI（Go 1.27，`CGO_ENABLED=0` 静态二进制）
+> 状态：v1.2.13 现行
+> 日期：2026-12-14
+> 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0` 静态二进制）
 
 ---
 
@@ -56,8 +56,8 @@ current 指针优先使用目录 **junction**（普通用户通常无需特权�
 
 OneMoreFFmpeg **绝不自动提权**（不会静默调用 `sudo` / `runas`）。
 
-- 默认所有写入都在用户级 data root 与用户环境（Windows `HKCU\Environment`、Linux `~/.local/bin` + `~/.profile`），普通用户即可完成。
-- 系统级操作（`env set/unset --system`：Windows `HKLM` 系统环境、Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh`）需要授权：
+- 默认所有写入都在用户级 data root 与用户环境（Windows `HKCU\Environment`、Linux `~/.local/bin` + `~/.profile`/`~/.bashrc`/`~/.zshrc`/`~/.config/fish/conf.d/onemoreffmpeg.fish`），普通用户即可完成。
+- 系统级操作（`env set/unset --system`：Windows `HKLM` 系统环境、Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）需要授权：
   - 进程**已提权**（Linux `root` / euid 0；Windows Administrator 提升令牌）→ 视为已授权，可直接操作；
   - **未提权 + dry-run**：传 `--authorize-system` 可预览将发生的改动；未传则 `OMF-E6003`（退出 2）；
   - **未提权 + `--apply`**：一律 `OMF-E6003`（退出 2）。`--authorize-system` 只记录用户同意，**不能替代提权**——写 HKLM / `/usr/local/bin` 必须由真正提权的进程执行，否则会产生半写入的系统作用域。
@@ -68,9 +68,9 @@ OneMoreFFmpeg **绝不自动提权**（不会静默调用 `sudo` / `runas`）。
 
 ## 3. 事务并发
 
-`install` / `uninstall` / `env set|unset|rollback` / `journal rollback` 的 `--apply` 路径持有全局 data root 事务锁 `<data-root>/.transaction.lock`，避免并发写互相交错。锁是 **OS 级 advisory lock**（Linux `flock` / Windows `LockFileEx`），绑定在打开的文件描述符上：持有进程崩溃时由内核自动释放，不存在"陈旧锁回收"的竞态，锁文件也不会被删除。活跃锁等待超过 5 秒返回 `OMF-E6009`（退出 1）。dry-run 预览不加锁。
+`install` / `uninstall` / `upgrade` / `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` / `env set|unset|rollback` / `journal rollback` 的实际写入路径持有全局 data root 事务锁 `<data-root>/.transaction.lock`，避免并发写互相交错。锁是 **OS 级 advisory lock**（Linux `flock` / Windows `LockFileEx`），绑定在打开的文件描述符上：持有进程崩溃时由内核自动释放，不存在"陈旧锁回收"的竞态，锁文件也不会被删除。活跃锁等待超过 5 秒返回 `OMF-E6009`（退出 1）。dry-run 预览不加锁。
 
 ## 4. 回滚路径白名单与只读不写盘
 
 - `env rollback` 从 journal 读取 shim 目录与 shell profile 路径时会做白名单校验（`internal/feature/env/rollback_guard.go`）：shim 目录仅接受 `~/.local/bin`（用户级）与 `/usr/local/bin`（系统级）——两者都在 data root **之外**，故不能用 data-root 包含判断；shell profile 仅接受受管白名单路径（用户级 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；系统级 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`、`/etc/zsh/zshenv`）；其余/相对/空白一律 `OMF-E7001`。这防止有人篡改 journal 文件后让回滚往任意目录写文件。
-- 程序启动**不打印任何提示**，也不写任何标记文件（`.first-use` 已移除）。只读命令（`version` / `detect` / `doctor` 等）与 install/env/uninstall 的 dry-run 完全不写盘；只有带 `--apply` 的命令、`download` 与 `capabilities`（写缓存，`--no-cache` 除外）才会落文件。
+- 程序启动**不打印任何提示**，也不写任何标记文件（`.first-use` 已移除）。只读命令（`version` / `detect` / `validate` / `provider list` / `resolve` / `doctor` / `env status` / `journal list` / 默认 `update` 等）以及各写命令的 dry-run 预览完全不写盘；只有带 `--apply` 的写命令、默认直接生效的写命令（`upgrade`、`one-key-install-ffmpeg`、`one-key-uninstall-ffmpeg`、`completion install|uninstall`，均支持 `--dry-run`）、`download` 与 `capabilities`（写缓存，`--no-cache` 除外）才会落文件。

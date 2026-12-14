@@ -72,7 +72,7 @@ def main() -> int:
     detected = call(binary, "detect")
     installations = detected.get("installations", [])
     if not installations:
-        print("no FFmpeg discovered; install one first (see docs/HOWTO.md)")
+        print("no FFmpeg discovered; install one first (see docs/guides/HOWTO.md)")
         return 0
     root = installations[0]["root_dir"]
     encoders = call(binary, "capabilities", "--dir", root, "--only", "encoders", "--no-cache")

@@ -10,12 +10,12 @@
       {
         "name": "ffmpeg_version",
         "ok": true,
-        "detail": "n9.0.2"
+        "detail": "version=n9.0.2"
       },
       {
-        "name": "trio_same_directory",
+        "name": "version_consistency",
         "ok": true,
-        "detail": "ffmpeg, ffprobe and ffplay share root_dir"
+        "detail": "versions consistent (n9.0.2)"
       }
     ],
     "warnings": []

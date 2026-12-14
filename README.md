@@ -48,7 +48,7 @@ one-more-ffmpeg capabilities pix-fmts --raw          # 加 --raw 输出 FFmpeg �
 one-more-ffmpeg capabilities topic encoder=libopenh264
 one-more-ffmpeg capabilities topic filter=scale --match matrix
 
-# FFmpeg 常用 CLI 参数分区查询与单参数精确查询（带 `-` 传入）
+# FFmpeg 常用 CLI 参数分区查询与单/多参数精确查询（带 `-` 传入，多参数用 `[-a|-b]`）
 one-more-ffmpeg capabilities options
 one-more-ffmpeg capabilities options basic --match pix_fmt
 one-more-ffmpeg capabilities common-args -bufsize
@@ -82,12 +82,12 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 - **19 项 FFmpeg 能力与参数精细解析（`capabilities`）**
   - 支持全量 19 项探测（含 `-hide_banner -formats`）、单列表快捷子命令（`formats` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）与 `--match` / `--flags` 过滤；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；
   - 全列表与 AVOptions 使用**完整可读标志**取代单字母缩写（含滤镜流拓扑展开），`pix-fmts` / `sample-fmts` / `layouts` 默认直接输出完整解释表格（加 `--raw` 输出原生表）；
-  - `topic` / `--help-topic` 与 `options` 支持常用 CLI 参数、滤镜无 `-` AVOptions、缩进枚举/位掩码可选值 `values` 解析，并附带含 `#<name>` 锚点的 FFmpeg 官方文档链接；
+  - `topic` / `--help-topic`、`options` 与 `common-args`（单参数与 `[-a|-b]` 多参数精确查询）支持常用 CLI 参数、滤镜无 `-` AVOptions、缩进枚举/位掩码可选值 `values` 解析，并附带含 `#<name>` 锚点的 FFmpeg 官方文档链接；
   - 默认输出精简整洁；传入 `--json` 输出冻结 v1 结构化数据（`raw` 默认省略，仅 `--raw` 输出；附可选 `command_line`）；开启 `--log-level info|debug|trace` 时在 stderr 输出实际执行的 FFmpeg 命令。
 
 ### 操作与安全约束
 
-- **默认输出与变更安全**：全部命令默认输出精简人类可读文本（`--json` 输出 JSON）；常规写入命令（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）默认 **dry-run**，需显式 `--apply`；`upgrade` 与一键命令（`one-install`/`one-uninstall`）默认直接应用并支持 `--dry-run` 预览；`download` 与能力缓存直接写文件。
+- **默认输出与变更安全**：全部命令默认输出精简人类可读文本（`--json` 输出 JSON）；常规写入命令（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）默认 **dry-run**，需显式 `--apply`；`upgrade`、一键命令（`one-install`/`one-uninstall`）与 `completion install|uninstall` 默认直接应用并支持 `--dry-run` 预览；`download` 与能力缓存直接写文件。
 - **明确不做**：
   - 不识别包管理器（Scoop / winget / apt）管理的第三方 FFmpeg；
   - 不提供 Go SDK / 插件 / JSON-RPC / C ABI；

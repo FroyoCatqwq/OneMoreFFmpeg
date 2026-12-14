@@ -581,8 +581,17 @@
         "installation_id": {
           "type": "string"
         },
+        "installation_fingerprint": {
+          "type": "string"
+        },
         "fingerprint": {
           "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "cache_hit": {
+          "type": "boolean"
         },
         "commands": {
           "type": "object"
@@ -669,6 +678,15 @@
         "entries": {
           "type": "array"
         },
+        "total_entries": {
+          "type": "integer"
+        },
+        "match": {
+          "type": "string"
+        },
+        "flags_filter": {
+          "type": "string"
+        },
         "command": {
           "type": "string"
         },
@@ -677,6 +695,9 @@
         },
         "docs_url": {
           "type": "string"
+        },
+        "cache_hit": {
+          "type": "boolean"
         },
         "warnings": {
           "type": "array"
@@ -730,6 +751,30 @@
         },
         "match": {
           "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "queries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "normalized_arg": {
+          "type": "string"
+        },
+        "stream_specifier": {
+          "type": "string"
+        },
+        "stream_target": {
+          "type": "string"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "total_options": {
           "type": "integer"
@@ -785,6 +830,9 @@
         },
         "raw": {
           "type": "string"
+        },
+        "cache_hit": {
+          "type": "boolean"
         },
         "warnings": {
           "type": "array"
@@ -863,6 +911,9 @@
         "published_at": {
           "type": "string"
         },
+        "pinned_at": {
+          "type": "string"
+        },
         "asset_name": {
           "type": "string"
         },
@@ -872,14 +923,29 @@
         "asset_sha256": {
           "type": "string"
         },
+        "checksums_url": {
+          "type": "string"
+        },
+        "checksums_sha256": {
+          "type": "string"
+        },
         "variant": {
           "type": "string"
         },
         "linkage": {
           "type": "string"
         },
+        "target": {
+          "type": "string"
+        },
         "license_hint": {
           "type": "string"
+        },
+        "redistributable": {
+          "type": "boolean"
+        },
+        "warnings": {
+          "type": "array"
         }
       }
     },
@@ -916,6 +982,12 @@
         },
         "verified": {
           "type": "boolean"
+        },
+        "downloaded_at": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array"
         }
       }
     },
@@ -942,16 +1014,31 @@
         "provider": {
           "type": "string"
         },
+        "repository": {
+          "type": "string"
+        },
         "release_tag": {
           "type": "string"
         },
         "asset_sha256": {
           "type": "string"
         },
-        "dry_run": {
+        "license_hint": {
+          "type": "string"
+        },
+        "redistributable": {
           "type": "boolean"
         },
-        "applied": {
+        "binaries": {
+          "type": "object"
+        },
+        "lock_path": {
+          "type": "string"
+        },
+        "journal_id": {
+          "type": "string"
+        },
+        "dry_run": {
           "type": "boolean"
         }
       }
@@ -1043,9 +1130,6 @@
         },
         "rollback_supported": {
           "type": "boolean"
-        },
-        "warnings": {
-          "type": "array"
         }
       }
     },
@@ -1167,8 +1251,14 @@
         "release_url": {
           "type": "string"
         },
+        "changelog_url": {
+          "type": "string"
+        },
         "applied": {
           "type": "boolean"
+        },
+        "recovered": {
+          "type": "string"
         },
         "operations": {
           "type": "array",

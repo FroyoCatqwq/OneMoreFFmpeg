@@ -35,7 +35,6 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/rivo/uniseg` | `v0.4.7` | MIT | `third_party/licenses/github.com_rivo_uniseg.txt` |
 | `github.com/vbauerster/cupwriter` | `v0.0.5` | Unlicense | `third_party/licenses/github.com_vbauerster_cupwriter.txt` |
 | `go.yaml.in/yaml/v3` | `v3.0.6` | MIT | `third_party/licenses/go.yaml.in_yaml_v3.txt` |
-| `golang.org/x/term` | `v0.29.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_term.txt` |
 | `golang.org/x/text` | `v0.45.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_text.txt` |
 | `golang.org/x/tools` | `v0.54.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_tools.txt` |
 

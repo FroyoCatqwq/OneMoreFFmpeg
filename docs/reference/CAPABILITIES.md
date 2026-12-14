@@ -56,9 +56,9 @@
 
 `-h [topic]` 允许的 topic allowlist（含带锚点的官方文档链接）：
 
-- `basic`（别名 `common`，对应 `ffmpeg -h` 基础常用参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
-- `long`（对应 `ffmpeg -h long` 常用与高级 CLI 参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
-- `full`（对应 `ffmpeg -h full` 全部 CLI 参数与 AVOptions）→ `https://ffmpeg.org/ffmpeg-all.html`
+- `basic`（别名 `common`，对应 `ffmpeg -hide_banner -h` 基础常用参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
+- `long`（对应 `ffmpeg -hide_banner -h long` 常用与高级 CLI 参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
+- `full`（对应 `ffmpeg -hide_banner -h full` 全部 CLI 参数与 AVOptions）→ `https://ffmpeg.org/ffmpeg-all.html`
 - `encoder=<name>` / `decoder=<name>` → `https://ffmpeg.org/ffmpeg-codecs.html#<name>`
 - `filter=<name>` → `https://ffmpeg.org/ffmpeg-filters.html#<name>`
 - `muxer=<name>` / `demuxer=<name>` → `https://ffmpeg.org/ffmpeg-formats.html#<name>`
@@ -72,7 +72,7 @@
   1. 自动拆解并解释流限定符 `:<stream_spec>`（如 `-c:v` / `-b:a:0`）及常见别名关联（如 `-c:v`↔`-vcodec`、`-vf`↔`-filter:v`、`-vb`↔`-b:v`）；
   2. 先查询 `-h long`，若命中编码器/上下文专属参数（如 `-bufsize`、`-crf`、`-probesize`）或码控桥接参数（如 `-b:v`、`-profile`、`-g`）则自动从 `-h full`（带缓存）补充 `AVCodecContext` / `AVFormatContext` / 编码器专属 `AVOptions`，并过滤掉非 `-` 开头的滤镜局部参数避免混淆；
   3. 可选 `--help-topic <topic>` 将检索收窄至单一上下文（如 `capabilities common-args -crf --help-topic encoder=libx264`）；JSON 输出继续沿用冻结的 `capability-help/v1` 契约，附带可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases` 字段。
-- `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）、`capabilities topic <topic>` 与 `capabilities --help-topic <topic>` 仅执行单条 `ffmpeg -h [topic]` 命令，支持 `--match <子串>` 按分组/名称/类型/标志/说明/枚举值过滤，并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
+- `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）、`capabilities topic <topic>` 与 `capabilities --help-topic <topic>` 仅执行单条 `ffmpeg -hide_banner -h [topic]` 命令，支持 `--match <子串>` 按分组/名称/类型/标志/说明/枚举值过滤，并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
 - `parseHelpTopic` 同时解析：
   1. 通用 CLI 常用参数分区（如 `Global options`、`Per-file options`、`Per-stream options`、`Video options`、`Audio options`、`Subtitle options` 等）及其选项；
   2. 带 `-` 的组件 AVOptions（编码器/解码器/封装器/解封装器/协议/BSF/`AVCodecContext` 等）与不带 `-` 的滤镜 AVOptions（如 `filter=scale`）；
@@ -94,7 +94,7 @@
 
 缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
 
-- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:`，内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
+- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
 - `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
 - 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。
@@ -118,8 +118,8 @@
 one-more-ffmpeg capabilities                                       # 自动发现并输出 19 项能力摘要
 one-more-ffmpeg capabilities formats --match mp4                   # 查询封装/解封装格式（ffmpeg -hide_banner -formats）
 one-more-ffmpeg capabilities encoders --match h264 --flags video   # 单列表查询 + 可读标志过滤
-one-more-ffmpeg capabilities options                               # 常用与高级 FFmpeg CLI 参数（ffmpeg -h long）
-one-more-ffmpeg capabilities options basic                         # 基础常用 FFmpeg CLI 参数（ffmpeg -h）
+one-more-ffmpeg capabilities options                               # 常用与高级 FFmpeg CLI 参数（ffmpeg -hide_banner -h long）
+one-more-ffmpeg capabilities options basic                         # 基础常用 FFmpeg CLI 参数（ffmpeg -hide_banner -h）
 one-more-ffmpeg capabilities options --match pix_fmt               # 按关键字搜索常用参数
 one-more-ffmpeg capabilities common-args -bufsize                  # 精确查询单个 FFmpeg 参数（自动回落 -h full 命中 AVCodecContext）
 one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"         # 多参数对比查询（[-args1|-args2] 格式）

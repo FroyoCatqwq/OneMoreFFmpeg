@@ -10,7 +10,6 @@
       "PATH += D:/OneMoreFFmpeg/current/bin",
       "ONE_MORE_FFMPEG_DIR=D:/OneMoreFFmpeg/current"
     ],
-    "journal_id": "journal-0123456789abcdef",
     "rollback_supported": true
   }
 }

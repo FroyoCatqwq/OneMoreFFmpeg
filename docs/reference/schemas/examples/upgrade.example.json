@@ -22,7 +22,7 @@
     "old_removed": true,
     "dry_run": false,
     "applied": true,
-    "journal_id": "j-20261213-192000-abcdef01",
-    "install_journal_id": "j-20261213-191959-12345678"
+    "journal_id": "journal-abcdef0123456789",
+    "install_journal_id": "journal-0123456789abcdef"
   }
 }

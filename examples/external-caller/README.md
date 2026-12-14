@@ -31,8 +31,10 @@ $env:OMF_BINARY = "C:\path\one-more-ffmpeg.exe"; ./call_omf.ps1
    消费者按 `code` 分支，不要解析人类文本。完整注册表见 [`ERROR_CODES.md`](../../docs/reference/ERROR_CODES.md)。
 4. **schema 主版本冻结**：当前所有 `data.schema` 均为 `/v1`（21 个冻结命令 / 19 个 `/v1` schema）。主版本变化即破坏性变更（见 [`VERSIONING.md`](../../docs/reference/VERSIONING.md)）；
    `internal/core/contracts/freeze_test.go` 会在 CI 中拒绝命令集/schema 集/退出码的静默改动。
-5. **只读 vs 写入**：`detect` / `validate` / `capabilities` / `doctor` / `env status` / `journal list`  只读；
-   `install` / `uninstall` / `env set|unset|rollback` / `journal rollback` / `provider add` 默认 dry-run，需 `--apply`。
+5. **只读 vs 写入**：`version` / `detect` / `validate` / `provider list` / `resolve` / `doctor` / `env status` / `journal list` / `update`（默认检查）只读（`capabilities` 仅在启用缓存时写缓存文件，`--no-cache` 严格只读）；
+   `install` / `uninstall` / `env set|unset|rollback` / `journal rollback` / `provider add` / `update` 默认 dry-run，需 `--apply` 才落盘；
+   `upgrade`（支持 `--check`/`--dry-run`/`--save-old`）与一键命令 `one-key-install-ffmpeg`（`one-install`） / `one-key-uninstall-ffmpeg`（`one-uninstall`）默认直接应用并支持 `--dry-run`；`download` 直接写下载缓存。
+   （`completion` 仅支持纯文本输出，传 `--json` 会返回 `OMF-E1001`。）
 6. **doctor 默认退出 0**：即使 `healthy=false` 也退出 0，必须读 `data.healthy`；需要非零退出时用 `doctor --strict`。
 
 ## 典型集成流程

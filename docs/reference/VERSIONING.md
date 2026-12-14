@@ -1,6 +1,6 @@
 # 版本与发布规范
 
-> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.2.5`。
+> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.2.13`。
 
 ## 1. 版本号含义（v1.0 起适用标准 SemVer）
 
@@ -14,14 +14,26 @@
 ## 2. 发布流程
 
 ```text
-1. 全量测试：mise run quality（vet/test/fuzz，gofmt 与 golangci-lint/gosec 由 CI 门禁执行）、Windows+Linux e2e、Docker 全新环境
-2. 更新 docs/releases/CHANGELOG.md 与 docs/releases/release-vX.Y.Z.md
-3. 提交代码与文档；确认 GitHub Actions 质量门禁全绿
-4. 创建 annotated tag：git tag -a vX.Y.Z -m "vX.Y.Z"
-5. 推送 main 与 tag（按本机网络环境配置代理）
-6. 打 tag 触发 .github/workflows/release.yml：构建双平台二进制、SHA256SUMS、provenance
-7. 校验 release 资产与 checksum、确认无 nonfree 二进制
+1. 全量质量与测试：gofmt -w .、mise run quality（vet / golangci-lint 含 gosec / test / fuzz）、govulncheck、Windows+Linux e2e（pytest / Robot / Bats）、Docker 全新环境
+2. 发布前全量文档对齐核查（强制门禁，见下方 §2.1）：核对所有文档、man 页、JSON Schema、golden 示例与依赖清单是否已对齐当前版本
+3. 更新 docs/releases/CHANGELOG.md、docs/releases/release-vX.Y.Z.md 与本文件 §5 历史表
+4. 提交代码与文档；确认 GitHub Actions 质量门禁全绿
+5. 创建 annotated tag：git tag -a vX.Y.Z -m "vX.Y.Z"
+6. 推送 main 与 tag（按本机网络环境配置代理）
+7. 打 tag 触发 .github/workflows/release.yml：构建双平台二进制、SHA256SUMS、provenance
+8. 校验 release 资产与 checksum、确认无 nonfree 二进制
 ```
+
+### 2.1 发布前文档对齐核查清单（每版本必检）
+
+每次打 tag 发布新版本前，必须对照代码实现逐项核对以下文件，确保无过时版本号、过时命令/能力计数、旧依赖或语义漂移：
+
+- **入口与安全**：`README.md`、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`（与 `go.mod` / `go list -m all` 逐项核对）、`docs/README.md`；
+- **用户指南与示例**：`docs/guides/{HOWTO,INSTALL,USAGE,INTEGRATION,MIGRATION}.md`、`examples/external-caller/README.md`、`internal/cli/usage.go`（`--in-detail-usage`）；
+- **权威契约与参考**：`docs/reference/{CLI_SCHEMA,CAPABILITIES,ERROR_CODES,PROVIDERS,PROVIDER_RESOLVER,CUSTOM_URL_SPEC,DETECTION_AND_VALIDATION,ENVIRONMENT,PLATFORM_ENVIRONMENT,SYSTEM_REQUIREMENTS,VERSIONING}.md` 与 `docs/reference/man/one-more-ffmpeg.1`；
+- **Schema 与黄金示例**：`docs/reference/schemas/contract.schema.json`、`docs/reference/schemas/README.md`、`docs/reference/schemas/examples/*.json`（并通过 `go test ./internal/core/contracts/...` 验证）；
+- **开发与测试文档**：`docs/development/{ARCHITECTURE,E2E_TESTING,TECHNICAL_NOTES}.md`、`docs/development/adr/0002-dependencies.md`（§8 权威依赖表）、`test/README.md`；
+- **发布说明与链接**：`docs/releases/CHANGELOG.md`、`docs/releases/release-vX.Y.Z.md`，确认无断链或指向已删除旧发布文档的引用。
 
 ## 3. 产物命名
 

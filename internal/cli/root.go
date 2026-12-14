@@ -203,7 +203,7 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 
 // v0.6.x: the first-use banner is gone. Start-up prints nothing beyond the
 // command's own output; the same guidance lives in --in-detail-usage and
-// docs/HOWTO.md, where it is read on purpose instead of on every run.
+// docs/guides/HOWTO.md, where it is read on purpose instead of on every run.
 
 func New(opts RunOptions) (*urfave.Command, error) {
 	if opts.Stdin == nil {
