@@ -86,7 +86,7 @@ Go SDK + 进程插件框架 + gRPC 服务 + 包管理器集成 + GUI/TUI
 
 | 类别 | 库 | 最新版本 | 发布时间 | 结论 |
 |---|---|---:|---|---|
-| CLI 框架 | `github.com/urfave/cli/v3` | v3.14.0 | 2026-10-02 | 采用 |
+| CLI 框架 | `github.com/urfave/cli/v3` | v3.15.2 | 2026-12-14 | 采用 |
 | TOML 1.1 | `github.com/pelletier/go-toml/v2` | v2.4.3 | 2026-07-05 | 采用 |
 | 日志 | `log/slog` + `github.com/lmittmann/tint` | v1.2.1 | 2026-10-02 | 采用 |
 | 并发 | `golang.org/x/sync` | v0.25.0 | 2026-10-15 | 采用 `errgroup` |
@@ -235,7 +235,7 @@ Go SDK + 进程插件框架 + gRPC 服务 + 包管理器集成 + GUI/TUI
 
 采用：
 
-- `github.com/urfave/cli/v3` v3.14.0，2026-10-02。
+- `github.com/urfave/cli/v3` v3.15.2，2026-12-14。
 
 理由：
 
@@ -425,7 +425,7 @@ github.com/sethvargo/go-retry
 
 | 库 | 版本 | 用途 |
 |---|---|---|
-| `github.com/urfave/cli/v3` | v3.14.0 | CLI 框架 |
+| `github.com/urfave/cli/v3` | v3.15.2 | CLI 框架 |
 | `github.com/pelletier/go-toml/v2` | v2.4.3 | 配置（TOML 1.1） |
 | `github.com/lmittmann/tint` | v1.2.1 | 开发日志 handler |
 | `github.com/mattn/go-isatty` | v0.0.24 | TTY 检测 |
@@ -457,8 +457,8 @@ github.com/sethvargo/go-retry
 
 ### 8.3 开发工具链（不在 go.mod）
 
-- `golangci-lint` v2.15.0（含 `gosec` linter）—— CI 与本地质量门禁使用，见 `.golangci.yml`；
-- Bats-core v1.14.0、Python 3.14、Go 1.27.x —— 见 `mise.toml` 与 CI。
+- `golangci-lint` v2.16.0（含 `gosec` linter）—— CI 与本地质量门禁使用，见 `.golangci.yml`；
+- Bats-core v1.14.0、Python 3.15、Go 1.27.5 —— 见 `mise.toml` 与 CI。
 
 ### 8.4 变更记录
 

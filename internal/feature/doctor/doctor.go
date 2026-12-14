@@ -118,7 +118,7 @@ func checkTrio(ctx context.Context, opts Options, status model.EnvStatusData) (b
 			missing = append(missing, name)
 			continue
 		}
-		result, err := runner.Run(ctx, path, "-version")
+		result, err := runner.Run(ctx, path, "-hide_banner", "-version")
 		if err != nil || result.ExitCode != 0 || !hasVersionBanner(result.Stdout, name) {
 			// A truly healthy FFmpeg prints "<name> version ..." on -version.
 			// Checking the banner prevents an exit-0 stub (e.g. /bin/true or a
@@ -134,7 +134,7 @@ func checkTrio(ctx context.Context, opts Options, status model.EnvStatusData) (b
 	ffplayPath := ffexec.FindBinary(binDir, "ffplay")
 	if ffplayPath == "" {
 		warnings = append(warnings, model.Warning{Code: string(apperrors.W1001), Message: "ffplay is missing"})
-	} else if result, err := runner.Run(ctx, ffplayPath, "-version"); err != nil || result.ExitCode != 0 || !hasVersionBanner(result.Stdout, "ffplay") {
+	} else if result, err := runner.Run(ctx, ffplayPath, "-hide_banner", "-version"); err != nil || result.ExitCode != 0 || !hasVersionBanner(result.Stdout, "ffplay") {
 		warnings = append(warnings, model.Warning{Code: string(apperrors.W1001), Message: "ffplay is present but not runnable"})
 	} else {
 		healthy = append(healthy, "ffplay")

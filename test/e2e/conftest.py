@@ -20,8 +20,22 @@ import (
 )
 func main() {
     name := strings.TrimSuffix(strings.ToLower(filepath.Base(os.Args[0])), filepath.Ext(os.Args[0]))
+    args := os.Args[1:]
+    hasHideBanner := false
+    if len(args) > 0 && args[0] == "-hide_banner" {
+        hasHideBanner = true
+        args = args[1:]
+    }
     arg := ""
-    if len(os.Args) > 1 { arg = os.Args[1] }
+    if len(args) > 0 { arg = args[0] }
+    if arg == "-buildconf" && hasHideBanner {
+        fmt.Fprintln(os.Stderr, "unexpected -hide_banner on -buildconf")
+        os.Exit(99)
+    }
+    if arg != "" && arg != "-buildconf" && !hasHideBanner {
+        fmt.Fprintf(os.Stderr, "missing -hide_banner on %s\n", arg)
+        os.Exit(99)
+    }
     switch arg {
     case "-version":
         fmt.Printf("%s version 9.9.9\nconfiguration: --enable-gpl\n", name)
@@ -29,7 +43,7 @@ func main() {
         fmt.Println("GPL version 3 or later")
     case "-h":
         topic := ""
-        if len(os.Args) > 2 { topic = os.Args[2] }
+        if len(args) > 1 { topic = args[1] }
         switch topic {
         case "encoder=libx264":
             fmt.Println("Encoder libx264 [libx264 H.264 / AVC]:\n    General capabilities: dr1 delay\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset\n  -crf               <float>      E..V.....T. Select the quality for constant quality mode")
@@ -42,6 +56,8 @@ func main() {
         fmt.Printf("%s:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n", strings.TrimPrefix(arg, "-"))
     case "-codecs":
         fmt.Println("Codecs:\n D..... = Decoding supported\n ------\n DEV.LS h264 H.264 / AVC")
+    case "-formats":
+        fmt.Println("Formats:\n D.. = Demuxing supported\n .E. = Muxing supported\n ..d = Is a device\n ---\n DE  mp4             MP4 (MPEG-4 Part 14)\n D d dshow           DirectShow capture")
     case "-muxers", "-demuxers", "-devices":
         fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n", strings.TrimPrefix(arg, "-"))
     case "-filters":
@@ -59,7 +75,7 @@ func main() {
     case "-sample_fmts":
         fmt.Println("name depth\n u8 8\n s16 16")
     case "-buildconf":
-        fmt.Println("  configuration:\n    --enable-gpl\n    --enable-cuda-nvcc")
+        fmt.Println("  configuration:\n    --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu-\n    --enable-gpl\n    --enable-cuda-nvcc\n    --extra-libs='-lgomp -ldl'")
     default:
         fmt.Printf("%s %s\n", name, arg)
     }

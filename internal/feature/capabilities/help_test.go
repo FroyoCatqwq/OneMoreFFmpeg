@@ -26,7 +26,7 @@ func TestCollectHelpRunsOnlyTopicCommandAndCaches(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, model.CapabilityHelpSchema, first.Schema)
 	require.Equal(t, "encoder=libx264", first.Topic)
-	require.Equal(t, "-h encoder=libx264", first.Command)
+	require.Equal(t, "-hide_banner -h encoder=libx264", first.Command)
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html#libx264", first.DocsURL)
 	require.True(t, first.Found)
 	require.False(t, first.CacheHit)
@@ -56,7 +56,7 @@ func TestCollectHelpRunsOnlyTopicCommandAndCaches(t *testing.T) {
 	basic, err := collector.CollectHelp(t.Context(), appcaps.Options{Installation: testInstallation(fake), NoCache: true}, "common")
 	require.NoError(t, err)
 	require.Equal(t, "basic", basic.Topic)
-	require.Equal(t, "-h", basic.Command)
+	require.Equal(t, "-hide_banner -h", basic.Command)
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-all.html#Options", basic.DocsURL)
 	require.True(t, basic.Found)
 	require.NotEmpty(t, basic.Options)
@@ -96,7 +96,32 @@ func TestCollectListExtendedKindsAndFiltering(t *testing.T) {
 
 	bc, err := collector.CollectList(t.Context(), opts, "buildconf")
 	require.NoError(t, err)
+	require.Equal(t, "-buildconf", bc.Command)
+	require.NotContains(t, bc.CommandLine, "-hide_banner")
 	cudaConf := appcaps.FilterList(bc, "cuda", "")
 	require.Len(t, cudaConf.Entries, 1)
 	require.Equal(t, "--enable-cuda-nvcc", cudaConf.Entries[0].Name)
+
+	// Formats list runs `ffmpeg -hide_banner -formats` and decodes D/E/d flags.
+	collector.Runner.Env = append(fake.CapabilityEnv(), "OMF_FAKE_ASSERT_HIDE_BANNER=1")
+	fmts, err := collector.CollectList(t.Context(), opts, "formats")
+	require.NoError(t, err)
+	require.Equal(t, "-hide_banner -formats", fmts.Command)
+	require.Contains(t, fmts.CommandLine, "-hide_banner -formats")
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", fmts.DocsURL)
+	require.Len(t, fmts.Entries, 2)
+
+	// Full capabilities probe passes -hide_banner on every command except -buildconf.
+	fullSet, err := collector.Collect(t.Context(), opts)
+	require.NoError(t, err)
+	require.Contains(t, fullSet.Commands, "-formats")
+	require.NotEmpty(t, fullSet.Formats)
+	for key, cmd := range fullSet.Commands {
+		require.True(t, cmd.OK, key)
+		if key == "-buildconf" {
+			require.NotContains(t, cmd.CommandLine, "-hide_banner", key)
+		} else {
+			require.Contains(t, cmd.CommandLine, "-hide_banner", key)
+		}
+	}
 }

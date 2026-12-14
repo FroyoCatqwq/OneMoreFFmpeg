@@ -21,45 +21,45 @@
 ## 2. 快速开始（Windows）
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe version
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities                 # 自动发现并输出 18 项能力摘要
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities --dir C:\ffmpeg --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe version
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities --dir C:\ffmpeg --json
 ```
 
 只查一类能力、常用参数或单个 help topic（真正只运行对应 FFmpeg 命令，输出完整可读标志、缩进枚举可选值与带锚点的 FFmpeg 官方文档链接）：
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities encoders --match h264 --flags video
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities filters --flags timeline
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities options --match pix_fmt
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities options basic
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities common-args -bufsize
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities common-args "[-bufsize|-crf]"
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities common-args -c:v
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities common-args -crf --help-topic encoder=libx264
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities --help-topic common-args=-bufsize
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities topic encoder=libopenh264
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities topic filter=scale --match matrix
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities --only encoders --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe capabilities --raw topic encoder=libx264
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities encoders --match h264 --flags video
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities filters --flags timeline
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities options --match pix_fmt
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities options basic
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities common-args -bufsize
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities common-args "[-bufsize|-crf]"
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities common-args -c:v
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities common-args -crf --help-topic encoder=libx264
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities --help-topic common-args=-bufsize
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities topic encoder=libopenh264
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities topic filter=scale --match matrix
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities --only encoders --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities --raw topic encoder=libx264
 ```
 
-支持全部 14 种单列表（既可用快捷子命令也可用 `capabilities list <kind>` 或 `--only <kind>`）：`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`（`pixel_formats`）、`layouts`（`channel_layouts`）、`sample-fmts`（`sample_formats`）、`buildconf`。单类与单 topic 探测同样支持 `--cache-dir` / `--no-cache` / `--refresh` / `--raw`；未指定 `--dir`/`--ffmpeg`/`--installation-id` 时自动发现已验证安装。
+支持全部 15 种单列表（既可用快捷子命令也可用 `capabilities list <kind>` 或 `--only <kind>`）：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`（`pixel_formats`）、`layouts`（`channel_layouts`）、`sample-fmts`（`sample_formats`）、`buildconf`。单类与单 topic 探测同样支持 `--cache-dir` / `--no-cache` / `--refresh` / `--raw`；未指定 `--dir`/`--ffmpeg`/`--installation-id` 时自动发现已验证安装。除 `buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`。
 
 ## 3. 默认官方 provider + 自定义 provider
 
 `resolve` 不带 `--provider` 时默认使用内置 **official** provider（未指定 `--target` 时会自动匹配当前主机平台：`win64` 或 `linux64`）：查询 FFmpeg-Builds 的 `latest` release，选 master 最新快照 / gpl / static / x86_64 资产。稳定版（n*）暂不支持；系统要求请查看上游 README（warning 会给出链接）。
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe resolve --json > release.json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe resolve --json > release.json
 ```
 
 也可以注册自己的 URL + SHA-256（支持 http/https，`official` 与 `custom` ID 保留不可用）：
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe provider list --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe provider list --json
 ```
 
 自定义来源的版本与资产完全由你提供的 URL 决定。nonfree 变体需 `--allow-nonfree`，且只能本地使用、不可再分发。
@@ -67,15 +67,15 @@
 ## 4. 解析、下载、安装（与一键命令）
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe resolve --provider my-ffmpeg --target win64 --json |
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe resolve --provider my-ffmpeg --target win64 --json |
   Out-File -Encoding utf8 .\release.json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe download --release .\release.json --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe install --release .\release.json --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe install --release .\release.json --apply --emit-trio-lock --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe download --release .\release.json --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe install --release .\release.json --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe install --release .\release.json --apply --emit-trio-lock --json
 # 或一条命令完成默认安装与 PATH 配置（别名 one-install）：
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe one-install
 # 如需走 SOCKS5 代理或优先走 gh-proxy 加速：
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-install
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-install
 ```
 
 PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 UTF-16LE，程序也能读取，但建议显式指定编码。
@@ -85,14 +85,14 @@ PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 U
 ## 5. 环境与健康检查
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe env status --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe env set --json            # dry-run
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe env set --apply --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe doctor --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe doctor --strict --json    # 不健康时退出 1
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe completion detect            # 识别当前 Shell（支持 bash/zsh/fish/pwsh/powershell，拒绝 cmd）
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe completion install           # 自动检测当前 Shell 并一键安装动态补全（支持 --dry-run / --shell / --path）
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe completion uninstall         # 卸载受管补全启动块
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe env status --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe env set --json            # dry-run
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe env set --apply --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe doctor --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe doctor --strict --json    # 不健康时退出 1
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe completion detect            # 识别当前 Shell（支持 bash/zsh/fish/pwsh/powershell，拒绝 cmd）
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe completion install           # 自动检测当前 Shell 并一键安装动态补全（支持 --dry-run / --shell / --path）
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe completion uninstall         # 卸载受管补全启动块
 ```
 
 Windows `env set` 写 HKCU\Environment（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd`）并广播 `WM_SETTINGCHANGE`；Linux 写 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）并维护 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块（`--no-shell-rc`、`--no-path`、`--no-variables`、`--lae-compat` 可控制内容）。当前进程不会立即看到新的 PATH，请打开新终端。`doctor` 默认退出 0，即使 `healthy=false`，脚本必须读取 `data.healthy`；加 `--strict` 后不健康会返回 `OMF-E6006` 并退出 1（报告在 `details.report`）。
@@ -102,16 +102,16 @@ Windows `env set` 写 HKCU\Environment（包含 `<data-root>\current\bin` 与 `o
 ## 6. 升级、卸载与回滚
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe upgrade --check                       # 仅检查是否有新版 FFmpeg
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe upgrade                               # 自动升级 FFmpeg 并删除上一版本
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe upgrade --save-old                    # 自动升级 FFmpeg 并保留上一版本
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe uninstall --apply --json              # 自动选中 current 或唯一托管安装
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe uninstall --current --unset-env --apply
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe uninstall --installation-id inst-... --apply       # 同时识别 detect 与 install 输出的 ID
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe uninstall --installation-id inst-... --purge --apply # 彻底删除，不进 quarantine
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe one-uninstall --json                  # 一键卸载 + env unset（one-key-uninstall-ffmpeg 别名）
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe journal list --json
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe journal rollback --journal journal-... --apply --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe upgrade --check                       # 仅检查是否有新版 FFmpeg
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe upgrade                               # 自动升级 FFmpeg 并删除上一版本
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe upgrade --save-old                    # 自动升级 FFmpeg 并保留上一版本
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe uninstall --apply --json              # 自动选中 current 或唯一托管安装
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe uninstall --current --unset-env --apply
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe uninstall --installation-id inst-... --apply       # 同时识别 detect 与 install 输出的 ID
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe uninstall --installation-id inst-... --purge --apply # 彻底删除，不进 quarantine
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe one-uninstall --json                  # 一键卸载 + env unset（one-key-uninstall-ffmpeg 别名）
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe journal list --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe journal rollback --journal journal-... --apply --json
 ```
 
 `upgrade` 默认自动继承当前受管安装的来源与变体（`provider`/`variant`/`linkage`/`target`，可显式传参覆盖），严格按“先下载校验 → 解压验证新三件套 → 原子切换 `current` 并刷新环境 → 再删除上一版本”顺序执行；传入 `--save-old` 可保留上一版本，传入 `--dry-run` / `--check` 仅预览不改动磁盘。
@@ -121,10 +121,10 @@ Windows `env set` 写 HKCU\Environment（包含 `<data-root>\current\bin` 与 `o
 ## 7. 自更新与日志
 
 ```powershell
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe update --json            # 检查新版，严格只读
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe update --apply --json    # 下载+校验+替换
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe update --recover --json  # 崩溃恢复
-.\one-more-ffmpeg-v1.2.12-windows-amd64.exe download --release .\release.json --log-level debug --json
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --json            # 检查新版，严格只读
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --apply --json    # 下载+校验+替换
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --recover --json  # 崩溃恢复
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe download --release .\release.json --log-level debug --json
 ```
 
 `update` 默认严格只读 dry-run；`--apply` 时按平台选产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--recover` 不能与两者同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。

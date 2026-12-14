@@ -1,34 +1,35 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.12 现行，契约已冻结
-> 范围：全量模式支持 18 个 FFmpeg 能力入口（含 `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、单个常用参数智能查询（`common-args <-arg>`，支持 `-bufsize` / `-crf` / `-c:v` / `-b:v` / `-ac` 等）与单 `-h <topic>` 快速查询；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
+> 状态：v1.2.13 现行，契约已冻结
+> 范围：全量模式支持 19 个 FFmpeg 能力入口（含 `-formats` / `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、常用参数单/多表达式查询（`common-args <-arg | [-args1|-args2]>`）与单 `-h <topic>` 快速查询；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
-> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `common-args` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
+> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `common-args` / `topic` / `encoders` / `decoders` / `codecs` / `filters` / `formats` / `muxers` / `demuxers` / `devices` / `hwaccels` / `protocols` / `bsfs` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
 > 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)
 
 ---
 
-## 1. v1 公开能力命令（18 项）
+## 1. v1 公开能力命令（19 项）
 
 | 参数 | 输出主题 | 结构化字段 | 对应 FFmpeg 官方文档 |
 |---|---|---|---|
-| `-L` | license | `license` | `https://ffmpeg.org/documentation.html` |
-| `-license` | license | `license` | `https://ffmpeg.org/documentation.html` |
-| `-h <topic>` | help topic | `help[topic]` / `capability-help/v1` | 按 topic 映射（见 §3） |
-| `-version` | version | `version.*` | `https://ffmpeg.org/documentation.html` |
-| `-muxers` | muxers | `muxers[]` | `https://ffmpeg.org/ffmpeg-formats.html` |
-| `-demuxers` | demuxers | `demuxers[]` | `https://ffmpeg.org/ffmpeg-formats.html` |
-| `-devices` | devices | `devices[]` | `https://ffmpeg.org/ffmpeg-devices.html` |
-| `-decoders` | decoders | `decoders[]` | `https://ffmpeg.org/ffmpeg-codecs.html` |
-| `-encoders` | encoders | `encoders[]` | `https://ffmpeg.org/ffmpeg-codecs.html` |
-| `-codecs` | codecs | `codecs[]` | `https://ffmpeg.org/ffmpeg-codecs.html` |
-| `-filters` | filters | `filters[]` | `https://ffmpeg.org/ffmpeg-filters.html` |
-| `-hwaccels` | hwaccels | `hwaccels[]` | `https://ffmpeg.org/ffmpeg.html` |
-| `-protocols` | protocols | `protocols[]` | `https://ffmpeg.org/ffmpeg-protocols.html` |
-| `-bsfs` | bsfs | `bsfs[]` | `https://ffmpeg.org/ffmpeg-bitstream-filters.html` |
-| `-pix_fmts` | pixel_formats | `pixel_formats[]` | `https://ffmpeg.org/ffmpeg-scaler.html` |
-| `-layouts` | channel_layouts | `channel_layouts[]` | `https://ffmpeg.org/ffmpeg-utils.html` |
-| `-sample_fmts` | sample_formats | `sample_formats[]` | `https://ffmpeg.org/ffmpeg-utils.html` |
+| `-hide_banner -L` | license | `license` | `https://ffmpeg.org/documentation.html` |
+| `-hide_banner -license` | license | `license` | `https://ffmpeg.org/documentation.html` |
+| `-hide_banner -h <topic>` | help topic | `help[topic]` / `capability-help/v1` | 按 topic 映射（见 §3） |
+| `-hide_banner -version` | version | `version.*` | `https://ffmpeg.org/documentation.html` |
+| `-hide_banner -formats` | formats | `formats[]` | `https://ffmpeg.org/ffmpeg-formats.html` |
+| `-hide_banner -muxers` | muxers | `muxers[]` | `https://ffmpeg.org/ffmpeg-formats.html` |
+| `-hide_banner -demuxers` | demuxers | `demuxers[]` | `https://ffmpeg.org/ffmpeg-formats.html` |
+| `-hide_banner -devices` | devices | `devices[]` | `https://ffmpeg.org/ffmpeg-devices.html` |
+| `-hide_banner -decoders` | decoders | `decoders[]` | `https://ffmpeg.org/ffmpeg-codecs.html` |
+| `-hide_banner -encoders` | encoders | `encoders[]` | `https://ffmpeg.org/ffmpeg-codecs.html` |
+| `-hide_banner -codecs` | codecs | `codecs[]` | `https://ffmpeg.org/ffmpeg-codecs.html` |
+| `-hide_banner -filters` | filters | `filters[]` | `https://ffmpeg.org/ffmpeg-filters.html` |
+| `-hide_banner -hwaccels` | hwaccels | `hwaccels[]` | `https://ffmpeg.org/ffmpeg.html` |
+| `-hide_banner -protocols` | protocols | `protocols[]` | `https://ffmpeg.org/ffmpeg-protocols.html` |
+| `-hide_banner -bsfs` | bsfs | `bsfs[]` | `https://ffmpeg.org/ffmpeg-bitstream-filters.html` |
+| `-hide_banner -pix_fmts` | pixel_formats | `pixel_formats[]` | `https://ffmpeg.org/ffmpeg-scaler.html` |
+| `-hide_banner -layouts` | channel_layouts | `channel_layouts[]` | `https://ffmpeg.org/ffmpeg-utils.html` |
+| `-hide_banner -sample_fmts` | sample_formats | `sample_formats[]` | `https://ffmpeg.org/ffmpeg-utils.html` |
 | `-buildconf` | buildconf | `buildconf[]` | `https://ffmpeg.org/general.html` |
 
 注：默认输出精简结构化数据（不含 `raw` 字段）；仅当传入全局 `--raw` 标志时才输出 `raw`。对于原生输出带真实列头的三类列表（`-pix_fmts` / `-sample_fmts` / `-layouts`），人类模式下**默认无需 `--raw`** 即直接输出包含图例、列头、分隔线与解释说明的完整表格（`pix-fmts` 展开可读 `FLAGS`、`sample-fmts` 附带采样布局说明、`layouts` 展开声道数与声道名组合），传入 `--raw` 则切换为 FFmpeg 原生未展开原始表（两者均完整支持 `--match`/`--flags` 过滤且保留图例与表头）；JSON v1 契约保持不变，不暴露内部 `raw_stdout`。
@@ -42,7 +43,7 @@
 - **Encoders / Decoders**：`Video` / `Audio` / `Subtitle` / `Data`、`Frame-level multithreading`、`Slice-level multithreading`、`Codec is experimental`、`Supports draw_horiz_band`、`Supports direct rendering method 1`；
 - **Codecs**：`Decoding supported`、`Encoding supported`、`Video codec` / `Audio codec` / `Subtitle codec` / `Data codec` / `Attachment codec`、`Intra frame-only codec`、`Lossy compression`、`Lossless compression`；
 - **Filters**：`Timeline support`、`Slice threading`、`Command support`（无标志时省略而非输出 `..`），并将首列流拓扑（如 `V->V`、`|->A`、`A->|`、`V->N`、`AA->A`）同步展开为 `(Video -> Video)`、`(Source -> Audio)`、`(Audio -> Sink)`、`(Video -> Dynamic)`、`(Audio+Audio -> Audio)`；
-- **Muxers / Demuxers / Devices**：`Demuxing supported`、`Muxing supported`、`Is a device`（并正确处理 `-demuxers` 中 `D d kmsgrab` 的空格分隔）；
+- **Formats / Muxers / Demuxers / Devices**：`Demuxing supported`、`Muxing supported`、`Is a device`（并正确处理 `-formats` / `-demuxers` 中 `D d kmsgrab` / `D d dshow` 的空格分隔）；
 - **Pixel formats**：`Supported input format`、`Supported output format`、`Hardware accelerated format`、`Paletted format`、`Bitstream format`；
 - **Protocols**：`Input`、`Output`、`Input, Output`；
 - **Help AVOptions（`-h <topic>`）**：`Encoding`、`Decoding`、`Filtering`、`Video`、`Audio`、`Subtitle`、`Export`、`Read-only`、`Bitstream filter`、`Runtime`、`Deprecated`。
@@ -84,7 +85,8 @@
 - 未指定 `--installation-id`/`--dir`/`--ffmpeg` 时自动发现已验证的 `ffmpeg`；存在多个 FFmpeg 时交互终端提示选择，非交互/CI/`--json` 返回候选列表与可执行命令指引；
 - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行**默认不展示**以保持输出整洁；仅在开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`，且未指定 `--quiet`）时通过结构化日志写入 stderr（缓存命中也会记录 `exec ffmpeg (cached)`）；JSON 模式下可选字段 `command_line` 始终提供可复现命令且 stderr 默认保持干净；
 - 不通过 shell，参数数组直接传递；每个命令独立 timeout 与 context；stdout/stderr 分离；stdout 默认上限 8 MiB；
-- 宽松解析、未知行计入 `OMF-W1002`、去重稳定排序、跳过 `-pix_fmts` 表头、`-layouts` 只保留 `Standard channel layouts`、识别 `-h` 退出码 0 时的“未命中”文本为 `found=false`。
+- 宽松解析、未知行计入 `OMF-W1002`、去重稳定排序、跳过 `-pix_fmts` 表头、`-layouts` 只保留 `Standard channel layouts`、`-buildconf` 采用 Shell 引号感知分词（保持 `--extra-libs='-lgomp -ldl'` 完整不拆裂、多 flag 同行在 `--raw` 中不重复输出）、识别 `-h` 退出码 0 时的“未命中”文本为 `found=false`。
+- 除 `-buildconf` 外，所有 `ffmpeg`/`ffprobe`/`ffplay` 调用统一传递 `-hide_banner`；`capabilities` 全量 JSON 的 `commands` 键名仍保持稳定的短键（如 `"-formats"`、`"-encoders"`），`command_line` 字段输出完整可复现命令。
 
 ---
 
@@ -92,7 +94,7 @@
 
 缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
 
-- 缓存规格版本：`capability-commands-v8`（单列表缓存前缀 `list-v2:`，内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
+- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:`，内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
 - `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
 - 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。
@@ -106,14 +108,15 @@
 | `-version` / `-L` / `-license` / `-hwaccels` / `-buildconf` / `-h` / `-h <topic>`（非 `full`） | 5s |
 | `-h full` 及列表类命令 | 15s |
 
-全量 18 项探测默认以最多 4 个并发进程执行（`Collector.MaxParallel`）；显式 `--probe-timeout <秒>` 可覆盖所有单命令超时。
+全量 19 项探测默认以最多 4 个并发进程执行（`Collector.MaxParallel`）；显式 `--probe-timeout <秒>` 可覆盖所有单命令超时。
 
 ---
 
 ## 7. CLI 示例
 
 ```text
-one-more-ffmpeg capabilities                                       # 自动发现并输出 18 项能力摘要
+one-more-ffmpeg capabilities                                       # 自动发现并输出 19 项能力摘要
+one-more-ffmpeg capabilities formats --match mp4                   # 查询封装/解封装格式（ffmpeg -hide_banner -formats）
 one-more-ffmpeg capabilities encoders --match h264 --flags video   # 单列表查询 + 可读标志过滤
 one-more-ffmpeg capabilities options                               # 常用与高级 FFmpeg CLI 参数（ffmpeg -h long）
 one-more-ffmpeg capabilities options basic                         # 基础常用 FFmpeg CLI 参数（ffmpeg -h）

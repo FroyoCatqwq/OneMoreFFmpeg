@@ -71,7 +71,7 @@ func validateCapabilities(data map[string]any) error {
 	}
 	for _, field := range []string{
 		"installation_id", "fingerprint", "version", "license",
-		"muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
+		"formats", "muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
 		"hwaccels", "protocols", "bsfs",
 		"pixel_formats", "channel_layouts", "sample_formats", "buildconf",
 		"help", "warnings",
@@ -89,7 +89,7 @@ func validateCapabilities(data map[string]any) error {
 		}
 	}
 	for _, field := range []string{
-		"muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
+		"formats", "muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
 		"hwaccels", "protocols", "bsfs",
 		"pixel_formats", "channel_layouts", "sample_formats", "buildconf", "warnings",
 	} {

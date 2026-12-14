@@ -234,7 +234,7 @@ one-more-ffmpeg capabilities --help-topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--json]
 ```
 
-快捷子命令 `<kind>` 包括：`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
+快捷子命令 `<kind>` 包括：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
 
 主要参数：
 
@@ -251,7 +251,7 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 | `--no-path` / `--no-env` / `--no-common` | false | 控制自动发现与 `--installation-id` 的发现范围 |
 | `--scan` / `--roots` | false / 无 | 可选重新发现范围；与 `--dir` / `--ffmpeg` 互斥 |
 
-`capabilities` 不提供 `--no-validate`（help 中也不显示），因为能力采集必须先完成校验。`--dir` / `--ffmpeg` 与 `--scan` / `--recursive` / `--roots` 同时出现时返回 `OMF-E7001`。`--timeout` 只约束 detect 的发现预算；能力命令超时由 `--probe-timeout` 显式覆盖，可以大于 `--timeout`。生效的单命令超时与输出上限参与缓存键。全量模式输出前校验 18 个命令键与必需字段；默认省略所有 `raw` 字段，仅在指定 `--raw` 时输出。
+`capabilities` 不提供 `--no-validate`（help 中也不显示），因为能力采集必须先完成校验。`--dir` / `--ffmpeg` 与 `--scan` / `--recursive` / `--roots` 同时出现时返回 `OMF-E7001`。`--timeout` 只约束 detect 的发现预算；能力命令超时由 `--probe-timeout` 显式覆盖，可以大于 `--timeout`。生效的单命令超时与输出上限参与缓存键。全量模式输出前校验 19 个命令键与必需字段；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；默认省略所有 `raw` 字段，仅在指定 `--raw` 时输出。
 
 `data` 遵循 [`CAPABILITIES.md`](CAPABILITIES.md) 中的 `onemoreffmpeg.capabilities/v1`，必须包含：
 
@@ -263,14 +263,14 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 | `installation_fingerprint` | string | 可选，Phase 2 installation fingerprint |
 | `created_at` | string | 可选，RFC 3339 UTC |
 | `cache_hit` | boolean | 可选，true 表示来自缓存 |
-| `commands` | object | 固定 18 个命令结果（每项含可选 `command_line` 可复现命令） |
+| `commands` | object | 固定 19 个命令结果（每项含可选 `command_line` 可复现命令） |
 | `version` | object | version / configuration（加 `--raw` 时含 `raw`） |
 | `license` | object | summary（加 `--raw` 时含 `raw`） |
-| `muxers` / `demuxers` / `devices` / `decoders` / `encoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `pixel_formats` / `channel_layouts` / `sample_formats` / `buildconf` | array | `CapabilityEntry[]`（`flags` 为完整可读标签） |
+| `formats` / `muxers` / `demuxers` / `devices` / `decoders` / `encoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `pixel_formats` / `channel_layouts` / `sample_formats` / `buildconf` | array | `CapabilityEntry[]`（`flags` 为完整可读标签） |
 | `help` | object | key 为 help topic；值为 `{topic, docs_url?, stdout_sha256, found, summary, capabilities, options}`（加 `--raw` 时含 `raw`） |
 | `warnings` | array | `OMF-W*` 列表 |
 
-当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg | [-args1|-args2]>` 时，返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 18 个命令全部失败时返回 `OMF-E2001`，不写缓存。
+当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg | [-args1|-args2]>` 时，返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 19 个命令全部失败时返回 `OMF-E2001`，不写缓存。
 
 `CapabilityEntry`（默认不含 `raw`，传 `--raw` 时附带 `raw`）：
 

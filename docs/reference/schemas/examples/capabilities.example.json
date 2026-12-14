@@ -37,6 +37,13 @@
         "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "duration_ms": 10
       },
+      "-formats": {
+        "ok": true,
+        "exit_code": 0,
+        "stdout_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "stderr_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "duration_ms": 10
+      },
       "-muxers": {
         "ok": true,
         "exit_code": 0,
@@ -143,6 +150,7 @@
     "license": {
       "summary": "GPL version 3 or later"
     },
+    "formats": [],
     "muxers": [],
     "demuxers": [],
     "devices": [],

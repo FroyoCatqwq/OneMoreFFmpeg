@@ -449,7 +449,7 @@ func TestCapabilitiesHappyPath(t *testing.T) {
 	require.Equal(t, model.CapabilitiesSchema, data["schema"])
 	commands, ok := data["commands"].(map[string]any)
 	require.True(t, ok)
-	require.Len(t, commands, 18)
+	require.Len(t, commands, 19)
 	// Raw output is omitted by default unless --raw is specified.
 	versionObj := data["version"].(map[string]any)
 	require.NotContains(t, versionObj, "raw")

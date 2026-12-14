@@ -305,6 +305,7 @@ type CapabilitySet struct {
 	Commands                map[string]CapabilityCommand `json:"commands"`
 	Version                 VersionInfo                  `json:"version"`
 	License                 LicenseInfo                  `json:"license"`
+	Formats                 []CapabilityEntry            `json:"formats"`
 	Muxers                  []CapabilityEntry            `json:"muxers"`
 	Demuxers                []CapabilityEntry            `json:"demuxers"`
 	Devices                 []CapabilityEntry            `json:"devices"`
@@ -331,6 +332,9 @@ func (c CapabilitySet) Normalize() CapabilitySet {
 	}
 	if c.Help == nil {
 		c.Help = map[string]HelpInfo{}
+	}
+	if c.Formats == nil {
+		c.Formats = []CapabilityEntry{}
 	}
 	if c.Muxers == nil {
 		c.Muxers = []CapabilityEntry{}
@@ -385,6 +389,7 @@ func (c CapabilitySet) StripRaw() CapabilitySet {
 	c = c.Normalize()
 	c.Version.Raw = ""
 	c.License.Raw = ""
+	c.Formats = stripEntriesRaw(c.Formats)
 	c.Muxers = stripEntriesRaw(c.Muxers)
 	c.Demuxers = stripEntriesRaw(c.Demuxers)
 	c.Devices = stripEntriesRaw(c.Devices)

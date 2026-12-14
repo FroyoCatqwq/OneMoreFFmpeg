@@ -104,7 +104,7 @@ func ResolveDirectory(ctx context.Context, entry Custom, req Request, rawURL str
 	if releaseType == "stable" {
 		dir = "stable"
 	}
-	assetURL := base.JoinPath(dir, line, name).String()
+	assetURL := base.JoinPath(url.PathEscape(dir), url.PathEscape(line), url.PathEscape(name)).String()
 	checksumsURL := strings.TrimSpace(entry.ChecksumsURL)
 	if checksumsURL == "" {
 		checksumsURL, err = checksum.ResolveURL(assetURL)

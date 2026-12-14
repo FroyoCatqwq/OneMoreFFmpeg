@@ -14,8 +14,8 @@
         "description": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10"
       }
     ],
-    "command": "-encoders",
-    "command_line": "/usr/bin/ffmpeg -encoders",
+    "command": "-hide_banner -encoders",
+    "command_line": "/usr/bin/ffmpeg -hide_banner -encoders",
     "docs_url": "https://ffmpeg.org/ffmpeg-codecs.html",
     "warnings": []
   }

@@ -460,11 +460,59 @@ func TestCapabilitiesHelpEnumValuesAndCommonOptions(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(outBasic.Bytes(), &basicEnv))
 	require.Equal(t, "basic", basicEnv.Data.Topic)
-	require.Equal(t, "-h", basicEnv.Data.Command)
+	require.Equal(t, "-hide_banner -h", basicEnv.Data.Command)
 	require.Len(t, basicEnv.Data.Options, 4)
 
 	optsRootMatch, outRootMatch, _ := testOptions("capabilities", "--help-topic", "basic", "--match", "bitrate", "--dir", fake.Dir, "--no-cache")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsRootMatch))
 	require.Contains(t, outRootMatch.String(), "options (1/4, match=\"bitrate\")")
 	require.Contains(t, outRootMatch.String(), "-b")
+}
+
+func TestCapabilitiesFormatsAndBuildConfFixAndHideBanner(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	setCapabilityEnv(t, fake)
+	t.Setenv("OMF_FAKE_ASSERT_HIDE_BANNER", "1")
+	t.Setenv("OMF_FAKE_STDOUT_BUILDCONF",
+		"  configuration:\n"+
+			"    --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu-\n"+
+			"    --extra-libs='-lgomp -ldl'\n"+
+			"    --enable-gpl\n")
+
+	// 1. `capabilities formats` runs `ffmpeg -hide_banner -formats` and decodes D/E/d flags.
+	optsFmt, outFmt, errFmt := testOptions("capabilities", "formats", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsFmt), errFmt.String())
+	var fmtEnv struct {
+		Data model.CapabilityListData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(outFmt.Bytes(), &fmtEnv))
+	require.Equal(t, "formats", fmtEnv.Data.Kind)
+	require.Equal(t, "-hide_banner -formats", fmtEnv.Data.Command)
+	require.Contains(t, fmtEnv.Data.CommandLine, "-hide_banner -formats")
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", fmtEnv.Data.DocsURL)
+	require.Len(t, fmtEnv.Data.Entries, 2)
+
+	// 2. `capabilities buildconf` runs WITHOUT -hide_banner, keeps quoted values intact, and avoids duplicate --raw lines.
+	optsBC, outBC, errBC := testOptions("capabilities", "buildconf", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsBC), errBC.String())
+	var bcEnv struct {
+		Data model.CapabilityListData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(outBC.Bytes(), &bcEnv))
+	require.Equal(t, "-buildconf", bcEnv.Data.Command)
+	require.NotContains(t, bcEnv.Data.CommandLine, "-hide_banner")
+	require.Len(t, bcEnv.Data.Entries, 4)
+	for _, entry := range bcEnv.Data.Entries {
+		require.NotEqual(t, "-ldl'", entry.Name)
+		if entry.Name == "--extra-libs" {
+			require.Equal(t, "-lgomp -ldl", entry.Description)
+		}
+	}
+
+	optsBCRaw, outBCRaw, errBCRaw := testOptions("capabilities", "buildconf", "--raw", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), optsBCRaw), errBCRaw.String())
+	rawText := outBCRaw.String()
+	require.Equal(t, 1, strings.Count(rawText, "--pkg-config=pkg-config"))
+	require.Equal(t, 1, strings.Count(rawText, "--cross-prefix=x86_64-ffbuild-linux-gnu-"))
+	require.Equal(t, 1, strings.Count(rawText, "--extra-libs='-lgomp -ldl'"))
 }

@@ -95,6 +95,7 @@ func capabilitiesCommand() *urfave.Command {
 		capabilitiesKindShortcutCommand("decoders", nil, "list supported decoders"),
 		capabilitiesKindShortcutCommand("codecs", nil, "list supported codecs"),
 		capabilitiesKindShortcutCommand("filters", nil, "list supported filters"),
+		capabilitiesKindShortcutCommand("formats", nil, "list supported file formats (muxers and demuxers)"),
 		capabilitiesKindShortcutCommand("muxers", nil, "list supported muxers"),
 		capabilitiesKindShortcutCommand("demuxers", nil, "list supported demuxers"),
 		capabilitiesKindShortcutCommand("devices", nil, "list supported devices"),
@@ -583,8 +584,8 @@ func formatCapabilitiesAllHuman(set model.CapabilitySet, includeRaw bool) string
 	fmt.Fprintf(&b, "encoders=%d decoders=%d codecs=%d filters=%d hwaccels=%d protocols=%d bsfs=%d\n",
 		len(set.Encoders), len(set.Decoders), len(set.Codecs), len(set.Filters),
 		len(set.HWAccels), len(set.Protocols), len(set.BSFs))
-	fmt.Fprintf(&b, "muxers=%d demuxers=%d devices=%d pix_fmts=%d layouts=%d sample_fmts=%d buildconf=%d\n",
-		len(set.Muxers), len(set.Demuxers), len(set.Devices),
+	fmt.Fprintf(&b, "formats=%d muxers=%d demuxers=%d devices=%d pix_fmts=%d layouts=%d sample_fmts=%d buildconf=%d\n",
+		len(set.Formats), len(set.Muxers), len(set.Demuxers), len(set.Devices),
 		len(set.PixelFormats), len(set.ChannelLayouts), len(set.SampleFormats), len(set.BuildConf))
 	if set.License.Summary != "" {
 		fmt.Fprintf(&b, "license: %s\n", set.License.Summary)

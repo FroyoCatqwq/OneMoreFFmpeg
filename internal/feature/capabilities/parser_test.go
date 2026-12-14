@@ -142,3 +142,74 @@ func TestValidateHelpTopic(t *testing.T) {
 		require.Equal(t, apperrors.E2005, typed.Code)
 	}
 }
+
+func TestParseFormatsList(t *testing.T) {
+	raw := `Formats:
+ D.. = Demuxing supported
+ .E. = Muxing supported
+ ..d = Is a device
+ ---
+ D   3dostr          3DO STR
+  E  3gp             3GP (3GPP file format)
+ DE  ac3             raw AC-3
+ D d dshow           DirectShow capture
+  Ed sdl,sdl2        SDL2 output device
+ DEd oss             OSS (Open Sound System) playback
+`
+	entries, unknown := parseList("formats", raw)
+	require.Zero(t, unknown)
+	require.Len(t, entries, 6)
+
+	byName := map[string]struct{ flags, desc string }{}
+	for _, e := range entries {
+		byName[e.Name] = struct{ flags, desc string }{e.Flags, e.Description}
+	}
+	require.Equal(t, "Demuxing supported", byName["3dostr"].flags)
+	require.Equal(t, "Muxing supported", byName["3gp"].flags)
+	require.Equal(t, "Demuxing supported, Muxing supported", byName["ac3"].flags)
+	require.Equal(t, "Demuxing supported, Is a device", byName["dshow"].flags)
+	require.Equal(t, "DirectShow capture", byName["dshow"].desc)
+	require.Equal(t, "Muxing supported, Is a device", byName["sdl,sdl2"].flags)
+	require.Equal(t, "Demuxing supported, Muxing supported, Is a device", byName["oss"].flags)
+}
+
+func TestParseBuildConfQuotedAndMultiFlagLines(t *testing.T) {
+	raw := `ffmpeg version N-129650-g2b5f17425f-20261208 Copyright (c) 2000-2026 the FFmpeg developers
+  built with gcc 16.2.0
+  configuration: --prefix=/ffbuild/prefix --extra-libs='-lgomp -ldl'
+  libavutil      61. 21.102 / 61. 21.102
+
+  configuration:
+    --prefix=/ffbuild/prefix
+    --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu-
+    --extra-cflags="-O2 -DFOO='a b'"
+    --extra-cxxflags=
+    --extra-libs='-lgomp -ldl'
+    --enable-gpl
+`
+	entries, unknown := parseList("buildconf", raw)
+	require.Zero(t, unknown)
+	require.Len(t, entries, 7)
+
+	byName := map[string]struct{ desc, raw string }{}
+	rawSeen := map[string]int{}
+	for _, e := range entries {
+		require.NotEqual(t, "-ldl'", e.Name)
+		byName[e.Name] = struct{ desc, raw string }{e.Description, e.Raw}
+		rawSeen[e.Raw]++
+	}
+	require.Equal(t, "/ffbuild/prefix", byName["--prefix"].desc)
+	require.Equal(t, "pkg-config", byName["--pkg-config"].desc)
+	require.Equal(t, "    --pkg-config=pkg-config", byName["--pkg-config"].raw)
+	require.Equal(t, "x86_64-ffbuild-linux-gnu-", byName["--cross-prefix"].desc)
+	require.Equal(t, "    --cross-prefix=x86_64-ffbuild-linux-gnu-", byName["--cross-prefix"].raw)
+	require.Equal(t, "-O2 -DFOO='a b'", byName["--extra-cflags"].desc)
+	require.Equal(t, "", byName["--extra-cxxflags"].desc)
+	require.Equal(t, "-lgomp -ldl", byName["--extra-libs"].desc)
+	require.Equal(t, "    --extra-libs='-lgomp -ldl'", byName["--extra-libs"].raw)
+	require.Equal(t, "", byName["--enable-gpl"].desc)
+
+	for rawLine, count := range rawSeen {
+		require.Equal(t, 1, count, "duplicate --raw line: %q", rawLine)
+	}
+}

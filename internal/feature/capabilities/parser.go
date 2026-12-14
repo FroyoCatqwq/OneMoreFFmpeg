@@ -94,7 +94,7 @@ func firstContentLineMatches(raw string) bool {
 
 func parseList(kind, raw string) ([]model.CapabilityEntry, int) {
 	switch kind {
-	case "muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters", "pixel_formats":
+	case "formats", "muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters", "pixel_formats":
 		return parseFlagList(kind, raw)
 	case "hwaccels", "bsfs":
 		return parseWordList(raw)
@@ -214,7 +214,7 @@ func parseBuildConf(raw string) ([]model.CapabilityEntry, int) {
 	unknown := 0
 	scanner := newScanner(raw)
 	for scanner.Scan() {
-		rawLine := scanner.Text()
+		rawLine := strings.TrimRight(scanner.Text(), "\r")
 		line := strings.TrimSpace(rawLine)
 		if line == "" || isBannerLine(line) {
 			continue
@@ -222,17 +222,24 @@ func parseBuildConf(raw string) ([]model.CapabilityEntry, int) {
 		if strings.EqualFold(line, "configuration:") {
 			continue
 		}
-		// FFmpeg -buildconf emits one --flag per line, though some builds emit
-		// space-separated flags on one line.
-		for field := range strings.FieldsSeq(line) {
+		indent := rawLine[:len(rawLine)-len(strings.TrimLeft(rawLine, " \t"))]
+		// FFmpeg -buildconf usually emits one --flag per line, but some builds
+		// pack multiple flags on one line (e.g. --pkg-config=pkg-config --cross-prefix=...)
+		// and quote values containing spaces (e.g. --extra-libs='-lgomp -ldl').
+		// Tokenize shell-style so quoted values stay intact and each flag gets
+		// its own clean raw line without duplication under --raw.
+		for _, field := range splitBuildConfTokens(line) {
 			if !strings.HasPrefix(field, "-") {
 				continue
 			}
-			name, desc, _ := strings.Cut(field, "=")
+			name, desc, hasEq := strings.Cut(field, "=")
+			if hasEq {
+				desc = unquoteBuildConfValue(desc)
+			}
 			entries = append(entries, model.CapabilityEntry{
 				Name:        name,
 				Description: desc,
-				Raw:         rawLine,
+				Raw:         indent + field,
 			})
 		}
 	}
@@ -240,6 +247,111 @@ func parseBuildConf(raw string) ([]model.CapabilityEntry, int) {
 		unknown++
 	}
 	return normalizeEntries(entries), unknown
+}
+
+// splitBuildConfTokens splits a buildconf line on unquoted ASCII whitespace
+// while preserving single-quoted, double-quoted, and backslash-escaped spans
+// inside a single token (for example: --extra-libs='-lgomp -ldl').
+func splitBuildConfTokens(line string) []string {
+	var tokens []string
+	var buf strings.Builder
+	inSingle := false
+	inDouble := false
+	escaped := false
+
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		switch {
+		case inSingle:
+			buf.WriteByte(ch)
+			if ch == '\'' {
+				inSingle = false
+			}
+		case inDouble:
+			buf.WriteByte(ch)
+			if escaped {
+				escaped = false
+			} else if ch == '\\' {
+				escaped = true
+			} else if ch == '"' {
+				inDouble = false
+			}
+		default:
+			if escaped {
+				buf.WriteByte(ch)
+				escaped = false
+				continue
+			}
+			switch ch {
+			case '\\':
+				buf.WriteByte(ch)
+				escaped = true
+			case '\'':
+				buf.WriteByte(ch)
+				inSingle = true
+			case '"':
+				buf.WriteByte(ch)
+				inDouble = true
+			case ' ', '\t', '\r':
+				if buf.Len() > 0 {
+					tokens = append(tokens, buf.String())
+					buf.Reset()
+				}
+			default:
+				buf.WriteByte(ch)
+			}
+		}
+	}
+	if buf.Len() > 0 {
+		tokens = append(tokens, buf.String())
+	}
+	return tokens
+}
+
+// unquoteBuildConfValue removes matching outer single or double quotes from a
+// buildconf flag value (e.g. "'-lgomp -ldl'" -> "-lgomp -ldl") while leaving
+// embedded quotes (e.g. -DMSG="hi") untouched.
+func unquoteBuildConfValue(val string) string {
+	if len(val) < 2 {
+		return val
+	}
+	if val[0] == '\'' && val[len(val)-1] == '\'' {
+		inner := val[1 : len(val)-1]
+		if !strings.ContainsRune(inner, '\'') {
+			return inner
+		}
+		return val
+	}
+	if val[0] == '"' && val[len(val)-1] == '"' {
+		inner := val[1 : len(val)-1]
+		var out strings.Builder
+		out.Grow(len(inner))
+		escaped := false
+		for i := 0; i < len(inner); i++ {
+			ch := inner[i]
+			if escaped {
+				if ch != '"' && ch != '\\' {
+					out.WriteByte('\\')
+				}
+				out.WriteByte(ch)
+				escaped = false
+				continue
+			}
+			if ch == '\\' {
+				escaped = true
+				continue
+			}
+			if ch == '"' {
+				return val
+			}
+			out.WriteByte(ch)
+		}
+		if escaped {
+			return val
+		}
+		return out.String()
+	}
+	return val
 }
 
 // parseHelpTopic extracts structured summary, capability metadata lines, and
@@ -425,7 +537,7 @@ func parseFlagList(kind, raw string) ([]model.CapabilityEntry, int) {
 		flags := fields[0]
 		nameIdx := 1
 		// FFmpeg prints demuxing-only devices with an internal space (" D d kmsgrab ...").
-		if (kind == "muxers" || kind == "demuxers" || kind == "devices") &&
+		if (kind == "formats" || kind == "muxers" || kind == "demuxers" || kind == "devices") &&
 			len(fields) >= 3 && fields[0] == "D" && fields[1] == "d" {
 			flags = "Dd"
 			nameIdx = 2

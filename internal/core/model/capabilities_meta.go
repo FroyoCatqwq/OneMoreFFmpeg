@@ -3,7 +3,7 @@ package model
 import "strings"
 
 var capabilityKinds = map[string]bool{
-	"muxers": true, "demuxers": true, "devices": true,
+	"formats": true, "muxers": true, "demuxers": true, "devices": true,
 	"decoders": true, "encoders": true, "codecs": true, "filters": true,
 	"hwaccels": true, "protocols": true, "bsfs": true,
 	"pixel_formats": true, "channel_layouts": true, "sample_formats": true,
@@ -11,6 +11,8 @@ var capabilityKinds = map[string]bool{
 }
 
 var capabilityKindAliases = map[string]string{
+	"format":          "formats",
+	"formats":         "formats",
 	"muxer":           "muxers",
 	"muxers":          "muxers",
 	"demuxer":         "demuxers",
@@ -59,7 +61,7 @@ func ResolveCapabilityKind(raw string) (string, bool) {
 // CapabilityKinds returns the supported --only values in a stable order.
 func CapabilityKinds() []string {
 	return []string{
-		"muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
+		"formats", "muxers", "demuxers", "devices", "decoders", "encoders", "codecs", "filters",
 		"hwaccels", "protocols", "bsfs",
 		"pixel_formats", "channel_layouts", "sample_formats", "buildconf",
 	}
@@ -73,6 +75,7 @@ func CapabilityCommandKeys(topic string) []string {
 		"-license",
 		"-h " + topic,
 		"-version",
+		"-formats",
 		"-muxers",
 		"-demuxers",
 		"-devices",

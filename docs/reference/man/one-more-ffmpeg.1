@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-13" "OneMoreFFmpeg v1.2.12" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-14" "OneMoreFFmpeg v1.2.13" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -54,9 +54,9 @@ Discover FFmpeg installations.
 Validate one installation (auto-discovers when omitted); always returns a report in data.status.
 .TP
 .B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2]> | topic TOPIC] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
-Run all 18 capability probes, one list with
+Run all 19 capability probes, one list with
 .B KIND
-(encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
+(formats, encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
 .B options
 .RB ( "basic" , " long" , " full" ),
 one or a bracketed list of dashed FFmpeg arguments via

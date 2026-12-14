@@ -53,7 +53,7 @@ func TestCollectAllCommands(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, model.CapabilitiesSchema, set.Schema)
-	require.Len(t, set.Commands, 18)
+	require.Len(t, set.Commands, 19)
 	for _, key := range appcaps.CommandKeys("full") {
 		require.Contains(t, set.Commands, key)
 		require.True(t, set.Commands[key].OK, key)
@@ -61,6 +61,7 @@ func TestCollectAllCommands(t *testing.T) {
 
 	require.Equal(t, "n9.0.2", set.Version.Version)
 	require.Contains(t, set.License.Summary, "GPL")
+	require.NotEmpty(t, set.Formats)
 	require.NotEmpty(t, set.Muxers)
 	require.NotEmpty(t, set.Demuxers)
 	require.NotEmpty(t, set.Devices)
@@ -252,7 +253,7 @@ func TestNoCacheDoesNotRequireResolvableDataRoot(t *testing.T) {
 		NoCache:      true,
 	})
 	require.NoError(t, err)
-	require.Len(t, set.Commands, 18)
+	require.Len(t, set.Commands, 19)
 }
 
 func TestCacheKeyIncludesCommandTimeout(t *testing.T) {

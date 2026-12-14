@@ -162,7 +162,7 @@ def main():
                    f"export OMF_BINARY={binary}; cd {remote_root}; "
                    "mise trust mise.toml >/dev/null 2>&1 || true; ")
             run(client, env + "go test -count=1 ./...")
-            uv = "uv run --python 3.14 --with-requirements test/e2e/requirements.txt"
+            uv = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt"
             run(client, env + uv + " pytest -c test/e2e/pytest.ini -n 2 -q "
                 "test/e2e/test_cli_e2e.py test/e2e/test_cli_full_e2e.py test/e2e/test_env_real_e2e.py "
                 "test/e2e/test_update_e2e.py")

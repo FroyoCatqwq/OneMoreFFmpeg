@@ -51,9 +51,25 @@ func main() {
 		fmt.Printf("%s version %s\n", name, v)
 	}
 
+	args := os.Args[1:]
+	hasHideBanner := false
+	if len(args) > 0 && args[0] == "-hide_banner" {
+		hasHideBanner = true
+		args = args[1:]
+	}
 	arg := ""
-	if len(os.Args) > 1 {
-		arg = os.Args[1]
+	if len(args) > 0 {
+		arg = args[0]
+	}
+	if os.Getenv("OMF_FAKE_ASSERT_HIDE_BANNER") == "1" {
+		if arg == "-buildconf" && hasHideBanner {
+			fmt.Fprintln(os.Stderr, "unexpected -hide_banner on -buildconf")
+			os.Exit(99)
+		}
+		if arg != "" && arg != "-buildconf" && !hasHideBanner {
+			fmt.Fprintf(os.Stderr, "missing -hide_banner on %s\n", arg)
+			os.Exit(99)
+		}
 	}
 	argEnv := ""
 	switch arg {
@@ -63,6 +79,8 @@ func main() {
 		argEnv = "OMF_FAKE_STDOUT_VERSION"
 	case "-h":
 		argEnv = "OMF_FAKE_STDOUT_HELP"
+	case "-formats":
+		argEnv = "OMF_FAKE_STDOUT_FORMATS"
 	case "-muxers":
 		argEnv = "OMF_FAKE_STDOUT_MUXERS"
 	case "-demuxers":
@@ -92,8 +110,8 @@ func main() {
 	case "-buildconf":
 		argEnv = "OMF_FAKE_STDOUT_BUILDCONF"
 	}
-	if arg == "-h" && len(os.Args) > 2 {
-		topicKey := "OMF_FAKE_STDOUT_HELP_" + strings.ToUpper(strings.NewReplacer("=", "_", "-", "_", ".", "_").Replace(os.Args[2]))
+	if arg == "-h" && len(args) > 1 {
+		topicKey := "OMF_FAKE_STDOUT_HELP_" + strings.ToUpper(strings.NewReplacer("=", "_", "-", "_", ".", "_").Replace(args[1]))
 		if s := os.Getenv(topicKey); s != "" {
 			fmt.Print(s)
 			argEnv = ""
@@ -237,6 +255,7 @@ func (f *FakeFFmpeg) CapabilityEnv() []string {
 		"OMF_FAKE_STDOUT_HELP=Universal media converter\nusage: ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...\n\nGlobal options (affect whole program instead of just one file):\n-v <loglevel>       set logging level\n-y                  overwrite output files\n\nPer-file options (input and output):\n-f <fmt>            force container format (auto-detected otherwise)\n\nVideo options:\n-b <bitrate>        video bitrate (please use -b:v)\n",
 		"OMF_FAKE_STDOUT_HELP_LONG=Universal media converter\nusage: ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...\n\nGlobal options (affect whole program instead of just one file):\n-v <loglevel>       set logging level\n-y                  overwrite output files\n\nAdvanced Video options:\n-pix_fmt[:<stream_spec>] <format>  set pixel format\n-vframes <number>   set the number of video frames to output\n",
 		"OMF_FAKE_STDOUT_HELP_FULL=Universal media converter\nusage: ffmpeg [options] [[infile options] -i infile]... {[outfile options] outfile}...\n\nGlobal options (affect whole program instead of just one file):\n-y                  overwrite output files\n\nAVCodecContext AVOptions:\n  -b                 <int64>      E..VA...... set bitrate (in bits/s) (default 200000)\n",
+		"OMF_FAKE_STDOUT_FORMATS=Formats:\n D.. = Demuxing supported\n .E. = Muxing supported\n ..d = Is a device\n ---\n DE  mp4             MP4 (MPEG-4 Part 14)\n D d dshow           DirectShow capture\n",
 		"OMF_FAKE_STDOUT_MUXERS=File formats:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n",
 		"OMF_FAKE_STDOUT_DEMUXERS=File formats:\n D. = Demuxing supported\n .E = Muxing supported\n --\n D mov,mp4 QuickTime / MOV\n",
 		"OMF_FAKE_STDOUT_DEVICES=Devices:\n D. = Demuxing supported\n .E = Muxing supported\n --\n D dshow DirectShow capture\n",

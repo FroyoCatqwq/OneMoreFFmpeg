@@ -29,7 +29,7 @@ const (
 	maxOutput        = 8 << 20
 	defaultParallel  = 4
 	defaultWaitDelay = 500 * time.Millisecond
-	commandSpecVer   = "capability-commands-v8"
+	commandSpecVer   = "capability-commands-v9"
 )
 
 var topicNamePattern = regexp.MustCompile(`^[A-Za-z0-9._+,-]+$`)
@@ -119,7 +119,7 @@ func helpCommandSpec(topic string) commandSpec {
 	if topic == "basic" {
 		return commandSpec{
 			Key:     "-h basic",
-			Args:    []string{"-h"},
+			Args:    []string{"-hide_banner", "-h"},
 			Timeout: shortTimeout,
 			Kind:    "help",
 		}
@@ -130,7 +130,7 @@ func helpCommandSpec(topic string) commandSpec {
 	}
 	return commandSpec{
 		Key:     "-h " + topic,
-		Args:    []string{"-h", topic},
+		Args:    []string{"-hide_banner", "-h", topic},
 		Timeout: timeout,
 		Kind:    "help",
 	}
@@ -138,23 +138,24 @@ func helpCommandSpec(topic string) commandSpec {
 
 func commandSpecs(topic string) []commandSpec {
 	return []commandSpec{
-		{Key: "-L", Args: []string{"-L"}, Timeout: shortTimeout, Kind: "license"},
-		{Key: "-license", Args: []string{"-license"}, Timeout: shortTimeout, Kind: "license"},
+		{Key: "-L", Args: []string{"-hide_banner", "-L"}, Timeout: shortTimeout, Kind: "license"},
+		{Key: "-license", Args: []string{"-hide_banner", "-license"}, Timeout: shortTimeout, Kind: "license"},
 		helpCommandSpec(topic),
-		{Key: "-version", Args: []string{"-version"}, Timeout: shortTimeout, Kind: "version"},
-		{Key: "-muxers", Args: []string{"-muxers"}, Timeout: listTimeout, Kind: "muxers"},
-		{Key: "-demuxers", Args: []string{"-demuxers"}, Timeout: listTimeout, Kind: "demuxers"},
-		{Key: "-devices", Args: []string{"-devices"}, Timeout: listTimeout, Kind: "devices"},
-		{Key: "-decoders", Args: []string{"-decoders"}, Timeout: listTimeout, Kind: "decoders"},
-		{Key: "-encoders", Args: []string{"-encoders"}, Timeout: listTimeout, Kind: "encoders"},
-		{Key: "-codecs", Args: []string{"-codecs"}, Timeout: listTimeout, Kind: "codecs"},
-		{Key: "-filters", Args: []string{"-filters"}, Timeout: listTimeout, Kind: "filters"},
-		{Key: "-hwaccels", Args: []string{"-hwaccels"}, Timeout: shortTimeout, Kind: "hwaccels"},
-		{Key: "-protocols", Args: []string{"-protocols"}, Timeout: listTimeout, Kind: "protocols"},
-		{Key: "-bsfs", Args: []string{"-bsfs"}, Timeout: listTimeout, Kind: "bsfs"},
-		{Key: "-pix_fmts", Args: []string{"-pix_fmts"}, Timeout: listTimeout, Kind: "pixel_formats"},
-		{Key: "-layouts", Args: []string{"-layouts"}, Timeout: listTimeout, Kind: "channel_layouts"},
-		{Key: "-sample_fmts", Args: []string{"-sample_fmts"}, Timeout: listTimeout, Kind: "sample_formats"},
+		{Key: "-version", Args: []string{"-hide_banner", "-version"}, Timeout: shortTimeout, Kind: "version"},
+		{Key: "-formats", Args: []string{"-hide_banner", "-formats"}, Timeout: listTimeout, Kind: "formats"},
+		{Key: "-muxers", Args: []string{"-hide_banner", "-muxers"}, Timeout: listTimeout, Kind: "muxers"},
+		{Key: "-demuxers", Args: []string{"-hide_banner", "-demuxers"}, Timeout: listTimeout, Kind: "demuxers"},
+		{Key: "-devices", Args: []string{"-hide_banner", "-devices"}, Timeout: listTimeout, Kind: "devices"},
+		{Key: "-decoders", Args: []string{"-hide_banner", "-decoders"}, Timeout: listTimeout, Kind: "decoders"},
+		{Key: "-encoders", Args: []string{"-hide_banner", "-encoders"}, Timeout: listTimeout, Kind: "encoders"},
+		{Key: "-codecs", Args: []string{"-hide_banner", "-codecs"}, Timeout: listTimeout, Kind: "codecs"},
+		{Key: "-filters", Args: []string{"-hide_banner", "-filters"}, Timeout: listTimeout, Kind: "filters"},
+		{Key: "-hwaccels", Args: []string{"-hide_banner", "-hwaccels"}, Timeout: shortTimeout, Kind: "hwaccels"},
+		{Key: "-protocols", Args: []string{"-hide_banner", "-protocols"}, Timeout: listTimeout, Kind: "protocols"},
+		{Key: "-bsfs", Args: []string{"-hide_banner", "-bsfs"}, Timeout: listTimeout, Kind: "bsfs"},
+		{Key: "-pix_fmts", Args: []string{"-hide_banner", "-pix_fmts"}, Timeout: listTimeout, Kind: "pixel_formats"},
+		{Key: "-layouts", Args: []string{"-hide_banner", "-layouts"}, Timeout: listTimeout, Kind: "channel_layouts"},
+		{Key: "-sample_fmts", Args: []string{"-hide_banner", "-sample_fmts"}, Timeout: listTimeout, Kind: "sample_formats"},
 		{Key: "-buildconf", Args: []string{"-buildconf"}, Timeout: shortTimeout, Kind: "buildconf"},
 	}
 }
@@ -428,6 +429,8 @@ func (c *Collector) buildSet(set *model.CapabilitySet, specs []commandSpec, resu
 
 func assignCapabilityList(set *model.CapabilitySet, kind string, entries []model.CapabilityEntry) {
 	switch kind {
+	case "formats":
+		set.Formats = entries
 	case "muxers":
 		set.Muxers = entries
 	case "demuxers":
@@ -468,6 +471,7 @@ func newCapabilitySet(installation model.Installation, fingerprint string) model
 		CreatedAt:               time.Now().UTC().Format(time.RFC3339),
 		Commands:                map[string]model.CapabilityCommand{},
 		Help:                    map[string]model.HelpInfo{},
+		Formats:                 []model.CapabilityEntry{},
 		Muxers:                  []model.CapabilityEntry{},
 		Demuxers:                []model.CapabilityEntry{},
 		Devices:                 []model.CapabilityEntry{},

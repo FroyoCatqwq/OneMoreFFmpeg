@@ -96,7 +96,7 @@ def test_detect_validate_and_capabilities(cli, fake_trio: Path):
     assert capabilities.returncode == 0
     data = capabilities.data()
     assert data["schema"] == "onemoreffmpeg.capabilities/v1"
-    assert len(data["commands"]) == 18
+    assert len(data["commands"]) == 19
     assert data["decoders"]
 
 

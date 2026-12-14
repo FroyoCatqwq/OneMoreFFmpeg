@@ -166,7 +166,7 @@ func validateBinaries(ctx context.Context, runner ffexec.Runner, stage string) e
 		if path == "" {
 			return apperrors.New(apperrors.E5008, "installed binary is missing").WithDetails(map[string]any{"binary": name})
 		}
-		result, err := runner.Run(ctx, path, "-version")
+		result, err := runner.Run(ctx, path, "-hide_banner", "-version")
 		if err != nil {
 			return apperrors.New(apperrors.E5008, "installed binary cannot run").WithDetails(map[string]any{"binary": name}).WithCause(err.Error())
 		}

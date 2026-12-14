@@ -19,7 +19,7 @@ func decodeCapabilityFlags(kind, raw string) string {
 		labels = decodeCodecsFlags(trimmed)
 	case "filters":
 		labels = decodeFilterFlags(trimmed)
-	case "muxers", "demuxers", "devices":
+	case "formats", "muxers", "demuxers", "devices":
 		labels = decodeFormatFlags(trimmed)
 	case "pixel_formats":
 		labels = decodePixelFormatFlags(trimmed)

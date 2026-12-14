@@ -135,7 +135,7 @@ func runVersionCheck(ctx context.Context, runner ffexec.Runner, path string) (ff
 	if path == "" {
 		return ffexec.Result{}, "", false, "path missing"
 	}
-	result, err := runner.Run(ctx, path, "-version")
+	result, err := runner.Run(ctx, path, "-hide_banner", "-version")
 	if err != nil {
 		return result, "", false, err.Error()
 	}
@@ -153,7 +153,7 @@ func runLicenseCheck(ctx context.Context, runner ffexec.Runner, path string) (ff
 	if path == "" {
 		return ffexec.Result{}, false, "ffmpeg missing"
 	}
-	result, err := runner.Run(ctx, path, "-L")
+	result, err := runner.Run(ctx, path, "-hide_banner", "-L")
 	if err != nil {
 		return result, false, err.Error()
 	}

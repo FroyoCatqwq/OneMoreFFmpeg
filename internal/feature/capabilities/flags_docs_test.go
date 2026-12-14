@@ -22,6 +22,8 @@ func TestDecodeCapabilityFlagsAllKinds(t *testing.T) {
 		{"filters", "TS", "Timeline support, Slice threading"},
 		{"filters", "TSC", "Timeline support, Slice threading, Command support"},
 		{"filters", "..", ""},
+		{"formats", "DE", "Demuxing supported, Muxing supported"},
+		{"formats", "Dd", "Demuxing supported, Is a device"},
 		{"muxers", "E", "Muxing supported"},
 		{"demuxers", "D", "Demuxing supported"},
 		{"devices", "DE", "Demuxing supported, Muxing supported"},
@@ -96,6 +98,7 @@ func TestDocsURLMappings(t *testing.T) {
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", DocsURLForKind("decoders"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-codecs.html", DocsURLForKind("codecs"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-filters.html", DocsURLForKind("filters"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", DocsURLForKind("formats"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", DocsURLForKind("muxers"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", DocsURLForKind("demuxers"))
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-devices.html", DocsURLForKind("devices"))

@@ -33,12 +33,12 @@ DISCOVERY & CAPABILITIES
   validate [--dir PATH|--ffmpeg EXE|--installation-id ID]
                                           auto-discovers when omitted; interactive prompt if multiple
                                           (non-interactive/CI/--json lists candidates + hint)
-  capabilities                            all 18 capability probes (auto-discovers installation)
+  capabilities                            all 19 capability probes (auto-discovers installation)
   capabilities all                        explicit full capability probe
   capabilities <kind> [--match Q] [--flags F]
                                           single list with readable flags & official ffmpeg.org docs link:
                                           encoders, decoders, codecs, filters, hwaccels, protocols,
-                                          bsfs, muxers, demuxers, devices, pix-fmts, layouts,
+                                          bsfs, formats, muxers, demuxers, devices, pix-fmts, layouts,
                                           sample-fmts, buildconf
   capabilities list <kind> [--match Q] [--flags F]
                                           generic single-list query (same as --only <kind>)

@@ -186,7 +186,7 @@ func DocsURLForKind(kind string) string {
 		return "https://ffmpeg.org/ffmpeg-codecs.html"
 	case "filters":
 		return "https://ffmpeg.org/ffmpeg-filters.html"
-	case "muxers", "demuxers":
+	case "formats", "muxers", "demuxers":
 		return "https://ffmpeg.org/ffmpeg-formats.html"
 	case "devices":
 		return "https://ffmpeg.org/ffmpeg-devices.html"

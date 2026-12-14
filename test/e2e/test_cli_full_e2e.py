@@ -112,13 +112,13 @@ def test_validate_missing_dir_is_error(cli, tmp_path: Path):
 # --------------------------------------------------------------------------
 
 ALL_KINDS = [
-    "muxers", "demuxers", "devices", "decoders", "encoders", "codecs",
+    "formats", "muxers", "demuxers", "devices", "decoders", "encoders", "codecs",
     "filters", "hwaccels", "protocols", "bsfs",
     "pixel_formats", "channel_layouts", "sample_formats", "buildconf",
 ]
 EXPECTED_ENTRIES = {
     "decoders": "h264", "encoders": "h264", "codecs": "h264",
-    "muxers": "mp4", "demuxers": "mp4", "devices": "mp4",
+    "formats": "mp4", "muxers": "mp4", "demuxers": "mp4", "devices": "mp4",
     "filters": "scale", "hwaccels": "cuda", "protocols": "file",
     "bsfs": "h264_mp4toannexb", "pixel_formats": "yuv420p",
     "buildconf": "--enable-gpl",
@@ -130,11 +130,15 @@ def test_capabilities_full_fields(cli, fake_trio: Path):
         cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--json"),
         "capabilities", "onemoreffmpeg.capabilities/v1",
     )
-    assert len(data["commands"]) == 18
-    for key in ("-L", "-license", "-version", "-muxers", "-decoders", "-filters", "-hwaccels", "-buildconf", "-h full"):
+    assert len(data["commands"]) == 19
+    for key in ("-L", "-license", "-version", "-formats", "-muxers", "-decoders", "-filters", "-hwaccels", "-buildconf", "-h full"):
         assert key in data["commands"], key
         assert data["commands"][key]["ok"] is True
         assert len(data["commands"][key]["stdout_sha256"]) == 64
+        if key == "-buildconf":
+            assert "-hide_banner" not in data["commands"][key]["command_line"]
+        else:
+            assert "-hide_banner" in data["commands"][key]["command_line"]
 
     assert data["version"]["version"] == "9.9.9", data["version"]
     assert "raw" not in data["version"]
@@ -182,6 +186,19 @@ def test_capabilities_only_each_kind(cli, fake_trio: Path, kind: str):
         assert entry["name"]
     if kind in EXPECTED_ENTRIES:
         assert EXPECTED_ENTRIES[kind] in [entry["name"] for entry in data["entries"]]
+    if kind == "buildconf":
+        assert "-hide_banner" not in data["command_line"]
+        by_name = {entry["name"]: entry for entry in data["entries"]}
+        assert "-ldl'" not in by_name
+        assert by_name["--extra-libs"]["description"] == "-lgomp -ldl"
+        assert by_name["--cross-prefix"]["description"] == "x86_64-ffbuild-linux-gnu-"
+        raw_res = cli.run("capabilities", "buildconf", "--raw", "--dir", str(fake_trio), "--no-cache")
+        assert raw_res.returncode == 0, raw_res.stderr
+        assert raw_res.stdout.count("--pkg-config=pkg-config") == 1
+        assert raw_res.stdout.count("--cross-prefix=x86_64-ffbuild-linux-gnu-") == 1
+        assert raw_res.stdout.count("--extra-libs='-lgomp -ldl'") == 1
+    else:
+        assert "-hide_banner" in data["command_line"]
 
 
 def test_capabilities_only_rejects_help_topic(cli, fake_trio: Path):

@@ -2,6 +2,30 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.13] — 2026-12-14
+
+新增 `ffmpeg -hide_banner -formats` 能力探测（全量 19 项 / 15 类单列表）、除 `-buildconf` 外全部 FFmpeg 调用统一附加 `-hide_banner`、修复 `capabilities buildconf` 引号含空格与多 flag 同行解析 Bug，并升级 Go 依赖、Python 3.15 与 CI 工具链至最新版本。
+
+### Added
+- **新增 `formats` 能力探测（`ffmpeg -hide_banner -formats`）**：
+  - 在 `internal/core/model`、`internal/feature/capabilities`、`internal/cli` 与 `internal/core/contracts` 新增 `formats` 单列表类别（快捷子命令 `capabilities formats`、别名 `format`、`capabilities list formats`、`capabilities --only formats`，并纳入全量 `capabilities` 19 项探测的 `formats[]` 与 `commands["-formats"]`）；
+  - 复用 `decodeFormatFlags` 将 `D`/`E`/`d`（含 `D d <device>` 空格分隔行）展开为完整可读标签（`Demuxing supported`、`Muxing supported`、`Is a device`），文档链接映射至 `https://ffmpeg.org/ffmpeg-formats.html`。
+
+### Changed
+- **除 `-buildconf` 外，所有 FFmpeg 调用统一附加 `-hide_banner`**：
+  - 统一在 `capabilities`（除 `-buildconf` 外的全部 18 个探测与 `-h [topic]` 帮助命令）、`detect`（`-version` / `-L`）、`doctor`（三件套 `-version`）与 `install`（三件套 `-version`）调用中传入 `-hide_banner`；`-buildconf` 显式保持不加 `-hide_banner`；
+  - 能力缓存规格升级至 `capability-commands-v9`，确保旧缓存自动失效刷新。
+- **升级 Go 依赖、Python 版本与 CI 工具链至最新版本**：
+  - 基于 Go `1.27.5` 升级全部 Go 模块至最新版本（`urfave/cli/v3` `v3.15.2`、`go-pretty/v6` `v6.9.6`、`mattn/go-runewidth` `v0.0.33`、`golang.org/x/sys` `v0.51.0`、`golang.org/x/text` `v0.45.0`、`golang.org/x/tools` `v0.54.0`），同步更新 `THIRD_PARTY_NOTICES.md`；
+  - E2E 与 Docker / `mise.toml` / CI 环境 Python 版本升级至 `3.15`，质量门禁工具升级至 `golangci-lint@v2.16.0` 与 `govulncheck@v1.11.0`（含 `actions/setup-go` `check-latest: true`）。
+
+### Fixed
+- **修复 `capabilities buildconf` 对含空格引号参数与多 flag 同行的解析缺陷**：
+  - 在 `internal/feature/capabilities/parser.go` 新增 Shell 引号感知分词 `splitBuildConfTokens` 与外层引号清理 `unquoteBuildConfValue`；
+  - 修复 `--extra-libs='-lgomp -ldl'` 被 `strings.Fields` 拆成 `--extra-libs`（`'-lgomp`）与错误条目 `-ldl'` 的问题，现正确解析为单条 `--extra-libs`（值 `-lgomp -ldl`，`--raw` 保留 `    --extra-libs='-lgomp -ldl'`）；
+  - 修复同行多 flag（如 `    --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu-`）在 `--raw` 输出中整行重复出现两次的问题，每个条目现各自持有独立干净的原始行。
+- **修复自定义目录模式 URL 拼接安全告警（`gosec G125`）**：在 `internal/feature/provider/directory.go` 中对 `base.JoinPath` 的路径段统一执行 `url.PathEscape`。
+
 ## [1.2.12] — 2026-12-13
 
 完善 `uninstall --installation-id`（双 ID 识别、`--purge` 彻底删除、非 `current` 环境保护与动态补全）并新增 `upgrade` FFmpeg 自更新命令（默认删旧、`--save-old` 保留上一版本）。

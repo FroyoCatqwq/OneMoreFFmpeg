@@ -21,11 +21,14 @@ func FuzzParseVersion(f *testing.F) {
 	})
 }
 
-// FuzzParseList covers the flag-based and simple list parsers used by the 9
-// capability list commands; both must handle arbitrary FFmpeg output safely.
+// FuzzParseList covers the flag-based, buildconf, and simple list parsers used
+// by capability list commands; all must handle arbitrary FFmpeg output safely.
 func FuzzParseList(f *testing.F) {
 	for _, seed := range []string{
 		"Encoders:\n V....D h264 H.264 / AVC\n",
+		"Formats:\n D.. = Demuxing supported\n ---\n D d dshow DirectShow\n DE mp4 MP4\n",
+		"  configuration:\n    --extra-libs='-lgomp -ldl'\n    --pkg-config=pkg-config --cross-prefix=x86_64-\n",
+		"    --extra-cflags=\"unclosed \\",
 		"Pixel formats:\nFLAGS NAME NB_COMPONENTS\nIO... yuv420p 3 12 8-8-8\n",
 		"",
 		" garbled \x00 line\n",
@@ -34,6 +37,8 @@ func FuzzParseList(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, raw string) {
 		parseList("encoders", raw)
+		parseList("formats", raw)
+		parseList("buildconf", raw)
 		parseFlagList("decoders", raw)
 		parseSimpleList(raw)
 		parseChannelLayouts(raw)

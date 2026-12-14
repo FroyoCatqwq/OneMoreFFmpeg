@@ -593,6 +593,9 @@
         "license": {
           "type": "object"
         },
+        "formats": {
+          "type": "array"
+        },
         "muxers": {
           "type": "array"
         },
