@@ -33,6 +33,25 @@ def test_apply_and_check_mutually_exclusive(cli):
     assert r.json()["code"] == "OMF-E1001"
 
 
+def test_update_prerelease_and_channel_validation(cli):
+    r_help = cli.run("update", "--help")
+    assert r_help.returncode == 0
+    assert "--prerelease" in r_help.stdout
+    assert "--channel" in r_help.stdout
+
+    r_conflict = cli.run("update", "--prerelease", "--channel", "stable", "--json")
+    assert r_conflict.returncode == 1
+    assert r_conflict.json()["code"] == "OMF-E1001"
+
+    r_recover = cli.run("update", "--recover", "--prerelease", "--json")
+    assert r_recover.returncode == 1
+    assert r_recover.json()["code"] == "OMF-E1001"
+
+    r_bad = cli.run("update", "--channel", "nightly", "--json")
+    assert r_bad.returncode == 2
+    assert r_bad.json()["code"] == "OMF-E7005"
+
+
 @pytest.mark.skipif(os.environ.get("OMF_E2E_NETWORK") != "1",
                     reason="set OMF_E2E_NETWORK=1 for real GitHub API check")
 def test_update_check_real_github(cli):

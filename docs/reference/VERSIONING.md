@@ -83,3 +83,4 @@ SHA256SUMS.txt
 | v1.2.11 | 2026-12-10 | PATCH：`capabilities common-args` 支持 `[-args1|-args2]` 多参数列表查询（仍拒绝 `-vf yadif` 复合表达），`update` 新增更新日志与 Release 引导链接（历史版本） |
 | v1.2.12 | 2026-12-13 | PATCH：完善 `uninstall --installation-id`（双 ID 识别、`--purge` 彻底删除、非 `current` 环境保护与动态补全）并新增 `upgrade` FFmpeg 自更新命令（默认删旧、`--save-old` 保留上一版本）（历史版本） |
 | v1.2.13 | 2026-12-14 | PATCH：新增 `ffmpeg -hide_banner -formats` 能力探测（19 项 / 15 类单列表）、除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`、修复 `capabilities buildconf` 引号含空格与多 flag 同行解析缺陷、升级 Go 依赖与 Python 3.15 / CI 工具链至最新版本。详见 [`release-v1.2.13.md`](../releases/release-v1.2.13.md) |
+| v1.2.14-pre1 | 2026-12-14 | PRERELEASE：新增主程序 `update` 预览版/正式版通道支持（`--prerelease` / `--channel stable\|prerelease`、严格 SemVer 2.0.0 比较）以及 `capabilities topic`/`--help-topic` 对 `formats` 与 `format=<name>` / `formats=<name>` 的查询支持。详见 [`release-v1.2.14-pre1.md`](../releases/release-v1.2.14-pre1.md) |

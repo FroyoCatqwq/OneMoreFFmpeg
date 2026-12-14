@@ -28,6 +28,8 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			&urfave.BoolFlag{Name: "check", Usage: "only check for updates without applying (default)"},
 			&urfave.BoolFlag{Name: "apply", Usage: "actually download and install the update"},
 			&urfave.BoolFlag{Name: "recover", Usage: "recover from a self-update interrupted by a crash"},
+			&urfave.BoolFlag{Name: "prerelease", Usage: "include preview/prerelease builds (e.g. v1.2.14-pre1) alongside stable releases"},
+			&urfave.StringFlag{Name: "channel", Usage: "release channel: stable or prerelease (default: auto; stable builds follow stable, prerelease builds follow prerelease+stable)"},
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectExtraArgs(cmd); err != nil {
@@ -38,6 +40,17 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			}
 			if cmd.Bool("recover") && (cmd.Bool("apply") || cmd.Bool("check")) {
 				return apperrors.New(apperrors.E1001, "--recover cannot be combined with --apply or --check")
+			}
+			rawChannel := cmd.String("channel")
+			normChannel, err := selfupdate.NormalizeChannel(rawChannel)
+			if err != nil {
+				return err
+			}
+			if cmd.Bool("prerelease") && normChannel == selfupdate.ChannelStable {
+				return apperrors.New(apperrors.E1001, "--prerelease and --channel stable are mutually exclusive")
+			}
+			if cmd.Bool("recover") && (cmd.Bool("prerelease") || normChannel != "") {
+				return apperrors.New(apperrors.E1001, "--recover cannot be combined with --prerelease or --channel")
 			}
 			exe, err := os.Executable()
 			if err != nil {
@@ -53,21 +66,26 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return err
 			}
 			opts := selfupdate.Options{
-				CurrentVersion: info.Version,
-				Executable:     exe,
-				HTTPClient:     httpClient,
-				GitHubAPI:      netCfg.GitHubAPI,
-				Proxy:          netCfg.Proxy,
-				GitHubMirror:   netCfg.GitHubMirror,
-				MaxAttempts:    netCfg.MaxAttempts,
-				Warn:           warnToStderr(ctx),
+				CurrentVersion:    info.Version,
+				Executable:        exe,
+				HTTPClient:        httpClient,
+				GitHubAPI:         netCfg.GitHubAPI,
+				Proxy:             netCfg.Proxy,
+				GitHubMirror:      netCfg.GitHubMirror,
+				MaxAttempts:       netCfg.MaxAttempts,
+				Channel:           normChannel,
+				IncludePrerelease: cmd.Bool("prerelease"),
+				Warn:              warnToStderr(ctx),
 			}
+			effectiveChannel := opts.EffectiveChannel()
 			data := model.UpdateData{
 				Schema:         model.UpdateSchema,
 				CurrentVersion: info.Version,
+				Channel:        effectiveChannel,
 				ChangelogURL:   opts.ChangelogURL(),
 			}
 			if cmd.Bool("recover") {
+				data.Channel = ""
 				disposition, err := opts.Recover()
 				if err != nil {
 					return err
@@ -86,17 +104,25 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			data.UpdateAvailable = update != nil
 			if update != nil {
 				data.LatestVersion = update.Version
+				data.Prerelease = update.Prerelease
 				data.AssetName = update.AssetName
 				data.ReleaseURL = update.ReleaseURL
 			}
-			human := fmt.Sprintf("current: %s\n", info.Version)
+			human := fmt.Sprintf("current: %s (channel: %s)\n", info.Version, effectiveChannel)
 			if update == nil {
 				human += "already up to date\n"
+				if effectiveChannel == selfupdate.ChannelStable {
+					human += "hint: pass --prerelease (or --channel prerelease) to also check preview releases\n"
+				}
 				human += fmt.Sprintf("changelog: %s\nreleases: %s\n", opts.ChangelogURL(), opts.ReleasesURL())
 				data.Operations = []string{"check: up to date"}
 				return writeResult(cmd, "update", data, human)
 			}
-			human += fmt.Sprintf("update available: %s (%s)\n", update.Version, update.ReleaseURL)
+			preTag := ""
+			if update.Prerelease {
+				preTag = " [prerelease]"
+			}
+			human += fmt.Sprintf("update available: %s%s (%s)\n", update.Version, preTag, update.ReleaseURL)
 			human += fmt.Sprintf("release notes: %s\nchangelog: %s\n", update.ReleaseURL, opts.ChangelogURL())
 			if !cmd.Bool("apply") {
 				human += "dry run: pass --apply to install\n"

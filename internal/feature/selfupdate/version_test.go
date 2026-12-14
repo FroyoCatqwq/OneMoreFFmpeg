@@ -49,3 +49,43 @@ func TestIsNewerNumeric(t *testing.T) {
 	require.False(t, isNewer("1.0.9", "1.1.0"))
 	require.False(t, isNewer("bad", "1.0.0"), "invalid candidate must never be newer")
 }
+
+func TestParseSemVerAndPrereleaseOrdering(t *testing.T) {
+	valid := []struct {
+		v   string
+		pre bool
+	}{
+		{"1.2.13", false},
+		{"1.2.14-pre1", true},
+		{"1.2.14-pre.2", true},
+		{"1.2.14-rc.1", true},
+		{"1.2.14-alpha-1.0", true},
+	}
+	for _, tc := range valid {
+		parsed, err := parseSemVer(tc.v)
+		require.NoError(t, err, tc.v)
+		require.Equal(t, tc.pre, parsed.isPrerelease(), tc.v)
+		require.Equal(t, tc.pre, IsPrereleaseVersion("v"+tc.v), tc.v)
+	}
+
+	invalid := []string{
+		"", "1.2", "1.2.14-", "1.2.14-pre..1", "1.2.14-01",
+		"1.2.14-pre.01", "1.2.14+build.1", "1.2.14-pre_1", "v1.2.14-pre1",
+	}
+	for _, v := range invalid {
+		_, err := parseSemVer(v)
+		require.Error(t, err, v)
+	}
+
+	// SemVer 2.0.0 ordering: stable > prerelease of same X.Y.Z, pre1 < pre2 < rc.1 < stable
+	require.True(t, isNewer("1.2.14-pre1", "1.2.13"))
+	require.True(t, isNewer("1.2.14-pre2", "1.2.14-pre1"))
+	require.True(t, isNewer("1.2.14-pre.10", "1.2.14-pre.2"))
+	require.True(t, isNewer("1.2.14-rc.1", "1.2.14-pre2"))
+	require.True(t, isNewer("1.2.14", "1.2.14-pre1"))
+	require.True(t, isNewer("1.2.14", "1.2.14-rc.1"))
+	require.False(t, isNewer("1.2.14-pre1", "1.2.14"))
+	require.False(t, isNewer("1.2.14-pre1", "1.2.14-pre1"))
+	require.False(t, isNewer("1.2.14-pre1", "1.2.14-pre2"))
+	require.True(t, isNewer("1.2.14-pre1", "dev"))
+}

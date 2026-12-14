@@ -1242,6 +1242,16 @@
         "latest_version": {
           "type": "string"
         },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "stable",
+            "prerelease"
+          ]
+        },
+        "prerelease": {
+          "type": "boolean"
+        },
         "update_available": {
           "type": "boolean"
         },

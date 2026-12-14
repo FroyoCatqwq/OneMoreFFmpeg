@@ -72,7 +72,7 @@ one or a bracketed list of dashed FFmpeg arguments via
 .B common-args
 .RB ( "-bufsize" , " [-bufsize|-crf]" , " -c:v" , " -b:v" , " -ac" , " -vf" , " ..." ),
 or one help topic
-.RB ( "basic" , " common" , " long" , " full" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " common-args=[-bufsize|-crf]" , " ..." ).
+.RB ( "basic" , " common" , " long" , " full" , " formats" , " format=mp4" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " common-args=[-bufsize|-crf]" , " ..." ).
 Flags are decoded into complete readable FFmpeg legend labels, indented enum/flag option values are parsed into
 .BR values ,
 and official ffmpeg.org documentation links (JSON
@@ -167,8 +167,14 @@ exits 0 with a report; scripts must read healthy.
 .B --strict
 exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .TP
-.B update [--check] [--apply] [--recover] [--json]
-Check for CLI self-update releases (strictly read-only dry-run by default; prints changelog and release-notes links),
+.B update [--check] [--apply] [--recover] [--prerelease] [--channel stable|prerelease] [--json]
+Check for CLI self-update releases (strictly read-only dry-run by default; prints changelog and release-notes links; stable builds check stable releases by default while prerelease builds automatically follow prerelease and stable releases unless
+.B --channel stable
+is passed; pass
+.B --prerelease
+or
+.B --channel prerelease
+to include preview releases),
 atomically replace the current executable with
 .BR --apply ,
 or recover from an interrupted update with

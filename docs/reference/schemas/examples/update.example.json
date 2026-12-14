@@ -6,6 +6,7 @@
     "schema": "onemoreffmpeg.update/v1",
     "current_version": "1.2.12",
     "latest_version": "1.2.13",
+    "channel": "stable",
     "update_available": true,
     "asset_name": "one-more-ffmpeg-v1.2.13-windows-amd64.exe",
     "release_url": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.2.13",

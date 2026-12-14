@@ -125,3 +125,106 @@ func TestCollectListExtendedKindsAndFiltering(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectHelpFormatsOverviewAndNamedFormat(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	collector := newCollector(fake)
+	fullOut := `Per-file options:
+  -f fmt              force container format
+
+AVFormatContext AVOptions:
+  -probesize         <int64>      .D......... set probing size (from 32 to I64_MAX) (default 5000000)
+  -fflags            <flags>      ED......... (default autobsf)
+     flush_packets                E.......... reduce latency
+
+AVCodecContext AVOptions:
+  -b                 <int64>      E..VA...... set bitrate
+`
+	muxMP4 := `Muxer mp4 [MP4 (MPEG-4 Part 14)]:
+    Common extensions: mp4.
+    Default video codec: h264.
+mov/mp4 muxer AVOptions:
+  -brand             <string>     E.......... Override major brand
+`
+	demuxMP4 := `Demuxer mov,mp4,m4a [QuickTime / MOV]:
+    Common extensions: mov,mp4.
+mov,mp4 AVOptions:
+  -ignore_editlist   <boolean>    .D.V....... Ignore the edit list atom (default false)
+`
+	missingMux := "Unknown format 'onlydemux'.\n"
+	onlyDemux := `Demuxer onlydemux [Test Demuxer]:
+onlydemux AVOptions:
+  -foo               <int>        .D......... test option
+`
+	collector.Runner.Env = append(fake.CapabilityEnv(),
+		"OMF_FAKE_ASSERT_HIDE_BANNER=1",
+		"OMF_FAKE_STDOUT_HELP_FULL="+fullOut,
+		"OMF_FAKE_STDOUT_HELP_MUXER_MP4="+muxMP4,
+		"OMF_FAKE_STDOUT_HELP_DEMUXER_MP4="+demuxMP4,
+		"OMF_FAKE_STDOUT_HELP_MUXER_ONLYDEMUX="+missingMux,
+		"OMF_FAKE_STDOUT_HELP_DEMUXER_ONLYDEMUX="+onlyDemux,
+		"OMF_FAKE_STDOUT_HELP_MUXER_NOPE=Unknown format 'nope'.\n",
+		"OMF_FAKE_STDOUT_HELP_DEMUXER_NOPE=Unknown format 'nope'.\n",
+	)
+	cacheDir := t.TempDir()
+	opts := appcaps.Options{Installation: testInstallation(fake), CacheDir: cacheDir}
+
+	// 1) Topic normalization & docs URLs.
+	require.Equal(t, "formats", appcaps.NormalizeHelpTopic("format"))
+	require.Equal(t, "formats", appcaps.NormalizeHelpTopic("FORMATS"))
+	require.Equal(t, "format=mp4", appcaps.NormalizeHelpTopic("formats=mp4"))
+	require.NoError(t, appcaps.ValidateHelpTopic("formats"))
+	require.NoError(t, appcaps.ValidateHelpTopic("format=mp4"))
+	require.NoError(t, appcaps.ValidateHelpTopic("formats=mp4"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html#Format-Options", appcaps.DocsURLForTopic("formats"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html#mp4", appcaps.DocsURLForTopic("format=mp4"))
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html#mp4", appcaps.DocsURLForTopic("formats=mp4"))
+
+	// 2) `formats` overview extracts only AVFormatContext AVOptions + clean raw section.
+	overview, err := collector.CollectHelp(t.Context(), opts, "formats")
+	require.NoError(t, err)
+	require.Equal(t, "formats", overview.Topic)
+	require.True(t, overview.Found)
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html#Format-Options", overview.DocsURL)
+	require.Len(t, overview.Options, 2)
+	require.Equal(t, "-probesize", overview.Options[0].Name)
+	require.Equal(t, "-fflags", overview.Options[1].Name)
+	require.Len(t, overview.Options[1].Values, 1)
+	require.Contains(t, overview.Raw, "AVFormatContext AVOptions:")
+	require.NotContains(t, overview.Raw, "AVCodecContext AVOptions:")
+
+	// 3) `format=mp4` / `formats=mp4` merges muxer=mp4 + demuxer=mp4.
+	mp4, err := collector.CollectHelp(t.Context(), opts, "formats=mp4")
+	require.NoError(t, err)
+	require.Equal(t, "format=mp4", mp4.Topic)
+	require.True(t, mp4.Found)
+	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html#mp4", mp4.DocsURL)
+	require.Contains(t, mp4.Summary, "Muxer mp4")
+	require.Contains(t, mp4.Summary, "Demuxer mov,mp4,m4a")
+	require.Contains(t, mp4.Command, "-hide_banner -h muxer=mp4")
+	require.Contains(t, mp4.Command, "-hide_banner -h demuxer=mp4")
+	require.Len(t, mp4.Options, 2)
+	require.Equal(t, "-brand", mp4.Options[0].Name)
+	require.Equal(t, "-ignore_editlist", mp4.Options[1].Name)
+	require.NotEmpty(t, mp4.Capabilities)
+	require.Contains(t, mp4.Capabilities[0], "[muxer]")
+
+	// Cache hit on second call.
+	mp4Cached, err := collector.CollectHelp(t.Context(), opts, "format=mp4")
+	require.NoError(t, err)
+	require.True(t, mp4Cached.CacheHit)
+
+	// 4) Format that exists only as demuxer still succeeds with found=true.
+	onlyD, err := collector.CollectHelp(t.Context(), opts, "format=onlydemux")
+	require.NoError(t, err)
+	require.True(t, onlyD.Found)
+	require.Contains(t, onlyD.Summary, "Demuxer onlydemux")
+	require.Len(t, onlyD.Options, 1)
+	require.Equal(t, "-foo", onlyD.Options[0].Name)
+
+	// 5) Missing format on both sides returns found=false cleanly.
+	nope, err := collector.CollectHelp(t.Context(), opts, "format=nope")
+	require.NoError(t, err)
+	require.False(t, nope.Found)
+	require.Empty(t, nope.Options)
+}

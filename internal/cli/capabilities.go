@@ -34,7 +34,7 @@ func capabilitiesBaseFlags() []urfave.Flag {
 func capabilitiesRootFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
+		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|formats|format=<name>|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
 		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
 		&urfave.StringFlag{Name: "match", Usage: "filter list entries or help options by case-insensitive substring"},
 		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
@@ -52,7 +52,7 @@ func capabilitiesListFlags() []urfave.Flag {
 func capabilitiesTopicFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
+		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|formats|format=<name>|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
 		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
 	)
 }
@@ -68,7 +68,7 @@ func capabilitiesOptionsFlags() []urfave.Flag {
 func capabilitiesCommonArgsFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "help-topic", Aliases: []string{"topic"}, Usage: "limit parameter lookup to a specific FFmpeg help topic (e.g. encoder=libx264, long, full)"},
+		&urfave.StringFlag{Name: "help-topic", Aliases: []string{"topic"}, Usage: "limit parameter lookup to a specific FFmpeg help topic (e.g. encoder=libx264, format=mp4, formats, long, full)"},
 	)
 }
 
@@ -201,7 +201,7 @@ func capabilitiesTopicCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:      "topic",
 		Aliases:   []string{"help-topic"},
-		Usage:     "query help for one FFmpeg topic (e.g. basic, long, full, encoder=libx264, filter=scale)",
+		Usage:     "query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, encoder=libx264, filter=scale)",
 		ArgsUsage: "<topic>",
 		Flags:     capabilitiesTopicFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
@@ -215,6 +215,8 @@ func capabilitiesTopicCommand() *urfave.Command {
 				{"common", "alias for basic FFmpeg CLI options"},
 				{"long", "common and advanced FFmpeg CLI options (-h long)"},
 				{"full", "all CLI options and component AVOptions (-h full)"},
+				{"formats", "common muxer/demuxer format options (AVFormatContext)"},
+				{"format=", "query combined muxer + demuxer help (e.g. format=mp4)"},
 				{"encoder=", "query encoder topic (e.g. encoder=libx264)"},
 				{"decoder=", "query decoder topic (e.g. decoder=h264)"},
 				{"filter=", "query filter topic (e.g. filter=scale)"},
@@ -239,7 +241,7 @@ func capabilitiesTopicCommand() *urfave.Command {
 				topic = strings.TrimSpace(cmd.Args().First())
 			}
 			if topic == "" {
-				return apperrors.New(apperrors.E7001, "topic is required (e.g. basic, long, encoder=libx264, filter=scale, full)")
+				return apperrors.New(apperrors.E7001, "topic is required (e.g. basic, long, formats, format=mp4, encoder=libx264, filter=scale, full)")
 			}
 			if err := appcaps.ValidateHelpTopic(topic); err != nil {
 				return err

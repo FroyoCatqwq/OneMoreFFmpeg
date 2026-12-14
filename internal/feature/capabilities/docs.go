@@ -23,6 +23,8 @@ func DocsURLForTopic(topic string) string {
 		return "https://ffmpeg.org/ffmpeg-all.html"
 	case "long", "basic", "common":
 		return "https://ffmpeg.org/ffmpeg-all.html#Options"
+	case "formats", "format":
+		return "https://ffmpeg.org/ffmpeg-formats.html#Format-Options"
 	}
 	kind, name, ok := strings.Cut(raw, "=")
 	if !ok {
@@ -36,7 +38,7 @@ func DocsURLForTopic(topic string) string {
 		base = "https://ffmpeg.org/ffmpeg-codecs.html"
 	case "filter":
 		base = "https://ffmpeg.org/ffmpeg-filters.html"
-	case "muxer", "demuxer":
+	case "format", "formats", "muxer", "demuxer":
 		base = "https://ffmpeg.org/ffmpeg-formats.html"
 	case "bsf":
 		base = "https://ffmpeg.org/ffmpeg-bitstream-filters.html"

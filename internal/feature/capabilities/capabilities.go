@@ -71,7 +71,8 @@ func New() *Collector {
 }
 
 // NormalizeHelpTopic normalizes friendly help-topic aliases (such as "common"
-// -> "basic") while preserving `<kind>=<name>` casing.
+// -> "basic", "format" -> "formats", "formats=<name>" -> "format=<name>")
+// while preserving `<kind>=<name>` component name casing.
 func NormalizeHelpTopic(topic string) string {
 	trimmed := strings.TrimSpace(topic)
 	switch strings.ToLower(trimmed) {
@@ -81,13 +82,23 @@ func NormalizeHelpTopic(topic string) string {
 		return "long"
 	case "full":
 		return "full"
+	case "formats", "format":
+		return "formats"
+	}
+	if kind, name, ok := strings.Cut(trimmed, "="); ok {
+		k := strings.ToLower(strings.TrimSpace(kind))
+		n := strings.TrimSpace(name)
+		switch k {
+		case "format", "formats":
+			return "format=" + n
+		}
 	}
 	return trimmed
 }
 
 func ValidateHelpTopic(topic string) error {
 	normalized := NormalizeHelpTopic(topic)
-	if normalized == "full" || normalized == "long" || normalized == "basic" {
+	if normalized == "full" || normalized == "long" || normalized == "basic" || normalized == "formats" {
 		return nil
 	}
 	if strings.EqualFold(normalized, "common-args") {
@@ -104,7 +115,7 @@ func ValidateHelpTopic(topic string) error {
 			return apperrors.New(apperrors.E2005, "invalid common-args help topic").WithCause(err.Error())
 		}
 		return nil
-	case "decoder", "encoder", "filter", "muxer", "demuxer", "bsf", "protocol":
+	case "decoder", "encoder", "filter", "format", "muxer", "demuxer", "bsf", "protocol":
 	default:
 		return apperrors.New(apperrors.E2005, "invalid help topic kind")
 	}
@@ -120,6 +131,22 @@ func helpCommandSpec(topic string) commandSpec {
 		return commandSpec{
 			Key:     "-h basic",
 			Args:    []string{"-hide_banner", "-h"},
+			Timeout: shortTimeout,
+			Kind:    "help",
+		}
+	}
+	if topic == "formats" {
+		return commandSpec{
+			Key:     "-h full",
+			Args:    []string{"-hide_banner", "-h", "full"},
+			Timeout: listTimeout,
+			Kind:    "help",
+		}
+	}
+	if kind, name, ok := strings.Cut(topic, "="); ok && kind == "format" && name != "" {
+		return commandSpec{
+			Key:     "-h muxer=" + name,
+			Args:    []string{"-hide_banner", "-h", "muxer=" + name},
 			Timeout: shortTimeout,
 			Kind:    "help",
 		}

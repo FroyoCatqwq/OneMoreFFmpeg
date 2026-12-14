@@ -23,14 +23,19 @@ func assetName(goos, goarch, version string) string {
 	}
 }
 
-// Check returns an Update when a newer stable release exists, without
-// downloading, locking, or writing files.
+// Check returns an Update when a newer eligible release exists on the active
+// channel (stable or prerelease), without downloading, locking, or writing files.
 func (o Options) Check(ctx context.Context) (*Update, error) {
 	o = o.normalized()
+	if _, err := NormalizeChannel(o.Channel); err != nil {
+		return nil, err
+	}
+	includePre := o.EffectiveChannel() == ChannelPrerelease
+
 	var releases []releaseInfo
 	var err error
 	if o.Client != nil {
-		raw, e := o.Client.ListReleases(ctx, o.Owner, o.Repo, 10)
+		raw, e := o.Client.ListReleases(ctx, o.Owner, o.Repo, 20)
 		if e != nil {
 			return nil, apperrors.New(apperrors.E3007, "releases cannot be fetched").WithCause(e.Error())
 		}
@@ -52,11 +57,21 @@ func (o Options) Check(ctx context.Context) (*Update, error) {
 	var bestVersion string
 	for i := range releases {
 		rel := &releases[i]
-		if rel.Draft || rel.Prerelease {
+		if rel.Draft {
 			continue
 		}
 		version := strings.TrimPrefix(strings.TrimSpace(rel.Tag), "v")
-		if !validVersion(version) || !isNewer(version, current) {
+		isPre := rel.Prerelease || IsPrereleaseVersion(version)
+		if includePre {
+			if !validSemVer(version) {
+				continue
+			}
+		} else {
+			if isPre || !validVersion(version) {
+				continue
+			}
+		}
+		if !isNewer(version, current) {
 			continue
 		}
 		if bestRel == nil || isNewer(version, bestVersion) {
@@ -82,7 +97,10 @@ func (o Options) Check(ctx context.Context) (*Update, error) {
 				WithDetails(map[string]any{"asset": name})
 		}
 		return &Update{
-			Version: bestVersion, AssetName: name, AssetURL: asset.Download,
+			Version:    bestVersion,
+			Prerelease: bestRel.Prerelease || IsPrereleaseVersion(bestVersion),
+			AssetName:  name,
+			AssetURL:   asset.Download,
 			SHA256:     sum,
 			ReleaseURL: fmt.Sprintf("https://github.com/%s/%s/releases/tag/v%s", o.Owner, o.Repo, bestVersion),
 		}, nil

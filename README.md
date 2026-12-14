@@ -44,7 +44,9 @@ one-more-ffmpeg capabilities pix-fmts
 one-more-ffmpeg capabilities layouts --match 5.1
 one-more-ffmpeg capabilities pix-fmts --raw          # 加 --raw 输出 FFmpeg 原生原始表
 
-# 编码器/滤镜选项、枚举可选值（values）与带锚点官方文档链接
+# 编码器/滤镜/容器格式选项、枚举可选值（values）与带锚点官方文档链接
+one-more-ffmpeg capabilities topic formats --match probesize
+one-more-ffmpeg capabilities topic format=mp4
 one-more-ffmpeg capabilities topic encoder=libopenh264
 one-more-ffmpeg capabilities topic filter=scale --match matrix
 
@@ -78,11 +80,11 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 - **跨 Shell 环境集成与动态自动补全（`env` / `completion` / `doctor` / `update`）**
   - 自动配置 Windows（HKCU/HKLM `PATH` + 受管 `.cmd`，兼容 `cmd` / PowerShell 5 / PowerShell 7）与 Linux（`~/.local/bin` shims + `bash` / `zsh` / `fish` 配置，支持 `--system`）；
   - 内置动态自动补全（`completion install` 自动识别当前 Shell 并一键安装，仅支持 `bash`、`zsh`、`fish`、`pwsh` PowerShell 7 与 `powershell` Windows PowerShell 5.1，明确拒绝 `cmd` 等未支持 Shell），按 Tab 实时响应新版本命令与参数变化；
-  - 提供 `doctor`（支持 `--strict`）健康检查，以及按需手动触发的 `update` / `update --apply` / `update --recover` 自更新。
+  - 提供 `doctor`（支持 `--strict`）健康检查，以及按需手动触发的 `update` / `update --apply` / `update --recover` 自更新（支持 `--prerelease` / `--channel stable|prerelease` 切换预览版与正式版通道）。
 - **19 项 FFmpeg 能力与参数精细解析（`capabilities`）**
   - 支持全量 19 项探测（含 `-hide_banner -formats`）、单列表快捷子命令（`formats` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）与 `--match` / `--flags` 过滤；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；
   - 全列表与 AVOptions 使用**完整可读标志**取代单字母缩写（含滤镜流拓扑展开），`pix-fmts` / `sample-fmts` / `layouts` 默认直接输出完整解释表格（加 `--raw` 输出原生表）；
-  - `topic` / `--help-topic`、`options` 与 `common-args`（单参数与 `[-a|-b]` 多参数精确查询）支持常用 CLI 参数、滤镜无 `-` AVOptions、缩进枚举/位掩码可选值 `values` 解析，并附带含 `#<name>` 锚点的 FFmpeg 官方文档链接；
+  - `topic` / `--help-topic`（现已支持 `formats` 与 `format=<name>` 自动合并 muxer+demuxer）、`options` 与 `common-args`（单参数与 `[-a|-b]` 多参数精确查询）支持常用 CLI 参数、滤镜无 `-` AVOptions、缩进枚举/位掩码可选值 `values` 解析，并附带含 `#<name>` 锚点的 FFmpeg 官方文档链接；
   - 默认输出精简整洁；传入 `--json` 输出冻结 v1 结构化数据（`raw` 默认省略，仅 `--raw` 输出；附可选 `command_line`）；开启 `--log-level info|debug|trace` 时在 stderr 输出实际执行的 FFmpeg 命令。
 
 ### 操作与安全约束
@@ -107,7 +109,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（21 个命令 / 19 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 19 项能力入口、可读标志表、原生表格与文档锚点规则 |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.13.md`](docs/releases/release-v1.2.13.md) | 变更历史与当前版本发布说明 |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.13.md`](docs/releases/release-v1.2.13.md) · [`release-v1.2.14-pre1.md`](docs/releases/release-v1.2.14-pre1.md) | 变更历史、稳定版与最新预览版发布说明 |
 
 ---
 

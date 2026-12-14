@@ -374,6 +374,10 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 		}
 		if summary == "" {
 			summary = trimmed
+			if !strings.HasPrefix(rawLine, " ") && !strings.HasPrefix(rawLine, "\t") &&
+				strings.HasSuffix(trimmed, ":") && strings.HasSuffix(strings.ToLower(strings.TrimSuffix(trimmed, ":")), "avoptions") {
+				currentSection = strings.TrimSpace(strings.TrimSuffix(trimmed, ":"))
+			}
 			continue
 		}
 		if isHelpCapabilityLine(trimmed) {

@@ -55,9 +55,10 @@ Release 同时附带 Sigstore build provenance attestation，可用 `gh attestat
 `update` 用于检查并自更新 OneMoreFFmpeg CLI 本身（支持 `--proxy` 与 `--github-mirror`；如需升级受管 FFmpeg 二进制，请使用 `one-more-ffmpeg upgrade` / `upgrade --save-old`）：
 
 ```bash
-one-more-ffmpeg update            # 仅检查，输出是否有新版本及更新日志/Releases 链接
-one-more-ffmpeg update --apply    # 下载校验后原子替换自身
-one-more-ffmpeg update --recover  # 崩溃中断后的恢复与遗留 .old 清理
+one-more-ffmpeg update                    # 仅检查正式版，输出是否有新版本及更新日志/Releases 链接
+one-more-ffmpeg update --prerelease       # 同时检查预览版（Prerelease）与正式版（或 --channel prerelease）
+one-more-ffmpeg update --apply            # 下载校验后原子替换自身（可与 --prerelease 同用）
+one-more-ffmpeg update --recover          # 崩溃中断后的恢复与遗留 .old 清理
 ```
 
 `--apply` 会校验新版本的 SHA-256 digest 并原子替换，失败自动回滚；Windows 上旧版本改名为 `.old` 并在下次 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读）。`--json` 下 stdout 只输出 JSON 信封，进度与日志走 stderr。

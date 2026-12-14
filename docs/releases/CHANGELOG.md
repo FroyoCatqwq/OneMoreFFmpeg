@@ -2,6 +2,22 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.14-pre1] — 2026-12-14
+
+`v1.2.14` 第一批预览版（Prerelease）：新增 `update` 预览版与正式版通道支持（`--prerelease` / `--channel stable|prerelease`，严格 SemVer 2.0.0 比较），并新增 `capabilities topic` / `--help-topic` 对 `formats`（`AVFormatContext` 通用选项）与 `format=<name>` / `formats=<name>`（自动合并 `muxer=<name>` + `demuxer=<name>`）的查询支持。
+
+### Added
+- **主程序 `update` 支持预览版与正式版通道**：
+  - `internal/feature/selfupdate` 新增严格 SemVer 2.0.0 解析与比较（支持 `X.Y.Z` 与 `X.Y.Z-<prerelease>`，同号正式版 > 预览版）；
+  - `update` 新增 `--prerelease` 与 `--channel stable|prerelease`（别名 `pre`/`preview`）：稳定版默认仅检查正式版，预览版默认自动跟踪更新预览版或正式版（`--channel stable` 可强制切回仅查正式版）；
+  - `onemoreffmpeg.update/v1` 新增向后兼容可选字段 `channel` 与 `prerelease`，同步更新 `contract.schema.json` 与 `contracts` 校验。
+- **`capabilities topic` 与 `--help-topic` 支持 `formats` 与 `format=<name>` / `formats=<name>`**：
+  - `topic formats`（别名 `format`）复用带缓存的 `ffmpeg -hide_banner -h full` 提取 `AVFormatContext AVOptions`，文档链接映射至 `https://ffmpeg.org/ffmpeg-formats.html#Format-Options`；
+  - `topic format=<name>` / `formats=<name>` 自动合并 `muxer=<name>` 与 `demuxer=<name>` 的摘要、能力（带 `[muxer]`/`[demuxer]` 标识）、AVOptions 分组与原始输出，文档链接自动附带 `#<name>` 锚点；同步支持动态补全与 `common-args --help-topic`。
+
+### Fixed
+- 加固 `parseHelpTopic` 对首行直接以 `<Name> AVOptions:` 开头时的分组头识别。
+
 ## [1.2.13] — 2026-12-14
 
 新增 `ffmpeg -hide_banner -formats` 能力探测（全量 19 项 / 15 类单列表）、除 `-buildconf` 外全部 FFmpeg 调用统一附加 `-hide_banner`、修复 `capabilities buildconf` 引号含空格与多 flag 同行解析 Bug，并升级 Go 依赖、Python 3.15 与 CI 工具链至最新版本。

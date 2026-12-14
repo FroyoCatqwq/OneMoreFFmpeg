@@ -135,3 +135,87 @@ func TestApplyRejectsUnsafeRedirectWithTypedError(t *testing.T) {
 	require.True(t, ok, "expected typed error, got %v", err)
 	require.Equal(t, apperrors.E4001, typed.Code)
 }
+
+func TestCheckPrereleaseAndStableChannels(t *testing.T) {
+	pre1Name := selfupdateAssetName(t, "1.2.14-pre1")
+	pre2Name := selfupdateAssetName(t, "1.2.14-pre2")
+	stableName := selfupdateAssetName(t, "1.2.14")
+	digest := sha256.Sum256([]byte("fake-bin"))
+	sum := hex.EncodeToString(digest[:])
+
+	makeServer := func(body string) (*httptest.Server, *ggithub.Client) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(body))
+		}))
+		client, err := ggithub.NewClient(srv.URL, "")
+		require.NoError(t, err)
+		return srv, client
+	}
+
+	preOnlyJSON := `[
+		{"tag_name":"v1.2.14-pre2","draft":false,"prerelease":true,"assets":[{"name":"` + pre2Name + `","digest":"sha256:` + sum + `","browser_download_url":"https://example.invalid/pre2"}]},
+		{"tag_name":"v1.2.14-pre1","draft":false,"prerelease":true,"assets":[{"name":"` + pre1Name + `","digest":"sha256:` + sum + `","browser_download_url":"https://example.invalid/pre1"}]},
+		{"tag_name":"v1.2.13","draft":false,"prerelease":false,"assets":[]}
+	]`
+	srv1, client1 := makeServer(preOnlyJSON)
+	defer srv1.Close()
+
+	// 1) Stable user on default channel ignores prereleases.
+	u, err := (selfupdate.Options{
+		CurrentVersion: "1.2.13", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client1,
+	}).Check(t.Context())
+	require.NoError(t, err)
+	require.Nil(t, u)
+
+	// 2) Stable user with IncludePrerelease gets highest prerelease (v1.2.14-pre2).
+	u, err = (selfupdate.Options{
+		CurrentVersion: "1.2.13", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client1, IncludePrerelease: true,
+	}).Check(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, u)
+	require.Equal(t, "1.2.14-pre2", u.Version)
+	require.True(t, u.Prerelease)
+
+	// 3) User already on v1.2.14-pre1 defaults to prerelease channel and sees v1.2.14-pre2.
+	optsPre := selfupdate.Options{
+		CurrentVersion: "1.2.14-pre1", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client1,
+	}
+	require.Equal(t, selfupdate.ChannelPrerelease, optsPre.EffectiveChannel())
+	u, err = optsPre.Check(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, u)
+	require.Equal(t, "1.2.14-pre2", u.Version)
+	require.True(t, u.Prerelease)
+
+	// 4) Prerelease user explicitly forcing --channel stable skips v1.2.14-pre2 when no stable exists yet.
+	u, err = (selfupdate.Options{
+		CurrentVersion: "1.2.14-pre1", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client1, Channel: selfupdate.ChannelStable,
+	}).Check(t.Context())
+	require.NoError(t, err)
+	require.Nil(t, u)
+
+	// 5) Once v1.2.14 stable ships, both stable and prerelease channels prefer v1.2.14 over v1.2.14-pre2.
+	withStableJSON := `[
+		{"tag_name":"v1.2.14","draft":false,"prerelease":false,"assets":[{"name":"` + stableName + `","digest":"sha256:` + sum + `","browser_download_url":"https://example.invalid/stable"}]},
+		{"tag_name":"v1.2.14-pre2","draft":false,"prerelease":true,"assets":[{"name":"` + pre2Name + `","digest":"sha256:` + sum + `","browser_download_url":"https://example.invalid/pre2"}]}
+	]`
+	srv2, client2 := makeServer(withStableJSON)
+	defer srv2.Close()
+
+	u, err = (selfupdate.Options{
+		CurrentVersion: "1.2.14-pre1", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client2,
+	}).Check(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, u)
+	require.Equal(t, "1.2.14", u.Version)
+	require.False(t, u.Prerelease)
+
+	// 6) Invalid channel returns OMF-E7005.
+	_, err = (selfupdate.Options{
+		CurrentVersion: "1.2.13", GOOS: runtime.GOOS, GOARCH: "amd64", Client: client2, Channel: "nightly",
+	}).Check(t.Context())
+	typed, ok := apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E7005, typed.Code)
+}

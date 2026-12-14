@@ -51,8 +51,9 @@ DISCOVERY & CAPABILITIES
   capabilities topic <topic> [--match Q]  query one FFmpeg help topic with readable option flags,
                                           indented enum/flag values & anchored ffmpeg.org docs link
                                           (alias: help-topic; same as --help-topic)
-                                          e.g. basic, long, full, encoder=libopenh264, filter=scale,
-                                          muxer=mp4, bsf=..., protocol=..., common-args=-bufsize
+                                          e.g. basic, long, full, formats, format=mp4,
+                                          encoder=libopenh264, filter=scale, muxer=mp4, bsf=...,
+                                          protocol=..., common-args=-bufsize
   capabilities --help-topic encoder=libx264 [--match Q] --json
                                           runs only '-hide_banner -h encoder=libx264' (schema capability-help/v1)
 
@@ -116,10 +117,13 @@ ENVIRONMENT / HEALTH
                                           install/uninstall/env rollback (default dry-run)
 
 SELF-UPDATE / OUTPUT
-  update --json                           check for a newer CLI (read-only dry-run; prints changelog & release links)
-  update --apply --json                   download, verify SHA-256, replace this binary
+  update [--prerelease|--channel stable|prerelease] --json
+                                          check for a newer CLI (read-only dry-run; stable builds follow
+                                          stable by default, prerelease builds follow prerelease+stable)
+  update [--prerelease] --apply --json    download, verify SHA-256, replace this binary
   update --recover --json                 recover from an update interrupted by a crash
-      --check and --apply are mutually exclusive; --recover cannot combine with either;
+      --check and --apply are mutually exclusive; --prerelease and --channel stable are
+      mutually exclusive; --recover cannot combine with any other update flag;
       amd64 only; data schema update/v1.
   --log-level info|debug|trace            show executed FFmpeg commands & diagnostics on stderr
   --quiet                                 only errors (overrides --log-level; hides progress)

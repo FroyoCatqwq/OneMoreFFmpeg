@@ -47,6 +47,12 @@ func main() {
         switch topic {
         case "encoder=libx264":
             fmt.Println("Encoder libx264 [libx264 H.264 / AVC]:\n    General capabilities: dr1 delay\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset\n  -crf               <float>      E..V.....T. Select the quality for constant quality mode")
+        case "muxer=mp4":
+            fmt.Println("Muxer mp4 [MP4 (MPEG-4 Part 14)]:\n    Default video codec: h264.\nmov/mp4 muxer AVOptions:\n  -brand             <string>     E.......... Override major brand")
+        case "demuxer=mp4":
+            fmt.Println("Demuxer mov,mp4 [QuickTime / MOV]:\n    Common extensions: mov,mp4.\nmov,mp4 AVOptions:\n  -ignore_editlist   <boolean>    .D.V....... Ignore the edit list atom")
+        case "muxer=missing", "demuxer=missing":
+            fmt.Println("Unknown format 'missing'.")
         case "long":
             fmt.Println("ffmpeg version 9.9.9\nPer-stream options:\n-c[:<stream_spec>] <codec>  select encoder/decoder ('copy' to copy stream without reencoding)\nVideo options:\n-vf <filter_graph>  alias for -filter:v (apply filters to video streams)\n-b <bitrate>        video bitrate (please use -b:v)\nAudio options:\n-ac[:<stream_spec>] <channels>  set number of audio channels")
         default:

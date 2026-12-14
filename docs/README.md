@@ -50,7 +50,8 @@
 ## 5. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 完整变更记录；
-- [`releases/release-v1.2.13.md`](releases/release-v1.2.13.md) — 当前版本发布说明。
+- [`releases/release-v1.2.13.md`](releases/release-v1.2.13.md) — 当前稳定版发布说明；
+- [`releases/release-v1.2.14-pre1.md`](releases/release-v1.2.14-pre1.md) — 最新预览版发布说明（Prerelease）。
 
 ## 6. 决策快照
 
@@ -61,7 +62,7 @@
 | CLI | `one-more-ffmpeg`（一键命令提供 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall` 子命令别名） |
 | 安装来源 | 默认 official（FFmpeg-Builds latest 快照，gpl/static/x86_64）+ 可选自定义 URL |
 | 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）与 `--github-mirror`（`ONE_MORE_FFMPEG_GITHUB_MIRROR`，默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
-| 能力命令 | 19 项 FFmpeg 探测（含 `-hide_banner -formats`；除 `-buildconf` 外统一 `-hide_banner`；完整可读标志 + 原生表格默认解释 + 带锚点 `ffmpeg.org` 文档 + 常用参数与枚举 `values` 解析） |
+| 能力命令 | 19 项 FFmpeg 探测（含 `-hide_banner -formats`；除 `-buildconf` 外统一 `-hide_banner`；完整可读标志 + 原生表格默认解释 + `topic formats`/`format=<name>` + 带锚点 `ffmpeg.org` 文档 + 常用参数与枚举 `values` 解析） |
 | 对外契约 | 21 个冻结命令 / 19 个 `/v1` data schema / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
 | 外部集成 | 只调用 CLI 可执行文件；不提供 Go API / 插件 / JSON-RPC / C ABI |
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |

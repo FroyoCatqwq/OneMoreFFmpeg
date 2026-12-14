@@ -19,7 +19,7 @@ OMF_BINARY=/path/to/one-more-ffmpeg python examples/external-caller/call_omf.py
 5. **只读 vs 写入**：`version`/`detect`/`validate`/`provider list`/`resolve`/`doctor`/`env status`/`journal list`/`update`（默认检查）只读（`capabilities` 启用缓存时写缓存文件，`--no-cache` 严格只读）；`install`/`uninstall`/`env set|unset|rollback`/`journal rollback`/`provider add`/`update` 默认 dry-run，需 `--apply` 才落盘（`update --recover` 用于崩溃恢复）；`upgrade`（支持 `--check`/`--dry-run`/`--save-old`）与一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）默认直接生效并支持 `--dry-run`；`download` 直接写下载缓存。（`completion` 为纯文本命令，传 `--json` 返回 `OMF-E1001`。）
 6. **doctor 默认退出 0**：即使 `data.healthy=false` 也退出 0；需非零退出用 `doctor --strict`。
 7. **进度与日志不污染 stdout**：进度条与日志（开启 `--log-level info|debug|trace` 时的 FFmpeg 执行命令日志）只写 stderr；`--json` 下默认完全不渲染动画也不输出命令日志，需要可复现 FFmpeg 命令时可直接读取 JSON 中的 `command_line` 字段。下游可安全解析 stdout 为单个 JSON 信封。
-8. **自更新**：`update --json` 返回 `onemoreffmpeg.update/v1`（含 `update_available`、`applied`、`latest_version`、`changelog_url`、`release_url`、`recovered` 等）；外部程序可据此提示用户，是否执行更新由用户决定（`update --apply`）。
+8. **自更新**：`update --json` 返回 `onemoreffmpeg.update/v1`（含 `update_available`、`applied`、`channel`、`prerelease`、`latest_version`、`changelog_url`、`release_url`、`recovered` 等）；支持 `--prerelease` / `--channel stable|prerelease`；外部程序可据此提示用户，是否执行更新由用户决定（`update --apply`）。
 
 ## 典型流程
 

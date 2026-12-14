@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.2.13（唯一受支持版本），CLI 外部契约已冻结
+> 状态：v1.2.13 正式版 / v1.2.14-pre1 预览版，CLI 外部契约已冻结
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -241,7 +241,7 @@ one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--js
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--help-topic` | 无 | 仅运行 `-hide_banner -h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>` / `common-args=[-<arg1>|-<arg2>]`（未带 `=<expr>` 时提示补充具体参数；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
+| `--help-topic` | 无 | 仅运行 `-hide_banner -h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `formats`（别名 `format`，提取 `AVFormatContext` 通用选项）/ `format=<n>`（别名 `formats=<n>`，自动合并 `muxer=<n>` + `demuxer=<n>`）/ `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>` / `common-args=[-<arg1>|-<arg2>]`（未带 `=<expr>` 时提示补充具体参数；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
 | `--only` | 无 | 仅运行并输出单个能力列表（`onemoreffmpeg.capability-list/v1`） |
 | `--match` / `--flags` | 无 | `--match` 对单列表条目或 `options`/`topic`/`--help-topic` 解析出的选项（含分区/说明/枚举值）按不区分大小写子串过滤；`--flags` 仅用于单列表，支持可读标志关键词（如 `video`/`hardware`/`timeline`）或 FFmpeg 标志代码 |
 | `--raw`（全局） | false | 包含原始 FFmpeg 文本（`raw`）；默认不输出 `raw` |
@@ -565,7 +565,9 @@ provider 摘要：
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `current_version` | string | 当前内建版本 |
-| `latest_version` | string | 最新稳定版（有更新时） |
+| `latest_version` | string | 最新匹配版本（有更新时） |
+| `channel` | string | 可选；生效更新通道（`stable` 或 `prerelease`；`--recover` 时省略） |
+| `prerelease` | bool | 可选；仅当目标更新为预览版（如 `1.2.14-pre1`）时为 `true` |
 | `update_available` | bool | 是否存在更新 |
 | `asset_name` | string | 对应平台的产物名（有更新时） |
 | `release_url` | string | Release 页面（有更新时） |
@@ -576,7 +578,8 @@ provider 摘要：
 
 规则：
 
-- `--check` 与 `--apply` 互斥，`--recover` 不能与两者同用，冲突返回 `OMF-E1001`；
+- 支持 `--prerelease` 与 `--channel <stable|prerelease>`（接受别名 `pre`/`preview`）：稳定版默认仅检查正式版（`stable`），预览版默认自动跟踪更新预览版与正式版（`prerelease`），传 `--channel stable` 可强制只看正式版；按严格 SemVer 2.0.0 优先级比较（同号正式版 > 预览版）；
+- `--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与 `--apply`/`--check`/`--prerelease`/`--channel` 同用，冲突返回 `OMF-E1001`；非法 `--channel` 值返回 `OMF-E7005`；
 - 默认严格只读 dry-run：只检查不下载、不替换、不改磁盘（`applied=false`）；
 - `--apply` 时按平台选择二进制（下载仅约束连接阶段超时，支持 `--proxy`/`ca_path`/`--github-mirror`），SHA-256 校验通过后原子替换；Windows 因运行中的 exe 不能直接删除，新版本会先原子就位，并把已改名的 `.old` 备份留待下次执行 `update --apply` 或 `update --recover` 时静默自动清理（不污染当前进度条输出）；任一步提交前失败则自动回滚；
 - 进度条走 stderr，`--json` 与 `--quiet` 时不渲染，stdout 仍是纯 JSON 信封；

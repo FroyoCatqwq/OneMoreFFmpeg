@@ -264,10 +264,12 @@ omf doctor                 # healthy: true
 工具能**自己更新自己**（只更新 CLI 程序，不影响已安装的 FFmpeg）：
 
 ```bash
-omf update            # 只检查有没有新版，不改动（默认 dry-run，附更新日志与 Releases 链接）
-omf update --apply    # 下载新版、校验 SHA-256、原子替换当前程序
-omf update --recover  # 崩溃中断后的恢复与遗留 .old 清理
-omf update --json     # 机器可读输出；外部程序据此决定是否提示用户（含 changelog_url / release_url）
+omf update                    # 只检查有没有正式新版，不改动（默认 dry-run，附更新日志与 Releases 链接）
+omf update --prerelease       # 同时检查预览版（如 v1.2.14-pre1）与正式版（或 --channel prerelease）
+omf update --apply            # 下载新版、校验 SHA-256、原子替换当前程序
+omf update --prerelease --apply  # 升级到最新预览版或正式版（已是预览版时默认自动跟踪）
+omf update --recover          # 崩溃中断后的恢复与遗留 .old 清理
+omf update --json             # 机器可读输出；外部程序据此决定是否提示用户（含 channel / prerelease / changelog_url / release_url）
 ```
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；

@@ -59,6 +59,8 @@
 - `basic`（别名 `common`，对应 `ffmpeg -hide_banner -h` 基础常用参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
 - `long`（对应 `ffmpeg -hide_banner -h long` 常用与高级 CLI 参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
 - `full`（对应 `ffmpeg -hide_banner -h full` 全部 CLI 参数与 AVOptions）→ `https://ffmpeg.org/ffmpeg-all.html`
+- `formats`（别名 `format`，从带缓存的 `ffmpeg -hide_banner -h full` 提取通用 `AVFormatContext AVOptions`）→ `https://ffmpeg.org/ffmpeg-formats.html#Format-Options`
+- `format=<name>` / `formats=<name>`（自动合并查询 `muxer=<name>` + `demuxer=<name>`，因为 FFmpeg 原生 `-h` 不支持 `format=<name>`）→ `https://ffmpeg.org/ffmpeg-formats.html#<name>`
 - `encoder=<name>` / `decoder=<name>` → `https://ffmpeg.org/ffmpeg-codecs.html#<name>`
 - `filter=<name>` → `https://ffmpeg.org/ffmpeg-filters.html#<name>`
 - `muxer=<name>` / `demuxer=<name>` → `https://ffmpeg.org/ffmpeg-formats.html#<name>`
@@ -126,6 +128,9 @@ one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"         # 多参数�
 one-more-ffmpeg capabilities common-args -c:v                      # 查询带流限定符与别名的常用参数
 one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264  # 限定编码器上下文查询 -crf
 one-more-ffmpeg capabilities --help-topic common-args=-bufsize     # 通过 --help-topic 直接查询单个常用参数
+one-more-ffmpeg capabilities topic formats --match probesize       # 通用封装/解封装选项（AVFormatContext AVOptions）
+one-more-ffmpeg capabilities topic format=mp4                      # 自动合并查询 muxer=mp4 + demuxer=mp4 与 #mp4 文档锚点
+one-more-ffmpeg capabilities --help-topic formats=mp4 --match editlist  # --help-topic 同样支持 formats / format=<name>
 one-more-ffmpeg capabilities topic encoder=libopenh264             # 编码器 AVOptions + 缩进枚举值 + #libopenh264 文档锚点
 one-more-ffmpeg capabilities topic filter=scale --match matrix     # 滤镜 AVOptions（无 - 前缀）+ 枚举值过滤
 one-more-ffmpeg --log-level debug capabilities topic encoder=libx264  # 开启日志查看所执行的 ffmpeg 命令

@@ -42,6 +42,9 @@
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities common-args -c:v
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities common-args -crf --help-topic encoder=libx264
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities --help-topic common-args=-bufsize
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities topic formats --match probesize
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities topic format=mp4
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities --help-topic formats=mp4 --match editlist
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities topic encoder=libopenh264
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities topic filter=scale --match matrix
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe capabilities --only encoders --json
@@ -125,13 +128,15 @@ Windows `env set` 写 HKCU\Environment（包含 `<data-root>\current\bin` 与 `o
 ## 7. 自更新与日志
 
 ```powershell
-.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --json            # 检查新版，严格只读
-.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --apply --json    # 下载+校验+替换
-.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --recover --json  # 崩溃恢复
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --json                    # 检查正式版（默认通道），严格只读
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --prerelease --json       # 检查预览版与正式版（或 --channel prerelease）
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --apply --json            # 下载+校验+替换
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --prerelease --apply      # 升级到最新预览版或正式版
+.\one-more-ffmpeg-v1.2.13-windows-amd64.exe update --recover --json          # 崩溃恢复
 .\one-more-ffmpeg-v1.2.13-windows-amd64.exe download --release .\release.json --log-level debug --json
 ```
 
-`update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `changelog_url` / `release_url`）；`--apply` 时按平台选产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--recover` 不能与两者同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
+`update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `channel` / `prerelease` / `changelog_url` / `release_url`）；默认对正式版仅检查稳定发布，对已安装的预览版自动跟踪更新预览版与正式版，也可显式传 `--prerelease` 或 `--channel stable|prerelease` 切换通道（按严格 SemVer 2.0.0 优先级比较，同号正式版优先于预览版）。`--apply` 时按平台选产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与其它 update 标志同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
 
 日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细）、`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
 

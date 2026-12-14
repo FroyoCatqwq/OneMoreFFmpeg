@@ -175,6 +175,9 @@ func validateUpdateData(raw []byte) error {
 	if data.CurrentVersion == "" {
 		return apperrors.New(apperrors.E7003, "update current_version is required")
 	}
+	if data.Channel != "" && data.Channel != "stable" && data.Channel != "prerelease" {
+		return apperrors.New(apperrors.E7003, "update channel must be stable or prerelease")
+	}
 	if _, ok := rawField(raw, "update_available"); !ok {
 		return apperrors.New(apperrors.E7003, "update update_available is required")
 	}

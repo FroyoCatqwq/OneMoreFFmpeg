@@ -73,7 +73,7 @@ OMF-Wxxxx  警告码（不导致命令失败）
 
 | 编号 | 名称 | 说明 | 退出 |
 |---|---|---|---:|
-| `OMF-E1001` | `DIR_MISSING` | 显式目录不存在；也用于参数互斥：`--in-detail-usage`/`--help`/`help`/`completion` 与 `--json`、`capabilities --only` 与 `--help-topic`、`update --check` 与 `--apply`、`--recover` 与其它 update flag、`--release` 与 provider resolve flag（stdout 只留 JSON） | 1 |
+| `OMF-E1001` | `DIR_MISSING` | 显式目录不存在；也用于参数互斥：`--in-detail-usage`/`--help`/`help`/`completion` 与 `--json`、`capabilities --only` 与 `--help-topic`、`update --check` 与 `--apply`、`update --prerelease` 与 `--channel stable`、`--recover` 与其它 update flag、`--release` 与 provider resolve flag（stdout 只留 JSON） | 1 |
 | `OMF-E1002` | `BINARY_MISSING` | ffmpeg/ffprobe/ffplay 缺失 | 1 |
 | `OMF-E1003` | `VERSION_MISMATCH` | 三件套版本核心不一致 | 1 |
 | `OMF-E1004` | `INSTALLATION_UNUSABLE` | 安装不可用（缺二进制或校验失败） | 1 |

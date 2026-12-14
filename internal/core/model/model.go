@@ -68,6 +68,8 @@ type UpdateData struct {
 	Schema          string   `json:"schema"`
 	CurrentVersion  string   `json:"current_version"`
 	LatestVersion   string   `json:"latest_version"`
+	Channel         string   `json:"channel,omitempty"`
+	Prerelease      bool     `json:"prerelease,omitempty"`
 	UpdateAvailable bool     `json:"update_available"`
 	AssetName       string   `json:"asset_name,omitempty"`
 	ReleaseURL      string   `json:"release_url,omitempty"`

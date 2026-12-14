@@ -172,6 +172,35 @@ def test_capabilities_full_fields(cli, fake_trio: Path):
     assert "encoders" not in help_data
     assert any(opt["name"] == "-preset" for opt in help_data["options"])
 
+    # `topic formats` extracts AVFormatContext common format options from -h full.
+    fmt_overview = assert_result(
+        cli.run("capabilities", "topic", "formats", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert fmt_overview["topic"] == "formats"
+    assert fmt_overview["found"] is True
+    assert fmt_overview["docs_url"] == "https://ffmpeg.org/ffmpeg-formats.html#Format-Options"
+    assert any(opt["name"] == "-probesize" for opt in fmt_overview["options"])
+
+    # `--help-topic format=mp4` merges muxer=mp4 + demuxer=mp4.
+    fmt_mp4 = assert_result(
+        cli.run("capabilities", "--dir", str(fake_trio), "--help-topic", "format=mp4", "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert fmt_mp4["topic"] == "format=mp4"
+    assert fmt_mp4["found"] is True
+    assert fmt_mp4["docs_url"] == "https://ffmpeg.org/ffmpeg-formats.html#mp4"
+    opt_names = {opt["name"] for opt in fmt_mp4["options"]}
+    assert "-brand" in opt_names and "-ignore_editlist" in opt_names
+
+    # Missing format returns found=False without failing.
+    fmt_missing = assert_result(
+        cli.run("capabilities", "topic", "formats=missing", "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert fmt_missing["topic"] == "format=missing"
+    assert fmt_missing["found"] is False
+
 
 @pytest.mark.parametrize("kind", ALL_KINDS)
 def test_capabilities_only_each_kind(cli, fake_trio: Path, kind: str):
