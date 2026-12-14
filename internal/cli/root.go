@@ -150,7 +150,10 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 		opts.Args = []string{"one-more-ffmpeg"}
 	}
 	generatingCompletion := hasGenerateShellCompletion(opts.Args)
-	if !generatingCompletion {
+	var compState completionState
+	if generatingCompletion {
+		opts.Args, compState = prepareCompletionArgs(opts.Args)
+	} else {
 		opts.Args = rewriteCapabilitiesCommonArgs(opts.Args)
 	}
 	// urfave registers a built-in `help` subcommand that writes plain text to
@@ -194,6 +197,9 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	ctx = withStderr(ctx, opts.Stderr)
 	ctx = withStdin(ctx, opts.Stdin)
 	ctx = withInteractive(ctx, opts.Interactive)
+	if generatingCompletion {
+		ctx = withCompletionState(ctx, compState)
+	}
 	if err := cmd.Run(ctx, opts.Args); err != nil {
 		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
 		return apperrors.ExitCode(err)
@@ -318,10 +324,12 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		command.ErrWriter = root.ErrWriter
 		command.OnUsageError = root.OnUsageError
 		command.ExitErrHandler = root.ExitErrHandler
+		command.ShellComplete = smartShellComplete(command.ShellComplete)
 		for _, sub := range command.Commands {
 			configure(sub)
 		}
 	}
+	root.ShellComplete = smartShellComplete(root.ShellComplete)
 	for _, sub := range root.Commands {
 		configure(sub)
 	}

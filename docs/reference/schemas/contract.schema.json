@@ -883,7 +883,6 @@
       "type": "object",
       "required": [
         "schema",
-        "experimental",
         "installation_id",
         "fingerprint",
         "expression",
@@ -894,9 +893,6 @@
       "properties": {
         "schema": {
           "const": "onemoreffmpeg.capability-inspect/v1"
-        },
-        "experimental": {
-          "type": "boolean"
         },
         "installation_id": {
           "type": "string",
@@ -1111,7 +1107,6 @@
       "type": "object",
       "required": [
         "schema",
-        "experimental",
         "installation_id",
         "fingerprint",
         "total",
@@ -1123,9 +1118,6 @@
       "properties": {
         "schema": {
           "const": "onemoreffmpeg.capability-batch/v1"
-        },
-        "experimental": {
-          "type": "boolean"
         },
         "installation_id": {
           "type": "string",

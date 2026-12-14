@@ -25,9 +25,7 @@ ENV OMF_BINARY=/src/dist/one-more-ffmpeg-linux-amd64
 CMD ["sh", "-c", "set -e; \
   go test -count=1 ./...; \
   uv run --python 3.15 --with-requirements test/e2e/requirements.txt \
-    pytest -c test/e2e/pytest.ini -n 2 -q \
-    test/e2e/test_cli_e2e.py test/e2e/test_cli_full_e2e.py test/e2e/test_env_real_e2e.py \
-    test/e2e/test_update_e2e.py; \
+    pytest -c test/e2e/pytest.ini -n 2 -q test/e2e; \
   uv run --python 3.15 --with-requirements test/e2e/requirements.txt \
     robot --outputdir test/e2e/results/robot test/e2e/robot; \
   git clone --depth 1 --branch v1.14.0 https://github.com/bats-core/bats-core.git /tmp/bats-core; \

@@ -19,22 +19,29 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
-// knownFilterOptionHints provides high-signal diagnostics when a user separates
-// a filter option with ',' instead of ':' (for example `-vf yadif,crop=640:480,round=down`
-// where `round=down` is a filter option of `fps`, not a standalone filter).
-var knownFilterOptionHints = map[string]string{
-	"round":                       "fps (e.g. fps=15:round=down)",
-	"eof_action":                  "fps (e.g. fps=15:eof_action=round)",
-	"flags":                       "scale (e.g. scale=640:360:flags=lanczos)",
-	"sws_dither":                  "scale (e.g. scale=640:360:sws_dither=ed)",
-	"force_original_aspect_ratio": "scale (e.g. scale=640:360:force_original_aspect_ratio=decrease)",
-	"mode":                        "yadif / bwdif (e.g. yadif=mode=send_frame)",
-	"parity":                      "yadif / bwdif (e.g. yadif=parity=auto)",
-	"deint":                       "yadif / bwdif (e.g. yadif=deint=interlaced)",
-	"fontsdir":                    "subtitles / ass (e.g. subtitles=sub.ass:fontsdir=/path/to/fonts)",
-	"force_style":                 "subtitles (e.g. subtitles=sub.srt:force_style='FontSize=24')",
-	"exact":                       "crop (e.g. crop=640:480:0:0:exact=1)",
-	"keep_aspect":                 "crop (e.g. crop=640:480:0:0:keep_aspect=1)",
+type knownFilterOptionRef struct {
+	filters []string
+	example string
+}
+
+// knownFilterOptionRefs maps common FFmpeg filter options to their owning
+// filter(s) and usage examples so `capabilities inspect` can dynamically query
+// real FFmpeg filter help (including enum values such as fps `round=down`) when
+// an option is placed on the wrong filter (e.g. `crop=640:480:round=down`) or
+// separated with ',' instead of ':' (e.g. `yadif,crop=640:480,round=down`).
+var knownFilterOptionRefs = map[string]knownFilterOptionRef{
+	"round":                       {filters: []string{"fps", "cropdetect"}, example: "fps=15:round=down"},
+	"eof_action":                  {filters: []string{"fps"}, example: "fps=15:eof_action=round"},
+	"flags":                       {filters: []string{"scale"}, example: "scale=640:360:flags=lanczos"},
+	"sws_dither":                  {filters: []string{"scale"}, example: "scale=640:360:sws_dither=ed"},
+	"force_original_aspect_ratio": {filters: []string{"scale"}, example: "scale=640:360:force_original_aspect_ratio=decrease"},
+	"mode":                        {filters: []string{"yadif", "bwdif"}, example: "yadif=mode=send_frame"},
+	"parity":                      {filters: []string{"yadif", "bwdif"}, example: "yadif=parity=auto"},
+	"deint":                       {filters: []string{"yadif", "bwdif"}, example: "yadif=deint=interlaced"},
+	"fontsdir":                    {filters: []string{"subtitles", "ass"}, example: "subtitles=sub.ass:fontsdir=/path/to/fonts"},
+	"force_style":                 {filters: []string{"subtitles"}, example: "subtitles=sub.srt:force_style='FontSize=24'"},
+	"exact":                       {filters: []string{"crop"}, example: "crop=640:480:0:0:exact=1"},
+	"keep_aspect":                 {filters: []string{"crop"}, example: "crop=640:480:0:0:keep_aspect=1"},
 }
 
 // knownNoValueFlags lists common standalone FFmpeg boolean flags that do not
@@ -468,7 +475,6 @@ func (c *Collector) InspectExpression(ctx context.Context, opts Options, args []
 
 	return model.CapabilityInspectData{
 		Schema:         model.CapabilityInspectSchema,
-		Experimental:   true,
 		InstallationID: opts.Installation.ID,
 		Fingerprint:    c.capabilityFingerprint(opts.Installation, "inspect-v1:"+expression, nil, opts.CommandTimeout),
 		Expression:     expression,
@@ -600,6 +606,7 @@ func (s *inspectSession) inspectFiltergraphItem(ctx context.Context, pair parsed
 
 	nodes := make([]model.InspectFilterNode, 0, len(parsedNodes))
 	foundCount := 0
+	invalidParamCount := 0
 	var resolvedHistory []model.InspectFilterNode
 
 	for _, pn := range parsedNodes {
@@ -614,7 +621,7 @@ func (s *inspectSession) inspectFiltergraphItem(ctx context.Context, pair parsed
 		}
 		if err := ValidateHelpTopic("filter=" + pn.Name); err != nil {
 			node.Summary = fmt.Sprintf("invalid filter name %q", pn.Name)
-			node.Hint = findMisplacedFilterOptionHint(pn.Name, pn.Params, resolvedHistory)
+			node.Hint = s.findMisplacedFilterOptionHint(ctx, pn.Name, pn.Params, resolvedHistory)
 			nodes = append(nodes, node)
 			continue
 		}
@@ -635,16 +642,46 @@ func (s *inspectSession) inspectFiltergraphItem(ctx context.Context, pair parsed
 		if helpData.Found {
 			foundCount++
 			node.Params = matchFilterParams(pn.Params, helpData.Options)
+			var nodeHints []string
+			for i := range node.Params {
+				p := &node.Params[i]
+				if p.Matched {
+					continue
+				}
+				invalidParamCount++
+				warnDetails := map[string]any{"filter": pn.Name, "param": p.Raw}
+				if p.Key != "" {
+					warnDetails["option"] = p.Key
+					if suggestion, ownerFilter, example := s.resolveCrossFilterOptionSuggestion(ctx, p.Key, p.Value, pn.Name); suggestion != "" {
+						p.Note = fmt.Sprintf("option %q not found on filter %q; %s", p.Key, pn.Name, suggestion)
+						if ownerFilter != "" {
+							warnDetails["suggested_filter"] = ownerFilter
+						}
+						if example != "" {
+							nodeHints = append(nodeHints, fmt.Sprintf("option %q does not belong to filter %q; use %s (e.g. %s,%s)",
+								p.Raw, pn.Name, ownerFilter, stripInvalidParamFromRaw(pn.Raw, p.Raw), example))
+						}
+					}
+				}
+				item.Warnings = ensureWarning(item.Warnings, newWarning(
+					apperrors.W1002,
+					fmt.Sprintf("filter %q does not accept parameter %q", pn.Name, p.Raw),
+					warnDetails,
+				))
+			}
+			if len(nodeHints) > 0 {
+				node.Hint = strings.Join(nodeHints, "; ")
+			}
 			resolvedHistory = append(resolvedHistory, node)
 		} else {
 			node.Params = makeUnmatchedParams(pn.Params)
-			node.Hint = findMisplacedFilterOptionHint(pn.Name, pn.Params, resolvedHistory)
+			node.Hint = s.findMisplacedFilterOptionHint(ctx, pn.Name, pn.Params, resolvedHistory)
 		}
 		nodes = append(nodes, node)
 	}
 
 	item.Filters = nodes
-	item.Found = len(nodes) > 0 && foundCount == len(nodes)
+	item.Found = len(nodes) > 0 && foundCount == len(nodes) && invalidParamCount == 0
 	if len(nodes) == 1 && nodes[0].DocsURL != "" {
 		item.DocsURL = nodes[0].DocsURL
 	}
@@ -657,7 +694,11 @@ func (s *inspectSession) inspectFiltergraphItem(ctx context.Context, pair parsed
 	case "-filter_complex", "-lavfi":
 		kindLabel = "complex filtergraph"
 	}
-	item.Summary = fmt.Sprintf("%s with %d filter(s) (%d found)", kindLabel, len(nodes), foundCount)
+	if invalidParamCount > 0 {
+		item.Summary = fmt.Sprintf("%s with %d filter(s) (%d found, %d invalid parameter(s))", kindLabel, len(nodes), foundCount, invalidParamCount)
+	} else {
+		item.Summary = fmt.Sprintf("%s with %d filter(s) (%d found)", kindLabel, len(nodes), foundCount)
+	}
 	return item, cacheHit, nil
 }
 
@@ -772,30 +813,130 @@ func describeMatchedEnumValue(opt model.HelpOption, value string) string {
 	return fmt.Sprintf("value %q is not in parsed enum values (%s)", val, strings.Join(names, ", "))
 }
 
-func findMisplacedFilterOptionHint(name string, params []parsedFilterParam, history []model.InspectFilterNode) string {
+func stripInvalidParamFromRaw(raw, badParam string) string {
+	trimmed := strings.TrimSpace(raw)
+	if badParam == "" {
+		return trimmed
+	}
+	trimmed = strings.Replace(trimmed, ":"+badParam, "", 1)
+	trimmed = strings.Replace(trimmed, "="+badParam, "", 1)
+	return trimmed
+}
+
+func findOptionInHelp(options []model.HelpOption, key string) (model.HelpOption, bool) {
+	lower := strings.ToLower(strings.TrimSpace(key))
+	if lower == "" {
+		return model.HelpOption{}, false
+	}
+	for _, opt := range options {
+		if strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(opt.Name), "-"), lower) {
+			return opt, true
+		}
+	}
+	return model.HelpOption{}, false
+}
+
+func formatCrossFilterOptionDetail(filterName string, opt model.HelpOption, val string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "belongs to filter %q -> %s", filterName, strings.TrimPrefix(strings.TrimSpace(opt.Name), "-"))
+	if opt.Type != "" {
+		b.WriteString(" " + opt.Type)
+	}
+	if opt.Description != "" {
+		b.WriteString(": " + opt.Description)
+	}
+	if enumNote := describeMatchedEnumValue(opt, val); enumNote != "" {
+		b.WriteString(" [" + enumNote + "]")
+	}
+	return b.String()
+}
+
+func (s *inspectSession) resolveCrossFilterOptionSuggestion(ctx context.Context, optKey, optVal, excludeFilter string) (detail, ownerFilter, example string) {
+	ref, ok := knownFilterOptionRefs[strings.ToLower(strings.TrimSpace(optKey))]
+	if !ok {
+		return "", "", ""
+	}
+	var bestFilter string
+	var bestOpt model.HelpOption
+	bestScore := 0
+
+	for _, cand := range ref.filters {
+		if strings.EqualFold(cand, excludeFilter) {
+			continue
+		}
+		helpData, err := s.help(ctx, "filter="+cand)
+		if err != nil || !helpData.Found {
+			continue
+		}
+		opt, found := findOptionInHelp(helpData.Options, optKey)
+		if !found {
+			continue
+		}
+		score := 1
+		if optVal != "" && len(opt.Values) > 0 {
+			for _, ev := range opt.Values {
+				if strings.EqualFold(ev.Name, optVal) || (ev.Value != "" && ev.Value == optVal) {
+					score = 3
+					break
+				}
+			}
+		} else if optVal != "" && len(opt.Values) == 0 {
+			score = 2
+		}
+		if score > bestScore {
+			bestScore = score
+			bestFilter = cand
+			bestOpt = opt
+		}
+	}
+	if bestScore > 0 {
+		detail = formatCrossFilterOptionDetail(bestFilter, bestOpt, optVal)
+		if ref.example != "" {
+			detail += fmt.Sprintf(" (e.g. %s)", ref.example)
+		}
+		return detail, bestFilter, ref.example
+	}
+	if len(ref.filters) > 0 {
+		owner := ref.filters[0]
+		detail = fmt.Sprintf("belongs to filter %q", owner)
+		if ref.example != "" {
+			detail += fmt.Sprintf(" (e.g. %s)", ref.example)
+		}
+		return detail, owner, ref.example
+	}
+	return "", "", ""
+}
+
+func (s *inspectSession) findMisplacedFilterOptionHint(ctx context.Context, name string, params []parsedFilterParam, history []model.InspectFilterNode) string {
 	lowerName := strings.ToLower(strings.TrimSpace(name))
 	if lowerName == "" {
 		return ""
+	}
+	optVal := ""
+	if len(params) > 0 {
+		optVal = strings.TrimSpace(params[0].Value)
 	}
 	for i := len(history) - 1; i >= 0; i-- {
 		prev := history[i]
 		if prev.Help == nil {
 			continue
 		}
-		for _, opt := range prev.Help.Options {
-			if strings.EqualFold(strings.TrimPrefix(opt.Name, "-"), lowerName) {
-				exampleVal := "<value>"
-				if len(params) > 0 && params[0].Value != "" {
-					exampleVal = params[0].Value
-				}
-				return fmt.Sprintf("%q is an option of filter %q; separate filter options with ':' instead of ',' (e.g. %s=...:%s=%s)",
-					name, prev.Name, prev.Name, name, exampleVal)
+		if opt, ok := findOptionInHelp(prev.Help.Options, lowerName); ok {
+			exampleVal := "<value>"
+			if optVal != "" {
+				exampleVal = optVal
 			}
+			extra := ""
+			if enumNote := describeMatchedEnumValue(opt, optVal); enumNote != "" {
+				extra = " [" + enumNote + "]"
+			}
+			return fmt.Sprintf("%q is an option of filter %q%s; separate filter options with ':' instead of ',' (e.g. %s=...:%s=%s)",
+				name, prev.Name, extra, prev.Name, name, exampleVal)
 		}
 	}
-	if suggestion, ok := knownFilterOptionHints[lowerName]; ok {
-		return fmt.Sprintf("%q is not a standalone FFmpeg filter; if you meant the %q filter option of %s, separate filter options with ':' instead of ','",
-			name, name, suggestion)
+	if detail, _, _ := s.resolveCrossFilterOptionSuggestion(ctx, lowerName, optVal, ""); detail != "" {
+		return fmt.Sprintf("%q is not a standalone FFmpeg filter; it %s; separate filter options with ':' instead of ','",
+			name, detail)
 	}
 	if len(params) > 0 && params[0].Position == 1 && params[0].Key == "" {
 		return fmt.Sprintf("%q is not a standalone FFmpeg filter; if this is a key=value option for a preceding filter, separate options with ':' instead of ','", name)
@@ -1292,7 +1433,6 @@ func (c *Collector) CollectBatch(ctx context.Context, opts Options, specs []Batc
 
 	return model.CapabilityBatchData{
 		Schema:         model.CapabilityBatchSchema,
-		Experimental:   true,
 		InstallationID: opts.Installation.ID,
 		Fingerprint: c.capabilityFingerprint(opts.Installation,
 			"batch-v1:"+strings.Join(fingerprintParts, "|")+":"+batchOpts.Match+":"+batchOpts.Flags,

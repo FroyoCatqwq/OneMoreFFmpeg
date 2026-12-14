@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.2.14-pre2 (2026-12-14)
+> Status: maintained; reviewed alongside v1.2.14 (2026-12-14)
 > Date: 2026-12-14
 > Project license: GPL-3.0-only (see root LICENSE)
 
@@ -11,8 +11,9 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/gofrs/flock` | `v0.13.2` | BSD-3-Clause | `third_party/licenses/github.com_gofrs_flock.txt` |
 | `github.com/google/go-github/v93` | `v93.0.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-github.txt` |
+| `github.com/hashicorp/go-retryablehttp` | `v0.7.8` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-retryablehttp.txt` |
 | `github.com/jedib0t/go-pretty/v6` | `v6.9.6` | MIT | `third_party/licenses/github.com_jedib0t_go-pretty_v6.txt` |
-| `github.com/klauspost/compress` | `v1.20.5` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
+| `github.com/klauspost/compress` | `v1.21.0` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
 | `github.com/lmittmann/tint` | `v1.2.1` | MIT | `third_party/licenses/github.com_lmittmann_tint.txt` |
 | `github.com/mattn/go-isatty` | `v0.0.24` | MIT | `third_party/licenses/github.com_mattn_go-isatty.txt` |
 | `github.com/mattn/go-shellwords` | `v1.0.17` | MIT | `third_party/licenses/github.com_mattn_go-shellwords.txt` |
@@ -32,6 +33,7 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/clipperhouse/uax29/v2` | `v2.7.0` | BSD-3-Clause | `third_party/licenses/github.com_clipperhouse_uax29_v2.txt` |
 | `github.com/dlclark/regexp2` | `v1.12.0` | MIT | `third_party/licenses/github.com_dlclark_regexp2.txt` |
 | `github.com/google/go-querystring` | `v1.2.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-querystring.txt` |
+| `github.com/hashicorp/go-cleanhttp` | `v0.5.2` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-cleanhttp.txt` |
 | `github.com/mattn/go-runewidth` | `v0.0.33` | MIT | `third_party/licenses/github.com_mattn_go-runewidth.txt` |
 | `github.com/rivo/uniseg` | `v0.4.7` | MIT | `third_party/licenses/github.com_rivo_uniseg.txt` |
 | `github.com/vbauerster/cupwriter` | `v0.0.5` | Unlicense | `third_party/licenses/github.com_vbauerster_cupwriter.txt` |

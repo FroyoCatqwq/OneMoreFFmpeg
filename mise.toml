@@ -4,10 +4,55 @@ go = "1.27"
 
 [env]
 OMF_E2E_PYTHON = "3.15"
+GOLANGCI_LINT_VERSION = "v2.16.0"
+GOVULNCHECK_VERSION = "v1.11.0"
+ACTIONLINT_VERSION = "v1.7.12"
+GORELEASER_VERSION = "v2.20.6"
+SYFT_VERSION = "v1.57.2"
+
+[tasks.test]
+description = "Run all Go unit and contract tests"
+run = "go test -count=1 ./..."
+
+[tasks.vet]
+description = "Run go vet across all packages"
+run = "go vet ./..."
+
+[tasks.race]
+description = "Run Go race detector on core packages (requires CGO + C compiler)"
+run = "go test -race -count=1 ./internal/core/... ./internal/feature/capabilities/... ./internal/infra/netpolicy/... ./internal/cli/..."
+
+[tasks.vuln]
+description = "Run govulncheck vulnerability scan"
+run = """
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+govulncheck ./...
+"""
+
+[tasks."workflow-lint"]
+description = "Lint GitHub Actions workflows with actionlint"
+run = """
+go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+actionlint
+"""
+
+[tasks."goreleaser-check"]
+description = "Validate .goreleaser.yaml configuration"
+run = """
+go install github.com/goreleaser/goreleaser/v2@v2.20.6
+goreleaser check
+"""
+
+[tasks."goreleaser-snapshot"]
+description = "Build local snapshot binaries, archives, checksums, and Syft SPDX SBOMs"
+run = """
+go install github.com/goreleaser/goreleaser/v2@v2.20.6
+goreleaser release --snapshot --clean
+"""
 
 [tasks."e2e-pytest"]
 description = "Run cross-platform CLI e2e tests with pytest/asyncio"
-run = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt pytest -n auto --timeout=180 test/e2e/test_cli_e2e.py test/e2e/test_cli_full_e2e.py test/e2e/test_env_real_e2e.py test/e2e/test_update_e2e.py"
+run = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt pytest -c test/e2e/pytest.ini -n auto --timeout=180 test/e2e"
 
 [tasks."e2e-robot"]
 description = "Run Robot Framework smoke suite"
@@ -35,19 +80,29 @@ go test ./internal/core/contracts -run='^$' -fuzz=FuzzSafeAssetName -fuzztime=20
 go test ./internal/cli -run='^$' -fuzz=FuzzNormalizeJSONInput -fuzztime=20s
 """
 
-[tasks."lint"]
-description = "golangci-lint v2 (includes gosec) + standalone gosec scan"
+[tasks.lint]
+description = "golangci-lint v2 (includes gosec) + actionlint + goreleaser check"
 run = """
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 golangci-lint run ./...
+go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+actionlint
+go install github.com/goreleaser/goreleaser/v2@v2.20.6
+goreleaser check
 """
 
 [tasks.quality]
-description = "go vet + golangci-lint/gosec + go test + fuzz smoke (run 'gofmt -w .' first; gofmt gate is enforced in CI)"
+description = "go vet + lint + vuln + go test + fuzz smoke (run 'gofmt -w .' first; gofmt gate is enforced in CI)"
 depends = ["fuzz"]
 run = """
 go vet ./...
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 golangci-lint run ./...
+go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+actionlint
+go install github.com/goreleaser/goreleaser/v2@v2.20.6
+goreleaser check
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+govulncheck ./...
 go test -count=1 ./...
 """

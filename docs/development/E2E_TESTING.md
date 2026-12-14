@@ -14,7 +14,7 @@ pwsh -NoProfile -Command '
   go build -trimpath -o dist/one-more-ffmpeg-windows-amd64.exe ./cmd/one-more-ffmpeg
   $env:OMF_BINARY = (Resolve-Path "dist/one-more-ffmpeg-windows-amd64.exe").Path
   uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
-    pytest -c test/e2e/pytest.ini -n 2 -q test/e2e/test_cli_e2e.py test/e2e/test_cli_full_e2e.py test/e2e/test_env_real_e2e.py test/e2e/test_update_e2e.py
+    pytest -c test/e2e/pytest.ini -n 2 -q test/e2e
   uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
     robot --outputdir test/e2e/results/robot test/e2e/robot
 '
@@ -39,14 +39,12 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 
 ## 3. CI
 
-- `.github/workflows/e2e.yml`（`quality-e2e`）：`quality` job 跑 `gofmt` / `go vet` / `golangci-lint@v2.16.0`（含 `gosec`）/ `go test -count=1 ./...`（`CGO_ENABLED=0`）/ `govulncheck@v1.11.0` / fuzz 短跑；
-  `e2e` job 在 `windows-latest` + `ubuntu-latest` 矩阵（通过 `actions/setup-go@v5` + `astral-sh/setup-uv@v6` 直接配置 Go `1.27.x` 与 Python `3.15`）构建 CLI 并跑 pytest（四个测试文件、`--junitxml`）与 Robot，
+- `.github/workflows/e2e.yml`（`quality-e2e`）：`quality` job 跑 `gofmt` / `go vet` / `actionlint@v1.7.12` / `goreleaser check` / `golangci-lint@v2.16.0`（含 `gosec`）/ `go test -count=1 ./...`（`CGO_ENABLED=0`）/ `govulncheck@v1.11.0` / fuzz 短跑（含每周定时巡检）；
+  `e2e` job 在 `windows-latest` + `ubuntu-latest` 矩阵（通过 `actions/setup-go@v7` + `astral-sh/setup-uv@v10` 直接配置 Go `1.27.x` 与 Python `3.15`）构建 CLI 并跑模块化 pytest 套件（`test/e2e` 自动发现、`--junitxml`）与 Robot，
   Windows 额外跑带 `OMF_E2E_REAL_ENV=1` 的真实 HKCU 注册表 e2e；
   Linux 额外跑 pin 到 `v1.14.0` 的 Bats；`workflow_dispatch` 可额外触发远程 Linux server job。
   远程连接信息由仓库 secret `OMF_LINUX_SERVER_INFO` 提供。
-- `.github/workflows/release.yml`：tag（或 dispatch 指定已有 tag）触发，校验 release notes 存在、跑全量 go test、
-  按 `VERSIONING.md` 命名构建双平台二进制、校验产物只含 CLI、生成 `SHA256SUMS.txt` 与 build provenance attestation，
-  最后 `gh release create --verify-tag` 发布。
+- `.github/workflows/release.yml`：tag（或 dispatch 指定已有 tag）触发，校验 release notes 存在、跑全量质量门禁、安装 Anchore Syft `v1.57.2`，通过 `goreleaser/goreleaser-action@v7`（GoReleaser `v2.20.6`）构建并发布双平台裸二进制 + `.zip`/`.tar.gz` 压缩包 + `SHA256SUMS.txt` + SPDX SBOM（`*.spdx.json`），随后由 `actions/attest-build-provenance@v4` 生成构建来源证明。
 
 ## 4. Docker 全新环境验证
 
@@ -73,12 +71,10 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - 非法 release 拒绝；
 - asyncio 并行只读命令；
 - Windows junction / Linux symlink 与 shim 路径差异由同一套 pytest 用例覆盖；
-- `test_cli_full_e2e.py`：全部 21 个冻结命令的 JSON 信封形状、stdout JSON-only（含 help/`completion`/`--json` 冲突）、
-  capabilities 字段级解析（版本/许可证/19 条命令/15 类列表含 `formats` 与 `buildconf`/缓存命中与刷新、除 `-buildconf` 外强制 `-hide_banner` 断言）、15 种 `--only`、`capabilities common-args` 单参数与 `[-a|-b]` 多参数查询、`completion` 动态补全与安装卸载、`upgrade`（`--save-old`/删旧）与 `uninstall --installation-id`（双 ID 识别与 `--purge`）、
-  参数互斥（`--release` + provider flags、`--only` + `--help-topic`）、各错误码退出码；
-- Go CLI 脚本与集成测试（`cmd/one-more-ffmpeg/testdata/{onekey,common_args,completion}.txtar`、`internal/cli/{onekey,upgrade_uninstall,completion,capabilities_common_args}_test.go`、`internal/app/{onekey,upgrade_uninstall}_test.go`）：
-  覆盖 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 完整在线下载与回滚链路、幂等复用与 `--force`、`--variant nonfree` / `--allow-nonfree` 门禁、`upgrade`（`--save-old`/删旧/回滚）、`uninstall --current` / `--installation-id` / `--purge` / `--unset-env`、`common-args` 与 `completion`。
+- 模块化 pytest 套件（`test_envelope_and_core_e2e.py` / `test_capabilities_e2e.py` / `test_capabilities_inspect_batch_e2e.py` / `test_completion_e2e.py` / `test_lifecycle_e2e.py`，共享 `helpers.py`）：全部 21 个冻结命令的 JSON 信封形状、stdout JSON-only、capabilities 19 项探测与 15 种 `--only`、`topic formats`/`format=<name>`、`common-args` 单/多参数、`capabilities inspect` 复合参数与非法滤镜参数反查、`capabilities batch` 并发批量查询、5 种 Shell 动态补全（含子命令/标志值补全）、`upgrade`/`uninstall --installation-id --purge` 与错误退出码；
+- Go CLI 脚本与集成测试（`cmd/one-more-ffmpeg/testdata/{onekey,common_args,completion}.txtar`、`internal/cli/{onekey,upgrade_uninstall,completion,capabilities_common_args,capabilities_inspect_batch}_test.go`、`internal/app/{onekey,upgrade_uninstall}_test.go`）：
+  覆盖 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 完整在线下载与回滚链路、幂等复用与 `--force`、`--variant nonfree` / `--allow-nonfree` 门禁、`upgrade`（`--save-old`/删旧/回滚）、`uninstall --current` / `--installation-id` / `--purge` / `--unset-env`、`common-args`、`inspect`/`batch` 与全命令树 `completion`。
 
-所有测试使用独立临时 `ONE_MORE_FFMPEG_HOME`。`test_cli_e2e.py` / `test_cli_full_e2e.py` 中的 `env` 用例只测 dry-run；
+所有测试使用独立临时 `ONE_MORE_FFMPEG_HOME`。基础与能力 E2E 模块中的 `env` 用例只测 dry-run；
 `test_env_real_e2e.py` 会真实写入：Linux 通过临时 `HOME` 隔离（shim/`.profile` 写在临时目录），
 Windows 通过 `OMF_E2E_REAL_ENV=1` marker 控制的真实 HKCU 注册表写入并在 `finally` 中恢复，CI 的 Windows job 会设置该 marker。

@@ -160,36 +160,11 @@ func uninstallCommand() *urfave.Command {
 }
 
 func completeManagedInstallationID(ctx context.Context, cmd *urfave.Command) {
-	prev, last := completionLastArgs(cmd)
+	prev, last := completionLastArgsCtx(ctx, cmd)
 	if prev == "--installation-id" {
-		dataRoot, err := paths.DataRoot()
-		if err != nil {
-			return
-		}
-		managed, err := app.ListManagedInstallations(dataRoot)
-		if err != nil {
-			return
-		}
-		prefix := last
-		if strings.HasPrefix(prefix, "-") {
-			prefix = ""
-		}
-		seen := map[string]bool{}
-		var items [][2]string
-		for _, m := range managed {
-			desc := fmt.Sprintf("%s/%s", emptyAs(m.Provider, "managed"), emptyAs(m.ReleaseTag, "-"))
-			if m.IsCurrent {
-				desc += " (current)"
-			}
-			for _, id := range []string{m.DetectID, m.InstallationID} {
-				if id != "" && !seen[id] {
-					seen[id] = true
-					items = append(items, [2]string{id, desc})
-				}
-			}
-		}
-		printCompletionItems(cmd, prefix, items)
+		printManagedInstallationIDCompletions(cmd, "", last)
 		return
 	}
-	urfave.DefaultCompleteWithFlags(ctx, cmd)
+	state, _ := completionStateFrom(ctx)
+	printCommandFlagsCompletion(cmd, last, state.usedFlags)
 }

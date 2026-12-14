@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.2.13 正式版 / v1.2.14-pre2 预览版，CLI 外部契约已冻结（含实验性 `capability-inspect/v1` 与 `capability-batch/v1`）
+> 状态：v1.2.14 正式版，CLI 外部契约已冻结（21 个命令 / 21 个 `/v1` schema）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -288,7 +288,7 @@ one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options 
 
 示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)、[`schemas/examples/capabilities-inspect.example.json`](schemas/examples/capabilities-inspect.example.json)、[`schemas/examples/capabilities-batch.example.json`](schemas/examples/capabilities-batch.example.json)
 
-当使用实验性 `capabilities inspect` 时，返回 `onemoreffmpeg.capability-inspect/v1`（包含 `experimental: true`、`expression`、`found`、`items[]`——每项标注 `kind` 为 `filtergraph`/`component`/`flag` 并内嵌匹配的 `filters[]`/`params[]`/`hint` 或 `component_help`/`list_entry`/`flag_help`）。当使用实验性 `capabilities batch` 时，返回 `onemoreffmpeg.capability-batch/v1`（包含 `experimental: true`、`total`、`succeeded`、`failed`、`items[]`——每项承载 `all`/`list`/`help`/`inspect` 之一或结构化 `error`）。
+当使用 `capabilities inspect` 时，返回 `onemoreffmpeg.capability-inspect/v1`（包含 `expression`、`found`、`items[]`——每项标注 `kind` 为 `filtergraph`/`component`/`flag` 并内嵌匹配的 `filters[]`/`params[]`/`hint` 或 `component_help`/`list_entry`/`flag_help`；滤镜参数不合法时 `found` 严格为 `false` 并发出 `OMF-W1002`）。当使用 `capabilities batch` 时，返回 `onemoreffmpeg.capability-batch/v1`（包含 `total`、`succeeded`、`failed`、`items[]`——每项承载 `all`/`list`/`help`/`inspect` 之一或结构化 `error`）。
 
 ---
 

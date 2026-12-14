@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to release (e.g. v1.1.2)"
+        description: "Existing tag to release (e.g. v1.2.14)"
         required: true
         type: string
 
@@ -18,18 +18,22 @@ permissions:
 env:
   CGO_ENABLED: "0"
   GO_VERSION: "1.27.x"
+  GOLANGCI_LINT_VERSION: "v2.16.0"
+  GOVULNCHECK_VERSION: "v1.11.0"
+  GORELEASER_VERSION: "v2.20.6"
+  SYFT_VERSION: "v1.57.2"
 
 jobs:
   release:
-    name: build, verify, publish
+    name: build, sbom, verify, publish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
@@ -48,10 +52,6 @@ jobs:
             echo "invalid semver version: $version (expected X.Y.Z or X.Y.Z-preN)" >&2
             exit 1
           fi
-          case "$version" in
-            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
-            *)   echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
-          esac
 
       - name: Verify release notes exist
         shell: bash
@@ -66,69 +66,60 @@ jobs:
           unformatted="$(gofmt -l $(git ls-files '*.go'))"
           [ -z "$unformatted" ] || { echo "gofmt needed:" >&2; echo "$unformatted" >&2; exit 1; }
           go vet ./...
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
           golangci-lint run ./...
-          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           govulncheck ./...
           go test -count=1 ./...
           go test ./internal/feature/capabilities -run='^$' -fuzz=FuzzParseList -fuzztime=10s
           go test ./internal/core/contracts -run='^$' -fuzz=FuzzSafeAssetName -fuzztime=10s
           go test ./internal/cli -run='^$' -fuzz=FuzzNormalizeJSONInput -fuzztime=10s
 
-      - name: Build release binaries
+      - name: Install Syft for SPDX SBOM generation
         shell: bash
         run: |
-          mkdir -p dist
+          curl -sSfL https://get.anchore.io/syft | sh -s -- -b /usr/local/bin "${SYFT_VERSION}"
+          syft version
+
+      - name: Build, package, SBOM and publish with GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: ${{ env.GORELEASER_VERSION }}
+          args: release --clean --release-notes "docs/releases/release-${{ steps.version.outputs.tag }}.md"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Guard - verify expected release artifacts and SBOMs
+        shell: bash
+        run: |
+          set -e
           VERSION="${{ steps.version.outputs.version }}"
-          COMMIT="$(git rev-parse HEAD)"
-          BUILT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          LDFLAGS="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildTime=${BUILT}"
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" \
-            -o "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.exe" ./cmd/one-more-ffmpeg
-          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" \
-            -o "dist/one-more-ffmpeg-v${VERSION}-linux-amd64" ./cmd/one-more-ffmpeg
-
-      - name: Guard - only the two CLI binaries may be published
-        shell: bash
-        run: |
-          allowed_re='^one-more-ffmpeg-v[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.-]+)?-windows-amd64\.exe$|^one-more-ffmpeg-v[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.-]+)?-linux-amd64$'
-          count=0
-          while IFS= read -r f; do
-            count=$((count + 1))
-            echo "$f" | grep -Eq "$allowed_re" || { echo "unexpected asset: $f" >&2; exit 1; }
-          done < <(find dist -maxdepth 1 -type f -printf '%f\n' | sort)
-          [ "$count" -eq 2 ] || { echo "expected exactly 2 release binaries, found $count" >&2; exit 1; }
-          file dist/*.exe | grep -q 'PE32' || { echo "missing Windows PE binary" >&2; exit 1; }
-          file dist/one-more-ffmpeg-v*-linux-amd64 | grep -q 'ELF' || { echo "missing Linux ELF binary" >&2; exit 1; }
-
-      - name: Generate checksums
-        shell: bash
-        run: |
-          cd dist
-          sha256sum one-more-ffmpeg-v*-windows-amd64.exe one-more-ffmpeg-v*-linux-amd64 > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          WIN_BIN="dist/one-more-ffmpeg_windows_amd64_v1/one-more-ffmpeg.exe"
+          LIN_BIN="dist/one-more-ffmpeg_linux_amd64_v1/one-more-ffmpeg"
+          test -f "$WIN_BIN"
+          test -f "$LIN_BIN"
+          cp "$WIN_BIN" "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.exe"
+          cp "$LIN_BIN" "dist/one-more-ffmpeg-v${VERSION}-linux-amd64"
+          test -f "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.zip"
+          test -f "dist/one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz"
+          test -f "dist/SHA256SUMS.txt"
+          grep -q "one-more-ffmpeg-v${VERSION}-windows-amd64.exe" dist/SHA256SUMS.txt
+          grep -q "one-more-ffmpeg-v${VERSION}-linux-amd64" dist/SHA256SUMS.txt
+          grep -q "one-more-ffmpeg-v${VERSION}-windows-amd64.zip" dist/SHA256SUMS.txt
+          grep -q "one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz" dist/SHA256SUMS.txt
+          file "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.exe" | grep -q 'PE32'
+          file "dist/one-more-ffmpeg-v${VERSION}-linux-amd64" | grep -q 'ELF'
+          ls -la dist/*.spdx.json
+          cat dist/SHA256SUMS.txt
 
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
-          subject-path: dist/one-more-ffmpeg-v*-*,dist/SHA256SUMS.txt
-
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          tag="${{ steps.version.outputs.tag }}"
-          notes="docs/releases/release-${tag}.md"
-          prerelease_flag=""
-          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then
-            prerelease_flag="--prerelease"
-          fi
-          gh release create "$tag" \
-            --title "OneMoreFFmpeg ${tag}" \
-            --notes-file "$notes" \
-            --verify-tag \
-            $prerelease_flag \
-            dist/one-more-ffmpeg-v*-windows-amd64.exe \
-            dist/one-more-ffmpeg-v*-linux-amd64 \
+          subject-path: |
+            dist/one-more-ffmpeg-v*.exe
+            dist/one-more-ffmpeg-v*-linux-amd64
+            dist/one-more-ffmpeg-v*.zip
+            dist/one-more-ffmpeg-v*.tar.gz
             dist/SHA256SUMS.txt
+            dist/*.spdx.json

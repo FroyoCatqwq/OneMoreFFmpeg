@@ -262,6 +262,7 @@ func (p RedirectPolicy) hasHTTPSHop(via []*http.Request) bool {
 type FetchOptions struct {
 	Client           *http.Client
 	Timeout          time.Duration
+	MaxAttempts      int // <=0 defaults to 2 (1 retry on transient 5xx/429); set 1 to disable retry
 	UserAgent        string
 	MaxBytes         int64
 	RequestErrorCode apperrors.Code
@@ -317,6 +318,13 @@ func FetchLimited(ctx context.Context, rawURL string, opts FetchOptions) ([]byte
 		ua = defaultUserAgent
 	}
 
+	attempts := opts.MaxAttempts
+	if attempts <= 0 {
+		attempts = 2
+	}
+	if attempts > 1 {
+		client = WrapRetryClient(client, RetryOptions{MaxAttempts: attempts})
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err

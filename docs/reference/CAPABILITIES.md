@@ -1,7 +1,7 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.13 正式版 / v1.2.14-pre2 预览版（含实验性 `inspect` / `batch` 子命令）
-> 范围：全量模式支持 19 个 FFmpeg 能力入口（含 `-formats` / `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、常用参数单/多表达式查询（`common-args <-arg | [-args1|-args2]>`）、单 `-h <topic>` 快速查询（含 `formats` / `format=<name>`），以及 `[experimental]` 复合参数/滤镜链解析（`inspect`）与全能力并发批量查询（`batch`）；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
+> 状态：v1.2.14 正式版（`inspect` / `batch` 已转正）
+> 范围：全量模式支持 19 个 FFmpeg 能力入口（含 `-formats` / `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、常用参数单/多表达式查询（`common-args <-arg | [-args1|-args2]>`）、单 `-h <topic>` 快速查询（含 `formats` / `format=<name>`），以及复合参数/滤镜链解析（`inspect`）与全能力并发批量查询（`batch`）；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
 > 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `common-args` / `topic` / `inspect` / `batch` / `encoders` / `decoders` / `codecs` / `filters` / `formats` / `muxers` / `demuxers` / `devices` / `hwaccels` / `protocols` / `bsfs` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
 > 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)、[`schemas/examples/capabilities-inspect.example.json`](schemas/examples/capabilities-inspect.example.json)、[`schemas/examples/capabilities-batch.example.json`](schemas/examples/capabilities-batch.example.json)
@@ -82,15 +82,15 @@
 
 ---
 
-## 3.1 实验性复合参数解析（`capabilities inspect`）与批量查询（`capabilities batch`）
+## 3.1 复合参数解析（`capabilities inspect`）与批量查询（`capabilities batch`）
 
-自 `v1.2.14-pre2` 起，在不改动原有单条查询命令与已有 `/v1` 契约的前提下，新增两个独立 `[experimental]` 子命令：
+自 `v1.2.14` 起正式提供两个独立能力子命令（不改动原有单条查询命令与已有 `/v1` 契约）：
 
-- **`capabilities inspect <ffmpeg-expr...>`**（别名 `expr`，JSON schema `onemoreffmpeg.capability-inspect/v1`，标记 `experimental: true`）：
-  - 支持直接传入不带 `--` 的复合 FFmpeg 参数片段或单个带引号字符串（内部通过 `github.com/mattn/go-shellwords` 安全分词，禁用环境变量展开与反引号执行），例如 `-vf yadif`、`-vf yadif,crop=640:480,round=down`、`-vf yadif,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p -b:v 512k`；
-  - **滤镜链拆解**：完整解析 `;` 多链、`,` 滤镜节点、`[in]`/`[out]` pad 标签、`name@instance` 实例名、`key=value` 与位置参数（自动归并同描述别名槽位，如 `crop` 的 `out_w`/`w` 与 `out_h`/`h`），逐节点调用 `filter=<name>` 匹配选项与枚举值（如 `round=down` 命中 `down = 2`）；当某个节点未命中且疑似把滤镜选项误用 `,` 分隔（例如 `-vf yadif,crop=640:480,round=down` 或 `-vf fps=15,round=down`）时，自动输出 `hint` 提示改用 `:` 分隔；
+- **`capabilities inspect <ffmpeg-expr...>`**（别名 `expr`，JSON schema `onemoreffmpeg.capability-inspect/v1`）：
+  - 支持直接传入不带 `--` 的复合 FFmpeg 参数片段或单个带引号字符串（内部通过 `github.com/mattn/go-shellwords` 安全分词，禁用环境变量展开与反引号执行），例如 `-vf yadif`、`-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p -b:v 512k`；
+  - **滤镜链拆解与严格参数校验**：完整解析 `;` 多链、`,` 滤镜节点、`[in]`/`[out]` pad 标签、`name@instance` 实例名、`key=value` 与位置参数（自动归并同描述别名槽位，如 `crop` 的 `out_w`/`w` 与 `out_h`/`h`），逐节点调用 `filter=<name>` 匹配选项与枚举值（如 `fps=15:round=down` 命中 `down = 2`）；当某滤镜收到真实 FFmpeg 不接受的参数（如 `crop=640:480:round=down` 或位置参数超界）时，严格对齐真实 FFmpeg 将 `found` 置为 `false`、发出 `OMF-W1002` 警告，并动态查询真实所属滤镜（如 `fps` 的 `round` 定义与 `down = 2` 枚举说明）给出可直接修正的示例；当误用 `,` 分隔滤镜选项（如 `yadif,crop=640:480,round=down` 或 `fps=15,round=down`）时同样自动联动反查并提示改用 `:`；
   - **组件与列表联动**：自动将 `-c:v`/`-vcodec` 路由至 `encoder=<v>`（未命中回退 `decoder=<v>`，特殊识别 `copy`）、`-f` 路由至 `format=<v>`、`-bsf:*` 路由至 `bsf=<v>`、`-pix_fmt`/`-hwaccel`/`-sample_fmt`/`-ch_layout` 路由至对应能力列表查询，其余通用参数回落 `common-args` 并校验枚举值。
-- **`capabilities batch [query...]`**（JSON schema `onemoreffmpeg.capability-batch/v1`，标记 `experimental: true`）：
+- **`capabilities batch [query...]`**（JSON schema `onemoreffmpeg.capability-batch/v1`）：
   - 覆盖全部能力查询种类，支持位置速写（`encoders,decoders`、`encoder=libx264,decoder=wmv3`、`[-bufsize|-crf]`、`"-vf yadif"`）、显式前缀（`list:`、`topic:`、`options:`、`common-args:`、`inspect:`、`all`）及可重复参数（`--list`、`--topic`、`--options`、`--common-args`、`--inspect`、`--all`），并保留 `demuxer=mov,mp4` 等名称内逗号；
   - 底层结合 `golang.org/x/sync/errgroup`（并发上限 `MaxParallel`）与 `golang.org/x/sync/singleflight` 并发执行并合并重复在途查询，结果严格保持输入顺序；默认容忍局部单项失败并结构化写入 `items[].error`，传入 `--fail-fast` 可在首个错误时立即中止。
 
@@ -153,8 +153,8 @@ one-more-ffmpeg capabilities pix-fmts --raw                        # 输出 FFmp
 one-more-ffmpeg capabilities sample-fmts                           # 直接输出含 planar/interleaved 解释的采样格式表
 one-more-ffmpeg capabilities layouts                               # 直接输出含声道展开解释的声道布局表
 one-more-ffmpeg capabilities --raw topic encoder=libx264           # 附带 FFmpeg 原始输出
-one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,round=down   # [experimental] 复合滤镜链解析与误用 `,` 提示
-one-more-ffmpeg capabilities inspect -vf yadif,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p
-one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3   # [experimental] 并发批量多能力查询
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 检测非法滤镜参数并反查 fps.round=down
+one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3   # 并发批量多能力查询
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
 ```

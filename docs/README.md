@@ -1,7 +1,7 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
-> 当前版本 **v1.2.13**（唯一受支持稳定版；最新预览版 **v1.2.14-pre2**）；CLI 外部契约（21 个命令 / 21 个 `/v1` schema，含 2 个实验性能力 schema）由契约测试守护。
+> 当前版本 **v1.2.14**（唯一受支持稳定版）；CLI 外部契约（21 个命令 / 21 个 `/v1` schema）由契约测试守护。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为五类（guides / reference / deployment / development / releases）；描述当前 `main` 分支的现行实现。
@@ -50,9 +50,7 @@
 ## 5. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 完整变更记录；
-- [`releases/release-v1.2.13.md`](releases/release-v1.2.13.md) — 当前稳定版发布说明；
-- [`releases/release-v1.2.14-pre1.md`](releases/release-v1.2.14-pre1.md) — `v1.2.14` 第一批预览版发布说明；
-- [`releases/release-v1.2.14-pre2.md`](releases/release-v1.2.14-pre2.md) — 最新预览版发布说明（Prerelease）。
+- [`releases/release-v1.2.14.md`](releases/release-v1.2.14.md) — 当前稳定版发布说明。
 
 ## 6. 决策快照
 
@@ -64,9 +62,9 @@
 | 安装来源 | 默认 official（FFmpeg-Builds latest 快照，gpl/static/x86_64）+ 可选自定义 URL |
 | 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）与 `--github-mirror`（`ONE_MORE_FFMPEG_GITHUB_MIRROR`，默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
 | 能力命令 | 19 项 FFmpeg 探测（含 `-hide_banner -formats`；除 `-buildconf` 外统一 `-hide_banner`；完整可读标志 + 原生表格默认解释 + `topic formats`/`format=<name>` + 带锚点 `ffmpeg.org` 文档 + 常用参数与枚举 `values` 解析） |
-| 对外契约 | 21 个冻结命令 / 21 个 `/v1` data schema（含实验性 `capability-inspect/v1`、`capability-batch/v1`） / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
+| 对外契约 | 21 个冻结命令 / 21 个 `/v1` data schema（含 `capability-inspect/v1`、`capability-batch/v1`） / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
 | 外部集成 | 只调用 CLI 可执行文件；不提供 Go API / 插件 / JSON-RPC / C ABI |
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
-| 质量门禁 | gofmt / vet / golangci-lint v2.16.0（含 gosec） / `go test -count=1 ./...`（`CGO_ENABLED=0`；核心包手工补跑 `-race`） / govulncheck v1.11.0 / fuzz + Windows/Linux e2e |
-| 当前基线 | **v1.2.13**（唯一受支持版本） |
+| 质量门禁 | gofmt / vet / actionlint v1.7.12 / goreleaser check / golangci-lint v2.16.0（含 gosec） / `go test -count=1 ./...` / govulncheck v1.11.0 / fuzz + Windows/Linux e2e + Syft SPDX SBOM + Build Provenance |
+| 当前基线 | **v1.2.14**（唯一受支持版本） |

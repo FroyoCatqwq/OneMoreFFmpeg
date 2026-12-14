@@ -1,0 +1,134 @@
+"""Dedicated E2E tests for graduated `capabilities inspect` and `capabilities batch`."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from helpers import assert_error, assert_result
+
+pytestmark = pytest.mark.e2e
+
+
+def test_capabilities_inspect_graduated_and_wrong_filter_option(cli, fake_trio: Path):
+    # Help output no longer labels inspect/batch as experimental.
+    for sub in ("inspect", "batch"):
+        res = cli.run("capabilities", sub, "--help")
+        assert res.returncode == 0, res.stderr
+        assert "experimental" not in res.stdout.lower()
+
+    # Wrong option attached to crop (`crop=640:480:round=down`): strictly aligns
+    # with real FFmpeg (found=false + OMF-W1002 + dynamic fps.round=down enum hint).
+    wrong = assert_result(
+        cli.run("capabilities", "inspect", "-vf", "yadif,crop=640:480:round=down",
+                "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-inspect/v1",
+    )
+    assert "experimental" not in wrong
+    assert wrong["found"] is False
+    assert wrong["items"][0]["found"] is False
+    assert "1 invalid parameter(s)" in wrong["items"][0]["summary"]
+    crop_node = wrong["items"][0]["filters"][1]
+    assert crop_node["name"] == "crop" and crop_node["found"] is True
+    assert crop_node["params"][2]["matched"] is False
+    assert 'belongs to filter "fps"' in crop_node["params"][2]["note"]
+    assert "enum: down = 2" in crop_node["params"][2]["note"]
+    assert "crop=640:480,fps=15:round=down" in crop_node["hint"]
+    assert any(w["code"] == "OMF-W1002" for w in wrong["warnings"])
+
+    wrong_human = cli.run("capabilities", "inspect", "-vf", "yadif,crop=640:480:round=down",
+                          "--dir", str(fake_trio))
+    assert wrong_human.returncode == 0, wrong_human.stderr
+    assert "experimental" not in wrong_human.stdout.lower()
+    assert "(invalid parameters)" in wrong_human.stdout
+    assert "enum: down = 2" in wrong_human.stdout
+
+    # Comma-separated `,round=down` dynamically resolves fps.round=down too.
+    comma = assert_result(
+        cli.run("capabilities", "inspect", "-vf", "yadif,crop=640:480,round=down",
+                "--dir", str(fake_trio), "--no-cache", "--json"),
+        "capabilities", "onemoreffmpeg.capability-inspect/v1",
+    )
+    assert comma["found"] is False
+    filters = comma["items"][0]["filters"]
+    assert [f["name"] for f in filters] == ["yadif", "crop", "round"]
+    assert [p["option"]["name"] for p in filters[1]["params"]] == ["out_w", "out_h"]
+    assert filters[2]["found"] is False
+    assert 'belongs to filter "fps"' in filters[2]["hint"]
+    assert "enum: down = 2" in filters[2]["hint"]
+
+
+def test_capabilities_inspect_compound_pipeline_and_raw(cli, fake_trio: Path):
+    full = assert_result(
+        cli.run("capabilities", "inspect",
+                "-vf", "yadif,crop=640:480,fps=15:round=down",
+                "-c:v", "libx264", "-c:a", "copy", "-f", "mp4",
+                "-bsf:v", "h264_mp4toannexb", "-pix_fmt", "yuv420p", "-hwaccel", "cuda", "-y",
+                "--dir", str(fake_trio), "--json"),
+        "capabilities", "onemoreffmpeg.capability-inspect/v1",
+    )
+    assert "experimental" not in full
+    assert full["found"] is True
+    assert len(full["items"]) == 8
+    fps_node = full["items"][0]["filters"][2]
+    assert fps_node["name"] == "fps"
+    assert "enum: down = 2" in fps_node["params"][1]["note"]
+    assert full["items"][1]["component_topic"] == "encoder=libx264"
+    assert "stream copy" in full["items"][2]["summary"]
+    assert full["items"][3]["component_topic"] == "format=mp4"
+    assert full["items"][4]["component_topic"] == "bsf=h264_mp4toannexb"
+    assert full["items"][5]["list_kind"] == "pixel_formats"
+    assert full["items"][6]["list_kind"] == "hwaccels"
+    assert full["items"][7]["kind"] == "flag"
+    # Raw FFmpeg output is omitted unless --raw is requested.
+    assert "raw" not in full["items"][0]["filters"][0]["help"]
+
+    # Alias `expr` + --raw preserves nested FFmpeg raw output.
+    raw_res = assert_result(
+        cli.run("capabilities", "expr", "-vf", "yadif", "--dir", str(fake_trio), "--raw", "--json"),
+        "capabilities", "onemoreffmpeg.capability-inspect/v1",
+    )
+    assert raw_res["found"] is True
+    assert raw_res["items"][0]["filters"][0]["help"].get("raw")
+
+    # Empty expression returns OMF-E7001.
+    assert_error(cli.run("capabilities", "inspect", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
+
+
+def test_capabilities_batch_all_modes_and_errors(cli, fake_trio: Path):
+    # Mixed shorthand + flag forms + duplicate coalescing + --all
+    batch = assert_result(
+        cli.run("capabilities", "batch",
+                "encoders,decoders",
+                "encoder=libx264,decoder=wmv3",
+                "topic:formats,format=mp4",
+                "[-bufsize|-crf]",
+                "--options", "basic",
+                "--inspect", "-vf yadif,crop=640:480,fps=15:round=down",
+                "--list", "encoders",
+                "--all",
+                "--dir", str(fake_trio), "--json"),
+        "capabilities", "onemoreffmpeg.capability-batch/v1",
+    )
+    assert "experimental" not in batch
+    assert batch["total"] == 11
+    assert batch["succeeded"] == 11
+    assert batch["failed"] == 0
+    kinds = [item["kind"] for item in batch["items"]]
+    assert {"all", "list", "topic", "options", "common-args", "inspect"} <= set(kinds)
+    for idx, item in enumerate(batch["items"]):
+        assert item["index"] == idx
+        assert item["ok"] is True
+
+    # --match filtering inside batch + clean human rendering (no [experimental] banner)
+    human = cli.run("capabilities", "batch", "encoders,decoders", "encoder=libx264,decoder=wmv3",
+                    "--match", "h264", "--dir", str(fake_trio))
+    assert human.returncode == 0, human.stderr
+    assert "experimental" not in human.stdout.lower()
+    assert "batch: 4 queries (succeeded=4, failed=0" in human.stdout
+    assert "=== [1/4] list:encoders" in human.stdout
+    assert "=== [4/4] topic:decoder=wmv3" in human.stdout
+
+    # Validation errors on empty or invalid batch queries
+    assert_error(cli.run("capabilities", "batch", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
+    assert_error(cli.run("capabilities", "batch", "--list", "not_a_kind", "--dir", str(fake_trio), "--json"), "OMF-E7005", 2)

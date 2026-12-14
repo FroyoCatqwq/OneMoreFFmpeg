@@ -1,6 +1,6 @@
 # Go 依赖库评估
 
-> 决策日期：2026-11-10；最近更新：2026-12-14（v1.2.13，同步 `go 1.27.5` 与最新模块版本、清理已移除的 `golang.org/x/term`）
+> 决策日期：2026-11-10；最近更新：2026-12-14（v1.2.14，同步 `go 1.27.5`、新增 `mattn/go-shellwords` 与 `hashicorp/go-retryablehttp`、升级 `klauspost/compress v1.21.0` 及 GoReleaser/Syft/actionlint 工具链）
 > 状态：已接受。§1–§7 是 2026-11-10 的**历史评估快照**（版本表为当时数据，不再更新）；
 > **当前实际依赖以 §8 与 `go.mod` / `THIRD_PARTY_NOTICES.md` 为准**。
 > 适用：OneMoreFFmpeg CLI-first 范围
@@ -417,39 +417,42 @@ github.com/sethvargo/go-retry
 
 ---
 
-## 8. 当前实际依赖（v1.2.13，权威）
+## 8. 当前实际依赖（v1.2.14，权威）
 
 以 `go.mod` 与 `THIRD_PARTY_NOTICES.md` 为准；许可证全文见 `third_party/licenses/`。
 
-### 8.1 直接依赖（18 个 + 标准库 `encoding/json/v2`）
+### 8.1 直接依赖（20 个 + 标准库 `encoding/json/v2`）
 
 | 库 | 版本 | 用途 |
 |---|---|---|
-| `github.com/urfave/cli/v3` | v3.15.2 | CLI 框架 |
+| `github.com/urfave/cli/v3` | v3.15.2 | CLI 框架与动态 Shell 补全 |
 | `github.com/pelletier/go-toml/v2` | v2.4.3 | 配置（TOML 1.1） |
 | `github.com/lmittmann/tint` | v1.2.1 | 开发日志 handler |
 | `github.com/mattn/go-isatty` | v0.0.24 | TTY 检测 |
+| `github.com/mattn/go-shellwords` | v1.0.17 | **v1.2.14 引入**：`capabilities inspect` 安全类 Shell 分词（禁用 env/反引号展开） |
 | `github.com/dustin/go-humanize` | v1.1.0 | 人类可读大小 |
-| `github.com/klauspost/compress` | v1.20.5 | zstd/gzip/deflate |
+| `github.com/klauspost/compress` | v1.21.0 | zstd/gzip/deflate |
 | `github.com/ulikunitz/xz` | v0.5.18 | xz 解压 |
-| `golang.org/x/sync` | v0.25.0 | `errgroup` 并发 |
+| `golang.org/x/sync` | v0.25.0 | `errgroup` + `singleflight` 并发与批量去重 |
 | `golang.org/x/sys` | v0.51.0 | Windows 注册表 / syscall |
 | `github.com/stretchr/testify` | v1.12.1 | 测试断言 |
 | `github.com/gofrs/flock` | v0.13.2 | **v1.0.1 引入**：跨进程 OS 文件锁（替代手写 flock/LockFileEx） |
-| `github.com/rogpeppe/go-internal` | v1.16.0 | **v1.0.1 引入**：`lockedfile`（用于 `internal/infra/cache`，`journal` 自 v1.2.2 改用 `fsatomic.WriteFile`）；**v1.1.2 引入** `testscript` CLI 脚本测试 |
+| `github.com/rogpeppe/go-internal` | v1.16.0 | **v1.0.1 引入**：`lockedfile`（用于 `internal/infra/cache`）；**v1.1.2 引入** `testscript` CLI 脚本测试 |
 | `github.com/santhosh-tekuri/jsonschema/v6` | v6.0.3 | **v1.0.1 引入**：校验 golden examples 与 `contract.schema.json` |
-| `github.com/jedib0t/go-pretty/v6` | v6.9.6 | **v1.1 引入**：表格输出（封装在 `internal/infra/output`；进度条已由 `mpb/v8` 接管） |
+| `github.com/jedib0t/go-pretty/v6` | v6.9.6 | **v1.1 引入**：表格输出（封装在 `internal/infra/output`） |
 | `github.com/vbauerster/mpb/v8` | v8.17.0 | **v1.2.1+ 引入（采用）**：TTY 多行安全进度条与下载/自更新进度展示（Unlicense，封装在 `internal/infra/output`） |
 | `github.com/tidwall/pretty` | v1.3.1 | **v1.1 引入**：JSON 美化（封装在 `internal/infra/output`） |
 | `github.com/google/go-github/v93` | v93.0.0 | **v1.1.2 引入**：GitHub Releases 查询（自更新 + FFmpeg 资产获取） |
+| `github.com/hashicorp/go-retryablehttp` | v0.7.8 | **v1.2.14 引入**：幂等 GET/HEAD HTTP 重试与退避（封装在 `internal/infra/netpolicy/retry.go`，统一供 `selfupdate`/`provider`/`download` 使用，MPL-2.0） |
 | `github.com/maypok86/otter/v2` | v2.4.0 | **v1.1 引入**：内存缓存（封装在 `internal/infra/cache`） |
 | 标准库 `encoding/json/v2` | Go 1.27 内置 | **v1.1 引入**：JSON 编解码（封装在 `internal/infra/output`） |
 
-- **关于 `github.com/bytedance/sonic`**：经评估当前**暂缓引入**（保留作未来候选，可留到 1.3+ 再评估）；CLI 主链路继续使用 Go 1.27 标准库 `encoding/json/v2` 以避免不必要的可选 JIT/汇编约束并保持纯 Go 跨平台一致性。
+- **关于 `github.com/bytedance/sonic`**：经评估当前**暂缓引入**；CLI 主链路继续使用 Go 1.27 标准库 `encoding/json/v2` 以避免不必要的可选 JIT/汇编约束并保持纯 Go 跨平台一致性。
 - `gofrs/flock` 继续作为文件并发锁（v1.0.1 引入）。
 
 ### 8.2 间接依赖（`go.mod`）
 
+- `github.com/hashicorp/go-cleanhttp` v0.5.2（`go-retryablehttp` 依赖，MPL-2.0）
 - `github.com/vbauerster/cupwriter` v0.0.5、`github.com/acarl005/stripansi` v0.0.0-20180116102854-5a71ef0e047d、`github.com/VividCortex/ewma` v1.2.0（`mpb/v8` 依赖）
 - `github.com/mattn/go-runewidth` v0.0.33、`github.com/rivo/uniseg` v0.4.7、`github.com/clipperhouse/uax29/v2` v2.7.0（`go-pretty` / `mpb` 终端宽度与 Unicode 宽度依赖）
 - `go.yaml.in/yaml/v3` v3.0.6、`golang.org/x/text` v0.45.0、`golang.org/x/tools` v0.54.0
@@ -458,6 +461,9 @@ github.com/sethvargo/go-retry
 ### 8.3 开发工具链（不在 go.mod）
 
 - `golangci-lint` v2.16.0（含 `gosec` linter）—— CI 与本地质量门禁使用，见 `.golangci.yml`；
+- `govulncheck` v1.11.0 —— 依赖漏洞扫描（含每周定时 CI 巡检）；
+- `actionlint` v1.7.12 —— GitHub Actions 工作流静态检查；
+- `GoReleaser` v2.20.6 + `Anchore Syft` v1.57.2 —— 跨平台发布构建（裸二进制 + `.zip`/`.tar.gz` + `SHA256SUMS.txt` + SPDX SBOM），见 `.goreleaser.yaml` 与 `.github/workflows/release.yml`；
 - Bats-core v1.14.0、Python 3.15、Go 1.27.5 —— 见 `mise.toml` 与 CI。
 
 ### 8.4 变更记录
@@ -471,3 +477,4 @@ github.com/sethvargo/go-retry
 | v1.2.0 | 重组包路径至 `internal/infra/{output,cache}`，升级 `go-pretty/v6` / `klauspost/compress` / `tidwall/pretty` / `ulikunitz/xz` |
 | v1.2.2 | 新增 `github.com/vbauerster/mpb/v8` v8.17.0（采用）替代 `go-pretty/v6/progress`；`go-pretty/v6` 保留用于表格渲染；明确暂缓 `bytedance/sonic` |
 | v1.2.13 | 升级至 `go 1.27.5` 与最新模块版本（`urfave/cli/v3 v3.15.2`、`go-pretty/v6 v6.9.6`、`golang.org/x/sys v0.51.0`、`go-runewidth v0.0.33`、`x/text v0.45.0`、`x/tools v0.54.0`），同步升级 `golangci-lint@v2.16.0`、`govulncheck@v1.11.0` 与 Python `3.15` |
+| v1.2.14 | 新增 `mattn/go-shellwords v1.0.17`（`inspect` 安全分词）与 `hashicorp/go-retryablehttp v0.7.8`（幂等 HTTP 重试封装，间接引入 `go-cleanhttp v0.5.2`），升级 `klauspost/compress v1.21.0`；引入 `GoReleaser v2.20.6`、`Anchore Syft v1.57.2` 与 `actionlint v1.7.12` 并升级全部 GitHub Actions 至最新主版本 |

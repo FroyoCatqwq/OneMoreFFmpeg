@@ -20,9 +20,14 @@ Go 工具链要求 `*_test.go` 与被测包**同目录**（内部测试 `package
 | 路径 | 用途 |
 |---|---|
 | `test/e2e/test_cli_e2e.py` | CLI 基础命令（version/provider/download/install/env/journal/doctor） |
-| `test/e2e/test_cli_full_e2e.py` | 全命令 JSON 信封、capabilities 字段级解析、参数互斥 |
+| `test/e2e/test_envelope_and_core_e2e.py` | 统一 JSON 信封、纯文本拒绝、version/detect/validate/env/journal/doctor 契约 |
+| `test/e2e/test_capabilities_e2e.py` | 全量 19 项能力探测、15 类 `--only`、`topic`/`formats`/`format=<name>`、缓存与 `common-args` |
+| `test/e2e/test_capabilities_inspect_batch_e2e.py` | `capabilities inspect` 复合参数/滤镜链诊断与 `capabilities batch` 并发批量查询 |
+| `test/e2e/test_completion_e2e.py` | 5 种 Shell 动态补全、子命令/标志值补全、安装卸载与 `cmd` 拒绝 |
+| `test/e2e/test_lifecycle_e2e.py` | `provider add`、下载/安装安全守卫、`upgrade` 与 `uninstall --installation-id --purge` 闭环 |
 | `test/e2e/test_env_real_e2e.py` | 环境变量真实修改（Linux shim/profile、Windows 注册表） |
-| `test/e2e/test_update_e2e.py` | 自更新命令（默认 dry-run 检查） |
+| `test/e2e/test_update_e2e.py` | 自更新命令（默认 dry-run 检查、stable/prerelease 通道） |
+| `test/e2e/helpers.py` | 端到端共享 JSON 信封与错误契约断言工具 |
 | `test/e2e/robot/cli.robot` | Robot Framework CLI 流程 |
 | `test/e2e/bats/cli.bats` | Bats（Linux shell）流程 |
 | `test/e2e/conftest.py` / `pytest.ini` / `requirements.txt` | pytest 配置与 fixture |

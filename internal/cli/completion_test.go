@@ -97,4 +97,44 @@ func TestDynamicShellCompletionGeneration(t *testing.T) {
 	optsFlag, outFlag, errFlag := testOptions(os.Args[1:]...)
 	require.Equal(t, 0, appcli.Run(t.Context(), optsFlag), errFlag.String())
 	require.Contains(t, outFlag.String(), "--help-topic:")
+
+	// Expanded completions across all major commands, subcommands, flags, and flag values.
+	cases := []struct {
+		name     string
+		args     []string
+		contains []string
+	}{
+		{"root subcommands", []string{"", "--generate-shell-completion"}, []string{"capabilities:", "update:", "upgrade:", "provider:", "env:", "journal:", "doctor:", "completion:"}},
+		{"root global flags", []string{"--", "--generate-shell-completion"}, []string{"--json:", "--log-level:", "--github-mirror:", "--proxy:", "--raw:"}},
+		{"root log-level values", []string{"--log-level", "", "--generate-shell-completion"}, []string{"error:", "info:", "debug:", "trace:"}},
+		{"update leaf flags", []string{"update", "", "--generate-shell-completion"}, []string{"--apply:", "--check:", "--channel:", "--prerelease:", "--recover:"}},
+		{"update --channel values", []string{"update", "--channel", "", "--generate-shell-completion"}, []string{"stable:", "prerelease:"}},
+		{"update --channel=pr inline", []string{"update", "--channel=pr", "--generate-shell-completion"}, []string{"--channel=prerelease:"}},
+		{"resolve --variant values", []string{"resolve", "--variant", "", "--generate-shell-completion"}, []string{"gpl:", "lgpl:", "nonfree:"}},
+		{"resolve --linkage values", []string{"resolve", "--linkage", "st", "--generate-shell-completion"}, []string{"static:"}},
+		{"resolve --target values", []string{"resolve", "--target", "", "--generate-shell-completion"}, []string{"win64:", "linux64:"}},
+		{"resolve --provider values", []string{"resolve", "--provider", "", "--generate-shell-completion"}, []string{"official:"}},
+		{"provider subcommands", []string{"provider", "", "--generate-shell-completion"}, []string{"list:", "add:"}},
+		{"provider add --mode values", []string{"provider", "add", "--mode", "", "--generate-shell-completion"}, []string{"direct:", "directory:"}},
+		{"env subcommands", []string{"env", "", "--generate-shell-completion"}, []string{"status:", "set:", "unset:", "rollback:"}},
+		{"env set --scope values", []string{"env", "set", "--scope", "", "--generate-shell-completion"}, []string{"user:", "system:"}},
+		{"env set --shell values", []string{"env", "set", "--shell", "", "--generate-shell-completion"}, []string{"bash:", "zsh:", "fish:", "pwsh:", "powershell:"}},
+		{"journal subcommands", []string{"journal", "", "--generate-shell-completion"}, []string{"list:", "rollback:"}},
+		{"doctor leaf flags", []string{"doctor", "", "--generate-shell-completion"}, []string{"--strict:", "--json:"}},
+		{"capabilities --only values", []string{"capabilities", "--only", "en", "--generate-shell-completion"}, []string{"encoders:"}},
+		{"capabilities --help-topic values", []string{"capabilities", "--help-topic", "f", "--generate-shell-completion"}, []string{"full:", "formats:", "format=:", "filter=:"}},
+		{"capabilities batch --list values", []string{"capabilities", "batch", "--list", "", "--generate-shell-completion"}, []string{"encoders:", "formats:", "encoders,decoders:"}},
+		{"capabilities batch --options values", []string{"capabilities", "batch", "--options", "", "--generate-shell-completion"}, []string{"basic:", "long:", "full:"}},
+		{"capabilities batch --inspect values", []string{"capabilities", "batch", "--inspect", "", "--generate-shell-completion"}, []string{"-vf yadif,crop=640\\:480:"}},
+		{"one-key-install --github-mirror", []string{"one-key-install-ffmpeg", "--github-mirror", "", "--generate-shell-completion"}, []string{"auto:", "gh-proxy:", "off:"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			opts, out, errOut := testOptions(tc.args...)
+			require.Equal(t, 0, appcli.Run(t.Context(), opts), "stderr=%s", errOut.String())
+			for _, want := range tc.contains {
+				require.Contains(t, out.String(), want, "output=%s", out.String())
+			}
+		})
+	}
 }

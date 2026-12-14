@@ -26,7 +26,7 @@ func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected s
 		if err := ctx.Err(); err != nil {
 			return contextError(err)
 		}
-		err := d.downloadOnce(ctx, candidate, finalPath, expected)
+		err := d.downloadOnce(ctx, candidate, finalPath, expected, len(candidates) == 1)
 		if err == nil {
 			return nil
 		}
@@ -60,8 +60,8 @@ func shouldFallbackDownload(ctx context.Context, err error) bool {
 	}
 }
 
-func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expected string) error {
-	response, err := d.get(ctx, rawURL)
+func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expected string, allowDefaultRetry bool) error {
+	response, err := d.get(ctx, rawURL, allowDefaultRetry)
 	if err != nil {
 		return err
 	}
@@ -188,7 +188,7 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 		if err := ctx.Err(); err != nil {
 			return contextError(err)
 		}
-		err := d.verifyChecksumsOnce(ctx, candidate, release)
+		err := d.verifyChecksumsOnce(ctx, candidate, release, len(candidates) == 1)
 		if err == nil {
 			return nil
 		}
@@ -206,8 +206,8 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 	return lastErr
 }
 
-func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, release model.Release) error {
-	response, err := d.get(ctx, rawURL)
+func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, release model.Release, allowDefaultRetry bool) error {
+	response, err := d.get(ctx, rawURL, allowDefaultRetry)
 	if err != nil {
 		return err
 	}
@@ -248,7 +248,7 @@ func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, rel
 	return nil
 }
 
-func (d *Downloader) get(ctx context.Context, rawURL string) (*http.Response, error) {
+func (d *Downloader) get(ctx context.Context, rawURL string, allowDefaultRetry bool) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, apperrors.New(apperrors.E4001, "download url is invalid").WithCause(err.Error())
@@ -278,6 +278,15 @@ func (d *Downloader) get(ctx context.Context, rawURL string) (*http.Response, er
 		RedirectLimitMessage: "redirect limit exceeded",
 		RedactDetailsURL:     true,
 	}).Check
+	attempts := d.options.MaxAttempts
+	if attempts <= 0 {
+		if allowDefaultRetry {
+			attempts = 2
+		} else {
+			attempts = 1
+		}
+	}
+	client = netpolicy.WrapRetryClient(client, netpolicy.RetryOptions{MaxAttempts: attempts})
 	response, err := client.Do(request)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {

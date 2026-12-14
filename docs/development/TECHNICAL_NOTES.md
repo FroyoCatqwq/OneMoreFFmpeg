@@ -1,6 +1,6 @@
 # 技术点与注意点
 
-> 状态：v1.2.13 现行，CLI 外部契约已冻结
+> 状态：v1.2.14 现行，CLI 外部契约已冻结
 > Go：`go.mod` 声明 `go 1.27.5`；CI 采用 `1.27.x`（`check-latest: true`）最新补丁版本
 > 平台：Windows x64 + Linux x86_64
 > 当前范围：CLI-first；不做包管理器识别；不做 Go API / 插件

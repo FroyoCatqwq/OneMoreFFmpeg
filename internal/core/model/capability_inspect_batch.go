@@ -87,11 +87,9 @@ func (it InspectItem) StripRaw() InspectItem {
 	return it
 }
 
-// CapabilityInspectData is the [experimental] result payload for
-// `capabilities inspect <expr>`.
+// CapabilityInspectData is the result payload for `capabilities inspect <expr>`.
 type CapabilityInspectData struct {
 	Schema         string        `json:"schema"`
-	Experimental   bool          `json:"experimental"`
 	InstallationID string        `json:"installation_id"`
 	Fingerprint    string        `json:"fingerprint"`
 	Expression     string        `json:"expression"`
@@ -176,11 +174,9 @@ func (b BatchItem) StripRaw() BatchItem {
 	return b
 }
 
-// CapabilityBatchData is the [experimental] result payload for
-// `capabilities batch`.
+// CapabilityBatchData is the result payload for `capabilities batch`.
 type CapabilityBatchData struct {
 	Schema         string      `json:"schema"`
-	Experimental   bool        `json:"experimental"`
 	InstallationID string      `json:"installation_id"`
 	Fingerprint    string      `json:"fingerprint"`
 	Total          int         `json:"total"`

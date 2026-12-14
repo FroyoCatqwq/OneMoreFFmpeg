@@ -47,6 +47,7 @@ type Options struct {
 	Dir          string
 	MaxBytes     int64
 	MaxRedirects int
+	MaxAttempts  int // HTTP GET retry attempts per candidate URL (0 uses default 2; 1 disables retry)
 	Timeout      time.Duration
 	Proxy        string // optional http(s):// or socks5(h):// proxy URL
 	GitHubMirror string // auto (default), gh-proxy, off, or comma-separated https:// mirror URLs

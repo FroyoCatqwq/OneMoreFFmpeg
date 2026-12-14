@@ -1,0 +1,80 @@
+version: 2
+
+project_name: one-more-ffmpeg
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: one-more-ffmpeg
+    main: ./cmd/one-more-ffmpeg
+    binary: one-more-ffmpeg
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - windows
+      - linux
+    goarch:
+      - amd64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }} -X main.commit={{ .FullCommit }} -X main.buildTime={{ .Date }}
+
+archives:
+  # Bare binaries keep 100% compatibility with `one-more-ffmpeg update` self-update.
+  - id: binaries
+    ids:
+      - one-more-ffmpeg
+    formats:
+      - binary
+    name_template: "one-more-ffmpeg-v{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+
+  # Portable archives bundle license & third-party notices for manual downloads.
+  - id: packages
+    ids:
+      - one-more-ffmpeg
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "one-more-ffmpeg-v{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - THIRD_PARTY_NOTICES.md
+
+checksum:
+  name_template: SHA256SUMS.txt
+  algorithm: sha256
+  ids:
+    - binaries
+    - packages
+
+sboms:
+  - id: sbom-packages
+    artifacts: archive
+    ids:
+      - packages
+    cmd: syft
+    args:
+      - "$artifact"
+      - "--output"
+      - "spdx-json=$document"
+    documents:
+      - "${artifact}.spdx.json"
+
+changelog:
+  disable: true
+
+release:
+  github:
+    owner: FroyoCatqwq
+    name: OneMoreFFmpeg
+  name_template: "OneMoreFFmpeg {{ .Tag }}"
+  prerelease: auto
+  draft: false
+  replace_existing_artifacts: true

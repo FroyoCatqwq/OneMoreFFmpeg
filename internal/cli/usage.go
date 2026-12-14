@@ -56,11 +56,11 @@ DISCOVERY & CAPABILITIES
                                           protocol=..., common-args=-bufsize
   capabilities --help-topic encoder=libx264 [--match Q] --json
                                           runs only '-hide_banner -h encoder=libx264' (schema capability-help/v1)
-  capabilities inspect <ffmpeg-expr...>   [experimental] parse compound FFmpeg arguments & filter chains
+  capabilities inspect <ffmpeg-expr...>   parse compound FFmpeg arguments & filter chains
                                           (alias: expr; e.g. -vf yadif,crop=640:480,fps=15:round=down,
                                           -c:v libx264 -b:v 512k -f mp4; schema capability-inspect/v1)
   capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--match Q] [--flags F] [--fail-fast]
-                                          [experimental] execute multiple capability queries concurrently
+                                          execute multiple capability queries concurrently
                                           (e.g. encoders,decoders encoder=libx264,decoder=wmv3
                                           "inspect:-vf yadif,crop=640:480"; schema capability-batch/v1)
 

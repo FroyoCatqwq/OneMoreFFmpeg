@@ -51,7 +51,7 @@ var commandDataSchemas = map[string][]string{
 	"version":                  {model.VersionSchema},
 	"detect":                   {model.DetectSchema},
 	"validate":                 {model.ValidateSchema},
-	"capabilities":             {model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema}, // --only emits capability-list; --help-topic/topic/options/common-args emits capability-help; inspect/batch emit experimental inspect/batch schemas
+	"capabilities":             {model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema}, // --only emits capability-list; --help-topic/topic/options/common-args emits capability-help; inspect/batch emit capability-inspect/capability-batch schemas
 	"provider.list":            {model.ProviderListSchema},
 	"provider.add":             {model.ProviderAddSchema},
 	"resolve":                  {model.ReleaseSchema},

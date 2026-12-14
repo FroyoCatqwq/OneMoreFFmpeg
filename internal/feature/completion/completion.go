@@ -114,11 +114,7 @@ __one_more_ffmpeg_complete() {
   cur="${words[$cword]}"
   local -a before=("${words[@]:0:$cword}")
   local opts
-  if [[ "${cur}" == "-"* ]]; then
-    opts="$("${before[@]}" "${cur}" --generate-shell-completion 2>/dev/null)"
-  else
-    opts="$("${before[@]}" --generate-shell-completion 2>/dev/null)"
-  fi
+  opts="$("${before[@]}" "${cur}" --generate-shell-completion 2>/dev/null)"
 
   local -a tokens=()
   local -a descriptions=()
@@ -191,12 +187,9 @@ func renderZshScript(targets []string) string {
 	b.WriteString(`# Dynamic zsh completion for one-more-ffmpeg.
 _one_more_ffmpeg() {
   local -a opts raw_lines
-  local current="${words[-1]}"
-  if [[ "$current" == "-"* ]]; then
-    raw_lines=("${(@f)$(${words[1,-2]} "${current}" --generate-shell-completion 2>/dev/null)}")
-  else
-    raw_lines=("${(@f)$(${words[1,-2]} --generate-shell-completion 2>/dev/null)}")
-  fi
+  local current="${words[CURRENT]}"
+  local -a before=("${words[@]:0:$((CURRENT-1))}")
+  raw_lines=("${(@f)$(${before[@]} "${current}" --generate-shell-completion 2>/dev/null)}")
   opts=()
   local line
   for line in "${raw_lines[@]}"; do
@@ -233,12 +226,7 @@ function __one_more_ffmpeg_perform_completion
   if test (count $args) -eq 0
     return
   end
-  set -l results
-  if string match -q -- "-*" $lastArg
-    set results ($args[1] $args[2..-1] $lastArg --generate-shell-completion 2>/dev/null)
-  else
-    set results ($args[1] $args[2..-1] --generate-shell-completion 2>/dev/null)
-  end
+  set -l results ($args[1] $args[2..-1] "$lastArg" --generate-shell-completion 2>/dev/null)
   for line in $results
     set -l trimmed (string trim -- "$line")
     if test -z "$trimmed"
@@ -280,17 +268,13 @@ Register-ArgumentCompleter -Native -CommandName @(%s) -ScriptBlock {
         $rest = @($elements[1..($elements.Count - 1)])
     }
     if ([string]::IsNullOrEmpty($wordToComplete)) {
-        $compArgs = @($rest + '--generate-shell-completion')
+        $compArgs = @($rest + '' + '--generate-shell-completion')
     } else {
         $prev = @()
         if ($rest.Count -gt 1) {
             $prev = @($rest[0..($rest.Count - 2)])
         }
-        if ($wordToComplete.StartsWith('-')) {
-            $compArgs = @($prev + $wordToComplete + '--generate-shell-completion')
-        } else {
-            $compArgs = @($prev + '--generate-shell-completion')
-        }
+        $compArgs = @($prev + $wordToComplete + '--generate-shell-completion')
     }
     $lines = & $exe @compArgs 2>$null
     foreach ($line in $lines) {

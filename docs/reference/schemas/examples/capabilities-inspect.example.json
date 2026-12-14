@@ -4,7 +4,6 @@
   "command": "capabilities",
   "data": {
     "schema": "onemoreffmpeg.capability-inspect/v1",
-    "experimental": true,
     "installation_id": "inst-0123456789abcdef",
     "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "expression": "-vf yadif,crop=640:480",

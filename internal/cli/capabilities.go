@@ -171,9 +171,10 @@ func capabilitiesListCommand() *urfave.Command {
 		ArgsUsage: "<kind>",
 		Flags:     capabilitiesListFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
-			_, last := completionLastArgs(cmd)
+			_, last := completionLastArgsCtx(ctx, cmd)
 			if strings.HasPrefix(last, "-") {
-				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				state, _ := completionStateFrom(ctx)
+				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
 			for _, kind := range appcaps.CapabilityKinds() {
@@ -207,9 +208,10 @@ func capabilitiesTopicCommand() *urfave.Command {
 		ArgsUsage: "<topic>",
 		Flags:     capabilitiesTopicFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
-			_, last := completionLastArgs(cmd)
+			_, last := completionLastArgsCtx(ctx, cmd)
 			if strings.HasPrefix(last, "-") {
-				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				state, _ := completionStateFrom(ctx)
+				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
 			printCompletionItems(cmd, last, [][2]string{
@@ -261,9 +263,10 @@ func capabilitiesOptionsCommand() *urfave.Command {
 		ArgsUsage: "[basic|long|full]",
 		Flags:     capabilitiesOptionsFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
-			_, last := completionLastArgs(cmd)
+			_, last := completionLastArgsCtx(ctx, cmd)
 			if strings.HasPrefix(last, "-") {
-				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				state, _ := completionStateFrom(ctx)
+				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
 			printCompletionItems(cmd, last, [][2]string{
@@ -307,9 +310,10 @@ func capabilitiesCommonArgsCommand() *urfave.Command {
 		ArgsUsage: "<-arg | [-args1|-args2]>",
 		Flags:     capabilitiesCommonArgsFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
-			_, last := completionLastArgs(cmd)
+			_, last := completionLastArgsCtx(ctx, cmd)
 			if strings.HasPrefix(last, "--") {
-				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				state, _ := completionStateFrom(ctx)
+				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
 			printCompletionItems(cmd, last, [][2]string{

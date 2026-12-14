@@ -35,13 +35,14 @@ func capabilitiesInspectCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:      "inspect",
 		Aliases:   []string{"expr"},
-		Usage:     "[experimental] inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480)",
+		Usage:     "inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480)",
 		ArgsUsage: "<ffmpeg-expr...>",
 		Flags:     capabilitiesInspectFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
-			_, last := completionLastArgs(cmd)
+			_, last := completionLastArgsCtx(ctx, cmd)
 			if strings.HasPrefix(last, "--") {
-				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				state, _ := completionStateFrom(ctx)
+				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
 			printCompletionItems(cmd, last, [][2]string{
@@ -84,14 +85,15 @@ func capabilitiesInspectCommand() *urfave.Command {
 func capabilitiesBatchCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:                      "batch",
-		Usage:                     "[experimental] run multiple capability queries in one command (lists, topics, options, common-args, inspect, all)",
+		Usage:                     "run multiple capability queries in one command (lists, topics, options, common-args, inspect, all)",
 		ArgsUsage:                 "[query...]",
 		DisableSliceFlagSeparator: true,
 		Flags:                     capabilitiesBatchFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
-			_, last := completionLastArgs(cmd)
+			_, last := completionLastArgsCtx(ctx, cmd)
 			if strings.HasPrefix(last, "--") {
-				urfave.DefaultCompleteWithFlags(ctx, cmd)
+				state, _ := completionStateFrom(ctx)
+				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
 			printCompletionItems(cmd, last, [][2]string{
@@ -194,7 +196,7 @@ func collectBatchSpecsFromCmd(cmd *urfave.Command) ([]appcaps.BatchSpec, error) 
 
 func formatCapabilitiesInspectHuman(data model.CapabilityInspectData, includeRaw bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "[experimental] inspect: %s (found=%t, installation=%s, cache=%t)\n",
+	fmt.Fprintf(&b, "inspect: %s (found=%t, installation=%s, cache=%t)\n",
 		data.Expression, data.Found, data.InstallationID, data.CacheHit)
 	if data.DocsURL != "" {
 		fmt.Fprintf(&b, "docs: %s (index: %s)\n", data.DocsURL, appcaps.FFmpegDocsIndexURL)
@@ -203,6 +205,18 @@ func formatCapabilitiesInspectHuman(data model.CapabilityInspectData, includeRaw
 		status := "found"
 		if !item.Found {
 			status = "not found"
+			if item.Kind == "filtergraph" && len(item.Filters) > 0 {
+				allFiltersFound := true
+				for _, f := range item.Filters {
+					if !f.Found {
+						allFiltersFound = false
+						break
+					}
+				}
+				if allFiltersFound {
+					status = "invalid parameters"
+				}
+			}
 		}
 		fmt.Fprintf(&b, "\n[%d] %s: %s (%s)\n", idx+1, item.Kind, item.Raw, status)
 		if item.Flag != "" {
@@ -329,7 +343,7 @@ func formatCapabilitiesInspectHuman(data model.CapabilityInspectData, includeRaw
 
 func formatCapabilitiesBatchHuman(data model.CapabilityBatchData, includeRaw bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "[experimental] batch: %d queries (succeeded=%d, failed=%d, installation=%s)\n",
+	fmt.Fprintf(&b, "batch: %d queries (succeeded=%d, failed=%d, installation=%s)\n",
 		data.Total, data.Succeeded, data.Failed, data.InstallationID)
 	for _, item := range data.Items {
 		fmt.Fprintf(&b, "\n=== [%d/%d] %s (kind=%s, ok=%t, cache=%t) ===\n",

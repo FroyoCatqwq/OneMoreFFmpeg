@@ -12,7 +12,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 )
 
-func experimentalFakeEnv(fake *testutil.FakeFFmpeg) []string {
+func inspectBatchFakeEnv(fake *testutil.FakeFFmpeg) []string {
 	return append(fake.CapabilityEnv(),
 		"OMF_FAKE_ASSERT_HIDE_BANNER=1",
 		"OMF_FAKE_STDOUT_HELP_FILTER_YADIF=Filter yadif\n  Deinterlace the input image.\n    Inputs:\n       #0: default (video)\n    Outputs:\n       #0: default (video)\nyadif AVOptions:\n  mode              <int>        ..FV..... set the interlacing mode (from 0 to 3) (default send_frame)\n     send_frame      0            ..FV..... send one frame for each frame\n     send_field      1            ..FV..... send one frame for each field\n  parity            <int>        ..FV..... set the assumed picture field parity (from -1 to 1) (default auto)\n     tff             0            ..FV..... assume top field first\n     bff             1            ..FV..... assume bottom field first\n     auto            -1           ..FV..... auto detect parity\n",
@@ -21,6 +21,8 @@ func experimentalFakeEnv(fake *testutil.FakeFFmpeg) []string {
 		"OMF_FAKE_STDOUT_HELP_FILTER_ROUND=Unknown filter 'round'.\n",
 		"OMF_FAKE_STDOUT_HELP_DECODER_WMV3=Decoder wmv3 [Windows Media Video 9]:\n    General capabilities: dr1 delay\n",
 		"OMF_FAKE_STDOUT_HELP_ENCODER_WMV3=Codec 'wmv3' is not recognized by FFmpeg.\n",
+		"OMF_FAKE_STDOUT_HELP_ENCODER_NO_SUCH_CODEC=Codec 'no_such_codec' is not recognized by FFmpeg.\n",
+		"OMF_FAKE_STDOUT_HELP_DECODER_NO_SUCH_CODEC=Codec 'no_such_codec' is not recognized by FFmpeg.\n",
 		"OMF_FAKE_STDOUT_HELP_BSF_H264_MP4TOANNEXB=Bit stream filter h264_mp4toannexb\n",
 		"OMF_FAKE_STDOUT_HELP_MUXER_MP4=Muxer mp4 [MP4 (MPEG-4 Part 14)]:\n    Common extensions: mp4.\nmp4 muxer AVOptions:\n  -movflags          <flags>      E.......... MOV muxer flags (default 0)\n",
 		"OMF_FAKE_STDOUT_HELP_DEMUXER_MP4=Demuxer mov,mp4,m4a,3gp,3g2,mj2 [QuickTime / MOV]:\n    Common extensions: mov,mp4.\nmov,mp4,m4a,3gp,3g2,mj2 demuxer AVOptions:\n  -use_absolute_path <boolean>    .D......... allow using absolute path (default false)\n",
@@ -74,14 +76,13 @@ func TestParseInspectTokensAndFiltergraph(t *testing.T) {
 func TestInspectExpressionFilterChainsComponentsAndHints(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
-	collector.Runner.Env = experimentalFakeEnv(fake)
+	collector.Runner.Env = inspectBatchFakeEnv(fake)
 	opts := appcaps.Options{Installation: testInstallation(fake), CacheDir: t.TempDir()}
 
-	// 1. User's exact example: `-vf yadif,crop=xxx:xxx,round=down`.
+	// 1. Comma-misplaced option: `-vf yadif,crop=640:480,round=down`.
 	res, err := collector.InspectExpression(t.Context(), opts, []string{"-vf", "yadif,crop=640:480,round=down"})
 	require.NoError(t, err)
 	require.Equal(t, model.CapabilityInspectSchema, res.Schema)
-	require.True(t, res.Experimental)
 	require.False(t, res.Found)
 	require.Len(t, res.Items, 1)
 	require.Equal(t, "filtergraph", res.Items[0].Kind)
@@ -96,18 +97,73 @@ func TestInspectExpressionFilterChainsComponentsAndHints(t *testing.T) {
 	require.Equal(t, "out_w", res.Items[0].Filters[1].Params[0].Option.Name)
 	require.True(t, res.Items[0].Filters[1].Params[1].Matched)
 	require.Equal(t, "out_h", res.Items[0].Filters[1].Params[1].Option.Name)
-	// Misplaced `round=down` gets a specific hint pointing to `fps` and ':' separator.
+	// Misplaced `round=down` dynamically looks up real `fps` option + enum value.
 	require.False(t, res.Items[0].Filters[2].Found)
-	require.Contains(t, res.Items[0].Filters[2].Hint, "fps")
+	require.Contains(t, res.Items[0].Filters[2].Hint, `belongs to filter "fps"`)
+	require.Contains(t, res.Items[0].Filters[2].Hint, "enum: down = 2")
 	require.Contains(t, res.Items[0].Filters[2].Hint, "':'")
 	require.NoError(t, contracts.ValidateCommandData("capabilities", res.StripRaw()))
 	require.NoError(t, contracts.ValidateDataFields(res.StripRaw()))
+
+	// 1b. Wrong filter option attached with ':' (`crop=640:480:round=down`):
+	// Real FFmpeg rejects `round` on `crop`, so top-level and item `found` MUST
+	// be false, an OMF-W1002 warning must be emitted, and the diagnostic must
+	// resolve `fps` -> `round` (enum: down = 2).
+	wrongOpt, err := collector.InspectExpression(t.Context(), opts, []string{"-vf", "yadif,crop=640:480:round=down"})
+	require.NoError(t, err)
+	require.False(t, wrongOpt.Found)
+	require.Len(t, wrongOpt.Items, 1)
+	require.False(t, wrongOpt.Items[0].Found)
+	require.Contains(t, wrongOpt.Items[0].Summary, "1 invalid parameter(s)")
+	require.Len(t, wrongOpt.Items[0].Filters, 2)
+	require.True(t, wrongOpt.Items[0].Filters[1].Found)
+	require.Len(t, wrongOpt.Items[0].Filters[1].Params, 3)
+	require.False(t, wrongOpt.Items[0].Filters[1].Params[2].Matched)
+	require.Contains(t, wrongOpt.Items[0].Filters[1].Params[2].Note, `option "round" not found on filter "crop"`)
+	require.Contains(t, wrongOpt.Items[0].Filters[1].Params[2].Note, `belongs to filter "fps"`)
+	require.Contains(t, wrongOpt.Items[0].Filters[1].Params[2].Note, "enum: down = 2")
+	require.Contains(t, wrongOpt.Items[0].Filters[1].Hint, "crop=640:480,fps=15:round=down")
+	require.NotEmpty(t, wrongOpt.Warnings)
+	require.Equal(t, "OMF-W1002", wrongOpt.Warnings[0].Code)
+	require.NoError(t, contracts.ValidateCommandData("capabilities", wrongOpt.StripRaw()))
+	require.NoError(t, contracts.ValidateDataFields(wrongOpt.StripRaw()))
+
+	// 1c. Excessive positional parameters on a valid filter also marks found=false + warning.
+	tooManyPos, err := collector.InspectExpression(t.Context(), opts, []string{"-vf", "crop=640:480:0:0:1:extra"})
+	require.NoError(t, err)
+	require.False(t, tooManyPos.Found)
+	require.False(t, tooManyPos.Items[0].Filters[0].Params[5].Matched)
+	require.Contains(t, tooManyPos.Items[0].Filters[0].Params[5].Note, "exceeds")
 
 	// 2. Preceding-filter option detection: `-vf fps=15,round=down`.
 	fpsComma, err := collector.InspectExpression(t.Context(), opts, []string{"-vf", "fps=15,round=down"})
 	require.NoError(t, err)
 	require.False(t, fpsComma.Found)
 	require.Contains(t, fpsComma.Items[0].Filters[1].Hint, `option of filter "fps"`)
+	require.Contains(t, fpsComma.Items[0].Filters[1].Hint, "enum: down = 2")
+
+	// 2b. Correct multi-filter chain with fps=15:round=down succeeds cleanly.
+	validChain, err := collector.InspectExpression(t.Context(), opts, []string{"-vf", "yadif,crop=640:480,fps=15:round=down"})
+	require.NoError(t, err)
+	require.True(t, validChain.Found)
+	require.Empty(t, validChain.Warnings)
+	require.Len(t, validChain.Items[0].Filters, 3)
+	require.True(t, validChain.Items[0].Filters[2].Params[1].Matched)
+	require.Contains(t, validChain.Items[0].Filters[2].Params[1].Note, "enum: down = 2")
+
+	// 2c. Negative lookups (unknown codec, unknown pix_fmt, unknown format, value omitted).
+	negRes, err := collector.InspectExpression(t.Context(), opts, []string{
+		"-c:v", "no_such_codec",
+		"-pix_fmt", "no_such_pixfmt",
+		"-vf",
+	})
+	require.NoError(t, err)
+	require.False(t, negRes.Found)
+	require.Len(t, negRes.Items, 3)
+	require.False(t, negRes.Items[0].Found)
+	require.False(t, negRes.Items[1].Found)
+	require.Contains(t, negRes.Items[2].Summary, "value omitted")
+	require.NoError(t, contracts.ValidateDataFields(negRes.StripRaw()))
 
 	// 3. Full compound pipeline: filtergraph + encoder + decoder fallback + copy + format + bsf + pix_fmt + hwaccel + generic flag.
 	full, err := collector.InspectExpression(t.Context(), opts, []string{
@@ -180,7 +236,7 @@ func TestParseBatchSpecsAndCollectBatch(t *testing.T) {
 	// Execute mixed batch with duplicates (exercises singleflight coalescing & parallel execution).
 	fake := testutil.NewFakeFFmpeg(t)
 	collector := newCollector(fake)
-	collector.Runner.Env = experimentalFakeEnv(fake)
+	collector.Runner.Env = inspectBatchFakeEnv(fake)
 	opts := appcaps.Options{Installation: testInstallation(fake), CacheDir: t.TempDir()}
 
 	dupSpecs := slices.Concat(specs, []appcaps.BatchSpec{
@@ -190,10 +246,15 @@ func TestParseBatchSpecsAndCollectBatch(t *testing.T) {
 	batch, err := collector.CollectBatch(t.Context(), opts, dupSpecs, appcaps.BatchOptions{Match: "h264"})
 	require.NoError(t, err)
 	require.Equal(t, model.CapabilityBatchSchema, batch.Schema)
-	require.True(t, batch.Experimental)
 	require.Equal(t, len(dupSpecs), batch.Total)
 	require.Equal(t, len(dupSpecs), batch.Succeeded)
 	require.Equal(t, 0, batch.Failed)
+	// Order preservation check
+	for idx, item := range batch.Items {
+		require.Equal(t, idx, item.Index)
+		require.Equal(t, dupSpecs[idx].Kind, item.Kind)
+		require.Equal(t, dupSpecs[idx].Target, item.Target)
+	}
 	require.NotNil(t, batch.Items[0].List)
 	require.NotNil(t, batch.Items[2].Help)
 	require.NotNil(t, batch.Items[8].Inspect)
@@ -201,8 +262,18 @@ func TestParseBatchSpecsAndCollectBatch(t *testing.T) {
 	require.NoError(t, contracts.ValidateCommandData("capabilities", batch.StripRaw()))
 	require.NoError(t, contracts.ValidateDataFields(batch.StripRaw()))
 
+	// Batch parser validation edge cases.
+	_, err = appcaps.ParseBatchListSpecs("unknown_kind")
+	require.Error(t, err)
+	_, err = appcaps.ParseBatchOptionsSpecs("invalid_scope")
+	require.Error(t, err)
+	_, err = appcaps.ParseBatchCommonArgsSpec("no_dash")
+	require.Error(t, err)
+	_, err = appcaps.ParseBatchSpecs(nil)
+	require.Error(t, err)
+
 	// Partial failure tolerance vs --fail-fast.
-	collector.Runner.Env = append(experimentalFakeEnv(fake), "OMF_FAKE_FAIL_ARGS=-decoders")
+	collector.Runner.Env = append(inspectBatchFakeEnv(fake), "OMF_FAKE_FAIL_ARGS=-decoders")
 	failSpecs, err := appcaps.ParseBatchSpecs([]string{"encoders,decoders"})
 	require.NoError(t, err)
 	partial, err := collector.CollectBatch(t.Context(), appcaps.Options{Installation: testInstallation(fake), NoCache: true}, failSpecs, appcaps.BatchOptions{})

@@ -4,7 +4,6 @@
   "command": "capabilities",
   "data": {
     "schema": "onemoreffmpeg.capability-batch/v1",
-    "experimental": true,
     "installation_id": "inst-0123456789abcdef",
     "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "total": 2,

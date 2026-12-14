@@ -2,6 +2,36 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.2.14] — 2026-12-14
+
+`v1.2.14` 正式版：汇总 `v1.2.14-pre1` / `v1.2.14-pre2` 的全部新能力并将 `capabilities inspect` 与 `capabilities batch` 正式转正，修复滤镜非法参数判定与跨滤镜反查（如 `crop=640:480:round=down` → `fps.round=down`）、全面升级 5 种 Shell 全命令树动态自动补全、引入 `hashicorp/go-retryablehttp` 幂等重试、拆分模块化 E2E 测试，并接入 `GoReleaser v2` + `Anchore Syft` SPDX SBOM + `actionlint` 及最新 GitHub Actions / `mise.toml` 工具链。
+
+### Added
+- **主程序 `update` 预览版与正式版通道支持**（自 `v1.2.14-pre1` 纳入）：
+  - 严格 SemVer 2.0.0 比较（`X.Y.Z` 与 `X.Y.Z-<prerelease>`，同号正式版 > 预览版），支持 `--prerelease` 与 `--channel stable|prerelease`；`onemoreffmpeg.update/v1` 新增可选 `channel`、`prerelease` 字段。
+- **`capabilities topic` / `--help-topic` 支持 `formats` 与 `format=<name>` / `formats=<name>`**（自 `v1.2.14-pre1` 纳入）：
+  - `topic formats` 提取 `AVFormatContext AVOptions`；`topic format=<name>` 自动合并 `muxer=<name>` 与 `demuxer=<name>`，附带 `#<name>` 文档锚点。
+- **正式版 `capabilities inspect`（别名 `expr`）与 `capabilities batch`**（自 `v1.2.14-pre2` 转正）：
+  - 移除 `[experimental]` 标记与 JSON `experimental` 字段，源码整理至 `internal/core/model/capability_inspect_batch.go`、`internal/feature/capabilities/inspect_batch.go` 与 `internal/cli/capabilities_inspect_batch.go`；
+  - `capabilities inspect` 支持复合 FFmpeg 参数/滤镜链解析（`mattn/go-shellwords v1.0.17` 安全分词、多链/pad/实例名、位置槽位归并、枚举值精确匹配、`-c:*`/`-f`/`-bsf:*`/`-pix_fmt`/`-hwaccel` 联动）；
+  - `capabilities batch` 支持全能力并发批量查询（位置速写、显式前缀、可重复标志，`errgroup` + `singleflight` 并发去重保序，支持 `--match`/`--flags`/`--fail-fast`）。
+- **5 种 Shell 全命令树动态自动补全全面扩展**：
+  - 升级 `bash` / `zsh` / `fish` / `pwsh`（PowerShell 7+） / `powershell`（Windows PowerShell 5.1）动态补全脚本，始终传递当前待补全词（含空格后空词）；
+  - 在 `internal/cli/completion.go` 引入统一 `prepareCompletionArgs` 与 `smartShellComplete`，全自动覆盖全部子命令、叶子命令标志、`--flag <value>` 与 `--flag=val` 内联值补全（`--channel`、`--provider`、`--variant`、`--linkage`、`--target`、`--mode`、`--license-hint`、`--scope`、`--shell`、`--only`/`--list`、`--help-topic`/`--topic`、`--options`、`--common-args`、`--inspect`、`--log-level`、`--github-mirror`、`--installation-id` 等）。
+- **集成 `hashicorp/go-retryablehttp v0.7.8` 幂等 HTTP 重试**：
+  - 在 `internal/infra/netpolicy/retry.go` 统一封装 `WrapRetryClient`（仅重试幂等 `GET`/`HEAD` 瞬时网络/5xx/429 错误，绝不重试非幂等请求、context 取消或重定向安全策略拒绝），接入 `selfupdate`、`provider` 与 `download`（多镜像回退场景保持即时切镜）；同步将 `klauspost/compress` 升级至 `v1.21.0` 并补齐 `MPL-2.0` 许可证声明。
+- **发布与 CI 供应链升级（GoReleaser v2 + Anchore Syft + actionlint）**：
+  - 新增 `.goreleaser.yaml`，由 `goreleaser/goreleaser-action@v7`（`v2.20.6`）+ `Anchore Syft v1.57.2` 统一产出双平台裸二进制（100% 兼容旧版 `update` 自更新）、`.zip`/`.tar.gz` 压缩包、`SHA256SUMS.txt`、SPDX SBOM（`*.spdx.json`）与 `actions/attest-build-provenance@v4` 构建来源证明；
+  - 升级 `.github/workflows/{e2e,release}.yml` 全部 Actions 至最新主版本（`checkout@v7`、`setup-go@v7`、`setup-uv@v10`、`upload-artifact@v7`、`attest-build-provenance@v4`、`goreleaser-action@v7`），新增 `actionlint@v1.7.12`、`goreleaser check` 与每周定时 `govulncheck` 巡检；同步升级 `mise.toml`（新增 `test`/`vet`/`race`/`vuln`/`workflow-lint`/`goreleaser-check`/`goreleaser-snapshot`）。
+
+### Changed
+- **拆分模块化 E2E 测试套件**：将原先 683 行的 `test/e2e/test_cli_full_e2e.py` 拆分为 `helpers.py`、`test_envelope_and_core_e2e.py`、`test_capabilities_e2e.py`、`test_capabilities_inspect_batch_e2e.py`、`test_completion_e2e.py` 与 `test_lifecycle_e2e.py`，并在 `mise.toml`、CI、`Dockerfile` 与 `test/infra/remote_linux.py` 启用 `test/e2e` 自动发现。
+
+### Fixed
+- **修复 `capabilities inspect` 滤镜非法参数仍返回 `found=true` 且缺少跨滤镜提示的缺陷**：
+  - 严格对齐真实 FFmpeg 行为：当滤镜收到其不支持的参数（如 `crop=640:480:round=down`，真实 FFmpeg 会报错 `Error applying option 'round' to filter 'crop': Option not found`）或位置参数超界时，将顶层与条目 `found` 置为 `false`（人类输出标注 `(invalid parameters)`）、发出 `OMF-W1002` 警告，并动态查询真实所属滤镜（如 `fps` 的 `round <int>` 与枚举 `down = 2 — round towards -infty`）给出可直接执行的修正建议（如 `crop=640:480,fps=15:round=down`）；
+  - 同步增强误用 `,` 分隔场景（如 `-vf yadif,crop=640:480,round=down` / `-vf fps=15,round=down`）动态附带真实枚举值说明。
+
 ## [1.2.14-pre2] — 2026-12-14
 
 `v1.2.14` 第二批预览版（Prerelease）：在不改动原有单条查询命令与已有冻结 `/v1` 契约的前提下，新增两个独立 `[experimental]` 能力子命令——复合 FFmpeg 参数/滤镜链解析（`capabilities inspect`）与全能力并发批量查询（`capabilities batch`），并引入 `github.com/mattn/go-shellwords` `v1.0.17`（2026-11-18）与 `golang.org/x/sync/singleflight` 简化维护、结合 Go 1.27 现代特性保持代码精简模块化。

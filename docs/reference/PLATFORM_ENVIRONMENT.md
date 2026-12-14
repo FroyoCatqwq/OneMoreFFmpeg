@@ -1,6 +1,6 @@
 # 平台环境变量与 current 指针细则
 
-> 状态：v1.2.13 现行，CLI 外部契约已冻结
+> 状态：v1.2.14 现行，CLI 外部契约已冻结
 > 日期：2026-12-14
 > 配套：[`ENVIRONMENT.md`](ENVIRONMENT.md)、[`ERROR_CODES.md`](ERROR_CODES.md)、[`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 

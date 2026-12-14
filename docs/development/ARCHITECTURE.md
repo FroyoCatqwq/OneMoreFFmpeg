@@ -1,8 +1,8 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档性质**：当前架构说明（v1.2.13 现行）+ 重构边界约束
+> **文档性质**：当前架构说明（v1.2.14 现行）+ 重构边界约束
 > **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，36 个 Go 包）
-> **当前现行分层（v1.2.0–v1.2.13 已落地）**：
+> **当前现行分层（v1.2.0–v1.2.14 已落地）**：
 > - `cmd/one-more-ffmpeg`：薄进程入口；  
 > - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出与 `ffexec.WithCommandReporter` 按需日志命令输出；  
 > - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `upgrade` / `env` / `journal` / `onekey`）；  
@@ -382,7 +382,7 @@ write/update journal → optional env update
 
 ## 10. 依赖策略与当前 go.mod
 
-当前仓库 `go.mod` 声明 `go 1.27.5`；截至 v1.2.13 实测记录 **18 个直接依赖、11 个间接依赖（共 29 个非主模块）**；依赖版本和 license 以 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES.md` 为准。
+当前仓库 `go.mod` 声明 `go 1.27.5`；截至 v1.2.14 实测记录 **18 个直接依赖、11 个间接依赖（共 29 个非主模块）**；依赖版本和 license 以 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES.md` 为准。
 
 主要落点：
 
@@ -475,6 +475,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 12. 对外 CLI JSON v1（21 个冻结命令 / 19 个 `/v1` schema）、错误码与安装目录布局保持完全兼容。
 13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；`selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
 
-## 14. 目录重组与实测规模（v1.2.13 基线）
+## 14. 目录重组与实测规模（v1.2.14 基线）
 
 源码采用 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（`36` 个 Go package、`139` 个非测试 `.go` 文件、`106` 个 `*_test.go` 文件），已移除 `internal/deps` 并将 `.github/workflows` fuzz 路径、`contracts_test.go` / `config_test.go` 仓库根查找逻辑与本目录文档同步更新。
