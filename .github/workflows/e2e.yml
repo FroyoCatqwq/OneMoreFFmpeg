@@ -92,7 +92,6 @@ jobs:
           cache: true
 
       - uses: astral-sh/setup-uv@v6
-      - uses: jdx/mise-action@v2
 
       - name: Build CLI
         shell: bash
