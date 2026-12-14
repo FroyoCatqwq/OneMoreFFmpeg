@@ -113,6 +113,20 @@ jobs:
           ls -la dist/*.spdx.json
           cat dist/SHA256SUMS.txt
 
+      - name: Guard - verify published GitHub Release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="${{ steps.version.outputs.tag }}"
+          BODY="$(gh release view "$TAG" --json body --jq '.body')"
+          if [ -z "$(printf '%s' "$BODY" | tr -d '[:space:]')" ]; then
+            echo "published GitHub Release $TAG has empty release notes!" >&2
+            exit 1
+          fi
+          printf 'Verified non-empty release notes for %s (%d bytes)\n' "$TAG" "${#BODY}"
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:

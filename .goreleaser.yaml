@@ -67,8 +67,12 @@ sboms:
     documents:
       - "${artifact}.spdx.json"
 
+# Keep the changelog pipe enabled (do NOT set `disable: true`), because
+# GoReleaser loads `--release-notes docs/releases/release-<tag>.md` inside
+# the changelog pipe; disabling it silently drops custom release notes and
+# publishes an empty GitHub Release body.
 changelog:
-  disable: true
+  disable: false
 
 release:
   github:

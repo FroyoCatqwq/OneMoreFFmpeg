@@ -1,20 +1,26 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg 的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。
-> 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§5 排错](#5-为什么装完了-ffmpeg-还是找不到)。
+> 面向第一次使用 OneMoreFFmpeg（`v1.2.14`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。
+> 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ---
 
 ## 1. 先搞清楚：这个工具是什么
 
-OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器」。它帮你：
+OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 + 能力探测引擎」。它帮你：
 
-1. 从 FFmpeg-Builds 官方 latest（或你自己的 URL）**下载** FFmpeg 压缩包并校验；
-2. **安装**到一个带版本号的目录；
-3. 把 `ffmpeg` / `ffprobe` / `ffplay` 三个命令**接进你的 PATH**；
-4. 以后可以**切换版本、卸载、回滚**。
+1. 从 FFmpeg-Builds 官方 latest（或你自己的 URL）**下载** FFmpeg 压缩包并校验 SHA-256；
+2. **安装**到一个带版本号的隔离目录；
+3. 把 `ffmpeg` / `ffprobe` / `ffplay` 与 `one-more-ffmpeg` **接进你的 PATH**；
+4. 随时**查询 FFmpeg 支持的编码器/滤镜/封装格式、诊断一条 FFmpeg 参数或滤镜链是否正确**；
+5. 以后可以**一键升级、切换版本、卸载、回滚**。
 
 装好之后，你敲的 `ffmpeg` 才是真正的 FFmpeg。
+
+> **Releases 里该下哪个文件？**
+> [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
+> - **裸二进制**（`one-more-ffmpeg-v1.2.14-windows-amd64.exe` / `one-more-ffmpeg-v1.2.14-linux-amd64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
+> - **便携压缩包**（`.zip` / `.tar.gz`）：额外打包了 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
 
 ### 必须先懂的 5 个词
 
@@ -63,15 +69,18 @@ omf install --release release.json --apply
 #   open a new shell to use ffmpeg and one-more-ffmpeg
 # （若 install 时加了 --no-env，可再单独执行 omf env set --apply）
 
-# 2) 关键：打开一个【新终端】（或执行 source ~/.profile / ~/.bashrc / ~/.zshrc）
-#    当前这个终端不会立刻看到新 PATH！
+# 2) （可选但强烈推荐）一键安装当前 Shell 的动态 Tab 自动补全（支持 bash / zsh / fish / pwsh）
+omf completion install
 
-# 3) 在新终端里验证
+# 3) 关键：打开一个【新终端】（或执行 source ~/.profile / ~/.bashrc / ~/.zshrc）
+#    当前这个终端不会立刻看到新 PATH 和补全！
+
+# 4) 在新终端里验证
 ffmpeg -version
 # 期望：ffmpeg version ... （成功！）
 
-# 4) 体检，应全绿
-omf doctor
+# 5) 体检，应全绿
+one-more-ffmpeg doctor
 # healthy: true
 ```
 
@@ -90,16 +99,20 @@ Rename-Item .\one-more-ffmpeg-v1.2.14-windows-amd64.exe omf.exe
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
 .\omf.exe one-install
+# 可选：一键为 PowerShell 5.1 / PowerShell 7 开启 Tab 动态补全（不支持 cmd）
+.\omf.exe completion install
+
 # 或分步执行：
 # .\omf.exe resolve --json | Out-File -Encoding utf8 release.json
 # .\omf.exe download --release release.json
 # .\omf.exe install --release release.json --apply
+
 # 关键：【关掉当前 PowerShell，开一个新的】
 ffmpeg -version                              # 新窗口里验证
 one-more-ffmpeg doctor                       # healthy: true
 ```
 
-> Windows 不需要 `source`，但**必须开新终端**才能看到新 PATH。
+> Windows 不需要 `source`，但**必须开新终端**才能看到新 PATH 与 Tab 补全。
 
 ---
 
@@ -107,27 +120,74 @@ one-more-ffmpeg doctor                       # healthy: true
 
 | 命令 | 作用 | 会改东西吗 |
 |---|---|---|
-| `version` | 看版本 | 否 |
-| `resolve` / `download` | 解析官方或自定义来源版本元数据 / 按 release 下载并校验 SHA-256 | `resolve` 否；`download` 直接写下载缓存 |
+| `version` | 看版本与构建信息 | 否 |
+| `resolve` / `download` | 解析官方或自定义来源版本元数据 / 按 release 下载并校验 SHA-256（幂等 GET/HEAD 自动退避重试） | `resolve` 否；`download` 直接写下载缓存 |
 | `install --apply` | 从 release/artifact 校验+解压+建立 current，并默认配置多 Shell PATH/env（传 `--no-env` 或 `--no-current` 可跳过环境写入） | 是（默认 dry-run） |
 | `upgrade` | 自动继承当前安装来源与变体升级 FFmpeg，先校验切换新版本再删旧版本（`--save-old` 保留旧版，`--check`/`--dry-run` 预览） | 是（默认 apply） |
 | `env set --apply` | 单独接 PATH / 写 shim / 写多 Shell profile 与环境变量 | 是（默认 dry-run） |
-| `completion install` / `detect` / `uninstall` | 自动检测并安装/卸载动态自动补全（仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`） | `install`/`uninstall` 是（默认 apply，支持 `--dry-run`）；`detect` 否 |
-| `doctor` | 体检，看哪里没接好 | 否 |
+| `completion install` / `detect` / `uninstall` | 自动检测并安装/卸载全命令树动态自动补全（支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`） | `install`/`uninstall` 是（默认 apply，支持 `--dry-run`）；`detect` 否 |
+| `doctor` | 体检，看哪里没接好（`--strict` 在不健康时退出码 1） | 否 |
 | `env status` | 看 current / PATH / 变量现状 | 否 |
 | `detect` / `validate` | 扫描系统里**已有的**与受管目录下的 FFmpeg（自动去重 POSIX shim 与 junction） / 校验指定安装 | 否 |
 | `uninstall --apply` | 把某版本移入 quarantine（支持 `--installation-id` 同时识别 `detect`/`install` ID、省略定位时自动匹配 `current` 或唯一安装、`--unset-env` 清理环境、`--purge` 彻底删除） | 是（默认 dry-run） |
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 一键安装 / 一键卸载（别名 `one-install`/`one-key-install`、`one-uninstall`/`one-key-uninstall`，组合 download+install+env，默认直接生效，加 `--dry-run` 预览；一键卸载支持 `--purge`） | 是（默认 apply） |
 | `journal list` / `journal rollback --apply` | 看流水 / 回滚（支持 `install`、未 `--purge` 的 `uninstall`、`env-set`、`env-unset`） | rollback 是 |
-| `provider list` / `provider add --apply` | 看 / 添加 provider | add 是（默认 dry-run） |
-| `capabilities` / `capabilities <kind>` / `capabilities options` / `capabilities common-args` / `capabilities topic <topic>` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件选项（自动发现、完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
-| `update` / `update --apply` / `update --recover` | 检查新版（严格只读，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
+| `provider list` / `provider add --apply` | 看 / 添加自定义 provider（直链模式或目录模式） | add 是（默认 dry-run） |
+| `capabilities` / `capabilities <kind>` / `options` / `common-args` / `topic` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件/格式选项（完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
+| `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
+| `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
+| `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
 > **按需查看可复现 FFmpeg 命令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 命令行以保持终端清爽；如需查看并手动复现 OneMoreFFmpeg 实际执行的 FFmpeg 指令，传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
 
 ---
 
-## 5. 为什么装完了 `ffmpeg` 还是找不到？
+## 5. 常用能力查询、命令诊断与批量查询
+
+装好 FFmpeg 之后，你可以直接用 `one-more-ffmpeg capabilities` 查编解码器、滤镜、参数含义，甚至直接检查一整段 FFmpeg 命令写得对不对：
+
+```bash
+# 1) 总览与单列表查询
+one-more-ffmpeg capabilities                                # 19 项能力摘要
+one-more-ffmpeg capabilities formats --match mp4            # 查看 mp4 封装/解封装支持
+one-more-ffmpeg capabilities encoders --match h264          # 查看所有 H.264 编码器（含硬件编码器）
+one-more-ffmpeg capabilities pix-fmts                       # 默认直接输出解释后的完整像素格式表
+one-more-ffmpeg capabilities pix-fmts --raw                 # 加 --raw 看 FFmpeg 原始表
+
+# 2) 查具体参数或组件选项（附带官方文档锚点链接）
+one-more-ffmpeg capabilities common-args -crf               # 查单个参数（必须带前导 '-'）
+one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"  # 一次对比多个参数
+one-more-ffmpeg capabilities topic encoder=libx264          # 查 libx264 全部专属选项与枚举值
+one-more-ffmpeg capabilities topic format=mp4               # 自动合并查 mp4 的 muxer + demuxer 选项
+
+# 3) 诊断复合 FFmpeg 参数与滤镜链（inspect）
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p
+# 如果不小心把 fps 的参数写到了 crop 里，会自动标错并反查给出修正写法：
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down
+
+# 4) 一次并发批量查多个能力（batch）
+one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3 "inspect:-vf yadif,crop=640:480"
+```
+
+---
+
+## 6. 开启 5-Shell 动态自动补全（Tab 补全）
+
+支持的 Shell：**`bash`、`zsh`、`fish`、`pwsh`（PowerShell 7+）、`powershell`（Windows PowerShell 5.1）**。不支持 `cmd`。
+
+```bash
+one-more-ffmpeg completion detect     # 先看看自动识别到了哪个 Shell 与配置文件
+one-more-ffmpeg completion install    # 一键写入幂等补全钩子（加 --dry-run 可先预览）
+one-more-ffmpeg completion uninstall  # 不想要时一键干净移除
+```
+
+- 补全脚本是**动态的**：按 Tab 时直接向当前 `one-more-ffmpeg` 请求候选项，以后升级新版本不会过时；
+- 既能补全全部子命令与标志（如 `capabilities inspect`、`update --prerelease`），也能补全参数值（如 `--channel`、`--variant`、`--provider`、`--only`、`--help-topic`、以及本机受管的 `--installation-id`）；
+- 安装或刷新补全后，**重新打开终端**即可按 Tab 体验。
+
+---
+
+## 7. 为什么装完了 `ffmpeg` 还是找不到？
 
 对照常见踩坑（很多人第一次都会遇到）：
 
@@ -172,15 +232,18 @@ omf install --release release.json --apply --force  # 再干净地装一次
 
 ---
 
-## 6. 常见错误码速查
+## 8. 常见错误码速查
 
-| 报错 | 含义 | 怎么办 |
+| 报错 / 警告 | 含义 | 怎么办 |
 |---|---|---|
 | `OMF-E3001: provider id is not registered` | 自定义 provider 未登记 | 默认用 official（无需登记）；若用自定义，先 `provider add --id ... --url ... --sha256 ... --apply`。 |
-| `OMF-E7001: unsupported variant` | variant 不支持 | 用 `gpl` / `lgpl` / `nonfree`；nonfree 需加 `--allow-nonfree`。 |
+| `OMF-E7001: unsupported variant` / 参数非法 | variant 不支持、标志互斥、或 `completion` 在 `cmd` 中运行 | variant 用 `gpl` / `lgpl` / `nonfree`（nonfree 需加 `--allow-nonfree`）；补全请改用 PowerShell / bash / zsh / fish。 |
+| `OMF-E2005` | `topic` / `--help-topic` 不在合法主题列表中 | 使用如 `formats`、`format=mp4`、`encoder=libx264`、`filter=scale`、`common-args=-crf`。 |
+| `OMF-W1002` | `inspect` 检测到滤镜不支持的参数，或 help topic 未命中 | 查看终端里的 `hint` 提示（例如把 `crop=640:480:round=down` 改为 `crop=640:480,fps=15:round=down`）。 |
+| `OMF-E3007` | 非 amd64 架构不支持 `update` 自更新 | 仅 Windows/Linux amd64 支持 CLI 自更新。 |
 | `OMF-E6003: system scope requires elevation` | 用了 `--system` 但未提权 | 普通用户别用 `--system`；确需全局安装请用 sudo/管理员运行。`--authorize-system` 只能用于 dry-run 预览，不能替代提权。 |
 | `OMF-E6009: data root is locked` | 另一个 install/env 正在跑 | 等它结束再试。 |
-| `doctor healthy=false` | 有检查项没过 | 看具体哪行 false，对照 §5。 |
+| `doctor healthy=false` | 有检查项没过 | 看具体哪行 false，对照 §7。 |
 
 ### provider 怎么选
 
@@ -207,7 +270,7 @@ omf install --release release.json --apply
 
 ---
 
-## 7. 切换 / 卸载 / 回滚
+## 9. 切换 / 升级 / 卸载 / 回滚
 
 ```bash
 # 升级 FFmpeg（推荐）：自动继承当前来源与变体，先切新再删旧
@@ -221,7 +284,7 @@ omf resolve --json > release.json && omf download --release release.json && omf 
 # 卸载当前或指定版本（默认移入 quarantine，可恢复；加 --purge 彻底删除）
 omf uninstall --apply                                       # 自动定位 active current 或唯一托管安装
 omf uninstall --current --unset-env --apply                 # 卸载并同时清理托管环境变量与 shim
-omf uninstall --installation-id inst-... --apply            # 按 detect 或 install 输出的 ID 精准卸载
+omf uninstall --installation-id inst-... --apply            # 按 detect 或 install 输出的 ID 精准卸载（支持 Tab 补全）
 omf uninstall --installation-id inst-... --purge --apply    # 彻底删除，不进 quarantine
 omf one-key-uninstall-ffmpeg                                # 一键卸载（别名 one-uninstall，等价于 unset-env + uninstall --apply）
 
@@ -238,7 +301,7 @@ omf env set --apply
 
 ---
 
-## 8. 彻底搞乱了的「自救」流程
+## 10. 彻底搞乱了的「自救」流程
 
 ```bash
 omf doctor                 # 1. 先看现状
@@ -259,31 +322,34 @@ omf doctor                 # healthy: true
 
 ---
 
-## 9. 更新 OneMoreFFmpeg 自己
+## 11. 更新 OneMoreFFmpeg 自己
 
 工具能**自己更新自己**（只更新 CLI 程序，不影响已安装的 FFmpeg）：
 
 ```bash
-omf update                    # 只检查有没有正式新版，不改动（默认 dry-run，附更新日志与 Releases 链接）
-omf update --prerelease       # 同时检查预览版（如 v1.2.14-pre1）与正式版（或 --channel prerelease）
-omf update --apply            # 下载新版、校验 SHA-256、原子替换当前程序
+omf update                       # 只检查有没有正式新版，不改动（默认 dry-run，附更新日志与 Releases 链接）
+omf update --prerelease          # 同时检查预览版（如 v1.2.14-pre1）与正式版（或 --channel prerelease）
+omf update --apply               # 下载新版、校验 SHA-256、原子替换当前程序
 omf update --prerelease --apply  # 升级到最新预览版或正式版（已是预览版时默认自动跟踪）
-omf update --recover          # 崩溃中断后的恢复与遗留 .old 清理
-omf update --json             # 机器可读输出；外部程序据此决定是否提示用户（含 channel / prerelease / changelog_url / release_url）
+omf update --recover             # 崩溃中断后的恢复与遗留 .old 清理
+omf update --json                # 机器可读输出；外部程序据此决定是否提示用户（含 channel / prerelease / changelog_url / release_url）
 ```
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；
-- Windows 上正在运行的程序不能直接删除，新版本会先原子就位；遗留的 `.old` 备份会在下次运行 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读），且不会干扰进度条显示。
+- Windows 上正在运行的程序不能直接删除，新版本会先原子就位；遗留的 `.old` 备份会在下次运行 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读），且不会干扰进度条显示；
+- 升级后如启用了 Shell 补全，建议顺手执行 `omf completion install` 刷新补全钩子。
 
 > 下载 FFmpeg 或 CLI 更新包时，如果终端是交互式的会使用 `vbauerster/mpb/v8` 渲染动画进度条（含百分比、速率与 ETA）；在 CI、`--json`、`--quiet` 或输出被重定向（pipe）时改为纯文本阶段日志或不输出，stdout 始终只有 JSON。
 
-## 10. 下一步
+---
+
+## 12. 下一步
 
 - 内置完整教程：`omf --in-detail-usage`
-- 进阶教程：[`USAGE.md`](USAGE.md)
-- 能力探测与可读标志：[`CAPABILITIES.md`](../reference/CAPABILITIES.md)
+- 完整使用手册：[`USAGE.md`](USAGE.md)
+- 能力探测、`inspect` 与 `batch`：[`CAPABILITIES.md`](../reference/CAPABILITIES.md)
 - 系统要求与权限模型：[`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)
 - 全部错误码：[`ERROR_CODES.md`](../reference/ERROR_CODES.md)
 - 命令契约：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 
-记住最短用法就不会迷路：**`one-install` → 开新终端 → `ffmpeg`**（或分步 `resolve` → `download` → `install --apply` → 开新终端）。
+记住最短用法就不会迷路：**`one-install` → `completion install`（可选）→ 开新终端 → `ffmpeg`**（或分步 `resolve` → `download` → `install --apply` → 开新终端）。

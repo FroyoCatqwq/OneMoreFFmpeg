@@ -1,24 +1,30 @@
 # OneMoreFFmpeg 使用教程
 
-> 面向第一次使用的用户；内置版可用 `one-more-ffmpeg --in-detail-usage` 查看；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页。
+> 面向正式与进阶用户的完整使用手册（对应 **`v1.2.14`**）；内置速查可用 `one-more-ffmpeg --in-detail-usage` 查看；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)。
 
 ---
 
 ## 1. 第一次使用注意
 
-1. 写操作默认 dry-run：`install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要 `--apply` 才修改文件；`upgrade`（支持 `--check`/`--dry-run`/`--save-old`）、一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）与 `completion install|uninstall` 默认直接应用（可用 `--dry-run` 预览）；`download` 与能力缓存会立即写文件。
-2. 所有命令默认输出精简人类可读文本；传入 `--json` 时 stdout 只输出 JSON、诊断写 stderr（脚本请始终加 `--json`）。
-3. 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；JSON 结果通过可选 `command_line` 字段提供可复现命令。
-4. 没有配置文件时使用内置默认值；启动时**不打印任何提示**，也不写标记文件。需要完整说明用 `--in-detail-usage` 或读本文档。
-5. data root 由 `ONE_MORE_FFMPEG_HOME` 决定；未设置时 Windows 为 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux 为 `$XDG_DATA_HOME/onemoreffmpeg` 或 `~/.local/share/onemoreffmpeg`。
-6. nonfree 构建必须显式 `--allow-nonfree`，且只在本机使用；不会随公开产物分发。
-7. 写操作会写 journal；出问题先用 `journal list --json` 找 ID，再 `journal rollback --journal <id> --apply --json`。
-8. `update` 用于自更新 CLI 本身（默认严格只读检查，`--apply` 才替换，`--recover` 崩溃恢复）；能力缓存按 FFmpeg 二进制内容指纹失效，替换二进制后下次采集自动重建。
-9. 网络下载支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 或 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、`[network].ca_path` 私密 CA 与 `--github-mirror`（默认 `auto` 直连失败自动回退 `gh-proxy.com` / `gh-proxy.org` 加速）。
-10. 下载进度按环境自适应：TTY 显示动画进度条，CI / 输出重定向显示阶段日志，`--json` 与 `--quiet` 不渲染；进度信息只走 stderr。
-11. 调试或查看所执行的 FFmpeg 命令行可用 `--log-level info|debug|trace` 输出日志到 stderr，`--quiet` 只留错误（并隐藏进度条）；JSON 模式下日志记录也走 stderr，不污染 stdout。
+1. **写操作默认 dry-run**：`install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要显式 `--apply` 才会修改文件；`upgrade`（支持 `--check`/`--dry-run`/`--save-old`）、一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）与 `completion install|uninstall` 默认直接应用（均可加 `--dry-run` 预览）；`download` 与能力缓存会立即写文件。
+2. **输出分离原则**：所有命令默认输出精简人类可读文本；传入 `--json` 时 stdout 只输出单行 JSON 信封、诊断与进度写 stderr（外部脚本请始终加 `--json`）。
+3. **按需查看可复现 FFmpeg 命令**：调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；JSON 结果通过可选 `command_line` 字段提供可复现命令。除 `-buildconf` 外，所有底层 FFmpeg 调用统一附加 `-hide_banner`。
+4. **零配置启动**：没有配置文件时使用内置默认值；启动时**不打印任何提示**，也不写标记文件。
+5. **data root 路径**：由 `ONE_MORE_FFMPEG_HOME` 决定；未设置时 Windows 为 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux 为 `$XDG_DATA_HOME/onemoreffmpeg` 或 `~/.local/share/onemoreffmpeg`。
+6. **许可证边界**：`nonfree` 构建必须显式 `--allow-nonfree`，且只在本机使用；不会随公开产物分发。
+7. **事务日志与回滚**：写操作会写 journal；出问题先用 `journal list --json` 找 ID，再 `journal rollback --journal <id> --apply --json`。
+8. **自更新与能力缓存**：`update` 用于自更新 CLI 本身（默认严格只读检查，`--apply` 才替换，`--recover` 崩溃恢复，支持 `--prerelease` / `--channel stable|prerelease`）；能力缓存按 FFmpeg 二进制内容指纹失效，替换二进制后下次采集自动重建。
+9. **网络、代理与自动重试**：网络下载支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 或 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、`[network].ca_path` 私密 CA 与 `--github-mirror`（默认 `auto` 直连失败自动回退 `gh-proxy.com` / `gh-proxy.org` 加速）；内置基于 `hashicorp/go-retryablehttp` 的幂等 `GET`/`HEAD` 指数退避重试（绝不重试非幂等请求或安全拦截错误，多镜像回退保持即时切换）。
+10. **自适应进度条与日志**：TTY 显示动画进度条（`vbauerster/mpb/v8`，含百分比、速率与 ETA），CI / 输出重定向显示纯文本阶段日志，`--json` 与 `--quiet` 不渲染；进度与日志始终只走 stderr。
+11. **5 种 Shell 动态自动补全**：内置 `completion install` 自动识别并配置 `bash`、`zsh`、`fish`、`pwsh`（PowerShell 7+）与 `powershell`（Windows PowerShell 5.1）全命令树动态补全，明确拒绝 `cmd`。
 
-## 2. 快速开始（Windows）
+---
+
+## 2. 快速开始（Windows 与 Linux）
+
+GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` 自更新）与含许可证文档的 **`.zip` / `.tar.gz` 便携压缩包**，并附带 `SHA256SUMS.txt` 与 Anchore Syft 生成的 SPDX 2.3 SBOM（`*.spdx.json`）及 GitHub Build Provenance 证明。
+
+### Windows (PowerShell)
 
 ```powershell
 .\one-more-ffmpeg-v1.2.14-windows-amd64.exe version
@@ -27,122 +33,236 @@
 .\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities --dir C:\ffmpeg --json
 ```
 
-只查一类能力、常用参数或单个 help topic（真正只运行对应 FFmpeg 命令，输出完整可读标志、缩进枚举可选值与带锚点的 FFmpeg 官方文档链接）：
+### Linux (bash / zsh / fish)
 
-```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities formats --match mp4
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities pix-fmts                  # 默认直接输出完整解释表格
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities pix-fmts --raw            # 加 --raw 输出 FFmpeg 原生原始表
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities encoders --match h264 --flags video
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities filters --flags timeline
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities options --match pix_fmt
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities options basic
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities common-args -bufsize
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities common-args "[-bufsize|-crf]"
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities common-args -c:v
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities common-args -crf --help-topic encoder=libx264
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities --help-topic common-args=-bufsize
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities topic formats --match probesize
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities topic format=mp4
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities --help-topic formats=mp4 --match editlist
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities topic encoder=libopenh264
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities topic filter=scale --match matrix
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities --only encoders --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities --raw topic encoder=libx264
+```bash
+chmod +x ./one-more-ffmpeg-v1.2.14-linux-amd64
+./one-more-ffmpeg-v1.2.14-linux-amd64 version
+./one-more-ffmpeg-v1.2.14-linux-amd64 detect
+./one-more-ffmpeg-v1.2.14-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.2.14-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --json
 ```
 
-支持全部 15 种单列表（既可用快捷子命令也可用 `capabilities list <kind>` 或 `--only <kind>`）：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`（`pixel_formats`）、`layouts`（`channel_layouts`）、`sample-fmts`（`sample_formats`）、`buildconf`。单类与单 topic 探测同样支持 `--cache-dir` / `--no-cache` / `--refresh` / `--raw`；未指定 `--dir`/`--ffmpeg`/`--installation-id` 时自动发现已验证安装。除 `buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`。
+> 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
 
-## 3. 默认官方 provider + 自定义 provider
+---
 
-`resolve` 不带 `--provider` 时默认使用内置 **official** provider（未指定 `--target` 时会自动匹配当前主机平台：`win64` 或 `linux64`）：查询 FFmpeg-Builds 的 `latest` release，选 master 最新快照 / gpl / static / x86_64 资产。稳定版（n*）暂不支持；系统要求请查看上游 README（warning 会给出链接）。
+## 3. 能力探测、参数诊断（`inspect`）与批量查询（`batch`）
+
+所有 `capabilities` 子命令均支持 `--dir` / `--ffmpeg` / `--installation-id` 显式指定目标（未传时自动发现已验证安装），并统一支持 `--cache-dir`、`--no-cache`、`--refresh`、`--probe-timeout <秒>`、`--raw` 与 `--json`。完整契约与字段说明见 [`CAPABILITIES.md`](../reference/CAPABILITIES.md)。
+
+### 3.1 全量摘要与 15 种单列表
+
+支持全部 15 种单列表（既可用快捷子命令，也可用 `capabilities list <kind>` 或 `capabilities --only <kind>`）：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`（`pixel_formats`）、`layouts`（`channel_layouts`）、`sample-fmts`（`sample_formats`）、`buildconf`。
+
+```bash
+one-more-ffmpeg capabilities                                       # 全量 19 项能力摘要（4 并发）
+one-more-ffmpeg capabilities formats --match mp4                   # 查询封装/解封装格式（-hide_banner -formats）
+one-more-ffmpeg capabilities encoders --match h264 --flags video   # 完整可读标志过滤（兼容 --flags V）
+one-more-ffmpeg capabilities filters --flags timeline              # 自动展开流拓扑（如 Video -> Video）
+one-more-ffmpeg capabilities --only encoders --json                # 单列表 JSON（capability-list/v1）
+
+# 带原生列头的 3 类列表（pix-fmts / sample-fmts / layouts）：
+one-more-ffmpeg capabilities pix-fmts                              # 默认直接输出含图例、列头与可读标志解释的完整表格
+one-more-ffmpeg capabilities layouts --match 5.1                   # 过滤同时保留图例与表头
+one-more-ffmpeg capabilities pix-fmts --raw                        # 加 --raw 切换为 FFmpeg 原生未展开原始表
+one-more-ffmpeg capabilities sample-fmts --raw
+```
+
+### 3.2 常用参数清单（`options`）、单/多参数查询（`common-args`）与主题帮助（`topic`）
+
+```bash
+# 常用 CLI 参数分区清单（basic / long / full，默认 long）
+one-more-ffmpeg capabilities options
+one-more-ffmpeg capabilities options basic --match pix_fmt
+
+# 常用参数精确查询（必须带前导 '-'；多参数使用 [-args1|-args2] 格式）
+one-more-ffmpeg capabilities common-args -bufsize
+one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"
+one-more-ffmpeg capabilities common-args -c:v                      # 自动解释流限定符与别名（如 -vcodec）
+one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264
+one-more-ffmpeg capabilities --help-topic common-args=-bufsize
+
+# 单组件 / 格式主题帮助（输出可读标志、缩进枚举可选值 values 与带锚点官方文档链接）
+one-more-ffmpeg capabilities topic formats --match probesize       # AVFormatContext 通用格式选项
+one-more-ffmpeg capabilities topic format=mp4                      # 自动合并 muxer=mp4 + demuxer=mp4 与 #mp4 锚点
+one-more-ffmpeg capabilities --help-topic formats=mp4 --match editlist
+one-more-ffmpeg capabilities topic encoder=libopenh264
+one-more-ffmpeg capabilities topic filter=scale --match matrix
+one-more-ffmpeg capabilities --raw topic encoder=libx264           # 附带 FFmpeg 原始帮助文本
+```
+
+### 3.3 复合 FFmpeg 参数与滤镜链解析（`capabilities inspect`）
+
+`capabilities inspect`（别名 `expr`，JSON 契约 `onemoreffmpeg.capability-inspect/v1`）可直接传入不带 `--` 的复合 FFmpeg 参数片段或单个带引号字符串，自动拆解滤镜链、校验选项与枚举值，并联动查询编码器/封装格式/位流滤镜/像素格式/硬件加速支持：
+
+```bash
+# 1. 复合滤镜链 + 编码器 + 容器 + 像素格式 + 码率一站式解析
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p -b:v 512k
+
+# 2. 复杂多链与 pad 标签 / 实例名解析（支持 -af / -filter_complex）
+one-more-ffmpeg capabilities inspect -filter_complex "[0:v]yadif=mode=send_frame[v0];[v0]scale@s1=1280:720[out]"
+
+# 3. 滤镜参数误用严格诊断与跨滤镜反查（严格对齐真实 FFmpeg 行为）
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down
+# -> crop 不含 round 参数：标记 found=false (invalid parameters)、发出 OMF-W1002，
+#    并动态反查 fps 滤镜的 round=down (enum: down = 2) 给出修正示例：crop=640:480,fps=15:round=down
+
+one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,round=down
+# -> 误用 ',' 分隔滤镜选项时同样自动提示改为 ':' 或补上所属滤镜 fps=15:round=down
+
+# 4. 机器可读 JSON 输出（供下游 Agent / LLM / 脚本消费）
+one-more-ffmpeg capabilities inspect "-vf yadif,crop=640:480 -c:v libopenh264 -f mp4" --json
+```
+
+### 3.4 全能力并发批量查询（`capabilities batch`）
+
+`capabilities batch`（JSON 契约 `onemoreffmpeg.capability-batch/v1`）允许在一条命令内并发执行任意组合的列表、主题、常用参数、复合表达式或全量探测，底层使用 `errgroup` 控并发、`singleflight` 对重复在途查询自动去重，并严格保持输入顺序：
+
+```bash
+# 1. 位置速写（支持逗号批量展开，同时保留 demuxer=mov,mp4 等名称内逗号）
+one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
+
+# 2. 显式前缀混排（支持 list: / topic: / options: / common-args: / inspect: / all）
+one-more-ffmpeg capabilities batch list:encoders,formats topic:format=mp4 "common-args:[-bufsize|-crf]" "inspect:-vf yadif,crop=640:480"
+
+# 3. 可重复标志写法（适合脚本拼装，避免位置参数歧义）
+one-more-ffmpeg capabilities batch \
+  --list encoders,formats \
+  --topic encoder=libx264,format=mp4 \
+  --options basic \
+  --common-args "[-bufsize|-crf]" \
+  --inspect "-vf yadif,crop=640:480,fps=15:round=down" \
+  --match h264 \
+  --json
+
+# 4. 错误策略：默认容忍局部失败并在 items[].error 返回；传入 --fail-fast 遇首个失败即中止
+one-more-ffmpeg capabilities batch encoders,invalid-kind --json
+one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --json
+```
+
+---
+
+## 4. 默认官方 provider + 自定义 provider
+
+`resolve` 不带 `--provider` 时默认使用内置 **official** provider（未指定 `--target` 时会自动匹配当前主机平台：`win64` 或 `linux64`）：查询 FFmpeg-Builds 的 `latest` release，选 master 最新快照 / gpl / static / x86_64 资产。稳定版（`n*`）暂不支持；系统要求请查看上游 README（warning 会给出链接）。
 
 ```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe resolve --json > release.json
+one-more-ffmpeg resolve --json | Out-File -Encoding utf8 .\release.json
 ```
 
 也可以注册自己的 URL + SHA-256（直链模式）或自建索引目录（目录模式，支持 http/https，`official` 与 `custom` ID 保留不可用）：
 
 ```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe provider add --id my-mirror --mode directory --name ffmpeg --url https://example.invalid/ffmpeg/ --apply --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe provider list --json
+one-more-ffmpeg provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --json
+one-more-ffmpeg provider add --id my-mirror --mode directory --name ffmpeg --url https://example.invalid/ffmpeg/ --apply --json
+one-more-ffmpeg provider list --json
 ```
 
-自定义来源的版本与资产完全由你提供的 URL 决定。nonfree 变体需 `--allow-nonfree`，且只能本地使用、不可再分发。
+自定义来源的版本与资产完全由你提供的 URL 决定。`nonfree` 变体需 `--allow-nonfree`，且只能本地使用、不可再分发。
 
-## 4. 解析、下载、安装（与一键命令）
+---
+
+## 5. 解析、下载、安装（与一键命令）
 
 ```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe resolve --provider my-ffmpeg --target win64 --json |
+one-more-ffmpeg resolve --provider my-ffmpeg --target win64 --json |
   Out-File -Encoding utf8 .\release.json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe download --release .\release.json --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe install --release .\release.json --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe install --release .\release.json --apply --emit-trio-lock --json
+one-more-ffmpeg download --release .\release.json --json
+one-more-ffmpeg install --release .\release.json --json
+one-more-ffmpeg install --release .\release.json --apply --emit-trio-lock --json
+
 # 或一条命令完成默认安装与 PATH 配置（别名 one-install）：
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe one-install
+one-more-ffmpeg one-install
+
 # 如需走 SOCKS5 代理或优先走 gh-proxy 加速：
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-install
+one-more-ffmpeg --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-install
 ```
 
 PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 UTF-16LE，程序也能读取，但建议显式指定编码。
 
 `install --apply` 会：校验归档 SHA-256 → 安全解压（支持 256 MiB+ 字典 `.tar.xz`）→ 保留 `bin/` 与 LICENSE/README → 运行 `ffmpeg -hide_banner -version` / `ffprobe -hide_banner -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。
 
-## 5. 环境与健康检查
+---
+
+## 6. 环境配置、健康检查与 5-Shell 动态自动补全
+
+### 6.1 环境集成与体检
 
 ```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe env status --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe env set --json            # dry-run
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe env set --apply --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe doctor --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe doctor --strict --json    # 不健康时退出 1
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe completion detect            # 识别当前 Shell（支持 bash/zsh/fish/pwsh/powershell，拒绝 cmd）
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe completion install           # 自动检测当前 Shell 并一键安装动态补全（支持 --dry-run / --shell / --path）
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe completion uninstall         # 卸载受管补全启动块
+one-more-ffmpeg env status --json
+one-more-ffmpeg env set --json            # dry-run 预览
+one-more-ffmpeg env set --apply --json
+one-more-ffmpeg doctor --json
+one-more-ffmpeg doctor --strict --json    # 不健康时返回 OMF-E6006 并退出 1
 ```
 
-Windows `env set` 写 HKCU\Environment（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd`）并广播 `WM_SETTINGCHANGE`；Linux 写 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）并维护 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块（`--no-shell-rc`、`--no-path`、`--no-variables`、`--lae-compat` 可控制内容）。当前进程不会立即看到新的 PATH，请打开新终端。`doctor` 默认退出 0，即使 `healthy=false`，脚本必须读取 `data.healthy`；加 `--strict` 后不健康会返回 `OMF-E6006` 并退出 1（报告在 `details.report`）。
+Windows `env set` 写 `HKCU\Environment`（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd`）并广播 `WM_SETTINGCHANGE`；Linux 写 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）并维护 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块（`--no-shell-rc`、`--no-path`、`--no-variables`、`--lae-compat` 可控制内容）。当前进程不会立即看到新的 PATH，请打开新终端。`doctor` 默认退出 0，即使 `healthy=false`，脚本必须读取 `data.healthy`；加 `--strict` 后不健康会返回 `OMF-E6006` 并退出 1（报告在 `details.report`）。
 
-系统级（全局）环境：`env set --system --apply` 写 Windows HKLM 系统环境或 Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`（若存在 `/etc/zsh` 则含 `/etc/zsh/zshenv`）。授权——以 Administrator/root 直接运行可放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（`--authorize-system` 只记录同意、不能替代提权），否则 `OMF-E6003`。工具不会自动 sudo/提权；例如全局安装到 `/root` 必须自行用 `sudo` 运行。详见 [`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)。
+系统级（全局）环境：`env set --system --apply` 写 Windows HKLM 系统环境或 Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`（若存在 `/etc/zsh` 则含 `/etc/zsh/zshenv`）。授权——以 Administrator/root 直接运行可放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（`--authorize-system` 只记录同意、不能替代提权），否则 `OMF-E6003`。工具不会自动 sudo/提权；详见 [`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)。
 
-## 6. 升级、卸载与回滚
+### 6.2 5 种 Shell 全命令树动态自动补全
+
+仅支持 **`bash`、`zsh`、`fish`、`pwsh`（PowerShell 7+）、`powershell`（Windows PowerShell 5.1）**；明确拒绝 `cmd` 等未支持 Shell。
+
+```bash
+one-more-ffmpeg completion detect                    # 识别当前 Shell 与目标配置文件路径
+one-more-ffmpeg completion install --dry-run         # 预览将要写入的补全启动块
+one-more-ffmpeg completion install                   # 自动检测当前 Shell 并一键安装动态补全
+one-more-ffmpeg completion install --shell zsh       # 显式指定 Shell（也可传 --path 自定义目标文件）
+one-more-ffmpeg completion pwsh                      # 直接打印动态补全脚本供手动集成
+one-more-ffmpeg completion uninstall                 # 卸载受管补全启动块
+```
+
+动态补全在每次按 Tab 时实时回调 `one-more-ffmpeg --generate-shell-completion`，随 CLI 升级自动覆盖新命令与新参数，并支持：
+- 全部根命令、子命令（含 `capabilities inspect`/`batch`/`formats`/`topic`/`common-args` 等）及叶子命令标志（如 `update`、`doctor`、`resolve` 后直接按 Tab 展开参数）；
+- 空格分隔（`--flag <val>`）与内联写法（`--flag=<val>`）值补全，涵盖 `--channel`、`--provider`（含已注册的自定义 provider）、`--variant`、`--linkage`、`--target`、`--release-line`、`--mode`、`--license-hint`、`--scope`、`--shell`、`--only`/`--list`、`--help-topic`/`--topic`、`--options`、`--common-args`、`--inspect`、`--log-level`、`--github-mirror` 以及实时扫描出的受管 `--installation-id`。
+
+> 若从 `v1.2.10`–`v1.2.13` 升级到 `v1.2.14+`，建议重新运行一次 `one-more-ffmpeg completion install` 以幂等刷新 Shell 钩子脚本，获得完整的参数值补全体验。
+
+---
+
+## 7. 升级、卸载与回滚
 
 ```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe upgrade --check                       # 仅检查是否有新版 FFmpeg
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe upgrade                               # 自动升级 FFmpeg 并删除上一版本
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe upgrade --save-old                    # 自动升级 FFmpeg 并保留上一版本
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe uninstall --apply --json              # 自动选中 current 或唯一托管安装
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe uninstall --current --unset-env --apply
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe uninstall --installation-id inst-... --apply       # 同时识别 detect 与 install 输出的 ID
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe uninstall --installation-id inst-... --purge --apply # 彻底删除，不进 quarantine
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe one-uninstall --json                  # 一键卸载 + env unset（one-key-uninstall-ffmpeg 别名）
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe journal list --json
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe journal rollback --journal journal-... --apply --json
+one-more-ffmpeg upgrade --check                       # 仅检查是否有新版 FFmpeg
+one-more-ffmpeg upgrade                               # 自动升级 FFmpeg 并删除上一版本
+one-more-ffmpeg upgrade --save-old                    # 自动升级 FFmpeg 并保留上一版本
+one-more-ffmpeg uninstall --apply --json              # 自动选中 current 或唯一托管安装
+one-more-ffmpeg uninstall --current --unset-env --apply
+one-more-ffmpeg uninstall --installation-id inst-... --apply       # 同时识别 detect 与 install 输出的 ID
+one-more-ffmpeg uninstall --installation-id inst-... --purge --apply # 彻底删除，不进 quarantine
+one-more-ffmpeg one-uninstall --json                  # 一键卸载 + env unset（one-key-uninstall-ffmpeg 别名）
+one-more-ffmpeg journal list --json
+one-more-ffmpeg journal rollback --journal journal-... --apply --json
 ```
 
 `upgrade` 默认自动继承当前受管安装的来源与变体（`provider`/`variant`/`linkage`/`target`，可显式传参覆盖），严格按“先下载校验 → 解压验证新三件套 → 原子切换 `current` 并刷新环境 → 再删除上一版本”顺序执行；传入 `--save-old` 可保留上一版本，传入 `--dry-run` / `--check` 仅预览不改动磁盘。
 
-`uninstall` 默认把安装目录移到 `<data-root>/quarantine/<journal-id>/`（可用 `journal rollback` 完整恢复），加 `--purge` 可彻底删除释放磁盘空间；不会删除下载归档、provider 或非本项目管理目录。除 `--root` / `--release` / `--provider --release-tag` 外，还支持 `--current`、`--installation-id`（同时识别 `detect` 与 `install` 输出的 ID，并支持动态 Tab 补全）、以及省略定位参数时自动选中 active `current`（或唯一已安装目录）；加 `--unset-env` 可清理托管的 PATH 与环境变量（卸载非 `current` 旧版本时自动保留激活环境）。`journal rollback` 支持 install（含复用安装回滚）、uninstall（未 `--purge`）、env-set、env-unset。
+`uninstall` 默认把安装目录移到 `<data-root>/quarantine/<journal-id>/`（可用 `journal rollback` 完整恢复），加 `--purge` 可彻底删除释放磁盘空间；不会删除下载归档、provider 或非本项目管理目录。除 `--root` / `--release` / `--provider --release-tag` 外，还支持 `--current`、`--installation-id`（同时识别 `detect` 与 `install` 输出的 ID，并支持动态 Tab 补全）、以及省略定位参数时自动选中 active `current`（或唯一已安装目录）；加 `--unset-env` 可清理托管的 PATH 与环境变量（卸载非 `current` 旧版本时自动保留激活环境）。`journal rollback` 支持 `install`（含复用安装回滚）、`uninstall`（未 `--purge`）、`env-set`、`env-unset`。
 
-## 7. 自更新与日志
+---
+
+## 8. 自更新、日志与进度条
 
 ```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe update --json                    # 检查正式版（默认通道），严格只读
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe update --prerelease --json       # 检查预览版与正式版（或 --channel prerelease）
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe update --apply --json            # 下载+校验+替换
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe update --prerelease --apply      # 升级到最新预览版或正式版
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe update --recover --json          # 崩溃恢复
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe download --release .\release.json --log-level debug --json
+one-more-ffmpeg update --json                    # 检查正式版（默认通道），严格只读
+one-more-ffmpeg update --prerelease --json       # 检查预览版与正式版（或 --channel prerelease）
+one-more-ffmpeg update --apply --json            # 下载+校验+替换
+one-more-ffmpeg update --prerelease --apply      # 升级到最新预览版或正式版
+one-more-ffmpeg update --recover --json          # 崩溃恢复
+one-more-ffmpeg download --release .\release.json --log-level debug --json
 ```
 
-`update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `channel` / `prerelease` / `changelog_url` / `release_url`）；默认对正式版仅检查稳定发布，对已安装的预览版自动跟踪更新预览版与正式版，也可显式传 `--prerelease` 或 `--channel stable|prerelease` 切换通道（按严格 SemVer 2.0.0 优先级比较，同号正式版优先于预览版）。`--apply` 时按平台选产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与其它 update 标志同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
+`update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `channel` / `prerelease` / `changelog_url` / `release_url`）；默认对正式版仅检查稳定发布，对已安装的预览版自动跟踪更新预览版与正式版，也可显式传 `--prerelease` 或 `--channel stable|prerelease` 切换通道（按严格 SemVer 2.0.0 优先级比较，同号正式版优先于预览版）。`--apply` 时按平台选裸二进制产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与其它 update 标志同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
 
 日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细）、`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
 
 进度条：`download`、`install`、`upgrade`、`one-install` 与 `update --apply` 输出进度。TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA）；在 CI（`CI` / `GITHUB_ACTIONS` / `GITLAB_CI`）、`TERM=dumb`、`NO_COLOR` 或非 TTY 输出重定向时改为阶段日志（`label: 25%` / `50%` / `75%` 与 `label: completed 100% (<size>)`，无控制字符）；`--json` 与 `--quiet` 不渲染。进度只写 stderr。
 
-## 8. Linux man 页
+---
+
+## 9. Linux man 页
 
 ```bash
 man ./docs/reference/man/one-more-ffmpeg.1
@@ -152,19 +272,24 @@ mandb 2>/dev/null || true
 man one-more-ffmpeg
 ```
 
-## 9. 故障排查
+---
+
+## 10. 故障排查
 
 | 现象 | 处理 |
 |---|---|
-| `E7001` | 参数组合非法，看 `--help` |
-| `E7003` | JSON/schema 不匹配，检查 `--release` 文件 |
-| `E3010` | `latest` 缺少 release_id/published_at/asset_sha256 |
-| `E4002` | 归档 SHA-256 与 pin 不一致；`update --apply` 也会校验资产 digest |
-| `E5008` | 安装后三件套无法运行 |
-| `E6007` | 试图删除/覆盖非本项目管理文件 |
-| `E6009` | data-root 或能力缓存正被另一进程加锁，稍后重试 |
-| `update` 显示无更新但版本确实落后 | 检查网络与 stderr 日志（`--log-level debug`）；非 amd64 平台不支持自更新 |
-| `OMF-E6003` on `detect --scan` | 全盘扫描需提权：Linux 用 sudo/root，Windows 用 Administrator/SYSTEM；或改用 `--scan --roots <具体目录>` |
+| `OMF-E7001` | 参数组合非法（如 `common-args` 漏传 `-`、`batch` 未传查询、互斥标志混用、或 `completion` 检测到 `cmd`），看对应命令 `--help` |
+| `OMF-E7003` | JSON/schema 不匹配，检查 `--release` 文件编码与内容 |
+| `OMF-E2005` | `--help-topic` / `topic` 不在安全 allowlist 内（如 `common-args` 漏了 `=<arg>`），改用合法主题如 `formats`、`format=mp4`、`encoder=libx264` |
+| `OMF-W1002` | help topic 未命中、解析到未知行，或 `capabilities inspect` 检测到滤镜不支持的参数（例如 `crop=640:480:round=down`）；按输出中的 `hint` 与反查结果修正（如 `crop=640:480,fps=15:round=down`） |
+| `OMF-E3007` | 非 amd64 平台不支持 `update` 自更新 |
+| `OMF-E3010` | `latest` 缺少 `release_id` / `published_at` / `asset_sha256` |
+| `OMF-E4002` | 归档 SHA-256 与 pin 不一致；`update --apply` 也会校验资产 digest |
+| `OMF-E5008` | 安装后三件套无法运行 |
+| `OMF-E6003` | `--system` 或 `detect --scan` 全盘扫描需提权：Linux 用 `sudo`/root，Windows 用 Administrator/SYSTEM；或改用 `--scan --roots <具体目录>` |
+| `OMF-E6007` | 试图删除/覆盖非本项目管理文件 |
+| `OMF-E6009` | data-root 或能力缓存正被另一进程加锁，稍后重试 |
+| `update` 显示无更新但版本确实落后 | 检查网络与 stderr 日志（`--log-level debug`）；如需跟踪预览版请加 `--prerelease` |
 | `doctor healthy=false` | 查看 `checks[]` 中失败的项 |
-| 能力检测结果疑似过时 | 确认是否替换过 FFmpeg 二进制；缓存按内容指纹自动失效，必要时 `--refresh` |
-| `journal_pending` 非空 | `journal list --json` 后 rollback 或人工确认 |
+| 能力检测结果疑似过时 | 确认是否替换过 FFmpeg 二进制；缓存按内容指纹自动失效，必要时加 `--refresh` |
+| `journal_pending` 非空 | `journal list --json` 后 `journal rollback --journal <id> --apply` 或人工确认 |
