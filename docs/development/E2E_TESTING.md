@@ -40,7 +40,7 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 ## 3. CI
 
 - `.github/workflows/e2e.yml`（`quality-e2e`）：`quality` job 跑 `gofmt` / `go vet` / `actionlint@v1.7.12` / `goreleaser check` / `golangci-lint@v2.16.0`（含 `gosec`）/ `go test -count=1 ./...`（`CGO_ENABLED=0`）/ `govulncheck@v1.11.0` / fuzz 短跑（含每周定时巡检）；
-  `e2e` job 在 `windows-latest` + `ubuntu-latest` 矩阵（通过 `actions/setup-go@v7` + `astral-sh/setup-uv@v10` 直接配置 Go `1.27.x` 与 Python `3.15`）构建 CLI 并跑模块化 pytest 套件（`test/e2e` 自动发现、`--junitxml`）与 Robot，
+  `e2e` job 在 `windows-latest` + `ubuntu-latest` 矩阵（通过 `actions/setup-go@v7` + `astral-sh/setup-uv@v10.4.2` 直接配置 Go `1.27.x` 与 Python `3.15`）构建 CLI 并跑模块化 pytest 套件（`test/e2e` 自动发现、`--junitxml`）与 Robot，
   Windows 额外跑带 `OMF_E2E_REAL_ENV=1` 的真实 HKCU 注册表 e2e；
   Linux 额外跑 pin 到 `v1.14.0` 的 Bats；`workflow_dispatch` 可额外触发远程 Linux server job。
   远程连接信息由仓库 secret `OMF_LINUX_SERVER_INFO` 提供。

@@ -30,7 +30,7 @@
 ### 5. 模块化 E2E 拆分与 GoReleaser v2 + Syft SBOM + CI/mise 升级
 - **模块化 E2E**：将 `test_cli_full_e2e.py` 拆分为 `helpers.py`、`test_envelope_and_core_e2e.py`、`test_capabilities_e2e.py`、`test_capabilities_inspect_batch_e2e.py`、`test_completion_e2e.py` 与 `test_lifecycle_e2e.py`。
 - **GoReleaser + Syft 发布体系**：接入 `.goreleaser.yaml`（GoReleaser `v2.20.6`）与 `Anchore Syft v1.57.2`，同时产出双平台裸二进制（兼容旧版 `one-more-ffmpeg update` 自更新）、`.zip`/`.tar.gz` 便携压缩包、`SHA256SUMS.txt`、SPDX SBOM（`*.spdx.json`）及 GitHub Build Provenance 证明。
-- **CI 与 `mise.toml` 升级**：全部 GitHub Actions 升级至最新主版本（`checkout@v7`、`setup-go@v7`、`setup-uv@v10`、`upload-artifact@v7`、`attest-build-provenance@v4`、`goreleaser-action@v7`），新增 `actionlint@v1.7.12`、`goreleaser check` 与每周定时 `govulncheck` 巡检。
+- **CI 与 `mise.toml` 升级**：全部 GitHub Actions 升级至最新版本（`checkout@v7`、`setup-go@v7`、`setup-uv@v10.4.2`、`upload-artifact@v7`、`attest-build-provenance@v4`、`goreleaser-action@v7`），新增 `actionlint@v1.7.12`、`goreleaser check` 与每周定时 `govulncheck` 巡检。
 
 ---
 

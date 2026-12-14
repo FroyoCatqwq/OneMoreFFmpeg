@@ -22,7 +22,7 @@
   - 在 `internal/infra/netpolicy/retry.go` 统一封装 `WrapRetryClient`（仅重试幂等 `GET`/`HEAD` 瞬时网络/5xx/429 错误，绝不重试非幂等请求、context 取消或重定向安全策略拒绝），接入 `selfupdate`、`provider` 与 `download`（多镜像回退场景保持即时切镜）；同步将 `klauspost/compress` 升级至 `v1.21.0` 并补齐 `MPL-2.0` 许可证声明。
 - **发布与 CI 供应链升级（GoReleaser v2 + Anchore Syft + actionlint）**：
   - 新增 `.goreleaser.yaml`，由 `goreleaser/goreleaser-action@v7`（`v2.20.6`）+ `Anchore Syft v1.57.2` 统一产出双平台裸二进制（100% 兼容旧版 `update` 自更新）、`.zip`/`.tar.gz` 压缩包、`SHA256SUMS.txt`、SPDX SBOM（`*.spdx.json`）与 `actions/attest-build-provenance@v4` 构建来源证明；
-  - 升级 `.github/workflows/{e2e,release}.yml` 全部 Actions 至最新主版本（`checkout@v7`、`setup-go@v7`、`setup-uv@v10`、`upload-artifact@v7`、`attest-build-provenance@v4`、`goreleaser-action@v7`），新增 `actionlint@v1.7.12`、`goreleaser check` 与每周定时 `govulncheck` 巡检；同步升级 `mise.toml`（新增 `test`/`vet`/`race`/`vuln`/`workflow-lint`/`goreleaser-check`/`goreleaser-snapshot`）。
+  - 升级 `.github/workflows/{e2e,release}.yml` 全部 Actions 至最新版本（`checkout@v7`、`setup-go@v7`、`setup-uv@v10.4.2`、`upload-artifact@v7`、`attest-build-provenance@v4`、`goreleaser-action@v7`），新增 `actionlint@v1.7.12`、`goreleaser check` 与每周定时 `govulncheck` 巡检；同步升级 `mise.toml`（新增 `test`/`vet`/`race`/`vuln`/`workflow-lint`/`goreleaser-check`/`goreleaser-snapshot`）。
 
 ### Changed
 - **拆分模块化 E2E 测试套件**：将原先 683 行的 `test/e2e/test_cli_full_e2e.py` 拆分为 `helpers.py`、`test_envelope_and_core_e2e.py`、`test_capabilities_e2e.py`、`test_capabilities_inspect_batch_e2e.py`、`test_completion_e2e.py` 与 `test_lifecycle_e2e.py`，并在 `mise.toml`、CI、`Dockerfile` 与 `test/infra/remote_linux.py` 启用 `test/e2e` 自动发现。

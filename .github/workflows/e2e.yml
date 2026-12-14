@@ -110,7 +110,7 @@ jobs:
           check-latest: true
           cache: true
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Build CLI
         shell: bash
@@ -179,7 +179,7 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Deploy and run e2e on the configured Linux server
         shell: bash
         env:
