@@ -73,13 +73,13 @@ func main() {
     case "-decoders":
         fmt.Println("decoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC")
     case "-encoders":
-        fmt.Println("encoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n V..... libx264 libx264 H.264\n V..... libx265 libx265 HEVC\n V..... libsvtav1 SVT-AV1\n V..... h264_nvenc NVIDIA NVENC H.264\n V..... av1_amf AMD AMF AV1\n V..... flv FLV1\n A..... aac AAC")
+        fmt.Println("encoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n V..... libx264 libx264 H.264 (codec h264)\n V..... libx265 libx265 HEVC (codec hevc)\n V..... libsvtav1 SVT-AV1 (codec av1)\n V..... h264_nvenc NVIDIA NVENC H.264 (codec h264)\n V..... av1_amf AMD AMF AV1 (codec av1)\n V..... flv FLV1 (codec flv1)\n V..... png PNG (Portable Network Graphics) image\n A..... aac AAC\n S..... mov_text 3GPP Timed Text subtitle")
     case "-codecs":
         fmt.Println("Codecs:\n D..... = Decoding supported\n ------\n DEV.LS h264 H.264 / AVC")
     case "-formats":
         fmt.Println("Formats:\n D.. = Demuxing supported\n .E. = Muxing supported\n ..d = Is a device\n ---\n DE  mp4             MP4 (MPEG-4 Part 14)\n D d dshow           DirectShow capture")
     case "-muxers", "-demuxers", "-devices":
-        fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n", strings.TrimPrefix(arg, "-"))
+        fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n E image2 image2 sequence\n", strings.TrimPrefix(arg, "-"))
     case "-filters":
         fmt.Println("Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video")
     case "-hwaccels":

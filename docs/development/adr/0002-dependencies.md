@@ -1,6 +1,6 @@
 # Go 依赖库评估
 
-> 决策日期：2026-11-10；最近更新：2026-12-15（v1.3.0-pre2，新增 `github.com/expr-lang/expr v1.18.2` 支撑声明式硬件加速决策规则引擎）
+> 决策日期：2026-11-10；最近更新：2026-12-15（v1.3.0-pre3，精简 `preflight` 推荐引擎并延后 `expr-lang/expr` 至 `v1.4.0-pre1` `--where` 过滤，完成 `hardware` 与 `preflight` 模块化拆分）
 > 状态：已接受。§1–§7 是 2026-11-10 的**历史评估快照**（版本表为当时数据，不再更新）；
 > **当前实际依赖以 §8 与 `go.mod` / `THIRD_PARTY_NOTICES.md` 为准**。
 > 适用：OneMoreFFmpeg CLI-first 范围
@@ -433,7 +433,6 @@ github.com/sethvargo/go-retry
 | `github.com/mattn/go-shellwords` | v1.0.17 | **v1.2.14 引入**：`capabilities inspect` 安全类 Shell 分词（禁用 env/反引号展开） |
 | `github.com/dustin/go-humanize` | v1.1.0 | 人类可读大小 |
 | `github.com/ebitengine/purego` | v0.11.3 | **v1.3.0-pre1 引入**：零 CGO 动态加载 NVML/CUDA/VAAPI/Vulkan 运行时库 |
-| `github.com/expr-lang/expr` | v1.18.2 | **v1.3.0-pre2 引入**：编译期强类型检查的声明式硬件加速推荐规则引擎（`preflight`，未来 `v1.4.0` 复用于 `--where`） |
 | `github.com/jaypipes/ghw` | v0.27.0 | **v1.3.0-pre1 引入（仅 Linux）**：离线 PCI 显卡设备名与驱动信息补全 |
 | `github.com/klauspost/compress` | v1.21.0 | zstd/gzip/deflate |
 | `github.com/klauspost/cpuid/v2` | v2.4.2 | **v1.3.0-pre1 引入**：纯 Go CPU 厂商/核心/缓存与 AVX2/AVX-512 SIMD 探测 |
@@ -490,3 +489,4 @@ github.com/sethvargo/go-retry
 | v1.2.14 | 新增 `mattn/go-shellwords v1.0.17`（`inspect` 安全分词）与 `hashicorp/go-retryablehttp v0.7.8`（幂等 HTTP 重试封装，间接引入 `go-cleanhttp v0.5.2`），升级 `klauspost/compress v1.21.0`；引入 `GoReleaser v2.20.6`、`Anchore Syft v1.57.2` 与 `actionlint v1.7.12` 并升级全部 GitHub Actions 至最新主版本 |
 | v1.3.0-pre1 | 新增 `shirou/gopsutil/v4 v4.26.11`、`klauspost/cpuid/v2 v2.4.2`、`ebitengine/purego v0.11.3`、`jaypipes/ghw v0.27.0`（仅 Linux）、`Microsoft/go-winio v0.6.4`（仅 Windows）与 `moby/sys/{mountinfo,sequential,symlink,user}`；支撑实验性 `hardware` 硬件画像与平台底层加固 |
 | v1.3.0-pre2 | 新增 `github.com/expr-lang/expr v1.18.2`（MIT）；支撑实验性 `preflight` 声明式硬件加速决策规则引擎 |
+| v1.3.0-pre3 | 精简 `preflight`（移除 `--prefer` 与推荐引擎，聚焦短链实测与 `--format` 兼容性），`github.com/expr-lang/expr` 暂移出 `go.mod` 并延后至 `v1.4.0-pre1` `--where` 引入；完成 `hardware` / `preflight` 模块化拆分 |

@@ -2,6 +2,24 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre3] — 2026-12-15
+
+`v1.3.0` 第三批预览版（Prerelease）：按实测反馈重构实验性 `preflight` CLI 与数据契约（取消 `--prefer` 与推荐引擎、统一 `--codec` 单编码器与 `--codecs` / `--encoder` 多编码器真实名称探测、全面支持视频/音频/图像/字幕编码器动态识别、以 `--format` 替代 `--muxer` 并支持 `+` 同容器组合与动态抽样），完成 `hardware` 与 `preflight` 核心包模块化拆分，并实现一级命令按需 `--help` / `--usage` / `--in-detail-usage` 路由。
+
+### Changed
+- **`[experimental]` `preflight` 重构与聚焦实测**（`onemoreffmpeg.preflight/v1`，缓存版本升至 `preflight-v2`）：
+  - **取消 `--prefer` 与 `recommendations`**：移除 `Prefer` / `Recommendations` 与 `recommend.go`，`preflight` 聚焦“声明 vs 真实可运行”短链实测与输出格式兼容性验证；未使用的 `github.com/expr-lang/expr` 暂移出 `go.mod`（延后至 `v1.4.0-pre1` `--where` 表达式过滤）；
+  - **统一真实编码器参数（动态读取 FFmpeg 声明列表，拒绝写死固定清单）**：新增 `--codec <encoder>` 严格查询单个真实 FFmpeg 编码器（如 `h264_nvenc`、`png`、`aac`、`mov_text`，含 `,` 或 `+` 时返回 `OMF-E7005` 提示改用 `--codecs`）；`--codecs <e1,e2|all>` 查询多个真实编码器（或 `all`），`--encoder` 作为 `--codecs` 的兼容别名，移除 `--audio-encoder`；所有编码器的媒体类型（`video` / `audio` / `image` / `subtitle`）、规范编码族与实验标志均直接由当前 FFmpeg 构建的 `capabilities encoders` 实时解析，软件/图像编码器不再强制 `-pix_fmt yuv420p`；
+  - **`--format` 替代 `--muxer`（`format_probes`）**：支持 `+` 表示同容器多流组合探测（如 `--format mp4 --codecs flv+aac,libx264+aac,png`），`,` 表示逐个独立探测；只传 `--format <fmt>` 时结合 `capabilities topic muxer=<fmt>` 的 `MuxerDefaults` 与当前 FFmpeg 声明列表动态抽样（自动适配 `image2` 等图像格式 `-update 1`），`--codecs all` 可探测全部非实验性声明编码器；
+  - **精准崩溃归因**：区分 GPU 驱动崩溃（非 CPU 后端归因 `hardware_feature_unsupported`）与 CPU 软编进程异常崩溃（归因 `unknown_error`）。
+- **模块化代码拆分（控制单文件体积、提升可维护性）**：
+  - `internal/feature/preflight` 由单文件 1,219 行拆分为 `preflight.go`、`catalog.go`、`planner.go`、`probe.go`、`format.go`、`classify.go`、`cache.go` 7 个职责清晰模块；
+  - `internal/feature/hardware` 拆分为 `hardware.go`、`host.go`、`gpu.go`、`runtime_common.go`（消除 Linux/Windows NVML/CUDA/Vulkan 重复 `purego` 注册逻辑）、`probe_linux.go`、`probe_windows.go`、`probe_other.go`。
+- **一级命令按需 `--help` / `--usage` / `--in-detail-usage`**：
+  - 新增 `--usage` 作为 `--in-detail-usage` 的简短别名；
+  - 支持 `<cmd> --help`、`--help <cmd>`、`help <cmd>`、`<cmd> --usage`、`--usage <cmd>`、`<cmd> --in-detail-usage`、`--in-detail-usage <cmd>`（含 `one-install` / `one-uninstall` 等别名），指定一级命令时仅输出该命令对应帮助/详细用法，省略命令时输出全局帮助/总览；与 `--json` 组合继续返回 `OMF-E1001`。
+- **5-Shell 动态自动补全与契约/测试同步**：更新 `completion.go` 补全 `--codec` / `--codecs` / `--encoder` / `--format` 候选值，同步 `contract.schema.json`、`preflight.example.json`、`validate_capabilities.go` 与全套 Go 单测 / Python 模块化 E2E。
+
 ## [1.3.0-pre2] — 2026-12-15
 
 `v1.3.0` 第二批预览版（Prerelease）：新增实验性一级命令 `preflight`（零外部文件 1～2 帧 `lavfi` 短链实测“声明 vs 真实可运行”、容器 × 编码 `Muxer × Codec` 兼容性实测、结构化失败归因，以及基于 `github.com/expr-lang/expr v1.18.2` 的声明式硬件加速决策引擎），并同步扩展 5-Shell 动态补全与模块化 E2E。

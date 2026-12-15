@@ -64,13 +64,18 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 自动检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
-# 实验性本机硬件画像（v1.3.0-pre1）与短链实测预检 / 容器兼容性 / 硬件加速推荐（v1.3.0-pre2）
+# 实验性本机硬件画像（v1.3.0-pre1）与短链实测预检 / 输出格式兼容性（v1.3.0-pre3）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight
-one-more-ffmpeg preflight --prefer quality --codecs h264,hevc,av1
-one-more-ffmpeg preflight --muxer mp4 --encoder flv --audio-encoder aac
-one-more-ffmpeg preflight --muxer mp4 --codecs common --json
+one-more-ffmpeg preflight --codec h264_nvenc
+one-more-ffmpeg preflight --codecs h264_nvenc,hevc_qsv,aac,png,mov_text
+one-more-ffmpeg preflight --format mp4 --codecs flv+aac,libx264+aac,png
+one-more-ffmpeg preflight --format image2 --json
+
+# 按一级命令按需查看帮助与详细用法
+one-more-ffmpeg capabilities --usage
+one-more-ffmpeg --help one-install
 ```
 
 ---

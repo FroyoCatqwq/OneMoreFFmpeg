@@ -44,21 +44,14 @@ func validatePreflightData(raw []byte) error {
 		return apperrors.New(apperrors.E7003, "preflight fingerprint must be lowercase hex sha256")
 	}
 	switch data.Scope {
-	case "auto", "hardware", "all", "targeted", "muxer":
+	case "auto", "hardware", "all", "targeted", "format":
 	default:
 		return apperrors.New(apperrors.E7003, "preflight scope is invalid").WithDetails(map[string]any{"scope": data.Scope})
-	}
-	if data.Prefer != "" {
-		switch data.Prefer {
-		case "speed", "balanced", "quality":
-		default:
-			return apperrors.New(apperrors.E7003, "preflight prefer is invalid").WithDetails(map[string]any{"prefer": data.Prefer})
-		}
 	}
 	var supported, failed, notDeclared, skipped int
 	for _, check := range data.Checks {
 		switch check.Kind {
-		case "encoder", "decoder", "hwaccel", "filter", "muxer_codec":
+		case "encoder", "decoder", "hwaccel", "filter":
 		default:
 			return apperrors.New(apperrors.E7003, "preflight check kind is invalid").WithDetails(map[string]any{"kind": check.Kind})
 		}
@@ -78,9 +71,9 @@ func validatePreflightData(raw []byte) error {
 			return apperrors.New(apperrors.E7003, "preflight check status is invalid").WithDetails(map[string]any{"status": check.Status})
 		}
 	}
-	for _, probe := range data.MuxerProbes {
-		if probe.Muxer == "" {
-			return apperrors.New(apperrors.E7003, "preflight muxer probe muxer is required")
+	for _, probe := range data.FormatProbes {
+		if probe.Format == "" || len(probe.Encoders) == 0 {
+			return apperrors.New(apperrors.E7003, "preflight format probe format and encoders are required")
 		}
 		switch probe.Status {
 		case model.PreflightStatusSupported:
@@ -92,21 +85,16 @@ func validatePreflightData(raw []byte) error {
 		case model.PreflightStatusSkipped:
 			skipped++
 		default:
-			return apperrors.New(apperrors.E7003, "preflight muxer probe status is invalid").WithDetails(map[string]any{"status": probe.Status})
+			return apperrors.New(apperrors.E7003, "preflight format probe status is invalid").WithDetails(map[string]any{"status": probe.Status})
 		}
 	}
-	total := len(data.Checks) + len(data.MuxerProbes)
+	total := len(data.Checks) + len(data.FormatProbes)
 	if data.Summary.Total != total ||
 		data.Summary.Supported != supported ||
 		data.Summary.DeclaredButFailed != failed ||
 		data.Summary.NotDeclared != notDeclared ||
 		data.Summary.Skipped != skipped {
-		return apperrors.New(apperrors.E7003, "preflight summary counts do not match checks and muxer probes")
-	}
-	for _, rec := range data.Recommendations {
-		if rec.Codec == "" || rec.RuleID == "" || rec.VideoEncoder == "" || rec.Reason == "" {
-			return apperrors.New(apperrors.E7003, "preflight recommendation codec, rule_id, video_encoder, and reason are required")
-		}
+		return apperrors.New(apperrors.E7003, "preflight summary counts do not match checks and format probes")
 	}
 	return validateWarnings(data.Warnings)
 }

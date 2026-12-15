@@ -1,5 +1,10 @@
 package cli
 
+import (
+	"fmt"
+	"strings"
+)
+
 const detailedUsage = `OneMoreFFmpeg - detailed usage
 
 BASICS
@@ -12,8 +17,9 @@ BASICS
                                           HTTP_PROXY / HTTPS_PROXY / ALL_PROXY)
   one-more-ffmpeg --github-mirror M <cmd> GitHub download acceleration: auto (default: direct then gh-proxy),
                                           gh-proxy (gh-proxy first), off (direct only), or https:// mirror URL
-  one-more-ffmpeg <command> --help        per-command help
-  one-more-ffmpeg --in-detail-usage       this guide
+  one-more-ffmpeg <command> --help        per-command help (also: --help <command>, help <command>)
+  one-more-ffmpeg <command> --usage       per-command detailed usage (also: --usage <command>, --in-detail-usage)
+  one-more-ffmpeg --usage                 this full guide (alias: --in-detail-usage)
   one-more-ffmpeg version                 build/runtime information
 
 FFMPEG COMMAND LOGGING
@@ -66,12 +72,12 @@ DISCOVERY & CAPABILITIES
   hardware [--include-virtual] [--no-runtime-probe] [--json]
                                           [experimental] probe host CPU/SIMD, memory, GPUs (discrete vs
                                           integrated), and acceleration runtimes (schema hardware/v1)
-  preflight [--scope auto|hardware|all] [--prefer balanced|speed|quality] [--codecs LIST]
-            [--encoder E] [--decoder D] [--hwaccel H] [--filter F]
-            [--muxer M [--audio-encoder A]] [--no-hardware] [--refresh|--no-cache] [--json]
-                                          [experimental] short-chain FFmpeg probes (declared vs runnable),
-                                          container x codec compatibility, and expr-lang hardware
-                                          acceleration recommendations (schema preflight/v1)
+  preflight [--scope auto|hardware|all] [--codec E] [--codecs E1,E2|all]
+            [--decoder D] [--hwaccel H] [--filter F]
+            [--format FMT [--codec E|--codecs E1+E2,E3|all]] [--no-hardware] [--refresh|--no-cache] [--json]
+                                          [experimental] short-chain FFmpeg probes (declared vs runnable)
+                                          for video/audio/image/subtitle encoders, decoders, hwaccels, filters,
+                                          and output format compatibility (schema preflight/v1; --encoder aliases --codecs)
 
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers
@@ -172,3 +178,153 @@ FULL DOCUMENTATION
   docs/reference/man/one-more-ffmpeg.1    man page: man ./docs/reference/man/one-more-ffmpeg.1
   docs/development/E2E_TESTING.md         Windows/Linux e2e and CI
 `
+
+var commandUsageAliases = map[string]string{
+	"one-install":       "one-key-install-ffmpeg",
+	"one-key-install":   "one-key-install-ffmpeg",
+	"one-uninstall":     "one-key-uninstall-ffmpeg",
+	"one-key-uninstall": "one-key-uninstall-ffmpeg",
+}
+
+var commandUsageSections = map[string]string{
+	"version": `  one-more-ffmpeg version [--json]
+      Print OneMoreFFmpeg build version, commit, build time, Go version, OS/arch.
+      Schema: onemoreffmpeg.version/v1`,
+	"detect": `  one-more-ffmpeg detect [--dir PATH] [--scan --roots DIR,...] [--no-path] [--no-env] [--no-common] [--no-validate] [--json]
+      Discover FFmpeg installations across PATH, env vars, common directories, and managed installs.
+      --dir PATH                probe one explicit directory or executable path
+      --scan --roots D:\tools   recursive scan of explicit roots (root/drive scan requires Admin/root)
+      Schema: onemoreffmpeg.detect/v1`,
+	"validate": `  one-more-ffmpeg validate [--dir PATH | --ffmpeg EXE | --installation-id ID] [--json]
+      Validate an FFmpeg installation (version, license, trio binaries, SHA-256 fingerprint).
+      Auto-discovers when omitted; prompts interactively if multiple (CI/--json lists candidates + hint).
+      Schema: onemoreffmpeg.validate/v1`,
+	"capabilities": `  one-more-ffmpeg capabilities [all | <kind> | list <kind> | topic <topic> | options [basic|long|full] | common-args <expr> | inspect <expr...> | batch ...]
+      Probe FFmpeg capabilities with readable flag labels, ffmpeg.org doc links, and disk caching.
+      Kinds: encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, formats, muxers, demuxers,
+             devices, pix-fmts, layouts, sample-fmts, buildconf
+      Examples:
+        one-more-ffmpeg capabilities encoders --match nvenc
+        one-more-ffmpeg capabilities topic encoder=libopenh264
+        one-more-ffmpeg capabilities common-args [-bufsize|-crf]
+        one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down
+        one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,format=mp4
+      Flags: --dir, --ffmpeg, --installation-id, --cache-dir, --refresh, --no-cache, --match, --flags, --only, --help-topic
+      Schemas: capabilities/v1, capability-list/v1, capability-help/v1, capability-options/v1,
+               capability-common-args/v1, capability-inspect/v1, capability-batch/v1`,
+	"hardware": `  one-more-ffmpeg hardware [--include-virtual] [--no-runtime-probe] [--json]
+      [experimental] Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual),
+      render-node rw permissions (Linux), and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
+      --include-virtual         include software/virtual adapters (e.g. Basic Render Driver, llvmpipe)
+      --no-runtime-probe        skip dynamic shared-library runtime probes
+      Schema: onemoreffmpeg.hardware/v1`,
+	"preflight": `  one-more-ffmpeg preflight [flags]
+      [experimental] Run fast 1-2 frame short-chain FFmpeg probes (declared vs genuinely runnable)
+      for video/audio/image/subtitle encoders, decoders, hwaccels, filters, and output format compatibility.
+      Flags:
+        --scope auto|hardware|all      auto (default, host-matching HW + dynamic SW) | hardware | all
+        --codec <encoder>              single real FFmpeg encoder (e.g. h264_nvenc, aac, png, mov_text)
+        --codecs <e1,e2|all>           multiple real FFmpeg encoders (alias: --encoder);
+                                       use '+' with --format for combined mux probes (e.g. flv+aac)
+        --format <fmt>                 output format compatibility check (e.g. mp4, matroska, webm, image2)
+        --decoder <d1,d2>              targeted decoder probe(s)
+        --hwaccel <h1,h2>              targeted hwaccel initialization probe(s)
+        --filter <f1,f2>               targeted video/audio/hardware filter probe(s)
+        --no-hardware                  skip host hardware probe before running FFmpeg checks
+        --refresh / --no-cache         bypass or disable the 10-minute preflight disk cache
+      Examples:
+        one-more-ffmpeg preflight
+        one-more-ffmpeg preflight --codec h264_nvenc
+        one-more-ffmpeg preflight --codecs h264_nvenc,hevc_qsv,aac,png
+        one-more-ffmpeg preflight --format mp4 --codecs flv+aac,libx264,png
+        one-more-ffmpeg preflight --format image2
+      Schema: onemoreffmpeg.preflight/v1`,
+	"provider": `  one-more-ffmpeg provider <list|add|remove> [flags]
+      Manage built-in official and custom FFmpeg download providers.
+      provider list --json
+      provider add --id my --url https://.../ffmpeg.zip --sha256 <64hex> --apply
+      provider add --id mydir --mode directory --name ffmpeg --url https://host/ffmpeg --apply
+      provider remove --id my --apply
+      Note: provider add/remove are dry-run by default; pass --apply to write.`,
+	"resolve": `  one-more-ffmpeg resolve [--provider official|ID] [--variant gpl|lgpl] [--linkage static|shared] [--target OS/ARCH] [--json]
+      Resolve the latest (or pinned) FFmpeg release metadata and download asset manifest.
+      Default: official FFmpeg-Builds latest (gpl, static, master snapshot, x86_64).
+      Schema: onemoreffmpeg.resolve/v1`,
+	"download": `  one-more-ffmpeg download [--release release.json | --provider ID] [--dir DIR] [--max-bytes N] [--proxy URL] [--github-mirror M] [--json]
+      Download an FFmpeg archive and verify its SHA-256 checksum.
+      --release FILE            offline release JSON (accepts UTF-8/UTF-16; skips resolve)
+      --dir DIR                 absolute download directory
+      Schema: onemoreffmpeg.download/v1`,
+	"install": `  one-more-ffmpeg install [--release release.json] [--artifact ARCHIVE] [--apply] [--force] [--no-current] [--no-env] [--emit-trio-lock] [--system] [--json]
+      Install a downloaded FFmpeg archive into the managed root and configure PATH/env.
+      Dry-run by default; pass --apply to write. Journaled for rollback via 'journal rollback'.
+      Schema: onemoreffmpeg.install/v1`,
+	"uninstall": `  one-more-ffmpeg uninstall [--current|--root DIR|--installation-id ID|--release FILE|--provider P --release-tag T] [--unset-env] [--purge] [--apply] [--json]
+      Remove a managed FFmpeg installation (defaults to current or sole managed install).
+      Dry-run by default; moves to <data-root>/quarantine unless --purge is set.
+      Schema: onemoreffmpeg.uninstall/v1`,
+	"upgrade": `  one-more-ffmpeg upgrade [--save-old] [--dry-run|--check] [--force] [--no-env] [--json]
+      Upgrade the active managed FFmpeg installation to the latest release (applies by default).
+      Installs, verifies, and switches current BEFORE removing the previous version (--save-old keeps it).
+      Schema: onemoreffmpeg.upgrade/v1`,
+	"one-key-install-ffmpeg": `  one-more-ffmpeg one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--system] [--json]
+      Aliases: one-install, one-key-install
+      Resolves, downloads, verifies, installs FFmpeg, and configures PATH/env in one step (applies by default).
+      Schema: onemoreffmpeg.one-key-install/v1`,
+	"one-key-uninstall-ffmpeg": `  one-more-ffmpeg one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--purge] [--dry-run] [--no-env] [--system] [--json]
+      Aliases: one-uninstall, one-key-uninstall
+      Cleans managed PATH/env (preserved if another current install remains) and removes the target install (applies by default).
+      Schema: onemoreffmpeg.one-key-uninstall/v1`,
+	"completion": `  one-more-ffmpeg completion <install|detect|uninstall|bash|zsh|fish|pwsh|powershell> [flags]
+      Dynamic shell completion for bash, zsh, fish, pwsh, and Windows PowerShell 5 (cmd is NOT supported).
+      completion install [--shell S] [--path FILE] [--dry-run]   auto-detect shell & install hook
+      completion detect                                          show detected shell & profile path
+      completion <bash|zsh|fish|pwsh|powershell>                 print dynamic completion script
+      completion uninstall [--shell S] [--path FILE] [--dry-run] remove managed completion hook`,
+	"env": `  one-more-ffmpeg env <status|set|unset|rollback> [flags]
+      Inspect or manage FFmpeg PATH, shims, shell profiles, and ONE_MORE_FFMPEG_* variables.
+      env status --json
+      env set [--apply] [--no-path] [--no-variables] [--lae-compat] [--no-shell-rc] [--system]
+      env unset [--apply] [--system]
+      env rollback --journal <id> [--apply]`,
+	"doctor": `  one-more-ffmpeg doctor [--strict] [--json]
+      Run health diagnostics on managed FFmpeg installations, current pointer, PATH, and config.
+      Exits 0 by default, or non-zero (OMF-E6006) with --strict when unhealthy.
+      Schema: onemoreffmpeg.doctor/v1`,
+	"journal": `  one-more-ffmpeg journal <list|rollback> [flags]
+      Inspect recorded install/uninstall/env transactions or roll back a previous transaction.
+      journal list --json
+      journal rollback --journal <id> [--apply] [--json]`,
+	"update": `  one-more-ffmpeg update [--check|--apply|--recover] [--prerelease|--channel stable|prerelease] [--json]
+      Self-update the one-more-ffmpeg CLI binary (read-only dry-run by default).
+      --prerelease / --channel  select stable or prerelease+stable release channel
+      --apply                   download, verify SHA-256, and replace this binary
+      --recover                 recover from an interrupted update
+      Schema: onemoreffmpeg.update/v1`,
+}
+
+func resolveUsageCommand(name string) (canonical, section string, ok bool) {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return "", "", false
+	}
+	if mapped, found := commandUsageAliases[lower]; found {
+		lower = mapped
+	}
+	if sec, found := commandUsageSections[lower]; found {
+		return lower, sec, true
+	}
+	return "", "", false
+}
+
+func formatDetailedUsage(target string) (string, bool) {
+	if strings.TrimSpace(target) == "" {
+		return detailedUsage, true
+	}
+	canonical, section, ok := resolveUsageCommand(target)
+	if !ok {
+		return "", false
+	}
+	return fmt.Sprintf("OneMoreFFmpeg - detailed usage: %s\n\n%s\n\nRun 'one-more-ffmpeg %s --help' for the complete flag reference, or 'one-more-ffmpeg --usage' for all commands.\n",
+		canonical, section, canonical), true
+}

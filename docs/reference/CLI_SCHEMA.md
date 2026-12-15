@@ -77,7 +77,7 @@
 | `--github-mirror <MODE>` | `auto` | GitHub 资产下载加速：`auto`（直连失败回退 `gh-proxy.com`/`gh-proxy.org`）、`gh-proxy`（镜像优先）、`off`（仅直连）或逗号分隔 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |
 | `--log-level <LEVEL>` | 配置值或 `info` | 覆盖 `[log] level`；显式传入 `info`/`debug`/`trace`（或配置 `debug`/`trace`）时在 stderr 输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细 |
 | `--quiet` | false | 强制 `error` 级；与 `--log-level` 同时出现时 `--quiet` 优先，并抑制命令日志与进度条 |
-| `--in-detail-usage` | false | 打印内置完整使用指南并退出 0；与 `--json` 互斥（stdout 只留 JSON，冲突返回 `OMF-E1001`）。程序启动不再打印任何提示 |
+| `--in-detail-usage` / `--usage` | false | 打印内置使用指南并退出 0：不指定一级命令时输出完整总览；指定一级命令（如 `capabilities --usage`、`--usage download`、`one-install --in-detail-usage`）时仅输出该命令对应说明。与 `--json` 互斥（stdout 只留 JSON，冲突返回 `OMF-E1001`）；`--help <cmd>` 与 `<cmd> --help`、`help <cmd>` 同样按一级命令输出对应帮助 |
 
 配置加载顺序（已实现）：
 
@@ -653,7 +653,7 @@ provider 摘要：
 
 ---
 
-### 4.20 `preflight`（`v1.3.0-pre2` 实验性）
+### 4.20 `preflight`（`v1.3.0-pre3` 实验性）
 
 - `result.command`：`preflight`
 - `data.schema`：`onemoreffmpeg.preflight/v1`
@@ -663,16 +663,14 @@ provider 摘要：
 |---|---|---|
 | `experimental` | boolean | 可选；`v1.3.0-pre*` 预览期为 `true`，转正后省略 |
 | `installation_id` | string | 执行短链实测的目标 FFmpeg 安装 ID |
-| `fingerprint` | string | 64 位小写 SHA-256（绑定安装指纹、主机 GPU/运行库、scope/prefer/目标与超时），用于缓存复用与失效 |
-| `scope` | string | `auto` \| `hardware` \| `all` \| `targeted` \| `muxer` |
-| `prefer` | string | 可选；`balanced` \| `speed` \| `quality` |
+| `fingerprint` | string | 64 位小写 SHA-256（绑定安装指纹、主机 GPU/运行库、scope/format/目标编码器与超时），用于缓存复用与失效 |
+| `scope` | string | `auto` \| `hardware` \| `all` \| `targeted` \| `format` |
 | `collected_at` | string | RFC3339 UTC 实测时间戳 |
 | `cache_hit` | boolean | 可选；命中预检缓存时为 `true`（未命中省略） |
 | `hardware_summary` | object | 可选；主机 OS/Arch/WSL/核数/SIMD/GPU 厂商与列表/`candidate_backends` 精简摘要 |
 | `summary` | object | 四态聚合计数：`total`、`supported`、`declared_but_failed`、`not_declared`、`skipped` |
-| `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`\|`muxer_codec`）、`name`、`media_type`、`codec_family`、`backend`、`declared`、`status`、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
-| `muxer_probes[]` | array | 容器 × 编码短链实测：`muxer`、`video_encoder`、`audio_encoder`、`codec_key`、`declared`、`status`、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
-| `recommendations[]` | array | 基于 `expr-lang/expr` 规则引擎生成的编解码推荐：`codec`、`rule_id`、`decode_hwaccel`、`video_encoder`、`software_fallback`、`filter_chain_hint`、`reason`、`low_bitrate_note`、`alternatives[]` |
+| `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`）、`name`、`media_type`（`video`\|`audio`\|`image`\|`subtitle`\|`hardware`）、`codec_family`、`backend`、`declared`、`status`、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
+| `format_probes[]` | array | 输出格式 × 编码器短链实测：`format`、`encoders[]`（单个编码器或 `+` 组合，如 `["flv","aac"]`）、`media_types[]`、`codec_key`、`declared`、`status`、`failure_reason`（不兼容时为 `format_incompatible`）、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
 | `warnings[]` | array | 警告数组 |
 
 ---

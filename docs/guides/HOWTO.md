@@ -137,7 +137,7 @@ one-more-ffmpeg doctor                       # healthy: true
 | `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
 | `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
 | `hardware` | `[experimental]`（`v1.3.0-pre1`）探测本机 CPU/SIMD、内存、核显/独显与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
-| `preflight` | `[experimental]`（`v1.3.0-pre2`）1～2 帧 `lavfi` 短链实测“声明 vs 真实可运行”、容器 × 编码兼容性（`--muxer`），并由 `expr-lang/expr` 输出硬件解码/编码/软编回退推荐（默认 `--scope auto`，支持 `--prefer speed\|balanced\|quality`） | 否（只读，写缓存文件） |
+| `preflight` | `[experimental]`（`v1.3.0-pre3`）1～2 帧短链实测“声明 vs 真实可运行”与输出格式兼容性（`--format`），`--codec` 查单个、`--codecs`（别名 `--encoder`）查多个真实编码器（视频/音频/图像/字幕自动识别，`+` 组合同容器探测，动态读取 FFmpeg 构建支持列表） | 否（只读，写缓存文件） |
 | `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
 > **按需查看可复现 FFmpeg 命令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 命令行以保持终端清爽；如需查看并手动复现 OneMoreFFmpeg 实际执行的 FFmpeg 指令，传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
@@ -347,7 +347,7 @@ omf update --json                # 机器可读输出；外部程序据此决定
 
 ## 12. 下一步
 
-- 内置完整教程：`omf --in-detail-usage`
+- 内置完整教程：`omf --usage`（或 `omf --in-detail-usage`）；查看单个一级命令用法：`omf capabilities --usage`、`omf --help one-install`
 - 完整使用手册：[`USAGE.md`](USAGE.md)
 - 能力探测、`inspect` 与 `batch`：[`CAPABILITIES.md`](../reference/CAPABILITIES.md)
 - 系统要求与权限模型：[`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)

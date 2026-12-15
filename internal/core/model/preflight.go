@@ -61,38 +61,26 @@ type PreflightCheck struct {
 	RawStderr     string `json:"raw_stderr,omitempty"`
 }
 
-// PreflightMuxerProbe records one container x codec compatibility probe.
-type PreflightMuxerProbe struct {
-	Muxer         string `json:"muxer"`
-	VideoEncoder  string `json:"video_encoder,omitempty"`
-	AudioEncoder  string `json:"audio_encoder,omitempty"`
-	CodecKey      string `json:"codec_key,omitempty"`
-	Declared      bool   `json:"declared"`
-	Status        string `json:"status"`
-	FailureReason string `json:"failure_reason,omitempty"`
-	Hint          string `json:"hint,omitempty"`
-	CommandLine   string `json:"command_line,omitempty"`
-	ExitCode      int    `json:"exit_code,omitempty"`
-	DurationMs    int64  `json:"duration_ms"`
-	StderrSummary string `json:"stderr_summary,omitempty"`
-	RawStderr     string `json:"raw_stderr,omitempty"`
+// PreflightFormatProbe records one output format x encoder(s) compatibility probe.
+// Encoders may contain one encoder (video, audio, image, or subtitle) or multiple
+// encoders combined via '+' in the same container (e.g. flv+aac).
+type PreflightFormatProbe struct {
+	Format        string   `json:"format"`
+	Encoders      []string `json:"encoders"`
+	MediaTypes    []string `json:"media_types,omitempty"`
+	CodecKey      string   `json:"codec_key,omitempty"`
+	Declared      bool     `json:"declared"`
+	Status        string   `json:"status"`
+	FailureReason string   `json:"failure_reason,omitempty"`
+	Hint          string   `json:"hint,omitempty"`
+	CommandLine   string   `json:"command_line,omitempty"`
+	ExitCode      int      `json:"exit_code,omitempty"`
+	DurationMs    int64    `json:"duration_ms"`
+	StderrSummary string   `json:"stderr_summary,omitempty"`
+	RawStderr     string   `json:"raw_stderr,omitempty"`
 }
 
-// PreflightCodecRecommendation is produced by the declarative expr-lang/expr
-// hardware acceleration rule engine for one target codec family.
-type PreflightCodecRecommendation struct {
-	Codec            string   `json:"codec"`
-	RuleID           string   `json:"rule_id"`
-	DecodeHWAccel    string   `json:"decode_hwaccel,omitempty"`
-	VideoEncoder     string   `json:"video_encoder"`
-	SoftwareFallback string   `json:"software_fallback,omitempty"`
-	FilterChainHint  string   `json:"filter_chain_hint,omitempty"`
-	Reason           string   `json:"reason"`
-	LowBitrateNote   string   `json:"low_bitrate_note,omitempty"`
-	Alternatives     []string `json:"alternatives,omitempty"`
-}
-
-// PreflightSummary aggregates four-state probe counts across checks and muxer probes.
+// PreflightSummary aggregates four-state probe counts across checks and format probes.
 type PreflightSummary struct {
 	Total             int `json:"total"`
 	Supported         int `json:"supported"`
@@ -103,20 +91,18 @@ type PreflightSummary struct {
 
 // PreflightData is the data payload of `one-more-ffmpeg preflight --json`.
 type PreflightData struct {
-	Schema          string                         `json:"schema"`
-	Experimental    bool                           `json:"experimental,omitempty"`
-	InstallationID  string                         `json:"installation_id"`
-	Fingerprint     string                         `json:"fingerprint"`
-	Scope           string                         `json:"scope"`
-	Prefer          string                         `json:"prefer,omitempty"`
-	CollectedAt     string                         `json:"collected_at"`
-	CacheHit        bool                           `json:"cache_hit,omitempty"`
-	HardwareSummary *HardwareSummary               `json:"hardware_summary,omitempty"`
-	Summary         PreflightSummary               `json:"summary"`
-	Checks          []PreflightCheck               `json:"checks"`
-	MuxerProbes     []PreflightMuxerProbe          `json:"muxer_probes"`
-	Recommendations []PreflightCodecRecommendation `json:"recommendations"`
-	Warnings        []Warning                      `json:"warnings"`
+	Schema          string                 `json:"schema"`
+	Experimental    bool                   `json:"experimental,omitempty"`
+	InstallationID  string                 `json:"installation_id"`
+	Fingerprint     string                 `json:"fingerprint"`
+	Scope           string                 `json:"scope"`
+	CollectedAt     string                 `json:"collected_at"`
+	CacheHit        bool                   `json:"cache_hit,omitempty"`
+	HardwareSummary *HardwareSummary       `json:"hardware_summary,omitempty"`
+	Summary         PreflightSummary       `json:"summary"`
+	Checks          []PreflightCheck       `json:"checks"`
+	FormatProbes    []PreflightFormatProbe `json:"format_probes"`
+	Warnings        []Warning              `json:"warnings"`
 }
 
 // Normalize replaces nil slices with empty slices so JSON output is stable.
@@ -128,11 +114,14 @@ func (p PreflightData) Normalize() PreflightData {
 	if p.Checks == nil {
 		p.Checks = []PreflightCheck{}
 	}
-	if p.MuxerProbes == nil {
-		p.MuxerProbes = []PreflightMuxerProbe{}
-	}
-	if p.Recommendations == nil {
-		p.Recommendations = []PreflightCodecRecommendation{}
+	if p.FormatProbes == nil {
+		p.FormatProbes = []PreflightFormatProbe{}
+	} else {
+		for i := range p.FormatProbes {
+			if p.FormatProbes[i].Encoders == nil {
+				p.FormatProbes[i].Encoders = []string{}
+			}
+		}
 	}
 	if p.Warnings == nil {
 		p.Warnings = []Warning{}
@@ -151,13 +140,13 @@ func (p PreflightData) StripRaw() PreflightData {
 		}
 		p.Checks = checks
 	}
-	if len(p.MuxerProbes) > 0 {
-		muxers := make([]PreflightMuxerProbe, len(p.MuxerProbes))
-		for i, m := range p.MuxerProbes {
-			m.RawStderr = ""
-			muxers[i] = m
+	if len(p.FormatProbes) > 0 {
+		formats := make([]PreflightFormatProbe, len(p.FormatProbes))
+		for i, f := range p.FormatProbes {
+			f.RawStderr = ""
+			formats[i] = f
 		}
-		p.MuxerProbes = muxers
+		p.FormatProbes = formats
 	}
 	return p
 }

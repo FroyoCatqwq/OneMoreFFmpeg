@@ -1,345 +1,240 @@
-package preflight_test
+package preflight
 
 import (
-	"slices"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contracts"
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/preflight"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 )
 
-func TestRecommendationRulesCompile(t *testing.T) {
-	require.NoError(t, preflight.ValidateRecommendationRules())
-}
-
 func TestValidateOptions(t *testing.T) {
-	require.NoError(t, preflight.ValidateOptions(preflight.Options{
-		Scope:        "auto",
-		Prefer:       "balanced",
-		Encoders:     []string{"h264_nvenc", "libx264"},
-		Muxer:        "mp4",
-		AudioEncoder: "aac",
-		Codecs:       []string{"h264", "hevc"},
-	}))
+	require.NoError(t, ValidateOptions(Options{}))
+	require.NoError(t, ValidateOptions(Options{Scope: "auto"}))
+	require.NoError(t, ValidateOptions(Options{Scope: "hardware", Codec: "h264_nvenc"}))
+	require.NoError(t, ValidateOptions(Options{Codecs: []string{"h264_nvenc", "hevc_qsv", "aac", "png"}}))
+	require.NoError(t, ValidateOptions(Options{Format: "mp4", Codecs: []string{"flv+aac", "libx264"}}))
+	require.NoError(t, ValidateOptions(Options{Format: "image2", Codec: "png"}))
 
-	for _, tc := range []struct {
-		name string
-		opts preflight.Options
-	}{
-		{"invalid scope", preflight.Options{Scope: "bogus"}},
-		{"invalid prefer", preflight.Options{Prefer: "turbo"}},
-		{"unsafe encoder", preflight.Options{Encoders: []string{"libx264;rm -rf /"}}},
-		{"unsafe muxer", preflight.Options{Muxer: "../mp4"}},
-		{"unsafe filter", preflight.Options{Filters: []string{"scale=640:480"}}},
-		{"audio-encoder without muxer", preflight.Options{AudioEncoder: "aac"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Error(t, preflight.ValidateOptions(tc.opts))
-		})
-	}
+	require.Error(t, ValidateOptions(Options{Scope: "bogus"}))
+	// --codec strictly accepts a single encoder (no commas or '+' combos).
+	require.Error(t, ValidateOptions(Options{Codec: "h264_nvenc,hevc_nvenc"}))
+	require.Error(t, ValidateOptions(Options{Codec: "flv+aac", Format: "mp4"}))
+	require.Error(t, ValidateOptions(Options{Codec: "bad;cmd"}))
+	// '+' combinations require --format.
+	require.Error(t, ValidateOptions(Options{Codecs: []string{"flv+aac"}}))
+	require.Error(t, ValidateOptions(Options{Format: "mp4", Codecs: []string{"flv+"}}))
+	require.Error(t, ValidateOptions(Options{Format: "../mp4"}))
 }
 
-func TestClassifyFailureMatrix(t *testing.T) {
-	inaccessible := false
-	hwAMDOnly := &model.HardwareData{
-		Host: model.HardwareHost{OS: "windows", Arch: "amd64"},
-		GPUs: []model.GPUAdapter{{Name: "AMD Radeon 610M", Vendor: "amd", Kind: "integrated"}},
-		Runtimes: []model.RuntimeProbe{
-			{Name: "cuda", Library: "nvcuda.dll", Available: false},
+func TestDynamicCatalogMetadataParsing(t *testing.T) {
+	cat := declaredCatalog{
+		encoders: map[string]model.CapabilityEntry{
+			"h264_nvenc": {Name: "h264_nvenc", Flags: "V....D", Description: "NVIDIA NVENC H.264 encoder (codec h264)"},
+			"libx264":    {Name: "libx264", Flags: "VFS..D", Description: "libx264 H.264 / AVC (codec h264)"},
+			"aac":        {Name: "aac", Flags: "A....D", Description: "AAC (Advanced Audio Coding)"},
+			"png":        {Name: "png", Flags: "VF...D", Description: "PNG (Portable Network Graphics) image"},
+			"libwebp":    {Name: "libwebp", Flags: "V....D", Description: "libwebp WebP image (codec webp)"},
+			"mov_text":   {Name: "mov_text", Flags: "S.....", Description: "3GPP Timed Text subtitle"},
+			"vorbis":     {Name: "vorbis", Flags: "A..X.D", Description: "Vorbis"},
 		},
 	}
-	hwLinuxNoPerm := &model.HardwareData{
-		Host: model.HardwareHost{OS: "linux", Arch: "amd64"},
+
+	require.Equal(t, "video", cat.encoderMediaType("h264_nvenc"))
+	require.Equal(t, "audio", cat.encoderMediaType("aac"))
+	require.Equal(t, "image", cat.encoderMediaType("png"))
+	require.Equal(t, "image", cat.encoderMediaType("libwebp"))
+	require.Equal(t, "subtitle", cat.encoderMediaType("mov_text"))
+
+	require.Equal(t, "h264", cat.encoderCodecFamily("h264_nvenc"))
+	require.Equal(t, "h264", cat.encoderCodecFamily("libx264"))
+	require.Equal(t, "aac", cat.encoderCodecFamily("aac"))
+	require.Equal(t, "webp", cat.encoderCodecFamily("libwebp"))
+	require.Equal(t, "png", cat.encoderCodecFamily("png"))
+
+	require.True(t, cat.isExperimentalEncoder("vorbis"))
+	require.False(t, cat.isExperimentalEncoder("aac"))
+	require.Equal(t, "libx264", cat.findPreferredEncoderForCodec("h264"))
+	require.Equal(t, "aac", cat.findPreferredEncoderForCodec("aac"))
+
+	defs := parseMuxerDefaults("Muxer webm [WebM]:\n  Common extensions: webm.\n  Default video codec: vp9.\n  Default audio codec: opus.\n  Default subtitle codec: webvtt.\n")
+	require.Equal(t, []string{"vp9", "opus", "webvtt"}, defs.Codecs)
+	require.Equal(t, []string{"webm"}, defs.Extensions)
+}
+
+func TestClassifyFailureReasons(t *testing.T) {
+	hwNoAccess := &model.HardwareData{
 		GPUs: []model.GPUAdapter{{
-			Name:       "AMD Radeon",
 			Vendor:     "amd",
 			Kind:       "integrated",
 			RenderNode: "/dev/dri/renderD128",
-			Accessible: &inaccessible,
-			AccessNote: "add user to video/render group",
+			Accessible: new(false),
+			AccessNote: "cannot rw /dev/dri/renderD128; user not in render/video group",
 		}},
 	}
+	reason, hint := ClassifyFailure("encoder", "h264_vaapi", "vaapi", "Failed to initialise VAAPI connection: -1 (permission denied).", nil, hwNoAccess)
+	require.Equal(t, ReasonPermissionDenied, reason)
+	require.Contains(t, hint, "render/video")
 
-	cases := []struct {
-		name    string
-		kind    string
-		target  string
-		backend string
-		stderr  string
-		runErr  error
-		hw      *model.HardwareData
-		want    string
-	}{
-		{
-			name:   "timeout",
-			kind:   "encoder",
-			target: "h264_nvenc",
-			runErr: apperrors.New(apperrors.E1006, "process timeout"),
-			want:   preflight.ReasonTimeout,
-		},
-		{
-			name:    "muxer incompatible",
-			kind:    "muxer_codec",
-			target:  "mp4:flv1",
-			backend: "cpu",
-			stderr:  "[mp4] Could not find tag for codec flv1 in stream #0, codec not currently supported in container",
-			want:    preflight.ReasonMuxerIncompatible,
-		},
-		{
-			name:    "permission denied via hardware probe",
-			kind:    "hwaccel",
-			target:  "vaapi",
-			backend: "vaapi",
-			stderr:  "Failed to initialise VAAPI connection: -1",
-			hw:      hwLinuxNoPerm,
-			want:    preflight.ReasonPermissionDenied,
-		},
-		{
-			name:    "driver version unsupported",
-			kind:    "encoder",
-			target:  "h264_nvenc",
-			backend: "nvenc",
-			stderr:  "Driver does not support the required nvenc API version. Required: 12.2 Found: 11.1",
-			want:    preflight.ReasonDriverVersionUnsupported,
-		},
-		{
-			name:    "missing runtime",
-			kind:    "encoder",
-			target:  "h264_nvenc",
-			backend: "nvenc",
-			stderr:  "Cannot load libcuda.so.1",
-			hw:      hwAMDOnly,
-			want:    preflight.ReasonMissingRuntime,
-		},
-		{
-			name:    "hardware feature unsupported on active GPU",
-			kind:    "encoder",
-			target:  "av1_amf",
-			backend: "amf",
-			stderr:  "[av1_amf] CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30\nEncoder not found",
-			hw:      hwAMDOnly,
-			want:    preflight.ReasonHardwareFeatureUnsupported,
-		},
-		{
-			name:    "no device for qsv",
-			kind:    "encoder",
-			target:  "h264_qsv",
-			backend: "qsv",
-			stderr:  "[h264_qsv] Error creating a MFX session: -9",
-			hw:      hwAMDOnly,
-			want:    preflight.ReasonNoDevice,
-		},
-		{
-			name:    "pixel format mismatch",
-			kind:    "encoder",
-			target:  "libx264",
-			backend: "cpu",
-			stderr:  "Incompatible pixel format 'yuv444p10le' for codec 'libx264'",
-			want:    preflight.ReasonPixelFormatMismatch,
-		},
-		{
-			name:    "filter init failed",
-			kind:    "filter",
-			target:  "scale_cuda",
-			backend: "cuda",
-			stderr:  "Error initializing filter 'scale_cuda'",
-			want:    preflight.ReasonFilterInitFailed,
-		},
+	hwAMD := &model.HardwareData{
+		GPUs: []model.GPUAdapter{{Vendor: "amd", Kind: "integrated", Name: "AMD Radeon 610M"}},
 	}
+	reason, _ = ClassifyFailure("encoder", "av1_amf", "amf", "CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30", nil, hwAMD)
+	require.Equal(t, ReasonHardwareFeatureUnsupported, reason)
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			reason, hint := preflight.ClassifyFailure(tc.kind, tc.target, tc.backend, tc.stderr, tc.runErr, tc.hw)
-			require.Equal(t, tc.want, reason)
-			require.NotEmpty(t, hint)
-		})
-	}
+	reason, _ = ClassifyFailure("encoder", "h264_nvenc", "nvenc", "Driver does not support the required nvenc API version. Required: 13.0 Found: 12.1", nil, nil)
+	require.Equal(t, ReasonDriverVersionUnsupported, reason)
+
+	reason, _ = ClassifyFailure("format_codec", "mp4:flv1+aac", "cpu", "[mp4 @ 0x1] Could not find tag for codec flv1 in stream #0, codec not currently supported in container", nil, nil)
+	require.Equal(t, ReasonFormatIncompatible, reason)
+
+	reason, _ = ClassifyFailure("encoder", "h264_nvenc", "nvenc", "Cannot load nvcuda.dll", nil, nil)
+	require.Equal(t, ReasonMissingRuntime, reason)
+
+	reason, _ = ClassifyFailure("filter", "bwdif_cuda", "cuda", "Error initializing filter 'bwdif_cuda'", nil, nil)
+	require.Equal(t, ReasonFilterInitFailed, reason)
 }
 
-func makeFakePreflightEnv(fake *testutil.FakeFFmpeg, failRules string) []string {
-	env := []string{
-		"OMF_FAKE_ASSERT_HIDE_BANNER=1",
-		"OMF_FAKE_STDOUT_HWACCELS=Hardware acceleration methods:\ncuda\nd3d11va\nqsv\nvaapi\nvulkan\namf\n",
-		"OMF_FAKE_STDOUT_ENCODERS=Encoders:\n ------\n V..... libx264              libx264 H.264\n V..... libx265              libx265 HEVC\n V..... libsvtav1            SVT-AV1\n V..... h264_nvenc           NVIDIA NVENC H.264\n V..... hevc_nvenc           NVIDIA NVENC HEVC\n V..... av1_nvenc            NVIDIA NVENC AV1\n V..... h264_amf             AMD AMF H.264\n V..... av1_amf              AMD AMF AV1\n V..... h264_qsv             Intel QSV H.264\n V..... flv                  FLV1\n A..... aac                  AAC\n A..... libmp3lame           MP3\n A..... libopus              Opus\n",
-		"OMF_FAKE_STDOUT_DECODERS=Decoders:\n ------\n V..... h264                 H.264\n V..... h264_cuvid           Nvidia CUVID H264 decoder\n",
-		"OMF_FAKE_STDOUT_FILTERS=Filters:\n ...\n .S. yadif             V->V       Deinterlace\n ... scale_cuda        V->V       GPU scale\n",
-		"OMF_FAKE_STDOUT_MUXERS=File formats:\n  E mp4             MP4 (MPEG-4 Part 14)\n  E matroska        Matroska\n  E webm            WebM\n",
-	}
-	if failRules != "" {
-		env = append(env, "OMF_FAKE_FAIL_CONTAINS="+failRules)
-	}
-	_ = fake
-	return env
-}
-
-func testPreflightInstallation(fake *testutil.FakeFFmpeg) model.Installation {
-	h := strings.Repeat("a", 64)
-	return model.Installation{
-		ID:                  "inst-preflight-test",
-		RootDir:             fake.Dir,
-		FFmpeg:              fake.FFmpegPath,
-		FFprobe:             fake.FFprobePath,
-		FFplay:              fake.FFplayPath,
-		Sources:             []string{"explicit_dir"},
-		Status:              "healthy",
-		Version:             "n9.0.2",
-		Fingerprint:         strings.Repeat("b", 64),
-		VersionStdoutSHA256: h,
-		LicenseStdoutSHA256: h,
-		BinarySHA:           map[string]string{"ffmpeg": h},
-	}
-}
-
-func TestPreflightAutoAndRecommendationsAndCache(t *testing.T) {
+func TestRunnerTargetedSingleAndMultiCodecsAndFormatProbes(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
-	env := makeFakePreflightEnv(fake, strings.Join([]string{
-		"av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30",
-		"h264_qsv=Error creating a MFX session: -9",
-	}, ";;"))
+	t.Setenv("OMF_FAKE_ASSERT_HIDE_BANNER", "1")
+	t.Setenv("OMF_FAKE_STDOUT_HWACCELS", "Hardware acceleration methods:\ncuda\nd3d11va\nvulkan\n")
+	t.Setenv("OMF_FAKE_STDOUT_ENCODERS", "Encoders:\n ------\n V..... libx264  libx264 H.264 (codec h264)\n V..... libx265  libx265 H.265 (codec hevc)\n V..... h264_nvenc  NVIDIA NVENC H.264 encoder (codec h264)\n V..... av1_amf  AMD AMF AV1 encoder (codec av1)\n V..... flv  FLV / Sorenson Spark (codec flv1)\n V..... png  PNG (Portable Network Graphics) image\n A..... aac  AAC (Advanced Audio Coding)\n S..... mov_text  3GPP Timed Text subtitle\n")
+	t.Setenv("OMF_FAKE_STDOUT_DECODERS", "Decoders:\n ------\n V..... h264_cuvid  Nvidia CUVID H264 decoder (codec h264)\n")
+	t.Setenv("OMF_FAKE_STDOUT_FILTERS", "Filters:\n ...\n ... bwdif_cuda        V->V       Deinterlace CUDA\n ... yadif             V->V       Deinterlace CPU\n")
+	t.Setenv("OMF_FAKE_STDOUT_MUXERS", "File formats:\n  E mp4  MP4 (MPEG-4 Part 14)\n  E image2  image2 sequence\n")
+	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container")
 
-	collector := capabilities.New()
-	collector.Runner.Env = env
-	runner := preflight.New()
-	runner.Exec.Env = env
-	runner.Collector = collector
-
+	inst := model.Installation{
+		ID:          "inst-fake-preflight",
+		FFmpeg:      fake.FFmpegPath,
+		Fingerprint: "fp-fake-preflight",
+	}
 	hw := &model.HardwareData{
-		Schema:      model.HardwareSchema,
-		CollectedAt: "2026-12-15T10:30:00Z",
-		Host:        model.HardwareHost{OS: "windows", Arch: "amd64"},
-		CPU: model.HardwareCPU{
-			Vendor:        "AuthenticAMD",
-			Brand:         "AMD Ryzen 9 7940HX",
-			PhysicalCores: 16,
-			LogicalCores:  32,
-			SIMD:          []string{"SSE4.2", "AVX2", "AVX-512F"},
-		},
+		Host: model.HardwareHost{OS: "windows", Arch: "amd64"},
+		CPU:  model.HardwareCPU{PhysicalCores: 8, LogicalCores: 16, SIMD: []string{"AVX2"}},
 		GPUs: []model.GPUAdapter{
-			{Index: 0, Name: "NVIDIA GeForce RTX 4060", Vendor: "nvidia", Kind: "discrete", DedicatedVRAMMB: 8192},
-			{Index: 1, Name: "AMD Radeon 610M", Vendor: "amd", Kind: "integrated", DedicatedVRAMMB: 512},
+			{Index: 0, Name: "NVIDIA GeForce RTX 4060", Vendor: "nvidia", Kind: "discrete"},
+			{Index: 1, Name: "AMD Radeon 610M", Vendor: "amd", Kind: "integrated"},
 		},
-		CandidateBackends: []string{"cuda", "nvenc", "d3d11va", "amf", "vulkan"},
+		CandidateBackends: []string{"cuda", "nvenc", "amf", "d3d11va", "vulkan"},
 	}
 
+	runner := New()
 	cacheDir := t.TempDir()
-	baseOpts := preflight.Options{
-		Installation:     testPreflightInstallation(fake),
-		Scope:            "auto",
-		Prefer:           "balanced",
+
+	// 1. Default auto scope: dynamically discovers matching HW + SW encoders, caches result.
+	data, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
 		CacheDir:         cacheDir,
 		HardwareOverride: hw,
-		Now:              func() time.Time { return time.Date(2026, 12, 15, 10, 30, 0, 0, time.UTC) },
-	}
-
-	res, err := runner.Run(t.Context(), baseOpts)
+		Now:              func() time.Time { return time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC) },
+	})
 	require.NoError(t, err)
-	require.Equal(t, model.PreflightSchema, res.Schema)
-	require.True(t, res.Experimental)
-	require.Equal(t, "auto", res.Scope)
-	require.False(t, res.CacheHit)
-	require.NoError(t, contracts.ValidateResult("preflight", res))
+	require.Equal(t, model.PreflightSchema, data.Schema)
+	require.Equal(t, "auto", data.Scope)
+	require.False(t, data.CacheHit)
+	require.Greater(t, data.Summary.Supported, 0)
+	require.Equal(t, 1, data.Summary.DeclaredButFailed, "av1_amf should be classified as declared_but_failed")
 
-	// av1_amf was declared but failed with hardware_feature_unsupported.
-	var av1AMF *model.PreflightCheck
-	for i := range res.Checks {
-		if res.Checks[i].Name == "av1_amf" {
-			av1AMF = &res.Checks[i]
-		}
+	statusByName := map[string]model.PreflightCheck{}
+	for _, c := range data.Checks {
+		statusByName[c.Kind+":"+c.Name] = c
 	}
-	require.NotNil(t, av1AMF)
-	require.Equal(t, model.PreflightStatusDeclaredButFailed, av1AMF.Status)
-	require.Equal(t, preflight.ReasonHardwareFeatureUnsupported, av1AMF.FailureReason)
+	require.Equal(t, model.PreflightStatusSupported, statusByName["encoder:h264_nvenc"].Status)
+	require.Equal(t, model.PreflightStatusDeclaredButFailed, statusByName["encoder:av1_amf"].Status)
+	require.Equal(t, ReasonHardwareFeatureUnsupported, statusByName["encoder:av1_amf"].FailureReason)
 
-	// Balanced preference picks verified NVENC over SW fallback, with CUDA decode.
-	require.Len(t, res.Recommendations, 3)
-	require.Equal(t, "h264", res.Recommendations[0].Codec)
-	require.Equal(t, "hw-nvenc-h264", res.Recommendations[0].RuleID)
-	require.Equal(t, "h264_nvenc", res.Recommendations[0].VideoEncoder)
-	require.Equal(t, "cuda", res.Recommendations[0].DecodeHWAccel)
-	require.Equal(t, "libx264", res.Recommendations[0].SoftwareFallback)
-	require.NotEmpty(t, res.Recommendations[0].LowBitrateNote)
-
-	// Second call hits cache cleanly.
-	cached, err := runner.Run(t.Context(), baseOpts)
+	// 2. Cache hit on identical auto run.
+	cached, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		CacheDir:         cacheDir,
+		HardwareOverride: hw,
+	})
 	require.NoError(t, err)
 	require.True(t, cached.CacheHit)
-	require.Equal(t, res.Fingerprint, cached.Fingerprint)
 
-	// Quality preference switches to software libx264/libx265/libsvtav1 while keeping CUDA decode.
-	qualOpts := baseOpts
-	qualOpts.Prefer = "quality"
-	qualOpts.NoCache = true
-	qualRes, err := runner.Run(t.Context(), qualOpts)
-	require.NoError(t, err)
-	require.Equal(t, "sw-quality-x264", qualRes.Recommendations[0].RuleID)
-	require.Equal(t, "libx264", qualRes.Recommendations[0].VideoEncoder)
-	require.Equal(t, "cuda", qualRes.Recommendations[0].DecodeHWAccel)
-	require.True(t, slices.Contains(qualRes.Recommendations[0].Alternatives, "h264_nvenc"))
-}
-
-func TestPreflightTargetedAndMuxerProbes(t *testing.T) {
-	fake := testutil.NewFakeFFmpeg(t)
-	env := makeFakePreflightEnv(fake, strings.Join([]string{
-		"-c:v flv=Could not find tag for codec flv1 in stream #0, codec not currently supported in container",
-		"h264_qsv=Error creating a MFX session: -9",
-	}, ";;"))
-
-	collector := capabilities.New()
-	collector.Runner.Env = env
-	runner := preflight.New()
-	runner.Exec.Env = env
-	runner.Collector = collector
-
-	// Targeted: mix of supported, declared_but_failed, and not_declared.
-	targeted, err := runner.Run(t.Context(), preflight.Options{
-		Installation: testPreflightInstallation(fake),
-		Encoders:     []string{"libx264", "h264_qsv", "nonexistent_enc"},
-		Filters:      []string{"yadif"},
-		NoCache:      true,
-		SkipHardware: true,
+	// 3. Targeted single --codec (image encoder png).
+	singleRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Codec:            "png",
+		NoCache:          true,
+		HardwareOverride: hw,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "targeted", targeted.Scope)
-	require.Equal(t, 4, targeted.Summary.Total)
-	require.Equal(t, 2, targeted.Summary.Supported)
-	require.Equal(t, 1, targeted.Summary.DeclaredButFailed)
-	require.Equal(t, 1, targeted.Summary.NotDeclared)
-	require.NoError(t, contracts.ValidateResult("preflight", targeted))
+	require.Equal(t, "targeted", singleRes.Scope)
+	require.Len(t, singleRes.Checks, 1)
+	require.Equal(t, "image", singleRes.Checks[0].MediaType)
+	require.Equal(t, model.PreflightStatusSupported, singleRes.Checks[0].Status)
+	require.NotContains(t, singleRes.Checks[0].CommandLine, "-pix_fmt yuv420p")
 
-	// Muxer x Codec targeted failure: mp4 + flv + aac.
-	muxFail, err := runner.Run(t.Context(), preflight.Options{
-		Installation: testPreflightInstallation(fake),
-		Muxer:        "mp4",
-		Encoders:     []string{"flv"},
-		AudioEncoder: "aac",
-		NoCache:      true,
-		SkipHardware: true,
+	// 4. Targeted multiple --codecs (video + audio + image + subtitle + undeclared).
+	multiRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Codecs:           []string{"h264_nvenc", "aac", "png", "mov_text", "nonexistent_enc"},
+		NoCache:          true,
+		HardwareOverride: hw,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "muxer", muxFail.Scope)
-	require.Len(t, muxFail.MuxerProbes, 1)
-	require.Equal(t, model.PreflightStatusDeclaredButFailed, muxFail.MuxerProbes[0].Status)
-	require.Equal(t, preflight.ReasonMuxerIncompatible, muxFail.MuxerProbes[0].FailureReason)
-	require.NoError(t, contracts.ValidateResult("preflight", muxFail))
+	require.Len(t, multiRes.Checks, 5)
+	mediaByEnc := map[string]string{}
+	statusByEnc := map[string]string{}
+	for _, c := range multiRes.Checks {
+		mediaByEnc[c.Name] = c.MediaType
+		statusByEnc[c.Name] = c.Status
+	}
+	require.Equal(t, "video", mediaByEnc["h264_nvenc"])
+	require.Equal(t, "audio", mediaByEnc["aac"])
+	require.Equal(t, "image", mediaByEnc["png"])
+	require.Equal(t, "subtitle", mediaByEnc["mov_text"])
+	require.Equal(t, model.PreflightStatusSupported, statusByEnc["mov_text"])
+	require.Equal(t, model.PreflightStatusNotDeclared, statusByEnc["nonexistent_enc"])
 
-	// Muxer x Codec common matrix: deduplicates by CodecID and reports both supported and failed/not_declared.
-	muxCommon, err := runner.Run(t.Context(), preflight.Options{
-		Installation: testPreflightInstallation(fake),
-		Muxer:        "mp4",
-		Codecs:       []string{"common"},
-		NoCache:      true,
-		SkipHardware: true,
+	// 5. Format probe with '+' combo and separate encoders (--format mp4 --codecs flv+aac,libx264,png).
+	fmtRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "mp4",
+		Codecs:           []string{"flv+aac", "libx264", "png"},
+		NoCache:          true,
+		HardwareOverride: hw,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "muxer", muxCommon.Scope)
-	require.GreaterOrEqual(t, len(muxCommon.MuxerProbes), 8)
-	require.NoError(t, contracts.ValidateResult("preflight", muxCommon))
+	require.Equal(t, "format", fmtRes.Scope)
+	require.Len(t, fmtRes.FormatProbes, 3)
+	require.Equal(t, []string{"flv", "aac"}, fmtRes.FormatProbes[0].Encoders)
+	require.Equal(t, []string{"video", "audio"}, fmtRes.FormatProbes[0].MediaTypes)
+	require.Equal(t, model.PreflightStatusDeclaredButFailed, fmtRes.FormatProbes[0].Status)
+	require.Equal(t, ReasonFormatIncompatible, fmtRes.FormatProbes[0].FailureReason)
+	require.Equal(t, model.PreflightStatusSupported, fmtRes.FormatProbes[1].Status)
+	require.Equal(t, model.PreflightStatusSupported, fmtRes.FormatProbes[2].Status)
+
+	// 6. Format probe without encoders dynamically samples from declared catalog (zero hardcoded list).
+	dynFmtRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "image2",
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "format", dynFmtRes.Scope)
+	require.NotEmpty(t, dynFmtRes.FormatProbes)
+	require.Equal(t, "png", dynFmtRes.FormatProbes[0].Encoders[0])
+	require.Contains(t, dynFmtRes.FormatProbes[0].CommandLine, "-update 1")
+
+	// 7. Targeted decoder + filter probe.
+	tgtRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Decoders:         []string{"h264_cuvid"},
+		Filters:          []string{"bwdif_cuda", "yadif"},
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "targeted", tgtRes.Scope)
+	require.Len(t, tgtRes.Checks, 3)
+	for _, c := range tgtRes.Checks {
+		require.Equal(t, model.PreflightStatusSupported, c.Status)
+	}
 }

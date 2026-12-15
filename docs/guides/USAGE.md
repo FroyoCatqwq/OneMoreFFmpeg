@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> 面向正式与进阶用户的完整使用手册（对应 **`v1.2.14`**）；内置速查可用 `one-more-ffmpeg --in-detail-usage` 查看；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)。
+> 面向正式与进阶用户的完整使用手册（覆盖 `v1.2.14` 正式版与 `v1.3.0-pre3` 实验特性）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)。
 
 ---
 
@@ -152,28 +152,28 @@ one-more-ffmpeg hardware --no-runtime-probe     # 跳过动态库探测（仅硬
 one-more-ffmpeg hardware --json                 # 输出结构化 hardware/v1 JSON
 ```
 
-### 3.6 短链实测预检与硬件加速推荐（`preflight`，`v1.3.0-pre2` 实验性）
+### 3.6 短链实测预检与输出格式兼容性（`preflight`，`v1.3.0-pre3` 实验性）
 
-`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 1～2 帧 `lavfi` 合成短链验证“FFmpeg 声明支持 vs 本机真实可运行”，输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）、结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `muxer_incompatible` / `timeout`），并由 `expr-lang/expr` 规则引擎给出解码/编码/软编回退推荐：
+`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 1～2 帧短链实测验证“FFmpeg 声明支持 vs 本机真实可运行”，所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建的声明列表推导，拒绝写死固定编码器列表，输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `format_incompatible` / `timeout`）：
 
 ```bash
-# 默认 --scope auto（实测本机匹配硬件后端 + 核心基线软编，约 1～4 秒，带缓存）
+# 默认 --scope auto（实测本机匹配硬件后端 + 动态基线软编，带 10 分钟缓存）
 one-more-ffmpeg preflight
-one-more-ffmpeg preflight --prefer speed --codecs h264,hevc,av1
-one-more-ffmpeg preflight --prefer quality --json
+one-more-ffmpeg preflight --scope hardware        # 全部已声明硬件后端与硬件编码器
+one-more-ffmpeg preflight --scope all --refresh   # 硬件 + 动态软编 + 硬件/常用滤镜
 
-# 扩大范围：全部已声明硬件后端/编码器，或全量硬件+软编+滤镜
-one-more-ffmpeg preflight --scope hardware
-one-more-ffmpeg preflight --scope all --refresh
-
-# 单点实测指定编码器、解码器、硬件加速或滤镜（可逗号分隔或重复传入）
-one-more-ffmpeg preflight --encoder h264_nvenc,av1_amf,libx264 --hwaccel cuda,vulkan
+# 按真实 FFmpeg 编码器名称实测：--codec 查单个，--codecs（别名 --encoder）查多个或 all
+one-more-ffmpeg preflight --codec h264_nvenc
+one-more-ffmpeg preflight --codec png
+one-more-ffmpeg preflight --codecs h264_nvenc,hevc_qsv,libxvid,aac,libwebp,mov_text
 one-more-ffmpeg preflight --decoder h264_cuvid,h264 --filter bwdif_cuda,yadif
-one-more-ffmpeg --raw preflight --encoder av1_amf --no-cache   # 附带完整 FFmpeg 原始 stderr
+one-more-ffmpeg --raw preflight --codec av1_amf --no-cache   # 附带完整 FFmpeg 原始 stderr
 
-# 容器 x 编码兼容性短链实测（自动使用可 seek 临时文件并在结束后清理）
-one-more-ffmpeg preflight --muxer mp4 --encoder flv --audio-encoder aac
-one-more-ffmpeg preflight --muxer mp4 --codecs common
+# 输出格式 x 编码器兼容性短链实测（--format；'+' 表示同容器组合，',' 表示独立探测）
+one-more-ffmpeg preflight --format mp4 --codecs flv+aac,libx264+aac,libopus,png
+one-more-ffmpeg preflight --format mp4            # 不传编码器时按 muxer 默认编解码器与当前构建动态抽样
+one-more-ffmpeg preflight --format image2         # 自动识别图像格式并动态抽样图像编码器
+one-more-ffmpeg preflight --format mp4 --codecs all --json
 ```
 
 ---

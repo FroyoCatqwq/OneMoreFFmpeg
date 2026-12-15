@@ -368,9 +368,9 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			})
 		case "preflight":
 			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-				{"auto", "host-matching hardware backends + core software baselines (default)"},
+				{"auto", "host-matching hardware backends + dynamic software baselines (default)"},
 				{"hardware", "all FFmpeg-declared hardware hwaccels and hardware encoders"},
-				{"all", "full hardware + baseline software encoders + hardware/CPU filters"},
+				{"all", "full hardware + software encoders + hardware/CPU filters"},
 			})
 		default:
 			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
@@ -379,68 +379,52 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			})
 		}
 		return true
-	case "--prefer":
-		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"balanced", "prefer verified hardware encoders with CPU fallback notes (default)"},
-			{"speed", "maximize throughput with verified hardware acceleration"},
-			{"quality", "favor high-efficiency CPU software encoders when CPU is capable"},
-		})
-		return true
-	case "--codecs":
-		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"h264,hevc,av1", "default recommendation codec families"},
-			{"common", "common video/audio codec matrix for --muxer compatibility"},
-			{"h264,hevc,av1,vp9", "all major video codec families"},
-			{"h264", "H.264 / AVC"},
-			{"hevc", "HEVC / H.265"},
-			{"av1", "AV1"},
-			{"vp9", "VP9"},
-		})
-		return true
-	case "--muxer":
+	case "--format":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"mp4", "MPEG-4 Part 14 container"},
 			{"matroska", "Matroska (.mkv) container"},
 			{"webm", "WebM container"},
+			{"image2", "Image sequence / still image format"},
 			{"mov", "QuickTime (.mov) container"},
 			{"flv", "Flash Video (.flv) container"},
 			{"mpegts", "MPEG-TS transport stream"},
 			{"avi", "AVI container"},
 			{"ogg", "Ogg container"},
+			{"webp", "WebP image container"},
+			{"gif", "GIF animation format"},
 		})
 		return true
-	case "--encoder":
-		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"h264_nvenc", "NVIDIA NVENC H.264"},
-			{"hevc_nvenc", "NVIDIA NVENC HEVC"},
-			{"av1_nvenc", "NVIDIA NVENC AV1"},
-			{"h264_amf", "AMD AMF H.264"},
-			{"hevc_amf", "AMD AMF HEVC"},
-			{"av1_amf", "AMD AMF AV1"},
-			{"h264_qsv", "Intel QSV H.264"},
-			{"hevc_qsv", "Intel QSV HEVC"},
-			{"av1_qsv", "Intel QSV AV1"},
-			{"h264_vaapi", "VAAPI H.264"},
-			{"hevc_vaapi", "VAAPI HEVC"},
-			{"libx264", "x264 software H.264"},
-			{"libopenh264", "Cisco OpenH264"},
-			{"libx265", "x265 software HEVC"},
-			{"libsvtav1", "SVT-AV1 software AV1"},
+	case "--codec", "--codecs", "--encoder":
+		items := [][2]string{
+			{"h264_nvenc", "NVIDIA NVENC H.264 video encoder"},
+			{"hevc_nvenc", "NVIDIA NVENC HEVC video encoder"},
+			{"av1_nvenc", "NVIDIA NVENC AV1 video encoder"},
+			{"h264_amf", "AMD AMF H.264 video encoder"},
+			{"hevc_amf", "AMD AMF HEVC video encoder"},
+			{"av1_amf", "AMD AMF AV1 video encoder"},
+			{"h264_qsv", "Intel QSV H.264 video encoder"},
+			{"hevc_qsv", "Intel QSV HEVC video encoder"},
+			{"av1_qsv", "Intel QSV AV1 video encoder"},
+			{"h264_vaapi", "VAAPI H.264 video encoder"},
+			{"hevc_vaapi", "VAAPI HEVC video encoder"},
+			{"libx264", "x264 software H.264 video encoder"},
+			{"libopenh264", "Cisco OpenH264 video encoder"},
+			{"libx265", "x265 software HEVC video encoder"},
+			{"libsvtav1", "SVT-AV1 software AV1 video encoder"},
 			{"flv", "FLV1 video encoder"},
 			{"aac", "AAC audio encoder"},
 			{"libopus", "Opus audio encoder"},
-			{"libmp3lame", "MP3 audio encoder"},
-		})
-		return true
-	case "--audio-encoder":
-		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"aac", "FFmpeg native AAC"},
-			{"libopus", "Opus audio"},
-			{"libmp3lame", "LAME MP3"},
-			{"flac", "FLAC lossless audio"},
-			{"libvorbis", "Vorbis audio"},
-			{"ac3", "Dolby AC-3"},
-		})
+			{"libmp3lame", "LAME MP3 audio encoder"},
+			{"flac", "FLAC lossless audio encoder"},
+			{"png", "PNG image encoder"},
+			{"mjpeg", "MJPEG image/video encoder"},
+			{"libwebp", "WebP image encoder"},
+			{"mov_text", "3GPP Timed Text subtitle encoder"},
+		}
+		if flagName != "--codec" {
+			items = append([][2]string{{"all", "probe all declared non-experimental encoders"}}, items...)
+		}
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
 		return true
 	case "--decoder":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{

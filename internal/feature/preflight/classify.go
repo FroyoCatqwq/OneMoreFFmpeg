@@ -15,7 +15,7 @@ const (
 	ReasonHardwareFeatureUnsupported = "hardware_feature_unsupported"
 	ReasonPixelFormatMismatch        = "pixel_format_mismatch"
 	ReasonFilterInitFailed           = "filter_init_failed"
-	ReasonMuxerIncompatible          = "muxer_incompatible"
+	ReasonFormatIncompatible         = "format_incompatible"
 	ReasonTimeout                    = "timeout"
 	ReasonUnknownError               = "unknown_error"
 )
@@ -35,8 +35,8 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 
 	lower := strings.ToLower(stderr)
 
-	// 1. Container / muxer incompatibility (for muxer probes or muxing errors).
-	if kind == "muxer_codec" && matchesAny(lower,
+	// 1. Container / format incompatibility (for format probes or muxing errors).
+	if (kind == "format_codec" || kind == "muxer_codec") && matchesAny(lower,
 		"could not find tag for codec",
 		"not currently supported in container",
 		"only vp8 or vp9",
@@ -48,7 +48,7 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		"incompatible with output",
 		"muxer does not support",
 	) {
-		return ReasonMuxerIncompatible, "Selected encoder/codec is incompatible with this container format; choose a compatible codec or container (e.g. matroska/mp4)."
+		return ReasonFormatIncompatible, "Selected encoder/codec is incompatible with this output format; choose a compatible encoder or format (e.g. matroska/mp4)."
 	}
 
 	// 2. Permission denied (Linux /dev/dri/renderD* or /dev/dxg access issues).
@@ -183,8 +183,8 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		}
 	}
 
-	if kind == "muxer_codec" {
-		return ReasonMuxerIncompatible, "Muxer rejected the selected codec/encoder combination during short-chain container write."
+	if kind == "format_codec" || kind == "muxer_codec" {
+		return ReasonFormatIncompatible, "Output format rejected the selected encoder combination during short-chain write."
 	}
 
 	return ReasonUnknownError, "FFmpeg short-chain probe failed; inspect stderr_summary or rerun with --raw for full FFmpeg stderr."

@@ -232,3 +232,30 @@ def test_install_releases_transaction_lock(cli, fake_trio: Path, tmp_path: Path)
                      "--artifact", str(archive), "--apply", "--no-env", "--json")
     assert second.returncode == 0, second.stdout
     assert second.data()["journal_id"] and second.data()["journal_id"] != first_journal
+
+
+def test_per_command_help_and_usage(cli):
+    # Global --usage returns full overview.
+    global_usage = cli.run("--usage")
+    assert global_usage.returncode == 0
+    assert "DISCOVERY & CAPABILITIES" in global_usage.stdout
+    assert "PROVIDERS / DOWNLOAD / INSTALL" in global_usage.stdout
+
+    # Scoped --usage / --in-detail-usage prints only the targeted top-level command.
+    for args, want, forbid in (
+        (("capabilities", "--usage"), "detailed usage: capabilities", "PROVIDERS / DOWNLOAD / INSTALL"),
+        (("--usage", "download"), "detailed usage: download", "DISCOVERY & CAPABILITIES"),
+        (("one-install", "--in-detail-usage"), "detailed usage: one-key-install-ffmpeg", "DISCOVERY & CAPABILITIES"),
+        (("--help", "capabilities"), "one-more-ffmpeg capabilities", "one-key-uninstall-ffmpeg"),
+        (("--help", "one-install"), "one-more-ffmpeg one-key-install-ffmpeg", "one-key-uninstall-ffmpeg"),
+        (("download", "--help"), "one-more-ffmpeg download", "one-key-uninstall-ffmpeg"),
+    ):
+        res = cli.run(*args)
+        assert res.returncode == 0, (args, res.stderr)
+        assert want in res.stdout, (args, res.stdout)
+        assert forbid not in res.stdout, (args, res.stdout)
+
+    # --json rejects --usage just like --help.
+    err = cli.run("capabilities", "--usage", "--json")
+    assert err.returncode == 1
+    assert err.json()["code"] == "OMF-E1001"

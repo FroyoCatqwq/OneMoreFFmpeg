@@ -24,7 +24,7 @@ func probePlatform(_ context.Context, _ Options) platformProbeResult {
 
 	var uts unix.Utsname
 	if err := unix.Uname(&uts); err == nil {
-		release := charsToString(uts.Release[:])
+		release := cString(uts.Release[:])
 		res.KernelVersion = release
 		lower := strings.ToLower(release)
 		if strings.Contains(lower, "microsoft") || strings.Contains(lower, "wsl") {
@@ -61,8 +61,7 @@ func probePlatform(_ context.Context, _ Options) platformProbeResult {
 			name = fmt.Sprintf("PCI GPU %s:%s", vendorRaw, deviceRaw)
 		}
 		vendor := ClassifyVendor(vendorNum, name)
-		vramBytes := readUint64(filepath.Join(devDir, "mem_info_vram_total"))
-		vramMB := vramBytes / (1024 * 1024)
+		vramMB := readUint64(filepath.Join(devDir, "mem_info_vram_total")) / (1024 * 1024)
 		kind := ClassifyGPUKind(vendor, name, vramMB, false)
 
 		renderNode := findRenderNode(devDir)
@@ -182,16 +181,8 @@ func probeRuntimes(_ context.Context, _ Options) runtimeProbeResult {
 	res.NVMLDriver = driverVer
 	res.NVMLDevices = devs
 
-	res.Runtimes = append(res.Runtimes, probeLinuxCUDA())
-	res.Runtimes = append(res.Runtimes, probeLinuxVAAPI())
-	res.Runtimes = append(res.Runtimes, probeLinuxVulkan())
+	res.Runtimes = append(res.Runtimes, probeLinuxCUDA(), probeLinuxVAAPI(), probeLinuxVulkan())
 	return res
-}
-
-type nvmlMemory struct {
-	Total uint64
-	Free  uint64
-	Used  uint64
 }
 
 func dlopenFirst(candidates []string) (uintptr, string, error) {
@@ -206,143 +197,46 @@ func dlopenFirst(candidates []string) (uintptr, string, error) {
 	return 0, candidates[0], lastErr
 }
 
+func dlLookup(handle uintptr) symbolLookup {
+	return func(symbol string) (uintptr, error) {
+		return purego.Dlsym(handle, symbol)
+	}
+}
+
 func probeLinuxNVML() (model.RuntimeProbe, string, []nvmlDeviceInfo) {
-	candidates := []string{"libnvidia-ml.so.1", "/usr/lib/wsl/lib/libnvidia-ml.so.1"}
-	handle, libName, err := dlopenFirst(candidates)
-	probe := model.RuntimeProbe{Name: "nvml", Library: libName}
+	handle, libName, err := dlopenFirst([]string{"libnvidia-ml.so.1", "/usr/lib/wsl/lib/libnvidia-ml.so.1"})
 	if err != nil {
-		probe.Detail = "library not found"
-		return probe, "", nil
+		return model.RuntimeProbe{Name: "nvml", Library: libName, Detail: "library not found"}, "", nil
 	}
 	defer func() { _ = purego.Dlclose(handle) }()
-	initSym, err := purego.Dlsym(handle, "nvmlInit_v2")
-	if err != nil {
-		probe.Detail = "nvmlInit_v2 symbol missing"
-		return probe, "", nil
-	}
-	var nvmlInit func() uint32
-	purego.RegisterFunc(&nvmlInit, initSym)
-	if nvmlInit() != 0 {
-		probe.Detail = "library loaded but nvmlInit_v2 failed (no active NVIDIA GPU or insufficient permission)"
-		return probe, "", nil
-	}
-	probe.Available = true
-	if shutSym, err := purego.Dlsym(handle, "nvmlShutdown"); err == nil {
-		var nvmlShutdown func() uint32
-		purego.RegisterFunc(&nvmlShutdown, shutSym)
-		defer func() { _ = nvmlShutdown() }()
-	}
-
-	driverVer := ""
-	if verSym, err := purego.Dlsym(handle, "nvmlSystemGetDriverVersion"); err == nil {
-		var getVer func(*byte, uint32) uint32
-		purego.RegisterFunc(&getVer, verSym)
-		buf := make([]byte, 96)
-		if getVer(&buf[0], uint32(len(buf))) == 0 {
-			driverVer = cString(buf)
-			probe.Version = driverVer
-		}
-	}
-
-	var devs []nvmlDeviceInfo
-	countSym, err1 := purego.Dlsym(handle, "nvmlDeviceGetCount_v2")
-	getDevSym, err2 := purego.Dlsym(handle, "nvmlDeviceGetHandleByIndex_v2")
-	nameSym, err3 := purego.Dlsym(handle, "nvmlDeviceGetName")
-	memSym, err4 := purego.Dlsym(handle, "nvmlDeviceGetMemoryInfo")
-	if err1 == nil && err2 == nil && err3 == nil {
-		var getCount func(*uint32) uint32
-		var getByIdx func(uint32, *uintptr) uint32
-		var getName func(uintptr, *byte, uint32) uint32
-		var getMem func(uintptr, *nvmlMemory) uint32
-		purego.RegisterFunc(&getCount, countSym)
-		purego.RegisterFunc(&getByIdx, getDevSym)
-		purego.RegisterFunc(&getName, nameSym)
-		if err4 == nil {
-			purego.RegisterFunc(&getMem, memSym)
-		}
-		var count uint32
-		if getCount(&count) == 0 && count > 0 && count <= 16 {
-			for i := uint32(0); i < count; i++ {
-				var devHandle uintptr
-				if getByIdx(i, &devHandle) != 0 {
-					continue
-				}
-				nameBuf := make([]byte, 128)
-				name := ""
-				if getName(devHandle, &nameBuf[0], uint32(len(nameBuf))) == 0 {
-					name = cString(nameBuf)
-				}
-				var vramMB uint64
-				if getMem != nil {
-					var m nvmlMemory
-					if getMem(devHandle, &m) == 0 {
-						vramMB = m.Total / (1024 * 1024)
-					}
-				}
-				if name != "" {
-					devs = append(devs, nvmlDeviceInfo{
-						Name:          name,
-						VRAMMB:        vramMB,
-						DriverVersion: driverVer,
-					})
-				}
-			}
-		}
-	}
-	return probe, driverVer, devs
+	return probeNVMLWithLookup(libName, dlLookup(handle))
 }
 
 func probeLinuxCUDA() model.RuntimeProbe {
-	candidates := []string{"libcuda.so.1", "/usr/lib/wsl/lib/libcuda.so.1"}
-	handle, libName, err := dlopenFirst(candidates)
-	probe := model.RuntimeProbe{Name: "cuda", Library: libName}
+	handle, libName, err := dlopenFirst([]string{"libcuda.so.1", "/usr/lib/wsl/lib/libcuda.so.1"})
 	if err != nil {
-		probe.Detail = "library not found"
-		return probe
+		return model.RuntimeProbe{Name: "cuda", Library: libName, Detail: "library not found"}
 	}
 	defer func() { _ = purego.Dlclose(handle) }()
-	probe.Available = true
-	if sym, err := purego.Dlsym(handle, "cuDriverGetVersion"); err == nil {
-		var getVer func(*int32) uint32
-		purego.RegisterFunc(&getVer, sym)
-		var ver int32
-		if getVer(&ver) == 0 && ver > 0 {
-			probe.Version = fmt.Sprintf("%d.%d", ver/1000, (ver%1000)/10)
-		}
-	}
-	return probe
+	return probeCUDAWithLookup(libName, dlLookup(handle))
 }
 
 func probeLinuxVAAPI() model.RuntimeProbe {
 	handle, libName, err := dlopenFirst([]string{"libva.so.2", "libva.so.1"})
-	probe := model.RuntimeProbe{Name: "vaapi", Library: libName}
 	if err != nil {
-		probe.Detail = "library not found"
-		return probe
+		return model.RuntimeProbe{Name: "vaapi", Library: libName, Detail: "library not found"}
 	}
 	defer func() { _ = purego.Dlclose(handle) }()
-	probe.Available = true
-	return probe
+	return model.RuntimeProbe{Name: "vaapi", Library: libName, Available: true}
 }
 
 func probeLinuxVulkan() model.RuntimeProbe {
 	handle, libName, err := dlopenFirst([]string{"libvulkan.so.1"})
-	probe := model.RuntimeProbe{Name: "vulkan", Library: libName}
 	if err != nil {
-		probe.Detail = "library not found"
-		return probe
+		return model.RuntimeProbe{Name: "vulkan", Library: libName, Detail: "library not found"}
 	}
 	defer func() { _ = purego.Dlclose(handle) }()
-	probe.Available = true
-	if sym, err := purego.Dlsym(handle, "vkEnumerateInstanceVersion"); err == nil {
-		var getVer func(*uint32) int32
-		purego.RegisterFunc(&getVer, sym)
-		var ver uint32
-		if getVer(&ver) == 0 && ver > 0 {
-			probe.Version = fmt.Sprintf("%d.%d.%d", (ver>>22)&0x7f, (ver>>12)&0x3ff, ver&0xfff)
-		}
-	}
-	return probe
+	return probeVulkanWithLookup(libName, dlLookup(handle))
 }
 
 func readTrimmed(path string) string {
@@ -395,22 +289,4 @@ func findRenderNode(devDir string) string {
 		}
 	}
 	return ""
-}
-
-func charsToString(arr []byte) string {
-	for i, b := range arr {
-		if b == 0 {
-			return strings.TrimSpace(string(arr[:i]))
-		}
-	}
-	return strings.TrimSpace(string(arr))
-}
-
-func cString(buf []byte) string {
-	for i, b := range buf {
-		if b == 0 {
-			return strings.TrimSpace(string(buf[:i]))
-		}
-	}
-	return strings.TrimSpace(string(buf))
 }

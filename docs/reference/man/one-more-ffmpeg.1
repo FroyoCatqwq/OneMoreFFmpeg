@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-14" "OneMoreFFmpeg v1.2.14" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-15" "OneMoreFFmpeg v1.3.0-pre3" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -14,6 +14,9 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .RI [ OPTIONS ]
 .br
 .B one-more-ffmpeg
+.RI [ COMMAND ]
+.B --usage
+|
 .B --in-detail-usage
 .SH DESCRIPTION
 OneMoreFFmpeg is a CLI-first FFmpeg manager. Human-readable output is the
@@ -49,8 +52,9 @@ No configuration file means built-in defaults. The program prints nothing on
 start-up and writes no marker files. The data root
 is controlled by
 .B ONE_MORE_FFMPEG_HOME
-and defaults to ~/.local/share/onemoreffmpeg on Linux. --in-detail-usage prints
-the built-in full guide.
+and defaults to ~/.local/share/onemoreffmpeg on Linux. --usage / --in-detail-usage prints
+the built-in guide (scoped to COMMAND when specified, or full overview when omitted).
+--help COMMAND and COMMAND --help likewise show help scoped to that command.
 .SH COMMANDS
 .TP
 .B version --json

@@ -173,8 +173,18 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 			return apperrors.ExitCode(err)
 		}
 		if hasInDetailUsage(opts.Args) {
-			_, _ = fmt.Fprint(opts.Stdout, detailedUsage)
+			target := extractTopLevelCommand(opts.Args)
+			text, ok := formatDetailedUsage(target)
+			if !ok {
+				err := apperrors.New(apperrors.E7001, "unknown command").WithDetails(map[string]any{"command": target})
+				writeFailure(opts.Stdout, opts.Stderr, false, err)
+				return apperrors.ExitCode(err)
+			}
+			_, _ = fmt.Fprint(opts.Stdout, text)
 			return 0
+		}
+		if hasHelpFlag(opts.Args) {
+			opts.Args = normalizeLeadingHelpFlag(opts.Args)
 		}
 	}
 	defer func() {
@@ -237,7 +247,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			&urfave.StringFlag{Name: "github-mirror", Usage: "GitHub download acceleration: auto (default), gh-proxy, off, or https:// mirror URL"},
 			&urfave.StringFlag{Name: "log-level", Usage: "error|warn|info|debug|trace"},
 			&urfave.BoolFlag{Name: "quiet", Usage: "only log errors"},
-			&urfave.BoolFlag{Name: "in-detail-usage", Usage: "print the full built-in usage guide"},
+			&urfave.BoolFlag{Name: "in-detail-usage", Aliases: []string{"usage"}, Usage: "print the detailed usage guide (global, or scoped to a top-level command)"},
 		},
 		Commands: []*urfave.Command{
 			versionCommand(opts.Version),
@@ -356,8 +366,8 @@ var takesValue = map[string]bool{
 	"--proxy": true, "--github-mirror": true,
 	"--shell": true, "--path": true, "--channel": true,
 	"--list": true, "--options": true, "--common-args": true, "--inspect": true,
-	"--prefer": true, "--codecs": true, "--encoder": true, "--decoder": true,
-	"--hwaccel": true, "--filter": true, "--muxer": true, "--audio-encoder": true,
+	"--codec": true, "--codecs": true, "--encoder": true, "--decoder": true,
+	"--hwaccel": true, "--filter": true, "--format": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {
@@ -383,7 +393,7 @@ func hasInDetailUsage(args []string) bool {
 		if arg == "--" {
 			break
 		}
-		if matchesBoolFlag(arg, "--in-detail-usage", "-in-detail-usage") {
+		if matchesBoolFlag(arg, "--in-detail-usage", "-in-detail-usage", "--usage", "-usage") {
 			return true
 		}
 		name, _, hasEquals := strings.Cut(arg, "=")
@@ -392,6 +402,74 @@ func hasInDetailUsage(args []string) bool {
 		}
 	}
 	return false
+}
+
+// extractTopLevelCommand returns the first positional command token from args
+// (skipping global flag values and help/usage flags), or "" when none exists.
+func extractTopLevelCommand(args []string) string {
+	for index := 1; index < len(args); index++ {
+		arg := args[index]
+		if arg == "--" {
+			break
+		}
+		if strings.HasPrefix(arg, "-") {
+			name, _, hasEquals := strings.Cut(arg, "=")
+			if takesValue[name] && !hasEquals {
+				index++
+			}
+			continue
+		}
+		if arg == "help" || arg == "h" {
+			continue
+		}
+		return arg
+	}
+	return ""
+}
+
+// normalizeLeadingHelpFlag rewrites `one-more-ffmpeg --help <cmd> [subcmd...]`
+// into `one-more-ffmpeg <cmd> [subcmd...] --help` so urfave/cli prints only the
+// requested command's help instead of dumping the full root help.
+func normalizeLeadingHelpFlag(args []string) []string {
+	if len(args) <= 2 {
+		return args
+	}
+	helpIdx := -1
+	cmdIdx := -1
+	for i := 1; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			break
+		}
+		if matchesBoolFlag(arg, "--help", "-h", "-help") {
+			if helpIdx == -1 {
+				helpIdx = i
+			}
+			continue
+		}
+		if strings.HasPrefix(arg, "-") {
+			name, _, hasEquals := strings.Cut(arg, "=")
+			if takesValue[name] && !hasEquals {
+				i++
+			}
+			continue
+		}
+		if cmdIdx == -1 {
+			cmdIdx = i
+		}
+	}
+	if helpIdx == -1 || cmdIdx == -1 || helpIdx > cmdIdx {
+		return args
+	}
+	// Only rewrite when the token after --help is a known top-level command (or alias).
+	if _, _, ok := resolveUsageCommand(args[cmdIdx]); !ok {
+		return args
+	}
+	out := make([]string, 0, len(args))
+	out = append(out, args[:helpIdx]...)
+	out = append(out, args[helpIdx+1:]...)
+	out = append(out, "--help")
+	return out
 }
 
 // hasHelpFlag detects --help/-h requested as a flag (not as a flag value).

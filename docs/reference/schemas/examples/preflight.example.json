@@ -8,8 +8,7 @@
     "installation_id": "inst-477af0b52b8bf2ce",
     "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "scope": "auto",
-    "prefer": "balanced",
-    "collected_at": "2026-12-15T10:30:00Z",
+    "collected_at": "2026-12-15T12:00:00Z",
     "hardware_summary": {
       "os": "windows",
       "arch": "amd64",
@@ -93,26 +92,11 @@
         "backend": "cpu",
         "declared": true,
         "status": "supported",
-        "command_line": "ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=256x256:rate=30 -frames:v 2 -pix_fmt yuv420p -c:v libx264 -f null -",
+        "command_line": "ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=256x256:rate=30 -frames:v 2 -c:v libx264 -f null -",
         "duration_ms": 65
       }
     ],
-    "muxer_probes": [],
-    "recommendations": [
-      {
-        "codec": "h264",
-        "rule_id": "hw-nvenc-h264",
-        "decode_hwaccel": "cuda",
-        "video_encoder": "h264_nvenc",
-        "software_fallback": "libx264",
-        "filter_chain_hint": "Keep decode/encode on CUDA or insert hwdownload,format=nv12 before CPU filters (e.g. subtitles/ass).",
-        "reason": "Verified NVIDIA NVENC H.264 encoder with CUDA decode acceleration on host discrete NVIDIA GPU.",
-        "low_bitrate_note": "For extreme low-bitrate or strict size-cap targets (<=512 kbps), CPU software encoder libx264 typically achieves better rate-distortion quality.",
-        "alternatives": [
-          "libx264"
-        ]
-      }
-    ],
+    "format_probes": [],
     "warnings": []
   }
 }

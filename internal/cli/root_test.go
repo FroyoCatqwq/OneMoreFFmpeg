@@ -480,6 +480,8 @@ func TestJSONRejectsHelpAliasAndBoolFlagEquals(t *testing.T) {
 		{"--json", "--help=true"},
 		{"--json", "-h=1"},
 		{"--json", "--in-detail-usage=true"},
+		{"--json", "--usage"},
+		{"--json", "capabilities", "--usage"},
 	} {
 		opts, stdout, _ := testOptions(args...)
 		code := appcli.Run(t.Context(), opts)
@@ -488,6 +490,67 @@ func TestJSONRejectsHelpAliasAndBoolFlagEquals(t *testing.T) {
 		var obj model.ErrorObject
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj), "stdout must be valid JSON: %s", stdout.String())
 		require.Equal(t, "OMF-E1001", obj.Code, args)
+	}
+}
+
+func TestPerCommandHelpAndUsageScoping(t *testing.T) {
+	// 1. Global --usage and --in-detail-usage return full overview.
+	for _, flag := range []string{"--usage", "--in-detail-usage"} {
+		opts, stdout, _ := testOptions(flag)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code)
+		require.Contains(t, stdout.String(), "OneMoreFFmpeg - detailed usage")
+		require.Contains(t, stdout.String(), "DISCOVERY & CAPABILITIES")
+		require.Contains(t, stdout.String(), "PROVIDERS / DOWNLOAD / INSTALL")
+	}
+
+	// 2. Scoped --usage / --in-detail-usage (both leading and trailing, including aliases).
+	scopedUsageCases := []struct {
+		args       []string
+		wantHeader string
+		wantBody   string
+		forbid     string
+	}{
+		{[]string{"capabilities", "--usage"}, "detailed usage: capabilities", "capabilities inspect", "PROVIDERS / DOWNLOAD / INSTALL"},
+		{[]string{"--usage", "capabilities"}, "detailed usage: capabilities", "capabilities batch", "PROVIDERS / DOWNLOAD / INSTALL"},
+		{[]string{"download", "--in-detail-usage"}, "detailed usage: download", "--release FILE", "DISCOVERY & CAPABILITIES"},
+		{[]string{"--in-detail-usage", "download"}, "detailed usage: download", "--release FILE", "DISCOVERY & CAPABILITIES"},
+		{[]string{"one-install", "--usage"}, "detailed usage: one-key-install-ffmpeg", "one-key-install-ffmpeg", "DISCOVERY & CAPABILITIES"},
+		{[]string{"--usage", "one-install"}, "detailed usage: one-key-install-ffmpeg", "one-key-install-ffmpeg", "DISCOVERY & CAPABILITIES"},
+		{[]string{"preflight", "--usage"}, "detailed usage: preflight", "--format <fmt>", "PROVIDERS / DOWNLOAD / INSTALL"},
+	}
+	for _, tc := range scopedUsageCases {
+		opts, stdout, _ := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, tc.args)
+		require.Contains(t, stdout.String(), tc.wantHeader, tc.args)
+		require.Contains(t, stdout.String(), tc.wantBody, tc.args)
+		require.NotContains(t, stdout.String(), tc.forbid, tc.args)
+	}
+
+	// 3. Unknown command with --usage returns usage error (exit 2).
+	opts, _, stderr := testOptions("not-a-cmd", "--usage")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	require.Contains(t, stderr.String(), "OMF-E7001")
+
+	// 4. Scoped --help / -h (both `<cmd> --help` and `--help <cmd>` and `help <cmd>`, including aliases).
+	scopedHelpCases := []struct {
+		args   []string
+		want   string
+		forbid string
+	}{
+		{[]string{"--help", "capabilities"}, "one-more-ffmpeg capabilities", "one-key-uninstall-ffmpeg"},
+		{[]string{"-h", "download"}, "one-more-ffmpeg download", "one-key-uninstall-ffmpeg"},
+		{[]string{"--help", "one-install"}, "one-more-ffmpeg one-key-install-ffmpeg", "one-key-uninstall-ffmpeg"},
+		{[]string{"one-install", "--help"}, "one-more-ffmpeg one-key-install-ffmpeg", "one-key-uninstall-ffmpeg"},
+		{[]string{"help", "preflight"}, "one-more-ffmpeg preflight", "one-key-uninstall-ffmpeg"},
+	}
+	for _, tc := range scopedHelpCases {
+		opts, stdout, _ := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, tc.args)
+		require.Contains(t, stdout.String(), tc.want, tc.args)
+		require.NotContains(t, stdout.String(), tc.forbid, tc.args)
 	}
 }
 
