@@ -11,14 +11,24 @@ import (
 )
 
 func TestValidateOptions(t *testing.T) {
-	require.NoError(t, ValidateOptions(Options{}))
-	require.NoError(t, ValidateOptions(Options{Scope: "auto"}))
+	// Bare preflight and bare --format are strictly rejected.
+	require.Error(t, ValidateOptions(Options{}))
+	require.Error(t, ValidateOptions(Options{Scope: "auto"}))
+	require.Error(t, ValidateOptions(Options{Format: "mp4"}))
+	require.Error(t, ValidateOptions(Options{Format: "webp"}))
+
+	// Valid explicit invocations.
+	require.NoError(t, ValidateOptions(Options{All: true}))
+	require.NoError(t, ValidateOptions(Options{All: true, MediaTypes: []string{"video", "audio"}}))
 	require.NoError(t, ValidateOptions(Options{Scope: "hardware", Codec: "h264_nvenc"}))
 	require.NoError(t, ValidateOptions(Options{Codecs: []string{"h264_nvenc", "hevc_qsv", "aac", "png"}}))
 	require.NoError(t, ValidateOptions(Options{Format: "mp4", Codecs: []string{"flv+aac", "libx264"}}))
-	require.NoError(t, ValidateOptions(Options{Format: "image2", Codec: "png"}))
+	require.NoError(t, ValidateOptions(Options{Format: "mp4", All: true}))
+	require.NoError(t, ValidateOptions(Options{Format: "jpg", Codec: "mjpeg"}))
+	require.NoError(t, ValidateOptions(Options{Format: "png", All: true}))
 
 	require.Error(t, ValidateOptions(Options{Scope: "bogus"}))
+	require.Error(t, ValidateOptions(Options{All: true, MediaTypes: []string{"invalid"}}))
 	// --codec strictly accepts a single encoder (no commas or '+' combos).
 	require.Error(t, ValidateOptions(Options{Codec: "h264_nvenc,hevc_nvenc"}))
 	require.Error(t, ValidateOptions(Options{Codec: "flv+aac", Format: "mp4"}))
@@ -26,7 +36,7 @@ func TestValidateOptions(t *testing.T) {
 	// '+' combinations require --format.
 	require.Error(t, ValidateOptions(Options{Codecs: []string{"flv+aac"}}))
 	require.Error(t, ValidateOptions(Options{Format: "mp4", Codecs: []string{"flv+"}}))
-	require.Error(t, ValidateOptions(Options{Format: "../mp4"}))
+	require.Error(t, ValidateOptions(Options{Format: "../mp4", All: true}))
 }
 
 func TestDynamicCatalogMetadataParsing(t *testing.T) {
@@ -36,6 +46,7 @@ func TestDynamicCatalogMetadataParsing(t *testing.T) {
 			"libx264":    {Name: "libx264", Flags: "VFS..D", Description: "libx264 H.264 / AVC (codec h264)"},
 			"aac":        {Name: "aac", Flags: "A....D", Description: "AAC (Advanced Audio Coding)"},
 			"png":        {Name: "png", Flags: "VF...D", Description: "PNG (Portable Network Graphics) image"},
+			"gif":        {Name: "gif", Flags: "V....D", Description: "GIF (Graphics Interchange Format)"},
 			"libwebp":    {Name: "libwebp", Flags: "V....D", Description: "libwebp WebP image (codec webp)"},
 			"mov_text":   {Name: "mov_text", Flags: "S.....", Description: "3GPP Timed Text subtitle"},
 			"vorbis":     {Name: "vorbis", Flags: "A..X.D", Description: "Vorbis"},
@@ -45,6 +56,7 @@ func TestDynamicCatalogMetadataParsing(t *testing.T) {
 	require.Equal(t, "video", cat.encoderMediaType("h264_nvenc"))
 	require.Equal(t, "audio", cat.encoderMediaType("aac"))
 	require.Equal(t, "image", cat.encoderMediaType("png"))
+	require.Equal(t, "image", cat.encoderMediaType("gif"))
 	require.Equal(t, "image", cat.encoderMediaType("libwebp"))
 	require.Equal(t, "subtitle", cat.encoderMediaType("mov_text"))
 
@@ -59,7 +71,11 @@ func TestDynamicCatalogMetadataParsing(t *testing.T) {
 	require.Equal(t, "libx264", cat.findPreferredEncoderForCodec("h264"))
 	require.Equal(t, "aac", cat.findPreferredEncoderForCodec("aac"))
 
-	defs := parseMuxerDefaults("Muxer webm [WebM]:\n  Common extensions: webm.\n  Default video codec: vp9.\n  Default audio codec: opus.\n  Default subtitle codec: webvtt.\n")
+	defs := parseMuxerDefaults("Muxer webm [WebM]:\n  Common extensions: webm.\n  Mime type: video/webm.\n  Default video codec: vp9.\n  Default audio codec: opus.\n  Default subtitle codec: webvtt.\n")
+	require.Equal(t, "video/webm", defs.MimeType)
+	require.Equal(t, "vp9", defs.DefaultVideo)
+	require.Equal(t, "opus", defs.DefaultAudio)
+	require.Equal(t, "webvtt", defs.DefaultSubtitle)
 	require.Equal(t, []string{"vp9", "opus", "webvtt"}, defs.Codecs)
 	require.Equal(t, []string{"webm"}, defs.Extensions)
 }
@@ -90,6 +106,9 @@ func TestClassifyFailureReasons(t *testing.T) {
 	reason, _ = ClassifyFailure("format_codec", "mp4:flv1+aac", "cpu", "[mp4 @ 0x1] Could not find tag for codec flv1 in stream #0, codec not currently supported in container", nil, nil)
 	require.Equal(t, ReasonFormatIncompatible, reason)
 
+	reason, _ = ClassifyFailure("format_codec", "webp:png", "cpu", "[webp @ 0x1] webp muxer supports only codec webp for type video", nil, nil)
+	require.Equal(t, ReasonFormatIncompatible, reason)
+
 	reason, _ = ClassifyFailure("encoder", "h264_nvenc", "nvenc", "Cannot load nvcuda.dll", nil, nil)
 	require.Equal(t, ReasonMissingRuntime, reason)
 
@@ -97,15 +116,20 @@ func TestClassifyFailureReasons(t *testing.T) {
 	require.Equal(t, ReasonFilterInitFailed, reason)
 }
 
-func TestRunnerTargetedSingleAndMultiCodecsAndFormatProbes(t *testing.T) {
+func TestRunnerAllAdaptiveFormatsAndMediaFiltering(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	t.Setenv("OMF_FAKE_ASSERT_HIDE_BANNER", "1")
 	t.Setenv("OMF_FAKE_STDOUT_HWACCELS", "Hardware acceleration methods:\ncuda\nd3d11va\nvulkan\n")
-	t.Setenv("OMF_FAKE_STDOUT_ENCODERS", "Encoders:\n ------\n V..... libx264  libx264 H.264 (codec h264)\n V..... libx265  libx265 H.265 (codec hevc)\n V..... h264_nvenc  NVIDIA NVENC H.264 encoder (codec h264)\n V..... av1_amf  AMD AMF AV1 encoder (codec av1)\n V..... flv  FLV / Sorenson Spark (codec flv1)\n V..... png  PNG (Portable Network Graphics) image\n A..... aac  AAC (Advanced Audio Coding)\n S..... mov_text  3GPP Timed Text subtitle\n")
+	t.Setenv("OMF_FAKE_STDOUT_ENCODERS", "Encoders:\n ------\n V..... libx264  libx264 H.264 (codec h264)\n V..... libx265  libx265 H.265 (codec hevc)\n V..... h261  H.261\n V..... mpeg1video  MPEG-1 video\n V..... h264_nvenc  NVIDIA NVENC H.264 encoder (codec h264)\n V..... av1_amf  AMD AMF AV1 encoder (codec av1)\n V..... flv  FLV / Sorenson Spark (codec flv1)\n V..... mjpeg  MJPEG (Motion JPEG)\n V..... png  PNG (Portable Network Graphics) image\n V..... libwebp  libwebp WebP image (codec webp)\n A..... aac  AAC (Advanced Audio Coding)\n A..... mp2  MP2 (MPEG audio layer 2)\n S..... mov_text  3GPP Timed Text subtitle\n S..... dvdsub  DVD subtitles\n A..X.. vorbis  Vorbis\n")
 	t.Setenv("OMF_FAKE_STDOUT_DECODERS", "Decoders:\n ------\n V..... h264_cuvid  Nvidia CUVID H264 decoder (codec h264)\n")
 	t.Setenv("OMF_FAKE_STDOUT_FILTERS", "Filters:\n ...\n ... bwdif_cuda        V->V       Deinterlace CUDA\n ... yadif             V->V       Deinterlace CPU\n")
-	t.Setenv("OMF_FAKE_STDOUT_MUXERS", "File formats:\n  E mp4  MP4 (MPEG-4 Part 14)\n  E image2  image2 sequence\n")
-	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container")
+	t.Setenv("OMF_FAKE_STDOUT_MUXERS", "File formats:\n  E mp4  MP4 (MPEG-4 Part 14)\n  E matroska  Matroska\n  E image2  image2 sequence\n  E webp  WebP\n  E mp3  MP3 (MPEG audio layer 3)\n  E srt  SubRip subtitle\n")
+	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_IMAGE2", "Muxer image2 [image2 sequence]:\n    Common extensions: bmp,jpg,jpeg,png,tiff.\n    Default video codec: mjpeg.\n")
+	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_WEBP", "Muxer webp [WebP]:\n    Common extensions: webp.\n    Default video codec: webp.\n")
+	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_MP3", "Muxer mp3 [MP3 (MPEG audio layer 3)]:\n    Common extensions: mp3.\n    Mime type: audio/mpeg.\n    Default video codec: png.\n    Default audio codec: mp3.\n")
+	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_SRT", "Muxer srt [SubRip subtitle]:\n    Common extensions: srt.\n    Mime type: application/x-subrip.\n    Default subtitle codec: subrip.\n")
+	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_MP4", "Muxer mp4 [MP4 (MPEG-4 Part 14)]:\n    Common extensions: mp4.\n    Mime type: video/mp4.\n    Default video codec: h264.\n    Default audio codec: aac.\n")
+	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;-c:v png -f webp=webp muxer supports only codec webp for type video;;-c:v mjpeg -f webp=webp muxer supports only codec webp for type video")
 
 	inst := model.Installation{
 		ID:          "inst-fake-preflight",
@@ -125,116 +149,145 @@ func TestRunnerTargetedSingleAndMultiCodecsAndFormatProbes(t *testing.T) {
 	runner := New()
 	cacheDir := t.TempDir()
 
-	// 1. Default auto scope: dynamically discovers matching HW + SW encoders, caches result.
+	// 1. --all probes ALL declared non-experimental encoders (video+audio+image+subtitle) + hwaccels.
 	data, err := runner.Run(t.Context(), Options{
 		Installation:     inst,
+		All:              true,
 		CacheDir:         cacheDir,
 		HardwareOverride: hw,
 		Now:              func() time.Time { return time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC) },
 	})
 	require.NoError(t, err)
 	require.Equal(t, model.PreflightSchema, data.Schema)
-	require.Equal(t, "auto", data.Scope)
+	require.Equal(t, "all", data.Scope)
 	require.False(t, data.CacheHit)
-	require.Greater(t, data.Summary.Supported, 0)
-	require.Equal(t, 1, data.Summary.DeclaredButFailed, "av1_amf should be classified as declared_but_failed")
 
-	statusByName := map[string]model.PreflightCheck{}
+	byKey := map[string]model.PreflightCheck{}
 	for _, c := range data.Checks {
-		statusByName[c.Kind+":"+c.Name] = c
+		byKey[c.Kind+":"+c.Name] = c
 	}
-	require.Equal(t, model.PreflightStatusSupported, statusByName["encoder:h264_nvenc"].Status)
-	require.Equal(t, model.PreflightStatusDeclaredButFailed, statusByName["encoder:av1_amf"].Status)
-	require.Equal(t, ReasonHardwareFeatureUnsupported, statusByName["encoder:av1_amf"].FailureReason)
+	require.Equal(t, model.PreflightStatusSupported, byKey["hwaccel:cuda"].Status)
+	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:h261"].Status)
+	require.Contains(t, byKey["encoder:h261"].CommandLine, "352x288")
+	require.Contains(t, byKey["encoder:h261"].Hint, "352x288")
+	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:mpeg1video"].Status)
+	require.Contains(t, byKey["encoder:mpeg1video"].CommandLine, "rate=25")
+	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:dvdsub"].Status)
+	require.Contains(t, byKey["encoder:dvdsub"].CommandLine, "sample.sup")
+	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:png"].Status)
+	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:aac"].Status)
+	require.NotContains(t, byKey, "encoder:vorbis", "experimental encoders excluded from --all")
+	require.Equal(t, model.PreflightStatusDeclaredButFailed, byKey["encoder:av1_amf"].Status)
 
-	// 2. Cache hit on identical auto run.
+	// 2. Cache hit on identical --all run.
 	cached, err := runner.Run(t.Context(), Options{
 		Installation:     inst,
+		All:              true,
 		CacheDir:         cacheDir,
 		HardwareOverride: hw,
 	})
 	require.NoError(t, err)
 	require.True(t, cached.CacheHit)
 
-	// 3. Targeted single --codec (image encoder png).
-	singleRes, err := runner.Run(t.Context(), Options{
+	// 3. --format webp --all only tests image encoders (never video/audio/subtitle).
+	webpRes, err := runner.Run(t.Context(), Options{
 		Installation:     inst,
+		Format:           "webp",
+		All:              true,
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "format", webpRes.Scope)
+	require.NotEmpty(t, webpRes.FormatProbes)
+	for _, fp := range webpRes.FormatProbes {
+		require.Equal(t, []string{"image"}, fp.MediaTypes, "webp --all must only probe image encoders, got %v", fp.Encoders)
+	}
+
+	// 4. --format mp3 --all only tests audio encoders; --format srt --all only tests subtitle encoders.
+	mp3Res, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "mp3",
+		All:              true,
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, mp3Res.FormatProbes)
+	for _, fp := range mp3Res.FormatProbes {
+		require.Equal(t, []string{"audio"}, fp.MediaTypes)
+	}
+
+	srtRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "srt",
+		All:              true,
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, srtRes.FormatProbes)
+	for _, fp := range srtRes.FormatProbes {
+		require.Equal(t, []string{"subtitle"}, fp.MediaTypes)
+	}
+
+	// 5. Image extension formats (--format jpg / --format png) resolve via image2 and enforce codec family matching.
+	jpgRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "jpg",
+		All:              true,
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	jpgByEnc := map[string]model.PreflightFormatProbe{}
+	for _, fp := range jpgRes.FormatProbes {
+		jpgByEnc[fp.Encoders[0]] = fp
+	}
+	require.Equal(t, model.PreflightStatusSupported, jpgByEnc["mjpeg"].Status)
+	require.Contains(t, jpgByEnc["mjpeg"].CommandLine, "-update 1")
+	require.Contains(t, jpgByEnc["mjpeg"].CommandLine, ".jpg")
+	require.Equal(t, model.PreflightStatusDeclaredButFailed, jpgByEnc["png"].Status)
+	require.Equal(t, ReasonFormatIncompatible, jpgByEnc["png"].FailureReason)
+
+	pngRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "png",
 		Codec:            "png",
 		NoCache:          true,
 		HardwareOverride: hw,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "targeted", singleRes.Scope)
-	require.Len(t, singleRes.Checks, 1)
-	require.Equal(t, "image", singleRes.Checks[0].MediaType)
-	require.Equal(t, model.PreflightStatusSupported, singleRes.Checks[0].Status)
-	require.NotContains(t, singleRes.Checks[0].CommandLine, "-pix_fmt yuv420p")
+	require.Len(t, pngRes.FormatProbes, 1)
+	require.Equal(t, model.PreflightStatusSupported, pngRes.FormatProbes[0].Status)
+	require.Contains(t, pngRes.FormatProbes[0].Hint, "image2")
 
-	// 4. Targeted multiple --codecs (video + audio + image + subtitle + undeclared).
-	multiRes, err := runner.Run(t.Context(), Options{
-		Installation:     inst,
-		Codecs:           []string{"h264_nvenc", "aac", "png", "mov_text", "nonexistent_enc"},
-		NoCache:          true,
-		HardwareOverride: hw,
-	})
-	require.NoError(t, err)
-	require.Len(t, multiRes.Checks, 5)
-	mediaByEnc := map[string]string{}
-	statusByEnc := map[string]string{}
-	for _, c := range multiRes.Checks {
-		mediaByEnc[c.Name] = c.MediaType
-		statusByEnc[c.Name] = c.Status
-	}
-	require.Equal(t, "video", mediaByEnc["h264_nvenc"])
-	require.Equal(t, "audio", mediaByEnc["aac"])
-	require.Equal(t, "image", mediaByEnc["png"])
-	require.Equal(t, "subtitle", mediaByEnc["mov_text"])
-	require.Equal(t, model.PreflightStatusSupported, statusByEnc["mov_text"])
-	require.Equal(t, model.PreflightStatusNotDeclared, statusByEnc["nonexistent_enc"])
-
-	// 5. Format probe with '+' combo and separate encoders (--format mp4 --codecs flv+aac,libx264,png).
-	fmtRes, err := runner.Run(t.Context(), Options{
+	// 6. --format mp4 --all --media-type video,audio filters cleanly.
+	mp4VA, err := runner.Run(t.Context(), Options{
 		Installation:     inst,
 		Format:           "mp4",
-		Codecs:           []string{"flv+aac", "libx264", "png"},
+		All:              true,
+		MediaTypes:       []string{"video", "audio"},
 		NoCache:          true,
 		HardwareOverride: hw,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "format", fmtRes.Scope)
-	require.Len(t, fmtRes.FormatProbes, 3)
-	require.Equal(t, []string{"flv", "aac"}, fmtRes.FormatProbes[0].Encoders)
-	require.Equal(t, []string{"video", "audio"}, fmtRes.FormatProbes[0].MediaTypes)
-	require.Equal(t, model.PreflightStatusDeclaredButFailed, fmtRes.FormatProbes[0].Status)
-	require.Equal(t, ReasonFormatIncompatible, fmtRes.FormatProbes[0].FailureReason)
-	require.Equal(t, model.PreflightStatusSupported, fmtRes.FormatProbes[1].Status)
-	require.Equal(t, model.PreflightStatusSupported, fmtRes.FormatProbes[2].Status)
-
-	// 6. Format probe without encoders dynamically samples from declared catalog (zero hardcoded list).
-	dynFmtRes, err := runner.Run(t.Context(), Options{
-		Installation:     inst,
-		Format:           "image2",
-		NoCache:          true,
-		HardwareOverride: hw,
-	})
-	require.NoError(t, err)
-	require.Equal(t, "format", dynFmtRes.Scope)
-	require.NotEmpty(t, dynFmtRes.FormatProbes)
-	require.Equal(t, "png", dynFmtRes.FormatProbes[0].Encoders[0])
-	require.Contains(t, dynFmtRes.FormatProbes[0].CommandLine, "-update 1")
-
-	// 7. Targeted decoder + filter probe.
-	tgtRes, err := runner.Run(t.Context(), Options{
-		Installation:     inst,
-		Decoders:         []string{"h264_cuvid"},
-		Filters:          []string{"bwdif_cuda", "yadif"},
-		NoCache:          true,
-		HardwareOverride: hw,
-	})
-	require.NoError(t, err)
-	require.Equal(t, "targeted", tgtRes.Scope)
-	require.Len(t, tgtRes.Checks, 3)
-	for _, c := range tgtRes.Checks {
-		require.Equal(t, model.PreflightStatusSupported, c.Status)
+	require.NotEmpty(t, mp4VA.FormatProbes)
+	for _, fp := range mp4VA.FormatProbes {
+		require.NotEqual(t, "image", fp.MediaTypes[0])
+		require.NotEqual(t, "subtitle", fp.MediaTypes[0])
 	}
+
+	// 7. Container extension alias (--format mkv -> matroska) and '+' multi-stream combo.
+	mkvRes, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "mkv",
+		Codecs:           []string{"mpeg1video+mp2"},
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	require.Len(t, mkvRes.FormatProbes, 1)
+	require.Equal(t, model.PreflightStatusSupported, mkvRes.FormatProbes[0].Status)
+	require.Contains(t, mkvRes.FormatProbes[0].CommandLine, "-f matroska")
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
+	"strings"
 	"time"
 
 	urfave "github.com/urfave/cli/v3"
@@ -12,6 +14,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	appcomp "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/completion"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/selfupdate"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
@@ -30,6 +33,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			&urfave.BoolFlag{Name: "recover", Usage: "recover from a self-update interrupted by a crash"},
 			&urfave.BoolFlag{Name: "prerelease", Usage: "include preview/prerelease builds (e.g. v1.2.14-pre1) alongside stable releases"},
 			&urfave.StringFlag{Name: "channel", Usage: "release channel: stable or prerelease (default: auto; stable builds follow stable, prerelease builds follow prerelease+stable)"},
+			&urfave.BoolFlag{Name: "no-completion-refresh", Usage: "skip automatic refresh of installed shell completions after --apply"},
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectExtraArgs(cmd); err != nil {
@@ -149,7 +153,61 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			data.Applied = true
 			data.Operations = []string{"download", "verify sha256", "replace executable"}
 			human += fmt.Sprintf("applied update to %s\n", update.Version)
+			if !cmd.Bool("no-completion-refresh") {
+				refreshedShells, reloadHint, warnMsg := refreshCompletionsAfterUpdate(ctx, exe)
+				if len(refreshedShells) > 0 {
+					summary := strings.Join(refreshedShells, ", ")
+					data.Operations = append(data.Operations, "refresh completions: "+summary)
+					human += fmt.Sprintf("completions updated: %s\n", summary)
+					if reloadHint != "" {
+						human += fmt.Sprintf("reload completion: %s\n", reloadHint)
+					}
+				}
+				if warnMsg != "" {
+					warnToStderr(ctx)("shell completion refresh warning: " + warnMsg)
+				}
+			}
 			return writeResult(cmd, "update", data, human)
 		},
 	}
+}
+
+// refreshCompletionsAfterUpdate invokes the newly installed binary's
+// `completion update` subcommand so updated completion hooks/scripts take
+// effect immediately, falling back to in-process refresh if needed.
+func refreshCompletionsAfterUpdate(ctx context.Context, exe string) (shells []string, reloadHint, warnMsg string) {
+	subCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	if exe != "" {
+		proc := exec.CommandContext(subCtx, exe, "completion", "update", "--quiet")
+		if out, err := proc.Output(); err == nil {
+			for line := range strings.SplitSeq(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n") {
+				trimmed := strings.TrimSpace(line)
+				if strings.HasPrefix(trimmed, "update: shell=") {
+					rest := strings.TrimPrefix(trimmed, "update: shell=")
+					if sh, _, ok := strings.Cut(rest, " "); ok && sh != "" {
+						shells = append(shells, sh)
+					}
+				} else if strings.HasPrefix(trimmed, "reload: ") {
+					reloadHint = strings.TrimSpace(strings.TrimPrefix(trimmed, "reload: "))
+				}
+			}
+			return shells, reloadHint, ""
+		}
+	}
+
+	outcome, err := appcomp.RefreshInstalled(appcomp.RefreshOptions{
+		SelfExecutable: exe,
+	})
+	if err != nil {
+		return nil, "", err.Error()
+	}
+	for _, r := range outcome.Refreshed {
+		shells = append(shells, r.Shell)
+	}
+	if len(outcome.Warnings) > 0 {
+		warnMsg = strings.Join(outcome.Warnings, "; ")
+	}
+	return shells, outcome.ActiveReloadHint, warnMsg
 }

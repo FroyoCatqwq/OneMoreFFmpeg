@@ -64,14 +64,15 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 自动检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
-# 实验性本机硬件画像（v1.3.0-pre1）与短链实测预检 / 输出格式兼容性（v1.3.0-pre3）
+# 实验性本机硬件画像（v1.3.0-pre1）与短链实测预检 / 输出格式兼容性（v1.3.0-pre4）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
-one-more-ffmpeg preflight
-one-more-ffmpeg preflight --codec h264_nvenc
-one-more-ffmpeg preflight --codecs h264_nvenc,hevc_qsv,aac,png,mov_text
-one-more-ffmpeg preflight --format mp4 --codecs flv+aac,libx264+aac,png
-one-more-ffmpeg preflight --format image2 --json
+one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels
+one-more-ffmpeg preflight --all --media-type video,audio                          # 按媒体类型筛选全量探测
+one-more-ffmpeg preflight --codecs h261,h263,mpeg1video,mpeg2video,dvdsub         # 自适应分辨率/帧率/位图字幕约束实测
+one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac
+one-more-ffmpeg preflight --format webp --all                                     # 按格式类别自动仅测图像编码器并折叠不兼容项
+one-more-ffmpeg preflight --format jpg --all                                      # 自动解析图像/容器扩展名（jpg/png/mkv 等）并校验编码族
 
 # 按一级命令按需查看帮助与详细用法
 one-more-ffmpeg capabilities --usage
@@ -97,8 +98,8 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
   - 完善 `uninstall --installation-id`（同时识别 `detect` 与 `install` 报告的安装 ID、支持动态补全、支持 `--purge` 彻底删除、卸载非当前版本时自动保护激活环境、拒绝卸载非受管外部 FFmpeg）。
 - **跨 Shell 环境集成与动态自动补全（`env` / `completion` / `doctor` / `update`）**
   - 自动配置 Windows（HKCU/HKLM `PATH` + 受管 `.cmd`，兼容 `cmd` / PowerShell 5 / PowerShell 7）与 Linux（`~/.local/bin` shims + `bash` / `zsh` / `fish` 配置，支持 `--system`）；
-  - 内置全命令树动态自动补全（`completion install` 自动识别当前 Shell 并一键安装，仅支持 `bash`、`zsh`、`fish`、`pwsh` PowerShell 7 与 `powershell` Windows PowerShell 5.1，明确拒绝 `cmd` 等未支持 Shell），按 Tab 实时补全全部子命令、叶子命令参数与枚举值（如 `--channel`、`--only`、`--variant`、`--scope`、`--log-level`、`--installation-id` 等）；
-  - 提供 `doctor`（支持 `--strict`）健康检查，以及按需手动触发的 `update` / `update --apply` / `update --recover` 自更新（支持 `--prerelease` / `--channel stable|prerelease` 切换预览版与正式版通道）。
+  - 内置全命令树动态自动补全（`completion install` 自动识别当前 Shell 并一键安装，`completion update` 刷新全部已安装补全钩子，且 `update --apply` 自更新成功后自动同步刷新已安装的 Shell 补全；仅支持 `bash`、`zsh`、`fish`、`pwsh` PowerShell 7 与 `powershell` Windows PowerShell 5.1，明确拒绝 `cmd` 等未支持 Shell），按 Tab 实时补全全部子命令、叶子命令参数与枚举值；
+  - 提供 `doctor`（支持 `--strict`）健康检查，以及按需手动触发的 `update` / `update --apply` / `update --recover` 自更新（支持 `--prerelease` / `--channel stable|prerelease` 切换预览版与正式版通道，并在 `--apply` 后自动刷新已安装的 Shell 补全，传 `--no-completion-refresh` 可跳过）。
 - **19 项 FFmpeg 能力与参数精细解析（`capabilities`）**
   - 支持全量 19 项探测（含 `-hide_banner -formats`）、单列表快捷子命令（`formats` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）与 `--match` / `--flags` 过滤；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；
   - 全列表与 AVOptions 使用**完整可读标志**取代单字母缩写（含滤镜流拓扑展开），`pix-fmts` / `sample-fmts` / `layouts` 默认直接输出完整解释表格（加 `--raw` 输出原生表）；

@@ -72,12 +72,13 @@ DISCOVERY & CAPABILITIES
   hardware [--include-virtual] [--no-runtime-probe] [--json]
                                           [experimental] probe host CPU/SIMD, memory, GPUs (discrete vs
                                           integrated), and acceleration runtimes (schema hardware/v1)
-  preflight [--scope auto|hardware|all] [--codec E] [--codecs E1,E2|all]
-            [--decoder D] [--hwaccel H] [--filter F]
-            [--format FMT [--codec E|--codecs E1+E2,E3|all]] [--no-hardware] [--refresh|--no-cache] [--json]
-                                          [experimental] short-chain FFmpeg probes (declared vs runnable)
-                                          for video/audio/image/subtitle encoders, decoders, hwaccels, filters,
-                                          and output format compatibility (schema preflight/v1; --encoder aliases --codecs)
+  preflight [--all | --scope hardware|all] [--media-type video,audio,image,subtitle]
+            [--codec E] [--codecs E1,E2|all] [--decoder D] [--hwaccel H] [--filter F]
+            [--format FMT (--codec E|--codecs E1+E2,E3|--all)] [--no-hardware] [--refresh|--no-cache] [--json]
+                                          [experimental] short-chain FFmpeg probes (declared vs runnable);
+                                          requires explicit targets (bare preflight or bare --format is rejected);
+                                          supports container/image extensions (e.g. jpg, png, mkv) and adaptive
+                                          codec constraints (h261, h263, mpeg1video, mpeg2video, dvdsub, etc.)
 
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers
@@ -119,6 +120,8 @@ ONE-KEY
 SHELL COMPLETION (bash, zsh, fish, pwsh, powershell ONLY; cmd is NOT supported)
   completion install [--shell <shell>] [--path <file>] [--dry-run]
       auto-detects the current shell and installs an idempotent dynamic completion hook.
+  completion update [--shell <shell>] [--path <file>] [--dry-run]
+      refreshes all already-installed shell completion hooks (also runs automatically after update --apply).
   completion detect
       prints the detected active shell and target profile/completion file path.
   completion <bash|zsh|fish|pwsh|powershell>
@@ -142,7 +145,9 @@ SELF-UPDATE / OUTPUT
   update [--prerelease|--channel stable|prerelease] --json
                                           check for a newer CLI (read-only dry-run; stable builds follow
                                           stable by default, prerelease builds follow prerelease+stable)
-  update [--prerelease] --apply --json    download, verify SHA-256, replace this binary
+  update [--prerelease] --apply [--no-completion-refresh] --json
+                                          download, verify SHA-256, replace this binary, and refresh
+                                          installed shell completions automatically
   update --recover --json                 recover from an update interrupted by a crash
       --check and --apply are mutually exclusive; --prerelease and --channel stable are
       mutually exclusive; --recover cannot combine with any other update flag;
@@ -218,26 +223,36 @@ var commandUsageSections = map[string]string{
       --include-virtual         include software/virtual adapters (e.g. Basic Render Driver, llvmpipe)
       --no-runtime-probe        skip dynamic shared-library runtime probes
       Schema: onemoreffmpeg.hardware/v1`,
-	"preflight": `  one-more-ffmpeg preflight [flags]
+	"preflight": `  one-more-ffmpeg preflight <targets> [flags]
       [experimental] Run fast 1-2 frame short-chain FFmpeg probes (declared vs genuinely runnable)
       for video/audio/image/subtitle encoders, decoders, hwaccels, filters, and output format compatibility.
+      Explicit targets are REQUIRED (bare 'preflight' and bare 'preflight --format <fmt>' return OMF-E7001).
       Flags:
-        --scope auto|hardware|all      auto (default, host-matching HW + dynamic SW) | hardware | all
-        --codec <encoder>              single real FFmpeg encoder (e.g. h264_nvenc, aac, png, mov_text)
+        --all                          probe ALL declared non-experimental encoders (video/audio/image/subtitle)
+                                       + hwaccels; with --format, probes all encoders matching the format's media type
+        --media-type <types>           filter encoder media types (comma-separated): video, audio, image, subtitle
+        --scope hardware|all           optional preset scope: hardware (HW only) | all (same as --all)
+        --codec <encoder>              single real FFmpeg encoder (e.g. h264_nvenc, h261, aac, png, dvdsub)
         --codecs <e1,e2|all>           multiple real FFmpeg encoders (alias: --encoder);
-                                       use '+' with --format for combined mux probes (e.g. flv+aac)
-        --format <fmt>                 output format compatibility check (e.g. mp4, matroska, webm, image2)
+                                       use '+' with --format for combined mux probes (e.g. mpeg1video+mp2, flv+aac)
+        --format <fmt>                 output format/muxer or image/container extension
+                                       (e.g. mp4, matroska, mkv, webm, webp, jpg, png, mp3, srt, image2);
+                                       MUST be paired with --codec, --codecs, or --all
         --decoder <d1,d2>              targeted decoder probe(s)
         --hwaccel <h1,h2>              targeted hwaccel initialization probe(s)
         --filter <f1,f2>               targeted video/audio/hardware filter probe(s)
         --no-hardware                  skip host hardware probe before running FFmpeg checks
         --refresh / --no-cache         bypass or disable the 10-minute preflight disk cache
       Examples:
-        one-more-ffmpeg preflight
-        one-more-ffmpeg preflight --codec h264_nvenc
-        one-more-ffmpeg preflight --codecs h264_nvenc,hevc_qsv,aac,png
-        one-more-ffmpeg preflight --format mp4 --codecs flv+aac,libx264,png
-        one-more-ffmpeg preflight --format image2
+        one-more-ffmpeg preflight --all
+        one-more-ffmpeg preflight --all --media-type video,audio
+        one-more-ffmpeg preflight --scope hardware
+        one-more-ffmpeg preflight --codecs h261,h263,mpeg1video,mpeg2video
+        one-more-ffmpeg preflight --format mp4 --codecs libx264+aac,mpeg1video+mp2,flv+aac
+        one-more-ffmpeg preflight --format mp4 --all --media-type video,audio
+        one-more-ffmpeg preflight --format webp --all
+        one-more-ffmpeg preflight --format jpg --all
+        one-more-ffmpeg preflight --format png --codec png
       Schema: onemoreffmpeg.preflight/v1`,
 	"provider": `  one-more-ffmpeg provider <list|add|remove> [flags]
       Manage built-in official and custom FFmpeg download providers.
@@ -275,9 +290,10 @@ var commandUsageSections = map[string]string{
       Aliases: one-uninstall, one-key-uninstall
       Cleans managed PATH/env (preserved if another current install remains) and removes the target install (applies by default).
       Schema: onemoreffmpeg.one-key-uninstall/v1`,
-	"completion": `  one-more-ffmpeg completion <install|detect|uninstall|bash|zsh|fish|pwsh|powershell> [flags]
+	"completion": `  one-more-ffmpeg completion <install|update|detect|uninstall|bash|zsh|fish|pwsh|powershell> [flags]
       Dynamic shell completion for bash, zsh, fish, pwsh, and Windows PowerShell 5 (cmd is NOT supported).
       completion install [--shell S] [--path FILE] [--dry-run]   auto-detect shell & install hook
+      completion update [--shell S] [--path FILE] [--dry-run]    refresh all already-installed completion hooks
       completion detect                                          show detected shell & profile path
       completion <bash|zsh|fish|pwsh|powershell>                 print dynamic completion script
       completion uninstall [--shell S] [--path FILE] [--dry-run] remove managed completion hook`,
@@ -295,10 +311,11 @@ var commandUsageSections = map[string]string{
       Inspect recorded install/uninstall/env transactions or roll back a previous transaction.
       journal list --json
       journal rollback --journal <id> [--apply] [--json]`,
-	"update": `  one-more-ffmpeg update [--check|--apply|--recover] [--prerelease|--channel stable|prerelease] [--json]
+	"update": `  one-more-ffmpeg update [--check|--apply|--recover] [--prerelease|--channel stable|prerelease] [--no-completion-refresh] [--json]
       Self-update the one-more-ffmpeg CLI binary (read-only dry-run by default).
       --prerelease / --channel  select stable or prerelease+stable release channel
-      --apply                   download, verify SHA-256, and replace this binary
+      --apply                   download, verify SHA-256, replace this binary, and refresh installed shell completions
+      --no-completion-refresh   skip automatic shell completion refresh after --apply
       --recover                 recover from an interrupted update
       Schema: onemoreffmpeg.update/v1`,
 }

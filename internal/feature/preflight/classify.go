@@ -47,6 +47,7 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		"invalid codec",
 		"incompatible with output",
 		"muxer does not support",
+		"muxer supports only codec",
 	) {
 		return ReasonFormatIncompatible, "Selected encoder/codec is incompatible with this output format; choose a compatible encoder or format (e.g. matroska/mp4)."
 	}

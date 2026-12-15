@@ -152,28 +152,35 @@ one-more-ffmpeg hardware --no-runtime-probe     # 跳过动态库探测（仅硬
 one-more-ffmpeg hardware --json                 # 输出结构化 hardware/v1 JSON
 ```
 
-### 3.6 短链实测预检与输出格式兼容性（`preflight`，`v1.3.0-pre3` 实验性）
+### 3.6 短链实测预检与输出格式兼容性（`preflight`，`v1.3.0-pre4` 实验性）
 
 `one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 1～2 帧短链实测验证“FFmpeg 声明支持 vs 本机真实可运行”，所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建的声明列表推导，拒绝写死固定编码器列表，输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `format_incompatible` / `timeout`）：
 
+> **必填参数规则（`v1.3.0-pre4`）**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
+
 ```bash
-# 默认 --scope auto（实测本机匹配硬件后端 + 动态基线软编，带 10 分钟缓存）
-one-more-ffmpeg preflight
-one-more-ffmpeg preflight --scope hardware        # 全部已声明硬件后端与硬件编码器
-one-more-ffmpeg preflight --scope all --refresh   # 硬件 + 动态软编 + 硬件/常用滤镜
+# 全量实测：--all 探测当前 FFmpeg 声明的全部非实验性编码器（video/audio/image/subtitle）+ hwaccels
+one-more-ffmpeg preflight --all
+one-more-ffmpeg preflight --all --media-type video,audio        # 按媒体类型筛选（video/audio/image/subtitle 任选组合）
+one-more-ffmpeg preflight --scope hardware                      # 全部已声明硬件后端与硬件编码器
 
 # 按真实 FFmpeg 编码器名称实测：--codec 查单个，--codecs（别名 --encoder）查多个或 all
+# 对有特定分辨率/帧率/采样率/像素格式/位图字幕要求的编码器自动自适应探测并附带 note 说明：
 one-more-ffmpeg preflight --codec h264_nvenc
-one-more-ffmpeg preflight --codec png
-one-more-ffmpeg preflight --codecs h264_nvenc,hevc_qsv,libxvid,aac,libwebp,mov_text
+one-more-ffmpeg preflight --codecs h261,h263,h263p,mpeg1video,mpeg2video,dvvideo,dnxhd,g726,dvdsub,dvbsub,xsub
 one-more-ffmpeg preflight --decoder h264_cuvid,h264 --filter bwdif_cuda,yadif
-one-more-ffmpeg --raw preflight --codec av1_amf --no-cache   # 附带完整 FFmpeg 原始 stderr
+one-more-ffmpeg --raw preflight --codec av1_amf --no-cache      # 附带完整 FFmpeg 原始 stderr
 
-# 输出格式 x 编码器兼容性短链实测（--format；'+' 表示同容器组合，',' 表示独立探测）
-one-more-ffmpeg preflight --format mp4 --codecs flv+aac,libx264+aac,libopus,png
-one-more-ffmpeg preflight --format mp4            # 不传编码器时按 muxer 默认编解码器与当前构建动态抽样
-one-more-ffmpeg preflight --format image2         # 自动识别图像格式并动态抽样图像编码器
-one-more-ffmpeg preflight --format mp4 --codecs all --json
+# 输出格式 × 编码器兼容性短链实测（--format 必须搭配 --codec / --codecs / --all）
+# 支持真实 FFmpeg muxer 以及常见图像/容器扩展名（jpg、png、bmp、mkv、ts、m4a、vtt 等自动映射并校验编码族）
+# --all 按格式自身媒体类别精准筛选：图像格式仅测图像、音频仅测音频、字幕仅测字幕、视频容器测 video+audio+subtitle（可用 --media-type 覆盖）
+one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac
+one-more-ffmpeg preflight --format mp4 --all --media-type video,audio
+one-more-ffmpeg preflight --format webp --all                   # 终端默认只展示 supported，折叠不兼容计数（--raw/--json 保留全量）
+one-more-ffmpeg preflight --format jpg --all                    # 自动通过 image2 (.jpg) 校验 mjpeg 编码族
+one-more-ffmpeg preflight --format png --codec png
+one-more-ffmpeg preflight --format mp3 --all                    # 仅探测音频编码器
+one-more-ffmpeg preflight --format srt --all                    # 仅探测字幕编码器
 ```
 
 ---
@@ -245,15 +252,16 @@ one-more-ffmpeg completion detect                    # 识别当前 Shell 与目
 one-more-ffmpeg completion install --dry-run         # 预览将要写入的补全启动块
 one-more-ffmpeg completion install                   # 自动检测当前 Shell 并一键安装动态补全
 one-more-ffmpeg completion install --shell zsh       # 显式指定 Shell（也可传 --path 自定义目标文件）
+one-more-ffmpeg completion update                    # 刷新全部已安装托管块的 Shell 补全配置（别名 refresh）
 one-more-ffmpeg completion pwsh                      # 直接打印动态补全脚本供手动集成
 one-more-ffmpeg completion uninstall                 # 卸载受管补全启动块
 ```
 
 动态补全在每次按 Tab 时实时回调 `one-more-ffmpeg --generate-shell-completion`，随 CLI 升级自动覆盖新命令与新参数，并支持：
-- 全部根命令、子命令（含 `capabilities inspect`/`batch`/`formats`/`topic`/`common-args` 等）及叶子命令标志（如 `update`、`doctor`、`resolve` 后直接按 Tab 展开参数）；
-- 空格分隔（`--flag <val>`）与内联写法（`--flag=<val>`）值补全，涵盖 `--channel`、`--provider`（含已注册的自定义 provider）、`--variant`、`--linkage`、`--target`、`--release-line`、`--mode`、`--license-hint`、`--scope`、`--shell`、`--only`/`--list`、`--help-topic`/`--topic`、`--options`、`--common-args`、`--inspect`、`--log-level`、`--github-mirror` 以及实时扫描出的受管 `--installation-id`。
+- 全部根命令、子命令（含 `capabilities inspect`/`batch`/`formats`/`topic`/`common-args`、`completion update` 等）及叶子命令标志；
+- 空格分隔（`--flag <val>`）与内联写法（`--flag=<val>`）值补全，涵盖 `--channel`、`--provider`（含已注册的自定义 provider）、`--variant`、`--linkage`、`--target`、`--release-line`、`--mode`、`--license-hint`、`--scope`、`--media-type`、`--format`、`--codec`/`--codecs`/`--encoder`、`--shell`、`--only`/`--list`、`--help-topic`/`--topic`、`--options`、`--common-args`、`--inspect`、`--log-level`、`--github-mirror` 以及实时扫描出的受管 `--installation-id`。
 
-> 若从 `v1.2.10`–`v1.2.13` 升级到 `v1.2.14+`，建议重新运行一次 `one-more-ffmpeg completion install` 以幂等刷新 Shell 钩子脚本，获得完整的参数值补全体验。
+> 自 `v1.3.0-pre4` 起，`one-more-ffmpeg update --apply` 在替换新版二进制后会自动调用新版本执行 `completion update`，刷新所有已安装托管块的 Shell 补全配置并输出当前 Shell 的 reload 提示（如需跳过可传 `--no-completion-refresh`）。
 
 ---
 

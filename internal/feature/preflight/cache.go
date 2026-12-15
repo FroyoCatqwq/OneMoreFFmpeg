@@ -24,6 +24,8 @@ func computePreflightFingerprint(opts Options, scope string, hw *model.HardwareD
 		"inst_fp=" + opts.Installation.Fingerprint,
 		"ver_sha=" + opts.Installation.VersionStdoutSHA256,
 		"scope=" + scope,
+		fmt.Sprintf("all=%t", opts.All),
+		"media_types=" + strings.Join(normalizeMediaTypes(opts.MediaTypes), ","),
 		"timeout=" + opts.Timeout.String(),
 		"format=" + opts.Format,
 		"codec=" + opts.Codec,

@@ -60,7 +60,15 @@ func main() {
         case "bsf=h264_mp4toannexb":
             fmt.Println("Bit stream filter h264_mp4toannexb")
         case "muxer=mp4":
-            fmt.Println("Muxer mp4 [MP4 (MPEG-4 Part 14)]:\n    Default video codec: h264.\nmov/mp4 muxer AVOptions:\n  -brand             <string>     E.......... Override major brand")
+            fmt.Println("Muxer mp4 [MP4 (MPEG-4 Part 14)]:\n    Common extensions: mp4.\n    Mime type: video/mp4.\n    Default video codec: h264.\n    Default audio codec: aac.\nmov/mp4 muxer AVOptions:\n  -brand             <string>     E.......... Override major brand")
+        case "muxer=image2":
+            fmt.Println("Muxer image2 [image2 sequence]:\n    Common extensions: bmp,jpg,jpeg,png,tiff.\n    Default video codec: mjpeg.")
+        case "muxer=webp":
+            fmt.Println("Muxer webp [WebP]:\n    Common extensions: webp.\n    Default video codec: webp.")
+        case "muxer=mp3":
+            fmt.Println("Muxer mp3 [MP3 (MPEG audio layer 3)]:\n    Common extensions: mp3.\n    Mime type: audio/mpeg.\n    Default video codec: png.\n    Default audio codec: mp3.")
+        case "muxer=srt":
+            fmt.Println("Muxer srt [SubRip subtitle]:\n    Common extensions: srt.\n    Mime type: application/x-subrip.\n    Default subtitle codec: subrip.")
         case "demuxer=mp4":
             fmt.Println("Demuxer mov,mp4 [QuickTime / MOV]:\n    Common extensions: mov,mp4.\nmov,mp4 AVOptions:\n  -ignore_editlist   <boolean>    .D.V....... Ignore the edit list atom")
         case "muxer=missing", "demuxer=missing":
@@ -73,13 +81,13 @@ func main() {
     case "-decoders":
         fmt.Println("decoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC")
     case "-encoders":
-        fmt.Println("encoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n V..... libx264 libx264 H.264 (codec h264)\n V..... libx265 libx265 HEVC (codec hevc)\n V..... libsvtav1 SVT-AV1 (codec av1)\n V..... h264_nvenc NVIDIA NVENC H.264 (codec h264)\n V..... av1_amf AMD AMF AV1 (codec av1)\n V..... flv FLV1 (codec flv1)\n V..... png PNG (Portable Network Graphics) image\n A..... aac AAC\n S..... mov_text 3GPP Timed Text subtitle")
+        fmt.Println("encoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n V..... libx264 libx264 H.264 (codec h264)\n V..... libx265 libx265 HEVC (codec hevc)\n V..... libsvtav1 SVT-AV1 (codec av1)\n V..... h261 H.261\n V..... mpeg1video MPEG-1 video\n V..... h264_nvenc NVIDIA NVENC H.264 (codec h264)\n V..... av1_amf AMD AMF AV1 (codec av1)\n V..... flv FLV1 (codec flv1)\n V..... mjpeg MJPEG (Motion JPEG)\n V..... png PNG (Portable Network Graphics) image\n V..... libwebp libwebp WebP image (codec webp)\n A..... aac AAC\n S..... mov_text 3GPP Timed Text subtitle\n S..... dvdsub DVD subtitles")
     case "-codecs":
         fmt.Println("Codecs:\n D..... = Decoding supported\n ------\n DEV.LS h264 H.264 / AVC")
     case "-formats":
         fmt.Println("Formats:\n D.. = Demuxing supported\n .E. = Muxing supported\n ..d = Is a device\n ---\n DE  mp4             MP4 (MPEG-4 Part 14)\n D d dshow           DirectShow capture")
     case "-muxers", "-demuxers", "-devices":
-        fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n E image2 image2 sequence\n", strings.TrimPrefix(arg, "-"))
+        fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n E image2 image2 sequence\n E webp WebP\n E mp3 MP3\n E srt SubRip subtitle\n", strings.TrimPrefix(arg, "-"))
     case "-filters":
         fmt.Println("Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video")
     case "-hwaccels":

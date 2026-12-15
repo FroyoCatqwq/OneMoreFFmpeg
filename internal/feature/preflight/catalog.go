@@ -53,7 +53,10 @@ func (d declaredCatalog) isExperimentalEncoder(name string) bool {
 	if !ok {
 		return false
 	}
-	return len(entry.Flags) >= 4 && entry.Flags[3] == 'X'
+	if strings.Contains(strings.ToLower(entry.Flags), "experimental") {
+		return true
+	}
+	return len(entry.Flags) >= 4 && entry.Flags[3] == 'X' && !strings.Contains(entry.Flags, ",")
 }
 
 // encoderCodecFamily extracts the canonical codec ID from FFmpeg's "(codec X)"
@@ -142,7 +145,26 @@ func (d declaredCatalog) findPreferredEncoderForCodec(codecID string) string {
 
 func isImageDescription(desc string) bool {
 	lower := strings.ToLower(desc)
-	for _, kw := range []string{" image", "bitmap", "pixmap", "portable network graphics", "jpeg", "webp", "qoi", "targa", "tiff", "exr", "bmp", "xpm", "xbm"} {
+	for _, kw := range []string{
+		" image",
+		"bitmap",
+		"pixmap",
+		"portable network graphics",
+		"graphics interchange format",
+		"flexible image",
+		"sun rasterfile",
+		"x-face",
+		"jpeg",
+		"webp",
+		"qoi",
+		"targa",
+		"tiff",
+		"exr",
+		"bmp",
+		"xpm",
+		"xbm",
+		"xwd",
+	} {
 		if strings.Contains(lower, kw) {
 			return true
 		}
@@ -228,14 +250,8 @@ func requiredCapabilityKinds(scope string, opts Options) []string {
 			kinds = append(kinds, "muxers", "encoders")
 		}
 		return kinds
-	case "auto", "hardware":
+	case "hardware", "all":
 		kinds := []string{"encoders", "hwaccels"}
-		if strings.TrimSpace(opts.Format) != "" {
-			kinds = append(kinds, "muxers")
-		}
-		return kinds
-	case "all":
-		kinds := []string{"encoders", "hwaccels", "filters"}
 		if strings.TrimSpace(opts.Format) != "" {
 			kinds = append(kinds, "muxers")
 		}
@@ -246,8 +262,12 @@ func requiredCapabilityKinds(scope string, opts Options) []string {
 }
 
 type muxerDefaults struct {
-	Codecs     []string
-	Extensions []string
+	MimeType        string
+	DefaultVideo    string
+	DefaultAudio    string
+	DefaultSubtitle string
+	Codecs          []string
+	Extensions      []string
 }
 
 func (r *Runner) collectMuxerDefaults(ctx context.Context, opts Options, format string) muxerDefaults {
@@ -266,13 +286,19 @@ func (r *Runner) collectMuxerDefaults(ctx context.Context, opts Options, format 
 	}
 	var out muxerDefaults
 	if help.MuxerDefaults != nil {
-		for _, c := range []string{
-			help.MuxerDefaults.DefaultVideoCodec,
-			help.MuxerDefaults.DefaultAudioCodec,
-			help.MuxerDefaults.DefaultSubtitleCodec,
-		} {
-			c = strings.ToLower(strings.TrimSpace(c))
-			if c != "" && c != "none" {
+		out.MimeType = strings.ToLower(strings.TrimSpace(help.MuxerDefaults.MimeType))
+		cleanCodec := func(v string) string {
+			v = strings.ToLower(strings.TrimSpace(v))
+			if v == "" || v == "none" {
+				return ""
+			}
+			return v
+		}
+		out.DefaultVideo = cleanCodec(help.MuxerDefaults.DefaultVideoCodec)
+		out.DefaultAudio = cleanCodec(help.MuxerDefaults.DefaultAudioCodec)
+		out.DefaultSubtitle = cleanCodec(help.MuxerDefaults.DefaultSubtitleCodec)
+		for _, c := range []string{out.DefaultVideo, out.DefaultAudio, out.DefaultSubtitle} {
+			if c != "" {
 				out.Codecs = appendUnique(out.Codecs, c)
 			}
 		}
@@ -282,7 +308,7 @@ func (r *Runner) collectMuxerDefaults(ctx context.Context, opts Options, format 
 			}
 		}
 	}
-	if len(out.Codecs) == 0 && len(out.Extensions) == 0 {
+	if len(out.Codecs) == 0 && len(out.Extensions) == 0 && out.MimeType == "" {
 		out = parseMuxerDefaults(help.Summary + "\n" + help.Raw)
 	}
 	return out
@@ -293,15 +319,28 @@ func parseMuxerDefaults(summary string) muxerDefaults {
 	for line := range strings.SplitSeq(strings.ReplaceAll(summary, "\r\n", "\n"), "\n") {
 		trimmed := strings.TrimSpace(line)
 		lower := strings.ToLower(trimmed)
-		for _, prefix := range []string{"default video codec:", "default audio codec:", "default subtitle codec:"} {
-			if strings.HasPrefix(lower, prefix) {
-				val := strings.TrimSuffix(strings.TrimSpace(trimmed[len(prefix):]), ".")
-				if val != "" && val != "none" {
-					out.Codecs = appendUnique(out.Codecs, strings.ToLower(val))
-				}
+		switch {
+		case strings.HasPrefix(lower, "mime type:"):
+			out.MimeType = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(trimmed[len("mime type:"):]), "."))
+		case strings.HasPrefix(lower, "default video codec:"):
+			val := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(trimmed[len("default video codec:"):]), "."))
+			if val != "" && val != "none" {
+				out.DefaultVideo = val
+				out.Codecs = appendUnique(out.Codecs, val)
 			}
-		}
-		if strings.HasPrefix(lower, "common extensions:") {
+		case strings.HasPrefix(lower, "default audio codec:"):
+			val := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(trimmed[len("default audio codec:"):]), "."))
+			if val != "" && val != "none" {
+				out.DefaultAudio = val
+				out.Codecs = appendUnique(out.Codecs, val)
+			}
+		case strings.HasPrefix(lower, "default subtitle codec:"):
+			val := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(trimmed[len("default subtitle codec:"):]), "."))
+			if val != "" && val != "none" {
+				out.DefaultSubtitle = val
+				out.Codecs = appendUnique(out.Codecs, val)
+			}
+		case strings.HasPrefix(lower, "common extensions:"):
 			raw := strings.TrimSuffix(strings.TrimSpace(trimmed[len("common extensions:"):]), ".")
 			for ext := range strings.SplitSeq(raw, ",") {
 				if e := strings.ToLower(strings.TrimSpace(ext)); e != "" {

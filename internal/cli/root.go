@@ -367,7 +367,7 @@ var takesValue = map[string]bool{
 	"--shell": true, "--path": true, "--channel": true,
 	"--list": true, "--options": true, "--common-args": true, "--inspect": true,
 	"--codec": true, "--codecs": true, "--encoder": true, "--decoder": true,
-	"--hwaccel": true, "--filter": true, "--format": true,
+	"--hwaccel": true, "--filter": true, "--format": true, "--media-type": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

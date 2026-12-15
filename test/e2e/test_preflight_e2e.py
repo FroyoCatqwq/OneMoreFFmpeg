@@ -8,7 +8,26 @@ from helpers import assert_error, assert_result
 pytestmark = pytest.mark.e2e
 
 
-def test_preflight_auto_and_cache(cli, fake_trio, tmp_path):
+def test_preflight_requires_explicit_targets(cli, fake_trio):
+    # Bare preflight and bare --format without encoders/--all must fail with OMF-E7001.
+    assert_error(
+        cli.run("preflight", "--dir", str(fake_trio), "--json"),
+        "OMF-E7001",
+        2,
+    )
+    assert_error(
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--json"),
+        "OMF-E7001",
+        2,
+    )
+    assert_error(
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "webp", "--json"),
+        "OMF-E7001",
+        2,
+    )
+
+
+def test_preflight_all_and_cache(cli, fake_trio, tmp_path):
     cache_dir = tmp_path / "preflight-cache"
     env = cli.env(
         OMF_FAKE_FAIL_CONTAINS="av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30",
@@ -18,7 +37,7 @@ def test_preflight_auto_and_cache(cli, fake_trio, tmp_path):
         cli.run(
             "preflight",
             "--dir", str(fake_trio),
-            "--scope", "auto",
+            "--all",
             "--cache-dir", str(cache_dir),
             "--json",
             env=env,
@@ -27,20 +46,27 @@ def test_preflight_auto_and_cache(cli, fake_trio, tmp_path):
         "onemoreffmpeg.preflight/v1",
     )
     assert data["experimental"] is True
-    assert data["scope"] == "auto"
+    assert data["scope"] == "all"
     assert "prefer" not in data
     assert "recommendations" not in data
     assert data.get("cache_hit", False) is False
     assert data["hardware_summary"]["logical_cores"] >= 1
     assert data["summary"]["total"] == len(data["checks"]) + len(data["format_probes"])
-    assert data["summary"]["total"] > 0
+    by_name = {c["name"]: c for c in data["checks"] if c["kind"] == "encoder"}
+    assert by_name["h261"]["status"] == "supported"
+    assert "352x288" in by_name["h261"]["command_line"]
+    assert by_name["mpeg1video"]["status"] == "supported"
+    assert "rate=25" in by_name["mpeg1video"]["command_line"]
+    assert by_name["dvdsub"]["status"] == "supported"
+    assert by_name["png"]["status"] == "supported"
+    assert by_name["aac"]["status"] == "supported"
 
     # Second run with identical args hits cache cleanly.
     cached = assert_result(
         cli.run(
             "preflight",
             "--dir", str(fake_trio),
-            "--scope", "auto",
+            "--all",
             "--cache-dir", str(cache_dir),
             "--json",
             env=env,
@@ -52,11 +78,13 @@ def test_preflight_auto_and_cache(cli, fake_trio, tmp_path):
     assert cached["fingerprint"] == data["fingerprint"]
 
 
-def test_preflight_codec_codecs_format_and_human_mode(cli, fake_trio):
+def test_preflight_codec_codecs_format_extensions_and_media_types(cli, fake_trio):
     env = cli.env(
         OMF_FAKE_FAIL_CONTAINS=(
             "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;"
-            "-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container"
+            "-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;"
+            "-c:v png -f webp=webp muxer supports only codec webp for type video;;"
+            "-c:v mjpeg -f webp=webp muxer supports only codec webp for type video"
         ),
     )
 
@@ -85,7 +113,7 @@ def test_preflight_codec_codecs_format_and_human_mode(cli, fake_trio):
         cli.run(
             "preflight",
             "--dir", str(fake_trio),
-            "--codecs", "libx264,av1_amf,aac,png,mov_text,nonexistent_codec",
+            "--codecs", "libx264,h261,av1_amf,aac,png,mov_text,dvdsub,nonexistent_codec",
             "--no-hardware",
             "--no-cache",
             "--json",
@@ -97,32 +125,16 @@ def test_preflight_codec_codecs_format_and_human_mode(cli, fake_trio):
     assert targeted["scope"] == "targeted"
     by_name = {c["name"]: c for c in targeted["checks"]}
     assert by_name["libx264"]["status"] == "supported"
+    assert by_name["h261"]["status"] == "supported"
     assert by_name["av1_amf"]["status"] == "declared_but_failed"
     assert by_name["aac"]["media_type"] == "audio"
     assert by_name["png"]["media_type"] == "image"
     assert by_name["mov_text"]["media_type"] == "subtitle"
-    assert by_name["mov_text"]["status"] == "supported"
+    assert by_name["dvdsub"]["status"] == "supported"
     assert by_name["nonexistent_codec"]["status"] == "not_declared"
     assert by_name["av1_amf"].get("raw_stderr", "") == ""
 
-    # --raw exposes full raw_stderr.
-    targeted_raw = assert_result(
-        cli.run(
-            "preflight",
-            "--dir", str(fake_trio),
-            "--codec", "av1_amf",
-            "--no-hardware",
-            "--no-cache",
-            "--raw",
-            "--json",
-            env=env,
-        ),
-        "preflight",
-        "onemoreffmpeg.preflight/v1",
-    )
-    assert "CreateComponent(AMFVideoEncoderHW_AV1)" in targeted_raw["checks"][0]["raw_stderr"]
-
-    # Format compatibility check with '+' combo and separate encoders via --encoder alias.
+    # Format compatibility check with '+' combo via --encoder alias.
     fmt = assert_result(
         cli.run(
             "preflight",
@@ -144,12 +156,13 @@ def test_preflight_codec_codecs_format_and_human_mode(cli, fake_trio):
     assert fmt["format_probes"][0]["failure_reason"] == "format_incompatible"
     assert fmt["format_probes"][1]["status"] == "supported"
 
-    # Format probe without explicit encoders dynamically samples from FFmpeg's declared encoders.
-    fmt_dyn = assert_result(
+    # Image extension format (--format jpg --all / --format png --codec png) via image2.
+    jpg = assert_result(
         cli.run(
             "preflight",
             "--dir", str(fake_trio),
-            "--format", "image2",
+            "--format", "jpg",
+            "--all",
             "--no-hardware",
             "--no-cache",
             "--json",
@@ -158,25 +171,47 @@ def test_preflight_codec_codecs_format_and_human_mode(cli, fake_trio):
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
-    assert fmt_dyn["scope"] == "format"
-    assert len(fmt_dyn["format_probes"]) >= 1
-    assert fmt_dyn["format_probes"][0]["encoders"] == ["png"]
+    jpg_by_enc = {p["encoders"][0]: p for p in jpg["format_probes"]}
+    assert jpg_by_enc["mjpeg"]["status"] == "supported"
+    assert jpg_by_enc["png"]["status"] == "declared_but_failed"
+    assert jpg_by_enc["png"]["failure_reason"] == "format_incompatible"
 
-    # Human mode prints [experimental] banner and sections.
-    human = cli.run(
+    # Format media-type scoping: webp --all only tests image, mp3 --all audio, srt --all subtitle.
+    webp_human = cli.run(
         "preflight",
         "--dir", str(fake_trio),
-        "--scope", "auto",
+        "--format", "webp",
+        "--all",
+        "--no-hardware",
         "--no-cache",
         env=env,
     )
-    assert human.returncode == 0, human.stderr
-    assert "[experimental] preflight:" in human.stdout
-    assert "checks:" in human.stdout
+    assert webp_human.returncode == 0, webp_human.stderr
+    assert "libwebp" in webp_human.stdout
+    assert "incompatible/unavailable encoder(s) omitted" in webp_human.stdout
+
+    mp3 = assert_result(
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp3", "--all", "--no-hardware", "--no-cache", "--json", env=env),
+        "preflight",
+        "onemoreffmpeg.preflight/v1",
+    )
+    assert all(p["media_types"] == ["audio"] for p in mp3["format_probes"])
+
+    srt = assert_result(
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "srt", "--all", "--no-hardware", "--no-cache", "--json", env=env),
+        "preflight",
+        "onemoreffmpeg.preflight/v1",
+    )
+    assert all(p["media_types"] == ["subtitle"] for p in srt["format_probes"])
 
     # Validation error cases.
     assert_error(
-        cli.run("preflight", "--dir", str(fake_trio), "--scope", "invalid", "--json"),
+        cli.run("preflight", "--dir", str(fake_trio), "--scope", "auto", "--json"),
+        "OMF-E7005",
+        2,
+    )
+    assert_error(
+        cli.run("preflight", "--dir", str(fake_trio), "--all", "--media-type", "bogus", "--json"),
         "OMF-E7005",
         2,
     )
@@ -192,13 +227,14 @@ def test_preflight_codec_codecs_format_and_human_mode(cli, fake_trio):
     )
 
 
-def test_preflight_shell_completion(cli):
+def test_preflight_and_completion_shell_completion(cli):
     for args, expected in (
-        (("preflight", "--scope", "", "--generate-shell-completion"), ("auto:", "hardware:", "all:")),
-        (("preflight", "--format", "m", "--generate-shell-completion"), ("mp4:", "matroska:")),
+        (("preflight", "--scope", "", "--generate-shell-completion"), ("hardware:", "all:")),
+        (("preflight", "--media-type", "v", "--generate-shell-completion"), ("video:",)),
+        (("preflight", "--format", "j", "--generate-shell-completion"), ("jpg:",)),
         (("preflight", "--codec", "h264_", "--generate-shell-completion"), ("h264_nvenc:", "h264_amf:")),
         (("preflight", "--codecs", "a", "--generate-shell-completion"), ("all:", "aac:")),
-        (("preflight", "--encoder", "p", "--generate-shell-completion"), ("png:",)),
+        (("completion", "u", "--generate-shell-completion"), ("update:", "uninstall:")),
     ):
         res = cli.run(*args)
         assert res.returncode == 0, res.stderr

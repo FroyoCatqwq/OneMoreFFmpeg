@@ -24,23 +24,27 @@ const (
 	defaultProbeTimeout = 3 * time.Second
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
-	defaultMaxParallel  = 4
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v2"
+	preflightCacheVer   = "preflight-v3"
 )
 
-var safeIdentifierPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+var (
+	safeIdentifierPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+	validMediaTypes       = []string{"video", "audio", "image", "subtitle"}
+)
 
 // Options configures a preflight run.
 type Options struct {
 	Installation     model.Installation
-	Scope            string   // auto | hardware | all (or derived targeted | format)
+	All              bool     // --all: probe all declared non-experimental encoders (+ hwaccels, or all matching encoders for --format)
+	Scope            string   // optional preset scope: hardware | all
+	MediaTypes       []string // --media-type: video | audio | image | subtitle (comma-separated or repeatable)
 	Codec            string   // single real FFmpeg encoder (--codec)
 	Codecs           []string // multiple real FFmpeg encoders / '+' combos / 'all' (--codecs or alias --encoder)
 	Decoders         []string // targeted decoders (--decoder)
 	HWAccels         []string // targeted hwaccels (--hwaccel)
 	Filters          []string // targeted filters (--filter)
-	Format           string   // output container/format for compatibility probes (--format)
+	Format           string   // output container/format or image extension for compatibility probes (--format)
 	Timeout          time.Duration
 	MaxParallel      int
 	Refresh          bool
@@ -69,15 +73,24 @@ func New() *Runner {
 	}
 }
 
-// ValidateOptions validates user-supplied scope, format, and target identifiers.
+// ValidateOptions validates required targets, scope, media types, format, and
+// encoder/decoder/hwaccel/filter identifiers.
 func ValidateOptions(opts Options) error {
 	scope := strings.ToLower(strings.TrimSpace(opts.Scope))
 	if scope != "" {
 		switch scope {
-		case "auto", "hardware", "all":
+		case "hardware", "all":
 		default:
-			return apperrors.New(apperrors.E7005, "invalid preflight scope (expected auto, hardware, or all)").
-				WithDetails(map[string]any{"scope": opts.Scope, "allowed": []string{"auto", "hardware", "all"}})
+			return apperrors.New(apperrors.E7005, "invalid preflight scope (expected hardware or all; bare auto scope was removed — use --all or explicit targets)").
+				WithDetails(map[string]any{"scope": opts.Scope, "allowed": []string{"hardware", "all"}})
+		}
+	}
+
+	for _, rawMT := range opts.MediaTypes {
+		mt := strings.ToLower(strings.TrimSpace(rawMT))
+		if !slices.Contains(validMediaTypes, mt) {
+			return apperrors.New(apperrors.E7005, "invalid --media-type (expected video, audio, image, or subtitle)").
+				WithDetails(map[string]any{"flag": "--media-type", "value": rawMT, "allowed": validMediaTypes})
 		}
 	}
 
@@ -104,8 +117,7 @@ func ValidateOptions(opts Options) error {
 				return apperrors.New(apperrors.E7005, "'+' encoder combinations require --format").
 					WithDetails(map[string]any{"flag": "--codecs", "value": trimmed})
 			}
-			parts := strings.Split(trimmed, "+")
-			for _, p := range parts {
+			for p := range strings.SplitSeq(trimmed, "+") {
 				p = strings.TrimSpace(p)
 				if p == "" || !safeIdentifierPattern.MatchString(p) {
 					return apperrors.New(apperrors.E7005, "invalid encoder identifier in '+' combination for --codecs").
@@ -139,10 +151,47 @@ func ValidateOptions(opts Options) error {
 	if err := checkList("--filter", opts.Filters); err != nil {
 		return err
 	}
-	if opts.Format != "" && !safeIdentifierPattern.MatchString(strings.TrimSpace(opts.Format)) {
+	if hasFormat && !safeIdentifierPattern.MatchString(strings.TrimPrefix(strings.TrimSpace(opts.Format), ".")) {
 		return apperrors.New(apperrors.E7005, "invalid identifier for --format").
 			WithDetails(map[string]any{"flag": "--format", "value": opts.Format})
 	}
+
+	// Require explicit targets: bare `one-more-ffmpeg preflight` is rejected.
+	hasTargets := opts.All ||
+		scope != "" ||
+		len(requestedEncoders(opts)) > 0 ||
+		len(opts.Decoders) > 0 ||
+		len(opts.HWAccels) > 0 ||
+		len(opts.Filters) > 0 ||
+		hasFormat
+	if !hasTargets {
+		return apperrors.New(apperrors.E7001,
+			"preflight requires explicit targets (use --all, --scope hardware, --codec, --codecs, --decoder, --hwaccel, --filter, or --format with --codec/--codecs/--all)").
+			WithDetails(map[string]any{
+				"examples": []string{
+					"one-more-ffmpeg preflight --all",
+					"one-more-ffmpeg preflight --all --media-type video,audio",
+					"one-more-ffmpeg preflight --codec h264_nvenc",
+					"one-more-ffmpeg preflight --format mp4 --codecs libx264+aac,mpeg1video+mp2",
+					"one-more-ffmpeg preflight --format mp4 --all",
+				},
+			})
+	}
+
+	// Require explicit encoder(s) or --all when --format is specified.
+	if hasFormat && !opts.All && scope != "all" && len(requestedEncoders(opts)) == 0 {
+		return apperrors.New(apperrors.E7001,
+			"preflight --format requires explicit encoder(s) via --codec, --codecs, or --all").
+			WithDetails(map[string]any{
+				"format": opts.Format,
+				"examples": []string{
+					"one-more-ffmpeg preflight --format " + opts.Format + " --all",
+					"one-more-ffmpeg preflight --format " + opts.Format + " --codecs libx264+aac,mpeg1video+mp2",
+					"one-more-ffmpeg preflight --format " + opts.Format + " --codec libx264",
+				},
+			})
+	}
+
 	return nil
 }
 
@@ -173,7 +222,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		opts.Timeout = defaultProbeTimeout
 	}
 	if opts.MaxParallel <= 0 {
-		opts.MaxParallel = defaultMaxParallel
+		opts.MaxParallel = defaultParallelism()
 	}
 
 	effectiveScope := resolveEffectiveScope(opts)
@@ -261,6 +310,17 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 	return data, nil
 }
 
+func defaultParallelism() int {
+	n := runtime.NumCPU()
+	if n < 4 {
+		return 4
+	}
+	if n > 10 {
+		return 10
+	}
+	return n
+}
+
 func requestedEncoders(opts Options) []string {
 	var out []string
 	if single := strings.TrimSpace(opts.Codec); single != "" {
@@ -276,16 +336,19 @@ func requestedEncoders(opts Options) []string {
 
 func resolveEffectiveScope(opts Options) string {
 	explicit := strings.ToLower(strings.TrimSpace(opts.Scope))
-	if explicit != "" {
-		return explicit
-	}
-	if strings.TrimSpace(opts.Format) != "" && len(opts.Decoders) == 0 && len(opts.HWAccels) == 0 && len(opts.Filters) == 0 {
+	hasFormat := strings.TrimSpace(opts.Format) != ""
+	hasOtherTargets := len(opts.Decoders) > 0 || len(opts.HWAccels) > 0 || len(opts.Filters) > 0
+
+	if hasFormat && !hasOtherTargets && explicit != "hardware" {
 		return "format"
 	}
-	if len(requestedEncoders(opts)) > 0 || len(opts.Decoders) > 0 || len(opts.HWAccels) > 0 || len(opts.Filters) > 0 {
-		return "targeted"
+	if opts.All || explicit == "all" {
+		return "all"
 	}
-	return "auto"
+	if explicit == "hardware" {
+		return "hardware"
+	}
+	return "targeted"
 }
 
 func summarizeHardware(hw *model.HardwareData) *model.HardwareSummary {

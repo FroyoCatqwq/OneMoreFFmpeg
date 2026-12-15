@@ -7,7 +7,7 @@
     "experimental": true,
     "installation_id": "inst-477af0b52b8bf2ce",
     "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-    "scope": "auto",
+    "scope": "all",
     "collected_at": "2026-12-15T12:00:00Z",
     "hardware_summary": {
       "os": "windows",

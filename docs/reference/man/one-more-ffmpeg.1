@@ -39,7 +39,7 @@ dry-run by default and require
 to change files;
 .BR upgrade ,
 one-key commands, and
-.B completion install|uninstall
+.B completion install|update|uninstall
 apply by default (use
 .B --dry-run
 to preview, or
@@ -180,7 +180,17 @@ exits 0 with a report; scripts must read healthy.
 .B --strict
 exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .TP
-.B update [--check] [--apply] [--recover] [--prerelease] [--channel stable|prerelease] [--json]
+.B hardware [--include-virtual] [--no-runtime-probe] [--json]
+[experimental] Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
+.TP
+.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
+[experimental] Run 1-2 frame short-chain FFmpeg probes verifying declared vs runnable encoders, decoders, hwaccels, filters, and output format compatibility. Bare
+.B preflight
+and bare
+.B --format
+are rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers and adapts probes for constrained codecs (h261, h263, mpeg1video, mpeg2video, dvvideo, dnxhd, bitmap subtitles, etc.).
+.TP
+.B update [--check] [--apply] [--recover] [--prerelease] [--channel stable|prerelease] [--no-completion-refresh] [--json]
 Check for CLI self-update releases (strictly read-only dry-run by default; prints changelog and release-notes links; stable builds check stable releases by default while prerelease builds automatically follow prerelease and stable releases unless
 .B --channel stable
 is passed; pass
@@ -189,7 +199,10 @@ or
 .B --channel prerelease
 to include preview releases),
 atomically replace the current executable with
-.BR --apply ,
+.B --apply
+(automatically refreshing any already-installed shell completion hooks unless
+.B --no-completion-refresh
+is set),
 or recover from an interrupted update with
 .B --recover
 under its per-executable update lock.
@@ -200,8 +213,12 @@ journal rollback is dry-run by default and needs
 .BR --apply .
 The journal id is validated even in dry-run: an unknown or malformed id exits 1 with OMF-E6005; an already rolled-back or non-applicable record exits 2 with OMF-E7001. env rollback only accepts env transactions.
 .TP
-.B completion [bash|zsh|fish|pwsh|powershell | install | uninstall | detect]
-Generate dynamic shell completion scripts or auto-detect the active shell and install an idempotent completion hook. Supported shells only:
+.B completion [bash|zsh|fish|pwsh|powershell | install | update | uninstall | detect]
+Generate dynamic shell completion scripts, auto-detect the active shell and install an idempotent completion hook, or refresh all already-installed shell completion hooks with
+.B completion update
+(alias:
+.BR refresh ).
+Supported shells only:
 .BR bash ", " zsh ", " fish ", " pwsh " (PowerShell 7+), and " powershell " (Windows PowerShell 5.1); "
 .B cmd
 and other shells are rejected (OMF-E7005). Pass

@@ -125,7 +125,7 @@ one-more-ffmpeg doctor                       # healthy: true
 | `install --apply` | 从 release/artifact 校验+解压+建立 current，并默认配置多 Shell PATH/env（传 `--no-env` 或 `--no-current` 可跳过环境写入） | 是（默认 dry-run） |
 | `upgrade` | 自动继承当前安装来源与变体升级 FFmpeg，先校验切换新版本再删旧版本（`--save-old` 保留旧版，`--check`/`--dry-run` 预览） | 是（默认 apply） |
 | `env set --apply` | 单独接 PATH / 写 shim / 写多 Shell profile 与环境变量 | 是（默认 dry-run） |
-| `completion install` / `detect` / `uninstall` | 自动检测并安装/卸载全命令树动态自动补全（支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`） | `install`/`uninstall` 是（默认 apply，支持 `--dry-run`）；`detect` 否 |
+| `completion install` / `update` / `detect` / `uninstall` | 自动检测并安装/刷新/卸载全命令树动态自动补全（支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`；`update --apply` 也会自动刷新已安装的补全） | `install`/`update`/`uninstall` 是（默认 apply，支持 `--dry-run`）；`detect` 否 |
 | `doctor` | 体检，看哪里没接好（`--strict` 在不健康时退出码 1） | 否 |
 | `env status` | 看 current / PATH / 变量现状 | 否 |
 | `detect` / `validate` | 扫描系统里**已有的**与受管目录下的 FFmpeg（自动去重 POSIX shim 与 junction） / 校验指定安装 | 否 |
@@ -137,7 +137,7 @@ one-more-ffmpeg doctor                       # healthy: true
 | `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
 | `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
 | `hardware` | `[experimental]`（`v1.3.0-pre1`）探测本机 CPU/SIMD、内存、核显/独显与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
-| `preflight` | `[experimental]`（`v1.3.0-pre3`）1～2 帧短链实测“声明 vs 真实可运行”与输出格式兼容性（`--format`），`--codec` 查单个、`--codecs`（别名 `--encoder`）查多个真实编码器（视频/音频/图像/字幕自动识别，`+` 组合同容器探测，动态读取 FFmpeg 构建支持列表） | 否（只读，写缓存文件） |
+| `preflight` | `[experimental]`（`v1.3.0-pre4`）1～2 帧短链实测“声明 vs 真实可运行”与输出格式兼容性（需显式参数：`--all`、`--scope hardware`、`--codec`/`--codecs`、`--format <fmt> --codec/--codecs/--all`；支持 `--media-type`、图像/容器扩展名映射 `jpg`/`png`/`mkv` 以及 H.261/H.263/MPEG-1/MPEG-2/位图字幕自适应约束探测） | 否（只读，写缓存文件） |
 | `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
 > **按需查看可复现 FFmpeg 命令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 命令行以保持终端清爽；如需查看并手动复现 OneMoreFFmpeg 实际执行的 FFmpeg 指令，传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
@@ -180,6 +180,7 @@ one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv
 ```bash
 one-more-ffmpeg completion detect     # 先看看自动识别到了哪个 Shell 与配置文件
 one-more-ffmpeg completion install    # 一键写入幂等补全钩子（加 --dry-run 可先预览）
+one-more-ffmpeg completion update     # 刷新全部已安装补全的 Shell 配置文件（别名 refresh）
 one-more-ffmpeg completion uninstall  # 不想要时一键干净移除
 ```
 
@@ -339,7 +340,7 @@ omf update --json                # 机器可读输出；外部程序据此决定
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；
 - Windows 上正在运行的程序不能直接删除，新版本会先原子就位；遗留的 `.old` 备份会在下次运行 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读），且不会干扰进度条显示；
-- 升级后如启用了 Shell 补全，建议顺手执行 `omf completion install` 刷新补全钩子。
+- 自 `v1.3.0-pre4` 起，`omf update --apply` 升级完成后会自动刷新所有已安装托管块的 Shell 补全配置并给出当前 Shell 的 reload 命令（传 `--no-completion-refresh` 可跳过）；也可随时手动运行 `omf completion update`。
 
 > 下载 FFmpeg 或 CLI 更新包时，如果终端是交互式的会使用 `vbauerster/mpb/v8` 渲染动画进度条（含百分比、速率与 ETA）；在 CI、`--json`、`--quiet` 或输出被重定向（pipe）时改为纯文本阶段日志或不输出，stdout 始终只有 JSON。
 

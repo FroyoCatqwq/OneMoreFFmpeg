@@ -246,6 +246,53 @@ func TestRenderScriptDynamic(t *testing.T) {
 	}
 }
 
+func TestRefreshInstalledOnlyTouchesInstalledShells(t *testing.T) {
+	home := t.TempDir()
+
+	// Install bash and fish with an old executable path; leave zsh untouched with user content.
+	pZsh := filepath.Join(home, ".zshrc")
+	require.NoError(t, os.WriteFile(pZsh, []byte("# user zshrc\n"), 0o644))
+
+	_, err := appcomp.Install(appcomp.InstallOptions{
+		Shell:          "bash",
+		HomeDir:        home,
+		GOOS:           "linux",
+		SelfExecutable: "/opt/omf-old/one-more-ffmpeg",
+	})
+	require.NoError(t, err)
+	_, err = appcomp.Install(appcomp.InstallOptions{
+		Shell:          "fish",
+		HomeDir:        home,
+		GOOS:           "linux",
+		SelfExecutable: "/opt/omf-old/one-more-ffmpeg",
+	})
+	require.NoError(t, err)
+
+	outcome, err := appcomp.RefreshInstalled(appcomp.RefreshOptions{
+		HomeDir:        home,
+		GOOS:           "linux",
+		SelfExecutable: "/opt/omf-new/one-more-ffmpeg",
+		Detect:         appcomp.DetectOptions{GOOS: "linux", Ancestors: []string{"fish"}},
+	})
+	require.NoError(t, err)
+	require.Len(t, outcome.Refreshed, 2)
+	require.Equal(t, "fish", outcome.ActiveShell)
+	require.Contains(t, outcome.ActiveReloadHint, "one-more-ffmpeg.fish")
+
+	rawBash, err := os.ReadFile(filepath.Join(home, ".bashrc"))
+	require.NoError(t, err)
+	require.Contains(t, string(rawBash), "/opt/omf-new/one-more-ffmpeg")
+	require.NotContains(t, string(rawBash), "/opt/omf-old/one-more-ffmpeg")
+
+	rawFish, err := os.ReadFile(filepath.Join(home, ".config", "fish", "completions", "one-more-ffmpeg.fish"))
+	require.NoError(t, err)
+	require.Contains(t, string(rawFish), "/opt/omf-new/one-more-ffmpeg")
+
+	rawZsh, err := os.ReadFile(pZsh)
+	require.NoError(t, err)
+	require.Equal(t, "# user zshrc\n", string(rawZsh))
+}
+
 func mapEnv(values map[string]string) func(string) string {
 	return func(key string) string {
 		return values[key]

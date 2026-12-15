@@ -368,9 +368,8 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			})
 		case "preflight":
 			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-				{"auto", "host-matching hardware backends + dynamic software baselines (default)"},
 				{"hardware", "all FFmpeg-declared hardware hwaccels and hardware encoders"},
-				{"all", "full hardware + software encoders + hardware/CPU filters"},
+				{"all", "all declared non-experimental encoders (video/audio/image/subtitle) + hwaccels"},
 			})
 		default:
 			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
@@ -379,19 +378,40 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			})
 		}
 		return true
+	case "--media-type":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"video", "video encoders only"},
+			{"audio", "audio encoders only"},
+			{"image", "still/animated image encoders only"},
+			{"subtitle", "subtitle encoders only"},
+			{"video,audio", "video and audio encoders"},
+			{"video,audio,subtitle", "video, audio, and subtitle encoders"},
+		})
+		return true
 	case "--format":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"mp4", "MPEG-4 Part 14 container"},
 			{"matroska", "Matroska (.mkv) container"},
+			{"mkv", "Matroska container alias"},
 			{"webm", "WebM container"},
-			{"image2", "Image sequence / still image format"},
 			{"mov", "QuickTime (.mov) container"},
 			{"flv", "Flash Video (.flv) container"},
 			{"mpegts", "MPEG-TS transport stream"},
 			{"avi", "AVI container"},
 			{"ogg", "Ogg container"},
-			{"webp", "WebP image container"},
+			{"mp3", "MP3 audio format"},
+			{"flac", "FLAC audio format"},
+			{"wav", "WAV audio format"},
+			{"srt", "SubRip subtitle format"},
+			{"ass", "ASS/SSA subtitle format"},
+			{"webvtt", "WebVTT subtitle format"},
+			{"image2", "Generic image sequence / still image muxer"},
+			{"jpg", "JPEG image format (via image2)"},
+			{"png", "PNG image format (via image2)"},
+			{"bmp", "BMP image format (via image2)"},
+			{"webp", "WebP image format"},
 			{"gif", "GIF animation format"},
+			{"apng", "Animated PNG format"},
 		})
 		return true
 	case "--codec", "--codecs", "--encoder":
@@ -570,7 +590,7 @@ func printManagedInstallationIDCompletions(cmd *urfave.Command, inlinePrefix, pr
 func configureCompletionCommand(c *urfave.Command) {
 	c.Hidden = false
 	c.Usage = "generate dynamic shell completion or auto-install for current shell"
-	c.ArgsUsage = "<bash|zsh|fish|pwsh|powershell|install|uninstall|detect>"
+	c.ArgsUsage = "<bash|zsh|fish|pwsh|powershell|install|update|uninstall|detect>"
 	c.Description = `Generate dynamic completion scripts or auto-detect and install completion
 for the current shell.
 
@@ -585,6 +605,7 @@ Unsupported shells (including cmd) are explicitly rejected.
 
 Examples:
   one-more-ffmpeg completion install             # auto-detect current shell and install
+  one-more-ffmpeg completion update              # refresh all already-installed shell completions
   one-more-ffmpeg completion detect              # show detected shell and target profile path
   one-more-ffmpeg completion bash                # print dynamic bash completion script
   one-more-ffmpeg completion pwsh                # print dynamic PowerShell 7 script
@@ -597,6 +618,7 @@ Examples:
 		completionScriptCommand("pwsh", []string{"pwsh7", "powershell7", "powershell-7", "pwsh-7"}, "output dynamic PowerShell 7 completion script"),
 		completionScriptCommand("powershell", []string{"powershell5", "powershell-5", "winps", "windows-powershell"}, "output dynamic Windows PowerShell 5.1 completion script"),
 		completionInstallCommand(),
+		completionUpdateCommand(),
 		completionUninstallCommand(),
 		completionDetectCommand(),
 	}
@@ -615,6 +637,7 @@ Examples:
 			{"pwsh", "output dynamic PowerShell 7 completion script"},
 			{"powershell", "output dynamic Windows PowerShell 5.1 completion script"},
 			{"install", "auto-detect active shell and install dynamic completion"},
+			{"update", "refresh all already-installed shell completion hooks"},
 			{"uninstall", "remove installed dynamic completion hook"},
 			{"detect", "detect the active shell and completion target path"},
 		})
@@ -682,6 +705,66 @@ func completionScriptCommand(shell string, aliases []string, usage string) *urfa
 
 func completionInstallCommand() *urfave.Command {
 	return completionManageCommand("install", "auto-detect active shell and install dynamic completion", true)
+}
+
+func completionUpdateCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:      "update",
+		Aliases:   []string{"refresh"},
+		Usage:     "refresh all already-installed shell completion hooks (or a selected shell)",
+		ArgsUsage: "[bash|zsh|fish|pwsh|powershell]",
+		Flags: []urfave.Flag{
+			&urfave.StringFlag{Name: "shell", Usage: "target shell: bash|zsh|fish|pwsh|powershell (omit to refresh all installed shells)"},
+			&urfave.StringFlag{Name: "path", Usage: "override target shell profile/completion file path"},
+			&urfave.BoolFlag{Name: "dry-run", Usage: "preview targets without writing files"},
+		},
+		ShellComplete: completeShellFlagOrArg,
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectPlainTextUnderJSON(cmd); err != nil {
+				return err
+			}
+			if cmd.NArg() > 1 {
+				return apperrors.New(apperrors.E7001, "expected at most one shell argument").
+					WithDetails(map[string]any{"args": cmd.Args().Slice(), "supported": appcomp.SupportedShells()})
+			}
+			shellFlag := strings.TrimSpace(cmd.String("shell"))
+			if shellFlag != "" && cmd.NArg() == 1 {
+				return apperrors.New(apperrors.E7001, "specify shell either as an argument or via --shell, not both")
+			}
+			shell := shellFlag
+			if shell == "" && cmd.NArg() == 1 {
+				shell = strings.TrimSpace(cmd.Args().First())
+			}
+
+			outcome, err := appcomp.RefreshInstalled(appcomp.RefreshOptions{
+				Shell:          shell,
+				Path:           cmd.String("path"),
+				SelfExecutable: resolveSelfExecutable(),
+				DryRun:         cmd.Bool("dry-run"),
+			})
+			if err != nil {
+				return err
+			}
+
+			var out strings.Builder
+			if len(outcome.Refreshed) == 0 {
+				out.WriteString("update: no installed shell completion hooks found (run 'one-more-ffmpeg completion install' first)\n")
+			} else {
+				for _, res := range outcome.Refreshed {
+					fmt.Fprintf(&out, "update: shell=%s path=%s dry_run=%v applied=%v changed=%v\n",
+						res.Shell, res.TargetPath, res.DryRun, res.Applied, res.Changed)
+				}
+				if !cmd.Bool("dry-run") && outcome.ActiveReloadHint != "" {
+					fmt.Fprintf(&out, "reload: %s\n", outcome.ActiveReloadHint)
+				}
+			}
+			for _, w := range outcome.Warnings {
+				fmt.Fprintf(&out, "warning: %s\n", w)
+			}
+			_, err = fmt.Fprint(writerFor(cmd), out.String())
+			return err
+		},
+	}
 }
 
 func completionUninstallCommand() *urfave.Command {

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	urfave "github.com/urfave/cli/v3"
@@ -15,13 +16,15 @@ import (
 func preflightFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
-		&urfave.StringFlag{Name: "scope", Usage: "probe scope: auto (default, host-matching HW + dynamic SW) | hardware | all"},
-		&urfave.StringFlag{Name: "codec", Usage: "single real FFmpeg encoder to probe (video/audio/image/subtitle, e.g. h264_nvenc, aac, png)"},
+		&urfave.BoolFlag{Name: "all", Usage: "probe all declared non-experimental encoders (video, audio, image, subtitle) + hwaccels; with --format, probes all matching-media encoders"},
+		&urfave.StringFlag{Name: "scope", Usage: "optional preset scope: hardware (all declared hwaccels & HW encoders) | all (same as --all)"},
+		&urfave.StringSliceFlag{Name: "media-type", Usage: "filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle"},
+		&urfave.StringFlag{Name: "codec", Usage: "single real FFmpeg encoder to probe (video/audio/image/subtitle, e.g. h264_nvenc, h261, aac, png)"},
 		&urfave.StringSliceFlag{Name: "codecs", Aliases: []string{"encoder"}, Usage: "multiple real FFmpeg encoders (comma-separated or repeatable; supports '+' combos with --format and 'all')"},
 		&urfave.StringSliceFlag{Name: "decoder", Usage: "targeted decoder name(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringSliceFlag{Name: "hwaccel", Usage: "targeted hwaccel backend(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringSliceFlag{Name: "filter", Usage: "targeted filter name(s) to probe (repeatable or comma-separated)"},
-		&urfave.StringFlag{Name: "format", Usage: "output container/format to verify encoder compatibility (e.g. mp4, matroska, webm, image2)"},
+		&urfave.StringFlag{Name: "format", Usage: "output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all"},
 		&urfave.BoolFlag{Name: "no-hardware", Usage: "skip host hardware probing before running short-chain FFmpeg checks"},
 	)
 }
@@ -40,11 +43,14 @@ func preflightCommand() *urfave.Command {
 				return err
 			}
 			dataRoot, _ := paths.DataRoot()
+			codecs := splitCSVTokens(cmd.StringSlice("codecs"))
 			opts := apppreflight.Options{
 				Installation: capOpts.Installation,
+				All:          cmd.Bool("all"),
 				Scope:        strings.TrimSpace(cmd.String("scope")),
+				MediaTypes:   splitCSVTokens(cmd.StringSlice("media-type")),
 				Codec:        strings.TrimSpace(cmd.String("codec")),
-				Codecs:       splitCSVTokens(cmd.StringSlice("codecs")),
+				Codecs:       codecs,
 				Decoders:     splitCSVTokens(cmd.StringSlice("decoder")),
 				HWAccels:     splitCSVTokens(cmd.StringSlice("hwaccel")),
 				Filters:      splitCSVTokens(cmd.StringSlice("filter")),
@@ -65,7 +71,10 @@ func preflightCommand() *urfave.Command {
 			if !rawEnabled(cmd) {
 				data = data.StripRaw()
 			}
-			return writeResult(cmd, "preflight", data, formatPreflightHuman(data, rawEnabled(cmd)))
+			bulkFormatAll := opts.Format != "" && (opts.All || strings.EqualFold(opts.Scope, "all") || slices.ContainsFunc(codecs, func(s string) bool {
+				return strings.EqualFold(s, "all")
+			}))
+			return writeResult(cmd, "preflight", data, formatPreflightHuman(data, rawEnabled(cmd), bulkFormatAll))
 		},
 	}
 }
@@ -83,7 +92,7 @@ func splitCSVTokens(inputs []string) []string {
 	return out
 }
 
-func formatPreflightHuman(data model.PreflightData, raw bool) string {
+func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) string {
 	var b strings.Builder
 	prefix := ""
 	if data.Experimental {
@@ -123,8 +132,12 @@ func formatPreflightHuman(data model.PreflightData, raw bool) string {
 				line += "  reason=" + c.FailureReason
 			}
 			b.WriteString(line + "\n")
-			if c.Hint != "" && c.Status != model.PreflightStatusSupported {
-				fmt.Fprintf(&b, "               hint: %s\n", c.Hint)
+			if c.Hint != "" {
+				if c.Status == model.PreflightStatusSupported {
+					fmt.Fprintf(&b, "               note: %s\n", c.Hint)
+				} else {
+					fmt.Fprintf(&b, "               hint: %s\n", c.Hint)
+				}
 			}
 			if raw && c.RawStderr != "" {
 				fmt.Fprintf(&b, "               stderr: %s\n", strings.TrimSpace(c.RawStderr))
@@ -134,19 +147,31 @@ func formatPreflightHuman(data model.PreflightData, raw bool) string {
 
 	if len(data.FormatProbes) > 0 {
 		b.WriteString("\nformat compatibility:\n")
+		omitted := 0
 		for _, fp := range data.FormatProbes {
+			if bulkFormatAll && !raw && fp.Status != model.PreflightStatusSupported && fp.Status != model.PreflightStatusNotDeclared {
+				omitted++
+				continue
+			}
 			combo := strings.Join(fp.Encoders, "+")
 			line := fmt.Sprintf("  %-10s %-22s %-20s %4dms", fp.Format, combo, fp.Status, fp.DurationMs)
 			if fp.FailureReason != "" {
 				line += "  reason=" + fp.FailureReason
 			}
 			b.WriteString(line + "\n")
-			if fp.Hint != "" && fp.Status != model.PreflightStatusSupported {
-				fmt.Fprintf(&b, "             hint: %s\n", fp.Hint)
+			if fp.Hint != "" {
+				if fp.Status == model.PreflightStatusSupported {
+					fmt.Fprintf(&b, "             note: %s\n", fp.Hint)
+				} else {
+					fmt.Fprintf(&b, "             hint: %s\n", fp.Hint)
+				}
 			}
 			if raw && fp.RawStderr != "" {
 				fmt.Fprintf(&b, "             stderr: %s\n", strings.TrimSpace(fp.RawStderr))
 			}
+		}
+		if omitted > 0 {
+			fmt.Fprintf(&b, "  (%d incompatible/unavailable encoder(s) omitted; pass --raw or --json for full list)\n", omitted)
 		}
 	}
 

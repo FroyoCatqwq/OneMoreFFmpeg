@@ -2,6 +2,31 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre4] — 2026-12-15
+
+`v1.3.0` 第四批预览版（Prerelease）：实现自更新同步刷新 Shell 自动补全、重设 `preflight` 强制显式目标参数与 `--all` 全量探测、按输出格式媒体类型精准筛选与图像/容器扩展名映射（`jpg`/`png`/`mkv` 等），以及针对 H.261/H.263/MPEG-1/MPEG-2/DV/DNxHD/音频/位图字幕等有参数约束编码器的自适应探测与动态重试引擎。
+
+### Added
+- **Shell 自动补全自动同步与 `completion update`**：
+  - 新增 `internal/feature/completion/refresh.go` 与子命令 `one-more-ffmpeg completion update`（别名 `refresh`），扫描 `bash`、`zsh`、`fish`、`pwsh`、`powershell` 默认配置路径，仅刷新**已安装** OneMoreFFmpeg 托管块的 Shell 配置，不擅自改动未安装的 Shell；
+  - `one-more-ffmpeg update --apply` 替换新版二进制后，自动调用新版本执行 `completion update --quiet` 同步更新全部已安装的 Shell 补全钩子，并输出当前活动 Shell 的 reload 提示（新增 `--no-completion-refresh` 可按需跳过；刷新异常仅发非致命 warning，不影响升级成功）；
+  - 5-Shell 动态补全新增 `completion update`、`preflight --all`、`preflight --media-type` 及 `jpg`/`png`/`mp3`/`srt`/`mkv` 等格式补全候选。
+- **`preflight` 媒体类型筛选与格式/扩展名动态解析**（新增模块 `internal/feature/preflight/format_resolve.go`）：
+  - 新增 `--all` 标志与 `--media-type video,audio,image,subtitle` 组合筛选标志；
+  - 支持常见图像扩展名（动态读取当前 FFmpeg `image2` muxer 的 `Common extensions`，如 `jpg`、`jpeg`、`png`、`bmp`、`tiff`、`exr`、`qoi`、`jxl` 等）与常见容器扩展名（`mkv`/`mka`/`mks`/`ts`/`m4a`/`m4v`/`vtt`/`ssa` 等），自动映射到真实 FFmpeg muxer 并补全 `-update 1` 与对应扩展名；对单编码器图像扩展名（如 `jpg`→`mjpeg`、`png`→`png`）额外校验编码族匹配，防止 FFmpeg `image2` 裸帧写盘返回假成功；
+  - 结合 `muxer=<fmt>` 的 `MimeType` 与默认视频/音频/字幕编码器动态识别格式类别：图像格式仅测 `image`、音频格式仅测 `audio`、字幕格式仅测 `subtitle`、视频/多流容器测 `video+audio+subtitle`（支持 `--media-type` 任选其一、其二或全部）。
+- **特殊条件编码器自适应探测与动态重试**（新增模块 `internal/feature/preflight/adaptive.go`）：
+  - 为有严格规范约束的编码器配置标准探针参数：`h261`（`352x288@30000/1001`）、`h263`/`h263p`、`mpeg1video`（`352x288@25`）、`mpeg2video`/`mpeg2_qsv`/`mpeg2_vaapi`（`720x576@25`）、`dvvideo`、`dnxhd`、`xface`（`48x48`）、`vbn`（`rgba`）、`ljpeg`（`yuvj420p` + `-strict unofficial`）、`g726`/`g726le`/`g723_1`/`libopencore_amrnb`（`8000Hz mono`）、`libvo_amrwbenc`/`g722`（`16000Hz mono`）、`nellymoser`（`44100Hz mono`）、`roq_dpcm`（`22050Hz`）；
+  - 内置零外部依赖的 ~120 字节合法 2×2 PGS `.sup` 位图字幕样本与 `xsub` 4 色 `dvdsub` 转换链，实测打通 `dvdsub`、`dvbsub`、`xsub` 全部位图字幕编码器；对 `dsd_msbf` 等无法从合成 PCM 转换的原生 DSD 编码器精准标注 `skipped`；
+  - 探针失败时动态解析 FFmpeg `stderr` 与 `-h encoder=<name>` 中的合法尺寸、帧率、像素格式、采样率、声道或位图字幕要求并自动重试一次；成功后在 `hint`（终端 `note:` 行）透明注明生效约束条件。
+
+### Changed
+- **`preflight` 必填参数约束与缓存版本升级（`preflight-v3`）**：
+  - 取消无意义的部分默认 `auto` 探测：无参数运行 `one-more-ffmpeg preflight` 以及只传 `one-more-ffmpeg preflight --format <fmt>` 不带编码器/`--all` 均直接返回 `OMF-E7001` 与清晰用法示例；`--scope auto` 同步移除（返回 `OMF-E7005`），保留 `--scope hardware` 快捷测硬件；
+  - `preflight --all` 探测全部声明的非实验性编码器（覆盖 `video`、`audio`、`image`、`subtitle`）+ 全部 `hwaccels`，默认并行度随 CPU 核数弹性提升至 4–10（230+ 探针实测 ~2.4 秒完成）；
+  - `preflight --format <fmt> --all` 人类终端输出默认仅显示 `supported`（与 `not_declared`），将大量不兼容/不可用编码器折叠为一行清晰计数（`--raw` 与 `--json` 仍返回全量明细）；显式 `--codec`/`--codecs` 继续逐条完整输出。
+- **修复 `isExperimentalEncoder` 标志判定 bug**：适配 `capabilities` 已解码的可读标志字符串（如 `"Audio, Experimental"`），彻底准确排除 `avui`/`pdv`/`dca`/`mlp`/`opus`/`s302m`/`truehd`/`vorbis` 等实验性编码器。
+
 ## [1.3.0-pre3] — 2026-12-15
 
 `v1.3.0` 第三批预览版（Prerelease）：按实测反馈重构实验性 `preflight` CLI 与数据契约（取消 `--prefer` 与推荐引擎、统一 `--codec` 单编码器与 `--codecs` / `--encoder` 多编码器真实名称探测、全面支持视频/音频/图像/字幕编码器动态识别、以 `--format` 替代 `--muxer` 并支持 `+` 同容器组合与动态抽样），完成 `hardware` 与 `preflight` 核心包模块化拆分，并实现一级命令按需 `--help` / `--usage` / `--in-detail-usage` 路由。
