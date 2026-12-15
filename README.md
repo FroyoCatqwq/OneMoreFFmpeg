@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前版本**：[`v1.2.14`](docs/releases/release-v1.2.14.md)（唯一受支持版本；历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre1`](docs/releases/release-v1.3.0-pre1.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows x64 / Linux x86_64 · **许可证**：`GPL-3.0-only`
 
@@ -64,6 +64,9 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 自动检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
+# 实验性本机硬件画像（v1.3.0-pre1，CPU/SIMD、内存、核显/独显与运行库探测）
+one-more-ffmpeg hardware
+one-more-ffmpeg hardware --include-virtual --json
 ```
 
 ---

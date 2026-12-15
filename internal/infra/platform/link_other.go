@@ -17,6 +17,11 @@ func CreateLink(link, target string) error {
 	return nil
 }
 
+// ReadLinkTarget returns the immediate symlink target.
+func ReadLinkTarget(link string) (string, error) {
+	return os.Readlink(link)
+}
+
 // RemoveLink removes a symlink or file without following it.
 func RemoveLink(link string) error {
 	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {

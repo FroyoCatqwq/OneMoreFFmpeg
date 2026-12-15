@@ -141,6 +141,17 @@ one-more-ffmpeg capabilities batch encoders,invalid-kind --json
 one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --json
 ```
 
+### 3.5 本机硬件配置探测（`hardware`，`v1.3.0-pre1` 实验性）
+
+`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，直接采集本机 CPU/SIMD、内存、核显/独显、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan 运行时库：
+
+```bash
+one-more-ffmpeg hardware                        # 输出本机硬件画像（默认过滤虚拟渲染器）
+one-more-ffmpeg hardware --include-virtual      # 包含软件/虚拟渲染适配器
+one-more-ffmpeg hardware --no-runtime-probe     # 跳过动态库探测（仅硬件与系统信息）
+one-more-ffmpeg hardware --json                 # 输出结构化 hardware/v1 JSON
+```
+
 ---
 
 ## 4. 默认官方 provider + 自定义 provider

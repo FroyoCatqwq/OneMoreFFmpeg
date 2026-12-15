@@ -35,7 +35,7 @@ func ResolveLink(path string) (string, error) {
 		if !IsLink(current) {
 			return filepath.EvalSymlinks(current)
 		}
-		target, err := os.Readlink(current)
+		target, err := ReadLinkTarget(current)
 		if err != nil {
 			return "", err
 		}

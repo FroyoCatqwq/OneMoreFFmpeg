@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -19,6 +20,8 @@ var (
 	helpEnumValueNumRe  = regexp.MustCompile(`^(\s+)([A-Za-z0-9._+:-]+)\s+(-?(?:0x[0-9A-Fa-f]+|\d+(?:\.\d+)?))\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
 	helpEnumValueFlagRe = regexp.MustCompile(`^(\s+)([A-Za-z0-9._+:-]+)\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
 	helpCLIOptionLineRe = regexp.MustCompile(`^(-[A-Za-z0-9._+-]+(?:\[:<[^>]+>\]|\[:[A-Za-z0-9_]+\])?)(?:\s+(<[^>]*>|[^\s]+))?\s{2,}(.+)$`)
+	helpOptionRangeRe   = regexp.MustCompile(`\(from\s+([^\s)]+)\s+to\s+([^\s)]+)\)`)
+	helpOptionDefaultRe = regexp.MustCompile(`\(default\s+([^)]+)\)`)
 )
 
 func parseVersion(raw string) model.VersionInfo {
@@ -423,12 +426,17 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 
 		// 2. AVOption with leading '-' (codecs, muxers, demuxers, protocols, bsfs, AVCodecContext).
 		if m := helpAVOptionDashRe.FindStringSubmatch(rawLine); m != nil && isAVOptionFlags(m[4]) {
+			desc := strings.TrimSpace(m[5])
+			minVal, maxVal, defVal := extractOptionRangeAndDefault(desc)
 			options = append(options, model.HelpOption{
 				Section:     currentSection,
 				Name:        m[2],
 				Type:        m[3],
 				Flags:       decodeHelpOptionFlags(m[4]),
-				Description: strings.TrimSpace(m[5]),
+				Description: desc,
+				Default:     defVal,
+				Min:         minVal,
+				Max:         maxVal,
 			})
 			lastOptionIndent = len(m[1])
 			lastOptionIsAVOption = true
@@ -437,12 +445,17 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 
 		// 3. Filter AVOption without leading '-' (e.g. `   w   <string>   ..FV.....T. Output video width`).
 		if m := helpAVOptionBareRe.FindStringSubmatch(rawLine); m != nil && isAVOptionFlags(m[4]) {
+			desc := strings.TrimSpace(m[5])
+			minVal, maxVal, defVal := extractOptionRangeAndDefault(desc)
 			options = append(options, model.HelpOption{
 				Section:     currentSection,
 				Name:        m[2],
 				Type:        m[3],
 				Flags:       decodeHelpOptionFlags(m[4]),
-				Description: strings.TrimSpace(m[5]),
+				Description: desc,
+				Default:     defVal,
+				Min:         minVal,
+				Max:         maxVal,
 			})
 			lastOptionIndent = len(m[1])
 			lastOptionIsAVOption = true
@@ -505,6 +518,122 @@ func isHelpCapabilityLine(line string) bool {
 		}
 	}
 	return false
+}
+
+// extractOptionRangeAndDefault parses FFmpeg's trailing `(from X to Y)` and
+// `(default Z)` annotations from an AVOption description while leaving the
+// original Description untouched for backward compatibility.
+func extractOptionRangeAndDefault(desc string) (minVal, maxVal, defaultVal string) {
+	if m := helpOptionRangeRe.FindStringSubmatch(desc); len(m) == 3 {
+		minVal = strings.TrimSpace(m[1])
+		maxVal = strings.TrimSpace(m[2])
+	}
+	if m := helpOptionDefaultRe.FindStringSubmatch(desc); len(m) == 2 {
+		defaultVal = strings.TrimSpace(m[1])
+		if len(defaultVal) >= 2 && defaultVal[0] == '"' && defaultVal[len(defaultVal)-1] == '"' {
+			defaultVal = defaultVal[1 : len(defaultVal)-1]
+		}
+	}
+	return minVal, maxVal, defaultVal
+}
+
+type helpStructuredMeta struct {
+	SupportedPixelFormats   []string
+	SupportedFramerates     []string
+	SupportedHWDevices      []string
+	SupportedSampleRates    []int
+	SupportedSampleFormats  []string
+	SupportedChannelLayouts []string
+	MuxerDefaults           *model.MuxerDefaults
+}
+
+// parseHelpStructuredMeta extracts strongly typed audio/video encoder
+// constraints and muxer defaults from the capability header lines captured by
+// parseHelpTopic (including `[muxer] ` / `[demuxer] ` prefixed lines from
+// merged `format=<name>` queries).
+func parseHelpStructuredMeta(caps []string) helpStructuredMeta {
+	var meta helpStructuredMeta
+	var mux model.MuxerDefaults
+	hasMux := false
+
+	for _, raw := range caps {
+		line := strings.TrimSpace(raw)
+		if after, ok := strings.CutPrefix(line, "[muxer]"); ok {
+			line = strings.TrimSpace(after)
+		} else if after, ok := strings.CutPrefix(line, "[demuxer]"); ok {
+			line = strings.TrimSpace(after)
+		}
+		key, val, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		val = strings.TrimSpace(val)
+		if val == "" {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(key)) {
+		case "supported pixel formats":
+			meta.SupportedPixelFormats = appendUniqueFields(meta.SupportedPixelFormats, val)
+		case "supported framerates":
+			meta.SupportedFramerates = appendUniqueFields(meta.SupportedFramerates, val)
+		case "supported hardware devices":
+			meta.SupportedHWDevices = appendUniqueFields(meta.SupportedHWDevices, val)
+		case "supported sample rates":
+			for _, f := range strings.Fields(val) {
+				if n, err := strconv.Atoi(strings.TrimSuffix(f, ".")); err == nil && n > 0 {
+					if !slices.Contains(meta.SupportedSampleRates, n) {
+						meta.SupportedSampleRates = append(meta.SupportedSampleRates, n)
+					}
+				}
+			}
+		case "supported sample formats":
+			meta.SupportedSampleFormats = appendUniqueFields(meta.SupportedSampleFormats, val)
+		case "supported channel layouts":
+			meta.SupportedChannelLayouts = appendUniqueFields(meta.SupportedChannelLayouts, val)
+		case "common extensions":
+			clean := strings.TrimRight(val, ".")
+			for part := range strings.SplitSeq(clean, ",") {
+				ext := strings.TrimSpace(part)
+				if ext != "" && !slices.Contains(mux.CommonExtensions, ext) {
+					mux.CommonExtensions = append(mux.CommonExtensions, ext)
+					hasMux = true
+				}
+			}
+		case "mime type":
+			if clean := strings.TrimRight(val, "."); clean != "" {
+				mux.MimeType = clean
+				hasMux = true
+			}
+		case "default video codec":
+			if clean := strings.TrimRight(val, "."); clean != "" {
+				mux.DefaultVideoCodec = clean
+				hasMux = true
+			}
+		case "default audio codec":
+			if clean := strings.TrimRight(val, "."); clean != "" {
+				mux.DefaultAudioCodec = clean
+				hasMux = true
+			}
+		case "default subtitle codec":
+			if clean := strings.TrimRight(val, "."); clean != "" {
+				mux.DefaultSubtitleCodec = clean
+				hasMux = true
+			}
+		}
+	}
+	if hasMux {
+		meta.MuxerDefaults = &mux
+	}
+	return meta
+}
+
+func appendUniqueFields(dst []string, raw string) []string {
+	for _, f := range strings.Fields(strings.TrimRight(raw, ".")) {
+		if f != "" && !slices.Contains(dst, f) {
+			dst = append(dst, f)
+		}
+	}
+	return dst
 }
 
 // parseChannelLayouts keeps only the "Standard channel layouts" section.

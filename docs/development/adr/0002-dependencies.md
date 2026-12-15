@@ -1,6 +1,6 @@
 # Go 依赖库评估
 
-> 决策日期：2026-11-10；最近更新：2026-12-14（v1.2.14，同步 `go 1.27.5`、新增 `mattn/go-shellwords` 与 `hashicorp/go-retryablehttp`、升级 `klauspost/compress v1.21.0` 及 GoReleaser/Syft/actionlint 工具链）
+> 决策日期：2026-11-10；最近更新：2026-12-15（v1.3.0-pre1，新增 `gopsutil/v4`、`cpuid/v2`、`purego`、`ghw`（仅 Linux）、`go-winio`（仅 Windows）与 `moby/sys/{mountinfo,sequential,symlink,user}`）
 > 状态：已接受。§1–§7 是 2026-11-10 的**历史评估快照**（版本表为当时数据，不再更新）；
 > **当前实际依赖以 §8 与 `go.mod` / `THIRD_PARTY_NOTICES.md` 为准**。
 > 适用：OneMoreFFmpeg CLI-first 范围
@@ -417,24 +417,33 @@ github.com/sethvargo/go-retry
 
 ---
 
-## 8. 当前实际依赖（v1.2.14，权威）
+## 8. 当前实际依赖（v1.3.0-pre1，权威）
 
 以 `go.mod` 与 `THIRD_PARTY_NOTICES.md` 为准；许可证全文见 `third_party/licenses/`。
 
-### 8.1 直接依赖（20 个 + 标准库 `encoding/json/v2`）
+### 8.1 直接依赖（29 个 + 标准库 `encoding/json/v2`）
 
 | 库 | 版本 | 用途 |
 |---|---|---|
+| `github.com/Microsoft/go-winio` | v0.6.4 | **v1.3.0-pre1 引入（仅 Windows）**：NTFS Reparse Point 编解码与 `ReadLinkTarget` |
 | `github.com/urfave/cli/v3` | v3.15.2 | CLI 框架与动态 Shell 补全 |
 | `github.com/pelletier/go-toml/v2` | v2.4.3 | 配置（TOML 1.1） |
 | `github.com/lmittmann/tint` | v1.2.1 | 开发日志 handler |
 | `github.com/mattn/go-isatty` | v0.0.24 | TTY 检测 |
 | `github.com/mattn/go-shellwords` | v1.0.17 | **v1.2.14 引入**：`capabilities inspect` 安全类 Shell 分词（禁用 env/反引号展开） |
 | `github.com/dustin/go-humanize` | v1.1.0 | 人类可读大小 |
+| `github.com/ebitengine/purego` | v0.11.3 | **v1.3.0-pre1 引入**：零 CGO 动态加载 NVML/CUDA/VAAPI/Vulkan 运行时库 |
+| `github.com/jaypipes/ghw` | v0.27.0 | **v1.3.0-pre1 引入（仅 Linux）**：离线 PCI 显卡设备名与驱动信息补全 |
 | `github.com/klauspost/compress` | v1.21.0 | zstd/gzip/deflate |
+| `github.com/klauspost/cpuid/v2` | v2.4.2 | **v1.3.0-pre1 引入**：纯 Go CPU 厂商/核心/缓存与 AVX2/AVX-512 SIMD 探测 |
+| `github.com/moby/sys/mountinfo` | v0.8.0 | **v1.3.0-pre1 引入**：挂载点文件系统类型与 `noexec` 检测（`hardware` / `doctor`） |
+| `github.com/moby/sys/sequential` | v0.8.0 | **v1.3.0-pre1 引入**：大文件顺序扫描读取优化（下载校验） |
+| `github.com/moby/sys/symlink` | v0.3.1 | **v1.3.0-pre1 引入**：作用域内符号链接安全解析（`platform.ResolveInScope`） |
+| `github.com/moby/sys/user` | v0.5.1 | **v1.3.0-pre1 引入（仅 Linux）**：零 CGO 解析 `/etc/group` 检测 `video`/`render` 组权限 |
+| `github.com/shirou/gopsutil/v4` | v4.26.11 | **v1.3.0-pre1 引入**：OS/内核/WSL2、物理内存与 `completion detect` 父进程链遍历 |
 | `github.com/ulikunitz/xz` | v0.5.18 | xz 解压 |
 | `golang.org/x/sync` | v0.25.0 | `errgroup` + `singleflight` 并发与批量去重 |
-| `golang.org/x/sys` | v0.51.0 | Windows 注册表 / syscall |
+| `golang.org/x/sys` | v0.51.0 | Windows 注册表 / DXGI / Linux `unix` syscall |
 | `github.com/stretchr/testify` | v1.12.1 | 测试断言 |
 | `github.com/gofrs/flock` | v0.13.2 | **v1.0.1 引入**：跨进程 OS 文件锁（替代手写 flock/LockFileEx） |
 | `github.com/rogpeppe/go-internal` | v1.16.0 | **v1.0.1 引入**：`lockedfile`（用于 `internal/infra/cache`）；**v1.1.2 引入** `testscript` CLI 脚本测试 |
@@ -478,3 +487,4 @@ github.com/sethvargo/go-retry
 | v1.2.2 | 新增 `github.com/vbauerster/mpb/v8` v8.17.0（采用）替代 `go-pretty/v6/progress`；`go-pretty/v6` 保留用于表格渲染；明确暂缓 `bytedance/sonic` |
 | v1.2.13 | 升级至 `go 1.27.5` 与最新模块版本（`urfave/cli/v3 v3.15.2`、`go-pretty/v6 v6.9.6`、`golang.org/x/sys v0.51.0`、`go-runewidth v0.0.33`、`x/text v0.45.0`、`x/tools v0.54.0`），同步升级 `golangci-lint@v2.16.0`、`govulncheck@v1.11.0` 与 Python `3.15` |
 | v1.2.14 | 新增 `mattn/go-shellwords v1.0.17`（`inspect` 安全分词）与 `hashicorp/go-retryablehttp v0.7.8`（幂等 HTTP 重试封装，间接引入 `go-cleanhttp v0.5.2`），升级 `klauspost/compress v1.21.0`；引入 `GoReleaser v2.20.6`、`Anchore Syft v1.57.2` 与 `actionlint v1.7.12` 并升级全部 GitHub Actions 至最新主版本 |
+| v1.3.0-pre1 | 新增 `shirou/gopsutil/v4 v4.26.11`、`klauspost/cpuid/v2 v2.4.2`、`ebitengine/purego v0.11.3`、`jaypipes/ghw v0.27.0`（仅 Linux）、`Microsoft/go-winio v0.6.4`（仅 Windows）与 `moby/sys/{mountinfo,sequential,symlink,user}`；支撑实验性 `hardware` 硬件画像与平台底层加固 |

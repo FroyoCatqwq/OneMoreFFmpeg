@@ -3,12 +3,12 @@
 package platform
 
 import (
-	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 
+	winio "github.com/Microsoft/go-winio"
 	"golang.org/x/sys/windows"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -16,7 +16,8 @@ import (
 
 const (
 	fsctlSetReparsePoint = 0x000900A4
-	reparseTagMountPoint = 0xA0000003
+	fsctlGetReparsePoint = 0x000900A8
+	maxReparseBufferSize = 16 * 1024
 )
 
 // statJunctionTarget is indirected for unit tests simulating restricted-token
@@ -64,9 +65,11 @@ func createJunction(link, target string) error {
 		_ = windows.CloseHandle(handle)
 		return apperrors.New(apperrors.E5004, "junction target path is invalid").WithCause(err.Error())
 	}
-	substitute := junctionSubstituteName(absTarget)
 	printName := strings.ReplaceAll(absTarget, "/", `\`)
-	buffer := buildMountPointBuffer(substitute, printName)
+	buffer := winio.EncodeReparsePoint(&winio.ReparsePoint{
+		Target:       printName,
+		IsMountPoint: true,
+	})
 	var returned uint32
 	ioctlErr := windows.DeviceIoControl(handle, fsctlSetReparsePoint,
 		&buffer[0], uint32(len(buffer)), nil, 0, &returned, nil)
@@ -90,6 +93,35 @@ func createJunction(link, target string) error {
 	return nil
 }
 
+// ReadLinkTarget reads the immediate target of a Windows symlink, NTFS mount
+// point (junction), or LX symlink using go-winio's DecodeReparsePoint, falling
+// back to os.Readlink when the reparse buffer cannot be inspected directly.
+func ReadLinkTarget(link string) (string, error) {
+	pointer, err := windows.UTF16PtrFromString(link)
+	if err != nil {
+		return os.Readlink(link)
+	}
+	handle, err := windows.CreateFile(pointer, 0,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil,
+		windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return os.Readlink(link)
+	}
+	defer func() { _ = windows.CloseHandle(handle) }()
+
+	buf := make([]byte, maxReparseBufferSize)
+	var returned uint32
+	if err := windows.DeviceIoControl(handle, fsctlGetReparsePoint, nil, 0,
+		&buf[0], uint32(len(buf)), &returned, nil); err != nil {
+		return os.Readlink(link)
+	}
+	rp, err := winio.DecodeReparsePoint(buf[:returned])
+	if err != nil || rp.Target == "" {
+		return os.Readlink(link)
+	}
+	return rp.Target, nil
+}
+
 // junctionSubstituteName maps a target to the NT object-manager path stored in
 // the reparse buffer. UNC targets need the \??\UNC\ prefix instead of \??\.
 func junctionSubstituteName(target string) string {
@@ -107,32 +139,6 @@ func junctionSubstituteName(target string) string {
 		return `\??\UNC\` + after
 	}
 	return `\??\` + normalized
-}
-
-func buildMountPointBuffer(substitute, printName string) []byte {
-	subUTF16 := windows.StringToUTF16(substitute)
-	printUTF16 := windows.StringToUTF16(printName)
-	subLength := uint16((len(subUTF16) - 1) * 2)
-	printLength := uint16((len(printUTF16) - 1) * 2)
-	pathBytes := (len(subUTF16) + len(printUTF16)) * 2
-	buffer := make([]byte, 16+pathBytes)
-	binary.LittleEndian.PutUint32(buffer[0:], reparseTagMountPoint)
-	binary.LittleEndian.PutUint16(buffer[4:], uint16(8+pathBytes))
-	binary.LittleEndian.PutUint16(buffer[6:], 0)
-	binary.LittleEndian.PutUint16(buffer[8:], 0)
-	binary.LittleEndian.PutUint16(buffer[10:], subLength)
-	binary.LittleEndian.PutUint16(buffer[12:], subLength+2)
-	binary.LittleEndian.PutUint16(buffer[14:], printLength)
-	offset := 16
-	for _, value := range subUTF16 {
-		binary.LittleEndian.PutUint16(buffer[offset:], value)
-		offset += 2
-	}
-	for _, value := range printUTF16 {
-		binary.LittleEndian.PutUint16(buffer[offset:], value)
-		offset += 2
-	}
-	return buffer
 }
 
 // RemoveLink removes a link without following it.

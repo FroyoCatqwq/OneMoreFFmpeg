@@ -2,6 +2,28 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre1] — 2026-12-15
+
+`v1.3.0` 第一批预览版（Prerelease）：新增实验性一级命令 `hardware`（零 CGO 采集 CPU/SIMD、内存、核显/独显与运行时驱动库），完成 `capabilities topic` 组件帮助深度结构化，落地契约单次序列化去重，并引入 `gopsutil/v4`、`cpuid/v2`、`purego`、`ghw`（仅 Linux）、`go-winio`（仅 Windows）与 `moby/sys/{mountinfo,sequential,symlink,user}` 强化底层能力。
+
+### Added
+- **`[experimental]` 独立一级命令 `hardware`**（JSON schema `onemoreffmpeg.hardware/v1`，标记 `experimental: true`，一级冻结命令数由 21 增至 22）：
+  - 基于 `klauspost/cpuid/v2 v2.4.2` 采集 CPU 厂商、品牌、物理/逻辑核、L2/L3 缓存、混合大小核与 SIMD 指令集；
+  - 基于 `shirou/gopsutil/v4 v4.26.11` 与 `moby/sys/mountinfo v0.8.0` 采集 OS/内核/WSL2/容器、内存与挂载点 `noexec` 状态；
+  - Windows 纯原生 `dxgi.dll` COM 枚举 64 位显存、PCI ID 与 `DXGI_ADAPTER_FLAG_SOFTWARE` 虚拟渲染器过滤（自动去重 IDDCX 重复核显条目，支持 `--include-virtual`）；
+  - Linux 读取 `/sys/class/drm`、`/dev/dri/renderD*` 与 WSL2 `/dev/dxg`，结合 `golang.org/x/sys/unix`、`moby/sys/user v0.5.1`（检测 `video`/`render` 组权限）与 Linux-only `jaypipes/ghw v0.27.0` 离线补全 PCI 设备名；
+  - 基于 `ebitengine/purego v0.11.3` 零 CGO 动态探查 NVML、CUDA、VAAPI、Vulkan 运行时版本与 WSL2 GPU-PV 直通卡信息（支持 `--no-runtime-probe`），自动推导 `candidate_backends`。
+- **`capabilities topic` 组件帮助深度结构化**（非实验，向后兼容 `onemoreffmpeg.capability-help/v1`）：
+  - 新增 `supported_pixel_formats`、`supported_framerates`、`supported_hw_devices`、`supported_sample_rates`、`supported_sample_formats`、`supported_channel_layouts`、`muxer_defaults` 以及 `HelpOption` 的 `default`、`min`、`max` 字段；帮助缓存前缀升为 `help-v2:` 自动刷新。
+- **模块化 E2E 扩充**：新增 `test/e2e/test_hardware_e2e.py`。
+
+### Changed
+- **契约单次序列化减重**：新增 `contracts.ValidateResult`，消除 `writeResult` 与 `ValidateDataFields` 路径的重复 `json.Marshal`/`json.Unmarshal`。
+- **底层平台库加固**：
+  - 引入 `Microsoft/go-winio v0.6.4`（仅 Windows）重构 `internal/infra/platform/link_windows.go` 的 Reparse Point 编码与 `ReadLinkTarget` 读取；
+  - 引入 `moby/sys/symlink v0.3.1` 提供 `platform.ResolveInScope`，引入 `moby/sys/sequential v0.8.0` 优化下载校验顺序读，引入 `moby/sys/mountinfo v0.8.0` 使 `doctor` 检测 `data-root` 的 `noexec` 挂载；
+  - 使用 `gopsutil/v4/process` 统一 `completion detect` 父进程链遍历，移除 3 个平台专用 `detect_*.go` 文件。
+
 ## [1.2.14] — 2026-12-14
 
 `v1.2.14` 正式版：汇总 `v1.2.14-pre1` / `v1.2.14-pre2` 的全部新能力并将 `capabilities inspect` 与 `capabilities batch` 正式转正，修复滤镜非法参数判定与跨滤镜反查（如 `crop=640:480:round=down` → `fps.round=down`）、全面升级 5 种 Shell 全命令树动态自动补全、引入 `hashicorp/go-retryablehttp` 幂等重试、拆分模块化 E2E 测试，并接入 `GoReleaser v2` + `Anchore Syft` SPDX SBOM + `actionlint` 及最新 GitHub Actions / `mise.toml` 工具链。

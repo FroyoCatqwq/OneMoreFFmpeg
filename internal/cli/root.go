@@ -244,6 +244,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			detectCommand(),
 			validateCommand(),
 			capabilitiesCommand(),
+			hardwareCommand(),
 			providerCommand(),
 			resolveCommand(),
 			downloadCommand(),

@@ -1,26 +1,35 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.2.14 (2026-12-14)
-> Date: 2026-12-14
+> Status: maintained; reviewed alongside v1.3.0-pre1 (2026-12-15)
+> Date: 2026-12-15
 > Project license: GPL-3.0-only (see root LICENSE)
 
-This file lists runtime and test Go modules recorded in `go.mod` / `go list -m all`. License texts are copied under `third_party/licenses/` where available. Keep this list in sync whenever `go.mod` changes. Automated license checking via CI is not implemented yet.
+This file lists runtime and test Go modules recorded in `go.mod` / `go list -m all`. License texts are copied under `third_party/licenses/` where available. Keep this list in sync whenever `go.mod` changes. Automated license checking via CI is planned for v1.4.0.
 
 | Module | Version | Detected license | License text |
 |---|---|---|---|
+| `github.com/Microsoft/go-winio` | `v0.6.4` | MIT | `third_party/licenses/github.com_Microsoft_go-winio.txt` |
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
+| `github.com/ebitengine/purego` | `v0.11.3` | Apache-2.0 | `third_party/licenses/github.com_ebitengine_purego.txt` |
 | `github.com/gofrs/flock` | `v0.13.2` | BSD-3-Clause | `third_party/licenses/github.com_gofrs_flock.txt` |
 | `github.com/google/go-github/v93` | `v93.0.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-github.txt` |
 | `github.com/hashicorp/go-retryablehttp` | `v0.7.8` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-retryablehttp.txt` |
+| `github.com/jaypipes/ghw` | `v0.27.0` | Apache-2.0 | `third_party/licenses/github.com_jaypipes_ghw.txt` |
 | `github.com/jedib0t/go-pretty/v6` | `v6.9.6` | MIT | `third_party/licenses/github.com_jedib0t_go-pretty_v6.txt` |
 | `github.com/klauspost/compress` | `v1.21.0` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
+| `github.com/klauspost/cpuid/v2` | `v2.4.2` | MIT | `third_party/licenses/github.com_klauspost_cpuid_v2.txt` |
 | `github.com/lmittmann/tint` | `v1.2.1` | MIT | `third_party/licenses/github.com_lmittmann_tint.txt` |
 | `github.com/mattn/go-isatty` | `v0.0.24` | MIT | `third_party/licenses/github.com_mattn_go-isatty.txt` |
 | `github.com/mattn/go-shellwords` | `v1.0.17` | MIT | `third_party/licenses/github.com_mattn_go-shellwords.txt` |
 | `github.com/maypok86/otter/v2` | `v2.4.0` | Apache-2.0 | `third_party/licenses/github.com_maypok86_otter_v2.txt` |
+| `github.com/moby/sys/mountinfo` | `v0.8.0` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_mountinfo.txt` |
+| `github.com/moby/sys/sequential` | `v0.8.0` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_sequential.txt` |
+| `github.com/moby/sys/symlink` | `v0.3.1` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_symlink.txt` |
+| `github.com/moby/sys/user` | `v0.5.1` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_user.txt` |
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | MIT | `third_party/licenses/github.com_pelletier_go-toml_v2.txt` |
 | `github.com/rogpeppe/go-internal` | `v1.16.0` | BSD-3-Clause | `third_party/licenses/github.com_rogpeppe_go-internal.txt` |
 | `github.com/santhosh-tekuri/jsonschema/v6` | `v6.0.3` | Apache-2.0 | `third_party/licenses/github.com_santhosh-tekuri_jsonschema_v6.txt` |
+| `github.com/shirou/gopsutil/v4` | `v4.26.11` | BSD-3-Clause | `third_party/licenses/github.com_shirou_gopsutil_v4.txt` |
 | `github.com/stretchr/testify` | `v1.12.1` | MIT | `third_party/licenses/github.com_stretchr_testify.txt` |
 | `github.com/tidwall/pretty` | `v1.3.1` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
 | `github.com/ulikunitz/xz` | `v0.5.18` | BSD-3-Clause | `third_party/licenses/github.com_ulikunitz_xz.txt` |
@@ -32,14 +41,23 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/acarl005/stripansi` | `v0.0.0-20180116102854-5a71ef0e047d` | MIT | `third_party/licenses/github.com_acarl005_stripansi.txt` |
 | `github.com/clipperhouse/uax29/v2` | `v2.7.0` | BSD-3-Clause | `third_party/licenses/github.com_clipperhouse_uax29_v2.txt` |
 | `github.com/dlclark/regexp2` | `v1.12.0` | MIT | `third_party/licenses/github.com_dlclark_regexp2.txt` |
+| `github.com/go-ole/go-ole` | `v1.2.6` | MIT | `third_party/licenses/github.com_go-ole_go-ole.txt` |
 | `github.com/google/go-querystring` | `v1.2.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-querystring.txt` |
 | `github.com/hashicorp/go-cleanhttp` | `v0.5.2` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-cleanhttp.txt` |
+| `github.com/jaypipes/pcidb` | `v1.1.1` | Apache-2.0 | `third_party/licenses/github.com_jaypipes_pcidb.txt` |
+| `github.com/lufia/plan9stats` | `v0.0.0-20211012122336-39d0f177ccd0` | BSD-3-Clause | `third_party/licenses/github.com_lufia_plan9stats.txt` |
 | `github.com/mattn/go-runewidth` | `v0.0.33` | MIT | `third_party/licenses/github.com_mattn_go-runewidth.txt` |
+| `github.com/power-devops/perfstat` | `v0.0.0-20260916203055-22a1a467d9f0` | MIT | `third_party/licenses/github.com_power-devops_perfstat.txt` |
 | `github.com/rivo/uniseg` | `v0.4.7` | MIT | `third_party/licenses/github.com_rivo_uniseg.txt` |
+| `github.com/tklauser/go-sysconf` | `v0.4.0` | BSD-3-Clause | `third_party/licenses/github.com_tklauser_go-sysconf.txt` |
+| `github.com/tklauser/numcpus` | `v0.12.0` | Apache-2.0 | `third_party/licenses/github.com_tklauser_numcpus.txt` |
 | `github.com/vbauerster/cupwriter` | `v0.0.5` | Unlicense | `third_party/licenses/github.com_vbauerster_cupwriter.txt` |
+| `github.com/yusufpapurcu/wmi` | `v1.2.4` | MIT | `third_party/licenses/github.com_yusufpapurcu_wmi.txt` |
 | `go.yaml.in/yaml/v3` | `v3.0.6` | MIT | `third_party/licenses/go.yaml.in_yaml_v3.txt` |
 | `golang.org/x/text` | `v0.45.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_text.txt` |
 | `golang.org/x/tools` | `v0.54.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_tools.txt` |
+| `gopkg.in/yaml.v3` | `v3.0.1` | MIT/Apache-2.0 | `third_party/licenses/gopkg.in_yaml.v3.txt` |
+| `howett.net/plist` | `v1.0.2-0.20250314012144-ee69052608d9` | MIT | `third_party/licenses/howett.net_plist.txt` |
 
 Detection is based on the first 20 lines of each upstream license file. It is an engineering aid, not legal advice.
 

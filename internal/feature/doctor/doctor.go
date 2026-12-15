@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/moby/sys/mountinfo"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -35,10 +38,18 @@ func Run(ctx context.Context, opts Options) (model.DoctorData, error) {
 	status := appenv.Status(appenv.Options{DataRoot: opts.DataRoot, Env: opts.Env})
 	checks := make([]model.Check, 0, 5)
 
+	dataRootOK := dirExists(opts.DataRoot)
+	dataRootDetail := opts.DataRoot
+	if dataRootOK {
+		if noexec, mountPoint, fsType := mountHasNoExec(opts.DataRoot); noexec {
+			dataRootOK = false
+			dataRootDetail = fmt.Sprintf("%s (mount %s [%s] is noexec; move ONE_MORE_FFMPEG_HOME to an executable filesystem)", opts.DataRoot, mountPoint, fsType)
+		}
+	}
 	checks = append(checks, model.Check{
 		Name:   "data_root",
-		OK:     dirExists(opts.DataRoot),
-		Detail: opts.DataRoot,
+		OK:     dataRootOK,
+		Detail: dataRootDetail,
 	})
 	checks = append(checks, model.Check{
 		Name:   "current_exists",
@@ -166,4 +177,36 @@ func pathDetail(status model.EnvStatusData) string {
 func dirExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+// mountHasNoExec inspects mountinfo to detect Linux partitions mounted with
+// `noexec` (a common reason installed FFmpeg binaries fail with permission
+// denied). On platforms without mountinfo entries it returns false cleanly.
+func mountHasNoExec(path string) (bool, string, string) {
+	mounts, err := mountinfo.GetMounts(nil)
+	if err != nil || len(mounts) == 0 {
+		return false, "", ""
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return false, "", ""
+	}
+	clean := filepath.Clean(absPath)
+	var best *mountinfo.Info
+	for _, m := range mounts {
+		mp := filepath.Clean(m.Mountpoint)
+		if clean == mp || strings.HasPrefix(clean, mp+string(filepath.Separator)) || mp == string(filepath.Separator) {
+			if best == nil || len(mp) > len(best.Mountpoint) {
+				best = m
+			}
+		}
+	}
+	if best == nil {
+		return false, "", ""
+	}
+	opts := strings.Split(best.Options, ",")
+	if slices.Contains(opts, "noexec") {
+		return true, best.Mountpoint, best.FSType
+	}
+	return false, best.Mountpoint, best.FSType
 }

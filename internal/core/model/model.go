@@ -30,6 +30,7 @@ const (
 	CapabilityBatchSchema   = "onemoreffmpeg.capability-batch/v1"
 	UpdateSchema            = "onemoreffmpeg.update/v1"
 	UpgradeSchema           = "onemoreffmpeg.upgrade/v1"
+	HardwareSchema          = "onemoreffmpeg.hardware/v1"
 )
 
 var knownDataSchemas = map[string]struct{}{
@@ -54,6 +55,7 @@ var knownDataSchemas = map[string]struct{}{
 	CapabilityBatchSchema:   {},
 	UpdateSchema:            {},
 	UpgradeSchema:           {},
+	HardwareSchema:          {},
 }
 
 // IsKnownDataSchema reports whether schema is in the published v1 data schema set.
@@ -231,52 +233,77 @@ type HelpOptionValue struct {
 	Description string `json:"description,omitempty"`
 }
 
+type MuxerDefaults struct {
+	CommonExtensions     []string `json:"common_extensions,omitempty"`
+	MimeType             string   `json:"mime_type,omitempty"`
+	DefaultVideoCodec    string   `json:"default_video_codec,omitempty"`
+	DefaultAudioCodec    string   `json:"default_audio_codec,omitempty"`
+	DefaultSubtitleCodec string   `json:"default_subtitle_codec,omitempty"`
+}
+
 type HelpOption struct {
 	Section     string            `json:"section,omitempty"`
 	Name        string            `json:"name"`
 	Type        string            `json:"type,omitempty"`
 	Flags       string            `json:"flags,omitempty"`
 	Description string            `json:"description,omitempty"`
+	Default     string            `json:"default,omitempty"`
+	Min         string            `json:"min,omitempty"`
+	Max         string            `json:"max,omitempty"`
 	Values      []HelpOptionValue `json:"values,omitempty"`
 }
 
 type HelpInfo struct {
-	Topic        string       `json:"topic,omitempty"`
-	DocsURL      string       `json:"docs_url,omitempty"`
-	Raw          string       `json:"raw,omitempty"`
-	StdoutSHA256 string       `json:"stdout_sha256,omitempty"`
-	Found        bool         `json:"found"`
-	Summary      string       `json:"summary,omitempty"`
-	Capabilities []string     `json:"capabilities,omitempty"`
-	Options      []HelpOption `json:"options,omitempty"`
+	Topic                   string         `json:"topic,omitempty"`
+	DocsURL                 string         `json:"docs_url,omitempty"`
+	Raw                     string         `json:"raw,omitempty"`
+	StdoutSHA256            string         `json:"stdout_sha256,omitempty"`
+	Found                   bool           `json:"found"`
+	Summary                 string         `json:"summary,omitempty"`
+	Capabilities            []string       `json:"capabilities,omitempty"`
+	SupportedPixelFormats   []string       `json:"supported_pixel_formats,omitempty"`
+	SupportedFramerates     []string       `json:"supported_framerates,omitempty"`
+	SupportedHWDevices      []string       `json:"supported_hw_devices,omitempty"`
+	SupportedSampleRates    []int          `json:"supported_sample_rates,omitempty"`
+	SupportedSampleFormats  []string       `json:"supported_sample_formats,omitempty"`
+	SupportedChannelLayouts []string       `json:"supported_channel_layouts,omitempty"`
+	MuxerDefaults           *MuxerDefaults `json:"muxer_defaults,omitempty"`
+	Options                 []HelpOption   `json:"options,omitempty"`
 }
 
 // CapabilityHelpData is the data object of `capabilities --help-topic <topic>`,
 // `capabilities topic <topic>`, and `capabilities options`.
 type CapabilityHelpData struct {
-	Schema          string       `json:"schema"`
-	InstallationID  string       `json:"installation_id"`
-	Fingerprint     string       `json:"fingerprint"`
-	Topic           string       `json:"topic"`
-	Query           string       `json:"query,omitempty"`
-	Queries         []string     `json:"queries,omitempty"`
-	NormalizedArg   string       `json:"normalized_arg,omitempty"`
-	StreamSpecifier string       `json:"stream_specifier,omitempty"`
-	StreamTarget    string       `json:"stream_target,omitempty"`
-	Aliases         []string     `json:"aliases,omitempty"`
-	Command         string       `json:"command"`
-	CommandLine     string       `json:"command_line,omitempty"`
-	DocsURL         string       `json:"docs_url,omitempty"`
-	Found           bool         `json:"found"`
-	StdoutSHA256    string       `json:"stdout_sha256,omitempty"`
-	Summary         string       `json:"summary,omitempty"`
-	Capabilities    []string     `json:"capabilities,omitempty"`
-	Match           string       `json:"match,omitempty"`
-	TotalOptions    int          `json:"total_options,omitempty"`
-	Options         []HelpOption `json:"options"`
-	Raw             string       `json:"raw,omitempty"`
-	CacheHit        bool         `json:"cache_hit,omitempty"`
-	Warnings        []Warning    `json:"warnings"`
+	Schema                  string         `json:"schema"`
+	InstallationID          string         `json:"installation_id"`
+	Fingerprint             string         `json:"fingerprint"`
+	Topic                   string         `json:"topic"`
+	Query                   string         `json:"query,omitempty"`
+	Queries                 []string       `json:"queries,omitempty"`
+	NormalizedArg           string         `json:"normalized_arg,omitempty"`
+	StreamSpecifier         string         `json:"stream_specifier,omitempty"`
+	StreamTarget            string         `json:"stream_target,omitempty"`
+	Aliases                 []string       `json:"aliases,omitempty"`
+	Command                 string         `json:"command"`
+	CommandLine             string         `json:"command_line,omitempty"`
+	DocsURL                 string         `json:"docs_url,omitempty"`
+	Found                   bool           `json:"found"`
+	StdoutSHA256            string         `json:"stdout_sha256,omitempty"`
+	Summary                 string         `json:"summary,omitempty"`
+	Capabilities            []string       `json:"capabilities,omitempty"`
+	SupportedPixelFormats   []string       `json:"supported_pixel_formats,omitempty"`
+	SupportedFramerates     []string       `json:"supported_framerates,omitempty"`
+	SupportedHWDevices      []string       `json:"supported_hw_devices,omitempty"`
+	SupportedSampleRates    []int          `json:"supported_sample_rates,omitempty"`
+	SupportedSampleFormats  []string       `json:"supported_sample_formats,omitempty"`
+	SupportedChannelLayouts []string       `json:"supported_channel_layouts,omitempty"`
+	MuxerDefaults           *MuxerDefaults `json:"muxer_defaults,omitempty"`
+	Match                   string         `json:"match,omitempty"`
+	TotalOptions            int            `json:"total_options,omitempty"`
+	Options                 []HelpOption   `json:"options"`
+	Raw                     string         `json:"raw,omitempty"`
+	CacheHit                bool           `json:"cache_hit,omitempty"`
+	Warnings                []Warning      `json:"warnings"`
 }
 
 // Normalize replaces nil slices with empty slices so JSON output is stable.

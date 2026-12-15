@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/reference/schemas/contract.schema.json",
   "title": "OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)",
-  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 21 /v1 data schemas (including experimental capability-inspect/v1 and capability-batch/v1). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
+  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 22 /v1 data schemas (including experimental hardware/v1 in v1.3.0-pre1). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
   "oneOf": [
     {
       "$ref": "#/$defs/result"
@@ -486,6 +486,26 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/upgrade"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "schema": {
+                    "const": "onemoreffmpeg.hardware/v1"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/hardware"
               }
             }
           }
@@ -1745,6 +1765,140 @@
         },
         "lock_path": {
           "type": "string"
+        }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "required": [
+        "schema",
+        "collected_at",
+        "host",
+        "cpu",
+        "memory",
+        "gpus",
+        "runtimes",
+        "candidate_backends",
+        "warnings"
+      ],
+      "properties": {
+        "schema": {
+          "const": "onemoreffmpeg.hardware/v1"
+        },
+        "experimental": {
+          "type": "boolean"
+        },
+        "collected_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "host": {
+          "type": "object",
+          "required": [
+            "os",
+            "arch"
+          ],
+          "properties": {
+            "os": { "type": "string" },
+            "arch": { "type": "string" },
+            "platform": { "type": "string" },
+            "platform_version": { "type": "string" },
+            "kernel_version": { "type": "string" },
+            "wsl": { "type": "boolean" },
+            "container": { "type": "boolean" },
+            "mount_fs": { "type": "string" },
+            "mount_noexec": { "type": "boolean" }
+          }
+        },
+        "cpu": {
+          "type": "object",
+          "required": [
+            "physical_cores",
+            "logical_cores",
+            "simd"
+          ],
+          "properties": {
+            "vendor": { "type": "string" },
+            "brand": { "type": "string" },
+            "physical_cores": { "type": "integer", "minimum": 1 },
+            "logical_cores": { "type": "integer", "minimum": 1 },
+            "cache_l2_kb": { "type": "integer", "minimum": 0 },
+            "cache_l3_kb": { "type": "integer", "minimum": 0 },
+            "hybrid": { "type": "boolean" },
+            "simd": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "memory": {
+          "type": "object",
+          "required": [
+            "total_mb",
+            "available_mb"
+          ],
+          "properties": {
+            "total_mb": { "type": "integer", "minimum": 0 },
+            "available_mb": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "gpus": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "index",
+              "name",
+              "vendor",
+              "kind"
+            ],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "name": { "type": "string", "minLength": 1 },
+              "vendor": { "type": "string", "minLength": 1 },
+              "vendor_id": { "type": "string" },
+              "device_id": { "type": "string" },
+              "kind": {
+                "type": "string",
+                "enum": ["discrete", "integrated", "virtual", "unknown"]
+              },
+              "dedicated_vram_mb": { "type": "integer", "minimum": 0 },
+              "shared_mem_mb": { "type": "integer", "minimum": 0 },
+              "driver_version": { "type": "string" },
+              "render_node": { "type": "string" },
+              "bus_info": { "type": "string" },
+              "accessible": { "type": "boolean" },
+              "access_note": { "type": "string" }
+            }
+          }
+        },
+        "runtimes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "library",
+              "available"
+            ],
+            "properties": {
+              "name": { "type": "string" },
+              "library": { "type": "string" },
+              "available": { "type": "boolean" },
+              "version": { "type": "string" },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "candidate_backends": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
         }
       }
     }

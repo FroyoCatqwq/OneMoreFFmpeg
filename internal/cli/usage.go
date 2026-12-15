@@ -63,6 +63,9 @@ DISCOVERY & CAPABILITIES
                                           execute multiple capability queries concurrently
                                           (e.g. encoders,decoders encoder=libx264,decoder=wmv3
                                           "inspect:-vf yadif,crop=640:480"; schema capability-batch/v1)
+  hardware [--include-virtual] [--no-runtime-probe] [--json]
+                                          [experimental] probe host CPU/SIMD, memory, GPUs (discrete vs
+                                          integrated), and acceleration runtimes (schema hardware/v1)
 
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers

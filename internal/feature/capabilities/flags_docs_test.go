@@ -243,4 +243,66 @@ AVCodecContext AVOptions:
 	require.Equal(t, "-flags", opts[7].Name)
 	require.Len(t, opts[7].Values, 1)
 	require.Equal(t, "cgop", opts[7].Values[0].Name)
+	require.Equal(t, "0", opts[6].Min)
+	require.Equal(t, "I64_MAX", opts[6].Max)
+	require.Equal(t, "200000", opts[6].Default)
+	require.Equal(t, "0", opts[7].Default)
+}
+
+func TestParseHelpStructuredConstraintsAndOptionRanges(t *testing.T) {
+	videoEnc := `Encoder h264_nvenc [NVIDIA NVENC H.264 encoder]:
+    General capabilities: dr1 delay hardware
+    Threading capabilities: none
+    Supported hardware devices: cuda d3d11va
+    Supported framerates: 24000/1001 30/1 60/1
+    Supported pixel formats: yuv420p nv12 p010le cuda d3d11
+h264_nvenc AVOptions:
+  -preset            <int>        E..V....... Set the encoding preset (from 0 to 18) (default p4)
+  -cq                <float>      E..V....... Set target quality level (0 to 51) (from 0 to 51) (default 0)
+  -tune              <string>     E..V....... Set the encoding tuning info (default "hq")
+`
+	_, vCaps, vOpts := parseHelpTopic(videoEnc)
+	vMeta := parseHelpStructuredMeta(vCaps)
+	require.Equal(t, []string{"cuda", "d3d11va"}, vMeta.SupportedHWDevices)
+	require.Equal(t, []string{"24000/1001", "30/1", "60/1"}, vMeta.SupportedFramerates)
+	require.Equal(t, []string{"yuv420p", "nv12", "p010le", "cuda", "d3d11"}, vMeta.SupportedPixelFormats)
+	require.Nil(t, vMeta.MuxerDefaults)
+	require.Len(t, vOpts, 3)
+	require.Equal(t, "0", vOpts[0].Min)
+	require.Equal(t, "18", vOpts[0].Max)
+	require.Equal(t, "p4", vOpts[0].Default)
+	require.Equal(t, "0", vOpts[1].Min)
+	require.Equal(t, "51", vOpts[1].Max)
+	require.Equal(t, "0", vOpts[1].Default)
+	require.Empty(t, vOpts[2].Min)
+	require.Empty(t, vOpts[2].Max)
+	require.Equal(t, "hq", vOpts[2].Default)
+
+	audioEnc := `Encoder aac [AAC (Advanced Audio Coding)]:
+    General capabilities: delay small
+    Supported sample rates: 96000 48000 44100 32000
+    Supported sample formats: fltp
+    Supported channel layouts: mono stereo 5.1
+`
+	_, aCaps, _ := parseHelpTopic(audioEnc)
+	aMeta := parseHelpStructuredMeta(aCaps)
+	require.Equal(t, []int{96000, 48000, 44100, 32000}, aMeta.SupportedSampleRates)
+	require.Equal(t, []string{"fltp"}, aMeta.SupportedSampleFormats)
+	require.Equal(t, []string{"mono", "stereo", "5.1"}, aMeta.SupportedChannelLayouts)
+
+	muxRaw := `Muxer matroska [Matroska]:
+    Common extensions: mkv,mk3d,mka,mks.
+    Mime type: video/x-matroska.
+    Default video codec: h264.
+    Default audio codec: vorbis.
+    Default subtitle codec: ass.
+`
+	_, mCaps, _ := parseHelpTopic(muxRaw)
+	mMeta := parseHelpStructuredMeta(mCaps)
+	require.NotNil(t, mMeta.MuxerDefaults)
+	require.Equal(t, []string{"mkv", "mk3d", "mka", "mks"}, mMeta.MuxerDefaults.CommonExtensions)
+	require.Equal(t, "video/x-matroska", mMeta.MuxerDefaults.MimeType)
+	require.Equal(t, "h264", mMeta.MuxerDefaults.DefaultVideoCodec)
+	require.Equal(t, "vorbis", mMeta.MuxerDefaults.DefaultAudioCodec)
+	require.Equal(t, "ass", mMeta.MuxerDefaults.DefaultSubtitleCodec)
 }

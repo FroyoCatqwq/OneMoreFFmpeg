@@ -428,15 +428,23 @@ func (c *Collector) buildSet(set *model.CapabilitySet, specs []commandSpec, resu
 		switch spec.Kind {
 		case "help":
 			summary, caps, options := parseHelpTopic(result.Stdout)
+			meta := parseHelpStructuredMeta(caps)
 			set.Help[opts.HelpTopic] = model.HelpInfo{
-				Topic:        opts.HelpTopic,
-				DocsURL:      DocsURLForTopic(opts.HelpTopic),
-				Raw:          result.Stdout,
-				StdoutSHA256: result.StdoutSHA256,
-				Found:        cmd.OK,
-				Summary:      summary,
-				Capabilities: caps,
-				Options:      options,
+				Topic:                   opts.HelpTopic,
+				DocsURL:                 DocsURLForTopic(opts.HelpTopic),
+				Raw:                     result.Stdout,
+				StdoutSHA256:            result.StdoutSHA256,
+				Found:                   cmd.OK,
+				Summary:                 summary,
+				Capabilities:            caps,
+				SupportedPixelFormats:   meta.SupportedPixelFormats,
+				SupportedFramerates:     meta.SupportedFramerates,
+				SupportedHWDevices:      meta.SupportedHWDevices,
+				SupportedSampleRates:    meta.SupportedSampleRates,
+				SupportedSampleFormats:  meta.SupportedSampleFormats,
+				SupportedChannelLayouts: meta.SupportedChannelLayouts,
+				MuxerDefaults:           meta.MuxerDefaults,
+				Options:                 options,
 			}
 			continue
 		case "license", "version":

@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.2.14 正式版（`inspect` / `batch` 已转正）
+> 状态：v1.3.0-pre1（`inspect` / `batch` 已转正；`capabilities topic` 已支持组件约束与选项范围/默认值深度结构化）
 > 范围：全量模式支持 19 个 FFmpeg 能力入口（含 `-formats` / `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、常用参数单/多表达式查询（`common-args <-arg | [-args1|-args2]>`）、单 `-h <topic>` 快速查询（含 `formats` / `format=<name>`），以及复合参数/滤镜链解析（`inspect`）与全能力并发批量查询（`batch`）；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
 > 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
 > 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `common-args` / `topic` / `inspect` / `batch` / `encoders` / `decoders` / `codecs` / `filters` / `formats` / `muxers` / `demuxers` / `devices` / `hwaccels` / `protocols` / `bsfs` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
@@ -77,8 +77,9 @@
 - `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）、`capabilities topic <topic>` 与 `capabilities --help-topic <topic>` 仅执行单条 `ffmpeg -hide_banner -h [topic]` 命令，支持 `--match <子串>` 按分组/名称/类型/标志/说明/枚举值过滤，并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
 - `parseHelpTopic` 同时解析：
   1. 通用 CLI 常用参数分区（如 `Global options`、`Per-file options`、`Per-stream options`、`Video options`、`Audio options`、`Subtitle options` 等）及其选项；
-  2. 带 `-` 的组件 AVOptions（编码器/解码器/封装器/解封装器/协议/BSF/`AVCodecContext` 等）与不带 `-` 的滤镜 AVOptions（如 `filter=scale`）；
-  3. 选项下缩进的枚举常量与位掩码可选值（`values[]`：名称 `name`、数值 `value`、完整可读标志 `flags`、说明 `description`），人类模式下缩进展示，JSON 模式下以可选字段兼容冻结 v1 契约。
+  2. 带 `-` 的组件 AVOptions（编码器/解码器/封装器/解封装器/协议/BSF/`AVCodecContext` 等）与不带 `-` 的滤镜 AVOptions（如 `filter=scale`），并自动从说明中提取结构化 `default`、`min`、`max` 字段（保持原 `description` 完整不变）；
+  3. 选项下缩进的枚举常量与位掩码可选值（`values[]`：名称 `name`、数值 `value`、完整可读标志 `flags`、说明 `description`），人类模式下缩进展示，JSON 模式下以可选字段兼容冻结 v1 契约；
+  4. 组件头部的结构化音视频约束与封装默认值（`supported_pixel_formats`、`supported_framerates`、`supported_hw_devices`、`supported_sample_rates`、`supported_sample_formats`、`supported_channel_layouts`、`muxer_defaults`）。
 
 ---
 
@@ -110,7 +111,7 @@
 
 缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
 
-- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
+- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help-v2:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
 - `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
 - 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。

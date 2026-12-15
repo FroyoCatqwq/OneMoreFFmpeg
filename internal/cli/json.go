@@ -134,12 +134,10 @@ func encodeJSON(w io.Writer, value any) error {
 }
 
 func writeResult(cmd *urfave.Command, command string, data any, human string) error {
-	// Validate the contracted (command, data.schema) pair before anything is
-	// written so a regression can never leak an unparseable/off-contract payload.
-	if err := contracts.ValidateCommandData(command, data); err != nil {
-		return err
-	}
-	if err := contracts.ValidateDataFields(data); err != nil {
+	// Validate the contracted (command, data.schema) pair and schema fields in
+	// a single serialization pass before anything is written so a regression can
+	// never leak an unparseable/off-contract payload.
+	if err := contracts.ValidateResult(command, data); err != nil {
 		return err
 	}
 	if !jsonEnabled(cmd) {

@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.2.14 正式版，CLI 外部契约已冻结（21 个命令 / 21 个 `/v1` schema）
+> 状态：v1.3.0-pre1（含 22 个一级命令 / 22 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 为预览期实验特性）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -633,9 +633,29 @@ provider 摘要：
 
 ---
 
+### 4.19 `hardware`（`v1.3.0-pre1` 实验性）
+
+- `result.command`：`hardware`
+- `data.schema`：`onemoreffmpeg.hardware/v1`
+- 示例：[`schemas/examples/hardware.example.json`](schemas/examples/hardware.example.json)
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `experimental` | boolean | 可选；`v1.3.0-pre*` 预览期为 `true`，转正后省略 |
+| `collected_at` | string | RFC3339 UTC 采集时间戳 |
+| `host` | object | `os` / `arch` / `platform` / `platform_version` / `kernel_version` / `wsl` / `container` / `mount_fs` / `mount_noexec` |
+| `cpu` | object | `vendor` / `brand` / `physical_cores` / `logical_cores` / `cache_l2_kb` / `cache_l3_kb` / `hybrid` / `simd[]` |
+| `memory` | object | `total_mb` / `available_mb`（MiB） |
+| `gpus[]` | array | `index` / `name` / `vendor` / `vendor_id` / `device_id` / `kind`（`discrete`\|`integrated`\|`virtual`\|`unknown`） / `dedicated_vram_mb` / `shared_mem_mb` / `driver_version` / `render_node` / `bus_info` / `accessible` / `access_note` |
+| `runtimes[]` | array | 零 CGO 动态库探查结果：`name`（`nvml`\|`cuda`\|`vaapi`\|`vulkan`） / `library` / `available` / `version` / `detail` |
+| `candidate_backends[]` | string[] | 基于 OS、活跃非虚拟 GPU 与运行库推导的候选加速后端（如 `cuda` / `nvenc` / `d3d11va` / `amf` / `qsv` / `vaapi` / `vulkan`） |
+| `warnings[]` | array | 警告数组 |
+
+---
+
 ## 5. 版本与兼容性
 
-> **Phase 6 契约冻结（2026-11-14）**：CLI 命令集（21 个 `result.command`，含 `upgrade` 与正式一键命令）、`data.schema` 集（19 个，全 `/v1`）与退出码映射已冻结，
+> **契约冻结**：CLI 命令集（22 个 `result.command`，含 `v1.3.0-pre1` 实验性 `hardware`）、`data.schema` 集（22 个，全 `/v1`）与退出码映射已冻结，
 > 由 `internal/core/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
 > 外部消费者见 [`../../examples/external-caller/`](../../examples/external-caller/README.md)。
 

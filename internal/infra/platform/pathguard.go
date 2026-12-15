@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/moby/sys/symlink"
 )
 
 // LexicallyInside reports whether candidate is strictly below root after
@@ -43,6 +45,13 @@ func ResolvedInside(root, candidate string) bool {
 		return false
 	}
 	return LexicallyInside(resolvedRoot, resolvedCandidate)
+}
+
+// ResolveInScope resolves target while keeping every symlink hop confined to
+// root (via moby/sys/symlink.FollowSymlinkInScope). It is a safe helper for
+// archive extraction and managed-directory path confinement.
+func ResolveInScope(root, target string) (string, error) {
+	return symlink.FollowSymlinkInScope(filepath.Clean(target), filepath.Clean(root))
 }
 
 // NoSymlinkComponents reports whether the path from root down to candidate

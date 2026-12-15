@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/moby/sys/sequential"
+
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
@@ -75,7 +77,7 @@ func commitFile(tmpPath, target string) error {
 }
 
 func fileMatches(ctx context.Context, path, expected string) (bool, error) {
-	file, err := os.Open(path)
+	file, err := sequential.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return false, nil

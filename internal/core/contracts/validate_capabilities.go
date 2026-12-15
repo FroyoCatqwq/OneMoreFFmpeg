@@ -8,6 +8,30 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
+func validateHardwareData(raw []byte) error {
+	var data model.HardwareData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return apperrors.New(apperrors.E7003, "hardware data is malformed").WithCause(err.Error())
+	}
+	if data.CollectedAt == "" || data.Host.OS == "" || data.Host.Arch == "" {
+		return apperrors.New(apperrors.E7003, "hardware host and collected_at fields are required")
+	}
+	if data.CPU.LogicalCores < 1 {
+		return apperrors.New(apperrors.E7003, "hardware cpu.logical_cores must be >= 1")
+	}
+	for _, gpu := range data.GPUs {
+		switch gpu.Kind {
+		case "discrete", "integrated", "virtual", "unknown":
+		default:
+			return apperrors.New(apperrors.E7003, "hardware gpu kind is invalid").WithDetails(map[string]any{"kind": gpu.Kind})
+		}
+		if gpu.Name == "" || gpu.Vendor == "" {
+			return apperrors.New(apperrors.E7003, "hardware gpu name and vendor are required")
+		}
+	}
+	return validateWarnings(data.Warnings)
+}
+
 func validateCapabilityList(raw []byte) error {
 	var data model.CapabilityListData
 	if err := json.Unmarshal(raw, &data); err != nil {

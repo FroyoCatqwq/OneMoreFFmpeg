@@ -42,6 +42,7 @@ var knownCommands = map[string]struct{}{
 	"journal.list":             {},
 	"journal.rollback":         {},
 	"update":                   {},
+	"hardware":                 {},
 }
 
 // commandDataSchemas is the authoritative command -> allowed data.schema map.
@@ -69,6 +70,7 @@ var commandDataSchemas = map[string][]string{
 	"journal.list":             {model.JournalListSchema},
 	"journal.rollback":         {model.JournalActionSchema},
 	"update":                   {model.UpdateSchema},
+	"hardware":                 {model.HardwareSchema},
 }
 
 // CommandDataSchemas returns a deep copy of the command -> allowed data.schema map.
@@ -97,21 +99,54 @@ func ValidateCommand(command string) error {
 	return nil
 }
 
+// ValidateResult validates the command name, data.schema membership,
+// (command, data.schema) compatibility, and schema-specific fields in a single
+// JSON serialization pass. It is the runtime hot path used by CLI writeResult.
+func ValidateResult(command string, data any) error {
+	if err := ValidateCommand(command); err != nil {
+		return err
+	}
+	raw, object, schema, err := marshalDataObject(data)
+	if err != nil {
+		return err
+	}
+	if schema == "" {
+		return apperrors.New(apperrors.E7003, "data.schema is required")
+	}
+	if !model.IsKnownDataSchema(schema) {
+		return apperrors.New(apperrors.E7003, "unknown data.schema").WithDetails(map[string]any{"schema": schema})
+	}
+	allowed := commandDataSchemas[command]
+	if !slices.Contains(allowed, schema) {
+		return apperrors.New(apperrors.E7003, "command emits an unexpected data.schema").
+			WithDetails(map[string]any{"command": command, "schema": schema, "allowed": allowed})
+	}
+	return validateDataFieldsRaw(schema, raw, object)
+}
+
+func marshalDataObject(data any) ([]byte, map[string]any, string, error) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, nil, "", apperrors.New(apperrors.E7006, "data cannot be serialized").WithCause(err.Error())
+	}
+	var object map[string]any
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return nil, nil, "", apperrors.New(apperrors.E7003, "data is not a JSON object").WithCause(err.Error())
+	}
+	schema, _ := object["schema"].(string)
+	return raw, object, schema, nil
+}
+
 // ValidateCommandData checks that (command, data.schema) is an allowed pair.
 // It is the single source of truth used at runtime and for golden examples.
 func ValidateCommandData(command string, data any) error {
 	if err := ValidateCommand(command); err != nil {
 		return err
 	}
-	raw, err := json.Marshal(data)
+	_, _, schema, err := marshalDataObject(data)
 	if err != nil {
-		return apperrors.New(apperrors.E7006, "data cannot be serialized").WithCause(err.Error())
+		return err
 	}
-	var object map[string]any
-	if err := json.Unmarshal(raw, &object); err != nil {
-		return apperrors.New(apperrors.E7003, "data is not a JSON object").WithCause(err.Error())
-	}
-	schema, _ := object["schema"].(string)
 	allowed := commandDataSchemas[command]
 	if slices.Contains(allowed, schema) {
 		return nil
@@ -143,16 +178,11 @@ func ErrorObjectFieldsAreValid(code, message string, details map[string]any, cau
 }
 
 func ValidateData(data any) error {
-	raw, err := json.Marshal(data)
+	_, _, schema, err := marshalDataObject(data)
 	if err != nil {
-		return apperrors.New(apperrors.E7006, "data cannot be serialized").WithCause(err.Error())
+		return err
 	}
-	var obj map[string]any
-	if err := json.Unmarshal(raw, &obj); err != nil {
-		return apperrors.New(apperrors.E7003, "data is not a JSON object").WithCause(err.Error())
-	}
-	schema, ok := obj["schema"].(string)
-	if !ok || schema == "" {
+	if schema == "" {
 		return apperrors.New(apperrors.E7003, "data.schema is required")
 	}
 	if !model.IsKnownDataSchema(schema) {
@@ -165,19 +195,17 @@ func ValidateData(data any) error {
 // object. It is used by both example validation and CLI output so stdout JSON
 // cannot silently violate the published contract.
 func ValidateDataFields(data any) error {
-	raw, err := json.Marshal(data)
+	raw, object, schema, err := marshalDataObject(data)
 	if err != nil {
-		return apperrors.New(apperrors.E7006, "data cannot be serialized").WithCause(err.Error())
-	}
-	var object map[string]any
-	if err := json.Unmarshal(raw, &object); err != nil {
-		return apperrors.New(apperrors.E7003, "data is not a JSON object").WithCause(err.Error())
-	}
-	if err := ValidateData(data); err != nil {
 		return err
 	}
-	schema, _ := object["schema"].(string)
-	return validateDataFields(schema, object)
+	if schema == "" {
+		return apperrors.New(apperrors.E7003, "data.schema is required")
+	}
+	if !model.IsKnownDataSchema(schema) {
+		return apperrors.New(apperrors.E7003, "unknown data.schema").WithDetails(map[string]any{"schema": schema})
+	}
+	return validateDataFieldsRaw(schema, raw, object)
 }
 
 func ValidateExample(path string) error {
@@ -270,6 +298,10 @@ func validateDataFields(schema string, data map[string]any) error {
 	if err != nil {
 		return apperrors.New(apperrors.E7003, "data cannot be serialized").WithCause(err.Error())
 	}
+	return validateDataFieldsRaw(schema, raw, data)
+}
+
+func validateDataFieldsRaw(schema string, raw []byte, data map[string]any) error {
 	switch schema {
 	case model.ProviderListSchema:
 		return validateProviderList(raw)
@@ -313,6 +345,8 @@ func validateDataFields(schema string, data map[string]any) error {
 		return validateUpdateData(raw)
 	case model.UpgradeSchema:
 		return validateUpgradeData(raw)
+	case model.HardwareSchema:
+		return validateHardwareData(raw)
 	}
 	return nil
 }

@@ -28,7 +28,8 @@ func TestValidateCommandDataRejectsUnknownCommand(t *testing.T) {
 
 func TestCommandDataSchemasCoverAllFrozenCommands(t *testing.T) {
 	schemas := contracts.CommandDataSchemas()
-	require.Len(t, schemas, 21)
+	require.Len(t, schemas, 22)
+	require.Contains(t, schemas["hardware"], model.HardwareSchema)
 	for _, schema := range []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema} {
 		require.Contains(t, schemas["capabilities"], schema)
 	}
@@ -42,6 +43,11 @@ func TestCommandDataSchemasCoverAllFrozenCommands(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema}, fresh)
 	require.NoError(t, contracts.ValidateCommandData("version", map[string]any{"schema": model.VersionSchema}))
+	require.NoError(t, contracts.ValidateResult("version", model.VersionData{
+		Schema: model.VersionSchema, Name: "one-more-ffmpeg", Version: "1.3.0-pre1",
+		GoVersion: "go1.27.5", OS: "windows", Arch: "amd64",
+	}))
+	require.Error(t, contracts.ValidateResult("version", map[string]any{"schema": model.DoctorSchema}))
 }
 
 func TestErrorObjectFieldsAreValid(t *testing.T) {

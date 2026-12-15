@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/shirou/gopsutil/v4/process"
+
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 )
 
@@ -105,6 +107,41 @@ func DetectShell(opts DetectOptions) (DetectResult, error) {
 	return DetectResult{}, apperrors.New(apperrors.E7005,
 		"could not detect current shell; pass --shell <bash|zsh|fish|pwsh|powershell>").
 		WithDetails(map[string]any{"supported": SupportedShells()})
+}
+
+func readAncestorProcesses() []string {
+	const maxHops = 8
+	out := make([]string, 0, maxHops)
+	pid := int32(os.Getppid())
+	seen := make(map[int32]struct{}, maxHops)
+	for i := 0; i < maxHops && pid > 0; i++ {
+		if _, dup := seen[pid]; dup {
+			break
+		}
+		seen[pid] = struct{}{}
+		proc, err := process.NewProcess(pid)
+		if err != nil {
+			break
+		}
+		name, err := proc.Name()
+		if err != nil || strings.TrimSpace(name) == "" {
+			if exe, exeErr := proc.Exe(); exeErr == nil && strings.TrimSpace(exe) != "" {
+				name = filepath.Base(exe)
+			}
+		}
+		if trimmed := strings.TrimSpace(name); trimmed != "" {
+			out = append(out, trimmed)
+		}
+		ppid, err := proc.Ppid()
+		if err != nil || ppid <= 0 || ppid == pid {
+			break
+		}
+		if runtime.GOOS != "windows" && ppid <= 1 {
+			break
+		}
+		pid = ppid
+	}
+	return out
 }
 
 func classifyProcessName(raw string) (string, bool) {

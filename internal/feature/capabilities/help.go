@@ -53,7 +53,7 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 	spec := helpCommandSpec(topic)
 	fingerprint := c.capabilityFingerprint(opts.Installation, topic, []commandSpec{spec}, opts.CommandTimeout)
 	cacheDir := ""
-	cacheKey := "help:" + topic + ":" + fingerprint
+	cacheKey := "help-v2:" + topic + ":" + fingerprint
 	warnings := []model.Warning{}
 	var cacheReadWarnings []model.Warning
 
@@ -107,24 +107,33 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 	var summary string
 	var caps []string
 	var options []model.HelpOption
+	var meta helpStructuredMeta
 	if command.OK {
 		summary, caps, options = parseHelpTopic(stdout)
+		meta = parseHelpStructuredMeta(caps)
 	}
 	data := model.CapabilityHelpData{
-		Schema:         model.CapabilityHelpSchema,
-		InstallationID: opts.Installation.ID,
-		Fingerprint:    fingerprint,
-		Topic:          topic,
-		Command:        strings.Join(spec.Args, " "),
-		CommandLine:    ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args),
-		DocsURL:        DocsURLForTopic(topic),
-		Found:          command.OK,
-		StdoutSHA256:   raw[spec.Key].StdoutSHA256,
-		Summary:        summary,
-		Capabilities:   caps,
-		Options:        options,
-		Raw:            stdout,
-		Warnings:       warnings,
+		Schema:                  model.CapabilityHelpSchema,
+		InstallationID:          opts.Installation.ID,
+		Fingerprint:             fingerprint,
+		Topic:                   topic,
+		Command:                 strings.Join(spec.Args, " "),
+		CommandLine:             ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args),
+		DocsURL:                 DocsURLForTopic(topic),
+		Found:                   command.OK,
+		StdoutSHA256:            raw[spec.Key].StdoutSHA256,
+		Summary:                 summary,
+		Capabilities:            caps,
+		SupportedPixelFormats:   meta.SupportedPixelFormats,
+		SupportedFramerates:     meta.SupportedFramerates,
+		SupportedHWDevices:      meta.SupportedHWDevices,
+		SupportedSampleRates:    meta.SupportedSampleRates,
+		SupportedSampleFormats:  meta.SupportedSampleFormats,
+		SupportedChannelLayouts: meta.SupportedChannelLayouts,
+		MuxerDefaults:           meta.MuxerDefaults,
+		Options:                 options,
+		Raw:                     stdout,
+		Warnings:                warnings,
 	}.Normalize()
 
 	if cacheDir != "" {
@@ -375,22 +384,30 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 	}
 	cacheHit := muxErr == nil && demuxErr == nil && muxData.CacheHit && demuxData.CacheHit
 
+	mergedMeta := parseHelpStructuredMeta(caps)
 	data := model.CapabilityHelpData{
-		Schema:         model.CapabilityHelpSchema,
-		InstallationID: installID,
-		Fingerprint:    fp,
-		Topic:          "format=" + name,
-		Command:        "-hide_banner -h " + muxTopic + " + -hide_banner -h " + demuxTopic,
-		CommandLine:    strings.Join(cmdLines, "; "),
-		DocsURL:        DocsURLForTopic("format=" + name),
-		Found:          found,
-		StdoutSHA256:   sha256Hex(rawMerged),
-		Summary:        strings.Join(summaryParts, " | "),
-		Capabilities:   caps,
-		Options:        options,
-		Raw:            rawMerged,
-		CacheHit:       cacheHit,
-		Warnings:       warnings,
+		Schema:                  model.CapabilityHelpSchema,
+		InstallationID:          installID,
+		Fingerprint:             fp,
+		Topic:                   "format=" + name,
+		Command:                 "-hide_banner -h " + muxTopic + " + -hide_banner -h " + demuxTopic,
+		CommandLine:             strings.Join(cmdLines, "; "),
+		DocsURL:                 DocsURLForTopic("format=" + name),
+		Found:                   found,
+		StdoutSHA256:            sha256Hex(rawMerged),
+		Summary:                 strings.Join(summaryParts, " | "),
+		Capabilities:            caps,
+		SupportedPixelFormats:   mergedMeta.SupportedPixelFormats,
+		SupportedFramerates:     mergedMeta.SupportedFramerates,
+		SupportedHWDevices:      mergedMeta.SupportedHWDevices,
+		SupportedSampleRates:    mergedMeta.SupportedSampleRates,
+		SupportedSampleFormats:  mergedMeta.SupportedSampleFormats,
+		SupportedChannelLayouts: mergedMeta.SupportedChannelLayouts,
+		MuxerDefaults:           mergedMeta.MuxerDefaults,
+		Options:                 options,
+		Raw:                     rawMerged,
+		CacheHit:                cacheHit,
+		Warnings:                warnings,
 	}.Normalize()
 	return data, nil
 }
