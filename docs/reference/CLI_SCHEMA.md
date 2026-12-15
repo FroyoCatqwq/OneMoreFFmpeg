@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.3.0-pre1（含 22 个一级命令 / 22 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 为预览期实验特性）
+> 状态：v1.3.0-pre2（含 23 个一级命令 / 23 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 为预览期实验特性）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -653,9 +653,33 @@ provider 摘要：
 
 ---
 
+### 4.20 `preflight`（`v1.3.0-pre2` 实验性）
+
+- `result.command`：`preflight`
+- `data.schema`：`onemoreffmpeg.preflight/v1`
+- 示例：[`schemas/examples/preflight.example.json`](schemas/examples/preflight.example.json)
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `experimental` | boolean | 可选；`v1.3.0-pre*` 预览期为 `true`，转正后省略 |
+| `installation_id` | string | 执行短链实测的目标 FFmpeg 安装 ID |
+| `fingerprint` | string | 64 位小写 SHA-256（绑定安装指纹、主机 GPU/运行库、scope/prefer/目标与超时），用于缓存复用与失效 |
+| `scope` | string | `auto` \| `hardware` \| `all` \| `targeted` \| `muxer` |
+| `prefer` | string | 可选；`balanced` \| `speed` \| `quality` |
+| `collected_at` | string | RFC3339 UTC 实测时间戳 |
+| `cache_hit` | boolean | 可选；命中预检缓存时为 `true`（未命中省略） |
+| `hardware_summary` | object | 可选；主机 OS/Arch/WSL/核数/SIMD/GPU 厂商与列表/`candidate_backends` 精简摘要 |
+| `summary` | object | 四态聚合计数：`total`、`supported`、`declared_but_failed`、`not_declared`、`skipped` |
+| `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`\|`muxer_codec`）、`name`、`media_type`、`codec_family`、`backend`、`declared`、`status`、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
+| `muxer_probes[]` | array | 容器 × 编码短链实测：`muxer`、`video_encoder`、`audio_encoder`、`codec_key`、`declared`、`status`、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
+| `recommendations[]` | array | 基于 `expr-lang/expr` 规则引擎生成的编解码推荐：`codec`、`rule_id`、`decode_hwaccel`、`video_encoder`、`software_fallback`、`filter_chain_hint`、`reason`、`low_bitrate_note`、`alternatives[]` |
+| `warnings[]` | array | 警告数组 |
+
+---
+
 ## 5. 版本与兼容性
 
-> **契约冻结**：CLI 命令集（22 个 `result.command`，含 `v1.3.0-pre1` 实验性 `hardware`）、`data.schema` 集（22 个，全 `/v1`）与退出码映射已冻结，
+> **契约冻结**：CLI 命令集（23 个 `result.command`，含 `v1.3.0-pre*` 实验性 `hardware` 与 `preflight`）、`data.schema` 集（23 个，全 `/v1`）与退出码映射已冻结，
 > 由 `internal/core/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
 > 外部消费者见 [`../../examples/external-caller/`](../../examples/external-caller/README.md)。
 

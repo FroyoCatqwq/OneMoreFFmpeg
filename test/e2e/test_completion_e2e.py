@@ -14,7 +14,7 @@ def test_shell_completion_dynamic_and_install(cli, tmp_path: Path):
     # Dynamic root and subcommand completions follow live registered commands/flags.
     root_comp = cli.run("--generate-shell-completion")
     assert root_comp.returncode == 0, root_comp.stderr
-    for expected in ("version:", "detect:", "capabilities:", "completion:", "one-key-install-ffmpeg:", "upgrade:", "update:"):
+    for expected in ("version:", "detect:", "capabilities:", "hardware:", "preflight:", "completion:", "one-key-install-ffmpeg:", "upgrade:", "update:"):
         assert expected in root_comp.stdout
 
     cap_comp = cli.run("capabilities", "--generate-shell-completion")

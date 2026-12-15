@@ -2,6 +2,18 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre2] — 2026-12-15
+
+`v1.3.0` 第二批预览版（Prerelease）：新增实验性一级命令 `preflight`（零外部文件 1～2 帧 `lavfi` 短链实测“声明 vs 真实可运行”、容器 × 编码 `Muxer × Codec` 兼容性实测、结构化失败归因，以及基于 `github.com/expr-lang/expr v1.18.2` 的声明式硬件加速决策引擎），并同步扩展 5-Shell 动态补全与模块化 E2E。
+
+### Added
+- **`[experimental]` 独立一级命令 `preflight`**（JSON schema `onemoreffmpeg.preflight/v1`，标记 `experimental: true`，一级冻结命令数由 22 增至 23）：
+  - **四态实测与结构化失败归因**：支持默认 `--scope auto`（仅实测主机匹配硬件生态 + 核心基线软编，约 1～4 秒）、`--scope hardware`（全部已声明硬件后端与硬件编码器）、`--scope all`（含硬件/CPU 关键滤镜）及单点 `--encoder` / `--decoder` / `--hwaccel` / `--filter`；所有短链探测均使用 `-hide_banner`、`lavfi` 合成源、有界并发与 3s 默认超时，返回 `supported` / `declared_but_failed` / `not_declared` / `skipped` 四态计数，并结合 `hardware` 探针与驱动崩溃退出码精确归因（`no_device`、`permission_denied`、`driver_version_unsupported`、`missing_runtime`、`hardware_feature_unsupported`、`pixel_format_mismatch`、`filter_init_failed`、`muxer_incompatible`、`timeout`、`unknown_error`）；
+  - **容器 × 编码短链兼容性实测（`Muxer × Codec`）**：支持 `--muxer <fmt> --encoder <v> [--audio-encoder <a>]` 与 `--muxer <fmt> --codecs common`（按规范 codec ID 去重并择优选择快速编码器，自动使用可 seek 临时文件并在结束后清理，受限环境下自动回退至 `cache`/`data-root` 临时目录）；
+  - **`expr-lang/expr` 声明式硬件加速决策引擎**：引入 `github.com/expr-lang/expr v1.18.2`（MIT），在编译期对规则表达式执行静态类型检查，结合实测通过的硬件解码/硬编/软编与 CPU 核数/SIMD 产出带 `rule_id` 的独立解码推荐、编码首选、软编回退、滤镜链路提示与极限低码率软编建议（支持 `--prefer balanced|speed|quality` 与 `--codecs h264,hevc,av1,vp9`）；
+  - **缓存与原始 stderr 控制**：内置 10 分钟 TTL 预检缓存（绑定安装指纹与主机 GPU/驱动状态，支持 `--refresh` / `--no-cache` / `--cache-dir`）；默认精简 `stderr_summary`，传入 `--raw` 保留完整 `raw_stderr`。
+- **5-Shell 动态自动补全与测试扩充**：新增 `preflight` 全部标志及 `--scope` / `--prefer` / `--codecs` / `--muxer` / `--encoder` / `--audio-encoder` / `--decoder` / `--hwaccel` / `--filter` 动态补全，新增 `internal/feature/preflight/preflight_test.go`、`internal/cli/preflight_test.go`、`test/e2e/test_preflight_e2e.py` 与 golden example `docs/reference/schemas/examples/preflight.example.json`。
+
 ## [1.3.0-pre1] — 2026-12-15
 
 `v1.3.0` 第一批预览版（Prerelease）：新增实验性一级命令 `hardware`（零 CGO 采集 CPU/SIMD、内存、核显/独显与运行时驱动库），完成 `capabilities topic` 组件帮助深度结构化，落地契约单次序列化去重，并引入 `gopsutil/v4`、`cpuid/v2`、`purego`、`ghw`（仅 Linux）、`go-winio`（仅 Windows）与 `moby/sys/{mountinfo,sequential,symlink,user}` 强化底层能力。

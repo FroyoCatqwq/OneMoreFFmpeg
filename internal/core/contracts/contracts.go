@@ -43,6 +43,7 @@ var knownCommands = map[string]struct{}{
 	"journal.rollback":         {},
 	"update":                   {},
 	"hardware":                 {},
+	"preflight":                {},
 }
 
 // commandDataSchemas is the authoritative command -> allowed data.schema map.
@@ -71,6 +72,7 @@ var commandDataSchemas = map[string][]string{
 	"journal.rollback":         {model.JournalActionSchema},
 	"update":                   {model.UpdateSchema},
 	"hardware":                 {model.HardwareSchema},
+	"preflight":                {model.PreflightSchema},
 }
 
 // CommandDataSchemas returns a deep copy of the command -> allowed data.schema map.
@@ -347,6 +349,8 @@ func validateDataFieldsRaw(schema string, raw []byte, data map[string]any) error
 		return validateUpgradeData(raw)
 	case model.HardwareSchema:
 		return validateHardwareData(raw)
+	case model.PreflightSchema:
+		return validatePreflightData(raw)
 	}
 	return nil
 }

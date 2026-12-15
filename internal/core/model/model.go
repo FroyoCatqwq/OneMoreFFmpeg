@@ -31,6 +31,7 @@ const (
 	UpdateSchema            = "onemoreffmpeg.update/v1"
 	UpgradeSchema           = "onemoreffmpeg.upgrade/v1"
 	HardwareSchema          = "onemoreffmpeg.hardware/v1"
+	PreflightSchema         = "onemoreffmpeg.preflight/v1"
 )
 
 var knownDataSchemas = map[string]struct{}{
@@ -56,6 +57,7 @@ var knownDataSchemas = map[string]struct{}{
 	UpdateSchema:            {},
 	UpgradeSchema:           {},
 	HardwareSchema:          {},
+	PreflightSchema:         {},
 }
 
 // IsKnownDataSchema reports whether schema is in the published v1 data schema set.

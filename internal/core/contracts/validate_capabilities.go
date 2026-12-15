@@ -32,6 +32,85 @@ func validateHardwareData(raw []byte) error {
 	return validateWarnings(data.Warnings)
 }
 
+func validatePreflightData(raw []byte) error {
+	var data model.PreflightData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return apperrors.New(apperrors.E7003, "preflight data is malformed").WithCause(err.Error())
+	}
+	if data.InstallationID == "" || data.Fingerprint == "" || data.Scope == "" || data.CollectedAt == "" {
+		return apperrors.New(apperrors.E7003, "preflight installation_id, fingerprint, scope, and collected_at are required")
+	}
+	if !sha256Pattern.MatchString(data.Fingerprint) {
+		return apperrors.New(apperrors.E7003, "preflight fingerprint must be lowercase hex sha256")
+	}
+	switch data.Scope {
+	case "auto", "hardware", "all", "targeted", "muxer":
+	default:
+		return apperrors.New(apperrors.E7003, "preflight scope is invalid").WithDetails(map[string]any{"scope": data.Scope})
+	}
+	if data.Prefer != "" {
+		switch data.Prefer {
+		case "speed", "balanced", "quality":
+		default:
+			return apperrors.New(apperrors.E7003, "preflight prefer is invalid").WithDetails(map[string]any{"prefer": data.Prefer})
+		}
+	}
+	var supported, failed, notDeclared, skipped int
+	for _, check := range data.Checks {
+		switch check.Kind {
+		case "encoder", "decoder", "hwaccel", "filter", "muxer_codec":
+		default:
+			return apperrors.New(apperrors.E7003, "preflight check kind is invalid").WithDetails(map[string]any{"kind": check.Kind})
+		}
+		if check.Name == "" {
+			return apperrors.New(apperrors.E7003, "preflight check name is required")
+		}
+		switch check.Status {
+		case model.PreflightStatusSupported:
+			supported++
+		case model.PreflightStatusDeclaredButFailed:
+			failed++
+		case model.PreflightStatusNotDeclared:
+			notDeclared++
+		case model.PreflightStatusSkipped:
+			skipped++
+		default:
+			return apperrors.New(apperrors.E7003, "preflight check status is invalid").WithDetails(map[string]any{"status": check.Status})
+		}
+	}
+	for _, probe := range data.MuxerProbes {
+		if probe.Muxer == "" {
+			return apperrors.New(apperrors.E7003, "preflight muxer probe muxer is required")
+		}
+		switch probe.Status {
+		case model.PreflightStatusSupported:
+			supported++
+		case model.PreflightStatusDeclaredButFailed:
+			failed++
+		case model.PreflightStatusNotDeclared:
+			notDeclared++
+		case model.PreflightStatusSkipped:
+			skipped++
+		default:
+			return apperrors.New(apperrors.E7003, "preflight muxer probe status is invalid").WithDetails(map[string]any{"status": probe.Status})
+		}
+	}
+	total := len(data.Checks) + len(data.MuxerProbes)
+	if data.Summary.Total != total ||
+		data.Summary.Supported != supported ||
+		data.Summary.DeclaredButFailed != failed ||
+		data.Summary.NotDeclared != notDeclared ||
+		data.Summary.Skipped != skipped {
+		return apperrors.New(apperrors.E7003, "preflight summary counts do not match checks and muxer probes")
+	}
+	for _, rec := range data.Recommendations {
+		if rec.Codec == "" || rec.RuleID == "" || rec.VideoEncoder == "" || rec.Reason == "" {
+			return apperrors.New(apperrors.E7003, "preflight recommendation codec, rule_id, video_encoder, and reason are required")
+		}
+	}
+	return validateWarnings(data.Warnings)
+}
+
 func validateCapabilityList(raw []byte) error {
 	var data model.CapabilityListData
 	if err := json.Unmarshal(raw, &data); err != nil {

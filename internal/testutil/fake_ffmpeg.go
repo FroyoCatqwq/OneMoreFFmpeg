@@ -149,6 +149,22 @@ func main() {
 			}
 		}
 	}
+	if s := os.Getenv("OMF_FAKE_FAIL_CONTAINS"); s != "" {
+		joined := strings.Join(os.Args[1:], " ")
+		for rule := range strings.SplitSeq(s, ";;") {
+			needle, msg, hasMsg := strings.Cut(rule, "=")
+			needle = strings.TrimSpace(needle)
+			if needle == "" {
+				continue
+			}
+			if strings.Contains(joined, needle) {
+				if hasMsg && msg != "" {
+					fmt.Fprintln(os.Stderr, msg)
+				}
+				os.Exit(1)
+			}
+		}
+	}
 	if s := os.Getenv("OMF_FAKE_EXIT"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil {
 			os.Exit(n)

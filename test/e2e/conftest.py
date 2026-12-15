@@ -70,8 +70,10 @@ func main() {
         default:
             fmt.Println("ffmpeg version 9.9.9\nGlobal options:\n-y                  overwrite output files\nPer-stream options:\n-c[:<stream_spec>] <codec>  select encoder/decoder ('copy' to copy stream without reencoding)\nVideo options:\n-vf <filter_graph>  alias for -filter:v (apply filters to video streams)\n-b <bitrate>        video bitrate (please use -b:v)\nAudio options:\n-ac[:<stream_spec>] <channels>  set number of audio channels\nAVCodecContext AVOptions:\n  -b                 <int64>      E..VA...... set bitrate (in bits/s) (from 0 to I64_MAX) (default 200000)\n  -bufsize           <int>        E..VA...... set ratecontrol buffer size (in bits) (from INT_MIN to INT_MAX) (default 0)\nAVFormatContext AVOptions:\n  -probesize         <int64>      .D......... set probing size (from 32 to I64_MAX) (default 5000000)\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset\n  -crf               <float>      E..V.....T. Select the quality for constant quality mode\nbandpass AVOptions:\n  b                  <int>        ..F.A...... set the block size (default 0)\navectorscope AVOptions:\n  ac                 <int>        ..FV.....T. set alpha contrast (default 255)")
         }
-    case "-decoders", "-encoders":
-        fmt.Printf("%s:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n", strings.TrimPrefix(arg, "-"))
+    case "-decoders":
+        fmt.Println("decoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC")
+    case "-encoders":
+        fmt.Println("encoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC\n V..... libx264 libx264 H.264\n V..... libx265 libx265 HEVC\n V..... libsvtav1 SVT-AV1\n V..... h264_nvenc NVIDIA NVENC H.264\n V..... av1_amf AMD AMF AV1\n V..... flv FLV1\n A..... aac AAC")
     case "-codecs":
         fmt.Println("Codecs:\n D..... = Decoding supported\n ------\n DEV.LS h264 H.264 / AVC")
     case "-formats":
@@ -95,6 +97,19 @@ func main() {
     case "-buildconf":
         fmt.Println("  configuration:\n    --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu-\n    --enable-gpl\n    --enable-cuda-nvcc\n    --extra-libs='-lgomp -ldl'")
     default:
+        if rules := os.Getenv("OMF_FAKE_FAIL_CONTAINS"); rules != "" {
+            joined := strings.Join(os.Args[1:], " ")
+            for _, rule := range strings.Split(rules, ";;") {
+                needle, msg, _ := strings.Cut(rule, "=")
+                needle = strings.TrimSpace(needle)
+                if needle != "" && strings.Contains(joined, needle) {
+                    if msg != "" {
+                        fmt.Fprintln(os.Stderr, msg)
+                    }
+                    os.Exit(1)
+                }
+            }
+        }
         fmt.Printf("%s %s\n", name, arg)
     }
 }

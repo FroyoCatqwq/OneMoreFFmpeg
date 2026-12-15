@@ -66,6 +66,12 @@ DISCOVERY & CAPABILITIES
   hardware [--include-virtual] [--no-runtime-probe] [--json]
                                           [experimental] probe host CPU/SIMD, memory, GPUs (discrete vs
                                           integrated), and acceleration runtimes (schema hardware/v1)
+  preflight [--scope auto|hardware|all] [--prefer balanced|speed|quality] [--codecs LIST]
+            [--encoder E] [--decoder D] [--hwaccel H] [--filter F]
+            [--muxer M [--audio-encoder A]] [--no-hardware] [--refresh|--no-cache] [--json]
+                                          [experimental] short-chain FFmpeg probes (declared vs runnable),
+                                          container x codec compatibility, and expr-lang hardware
+                                          acceleration recommendations (schema preflight/v1)
 
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers

@@ -28,8 +28,9 @@ func TestValidateCommandDataRejectsUnknownCommand(t *testing.T) {
 
 func TestCommandDataSchemasCoverAllFrozenCommands(t *testing.T) {
 	schemas := contracts.CommandDataSchemas()
-	require.Len(t, schemas, 22)
+	require.Len(t, schemas, 23)
 	require.Contains(t, schemas["hardware"], model.HardwareSchema)
+	require.Contains(t, schemas["preflight"], model.PreflightSchema)
 	for _, schema := range []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema} {
 		require.Contains(t, schemas["capabilities"], schema)
 	}

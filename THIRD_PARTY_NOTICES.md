@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.3.0-pre1 (2026-12-15)
+> Status: maintained; reviewed alongside v1.3.0-pre2 (2026-12-15)
 > Date: 2026-12-15
 > Project license: GPL-3.0-only (see root LICENSE)
 
@@ -11,6 +11,7 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/Microsoft/go-winio` | `v0.6.4` | MIT | `third_party/licenses/github.com_Microsoft_go-winio.txt` |
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/ebitengine/purego` | `v0.11.3` | Apache-2.0 | `third_party/licenses/github.com_ebitengine_purego.txt` |
+| `github.com/expr-lang/expr` | `v1.18.2` | MIT | `third_party/licenses/github.com_expr-lang_expr.txt` |
 | `github.com/gofrs/flock` | `v0.13.2` | BSD-3-Clause | `third_party/licenses/github.com_gofrs_flock.txt` |
 | `github.com/google/go-github/v93` | `v93.0.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-github.txt` |
 | `github.com/hashicorp/go-retryablehttp` | `v0.7.8` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-retryablehttp.txt` |

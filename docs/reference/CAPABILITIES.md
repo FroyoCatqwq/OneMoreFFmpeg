@@ -159,3 +159,5 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 检�
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3   # 并发批量多能力查询
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
 ```
+
+> **提示（静态声明 vs 运行时可运行）**：`capabilities` 反映 FFmpeg 二进制在编译期声明的能力清单；若需验证硬件编解码器/滤镜/容器组合在当前主机驱动与硬件下是否**真正可运行**并获取硬件加速推荐，请使用实验性一级命令 `one-more-ffmpeg hardware`（`v1.3.0-pre1`）与 `one-more-ffmpeg preflight`（`v1.3.0-pre2`，详见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`../guides/USAGE.md`](../guides/USAGE.md)）。

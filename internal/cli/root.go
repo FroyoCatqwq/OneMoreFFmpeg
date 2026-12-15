@@ -245,6 +245,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			validateCommand(),
 			capabilitiesCommand(),
 			hardwareCommand(),
+			preflightCommand(),
 			providerCommand(),
 			resolveCommand(),
 			downloadCommand(),
@@ -355,6 +356,8 @@ var takesValue = map[string]bool{
 	"--proxy": true, "--github-mirror": true,
 	"--shell": true, "--path": true, "--channel": true,
 	"--list": true, "--options": true, "--common-args": true, "--inspect": true,
+	"--prefer": true, "--codecs": true, "--encoder": true, "--decoder": true,
+	"--hwaccel": true, "--filter": true, "--muxer": true, "--audio-encoder": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

@@ -21,7 +21,7 @@ var frozenCommands = []string{
 	"capabilities", "detect", "doctor", "download", "env.rollback", "env.set",
 	"env.status", "env.unset", "hardware", "install", "journal.list", "journal.rollback",
 	"one-key-install-ffmpeg", "one-key-uninstall-ffmpeg",
-	"provider.add", "provider.list", "resolve", "uninstall",
+	"preflight", "provider.add", "provider.list", "resolve", "uninstall",
 	"update", "upgrade", "validate", "version",
 }
 
@@ -40,6 +40,7 @@ var frozenDataSchemas = []string{
 	"onemoreffmpeg.install/v1",
 	"onemoreffmpeg.journal-action/v1",
 	"onemoreffmpeg.journal-list/v1",
+	"onemoreffmpeg.preflight/v1",
 	"onemoreffmpeg.provider-add/v1",
 	"onemoreffmpeg.provider-list/v1",
 	"onemoreffmpeg.release/v1",
