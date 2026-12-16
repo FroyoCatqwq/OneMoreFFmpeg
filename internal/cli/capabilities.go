@@ -93,6 +93,7 @@ func capabilitiesCommand() *urfave.Command {
 		capabilitiesCommonArgsCommand(),
 		capabilitiesInspectCommand(),
 		capabilitiesBatchCommand(),
+		capabilitiesCheckArgsCommand(),
 		capabilitiesKindShortcutCommand("encoders", nil, "list supported encoders"),
 		capabilitiesKindShortcutCommand("decoders", nil, "list supported decoders"),
 		capabilitiesKindShortcutCommand("codecs", nil, "list supported codecs"),
@@ -532,7 +533,7 @@ func rewriteCapabilitiesCommonArgs(args []string) []string {
 		return args
 	}
 	switch args[subIdx] {
-	case "common-args", "inspect", "expr", "batch":
+	case "common-args", "inspect", "expr", "batch", "check-args", "check":
 	default:
 		return args
 	}
@@ -586,7 +587,7 @@ func isCommonArgsCLIFlag(arg, name string) bool {
 		"--recursive", "--scan", "--include-removable", "--include-network",
 		"--no-path", "--no-env", "--no-common", "--no-validate",
 		"--refresh", "--no-cache",
-		"--all", "--fail-fast",
+		"--all", "--fail-fast", "--static-only",
 	)
 }
 

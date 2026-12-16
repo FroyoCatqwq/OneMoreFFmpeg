@@ -53,7 +53,7 @@ var commandDataSchemas = map[string][]string{
 	"version":                  {model.VersionSchema},
 	"detect":                   {model.DetectSchema},
 	"validate":                 {model.ValidateSchema},
-	"capabilities":             {model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema}, // --only emits capability-list; --help-topic/topic/options/common-args emits capability-help; inspect/batch emit capability-inspect/capability-batch schemas
+	"capabilities":             {model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema, model.CapabilityCheckArgsSchema}, // --only emits capability-list; --help-topic/topic/options/common-args emits capability-help; inspect/batch/check-args emit their dedicated v1 schemas
 	"provider.list":            {model.ProviderListSchema},
 	"provider.add":             {model.ProviderAddSchema},
 	"resolve":                  {model.ReleaseSchema},
@@ -325,6 +325,8 @@ func validateDataFieldsRaw(schema string, raw []byte, data map[string]any) error
 		return validateCapabilityInspect(raw)
 	case model.CapabilityBatchSchema:
 		return validateCapabilityBatch(raw)
+	case model.CapabilityCheckArgsSchema:
+		return validateCapabilityCheckArgs(raw)
 	case model.VersionSchema:
 		return validateVersionData(raw)
 	case model.DetectSchema:

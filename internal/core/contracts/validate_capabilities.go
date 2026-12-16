@@ -184,6 +184,45 @@ func validateCapabilityBatch(raw []byte) error {
 	return validateWarnings(data.Warnings)
 }
 
+func validateCapabilityCheckArgs(raw []byte) error {
+	var data model.CapabilityCheckArgsData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return apperrors.New(apperrors.E7003, "capability check-args data is malformed").WithCause(err.Error())
+	}
+	if data.InstallationID == "" || data.Fingerprint == "" {
+		return apperrors.New(apperrors.E7003, "capability check-args field is required")
+	}
+	if !sha256Pattern.MatchString(data.Fingerprint) {
+		return apperrors.New(apperrors.E7003, "capability check-args fingerprint must be lowercase hex sha256")
+	}
+	if _, ok := rawField(raw, "results"); !ok {
+		return apperrors.New(apperrors.E7003, "capability check-args results are required")
+	}
+	if data.Total != len(data.Results) || data.Valid+data.Invalid != data.Total {
+		return apperrors.New(apperrors.E7003, "capability check-args counts do not match results")
+	}
+	for _, r := range data.Results {
+		switch r.Mode {
+		case "full", "partial":
+		default:
+			return apperrors.New(apperrors.E7003, "capability check-args mode is invalid").WithDetails(map[string]any{"mode": r.Mode})
+		}
+		switch r.ProbeStatus {
+		case "passed", "failed", "skipped":
+		default:
+			return apperrors.New(apperrors.E7003, "capability check-args probe_status is invalid").WithDetails(map[string]any{"probe_status": r.ProbeStatus})
+		}
+		for _, diag := range r.Diagnostics {
+			switch diag.Severity {
+			case "error", "warning", "info":
+			default:
+				return apperrors.New(apperrors.E7003, "capability check-args diagnostic severity is invalid").WithDetails(map[string]any{"severity": diag.Severity})
+			}
+		}
+	}
+	return validateWarnings(data.Warnings)
+}
+
 func validateCapabilities(data map[string]any) error {
 	commands, ok := data["commands"].(map[string]any)
 	if !ok {

@@ -8,7 +8,10 @@ import (
 
 const (
 	// FFmpegDocsIndexURL is the official FFmpeg documentation portal.
-	FFmpegDocsIndexURL = "https://ffmpeg.org/documentation.html"
+	FFmpegDocsIndexURL   = "https://ffmpeg.org/documentation.html"
+	FFmpegCodecsDocsURL  = "https://ffmpeg.org/ffmpeg-codecs.html"
+	FFmpegFormatsDocsURL = "https://ffmpeg.org/ffmpeg-formats.html"
+	FFmpegFiltersDocsURL = "https://ffmpeg.org/ffmpeg-filters.html"
 )
 
 // DocsURLForTopic returns the official FFmpeg documentation page corresponding

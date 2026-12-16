@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.3.0-pre6 (2026-12-16)
+> Status: maintained; reviewed alongside v1.3.0-pre7 (2026-12-16)
 > Date: 2026-12-16
 > Project license: GPL-3.0-only (see root LICENSE)
 
@@ -9,6 +9,7 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | Module | Version | Detected license | License text |
 |---|---|---|---|
 | `github.com/Microsoft/go-winio` | `v0.6.4` | MIT | `third_party/licenses/github.com_Microsoft_go-winio.txt` |
+| `github.com/alitto/pond/v2` | `v2.7.3` | MIT | `third_party/licenses/github.com_alitto_pond_v2.txt` |
 | `github.com/asticode/go-astisub` | `v0.45.0` | MIT | `third_party/licenses/github.com_asticode_go-astisub.txt` |
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/ebitengine/purego` | `v0.11.3` | Apache-2.0 | `third_party/licenses/github.com_ebitengine_purego.txt` |
@@ -29,6 +30,7 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/moby/sys/symlink` | `v0.3.1` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_symlink.txt` |
 | `github.com/moby/sys/user` | `v0.5.1` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_user.txt` |
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | MIT | `third_party/licenses/github.com_pelletier_go-toml_v2.txt` |
+| `github.com/quic-go/quic-go` | `v0.66.0` | MIT | `third_party/licenses/github.com_quic-go_quic-go.txt` |
 | `github.com/rogpeppe/go-internal` | `v1.16.0` | BSD-3-Clause | `third_party/licenses/github.com_rogpeppe_go-internal.txt` |
 | `github.com/santhosh-tekuri/jsonschema/v6` | `v6.0.3` | Apache-2.0 | `third_party/licenses/github.com_santhosh-tekuri_jsonschema_v6.txt` |
 | `github.com/shirou/gopsutil/v4` | `v4.26.11` | BSD-3-Clause | `third_party/licenses/github.com_shirou_gopsutil_v4.txt` |
@@ -40,6 +42,7 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `golang.org/x/mod` | `v0.44.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_mod.txt` |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sync.txt` |
 | `golang.org/x/sys` | `v0.51.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sys.txt` |
+| `mvdan.cc/sh/v3` | `v3.15.0` | BSD-3-Clause | `third_party/licenses/mvdan.cc_sh_v3.txt` |
 | `github.com/VividCortex/ewma` | `v1.2.0` | MIT | `third_party/licenses/github.com_VividCortex_ewma.txt` |
 | `github.com/acarl005/stripansi` | `v0.0.0-20180116102854-5a71ef0e047d` | MIT | `third_party/licenses/github.com_acarl005_stripansi.txt` |
 | `github.com/asticode/go-astikit` | `v0.20.0` | MIT | `third_party/licenses/github.com_asticode_go-astikit.txt` |
@@ -53,12 +56,14 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/lufia/plan9stats` | `v0.0.0-20261101121723-be84dd9509a0` | BSD-3-Clause | `third_party/licenses/github.com_lufia_plan9stats.txt` |
 | `github.com/mattn/go-runewidth` | `v0.0.33` | MIT | `third_party/licenses/github.com_mattn_go-runewidth.txt` |
 | `github.com/power-devops/perfstat` | `v0.0.0-20260916203055-22a1a467d9f0` | MIT | `third_party/licenses/github.com_power-devops_perfstat.txt` |
+| `github.com/quic-go/qpack` | `v0.6.0` | MIT | `third_party/licenses/github.com_quic-go_qpack.txt` |
 | `github.com/rivo/uniseg` | `v0.4.7` | MIT | `third_party/licenses/github.com_rivo_uniseg.txt` |
 | `github.com/tklauser/go-sysconf` | `v0.4.0` | BSD-3-Clause | `third_party/licenses/github.com_tklauser_go-sysconf.txt` |
 | `github.com/tklauser/numcpus` | `v0.12.0` | Apache-2.0 | `third_party/licenses/github.com_tklauser_numcpus.txt` |
 | `github.com/vbauerster/cupwriter` | `v0.0.5` | Unlicense | `third_party/licenses/github.com_vbauerster_cupwriter.txt` |
 | `github.com/yusufpapurcu/wmi` | `v1.2.4` | MIT | `third_party/licenses/github.com_yusufpapurcu_wmi.txt` |
 | `go.yaml.in/yaml/v3` | `v3.0.6` | MIT | `third_party/licenses/go.yaml.in_yaml_v3.txt` |
+| `golang.org/x/crypto` | `v0.61.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_crypto.txt` |
 | `golang.org/x/net` | `v0.65.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_net.txt` |
 | `golang.org/x/text` | `v0.45.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_text.txt` |
 | `golang.org/x/tools` | `v0.54.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_tools.txt` |

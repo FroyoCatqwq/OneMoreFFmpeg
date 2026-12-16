@@ -69,6 +69,11 @@ DISCOVERY & CAPABILITIES
                                           execute multiple capability queries concurrently
                                           (e.g. encoders,decoders encoder=libx264,decoder=wmv3
                                           "inspect:-vf yadif,crop=640:480"; schema capability-batch/v1)
+  capabilities check-args [cmd...] [--cmd C]... [--file F] [--static-only] [--concurrency N]
+                                          validate full or partial FFmpeg commands concurrently via
+                                          static capability analysis + live FFmpeg dry-run probe,
+                                          pointing out errors and suggested fixes (alias: check;
+                                          schema capability-check-args/v1)
   hardware [--include-virtual] [--no-runtime-probe] [--json]
                                           [experimental] probe host CPU/SIMD, memory, GPUs (discrete vs
                                           integrated), and acceleration runtimes (schema hardware/v1)
@@ -76,6 +81,7 @@ DISCOVERY & CAPABILITIES
             [--codec E] [--codecs E1,E2|all] [--decoder D] [--hwaccel H] [--filter F]
             [--format FMT (--codec E|--codecs E1+E2,E3|--all)]
             [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub]
+            [--input PATH] [--chunk-size-mib 4]
             [--verify-play]
             [--no-hardware] [--refresh|--no-cache] [--json]
                                           [experimental] 10-frame short-chain FFmpeg probes (declared vs
@@ -208,7 +214,7 @@ var commandUsageSections = map[string]string{
       Validate an FFmpeg installation (version, license, trio binaries, SHA-256 fingerprint).
       Auto-discovers when omitted; prompts interactively if multiple (CI/--json lists candidates + hint).
       Schema: onemoreffmpeg.validate/v1`,
-	"capabilities": `  one-more-ffmpeg capabilities [all | <kind> | list <kind> | topic <topic> | options [basic|long|full] | common-args <expr> | inspect <expr...> | batch ...]
+	"capabilities": `  one-more-ffmpeg capabilities [all | <kind> | list <kind> | topic <topic> | options [basic|long|full] | common-args <expr> | inspect <expr...> | batch ... | check-args ...]
       Probe FFmpeg capabilities with readable flag labels, ffmpeg.org doc links, and disk caching.
       Kinds: encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, formats, muxers, demuxers,
              devices, pix-fmts, layouts, sample-fmts, buildconf
@@ -218,9 +224,10 @@ var commandUsageSections = map[string]string{
         one-more-ffmpeg capabilities common-args [-bufsize|-crf]
         one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down
         one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,format=mp4
+        one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4" --cmd "-vf yadif,crop=640:480,round=down"
       Flags: --dir, --ffmpeg, --installation-id, --cache-dir, --refresh, --no-cache, --match, --flags, --only, --help-topic
       Schemas: capabilities/v1, capability-list/v1, capability-help/v1, capability-options/v1,
-               capability-common-args/v1, capability-inspect/v1, capability-batch/v1`,
+               capability-common-args/v1, capability-inspect/v1, capability-batch/v1, capability-check-args/v1`,
 	"hardware": `  one-more-ffmpeg hardware [--include-virtual] [--no-runtime-probe] [--json]
       [experimental] Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual),
       render-node rw permissions (Linux), and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
@@ -247,6 +254,10 @@ var commandUsageSections = map[string]string{
                                        MUST be paired with --codec, --codecs, or --all
         --subtitle-mode <mode>         subtitle verification mode: soft (default) | burn | both | none
         --subtitle-format <fmt>        synthetic subtitle fixture: auto | srt | ass | vtt | pgs | dvdsub | dvbsub
+        --input <path>                 optional local or mounted authenticated SMB2/SMB3 media file
+                                       (chunked staging for <=64MiB SMB; 2s clip extraction for >64MiB;
+                                       SMB1, guest/anonymous, and unmounted smb:// are strictly rejected)
+        --chunk-size-mib <N>           chunk size in MiB for SMB/large input staging (1..64, default: 4)
         --verify-play                  additionally verify muxed format outputs with headless ffplay playback
         --decoder <d1,d2>              targeted decoder probe(s)
         --hwaccel <h1,h2>              targeted hwaccel initialization probe(s)

@@ -278,7 +278,7 @@ func (o Options) downloadAndStageOnce(
 func (o Options) buildApplyHTTPClient(assetURL string) (*http.Client, error) {
 	httpClient := o.HTTPClient
 	if httpClient == nil {
-		tr, err := netpolicy.NewTransport(30*time.Second, o.Proxy)
+		tr, err := netpolicy.NewRoundTripper(30*time.Second, o.Proxy)
 		if err != nil {
 			return nil, err
 		}

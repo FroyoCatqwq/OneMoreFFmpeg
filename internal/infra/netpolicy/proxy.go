@@ -156,7 +156,7 @@ func NewHTTPClientWithCA(timeout time.Duration, explicitProxy, caPath string) (*
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	tr, err := NewTransportWithCA(timeout, explicitProxy, caPath)
+	tr, err := NewRoundTripperWithCA(timeout, explicitProxy, caPath)
 	if err != nil {
 		return nil, err
 	}

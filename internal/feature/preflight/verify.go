@@ -46,6 +46,9 @@ type ffprobeStream struct {
 	NbReadFrames  string `json:"nb_read_frames"`
 	NbFrames      string `json:"nb_frames"`
 	NbReadPackets string `json:"nb_read_packets"`
+	Disposition   struct {
+		AttachedPic int `json:"attached_pic"`
+	} `json:"disposition"`
 }
 
 var (
@@ -79,6 +82,7 @@ func (r *Runner) verifyFormatOutput(
 	ffmpeg, ffprobe, ffplay, outPath string,
 	primaryEncoders, primaryMediaTypes []string,
 	allEncoders, allMediaTypes []string,
+	attachedPic, hasCustomInput bool,
 	declared declaredCatalog,
 	opts Options,
 ) verifyResult {
@@ -101,7 +105,7 @@ func (r *Runner) verifyFormatOutput(
 	if ffprobe != "" {
 		probeArgs := []string{
 			"-hide_banner", "-v", "error",
-			"-show_entries", "format=format_name,nb_streams:stream=index,codec_type,codec_name,width,height,sample_rate,channels,nb_read_frames,nb_frames,nb_read_packets",
+			"-show_entries", "format=format_name,nb_streams:stream=index,codec_type,codec_name,width,height,sample_rate,channels,nb_read_frames,nb_frames,nb_read_packets:stream_disposition=attached_pic",
 			"-count_frames", "-count_packets",
 			"-of", "json",
 			outPath,
@@ -156,9 +160,15 @@ func (r *Runner) verifyFormatOutput(
 	var decArgs []string
 	if subtitleOnly {
 		decArgs = []string{"-hide_banner", "-v", "error", "-xerror", "-i", outPath, "-map", "0", "-c", "copy", "-f", "null", "-"}
+	} else if attachedPic && hasAudio && hasImage && !hasVideo {
+		decArgs = []string{"-hide_banner", "-v", "info", "-xerror", "-i", outPath, "-map", "0:a:0"}
+		if declared.hasFilter("volumedetect") {
+			decArgs = append(decArgs, "-af", "volumedetect")
+		}
+		decArgs = append(decArgs, "-f", "null", "-")
 	} else {
 		decArgs = []string{"-hide_banner", "-v", "info", "-xerror", "-i", outPath}
-		if hasVideo && declared.hasFilter("blackdetect") {
+		if hasVideo && !hasCustomInput && declared.hasFilter("blackdetect") {
 			decArgs = append(decArgs, "-vf", "blackdetect=d=0.25:pix_th=0.05")
 		}
 		if hasAudio && declared.hasFilter("volumedetect") {
@@ -180,8 +190,24 @@ func (r *Runner) verifyFormatOutput(
 			DurationMs:  totalMs,
 		}
 	}
+	if attachedPic && hasImage && !hasVideo {
+		picArgs := []string{"-hide_banner", "-v", "error", "-xerror", "-i", outPath, "-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"}
+		picRes, picErr := runner.Run(ffexec.WithCommandPhase(ctx, "decode_cover"), ffmpeg, picArgs...)
+		totalMs += picRes.DurationMs
+		if picErr != nil || picRes.ExitCode != 0 {
+			return verifyResult{
+				OK:          false,
+				Stage:       "decode",
+				Reason:      ReasonFormatIncompatible,
+				Hint:        "Audio stream decoded, but embedded cover art (attached_pic) image stream failed decode verification.",
+				CommandLine: ffexec.FormatCommand(ffmpeg, picArgs),
+				Stderr:      picRes.Stderr,
+				DurationMs:  totalMs,
+			}
+		}
+	}
 	if !subtitleOnly {
-		if hasVideo {
+		if hasVideo && !hasCustomInput {
 			if msg := checkDecodedVideoSignal(decRes.Stderr); msg != "" {
 				return verifyResult{
 					OK:          false,
@@ -195,7 +221,7 @@ func (r *Runner) verifyFormatOutput(
 			}
 		}
 		if hasAudio {
-			if msg := checkDecodedAudioSignal(decRes.Stderr); msg != "" {
+			if msg := checkDecodedAudioSignal(decRes.Stderr, hasCustomInput); msg != "" {
 				return verifyResult{
 					OK:          false,
 					Stage:       "decode",
@@ -477,7 +503,7 @@ func checkDecodedVideoSignal(stderr string) string {
 	return ""
 }
 
-func checkDecodedAudioSignal(stderr string) string {
+func checkDecodedAudioSignal(stderr string, allowQuietIntro bool) string {
 	// FFmpeg may reinitialize the filtergraph once after stream start, emitting
 	// an initial `n_samples: 0` before the real decoded summary. Use the max
 	// reported sample count and max volume across all volumedetect blocks.
@@ -492,19 +518,21 @@ func checkDecodedAudioSignal(stderr string) string {
 			return "Decoded audio stream produced 0 samples (no audible output)."
 		}
 	}
-	if matches := volMaxVolumePattern.FindAllStringSubmatch(stderr, -1); len(matches) > 0 {
-		bestDB := -999.0
-		found := false
-		for _, m := range matches {
-			if db, err := strconv.ParseFloat(m[1], 64); err == nil {
-				if !found || db > bestDB {
-					bestDB = db
-					found = true
+	if !allowQuietIntro {
+		if matches := volMaxVolumePattern.FindAllStringSubmatch(stderr, -1); len(matches) > 0 {
+			bestDB := -999.0
+			found := false
+			for _, m := range matches {
+				if db, err := strconv.ParseFloat(m[1], 64); err == nil {
+					if !found || db > bestDB {
+						bestDB = db
+						found = true
+					}
 				}
 			}
-		}
-		if found && bestDB <= -60.0 {
-			return fmt.Sprintf("Decoded audio stream is silent (max_volume=%.1f dB <= -60 dB; expected audible signal).", bestDB)
+			if found && bestDB <= -60.0 {
+				return fmt.Sprintf("Decoded audio stream is silent (max_volume=%.1f dB <= -60 dB; expected audible signal).", bestDB)
+			}
 		}
 	}
 	return ""

@@ -68,7 +68,7 @@ type Options struct {
 // Downloader is safe for reuse; each Fetch is independent.
 type Downloader struct {
 	options          Options
-	defaultTransport *http.Transport
+	defaultTransport http.RoundTripper
 }
 
 // New validates options and applies safe defaults.
@@ -91,10 +91,10 @@ func New(options Options) (*Downloader, error) {
 	if options.Timeout <= 0 {
 		options.Timeout = defaultTimeout
 	}
-	var tr *http.Transport
+	var tr http.RoundTripper
 	if options.HTTPClient == nil {
 		var err error
-		tr, err = netpolicy.NewTransportWithCA(options.Timeout, options.Proxy, options.CAPath)
+		tr, err = netpolicy.NewRoundTripperWithCA(options.Timeout, options.Proxy, options.CAPath)
 		if err != nil {
 			return nil, err
 		}

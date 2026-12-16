@@ -397,6 +397,27 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			{"dvbsub", "DVB (dvbsub) bitmap subtitle fixture"},
 		})
 		return true
+	case "--chunk-size-mib":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"1", "1 MiB chunked read size"},
+			{"4", "4 MiB chunked read size (default)"},
+			{"8", "8 MiB chunked read size"},
+			{"16", "16 MiB chunked read size"},
+		})
+		return true
+	case "--concurrency":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"2", "2 concurrent checks"},
+			{"4", "4 concurrent checks"},
+			{"8", "8 concurrent checks"},
+		})
+		return true
+	case "--cmd":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4", "full FFmpeg command example"},
+			{"-vf yadif,crop=640:480,fps=15:round=down", "partial filtergraph snippet example"},
+		})
+		return true
 	case "--media-type":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"video", "video encoders only"},
@@ -418,8 +439,9 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			{"mpegts", "MPEG-TS transport stream"},
 			{"avi", "AVI container"},
 			{"ogg", "Ogg container"},
-			{"mp3", "MP3 audio format"},
-			{"flac", "FLAC audio format"},
+			{"mp3", "MP3 audio format (supports cover art)"},
+			{"flac", "FLAC audio format (supports cover art)"},
+			{"m4a", "M4A audio format (supports cover art)"},
 			{"wav", "WAV audio format"},
 			{"srt", "SubRip subtitle format"},
 			{"ass", "ASS/SSA subtitle format"},

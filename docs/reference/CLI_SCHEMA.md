@@ -109,14 +109,14 @@
 | `journal list` / `journal rollback` | 已实现（rollback 默认 dry-run） |
 | `capabilities --only <kind>` / `capabilities <kind>` / `capabilities list <kind>` | 已实现（单命令、单列表输出，支持 `--match` / `--flags`） |
 | `capabilities --help-topic <topic>` / `capabilities topic <topic>` / `capabilities options [basic\|long\|full]` / `capabilities common-args <-arg \| [-args1\|-args2]>` | 已实现（单命令 `-hide_banner -h <topic>` 结构化输出，schema `capability-help/v1`，支持常用参数单/多参数查询） |
-| `capabilities inspect <expr...>` / `capabilities batch [query...]` | 已实现（`[experimental]`，独立子命令，不动原有单查契约；分别输出 `capability-inspect/v1` 与 `capability-batch/v1`） |
+| `capabilities inspect <expr...>` / `capabilities batch [query...]` / `capabilities check-args [cmd...]` | 已实现（独立子命令，不动原有单查契约；分别输出 `capability-inspect/v1`、`capability-batch/v1` 与 `capability-check-args/v1`） |
 | official provider（默认） | 已实现（FFmpeg-Builds latest 快照，gpl/static/x86_64；`resolve` 默认匹配主机平台） |
 | 自定义 provider | 已实现（direct 模式 URL + SHA-256 pin 与 directory 模式，可选） |
 | `update` | 已实现（默认 dry-run 检查，附更新日志链接；`--apply` 原子自更新，`--recover` 崩溃恢复，Windows 自动延迟清理 `.old` 备份） |
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（正式一键命令，别名 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall`，默认直接应用，可用 `--dry-run` 预览；一键卸载支持 `--purge`） |
 | `completion` | 已实现（纯文本动态自动补全与自动检测安装，仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`；传入 `--json` 返回 `OMF-E1001`） |
 
-21 个冻结命令的 data 表与示例**均已实现**，包含 21 个 `/v1` schema（其中 19 个稳定冻结 schema + 2 个标记 `experimental: true` 的实验性能力 schema：`capability-inspect/v1` 与 `capability-batch/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
+23 个冻结命令的 data 表与示例**均已实现**，包含 24 个 `/v1` schema（含 `hardware/v1`、`preflight/v1`、`capability-inspect/v1`、`capability-batch/v1` 与 `capability-check-args/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
 
 ### 4.1 `version`
 
@@ -288,7 +288,7 @@ one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options 
 
 示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)、[`schemas/examples/capabilities-inspect.example.json`](schemas/examples/capabilities-inspect.example.json)、[`schemas/examples/capabilities-batch.example.json`](schemas/examples/capabilities-batch.example.json)
 
-当使用 `capabilities inspect` 时，返回 `onemoreffmpeg.capability-inspect/v1`（包含 `expression`、`found`、`items[]`——每项标注 `kind` 为 `filtergraph`/`component`/`flag` 并内嵌匹配的 `filters[]`/`params[]`/`hint` 或 `component_help`/`list_entry`/`flag_help`；滤镜参数不合法时 `found` 严格为 `false` 并发出 `OMF-W1002`）。当使用 `capabilities batch` 时，返回 `onemoreffmpeg.capability-batch/v1`（包含 `total`、`succeeded`、`failed`、`items[]`——每项承载 `all`/`list`/`help`/`inspect` 之一或结构化 `error`）。
+当使用 `capabilities inspect` 时，返回 `onemoreffmpeg.capability-inspect/v1`（包含 `expression`、`found`、`items[]`——每项标注 `kind` 为 `filtergraph`/`component`/`flag` 并内嵌匹配的 `filters[]`/`params[]`/`hint` 或 `component_help`/`list_entry`/`flag_help`；滤镜参数不合法时 `found` 严格为 `false` 并发出 `OMF-W1002`）。当使用 `capabilities batch` 时，返回 `onemoreffmpeg.capability-batch/v1`（包含 `total`、`succeeded`、`failed`、`items[]`——每项承载 `all`/`list`/`help`/`inspect` 之一或结构化 `error`）。当使用 `capabilities check-args` 时，返回 `onemoreffmpeg.capability-check-args/v1`（包含 `concurrency`、`static_only`、`total`、`valid`、`invalid`、`results[]`——每项记录 `mode`、`valid`、`static_valid`、`probe_status`、`diagnostics[]` 与 `suggested_command`）。
 
 ---
 

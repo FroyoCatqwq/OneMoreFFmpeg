@@ -21,6 +21,7 @@ func (r *Runner) runCheckTasks(
 	declared declaredCatalog,
 	opts Options,
 	hw *model.HardwareData,
+	staged *stagedInput,
 ) []model.PreflightCheck {
 	results := make([]model.PreflightCheck, len(tasks))
 	tracker := newProbeProgressTracker(opts.ProgressWriter, "checks", len(tasks), opts.Now)
@@ -34,7 +35,7 @@ func (r *Runner) runCheckTasks(
 		group.Go(func() error {
 			tracker.Start(task.Name)
 			defer tracker.Done(task.Name)
-			check := r.runOneCheck(ctx, ffmpeg, task, declared, opts, hw)
+			check := r.runOneCheck(ctx, ffmpeg, task, declared, opts, hw, staged)
 			mu.Lock()
 			results[i] = check
 			mu.Unlock()
@@ -52,6 +53,7 @@ func (r *Runner) runOneCheck(
 	declared declaredCatalog,
 	opts Options,
 	hw *model.HardwareData,
+	staged *stagedInput,
 ) model.PreflightCheck {
 	check := model.PreflightCheck{
 		Kind:        task.Kind,
@@ -91,7 +93,7 @@ func (r *Runner) runOneCheck(
 	}
 	useNoise := declared.hasFilter("noise")
 
-	args := buildProbeArgs(task, hw, profile, useNoise)
+	args := buildProbeArgs(task, hw, profile, useNoise, staged)
 	runner := r.execRunner(opts.Timeout)
 	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, "probe"), ffmpeg, args...)
 	check.CommandLine = ffexec.FormatCommand(ffmpeg, args)
@@ -119,7 +121,7 @@ func (r *Runner) runOneCheck(
 	// rate, pixel format, bitrate, sample rate, or channel constraints and retry once.
 	if task.Kind == "encoder" {
 		if retryProf, ok := r.deriveRetryProfileFromFailure(ctx, opts, task.Name, task.MediaType, res.Stderr, profile); ok {
-			retryArgs := buildProbeArgs(task, hw, retryProf, useNoise)
+			retryArgs := buildProbeArgs(task, hw, retryProf, useNoise, staged)
 			retryRes, retryErr := runner.Run(ffexec.WithCommandPhase(ctx, "retry"), ffmpeg, retryArgs...)
 			if retryErr == nil && retryRes.ExitCode == 0 {
 				check.Status = model.PreflightStatusSupported
@@ -327,7 +329,7 @@ func (r *Runner) probeDecoder(
 	return check
 }
 
-func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbeProfile, useNoise bool) []string {
+func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbeProfile, useNoise bool, staged *stagedInput) []string {
 	switch task.Kind {
 	case "hwaccel":
 		devSpec := task.Name
@@ -345,10 +347,20 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 
 	case "encoder":
 		if task.MediaType == "audio" {
-			args := []string{
-				"-hide_banner", "-loglevel", "error",
-				"-f", "lavfi", "-i", profile.audioLavfiSource(),
-				"-t", defaultProbeAudioDuration,
+			var args []string
+			if staged != nil && staged.HasAudio {
+				args = []string{
+					"-hide_banner", "-loglevel", "error",
+					"-i", staged.StagedPath,
+					"-map", "0:a:0",
+					"-t", defaultProbeAudioDuration,
+				}
+			} else {
+				args = []string{
+					"-hide_banner", "-loglevel", "error",
+					"-f", "lavfi", "-i", profile.audioLavfiSource(),
+					"-t", defaultProbeAudioDuration,
+				}
 			}
 			args = append(args, profile.audioChannelArgs()...)
 			args = append(args, profile.audioBitrateArgs()...)
@@ -356,10 +368,26 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 			return append(args, "-c:a", task.Name, "-f", "null", "-")
 		}
 		if task.MediaType == "image" {
-			args := []string{
-				"-hide_banner", "-loglevel", "error",
-				"-f", "lavfi", "-i", profile.videoLavfiSource(useNoise),
-				"-frames:v", defaultProbeImageFrames,
+			var args []string
+			if staged != nil && staged.HasAttachedPic && staged.PicStreamIdx >= 0 {
+				args = []string{
+					"-hide_banner", "-loglevel", "error",
+					"-i", staged.StagedPath,
+					"-map", fmt.Sprintf("0:%d", staged.PicStreamIdx),
+				}
+			} else if staged != nil && staged.HasVideo {
+				args = []string{
+					"-hide_banner", "-loglevel", "error",
+					"-i", staged.StagedPath,
+					"-map", "0:v:0",
+					"-frames:v", defaultProbeImageFrames,
+				}
+			} else {
+				args = []string{
+					"-hide_banner", "-loglevel", "error",
+					"-f", "lavfi", "-i", profile.videoLavfiSource(useNoise),
+					"-frames:v", defaultProbeImageFrames,
+				}
 			}
 			if profile.PixelFormat != "" {
 				args = append(args, "-pix_fmt", profile.PixelFormat)
@@ -400,10 +428,20 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-c:v", task.Name, "-f", "null", "-",
 			}
 		default:
-			args := []string{
-				"-hide_banner", "-loglevel", "error",
-				"-f", "lavfi", "-i", videoSrc,
-				"-frames:v", defaultProbeVideoFrames,
+			var args []string
+			if staged != nil && staged.HasVideo && profile.VideoSize == "" && profile.VideoRate == "" {
+				args = []string{
+					"-hide_banner", "-loglevel", "error",
+					"-i", staged.StagedPath,
+					"-map", "0:v:0",
+					"-frames:v", defaultProbeVideoFrames,
+				}
+			} else {
+				args = []string{
+					"-hide_banner", "-loglevel", "error",
+					"-f", "lavfi", "-i", videoSrc,
+					"-frames:v", defaultProbeVideoFrames,
+				}
 			}
 			if profile.PixelFormat != "" {
 				args = append(args, "-pix_fmt", profile.PixelFormat)

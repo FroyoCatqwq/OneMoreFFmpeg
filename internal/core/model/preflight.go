@@ -98,6 +98,24 @@ type PreflightSummary struct {
 	Skipped           int `json:"skipped"`
 }
 
+// PreflightInputInfo describes an optional user-supplied local or mounted
+// SMB2/SMB3 input file inspected and staged for preflight testing.
+type PreflightInputInfo struct {
+	Path            string   `json:"path"`
+	SourceType      string   `json:"source_type"` // local | smb
+	SizeBytes       int64    `json:"size_bytes"`
+	SMBDialect      string   `json:"smb_dialect,omitempty"`
+	RemoteShare     string   `json:"remote_share,omitempty"`
+	MountPoint      string   `json:"mount_point,omitempty"`
+	Authenticated   bool     `json:"authenticated,omitempty"`
+	TransferMode    string   `json:"transfer_mode"` // direct_local | chunked_copy | chunked_clip_extract
+	ChunkSizeBytes  int64    `json:"chunk_size_bytes,omitempty"`
+	ChunksRead      int      `json:"chunks_read,omitempty"`
+	StagedBytes     int64    `json:"staged_bytes,omitempty"`
+	TransferMs      int64    `json:"transfer_ms,omitempty"`
+	DetectedStreams []string `json:"detected_streams,omitempty"`
+}
+
 // PreflightData is the data payload of `one-more-ffmpeg preflight --json`.
 type PreflightData struct {
 	Schema          string                 `json:"schema"`
@@ -107,6 +125,7 @@ type PreflightData struct {
 	Scope           string                 `json:"scope"`
 	SubtitleMode    string                 `json:"subtitle_mode,omitempty"`
 	SubtitleFormat  string                 `json:"subtitle_format,omitempty"`
+	InputSource     *PreflightInputInfo    `json:"input_source,omitempty"`
 	CollectedAt     string                 `json:"collected_at"`
 	CacheHit        bool                   `json:"cache_hit,omitempty"`
 	HardwareSummary *HardwareSummary       `json:"hardware_summary,omitempty"`

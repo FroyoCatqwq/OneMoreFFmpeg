@@ -142,7 +142,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			}
 			// Binary downloads can take longer than the short API timeout; use
 			// phase timeouts on the transport without capping total body transfer.
-			applyTr, err := netpolicy.NewTransportWithCA(timeout, netCfg.Proxy, netCfg.CAPath)
+			applyTr, err := netpolicy.NewRoundTripperWithCA(timeout, netCfg.Proxy, netCfg.CAPath)
 			if err != nil {
 				return err
 			}

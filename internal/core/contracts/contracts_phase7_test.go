@@ -31,7 +31,7 @@ func TestCommandDataSchemasCoverAllFrozenCommands(t *testing.T) {
 	require.Len(t, schemas, 23)
 	require.Contains(t, schemas["hardware"], model.HardwareSchema)
 	require.Contains(t, schemas["preflight"], model.PreflightSchema)
-	for _, schema := range []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema} {
+	for _, schema := range []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema, model.CapabilityCheckArgsSchema} {
 		require.Contains(t, schemas["capabilities"], schema)
 	}
 
@@ -42,7 +42,7 @@ func TestCommandDataSchemasCoverAllFrozenCommands(t *testing.T) {
 
 	fresh, ok := contracts.AllowedDataSchemas("capabilities")
 	require.True(t, ok)
-	require.Equal(t, []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema}, fresh)
+	require.Equal(t, []string{model.CapabilitiesSchema, model.CapabilityListSchema, model.CapabilityHelpSchema, model.CapabilityInspectSchema, model.CapabilityBatchSchema, model.CapabilityCheckArgsSchema}, fresh)
 	require.NoError(t, contracts.ValidateCommandData("version", map[string]any{"schema": model.VersionSchema}))
 	require.NoError(t, contracts.ValidateResult("version", model.VersionData{
 		Schema: model.VersionSchema, Name: "one-more-ffmpeg", Version: "1.3.0-pre1",

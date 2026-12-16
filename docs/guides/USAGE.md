@@ -153,9 +153,26 @@ one-more-ffmpeg hardware --json                 # 输出结构化 hardware/v1 JS
 one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统调用/sysfs/dlopen/DXGI 探测日志
 ```
 
-### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`，`v1.3.0-pre5` 实验性）
+### 3.5.1 并发 FFmpeg 命令预检与纠错建议（`capabilities check-args`，`v1.3.0-pre7`）
 
-`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测验证“FFmpeg 声明支持 vs 本机真实可运行”，所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建的声明列表推导，拒绝写死固定编码器列表；终端输出以行内紧凑标签清晰标识媒体类型（如 `mp4  [video] libx264 + [audio] libmp3lame  supported  617ms`），输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `format_incompatible` / `timeout`）：
+`capabilities check-args`（别名 `check`，JSON 契约 `onemoreffmpeg.capability-check-args/v1`）支持对完整或部分 FFmpeg 命令执行**并发静态能力分析 + 默认实时短链实测预检**（`--static-only` 可仅跑静态校验），精准指出拼写错误、参数位置放错（如 `-hwaccel` 置于 `-i` 后）、滤镜选项错误、编码器专属参数不兼容与容器/编码不匹配，并输出可直接复用的 `suggested_command`：
+
+```bash
+# 单条部分参数或完整命令校验
+one-more-ffmpeg capabilities check-args -vf yadif,crop=640:480,round=down
+one-more-ffmpeg capabilities check-args "ffmpeg -i in.mp4 -c:v flv -c:a aac out.mp4"
+
+# 并发校验多条命令（--cmd 可重复，或 --file 从文件 / '-' 从 stdin 读取）
+one-more-ffmpeg capabilities check-args --concurrency 4 \
+  --cmd "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4" \
+  --cmd "ffmpeg -i in.mp4 -hwaccel cuda -c:v libx264 out.mp4" \
+  --cmd "ffmpeg -i in.mp4 -c:v libopenh264 -preset fast out.mp4"
+one-more-ffmpeg capabilities check-args --file cmds.txt --static-only --json
+```
+
+### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`，`v1.3.0-pre7` 实验性）
+
+`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）默认使用零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测，也支持通过 `--input <path>` 指定**本地素材或已挂载且已认证的 SMB2/SMB3 共享素材**（严格拒绝 SMB1、未认证 Guest 与未挂载的 `smb://`；`<=64MiB` SMB 文件并发分片读入本地临时目录，`>64MiB` 超大文件校验头尾分片后提取 2 秒流拷贝短片并在结束后彻底清理）。所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建推导，并自动识别支持内嵌封面图（`attached_pic`）的音频格式（如 `flac`、`mp3`、`m4a`、`mka`、`wma`）；终端以行内紧凑标签标识媒体类型（如 `mp4  [video] libx264 + [audio] libmp3lame  supported  617ms`、`flac  [audio] flac + [image] mjpeg  supported  163ms`），输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因：
 
 > **必填参数规则（`v1.3.0-pre4+`）**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
 > **真画/真声/真字幕与临时文件清理（`v1.3.0-pre6`）**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、分辨率与可读帧/包数 > 0）+ `ffmpeg -xerror` 完整解码回环（视频 `blackdetect` 防黑屏、音频 `volumedetect` 防静音/0 采样、软字幕 `go-astisub` 抽取或位图 `overlay` 显画校验）**；可通过 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 组合验证外嵌软字幕与压制硬字幕（经 `subtitles`/`ass`/`overlay` + `psnr` 像素差异校验，覆盖 SRT/ASS/WebVTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）；可选 `--verify-play` 追加无头 `ffplay` 实播校验。单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
@@ -186,7 +203,10 @@ one-more-ffmpeg preflight --format rm --all                     # 仅保留真�
 one-more-ffmpeg preflight --format webp --all                   # 终端默认只展示 supported，折叠不兼容计数（--raw/--json 保留全量）
 one-more-ffmpeg preflight --format jpg --all                    # 自动通过 image2 (.jpg) 校验 mjpeg 编码族
 one-more-ffmpeg preflight --format png --codec png
-one-more-ffmpeg preflight --format mp3 --all                    # 仅探测音频编码器
+one-more-ffmpeg preflight --format mp3 --all                    # 探测音频编码器 + 内嵌封面图（attached_pic）图像编码器
+one-more-ffmpeg preflight --format flac --codecs flac+mjpeg,flac+png                              # 音频 + 封面图双路真解校验
+one-more-ffmpeg preflight --format flac --codecs flac+mjpeg --input "I:\音乐库\track.flac"         # 指定本地或已挂载认证 SMB2/SMB3 素材（默认 4MiB 分片暂存）
+one-more-ffmpeg preflight --format mp4 --codecs libx264+aac --input "I:\影视库\prores.mov" --chunk-size-mib 4
 one-more-ffmpeg preflight --format srt --all                    # 仅探测字幕编码器
 
 # 完整指令与系统探测日志（stderr 输出工具名、阶段、完整命令、退出码与耗时）

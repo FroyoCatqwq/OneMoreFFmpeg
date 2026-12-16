@@ -396,9 +396,11 @@ var takesValue = map[string]bool{
 	"--proxy": true, "--github-mirror": true,
 	"--shell": true, "--path": true, "--channel": true,
 	"--list": true, "--options": true, "--common-args": true, "--inspect": true,
+	"--cmd": true, "--file": true, "--concurrency": true,
 	"--codec": true, "--codecs": true, "--encoder": true, "--decoder": true,
 	"--hwaccel": true, "--filter": true, "--format": true, "--media-type": true,
 	"--subtitle-mode": true, "--subtitle-format": true,
+	"--input": true, "--chunk-size-mib": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

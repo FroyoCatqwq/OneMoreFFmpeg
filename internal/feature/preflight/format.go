@@ -28,6 +28,7 @@ func (r *Runner) runFormatProbes(
 	opts Options,
 	declared declaredCatalog,
 	hw *model.HardwareData,
+	staged *stagedInput,
 ) ([]model.PreflightFormatProbe, []model.Warning, error) {
 	rawFormat := strings.TrimSpace(opts.Format)
 	if rawFormat == "" {
@@ -67,7 +68,7 @@ func (r *Runner) runFormatProbes(
 			label := strings.Join(task.Encoders, "+")
 			tracker.Start(label)
 			defer tracker.Done(label)
-			probe, missingPlay := r.probeOneFormat(ctx, ffmpeg, ffprobe, ffplay, tmpDir, i, task, spec, declared, opts, hw)
+			probe, missingPlay := r.probeOneFormat(ctx, ffmpeg, ffprobe, ffplay, tmpDir, i, task, spec, declared, opts, hw, staged)
 			if missingPlay {
 				ffplayMissing.Store(true)
 			}
@@ -154,6 +155,7 @@ func (r *Runner) probeOneFormat(
 	declared declaredCatalog,
 	opts Options,
 	hw *model.HardwareData,
+	staged *stagedInput,
 ) (model.PreflightFormatProbe, bool) {
 	mediaTypes := make([]string, len(task.Encoders))
 	encoderDetails := make([]model.PreflightEncoderDetail, len(task.Encoders))
@@ -221,20 +223,45 @@ func (r *Runner) probeOneFormat(
 	useNoise := declared.hasFilter("noise")
 
 	type streamAttempt struct {
-		encoders   []string
-		mediaTypes []string
-		profiles   []encoderProbeProfile
-		subFormat  string // explicit subtitle format override for companion/soft subtitle
-		companion  bool
+		encoders    []string
+		mediaTypes  []string
+		profiles    []encoderProbeProfile
+		subFormat   string // explicit subtitle format override for companion/soft subtitle
+		companion   bool
+		attachedPic bool
 	}
 	buildAttempts := func(primaryProfiles []encoderProbeProfile) []streamAttempt {
-		base := streamAttempt{
-			encoders:   task.Encoders,
-			mediaTypes: mediaTypes,
-			profiles:   primaryProfiles,
-		}
 		hasVideo := slices.Contains(mediaTypes, "video")
+		hasAudio := slices.Contains(mediaTypes, "audio")
+		hasImage := slices.Contains(mediaTypes, "image")
 		hasSub := slices.Contains(mediaTypes, "subtitle")
+
+		base := streamAttempt{
+			encoders:    task.Encoders,
+			mediaTypes:  mediaTypes,
+			profiles:    primaryProfiles,
+			attachedPic: hasAudio && hasImage && !hasVideo,
+		}
+
+		// Audio containers supporting embedded cover art (e.g. flac, mp3, m4a, mka, wma):
+		// a standalone image encoder probe pairs with the format's default audio encoder
+		// using `-disposition:v:0 attached_pic` so cover-art compatibility is tested realistically.
+		if spec.SupportsAttachedPic && len(task.Encoders) == 1 && mediaTypes[0] == "image" {
+			compAudio, _ := companionFormatStreams(spec, declared)
+			if compAudio != "" {
+				return []streamAttempt{
+					{
+						encoders:    []string{compAudio, task.Encoders[0]},
+						mediaTypes:  []string{"audio", "image"},
+						profiles:    []encoderProbeProfile{knownEncoderProfile(compAudio, "audio"), primaryProfiles[0]},
+						attachedPic: true,
+					},
+				}
+			}
+			base.attachedPic = true
+			return []streamAttempt{base}
+		}
+
 		if !hasVideo || spec.IsImageExtension {
 			return []streamAttempt{base}
 		}
@@ -285,7 +312,7 @@ func (r *Runner) probeOneFormat(
 	runAttempt := func(att streamAttempt, suffix, phase string) (ffexec.Result, []string, string, verifyResult, error) {
 		res, args, outPath, tmpFiles, skipHint, runErr := r.execFormatProbe(
 			ctx, ffmpeg, tmpDir, idx, suffix, phase, task.CodecKey,
-			att.encoders, spec, att.mediaTypes, att.profiles, att.subFormat, useNoise, opts,
+			att.encoders, spec, att.mediaTypes, att.profiles, att.subFormat, att.attachedPic, useNoise, opts, staged,
 		)
 		defer func() {
 			removeProbeFile(outPath)
@@ -296,7 +323,7 @@ func (r *Runner) probeOneFormat(
 		if skipHint != "" || runErr != nil || res.ExitCode != 0 {
 			return res, args, skipHint, verifyResult{}, runErr
 		}
-		vr := r.verifyFormatOutput(ctx, ffmpeg, ffprobe, ffplay, outPath, task.Encoders, mediaTypes, att.encoders, att.mediaTypes, declared, opts)
+		vr := r.verifyFormatOutput(ctx, ffmpeg, ffprobe, ffplay, outPath, task.Encoders, mediaTypes, att.encoders, att.mediaTypes, att.attachedPic, staged != nil, declared, opts)
 		return res, args, "", vr, nil
 	}
 
@@ -504,8 +531,10 @@ func (r *Runner) execFormatProbe(
 	mediaTypes []string,
 	profiles []encoderProbeProfile,
 	subFormat string,
+	attachedPic bool,
 	useNoise bool,
 	opts Options,
+	staged *stagedInput,
 ) (ffexec.Result, []string, string, []string, string, error) {
 	ext := spec.FileExt
 	if ext == "" {
@@ -515,10 +544,23 @@ func (r *Runner) execFormatProbe(
 	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
 
 	var outputOpts []string
+	var mapOpts []string
 	var tmpFiles []string
-	hasVideoInput := false
-	hasAudioInput := false
-	hasSubInput := false
+	inputCount := 0
+	stagedInputIdx := -1
+	videoInputIdx := -1
+	audioInputIdx := -1
+	subInputIdx := -1
+
+	ensureStagedInput := func() int {
+		if stagedInputIdx >= 0 {
+			return stagedInputIdx
+		}
+		stagedInputIdx = inputCount
+		args = append(args, "-i", staged.StagedPath)
+		inputCount++
+		return stagedInputIdx
+	}
 
 	for i, enc := range encoders {
 		mtype := "video"
@@ -531,9 +573,16 @@ func (r *Runner) execFormatProbe(
 		}
 		switch mtype {
 		case "audio":
-			if !hasAudioInput {
-				args = append(args, "-f", "lavfi", "-i", prof.audioLavfiSource())
-				hasAudioInput = true
+			if staged != nil && staged.HasAudio {
+				inIdx := ensureStagedInput()
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:a:0", inIdx))
+			} else {
+				if audioInputIdx < 0 {
+					audioInputIdx = inputCount
+					args = append(args, "-f", "lavfi", "-i", prof.audioLavfiSource())
+					inputCount++
+				}
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:a:0", audioInputIdx))
 			}
 			outputOpts = append(outputOpts, "-t", defaultProbeAudioDuration)
 			outputOpts = append(outputOpts, prof.audioChannelArgs()...)
@@ -541,47 +590,65 @@ func (r *Runner) execFormatProbe(
 			outputOpts = append(outputOpts, prof.ExtraOutputArgs...)
 			outputOpts = append(outputOpts, "-c:a", enc)
 		case "subtitle":
-			if !hasSubInput {
-				chosenFmt := subFormat
-				if chosenFmt == "" {
-					if prof.BitmapSubtitle {
-						chosenFmt = "pgs"
-						if strings.EqualFold(enc, "xsub") {
-							chosenFmt = "dvdsub"
+			if staged != nil && staged.HasSubtitle && subFormat == "" {
+				inIdx := ensureStagedInput()
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:s:0", inIdx))
+			} else {
+				if subInputIdx < 0 {
+					chosenFmt := subFormat
+					if chosenFmt == "" {
+						if prof.BitmapSubtitle {
+							chosenFmt = "pgs"
+							if strings.EqualFold(enc, "xsub") {
+								chosenFmt = "dvdsub"
+							}
+						} else {
+							chosenFmt = "srt"
 						}
-					} else {
-						chosenFmt = "srt"
 					}
+					if (strings.EqualFold(enc, "dvdsub") || strings.EqualFold(enc, "dvbsub")) &&
+						(chosenFmt == "dvdsub" || chosenFmt == "dvbsub") {
+						chosenFmt = "pgs"
+					}
+					subFixture, wErr := r.prepareSyntheticSubtitle(ctx, ffmpeg, tmpDir, fmt.Sprintf("%03d-%s", idx, suffix), chosenFmt, opts)
+					if wErr != nil {
+						return ffexec.Result{}, nil, outPath, tmpFiles, "Unable to write sample subtitle file for format probe: " + wErr.Error(), nil
+					}
+					tmpFiles = append(tmpFiles, subFixture.Path)
+					if subFixture.Format == "pgs" {
+						args = append(args, "-fix_sub_duration")
+					}
+					subInputIdx = inputCount
+					args = append(args, "-i", subFixture.Path)
+					inputCount++
 				}
-				// When encoding dvdsub/dvbsub from scratch, feed raw HDMV PGS (.sup)
-				// with -fix_sub_duration so the encoded bitmap subtitle preserves the
-				// full 1.0s display duration instead of resetting to 0ms on re-encode.
-				if (strings.EqualFold(enc, "dvdsub") || strings.EqualFold(enc, "dvbsub")) &&
-					(chosenFmt == "dvdsub" || chosenFmt == "dvbsub") {
-					chosenFmt = "pgs"
-				}
-				subFixture, wErr := r.prepareSyntheticSubtitle(ctx, ffmpeg, tmpDir, fmt.Sprintf("%03d-%s", idx, suffix), chosenFmt, opts)
-				if wErr != nil {
-					return ffexec.Result{}, nil, outPath, tmpFiles, "Unable to write sample subtitle file for format probe: " + wErr.Error(), nil
-				}
-				tmpFiles = append(tmpFiles, subFixture.Path)
-				if subFixture.Format == "pgs" {
-					args = append(args, "-fix_sub_duration")
-				}
-				args = append(args, "-i", subFixture.Path)
-				hasSubInput = true
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:s:0", subInputIdx))
 			}
 			outputOpts = append(outputOpts, "-c:s", enc)
 		default: // video or image
-			if !hasVideoInput {
-				args = append(args, "-f", "lavfi", "-i", prof.videoLavfiSource(useNoise))
-				hasVideoInput = true
+			usedStagedPic := false
+			if mtype == "image" && staged != nil && staged.HasAttachedPic && staged.PicStreamIdx >= 0 {
+				inIdx := ensureStagedInput()
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:%d", inIdx, staged.PicStreamIdx))
+				usedStagedPic = true
+			} else if staged != nil && staged.HasVideo {
+				inIdx := ensureStagedInput()
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:v:0", inIdx))
+			} else {
+				if videoInputIdx < 0 {
+					videoInputIdx = inputCount
+					args = append(args, "-f", "lavfi", "-i", prof.videoLavfiSource(useNoise))
+					inputCount++
+				}
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:v:0", videoInputIdx))
 			}
 			frames := defaultProbeImageFrames
 			if mtype == "video" {
 				frames = defaultProbeVideoFrames
 			}
-			outputOpts = append(outputOpts, "-frames:v", frames)
+			if !usedStagedPic {
+				outputOpts = append(outputOpts, "-frames:v", frames)
+			}
 			if prof.PixelFormat != "" {
 				outputOpts = append(outputOpts, "-pix_fmt", prof.PixelFormat)
 			} else if isHardwareEncoder(enc) {
@@ -591,9 +658,15 @@ func (r *Runner) execFormatProbe(
 			outputOpts = append(outputOpts, prof.videoBitrateArgs()...)
 			outputOpts = append(outputOpts, prof.ExtraOutputArgs...)
 			outputOpts = append(outputOpts, "-c:v", enc)
+			if attachedPic {
+				outputOpts = append(outputOpts, "-disposition:v:0", "attached_pic")
+			}
 		}
 	}
 
+	if stagedInputIdx >= 0 || attachedPic {
+		args = append(args, mapOpts...)
+	}
 	args = append(args, outputOpts...)
 	if strings.EqualFold(spec.MuxerName, "image2") {
 		args = append(args, "-update", "1")

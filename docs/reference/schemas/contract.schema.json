@@ -236,6 +236,26 @@
               "data": {
                 "properties": {
                   "schema": {
+                    "const": "onemoreffmpeg.capability-check-args/v1"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/capabilityCheckArgs"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "schema": {
                     "const": "onemoreffmpeg.provider-list/v1"
                   }
                 }
@@ -1263,6 +1283,164 @@
         }
       }
     },
+    "capabilityCheckArgs": {
+      "type": "object",
+      "required": [
+        "schema",
+        "installation_id",
+        "fingerprint",
+        "concurrency",
+        "total",
+        "valid",
+        "invalid",
+        "results",
+        "warnings"
+      ],
+      "properties": {
+        "schema": {
+          "const": "onemoreffmpeg.capability-check-args/v1"
+        },
+        "installation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "static_only": {
+          "type": "boolean"
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "index",
+              "command",
+              "mode",
+              "valid",
+              "static_valid",
+              "probe_status",
+              "diagnostics"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "command": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "partial"
+                ]
+              },
+              "valid": {
+                "type": "boolean"
+              },
+              "static_valid": {
+                "type": "boolean"
+              },
+              "probe_status": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "skipped"
+                ]
+              },
+              "probe_command": {
+                "type": "string"
+              },
+              "probe_duration_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "probe_stderr": {
+                "type": "string"
+              },
+              "raw_probe_stderr": {
+                "type": "string"
+              },
+              "suggested_command": {
+                "type": "string"
+              },
+              "cache_hit": {
+                "type": "boolean"
+              },
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "severity",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "warning",
+                        "info"
+                      ]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "suggestion": {
+                      "type": "string"
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "docs_url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        }
+      }
+    },
     "providerList": {
       "type": "object",
       "required": [
@@ -1953,6 +2131,31 @@
         "scope": {
           "type": "string",
           "enum": ["auto", "hardware", "all", "targeted", "format"]
+        },
+        "subtitle_mode": {
+          "type": "string"
+        },
+        "subtitle_format": {
+          "type": "string"
+        },
+        "input_source": {
+          "type": "object",
+          "required": ["path", "source_type", "size_bytes", "transfer_mode"],
+          "properties": {
+            "path": { "type": "string" },
+            "source_type": { "type": "string", "enum": ["local", "smb"] },
+            "size_bytes": { "type": "integer", "minimum": 0 },
+            "smb_dialect": { "type": "string" },
+            "remote_share": { "type": "string" },
+            "mount_point": { "type": "string" },
+            "authenticated": { "type": "boolean" },
+            "transfer_mode": { "type": "string" },
+            "chunk_size_bytes": { "type": "integer", "minimum": 0 },
+            "chunks_read": { "type": "integer", "minimum": 0 },
+            "staged_bytes": { "type": "integer", "minimum": 0 },
+            "transfer_ms": { "type": "integer", "minimum": 0 },
+            "detected_streams": { "type": "array", "items": { "type": "string" } }
+          }
         },
         "collected_at": {
           "type": "string",

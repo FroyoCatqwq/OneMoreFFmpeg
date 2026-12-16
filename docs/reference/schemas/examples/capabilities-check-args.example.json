@@ -1,0 +1,46 @@
+{
+  "schema": "onemoreffmpeg.result/v1",
+  "ok": true,
+  "command": "capabilities",
+  "data": {
+    "schema": "onemoreffmpeg.capability-check-args/v1",
+    "installation_id": "inst-0123456789abcdef",
+    "fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "concurrency": 4,
+    "total": 2,
+    "valid": 1,
+    "invalid": 1,
+    "results": [
+      {
+        "index": 0,
+        "command": "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4",
+        "mode": "full",
+        "valid": true,
+        "static_valid": true,
+        "probe_status": "passed",
+        "probe_duration_ms": 48,
+        "diagnostics": []
+      },
+      {
+        "index": 1,
+        "command": "ffmpeg -i in.mp4 -vf yadif,crop=640:480,round=down -c:v libx264 out.mp4",
+        "mode": "full",
+        "valid": false,
+        "static_valid": false,
+        "probe_status": "skipped",
+        "suggested_command": "ffmpeg -i in.mp4 -vf yadif,crop=640:480,fps=15:round=down -c:v libx264 out.mp4",
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "unknown_filter",
+            "token": "round=down",
+            "message": "filter \"round\" is not declared by this FFmpeg build",
+            "suggestion": "\"round\" is a filter option of fps (e.g. fps=15:round=down), not a standalone filter; separate filter options with ':' instead of ','",
+            "docs_url": "https://ffmpeg.org/ffmpeg-filters.html#fps"
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  }
+}

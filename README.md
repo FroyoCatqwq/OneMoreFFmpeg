@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre6`](docs/releases/release-v1.3.0-pre6.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre7`](docs/releases/release-v1.3.0-pre7.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`) · 已移除 `i386`（未来 ARM 仅规划 `arm64`） · **许可证**：`GPL-3.0-only`
 
@@ -64,13 +64,18 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 自动检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
-# 实验性本机硬件画像（v1.3.0-pre1/pre6）与高噪 YUY2 / 多格式字幕真可播预检（v1.3.0-pre6）
+# 并发 FFmpeg 命令静态分析 + 实测诊断与纠错建议（check-args，v1.3.0-pre7）
+one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4" --cmd "-vf yadif,crop=640:480,round=down"
+one-more-ffmpeg capabilities check-args --file cmds.txt --concurrency 4
+# 实验性本机硬件画像（v1.3.0-pre1/pre6）与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3 素材真可播预检（v1.3.0-pre7）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels
 one-more-ffmpeg preflight --all --media-type video,audio                          # 按媒体类型筛选全量探测
 one-more-ffmpeg preflight --codecs h261,mpeg2video,libvvenc,g723_1,libopencore_amrnb,dnxhd,dvdsub # 自适应分辨率/帧率/码率/像素格式/色彩空间/位图字幕约束实测
 one-more-ffmpeg preflight --format mp4 --codecs libx264+libmp3lame,libx264+aac --verify-play      # 行内媒体类型标签 + 10 帧高噪 YUY2/高音音频 + ffprobe/解码回环 + 可选无头 ffplay
+one-more-ffmpeg preflight --format flac --codecs flac+mjpeg,flac+png                              # 音频容器内嵌封面图（attached_pic）+ 音频双路校验
+one-more-ffmpeg preflight --format flac --codecs flac+mjpeg --input "I:\音乐库\track.flac"         # 指定本地或已挂载认证 SMB2/SMB3 素材（自适应分片暂存，严禁 SMB1）
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format pgs    # 蓝光 HDMV PGS 软字幕 + 压制硬字幕真显画校验
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format dvdsub # DVD 光盘字幕软封装 + 压制硬字幕真显画校验
 one-more-ffmpeg preflight --format mp4 --codec libx264 --subtitle-mode burn --subtitle-format ass         # ASS 硬字幕压制 + PSNR 像素差异校验
@@ -133,7 +138,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（21 个命令 / 21 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 19 项能力入口、可读标志表、原生表格、文档锚点与 `inspect`/`batch` |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、模块化 E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.14.md`](docs/releases/release-v1.2.14.md) | 变更历史与当前稳定版发布说明（含 GoReleaser 裸二进制 + 压缩包 + Syft SPDX SBOM） |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.14.md`](docs/releases/release-v1.2.14.md) · [`release-v1.3.0-pre7.md`](docs/releases/release-v1.3.0-pre7.md) | 变更历史、稳定版与最新预览版发布说明（便携 `.zip`/`.tar.gz` 内置 `docs/` 与 `man/` 手册，附 Syft SPDX SBOM） |
 
 ---
 

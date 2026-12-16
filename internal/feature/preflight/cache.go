@@ -2,6 +2,7 @@ package preflight
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -30,11 +31,17 @@ func computePreflightFingerprint(opts Options, scope string, hw *model.HardwareD
 		"subtitle_mode=" + normalizeSubtitleMode(opts.SubtitleMode),
 		"subtitle_format=" + normalizeSubtitleFormat(opts.SubtitleFormat),
 		fmt.Sprintf("verify_play=%t", opts.VerifyPlay),
+		"input=" + strings.TrimSpace(opts.Input),
 		"codec=" + opts.Codec,
 		"codecs=" + strings.Join(opts.Codecs, ","),
 		"decoders=" + strings.Join(opts.Decoders, ","),
 		"hwaccels=" + strings.Join(opts.HWAccels, ","),
 		"filters=" + strings.Join(opts.Filters, ","),
+	}
+	if rawIn := strings.TrimSpace(opts.Input); rawIn != "" {
+		if st, err := os.Stat(rawIn); err == nil {
+			parts = append(parts, fmt.Sprintf("input_stat=%d|%d", st.Size(), st.ModTime().UnixNano()))
+		}
 	}
 	if hw != nil {
 		parts = append(parts, "backends="+strings.Join(hw.CandidateBackends, ","))

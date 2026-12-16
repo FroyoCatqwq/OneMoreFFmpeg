@@ -132,3 +132,38 @@ def test_capabilities_batch_all_modes_and_errors(cli, fake_trio: Path):
     # Validation errors on empty or invalid batch queries
     assert_error(cli.run("capabilities", "batch", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
     assert_error(cli.run("capabilities", "batch", "--list", "not_a_kind", "--dir", str(fake_trio), "--json"), "OMF-E7005", 2)
+
+
+def test_capabilities_check_args_concurrent_and_errors(cli, fake_trio: Path):
+    env = cli.env(
+        OMF_FAKE_STDOUT_ENCODERS=(
+            "Encoders:\n V..... = Video\n A..... = Audio\n ------\n"
+            " V....D libx264 H.264 encoder\n A....D aac AAC encoder\n"
+        ),
+    )
+    checked = assert_result(
+        cli.run(
+            "capabilities", "check-args",
+            "--dir", str(fake_trio),
+            "--no-cache",
+            "--static-only",
+            "--concurrency", "2",
+            "--cmd", "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4",
+            "--cmd", "-vf yadif,crop=640:480,round=down",
+            "--cmd", "ffmpeg -i in.mp4 -hwaccel cuda -c:v libx264 out.mp4",
+            "--json",
+            env=env,
+        ),
+        "capabilities",
+        "onemoreffmpeg.capability-check-args/v1",
+    )
+    assert checked["total"] == 3
+    assert checked["valid"] == 1
+    assert checked["invalid"] == 2
+    assert checked["results"][0]["valid"] is True
+    assert checked["results"][1]["valid"] is False
+    assert "fps=15:round=down" in checked["results"][1]["suggested_command"]
+    assert checked["results"][2]["diagnostics"][0]["code"] == "flag_placement"
+
+    # Empty check-args returns OMF-E7001.
+    assert_error(cli.run("capabilities", "check-args", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)

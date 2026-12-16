@@ -284,7 +284,7 @@ func FetchLimited(ctx context.Context, rawURL string, opts FetchOptions) ([]byte
 		if timeout <= 0 {
 			timeout = 30 * time.Second
 		}
-		tr, trErr := NewTransport(timeout, "")
+		tr, trErr := NewRoundTripper(timeout, "")
 		if trErr != nil {
 			return nil, trErr
 		}

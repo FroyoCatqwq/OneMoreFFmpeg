@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dustin/go-humanize"
 	urfave "github.com/urfave/cli/v3"
 
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	apppreflight "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/preflight"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
@@ -29,6 +31,8 @@ func preflightFlags() []urfave.Flag {
 		&urfave.StringFlag{Name: "format", Usage: "output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all"},
 		&urfave.StringFlag{Name: "subtitle-mode", Usage: "subtitle verification mode for format probes: soft (default) | burn | both | none"},
 		&urfave.StringFlag{Name: "subtitle-format", Usage: "synthetic subtitle fixture format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub"},
+		&urfave.StringFlag{Name: "input", Usage: "optional local or mounted authenticated SMB2/SMB3 media file to test with (SMB1 and unmounted smb:// are rejected)"},
+		&urfave.IntFlag{Name: "chunk-size-mib", Value: 4, Usage: "chunk size in MiB for SMB/large input staged reads (default: 4)"},
 		&urfave.BoolFlag{Name: "verify-play", Usage: "additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary)"},
 		&urfave.BoolFlag{Name: "no-hardware", Usage: "skip host hardware probing before running short-chain FFmpeg checks"},
 	)
@@ -53,6 +57,11 @@ func preflightCommand() *urfave.Command {
 			if !quietEnabled(cmd) {
 				progressWriter = stderrFrom(ctx)
 			}
+			chunkMiB := cmd.Int("chunk-size-mib")
+			if chunkMiB < 1 || chunkMiB > 64 {
+				return apperrors.New(apperrors.E7005, "--chunk-size-mib must be between 1 and 64").
+					WithDetails(map[string]any{"chunk_size_mib": chunkMiB})
+			}
 			opts := apppreflight.Options{
 				Installation:   capOpts.Installation,
 				All:            cmd.Bool("all"),
@@ -66,6 +75,8 @@ func preflightCommand() *urfave.Command {
 				Format:         strings.TrimSpace(cmd.String("format")),
 				SubtitleMode:   strings.TrimSpace(cmd.String("subtitle-mode")),
 				SubtitleFormat: strings.TrimSpace(cmd.String("subtitle-format")),
+				Input:          strings.TrimSpace(cmd.String("input")),
+				ChunkSizeBytes: int64(chunkMiB) << 20,
 				VerifyPlay:     cmd.Bool("verify-play"),
 				Timeout:        capOpts.CommandTimeout,
 				Refresh:        capOpts.Refresh,
@@ -177,6 +188,23 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 	if (data.SubtitleMode != "" && data.SubtitleMode != apppreflight.SubtitleModeSoft) ||
 		(data.SubtitleFormat != "" && data.SubtitleFormat != "auto") {
 		fmt.Fprintf(&b, "  subtitle: mode=%s · format=%s\n", data.SubtitleMode, data.SubtitleFormat)
+	}
+	if data.InputSource != nil {
+		in := data.InputSource
+		meta := fmt.Sprintf("%s · %s", humanize.IBytes(uint64(max(in.SizeBytes, 0))), in.SourceType)
+		if in.SourceType == "smb" {
+			meta += fmt.Sprintf(" %s · auth=%t", in.SMBDialect, in.Authenticated)
+		}
+		if in.TransferMode != "" {
+			meta += fmt.Sprintf(" · %s", in.TransferMode)
+			if in.ChunksRead > 0 {
+				meta += fmt.Sprintf(" (%d chunks, %dms)", in.ChunksRead, in.TransferMs)
+			}
+		}
+		fmt.Fprintf(&b, "  input:    %s (%s)\n", in.Path, meta)
+		if len(in.DetectedStreams) > 0 {
+			fmt.Fprintf(&b, "  streams:  %s\n", strings.Join(in.DetectedStreams, ", "))
+		}
 	}
 
 	fmt.Fprintf(&b, "  summary:  total=%d supported=%d declared_but_failed=%d not_declared=%d skipped=%d\n",

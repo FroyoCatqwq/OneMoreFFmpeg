@@ -29,6 +29,7 @@ var frozenDataSchemas = []string{
 	"onemoreffmpeg.artifact/v1",
 	"onemoreffmpeg.capabilities/v1",
 	"onemoreffmpeg.capability-batch/v1",
+	"onemoreffmpeg.capability-check-args/v1",
 	"onemoreffmpeg.capability-help/v1",
 	"onemoreffmpeg.capability-inspect/v1",
 	"onemoreffmpeg.capability-list/v1",

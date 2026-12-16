@@ -2,6 +2,27 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre7] — 2026-12-16
+
+`v1.3.0` 第七批预览版（Prerelease）：新增并发 FFmpeg 命令静态分析 + 实测诊断子命令 **`capabilities check-args`**；新增 **`preflight --input`** 本地与实验性已挂载 **SMB2/SMB3** 素材分片暂存测试（强制认证、严禁 SMB1）；支持音频容器内嵌封面图（**`attached_pic`**，如 FLAC/MP3/M4A 音频 + MJPEG/PNG 图像）预检；引入 `mvdan.cc/sh/v3`、`alitto/pond/v2` 与 `quic-go/quic-go`（HTTP/3 自动回退 HTTP/2/1.1 传输）；便携 Release 压缩包自动打包 `USAGE.md`、`HOWTO.md`、`CHANGELOG.md`、当前版本 Release Notes 与 `man/one-more-ffmpeg.1`。
+
+### Added
+- **并发 FFmpeg 命令校验与建议（`capabilities check-args`，别名 `check`）**：
+  - 新增 JSON 契约 `onemoreffmpeg.capability-check-args/v1`（24 个 `/v1` schema，同步至 `contract.schema.json` 与 golden example）；
+  - 使用 `mvdan.cc/sh/v3`（禁用环境变量展开并兼容 Windows 盘符/UNC 反斜杠路径）分词、`alitto/pond/v2` 有界并发执行多条 `--cmd` / `--file` / 位置参数命令；
+  - 默认执行静态能力分析 + 临时目录零副作用短链实测预检（`--static-only` 可跳过实测），定位拼写错误参数、位置放错的输入/解码参数、滤镜参数错误、编码器参数不兼容及容器/编码不兼容并生成 `suggested_command`。
+- **`preflight --input` 本地与实验性 SMB2/SMB3 共享素材分片预检**：
+  - 新增 `--input <path>` 与 `--chunk-size-mib <1..64>`（默认 4 MiB），JSON 新增可选 `input_source` 字段；
+  - Windows 通过零提权 Win32 API（`GetDriveType` / `WNetGetConnectionW` / `GetFileInformationByHandleEx(FileRemoteProtocolInfo)` / `NetUseGetInfo`）、Linux 通过 `moby/sys/mountinfo` 强制校验 SMB 已挂载、协议为 SMB2/SMB3（拒绝 SMB1）且已认证（拒绝 guest/匿名）；
+  - `<= 64 MiB` SMB 文件并发分片读入本地临时目录（`chunked_copy`），`> 64 MiB` 超大文件头尾分片校验后一次性提取 2 秒流拷贝短片（`chunked_clip_extract`），结束后彻底清理。
+- **音频格式封面图（`attached_pic` / 音频 + 图像）预检**：
+  - `format_resolve.go` 动态结合 FFmpeg muxer `Default video codec` 与 MIME 识别支持封面图的音频格式（如 `flac`、`mp3`、`m4a`、`mka`、`wma`），支持 `flac+mjpeg`、`mp3+png` 与 `--all` 自动附带 `-disposition:v:0 attached_pic` 及音频+封面双路解码校验。
+- **HTTP/3（QUIC）自动回退传输（`internal/infra/netpolicy/http3.go`）**：
+  - 引入 `github.com/quic-go/quic-go v0.66.0`，直连 HTTPS `GET`/`HEAD` 优先尝试 HTTP/3，失败自动回退 HTTP/2/1.1 并缓存主机状态，代理/回环/`OMF_DISABLE_HTTP3=1` 自动绕过。
+- **Release 压缩包内置手册与文档**：
+  - `.goreleaser.yaml` 打包 `docs/USAGE.md`、`docs/HOWTO.md`、`docs/CHANGELOG.md`、`docs/release-<tag>.md` 与 `man/one-more-ffmpeg.1`，并在 `.github/workflows/release.yml` 增加 `.tar.gz`/`.zip` 内容守卫。
+- **后续演进说明**：自 `v1.3.0-pre7` 起至 `v1.3.0` 正式版暂停添加新功能，聚焦 Bug 修复与诊断日志输出优化；后续新功能合入 `1.3.x` 分支，大功能与 Breaking Change 规划在 `1.4` 分支。
+
 ## [1.3.0-pre6] — 2026-12-16
 
 `v1.3.0` 第六批预览版（Prerelease）：升级运行基线至 **`x86-64-v2` + `glibc >= 2.28` + `Windows 10 1809 / Windows Server 2019+`**（移除 `i386`，未来 ARM 仅规划 `arm64`）并加入启动期硬门禁；优化 `preflight` 媒体类型行内标签对齐输出；升级合成素材为**高噪 YUY2 视频 + 1760Hz 高音音频**并纳入编码器码率约束；实现视频出画、音频有声与多格式软/硬字幕（SRT/ASS/VTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）真显示校验；完善临时文件即时清理与残留清扫；引入 `go-astisub`/`mimetype`/`golang.org/x/mod` 并升级全部 Go/Python/mise 依赖。

@@ -111,6 +111,19 @@ jobs:
           grep -q "one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz" dist/SHA256SUMS.txt
           file "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.exe" | grep -q 'PE32'
           file "dist/one-more-ffmpeg-v${VERSION}-linux-amd64" | grep -q 'ELF'
+          # Verify bundled docs & man page inside portable archives.
+          tar -tzf "dist/one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz" | tee /tmp/tar_list.txt
+          grep -q 'docs/USAGE.md' /tmp/tar_list.txt
+          grep -q 'docs/HOWTO.md' /tmp/tar_list.txt
+          grep -q 'docs/CHANGELOG.md' /tmp/tar_list.txt
+          grep -q "docs/release-v${VERSION}.md" /tmp/tar_list.txt
+          grep -q 'man/one-more-ffmpeg.1' /tmp/tar_list.txt
+          unzip -l "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.zip" | tee /tmp/zip_list.txt
+          grep -q 'docs/USAGE.md' /tmp/zip_list.txt
+          grep -q 'docs/HOWTO.md' /tmp/zip_list.txt
+          grep -q 'docs/CHANGELOG.md' /tmp/zip_list.txt
+          grep -q "docs/release-v${VERSION}.md" /tmp/zip_list.txt
+          grep -q 'man/one-more-ffmpeg.1' /tmp/zip_list.txt
           ls -la dist/*.spdx.json
           cat dist/SHA256SUMS.txt
 

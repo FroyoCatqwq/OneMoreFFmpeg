@@ -107,7 +107,7 @@ func (c *Client) newHTTPClient() *http.Client {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
-	tr, _ := netpolicy.NewTransport(timeout, "")
+	tr, _ := netpolicy.NewRoundTripper(timeout, "")
 	return &http.Client{
 		Timeout:   timeout,
 		Transport: tr,

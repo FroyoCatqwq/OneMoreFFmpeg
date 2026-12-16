@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg（`v1.2.14`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。
+> 面向第一次使用 OneMoreFFmpeg（稳定版 `v1.2.14` · 最新预览版 `v1.3.0-pre7`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。
 > 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ---
@@ -20,7 +20,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
 > - **裸二进制**（`one-more-ffmpeg-v1.2.14-windows-amd64.exe` / `one-more-ffmpeg-v1.2.14-linux-amd64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
-> - **便携压缩包**（`.zip` / `.tar.gz`）：额外打包了 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
+> - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md` 外，自 `v1.3.0-pre7` 起完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CHANGELOG.md`、`release-<tag>.md`）与 `man/one-more-ffmpeg.1`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
 
 ### 必须先懂的 5 个词
 
@@ -136,8 +136,9 @@ one-more-ffmpeg doctor                       # healthy: true
 | `capabilities` / `capabilities <kind>` / `options` / `common-args` / `topic` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件/格式选项（完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
 | `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
 | `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
+| `capabilities check-args` | （`v1.3.0-pre7`）并发校验一条或多条完整/部分 FFmpeg 命令（静态能力分析 + 默认安全短链实测，`--static-only` 跳过实测），指出错误并给出修正命令（别名 `check`，支持 `--cmd`/`--file`/`--concurrency`） | 否（只读，写缓存文件） |
 | `hardware` | `[experimental]`（`v1.3.0-pre1/pre6`）探测本机 CPU/SIMD、`x86-64-v*` 与 `glibc`/Windows build 基线、内存、核显/独显（自动过滤虚拟 GPU 且无虚拟机 NUMA 警告噪音）与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
-| `preflight` | `[experimental]`（`v1.3.0-pre6`）10 帧高噪 YUY2 视频 / 0.4s 高音音频短链实测“声明 vs 真实可运行”与真画/真声/真字幕输出格式验证（行内媒体类型标签；支持 `--subtitle-mode soft\|burn\|both\|none` 与 `--subtitle-format auto\|srt\|ass\|vtt\|pgs\|dvdsub\|dvbsub`、码率/色彩/分辨率/帧率自适应探测、可选 `--verify-play` 无头 `ffplay`、即时临时文件清理及 >2s stderr 等待提醒） | 否（只读，写缓存文件） |
+| `preflight` | `[experimental]`（`v1.3.0-pre7`）10 帧高噪 YUY2 视频 / 0.4s 高音音频短链实测与可选 `--input` 本地/已挂载认证 SMB2-3 素材分片暂存预检（严禁 SMB1）；支持音频容器封面图（`attached_pic`）、多格式软/硬字幕、行内媒体类型标签、可选 `--verify-play` 与即时临时文件清理 | 否（只读，写缓存文件） |
 | `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
 > **按需查看可复现系统探测与 FFmpeg 指令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 及系统探测日志以保持终端清爽；如需查看并手动复现 `capabilities`、`hardware`、`preflight` 实际执行的全部系统探测与 `ffmpeg`/`ffprobe`/`ffplay` 指令（含工具名、阶段、退出码与耗时），传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
@@ -331,7 +332,7 @@ omf doctor                 # healthy: true
 
 ```bash
 omf update                       # 只检查有没有正式新版，不改动（默认 dry-run，附更新日志与 Releases 链接）
-omf update --prerelease          # 同时检查预览版（如 v1.2.14-pre1）与正式版（或 --channel prerelease）
+omf update --prerelease          # 同时检查预览版（如 v1.3.0-pre7）与正式版（或 --channel prerelease）
 omf update --apply               # 下载新版、校验 SHA-256、原子替换当前程序
 omf update --prerelease --apply  # 升级到最新预览版或正式版（已是预览版时默认自动跟踪）
 omf update --recover             # 崩溃中断后的恢复与遗留 .old 清理

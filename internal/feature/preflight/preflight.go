@@ -27,7 +27,7 @@ const (
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v5"
+	preflightCacheVer   = "preflight-v6"
 )
 
 var (
@@ -49,6 +49,8 @@ type Options struct {
 	Format           string   // output container/format or image extension for compatibility probes (--format)
 	SubtitleMode     string   // --subtitle-mode: soft (default) | burn | both | none
 	SubtitleFormat   string   // --subtitle-format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
+	Input            string   // --input: optional local or mounted authenticated SMB2/SMB3 media file
+	ChunkSizeBytes   int64    // optional chunk size for SMB/large input staging (default 4 MiB)
 	VerifyPlay       bool     // --verify-play: additionally verify muxed outputs with headless ffplay playback
 	Timeout          time.Duration
 	MaxParallel      int
@@ -266,6 +268,17 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 
 	fingerprint := computePreflightFingerprint(opts, effectiveScope, hw)
 
+	// Validate & stage optional --input (local or mounted authenticated SMB2/3)
+	// before consulting cache so SMB1 / guest / missing-file gates always fire.
+	ffprobe := resolveSiblingTool(opts.Installation.FFprobe, opts.Installation.FFmpeg, "ffprobe")
+	staged, err := r.preparePreflightInput(ctx, opts.Installation.FFmpeg, ffprobe, opts)
+	if err != nil {
+		return model.PreflightData{}, err
+	}
+	if staged != nil {
+		defer staged.Close()
+	}
+
 	cacheDir := ""
 	if !opts.NoCache {
 		var cacheErr error
@@ -301,7 +314,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 
 	if strings.TrimSpace(opts.Format) != "" {
 		var fmtWarnings []model.Warning
-		formatProbes, fmtWarnings, err = r.runFormatProbes(ctx, opts.Installation.FFmpeg, opts, declared, hw)
+		formatProbes, fmtWarnings, err = r.runFormatProbes(ctx, opts.Installation.FFmpeg, opts, declared, hw, staged)
 		if err != nil {
 			return model.PreflightData{}, err
 		}
@@ -310,7 +323,13 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 
 	if effectiveScope != "format" {
 		tasks := planProbeTasks(effectiveScope, opts, declared, hw)
-		checks = r.runCheckTasks(ctx, opts.Installation.FFmpeg, tasks, declared, opts, hw)
+		checks = r.runCheckTasks(ctx, opts.Installation.FFmpeg, tasks, declared, opts, hw, staged)
+	}
+
+	var inputInfo *model.PreflightInputInfo
+	if staged != nil {
+		cp := staged.Info
+		inputInfo = &cp
 	}
 
 	summary := buildPreflightSummary(checks, formatProbes)
@@ -322,6 +341,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		Scope:           effectiveScope,
 		SubtitleMode:    normalizeSubtitleMode(opts.SubtitleMode),
 		SubtitleFormat:  normalizeSubtitleFormat(opts.SubtitleFormat),
+		InputSource:     inputInfo,
 		CollectedAt:     nowFn().UTC().Format(time.RFC3339),
 		HardwareSummary: summarizeHardware(hw),
 		Summary:         summary,

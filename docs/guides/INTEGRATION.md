@@ -15,7 +15,7 @@ OMF_BINARY=/path/to/one-more-ffmpeg python examples/external-caller/call_omf.py
 1. **stdout 只有 JSON**：成功是 `onemoreffmpeg.result/v1`，失败是 `onemoreffmpeg.error/v1`；诊断日志在 stderr。始终加 `--json`。
 2. **信封稳定**：成功 `{schema, ok:true, command, data:{schema,...}}`；失败 `{schema:"onemoreffmpeg.error/v1", ok:false, code, message, details, cause?}`。
 3. **退出码由错误码决定**：`0` 成功 / `2` 用法与契约错误 / `1` 运行期错误 / `130` 取消。按 `code` 分支，不要解析人类文本，见 [`ERROR_CODES.md`](../reference/ERROR_CODES.md)。
-4. **schema 主版本冻结**：全部 `data.schema` 为 `/v1`（21 个冻结命令 / 19 个 `/v1` schema）；`internal/core/contracts/freeze_test.go` 在 CI 中守护命令集 / schema 集 / 退出码。
+4. **schema 主版本冻结**：全部 `data.schema` 为 `/v1`（23 个冻结命令 / 24 个 `/v1` schema，含 `hardware/v1`、`preflight/v1`、`capability-inspect/v1`、`capability-batch/v1` 与 `capability-check-args/v1`）；`internal/core/contracts/freeze_test.go` 在 CI 中守护命令集 / schema 集 / 退出码。
 5. **只读 vs 写入**：`version`/`detect`/`validate`/`provider list`/`resolve`/`doctor`/`env status`/`journal list`/`update`（默认检查）只读（`capabilities` 启用缓存时写缓存文件，`--no-cache` 严格只读）；`install`/`uninstall`/`env set|unset|rollback`/`journal rollback`/`provider add`/`update` 默认 dry-run，需 `--apply` 才落盘（`update --recover` 用于崩溃恢复）；`upgrade`（支持 `--check`/`--dry-run`/`--save-old`）与一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）默认直接生效并支持 `--dry-run`；`download` 直接写下载缓存。（`completion` 为纯文本命令，传 `--json` 返回 `OMF-E1001`。）
 6. **doctor 默认退出 0**：即使 `data.healthy=false` 也退出 0；需非零退出用 `doctor --strict`。
 7. **进度与日志不污染 stdout**：进度条与日志（开启 `--log-level info|debug|trace` 时的 FFmpeg 执行命令日志）只写 stderr；`--json` 下默认完全不渲染动画也不输出命令日志，需要可复现 FFmpeg 命令时可直接读取 JSON 中的 `command_line` 字段。下游可安全解析 stdout 为单个 JSON 信封。

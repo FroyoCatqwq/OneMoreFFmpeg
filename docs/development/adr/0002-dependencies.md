@@ -457,6 +457,9 @@ github.com/sethvargo/go-retry
 | `github.com/asticode/go-astisub` | v0.45.0 | **v1.3.0-pre6 引入**：SRT/ASS/WebVTT 合成字幕夹具生成与软字幕抽取解析校验（MIT） |
 | `github.com/gabriel-vasile/mimetype` | v1.4.16 | **v1.3.0-pre6 引入**：字幕/媒体夹具 MIME 与魔数识别（MIT） |
 | `golang.org/x/mod` | v0.44.0 | **v1.3.0-pre6 引入**：`semver` 比较 Linux `glibc >= 2.28` 启动基线门禁（BSD-3-Clause） |
+| `mvdan.cc/sh/v3` | v3.15.0 | **v1.3.0-pre7 引入**：`capabilities check-args` Shell 级 FFmpeg 命令分词（禁用变量展开，兼容 Windows 路径，BSD-3-Clause） |
+| `github.com/alitto/pond/v2` | v2.7.3 | **v1.3.0-pre7 引入**：有界并发池，用于 `capabilities check-args` 并发校验与 SMB2/3 分片读取（MIT） |
+| `github.com/quic-go/quic-go` | v0.66.0 | **v1.3.0-pre7 引入**：`netpolicy` HTTP/3（QUIC）传输，直连 HTTPS 自动回退 HTTP/2 / HTTP/1.1（MIT） |
 | 标准库 `encoding/json/v2` | Go 1.27 内置 | **v1.1 引入**：JSON 编解码（封装在 `internal/infra/output`） |
 
 - **关于 `github.com/bytedance/sonic`**：经评估当前**暂缓引入**；CLI 主链路继续使用 Go 1.27 标准库 `encoding/json/v2` 以避免不必要的可选 JIT/汇编约束并保持纯 Go 跨平台一致性。

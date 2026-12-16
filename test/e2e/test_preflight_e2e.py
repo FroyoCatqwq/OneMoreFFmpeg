@@ -212,7 +212,8 @@ def test_preflight_codec_codecs_format_extensions_and_media_types(cli, fake_trio
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
-    assert all(p["media_types"] == ["audio"] for p in mp3["format_probes"])
+    mp3_types = {mt for p in mp3["format_probes"] for mt in p["media_types"]}
+    assert mp3_types <= {"audio", "image"} and "audio" in mp3_types and "image" in mp3_types
 
     srt = assert_result(
         cli.run("preflight", "--dir", str(fake_trio), "--format", "srt", "--all", "--no-hardware", "--no-cache", "--json", env=env),
@@ -273,6 +274,30 @@ def test_preflight_codec_codecs_format_extensions_and_media_types(cli, fake_trio
         "OMF-E7005",
         2,
     )
+    # Unmounted smb:// URL must be rejected with OMF-E7005.
+    assert_error(
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--codec", "libx264", "--input", "smb://nas/share/movie.mp4", "--json"),
+        "OMF-E7005",
+        2,
+    )
+    # Local --input file staging populates input_source metadata in JSON and human output.
+    local_sample = fake_trio / "sample-input.bin"
+    local_sample.write_bytes(b"OneMoreFFmpeg sample payload" * 1024)
+    in_res = assert_result(
+        cli.run(
+            "preflight", "--dir", str(fake_trio),
+            "--format", "mp4", "--codec", "libx264",
+            "--input", str(local_sample),
+            "--chunk-size-mib", "1",
+            "--no-hardware", "--no-cache", "--json",
+            env=env,
+        ),
+        "preflight",
+        "onemoreffmpeg.preflight/v1",
+    )
+    assert in_res["input_source"]["source_type"] == "local"
+    assert in_res["input_source"]["transfer_mode"] == "direct_local"
+    assert in_res["input_source"]["size_bytes"] == local_sample.stat().st_size
 
 
 def test_preflight_and_completion_shell_completion(cli):
