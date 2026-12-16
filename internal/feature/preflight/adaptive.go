@@ -13,18 +13,46 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 )
 
+const (
+	defaultProbeVideoFrames   = "10"
+	defaultProbeImageFrames   = "1"
+	defaultProbeAudioDuration = "0.4"
+)
+
 // encoderProbeProfile describes input/output parameter overrides required to
 // open a codec with strict standard constraints (dimensions, frame rate, pixel
-// format, sample rate, channel layout, bitrate, or bitmap subtitle input).
+// format, color space/range, sample rate, channel layout, bitrate, or bitmap
+// subtitle input).
 type encoderProbeProfile struct {
 	VideoSize       string // e.g. "352x288", "720x576", "1280x720", "48x48"
 	VideoRate       string // e.g. "25", "30"
-	PixelFormat     string // e.g. "yuv420p", "yuv422p", "yuvj420p", "rgba"
+	PixelFormat     string // e.g. "yuv420p", "yuv420p10le", "yuv422p10le", "rgb24", "rgba"
+	ColorSpace      string // e.g. "bt709", "bt470bg", "smpte170m"
+	ColorPrimaries  string // e.g. "bt709"
+	ColorTrc        string // e.g. "bt709"
+	ColorRange      string // e.g. "tv", "pc"
 	SampleRate      int    // e.g. 8000, 16000, 22050, 44100, 48000
 	ChannelLayout   string // e.g. "mono", "stereo"
 	ExtraOutputArgs []string
 	BitmapSubtitle  bool
 	Note            string // concise human-readable constraint note when non-default
+}
+
+func (p encoderProbeProfile) colorOutputArgs() []string {
+	var args []string
+	if p.ColorSpace != "" {
+		args = append(args, "-colorspace", p.ColorSpace)
+	}
+	if p.ColorPrimaries != "" {
+		args = append(args, "-color_primaries", p.ColorPrimaries)
+	}
+	if p.ColorTrc != "" {
+		args = append(args, "-color_trc", p.ColorTrc)
+	}
+	if p.ColorRange != "" {
+		args = append(args, "-color_range", p.ColorRange)
+	}
+	return args
 }
 
 func (p encoderProbeProfile) videoLavfiSource() string {
@@ -85,6 +113,41 @@ func knownEncoderProfile(enc, mediaType string) encoderProbeProfile {
 			VideoSize: "720x576",
 			VideoRate: "25",
 			Note:      "requires MPEG-2 compliant frame rate (23.976/24/25/29.97/30/50/59.94/60 fps) and even dimensions",
+		}
+	case "libvvenc":
+		return encoderProbeProfile{
+			VideoSize:      "256x256",
+			VideoRate:      "25",
+			PixelFormat:    "yuv420p10le",
+			ColorSpace:     "bt709",
+			ColorPrimaries: "bt709",
+			ColorTrc:       "bt709",
+			ColorRange:     "tv",
+			Note:           "requires 10-bit pixel format (yuv420p10le), BT.709 color space metadata, and >=64x64 even dimensions",
+		}
+	case "libx264rgb":
+		return encoderProbeProfile{
+			PixelFormat: "rgb24",
+			Note:        "requires RGB pixel format (rgb24, bgr24, or bgr0)",
+		}
+	case "prores", "prores_aw", "prores_ks":
+		return encoderProbeProfile{
+			PixelFormat: "yuv422p10le",
+			ColorSpace:  "bt709",
+			ColorRange:  "tv",
+			Note:        "requires 10-bit 4:2:2/4:4:4 pixel format (e.g. yuv422p10le)",
+		}
+	case "cfhd":
+		return encoderProbeProfile{
+			PixelFormat: "yuv422p10le",
+			Note:        "requires 10-bit 4:2:2 or RGB pixel format (e.g. yuv422p10le)",
+		}
+	case "liboapv":
+		return encoderProbeProfile{
+			PixelFormat: "yuv422p10le",
+			ColorSpace:  "bt709",
+			ColorRange:  "tv",
+			Note:        "requires 10-bit 4:2:2 pixel format (yuv422p10le)",
 		}
 	case "dvvideo":
 		return encoderProbeProfile{
@@ -248,10 +311,35 @@ func (r *Runner) deriveRetryProfileFromFailure(
 		}
 	}
 
-	// 4. Pixel format or strict_std_compliance constraints from stderr.
+	// 4. Pixel format, color space/range, bit depth, or strict_std_compliance constraints from stderr.
 	if strings.Contains(lower, "only support rgba") && prev.PixelFormat != "rgba" {
 		next.PixelFormat = "rgba"
 		notes = append(notes, "pix_fmt=rgba")
+		changed = true
+	}
+	if (strings.Contains(lower, "10-bit") || strings.Contains(lower, "10bit") || strings.Contains(lower, "yuv420p10")) &&
+		prev.PixelFormat != "yuv420p10le" {
+		next.PixelFormat = "yuv420p10le"
+		notes = append(notes, "pix_fmt=yuv420p10le")
+		changed = true
+	}
+	if (strings.Contains(lower, "color space") || strings.Contains(lower, "colorspace") || strings.Contains(lower, "color_primaries") || strings.Contains(lower, "color_trc")) &&
+		prev.ColorSpace == "" {
+		next.ColorSpace = "bt709"
+		next.ColorPrimaries = "bt709"
+		next.ColorTrc = "bt709"
+		next.ColorRange = "tv"
+		notes = append(notes, "colorspace=bt709")
+		changed = true
+	}
+	if (strings.Contains(lower, "full range") || strings.Contains(lower, "color range") || strings.Contains(lower, "yuvj")) &&
+		prev.ColorRange != "pc" {
+		next.ColorRange = "pc"
+		if prev.PixelFormat == "" {
+			next.PixelFormat = "yuvj420p"
+			notes = append(notes, "pix_fmt=yuvj420p")
+		}
+		notes = append(notes, "color_range=pc")
 		changed = true
 	}
 	if strings.Contains(lower, "strict_std_compliance") && !slices.Contains(prev.ExtraOutputArgs, "unofficial") {
@@ -267,6 +355,9 @@ func (r *Runner) deriveRetryProfileFromFailure(
 		(strings.Contains(lower, "error while opening encoder") ||
 			strings.Contains(lower, "not supported by the encoder") ||
 			strings.Contains(lower, "incompatible pixel format") ||
+			strings.Contains(lower, "unsupported pixel format") ||
+			strings.Contains(lower, "pixel format") ||
+			strings.Contains(lower, "color space") ||
 			strings.Contains(lower, "specified sample rate") ||
 			strings.Contains(lower, "specified channel layout")) {
 		if helpProf, helpNotes, ok := r.profileFromEncoderHelp(ctx, opts, enc, mediaType, prev); ok {
@@ -313,10 +404,16 @@ func (r *Runner) profileFromEncoderHelp(
 		switch {
 		case (mediaType == "video" || mediaType == "image") && strings.HasPrefix(lower, "supported pixel formats:"):
 			rest := strings.TrimSpace(trimmed[len("supported pixel formats:"):])
-			if fields := strings.Fields(rest); len(fields) > 0 && fields[0] != prev.PixelFormat {
-				next.PixelFormat = fields[0]
-				notes = append(notes, "pix_fmt="+fields[0])
-				changed = true
+			for _, pf := range strings.Fields(rest) {
+				if isHardwareOnlyPixFmt(pf) {
+					continue
+				}
+				if pf != prev.PixelFormat {
+					next.PixelFormat = pf
+					notes = append(notes, "pix_fmt="+pf)
+					changed = true
+					break
+				}
 			}
 		case (mediaType == "video" || mediaType == "image") && strings.HasPrefix(lower, "supported framerates:"):
 			rest := strings.TrimSpace(trimmed[len("supported framerates:"):])
@@ -345,6 +442,16 @@ func (r *Runner) profileFromEncoderHelp(
 		}
 	}
 	return next, notes, changed
+}
+
+func isHardwareOnlyPixFmt(pf string) bool {
+	switch strings.ToLower(strings.TrimSpace(pf)) {
+	case "cuda", "vaapi", "vulkan", "qsv", "d3d11", "d3d12", "dxva2_vld",
+		"drm_prime", "opencl", "vdpau", "videotoolbox_vld", "mediacodec", "mmal", "amf_surface":
+		return true
+	default:
+		return false
+	}
 }
 
 // isNativeFormatOnlyAudioFailure detects encoders (such as DSD) whose input

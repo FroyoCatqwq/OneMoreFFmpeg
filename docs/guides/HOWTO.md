@@ -136,11 +136,11 @@ one-more-ffmpeg doctor                       # healthy: true
 | `capabilities` / `capabilities <kind>` / `options` / `common-args` / `topic` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件/格式选项（完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
 | `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
 | `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
-| `hardware` | `[experimental]`（`v1.3.0-pre1`）探测本机 CPU/SIMD、内存、核显/独显与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
-| `preflight` | `[experimental]`（`v1.3.0-pre4`）1～2 帧短链实测“声明 vs 真实可运行”与输出格式兼容性（需显式参数：`--all`、`--scope hardware`、`--codec`/`--codecs`、`--format <fmt> --codec/--codecs/--all`；支持 `--media-type`、图像/容器扩展名映射 `jpg`/`png`/`mkv` 以及 H.261/H.263/MPEG-1/MPEG-2/位图字幕自适应约束探测） | 否（只读，写缓存文件） |
+| `hardware` | `[experimental]`（`v1.3.0-pre1/pre5`）探测本机 CPU/SIMD、内存、核显/独显（自动过滤虚拟 GPU 且无虚拟机 NUMA 警告噪音）与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
+| `preflight` | `[experimental]`（`v1.3.0-pre5`）10 帧视频/0.4s 音频短链实测“声明 vs 真实可运行”与真可播输出格式验证（需显式参数：`--all`、`--scope hardware`、`--codec`/`--codecs`、`--format <fmt> --codec/--codecs/--all`；默认执行 `ffprobe` + `ffmpeg` 解码回环，可选 `--verify-play` 追加无头 `ffplay` 实播校验；支持像素格式/色彩空间/分辨率/帧率自适应约束及 >2s stderr 等待提醒） | 否（只读，写缓存文件） |
 | `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
-> **按需查看可复现 FFmpeg 命令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 命令行以保持终端清爽；如需查看并手动复现 OneMoreFFmpeg 实际执行的 FFmpeg 指令，传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
+> **按需查看可复现系统探测与 FFmpeg 指令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 及系统探测日志以保持终端清爽；如需查看并手动复现 `capabilities`、`hardware`、`preflight` 实际执行的全部系统探测与 `ffmpeg`/`ffprobe`/`ffplay` 指令（含工具名、阶段、退出码与耗时），传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
 
 ---
 

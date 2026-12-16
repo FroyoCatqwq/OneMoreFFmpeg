@@ -74,11 +74,13 @@ DISCOVERY & CAPABILITIES
                                           integrated), and acceleration runtimes (schema hardware/v1)
   preflight [--all | --scope hardware|all] [--media-type video,audio,image,subtitle]
             [--codec E] [--codecs E1,E2|all] [--decoder D] [--hwaccel H] [--filter F]
-            [--format FMT (--codec E|--codecs E1+E2,E3|--all)] [--no-hardware] [--refresh|--no-cache] [--json]
-                                          [experimental] short-chain FFmpeg probes (declared vs runnable);
-                                          requires explicit targets (bare preflight or bare --format is rejected);
-                                          supports container/image extensions (e.g. jpg, png, mkv) and adaptive
-                                          codec constraints (h261, h263, mpeg1video, mpeg2video, dvdsub, etc.)
+            [--format FMT (--codec E|--codecs E1+E2,E3|--all)] [--verify-play]
+            [--no-hardware] [--refresh|--no-cache] [--json]
+                                          [experimental] 10-frame short-chain FFmpeg probes (declared vs
+                                          runnable) + ffprobe/decode round-trip verification (optional
+                                          --verify-play ffplay check); requires explicit targets; emits
+                                          stderr wait notices after 2s (use --log-level info|debug for
+                                          full ffmpeg/ffprobe/ffplay/system command traces)
 
 PROVIDERS / DOWNLOAD / INSTALL
   provider list --json                    built-in official + your custom providers
@@ -224,20 +226,24 @@ var commandUsageSections = map[string]string{
       --no-runtime-probe        skip dynamic shared-library runtime probes
       Schema: onemoreffmpeg.hardware/v1`,
 	"preflight": `  one-more-ffmpeg preflight <targets> [flags]
-      [experimental] Run fast 1-2 frame short-chain FFmpeg probes (declared vs genuinely runnable)
+      [experimental] Run 10-frame short-chain FFmpeg probes (declared vs genuinely runnable)
       for video/audio/image/subtitle encoders, decoders, hwaccels, filters, and output format compatibility.
+      Format probes auto-attach compatible companion audio/subtitle streams for multi-stream containers and
+      verify real playability via ffprobe (stream/codec/frame count) + ffmpeg full decode round-trip.
+      Probes running >2s automatically emit stderr wait reminders (silenced by --quiet; --json stdout stays clean).
       Explicit targets are REQUIRED (bare 'preflight' and bare 'preflight --format <fmt>' return OMF-E7001).
       Flags:
         --all                          probe ALL declared non-experimental encoders (video/audio/image/subtitle)
                                        + hwaccels; with --format, probes all encoders matching the format's media type
         --media-type <types>           filter encoder media types (comma-separated): video, audio, image, subtitle
         --scope hardware|all           optional preset scope: hardware (HW only) | all (same as --all)
-        --codec <encoder>              single real FFmpeg encoder (e.g. h264_nvenc, h261, aac, png, dvdsub)
+        --codec <encoder>              single real FFmpeg encoder (e.g. h264_nvenc, h261, libvvenc, aac, png, dvdsub)
         --codecs <e1,e2|all>           multiple real FFmpeg encoders (alias: --encoder);
                                        use '+' with --format for combined mux probes (e.g. mpeg1video+mp2, flv+aac)
         --format <fmt>                 output format/muxer or image/container extension
                                        (e.g. mp4, matroska, mkv, webm, webp, jpg, png, mp3, srt, image2);
                                        MUST be paired with --codec, --codecs, or --all
+        --verify-play                  additionally verify muxed format outputs with headless ffplay playback
         --decoder <d1,d2>              targeted decoder probe(s)
         --hwaccel <h1,h2>              targeted hwaccel initialization probe(s)
         --filter <f1,f2>               targeted video/audio/hardware filter probe(s)
@@ -247,12 +253,12 @@ var commandUsageSections = map[string]string{
         one-more-ffmpeg preflight --all
         one-more-ffmpeg preflight --all --media-type video,audio
         one-more-ffmpeg preflight --scope hardware
-        one-more-ffmpeg preflight --codecs h261,h263,mpeg1video,mpeg2video
+        one-more-ffmpeg preflight --codecs h261,h263,mpeg1video,mpeg2video,libvvenc
         one-more-ffmpeg preflight --format mp4 --codecs libx264+aac,mpeg1video+mp2,flv+aac
-        one-more-ffmpeg preflight --format mp4 --all --media-type video,audio
-        one-more-ffmpeg preflight --format webp --all
+        one-more-ffmpeg preflight --format mp4 --all --media-type video,audio --verify-play
+        one-more-ffmpeg preflight --format rm --all
         one-more-ffmpeg preflight --format jpg --all
-        one-more-ffmpeg preflight --format png --codec png
+        one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264
       Schema: onemoreffmpeg.preflight/v1`,
 	"provider": `  one-more-ffmpeg provider <list|add|remove> [flags]
       Manage built-in official and custom FFmpeg download providers.

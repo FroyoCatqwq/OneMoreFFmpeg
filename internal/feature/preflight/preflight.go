@@ -6,6 +6,7 @@ package preflight
 
 import (
 	"context"
+	"io"
 	"os"
 	"regexp"
 	"runtime"
@@ -18,14 +19,15 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/hardware"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 )
 
 const (
-	defaultProbeTimeout = 3 * time.Second
+	defaultProbeTimeout = 8 * time.Second
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v3"
+	preflightCacheVer   = "preflight-v4"
 )
 
 var (
@@ -45,6 +47,7 @@ type Options struct {
 	HWAccels         []string // targeted hwaccels (--hwaccel)
 	Filters          []string // targeted filters (--filter)
 	Format           string   // output container/format or image extension for compatibility probes (--format)
+	VerifyPlay       bool     // --verify-play: additionally verify muxed outputs with headless ffplay playback
 	Timeout          time.Duration
 	MaxParallel      int
 	Refresh          bool
@@ -53,6 +56,7 @@ type Options struct {
 	DataRoot         string
 	SkipHardware     bool
 	HardwareOverride *model.HardwareData
+	ProgressWriter   io.Writer // optional stderr writer for >2s wait/progress notices (nil disables)
 	Now              func() time.Time
 }
 
@@ -261,10 +265,19 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		if !opts.Refresh {
 			if cached, ok := readPreflightCache(cacheDir, fingerprint, opts.Installation.ID); ok {
 				cached.CacheHit = true
+				logging.LogProbe(ctx, "preflight cache hit",
+					"tool", "preflight", "phase", "cache",
+					"scope", effectiveScope, "cache_hit", true,
+					"checks", len(cached.Checks), "format_probes", len(cached.FormatProbes))
 				return cached.Normalize(), nil
 			}
 		}
 	}
+
+	logging.LogProbe(ctx, "preflight started",
+		"tool", "preflight", "phase", "start",
+		"scope", effectiveScope, "format", opts.Format,
+		"verify_play", opts.VerifyPlay, "parallel", opts.MaxParallel, "timeout", opts.Timeout.String())
 
 	declared, declWarnings, err := r.collectDeclaredCatalog(ctx, opts, effectiveScope)
 	if err != nil {
@@ -276,10 +289,12 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 	var formatProbes []model.PreflightFormatProbe
 
 	if strings.TrimSpace(opts.Format) != "" {
-		formatProbes, err = r.runFormatProbes(ctx, opts.Installation.FFmpeg, opts, declared, hw)
+		var fmtWarnings []model.Warning
+		formatProbes, fmtWarnings, err = r.runFormatProbes(ctx, opts.Installation.FFmpeg, opts, declared, hw)
 		if err != nil {
 			return model.PreflightData{}, err
 		}
+		warnings = append(warnings, fmtWarnings...)
 	}
 
 	if effectiveScope != "format" {

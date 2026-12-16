@@ -141,22 +141,24 @@ one-more-ffmpeg capabilities batch encoders,invalid-kind --json
 one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --json
 ```
 
-### 3.5 本机硬件配置探测（`hardware`，`v1.3.0-pre1` 实验性）
+### 3.5 本机硬件配置探测（`hardware`，`v1.3.0-pre1` / `pre5` 实验性）
 
-`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，直接采集本机 CPU/SIMD、内存、核显/独显、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan 运行时库：
+`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，直接采集本机 CPU/SIMD、内存、核显/独显（自动识别并默认过滤 QEMU/VirtIO、VMware、VirtualBox、Microsoft Basic Render 等虚拟适配器，且在无 NUMA 节点的虚拟机上保持零 stderr 噪音）、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan 运行时库：
 
 ```bash
 one-more-ffmpeg hardware                        # 输出本机硬件画像（默认过滤虚拟渲染器）
 one-more-ffmpeg hardware --include-virtual      # 包含软件/虚拟渲染适配器
 one-more-ffmpeg hardware --no-runtime-probe     # 跳过动态库探测（仅硬件与系统信息）
 one-more-ffmpeg hardware --json                 # 输出结构化 hardware/v1 JSON
+one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统调用/sysfs/dlopen/DXGI 探测日志
 ```
 
-### 3.6 短链实测预检与输出格式兼容性（`preflight`，`v1.3.0-pre4` 实验性）
+### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`，`v1.3.0-pre5` 实验性）
 
-`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 1～2 帧短链实测验证“FFmpeg 声明支持 vs 本机真实可运行”，所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建的声明列表推导，拒绝写死固定编码器列表，输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `format_incompatible` / `timeout`）：
+`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 **10 帧视频 / 0.4s 音频**（静态图 1 帧）短链实测验证“FFmpeg 声明支持 vs 本机真实可运行”，所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建的声明列表推导，拒绝写死固定编码器列表，输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `format_incompatible` / `timeout`）：
 
-> **必填参数规则（`v1.3.0-pre4`）**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
+> **必填参数规则（`v1.3.0-pre4+`）**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
+> **真可播校验与慢探测等待提示（`v1.3.0-pre5`）**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、可读帧数 > 0）+ `ffmpeg -xerror` 完整解码回环**，彻底拦截 `rm` 等封装器静默改标导致的假兼容；可选 `--verify-play` 追加无头 `ffplay` 实播校验（自动设置 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`）。多流容器单视频编码探测会自动附带兼容伴随音频与字幕流一起封装验证（若伴随流异常则自动降级，避免误伤主视频编码）。任意探测耗时超过 **2 秒** 时会自动向 `stderr` 输出进度与等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
 
 ```bash
 # 全量实测：--all 探测当前 FFmpeg 声明的全部非实验性编码器（video/audio/image/subtitle）+ hwaccels
@@ -165,22 +167,26 @@ one-more-ffmpeg preflight --all --media-type video,audio        # 按媒体类�
 one-more-ffmpeg preflight --scope hardware                      # 全部已声明硬件后端与硬件编码器
 
 # 按真实 FFmpeg 编码器名称实测：--codec 查单个，--codecs（别名 --encoder）查多个或 all
-# 对有特定分辨率/帧率/采样率/像素格式/位图字幕要求的编码器自动自适应探测并附带 note 说明：
+# 对有特定分辨率/帧率/像素格式/色彩空间/采样率/位图字幕要求的编码器自动自适应探测并附带 note 说明：
 one-more-ffmpeg preflight --codec h264_nvenc
-one-more-ffmpeg preflight --codecs h261,h263,h263p,mpeg1video,mpeg2video,dvvideo,dnxhd,g726,dvdsub,dvbsub,xsub
+one-more-ffmpeg preflight --codecs h261,h263,h263p,mpeg1video,mpeg2video,libvvenc,libx264rgb,prores_ks,dvvideo,dnxhd,g726,dvdsub,dvbsub,xsub
 one-more-ffmpeg preflight --decoder h264_cuvid,h264 --filter bwdif_cuda,yadif
-one-more-ffmpeg --raw preflight --codec av1_amf --no-cache      # 附带完整 FFmpeg 原始 stderr
+one-more-ffmpeg --raw preflight --codec av1_vulkan --no-cache   # 附带完整 FFmpeg 原始 stderr（识别 lavapipe 等软 Vulkan 限制）
 
 # 输出格式 × 编码器兼容性短链实测（--format 必须搭配 --codec / --codecs / --all）
 # 支持真实 FFmpeg muxer 以及常见图像/容器扩展名（jpg、png、bmp、mkv、ts、m4a、vtt 等自动映射并校验编码族）
-# --all 按格式自身媒体类别精准筛选：图像格式仅测图像、音频仅测音频、字幕仅测字幕、视频容器测 video+audio+subtitle（可用 --media-type 覆盖）
-one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac
+# 默认执行 ffprobe + ffmpeg 解码回环；加 --verify-play 追加无头 ffplay 实播校验
+one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac --verify-play
 one-more-ffmpeg preflight --format mp4 --all --media-type video,audio
+one-more-ffmpeg preflight --format rm --all                     # 仅保留真实可解码播放的 RealMedia 编码器（rv10/rv20/ac3/aac/real_144）
 one-more-ffmpeg preflight --format webp --all                   # 终端默认只展示 supported，折叠不兼容计数（--raw/--json 保留全量）
 one-more-ffmpeg preflight --format jpg --all                    # 自动通过 image2 (.jpg) 校验 mjpeg 编码族
 one-more-ffmpeg preflight --format png --codec png
 one-more-ffmpeg preflight --format mp3 --all                    # 仅探测音频编码器
 one-more-ffmpeg preflight --format srt --all                    # 仅探测字幕编码器
+
+# 完整指令与系统探测日志（stderr 输出工具名、阶段、完整命令、退出码与耗时）
+one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264 --verify-play
 ```
 
 ---

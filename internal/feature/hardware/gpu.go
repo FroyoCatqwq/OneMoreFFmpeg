@@ -67,11 +67,29 @@ func ClassifyGPUKind(vendor, name string, dedicatedVRAMMB uint64, softwareFlag b
 	}
 }
 
+// isVirtualVendorID identifies PCI vendor IDs belonging to hypervisor or
+// software virtual display devices (QEMU/KVM VirtIO, Red Hat QXL, Bochs VGA,
+// VMware, VirtualBox, Cirrus, Microsoft Basic Render).
+func isVirtualVendorID(vendorID uint32) bool {
+	switch vendorID {
+	case 0x1AF4, // Red Hat / VirtIO (QEMU virtio-gpu)
+		0x1B36, // Red Hat / QEMU (QXL / PCIe)
+		0x1234, // Bochs / QEMU standard VGA
+		0x15AD, // VMware SVGA
+		0x80EE, // VirtualBox / InnoTek
+		0x1013, // Cirrus Logic (QEMU emulated)
+		0x1414: // Microsoft Basic Render / Hyper-V
+		return true
+	default:
+		return false
+	}
+}
+
 func isVirtualGPUName(lower string) bool {
 	for _, marker := range []string{
-		"basic render", "llvmpipe", "swiftshader", "softpipe",
+		"basic render", "llvmpipe", "lavapipe", "swiftshader", "softpipe",
 		"vmware", "virtualbox", "vbox", "hyper-v", "qxl", "virtio", "bochs",
-		"cirrus", "parsec virtual", "remote display", "iddcx",
+		"cirrus", "qemu", "parsec virtual", "remote display", "iddcx",
 	} {
 		if strings.Contains(lower, marker) {
 			return true

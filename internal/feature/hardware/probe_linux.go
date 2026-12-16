@@ -5,6 +5,7 @@ package hardware
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,9 +18,10 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 )
 
-func probePlatform(_ context.Context, _ Options) platformProbeResult {
+func probePlatform(ctx context.Context, _ Options) platformProbeResult {
 	var res platformProbeResult
 
 	var uts unix.Utsname
@@ -30,15 +32,17 @@ func probePlatform(_ context.Context, _ Options) platformProbeResult {
 		if strings.Contains(lower, "microsoft") || strings.Contains(lower, "wsl") {
 			res.WSL = true
 		}
+		logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "unix.Uname", "kernel", release, "wsl", res.WSL)
 	}
 
 	// Optional offline PCI product name lookup via jaypipes/ghw (Linux-only;
-	// warnings suppressed and pcidb network fetch stays disabled by default).
-	pciNames, pciDrivers := lookupLinuxPCIGPUs()
+	// topology/tools/slog warnings disabled so VMs without NUMA nodes stay silent).
+	pciNames, pciDrivers := lookupLinuxPCIGPUs(ctx)
 
 	// Enumerate /sys/class/drm/card* adapters.
 	cards, _ := filepath.Glob("/sys/class/drm/card[0-9]*")
 	slices.Sort(cards)
+	logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "glob:/sys/class/drm/card[0-9]*", "entries", len(cards))
 	userGroups := currentUserGroupNames()
 
 	for _, cardPath := range cards {
@@ -62,7 +66,7 @@ func probePlatform(_ context.Context, _ Options) platformProbeResult {
 		}
 		vendor := ClassifyVendor(vendorNum, name)
 		vramMB := readUint64(filepath.Join(devDir, "mem_info_vram_total")) / (1024 * 1024)
-		kind := ClassifyGPUKind(vendor, name, vramMB, false)
+		kind := ClassifyGPUKind(vendor, name, vramMB, isVirtualVendorID(vendorNum))
 
 		renderNode := findRenderNode(devDir)
 		var accessible *bool
@@ -73,6 +77,7 @@ func probePlatform(_ context.Context, _ Options) platformProbeResult {
 			if !ok {
 				accessNote = buildDRMAccessNote(renderNode, userGroups)
 			}
+			logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "unix.Access(R_OK|W_OK)", "node", renderNode, "accessible", ok)
 		}
 
 		res.GPUs = append(res.GPUs, model.GPUAdapter{
@@ -95,18 +100,26 @@ func probePlatform(_ context.Context, _ Options) platformProbeResult {
 	// mark WSL=true so NVML enrichment can attach the exact passthrough GPU.
 	if _, err := os.Stat("/dev/dxg"); err == nil {
 		res.WSL = true
+		logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "stat:/dev/dxg", "found", true)
 	}
 
 	return res
 }
 
-func lookupLinuxPCIGPUs() (names map[string]string, drivers map[string]string) {
+func lookupLinuxPCIGPUs(ctx context.Context) (names map[string]string, drivers map[string]string) {
 	names = make(map[string]string)
 	drivers = make(map[string]string)
-	gpuInfo, err := ghw.GPU(ghw.WithDisableWarnings())
+	gpuInfo, err := ghw.GPU(
+		ghw.WithDisableWarnings(),
+		ghw.WithDisableTopology(),
+		ghw.WithDisableTools(),
+		ghw.WithLogger(slog.New(slog.DiscardHandler)),
+	)
 	if err != nil || gpuInfo == nil {
+		logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "ghw.GPU(sysfs)", "found", 0)
 		return names, drivers
 	}
+	logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "ghw.GPU(sysfs)", "found", len(gpuInfo.GraphicsCards))
 	for _, card := range gpuInfo.GraphicsCards {
 		if card == nil || card.DeviceInfo == nil {
 			continue
@@ -173,7 +186,7 @@ func buildDRMAccessNote(renderNode string, groups []string) string {
 	return fmt.Sprintf("cannot rw %s; check device permissions", renderNode)
 }
 
-func probeRuntimes(_ context.Context, _ Options) runtimeProbeResult {
+func probeRuntimes(ctx context.Context, _ Options) runtimeProbeResult {
 	var res runtimeProbeResult
 
 	nvmlProbe, driverVer, devs := probeLinuxNVML()
@@ -181,7 +194,13 @@ func probeRuntimes(_ context.Context, _ Options) runtimeProbeResult {
 	res.NVMLDriver = driverVer
 	res.NVMLDevices = devs
 
-	res.Runtimes = append(res.Runtimes, probeLinuxCUDA(), probeLinuxVAAPI(), probeLinuxVulkan())
+	cudaProbe := probeLinuxCUDA()
+	vaapiProbe := probeLinuxVAAPI()
+	vulkanProbe := probeLinuxVulkan()
+	res.Runtimes = append(res.Runtimes, cudaProbe, vaapiProbe, vulkanProbe)
+	for _, rt := range res.Runtimes {
+		logging.LogProbe(ctx, "hardware runtime probe", "tool", "system", "phase", "hardware", "probe", "dlopen:"+rt.Library, "runtime", rt.Name, "available", rt.Available, "version", rt.Version)
+	}
 	return res
 }
 

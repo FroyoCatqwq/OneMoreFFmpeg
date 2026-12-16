@@ -22,6 +22,11 @@ func TestClassifyVendorAndKind(t *testing.T) {
 	require.Equal(t, "discrete", ClassifyGPUKind("intel", "Intel(R) Arc(TM) A770 Graphics", 16384, false))
 	require.Equal(t, "virtual", ClassifyGPUKind("microsoft", "Microsoft Basic Render Driver", 0, true))
 	require.Equal(t, "virtual", ClassifyGPUKind("other", "llvmpipe (LLVM 19.1, 256 bits)", 0, false))
+	require.Equal(t, "virtual", ClassifyGPUKind("other", "PCI GPU 0x1af4:0x0010", 0, isVirtualVendorID(0x1AF4)))
+	require.True(t, isVirtualVendorID(0x1AF4))
+	require.True(t, isVirtualVendorID(0x1B36))
+	require.True(t, isVirtualVendorID(0x1234))
+	require.False(t, isVirtualVendorID(0x10DE))
 }
 
 func TestMergeNVMLAndFilterVirtualGPUs(t *testing.T) {

@@ -2,6 +2,38 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre5] — 2026-12-16
+
+`v1.3.0` 第五批预览版（Prerelease）：基于真实 Linux 虚拟机（Ubuntu 20.04.6 ESM / QEMU）实测反馈，彻底消除虚拟机 `hardware` 的 `numa_node` stderr 警告并识别虚拟 GPU PCI 厂商、修复 `lavapipe` 软 Vulkan 误判并扩展像素格式与色彩空间约束自适应、升级 `preflight` 为 **10 帧视频 / 0.4s 音频 + 多流伴随封装 + `ffprobe` & `ffmpeg` 解码回环真可播校验**（可选 `--verify-play` 追加无头 `ffplay` 实播验证）、新增慢探测 >2s `stderr` 等待提醒，以及完善 `hardware`/`capabilities`/`preflight` 的结构化系统与 FFmpeg 全家桶指令日志。
+
+### Added
+- **输出格式“真可播”回环验证引擎（新增模块 `internal/feature/preflight/verify.go`）**：
+  - 每次 `--format` 探测在 FFmpeg 封装退出 0 后，默认追加执行：
+    1. 非空文件大小检查；
+    2. **`ffprobe -count_frames -of json`**：校验容器可正常解复用、主编码器对应的 `codec_name` 与期望编码族一致（直接拦截 FFmpeg `rm` 封装器将 `libx264`/`libaom-av1`/`libvvenc` 等静默打标为 `rv20` 产出坏文件的假兼容问题）、且视频/图像/音频流实际可读帧数 > 0、无解码/头错误；
+    3. **`ffmpeg -v error -xerror -i <out> -f null -`** 完整解码回环（纯字幕容器走 `-map 0 -c copy` 验证）；
+  - 实测 `preflight --format rm --all` 从误报 64 个编码器收敛为精准的 7 个真可播 RealMedia 编码器（`aac`/`aac_mf`/`ac3`/`ac3_fixed`/`real_144`/`rv10`/`rv20`）；
+  - 新增 **`--verify-play`** 标志：按需追加无头 `ffplay` 实播验证（自动注入 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`，不弹桌面窗口，同时检查退出码与 stderr 解码错误；若安装包不含 `ffplay` 则优雅降级并附带 `OMF-W1002` 警告）。
+- **慢探测自动等待提醒（新增模块 `internal/feature/preflight/progress.go`）**：
+  - `preflight` 探测耗时超过 **2 秒** 自动向 `stderr` 输出实时进度与当前慢编码器等待提示（之后每 3 秒刷新一次，完成时汇总总耗时），防止用户与下游程序误判卡死；支持 `--quiet` 关闭，且永不污染 `--json` 的 `stdout`。
+- **完整系统探测与 `ffmpeg`/`ffprobe`/`ffplay` 指令日志**：
+  - 在 `internal/infra/logging` 与 `internal/infra/ffexec` 新增统一探针上下文与执行完成回调（`WithVerboseCommands` / `LogProbe` / `WithCommandPhase` / `WithCommandResultReporter`）；
+  - 传入 `--log-level info` / `debug` / `trace` 时，在 `stderr` 完整输出：`hardware` 执行的系统调用/sysfs/DXGI/dlopen 探测、`capabilities` 的 `ffmpeg` 与缓存命中命令，以及 `preflight` 的 `encode`/`ffprobe`/`decode`/`ffplay`/`retry` 工具名、阶段、完整命令、退出码与耗时。
+
+### Changed
+- **10 帧与多流测试素材升级（缓存版本 `preflight-v4`，默认超时升至 `8s`）**：
+  - 视频编码器/解码器/滤镜探测延长至 **10 帧**（`-frames:v 10`，静态图编码器保持 1 帧），音频探测延长至 **0.4 秒**（`-t 0.4`）；
+  - 多流容器单视频编码探测自动附带容器默认兼容的伴随音频流与伴随字幕流（如 `mp4` 自动附带 `aac` + `mov_text`，`matroska` 附带音频 + `subrip`）联合封装与回环校验；若伴随流引发容器异常，则自动降级至视频+音频或纯视频重试，确保绝不误伤主视频编码结论。
+- **像素格式与色彩空间自适应探测 + `lavapipe` 精准归因**：
+  - `encoderProbeProfile` 新增 `-colorspace` / `-color_primaries` / `-color_trc` / `-color_range` 支持，为 `libvvenc`（10-bit `yuv420p10le` + BT.709）、`libx264rgb`（`rgb24`）、`prores`/`prores_aw`/`prores_ks`/`cfhd`/`liboapv`（`yuv422p10le`）提供标准探针与清晰 `note:` 约束说明；
+  - 动态重试引擎新增 10-bit/色彩空间/色彩范围识别，且从 `-h encoder=<name>` 选取像素格式时自动跳过硬件专用像素格式；
+  - 修复虚拟机 Mesa `lavapipe` 软件 Vulkan 下 `av1_vulkan` 失败被误归因为 `pixel_format_mismatch` 的问题，现精准归因为 `hardware_feature_unsupported` 并明确提示 `lavapipe` 不支持 Vulkan Video 硬件编码。
+
+### Fixed
+- **修复 Linux 虚拟机 `hardware` 命令的 `WARN: failed to read int from file: ... numa_node` 噪音与虚拟 GPU 识别**：
+  - `ghw.GPU` 补充 `ghw.WithDisableTopology()`、`ghw.WithDisableTools()` 与 `ghw.WithLogger(slog.New(slog.DiscardHandler))`，彻底消除无 NUMA 节点的 QEMU/KVM/云主机上的 stderr 警告污染；
+  - `ClassifyGPUKind` 新增识别常见虚拟化显卡 PCI 厂商 ID（`0x1af4` VirtIO、`0x1b36` Red Hat QXL、`0x1234` QEMU/Bochs、`0x15ad` VMware、`0x80ee` VirtualBox、`0x1013` Cirrus），使 `hardware` 与 `preflight` 对虚拟机显卡状态判定完全一致（传 `--include-virtual` 仍可显式查看）。
+
 ## [1.3.0-pre4] — 2026-12-15
 
 `v1.3.0` 第四批预览版（Prerelease）：实现自更新同步刷新 Shell 自动补全、重设 `preflight` 强制显式目标参数与 `--all` 全量探测、按输出格式媒体类型精准筛选与图像/容器扩展名映射（`jpg`/`png`/`mkv` 等），以及针对 H.261/H.263/MPEG-1/MPEG-2/DV/DNxHD/音频/位图字幕等有参数约束编码器的自适应探测与动态重试引擎。

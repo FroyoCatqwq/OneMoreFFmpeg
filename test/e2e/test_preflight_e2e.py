@@ -82,7 +82,7 @@ def test_preflight_codec_codecs_format_extensions_and_media_types(cli, fake_trio
     env = cli.env(
         OMF_FAKE_FAIL_CONTAINS=(
             "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;"
-            "-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;"
+            "-c:v flv -t 0.4 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;"
             "-c:v png -f webp=webp muxer supports only codec webp for type video;;"
             "-c:v mjpeg -f webp=webp muxer supports only codec webp for type video"
         ),
@@ -203,6 +203,37 @@ def test_preflight_codec_codecs_format_extensions_and_media_types(cli, fake_trio
         "onemoreffmpeg.preflight/v1",
     )
     assert all(p["media_types"] == ["subtitle"] for p in srt["format_probes"])
+
+    # --verify-play and --log-level info structured tracing without polluting --json stdout.
+    vp = cli.run(
+        "--log-level", "info", "preflight",
+        "--dir", str(fake_trio),
+        "--format", "mp4",
+        "--codec", "libx264",
+        "--verify-play",
+        "--no-cache",
+        "--json",
+        env=env,
+    )
+    vp_data = assert_result(vp, "preflight", "onemoreffmpeg.preflight/v1")
+    assert vp_data["format_probes"][0]["status"] == "supported"
+    assert "-frames:v 10" in vp_data["format_probes"][0]["command_line"]
+    assert "exec ffmpeg" in vp.stderr
+    assert "exec ffprobe" in vp.stderr
+    assert "exec ffplay" in vp.stderr
+    assert "hardware probe" in vp.stderr
+
+    # Round-trip ffprobe mismatch rejection (simulating silent container remapping).
+    bad_env = cli.env(
+        OMF_FAKE_STDOUT_FFPROBE='{"streams":[{"index":0,"codec_type":"video","codec_name":"rv20","nb_read_frames":"N/A"}],"format":{"format_name":"mp4","nb_streams":1}}'
+    )
+    bad = assert_result(
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--codec", "libx264", "--no-hardware", "--no-cache", "--json", env=bad_env),
+        "preflight",
+        "onemoreffmpeg.preflight/v1",
+    )
+    assert bad["format_probes"][0]["status"] == "declared_but_failed"
+    assert bad["format_probes"][0]["failure_reason"] == "format_incompatible"
 
     # Validation error cases.
     assert_error(

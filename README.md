@@ -64,15 +64,16 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 自动检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
-# 实验性本机硬件画像（v1.3.0-pre1）与短链实测预检 / 输出格式兼容性（v1.3.0-pre4）
+# 实验性本机硬件画像（v1.3.0-pre1/pre5）与 10 帧短链实测预检 / 真可播格式校验（v1.3.0-pre5）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels
 one-more-ffmpeg preflight --all --media-type video,audio                          # 按媒体类型筛选全量探测
-one-more-ffmpeg preflight --codecs h261,h263,mpeg1video,mpeg2video,dvdsub         # 自适应分辨率/帧率/位图字幕约束实测
-one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac
-one-more-ffmpeg preflight --format webp --all                                     # 按格式类别自动仅测图像编码器并折叠不兼容项
+one-more-ffmpeg preflight --codecs h261,h263,mpeg1video,mpeg2video,libvvenc,dvdsub # 自适应分辨率/帧率/像素格式/色彩空间/位图字幕约束实测
+one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac --verify-play # 10 帧多流 + ffprobe/解码回环 + 可选无头 ffplay 实播校验
+one-more-ffmpeg preflight --format rm --all                                       # ffprobe + 解码回环精准筛出真可播编码器（剔除静默改标假兼容）
 one-more-ffmpeg preflight --format jpg --all                                      # 自动解析图像/容器扩展名（jpg/png/mkv 等）并校验编码族
+one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264 --verify-play # 在 stderr 追踪全部系统探测与 ffmpeg/ffprobe/ffplay 真实指令
 
 # 按一级命令按需查看帮助与详细用法
 one-more-ffmpeg capabilities --usage

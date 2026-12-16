@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -39,12 +40,16 @@ func logFFmpegCommand(ctx context.Context, msg, cmdline string) {
 	if cmdline == "" {
 		return
 	}
-	logger := logging.FromContext(ctx)
-	if logAtInfo, _ := ctx.Value(cmdLogInfoContextKey{}).(bool); logAtInfo {
-		logger.Info(msg, "command", cmdline)
-		return
+	logging.LogProbe(ctx, msg, "tool", "ffmpeg", "command", cmdline)
+}
+
+func toolNameFromExecutable(executable string) string {
+	base := strings.ToLower(filepath.Base(strings.TrimSpace(executable)))
+	base = strings.TrimSuffix(base, filepath.Ext(base))
+	if base == "" {
+		return "ffmpeg"
 	}
-	logger.Debug(msg, "command", cmdline)
+	return base
 }
 
 func hasLogLevelFlag(args []string) bool {
@@ -308,9 +313,27 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			quiet := wantsQuiet(opts.Args) || quietEnabled(cmd)
 			logAtInfo := !quiet && explicitLog && cfg.Log.Level == "info"
 			ctx = context.WithValue(ctx, cmdLogInfoContextKey{}, logAtInfo)
+			ctx = logging.WithVerboseCommands(ctx, logAtInfo)
 			ctx = ffexec.WithCommandReporter(ctx, func(executable string, args []string) {
+				tool := toolNameFromExecutable(executable)
 				cmdline := ffexec.FormatCommand(executable, args)
-				logFFmpegCommand(ctx, "exec ffmpeg", cmdline)
+				logging.LogProbe(ctx, "exec "+tool, "tool", tool, "command", cmdline)
+			})
+			ctx = ffexec.WithCommandResultReporter(ctx, func(runCtx context.Context, res ffexec.Result, runErr error) {
+				tool := toolNameFromExecutable(res.Executable)
+				phase := ffexec.CommandPhaseFrom(runCtx)
+				attrs := []any{
+					"tool", tool,
+					"exit_code", res.ExitCode,
+					"duration_ms", res.DurationMs,
+				}
+				if phase != "" {
+					attrs = append(attrs, "phase", phase)
+				}
+				if runErr != nil {
+					attrs = append(attrs, "error", runErr.Error())
+				}
+				logging.LogProbe(runCtx, "exec "+tool+" done", attrs...)
 			})
 			return ctx, nil
 		},

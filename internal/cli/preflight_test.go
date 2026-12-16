@@ -24,7 +24,7 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 	t.Setenv("OMF_FAKE_STDOUT_MUXERS", "File formats:\n  E mp4  MP4\n  E image2  image2 sequence\n  E webp  WebP\n")
 	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_IMAGE2", "Muxer image2 [image2 sequence]:\n    Common extensions: jpg,jpeg,png,bmp.\n    Default video codec: mjpeg.\n")
 	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_WEBP", "Muxer webp [WebP]:\n    Common extensions: webp.\n    Default video codec: webp.\n")
-	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;-c:v png -f webp=webp muxer supports only codec webp for type video;;-c:v mjpeg -f webp=webp muxer supports only codec webp for type video")
+	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.4 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;-c:v png -f webp=webp muxer supports only codec webp for type video;;-c:v mjpeg -f webp=webp muxer supports only codec webp for type video")
 
 	cacheDir := t.TempDir()
 
@@ -185,4 +185,29 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 		require.Equal(t, 0, code, stderr.String())
 		require.True(t, strings.Contains(stdout.String(), tc.want), "args=%v output=%q", tc.args, stdout.String())
 	}
+
+	// 8. --log-level info traces ffmpeg/ffprobe/ffplay and hardware system probes to stderr without polluting --json stdout.
+	stdout.Reset()
+	stderr.Reset()
+	code = cli.Run(t.Context(), cli.RunOptions{
+		Args: []string{
+			"one-more-ffmpeg", "--log-level", "info", "preflight",
+			"--dir", fake.Dir,
+			"--format", "mp4",
+			"--codec", "libx264",
+			"--verify-play",
+			"--no-cache",
+			"--json",
+		},
+		Stdout:  &stdout,
+		Stderr:  &stderr,
+		Version: buildinfo.Info{Version: "1.3.0-pre5"},
+	})
+	require.Equal(t, 0, code, stderr.String())
+	require.Contains(t, stderr.String(), "exec ffmpeg")
+	require.Contains(t, stderr.String(), "exec ffprobe")
+	require.Contains(t, stderr.String(), "exec ffplay")
+	require.Contains(t, stderr.String(), "hardware probe")
+	var logEnv map[string]any
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &logEnv), "stdout must stay pure JSON when --log-level info is active")
 }

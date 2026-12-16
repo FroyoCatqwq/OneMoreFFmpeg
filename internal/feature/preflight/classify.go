@@ -94,6 +94,21 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		return ReasonMissingRuntime, "Required hardware acceleration runtime library could not be loaded."
 	}
 
+	// 4b. Software Vulkan / lavapipe or hardware filter/upload not implemented.
+	// On VMs without GPU passthrough, Mesa lavapipe exposes Vulkan 1.2 without
+	// VK_KHR_video_encode_queue, causing `hwupload` to fail with
+	// "Impossible to convert between the formats ... Function not implemented".
+	// Classify this before generic pixel_format_mismatch so callers get an
+	// accurate hardware_feature_unsupported diagnosis.
+	if backend == "vulkan" && matchesAny(lower, "lavapipe", "not a conformant vulkan implementation") {
+		return ReasonHardwareFeatureUnsupported, "Software Vulkan device (lavapipe) does not support Vulkan Video hardware encoding; a physical GPU with VK_KHR_video_encode_queue is required."
+	}
+	if backend != "" && backend != "cpu" &&
+		matchesAny(lower, "function not implemented", "vk_khr_video", "does not support video encode") &&
+		matchesAny(lower, "hwupload", "vulkan", "vaapi", "d3d12", "could not open encoder") {
+		return ReasonHardwareFeatureUnsupported, "Active hardware backend/driver does not implement this hardware acceleration feature; use a verified encoder or software fallback."
+	}
+
 	// 5. Pixel format mismatch.
 	if matchesAny(lower,
 		"incompatible pixel format",

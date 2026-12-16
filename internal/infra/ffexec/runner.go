@@ -207,6 +207,12 @@ func (r Runner) Run(ctx context.Context, executable string, args ...string) (Res
 	duration := time.Since(start)
 
 	result := r.result(executable, args, stdout, stderr, duration, maxOutput)
+	reportDone := func(res Result, runErr error) (Result, error) {
+		if done := commandResultReporterFrom(ctx); done != nil {
+			done(ctx, res, runErr)
+		}
+		return res, runErr
+	}
 	// Only reinterpret a raw ctx/runCtx signal as cancellation/timeout when the
 	// command itself did not complete successfully. If cmd.Run() returned nil,
 	// the process finished (exit 0) before the context was cancelled; a cancel
@@ -215,15 +221,15 @@ func (r Runner) Run(ctx context.Context, executable string, args ...string) (Res
 	// the process was killed by the context -> cancellation is the right code.
 	if err != nil && stderrors.Is(ctx.Err(), context.Canceled) {
 		result.ExitCode = ExitCodeNotStarted
-		return result, apperrors.New(apperrors.E9004, "context canceled")
+		return reportDone(result, apperrors.New(apperrors.E9004, "context canceled"))
 	}
 	if err != nil && stderrors.Is(runCtx.Err(), context.DeadlineExceeded) {
 		result.ExitCode = ExitCodeNotStarted
-		return result, apperrors.New(apperrors.E1006, "process timeout").WithCause(runCtx.Err().Error())
+		return reportDone(result, apperrors.New(apperrors.E1006, "process timeout").WithCause(runCtx.Err().Error()))
 	}
 	if stderrors.Is(err, exec.ErrWaitDelay) {
 		result.ExitCode = ExitCodeNotStarted
-		return result, apperrors.New(apperrors.E1006, "process I/O did not complete").WithCause(err.Error())
+		return reportDone(result, apperrors.New(apperrors.E1006, "process I/O did not complete").WithCause(err.Error()))
 	}
 	if err != nil {
 		if exitErr, ok := stderrors.AsType[*exec.ExitError](err); ok {
@@ -232,15 +238,15 @@ func (r Runner) Run(ctx context.Context, executable string, args ...string) (Res
 				result.ExitCode = ExitCodeNotStarted
 				result.Signal = processSignal(exitErr)
 			}
-			return result, nil
+			return reportDone(result, nil)
 		}
 		result.ExitCode = ExitCodeNotStarted
 		if stderrors.Is(err, os.ErrPermission) {
-			return result, apperrors.New(apperrors.E1005, "process is not executable").WithCause(err.Error())
+			return reportDone(result, apperrors.New(apperrors.E1005, "process is not executable").WithCause(err.Error()))
 		}
-		return result, apperrors.New(apperrors.E1012, "process could not be started").WithCause(err.Error())
+		return reportDone(result, apperrors.New(apperrors.E1012, "process could not be started").WithCause(err.Error()))
 	}
-	return result, nil
+	return reportDone(result, nil)
 }
 
 func (r Runner) result(executable string, args []string, stdout, stderr *limitedBuffer, duration time.Duration, maxOutput int) Result {

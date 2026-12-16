@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	apppreflight "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/preflight"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
@@ -25,6 +27,7 @@ func preflightFlags() []urfave.Flag {
 		&urfave.StringSliceFlag{Name: "hwaccel", Usage: "targeted hwaccel backend(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringSliceFlag{Name: "filter", Usage: "targeted filter name(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringFlag{Name: "format", Usage: "output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all"},
+		&urfave.BoolFlag{Name: "verify-play", Usage: "additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary)"},
 		&urfave.BoolFlag{Name: "no-hardware", Usage: "skip host hardware probing before running short-chain FFmpeg checks"},
 	)
 }
@@ -44,29 +47,47 @@ func preflightCommand() *urfave.Command {
 			}
 			dataRoot, _ := paths.DataRoot()
 			codecs := splitCSVTokens(cmd.StringSlice("codecs"))
+			var progressWriter io.Writer
+			if !quietEnabled(cmd) {
+				progressWriter = stderrFrom(ctx)
+			}
 			opts := apppreflight.Options{
-				Installation: capOpts.Installation,
-				All:          cmd.Bool("all"),
-				Scope:        strings.TrimSpace(cmd.String("scope")),
-				MediaTypes:   splitCSVTokens(cmd.StringSlice("media-type")),
-				Codec:        strings.TrimSpace(cmd.String("codec")),
-				Codecs:       codecs,
-				Decoders:     splitCSVTokens(cmd.StringSlice("decoder")),
-				HWAccels:     splitCSVTokens(cmd.StringSlice("hwaccel")),
-				Filters:      splitCSVTokens(cmd.StringSlice("filter")),
-				Format:       strings.TrimSpace(cmd.String("format")),
-				Timeout:      capOpts.CommandTimeout,
-				Refresh:      capOpts.Refresh,
-				NoCache:      capOpts.NoCache,
-				CacheDir:     capOpts.CacheDir,
-				DataRoot:     dataRoot,
-				SkipHardware: cmd.Bool("no-hardware"),
+				Installation:   capOpts.Installation,
+				All:            cmd.Bool("all"),
+				Scope:          strings.TrimSpace(cmd.String("scope")),
+				MediaTypes:     splitCSVTokens(cmd.StringSlice("media-type")),
+				Codec:          strings.TrimSpace(cmd.String("codec")),
+				Codecs:         codecs,
+				Decoders:       splitCSVTokens(cmd.StringSlice("decoder")),
+				HWAccels:       splitCSVTokens(cmd.StringSlice("hwaccel")),
+				Filters:        splitCSVTokens(cmd.StringSlice("filter")),
+				Format:         strings.TrimSpace(cmd.String("format")),
+				VerifyPlay:     cmd.Bool("verify-play"),
+				Timeout:        capOpts.CommandTimeout,
+				Refresh:        capOpts.Refresh,
+				NoCache:        capOpts.NoCache,
+				CacheDir:       capOpts.CacheDir,
+				DataRoot:       dataRoot,
+				SkipHardware:   cmd.Bool("no-hardware"),
+				ProgressWriter: progressWriter,
 			}
 
 			runner := apppreflight.New()
 			data, err := runner.Run(ctx, opts)
 			if err != nil {
 				return err
+			}
+			if data.CacheHit {
+				for _, c := range data.Checks {
+					if c.CommandLine != "" {
+						logging.LogProbe(ctx, "exec ffmpeg (cached)", "tool", "ffmpeg", "phase", "preflight", "command", c.CommandLine)
+					}
+				}
+				for _, fp := range data.FormatProbes {
+					if fp.CommandLine != "" {
+						logging.LogProbe(ctx, "exec ffmpeg (cached)", "tool", "ffmpeg", "phase", "preflight", "command", fp.CommandLine)
+					}
+				}
 			}
 			if !rawEnabled(cmd) {
 				data = data.StripRaw()

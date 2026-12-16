@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.3.0-pre4（含 23 个一级命令 / 23 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 为预览期实验特性）
+> 状态：v1.3.0-pre5（含 23 个一级命令 / 23 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 为预览期实验特性）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -653,12 +653,12 @@ provider 摘要：
 
 ---
 
-### 4.20 `preflight`（`v1.3.0-pre4` 实验性）
+### 4.20 `preflight`（`v1.3.0-pre5` 实验性）
 
 - `result.command`：`preflight`
 - `data.schema`：`onemoreffmpeg.preflight/v1`
 - 示例：[`schemas/examples/preflight.example.json`](schemas/examples/preflight.example.json)
-- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；支持 `--media-type video,audio,image,subtitle` 过滤媒体类别、支持常见图像/容器扩展名（`jpg`/`png`/`bmp`/`mkv`/`ts`/`m4a`/`vtt` 等）解析以及 H.261/H.263/MPEG-1/MPEG-2/DV/DNxHD/音频/位图字幕自适应约束探测。
+- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；支持 `--media-type video,audio,image,subtitle` 过滤媒体类别、`--verify-play` 追加无头 `ffplay` 实播校验、常见图像/容器扩展名解析、10 帧多流封装 + `ffprobe`/`ffmpeg` 解码回环真可播校验，以及分辨率/帧率/像素格式/色彩空间/位图字幕自适应约束探测（耗时 >2s 自动向 `stderr` 输出等待提醒，不污染 `--json` `stdout`）。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|

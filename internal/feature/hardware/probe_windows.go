@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 )
 
 const (
@@ -64,8 +65,10 @@ type comVtbl struct {
 	slots [14]uintptr
 }
 
-func probePlatform(_ context.Context, _ Options) platformProbeResult {
-	return platformProbeResult{GPUs: enumerateDXGIAdapters()}
+func probePlatform(ctx context.Context, _ Options) platformProbeResult {
+	gpus := enumerateDXGIAdapters()
+	logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "dxgi.dll:CreateDXGIFactory1/EnumAdapters1", "adapters", len(gpus))
+	return platformProbeResult{GPUs: gpus}
 }
 
 func enumerateDXGIAdapters() []model.GPUAdapter {
@@ -116,7 +119,7 @@ func enumerateDXGIAdapters() []model.GPUAdapter {
 		vendor := ClassifyVendor(desc.VendorID, name)
 		dedMB := uint64(desc.DedicatedVideoMemory) / mib
 		sharedMB := uint64(desc.SharedSystemMemory) / mib
-		software := (desc.Flags & dxgiAdapterFlagSoftware) != 0
+		software := (desc.Flags&dxgiAdapterFlagSoftware) != 0 || isVirtualVendorID(desc.VendorID)
 		kind := ClassifyGPUKind(vendor, name, dedMB, software)
 
 		adapters = append(adapters, model.GPUAdapter{
@@ -134,7 +137,7 @@ func enumerateDXGIAdapters() []model.GPUAdapter {
 	return adapters
 }
 
-func probeRuntimes(_ context.Context, _ Options) runtimeProbeResult {
+func probeRuntimes(ctx context.Context, _ Options) runtimeProbeResult {
 	var res runtimeProbeResult
 
 	nvmlProbe, driverVer, devs := probeWindowsNVML()
@@ -143,6 +146,9 @@ func probeRuntimes(_ context.Context, _ Options) runtimeProbeResult {
 	res.NVMLDevices = devs
 
 	res.Runtimes = append(res.Runtimes, probeWindowsCUDA(), probeWindowsVulkan())
+	for _, rt := range res.Runtimes {
+		logging.LogProbe(ctx, "hardware runtime probe", "tool", "system", "phase", "hardware", "probe", "LoadLibrary:"+rt.Library, "runtime", rt.Name, "available", rt.Available, "version", rt.Version)
+	}
 	return res
 }
 

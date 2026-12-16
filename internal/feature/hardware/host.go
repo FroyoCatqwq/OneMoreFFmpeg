@@ -15,6 +15,7 @@ import (
 	"github.com/shirou/gopsutil/v4/mem"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 )
 
 func collectHost(ctx context.Context, dataRoot string) model.HardwareHost {
@@ -36,6 +37,7 @@ func collectHost(ctx context.Context, dataRoot string) model.HardwareHost {
 				h.Container = true
 			}
 		}
+		logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "gopsutil.host.Info", "platform", h.Platform, "version", h.PlatformVersion, "kernel", h.KernelVersion)
 	}
 	if runtime.GOOS == "linux" {
 		if _, err := os.Stat("/.dockerenv"); err == nil {
@@ -55,6 +57,7 @@ func collectHost(ctx context.Context, dataRoot string) model.HardwareHost {
 		if fsType, noExec := inspectMount(target); fsType != "" || noExec {
 			h.MountFS = fsType
 			h.MountNoExec = noExec
+			logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "mountinfo.GetMounts", "path", target, "fs", fsType, "noexec", noExec)
 		}
 	}
 	return h
@@ -114,6 +117,7 @@ func collectCPU(ctx context.Context) model.HardwareCPU {
 			info.PhysicalCores = info.LogicalCores
 		}
 	}
+	logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "cpuid+gopsutil.cpu", "brand", info.Brand, "physical", info.PhysicalCores, "logical", info.LogicalCores, "simd_count", len(info.SIMD))
 	return info
 }
 
@@ -150,8 +154,10 @@ func collectMemory(ctx context.Context) model.HardwareMemory {
 		return model.HardwareMemory{}
 	}
 	const mib = 1024 * 1024
-	return model.HardwareMemory{
+	res := model.HardwareMemory{
 		TotalMB:     vm.Total / mib,
 		AvailableMB: vm.Available / mib,
 	}
+	logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "gopsutil.mem.VirtualMemory", "total_mb", res.TotalMB, "available_mb", res.AvailableMB)
+	return res
 }

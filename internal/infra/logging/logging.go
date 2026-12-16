@@ -14,7 +14,10 @@ import (
 
 type contextKey string
 
-const loggerKey contextKey = "onemoreffmpeg.logger"
+const (
+	loggerKey          contextKey = "onemoreffmpeg.logger"
+	verboseCommandsKey contextKey = "onemoreffmpeg.verbose_commands"
+)
 
 func New(w io.Writer, cfg config.LogConfig) (*slog.Logger, error) {
 	level, err := parseLevel(cfg.Level)
@@ -63,8 +66,33 @@ func WithLogger(ctx context.Context, logger *slog.Logger) context.Context {
 }
 
 func FromContext(ctx context.Context) *slog.Logger {
+	if ctx == nil {
+		return slog.Default()
+	}
 	if logger, ok := ctx.Value(loggerKey).(*slog.Logger); ok && logger != nil {
 		return logger
 	}
 	return slog.Default()
+}
+
+// WithVerboseCommands marks ctx so explicit `--log-level info` promotes
+// command/system-probe logs from debug to info, while default/quiet runs stay silent.
+func WithVerboseCommands(ctx context.Context, enabled bool) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, verboseCommandsKey, enabled)
+}
+
+// LogProbe emits a structured command or system-probe log entry at Info when
+// WithVerboseCommands(ctx, true) is active, or Debug otherwise.
+func LogProbe(ctx context.Context, msg string, attrs ...any) {
+	logger := FromContext(ctx)
+	if ctx != nil {
+		if infoMode, _ := ctx.Value(verboseCommandsKey).(bool); infoMode {
+			logger.Info(msg, attrs...)
+			return
+		}
+	}
+	logger.Debug(msg, attrs...)
 }

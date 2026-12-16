@@ -183,12 +183,18 @@ exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .B hardware [--include-virtual] [--no-runtime-probe] [--json]
 [experimental] Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
 .TP
-.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
-[experimental] Run 1-2 frame short-chain FFmpeg probes verifying declared vs runnable encoders, decoders, hwaccels, filters, and output format compatibility. Bare
+.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
+[experimental] Run 10-frame video / 0.4s audio short-chain FFmpeg probes verifying declared vs runnable encoders, decoders, hwaccels, filters, and truly playable output format compatibility via ffprobe + ffmpeg full decode round-trip (and optional headless ffplay playback with
+.B --verify-play
+). Bare
 .B preflight
 and bare
 .B --format
-are rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers and adapts probes for constrained codecs (h261, h263, mpeg1video, mpeg2video, dvvideo, dnxhd, bitmap subtitles, etc.).
+are rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers, adapts probes for resolution/fps/pixel-format/color-space/bitmap-subtitle constraints (h261, h263, mpeg1video, mpeg2video, libvvenc, libx264rgb, prores_ks, dvvideo, dnxhd, dvdsub, etc.), and emits stderr wait reminders after 2s (use
+.B --log-level info
+or
+.B debug
+for full system/ffmpeg/ffprobe/ffplay command traces).
 .TP
 .B update [--check] [--apply] [--recover] [--prerelease] [--channel stable|prerelease] [--no-completion-refresh] [--json]
 Check for CLI self-update releases (strictly read-only dry-run by default; prints changelog and release-notes links; stable builds check stable releases by default while prerelease builds automatically follow prerelease and stable releases unless

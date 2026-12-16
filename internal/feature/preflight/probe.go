@@ -24,12 +24,17 @@ func (r *Runner) runCheckTasks(
 	hw *model.HardwareData,
 ) []model.PreflightCheck {
 	results := make([]model.PreflightCheck, len(tasks))
+	tracker := newProbeProgressTracker(opts.ProgressWriter, "checks", len(tasks), opts.Now)
+	defer tracker.Close()
+
 	var mu sync.Mutex
 	var group errgroup.Group
 	group.SetLimit(opts.MaxParallel)
 
 	for i, task := range tasks {
 		group.Go(func() error {
+			tracker.Start(task.Name)
+			defer tracker.Done(task.Name)
 			check := r.runOneCheck(ctx, ffmpeg, task, declared, opts, hw)
 			mu.Lock()
 			results[i] = check
@@ -88,7 +93,7 @@ func (r *Runner) runOneCheck(
 
 	args := buildProbeArgs(task, hw, profile)
 	runner := r.execRunner(opts.Timeout)
-	res, runErr := runner.Run(ctx, ffmpeg, args...)
+	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, "probe"), ffmpeg, args...)
 	check.CommandLine = ffexec.FormatCommand(ffmpeg, args)
 	check.DurationMs = res.DurationMs
 	check.ExitCode = res.ExitCode
@@ -115,7 +120,7 @@ func (r *Runner) runOneCheck(
 	if task.Kind == "encoder" {
 		if retryProf, ok := r.deriveRetryProfileFromFailure(ctx, opts, task.Name, task.MediaType, res.Stderr, profile); ok {
 			retryArgs := buildProbeArgs(task, hw, retryProf)
-			retryRes, retryErr := runner.Run(ctx, ffmpeg, retryArgs...)
+			retryRes, retryErr := runner.Run(ffexec.WithCommandPhase(ctx, "retry"), ffmpeg, retryArgs...)
 			if retryErr == nil && retryRes.ExitCode == 0 {
 				check.Status = model.PreflightStatusSupported
 				check.CommandLine = ffexec.FormatCommand(ffmpeg, retryArgs)
@@ -174,7 +179,7 @@ func (r *Runner) probeSubtitleEncoder(
 			}
 		}
 		args := []string{"-hide_banner", "-loglevel", "error", "-y", "-i", inPath, "-c:s", check.Name, "-f", "null", "-"}
-		res, runErr := runner.Run(ctx, ffmpeg, args...)
+		res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, "probe"), ffmpeg, args...)
 		return res, args, runErr
 	}
 
@@ -201,9 +206,9 @@ func (r *Runner) probeSubtitleEncoder(
 	if profile.BitmapSubtitle && strings.EqualFold(check.Name, "xsub") {
 		supPath := filepath.Join(tmpDir, "sample.sup")
 		mkvPath := filepath.Join(tmpDir, "sample-dvdsub.mkv")
-		if genRes, genErr := runner.Run(ctx, ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", supPath, "-c:s", "dvdsub", mkvPath); genErr == nil && genRes.ExitCode == 0 {
+		if genRes, genErr := runner.Run(ffexec.WithCommandPhase(ctx, "synthesize"), ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", supPath, "-c:s", "dvdsub", mkvPath); genErr == nil && genRes.ExitCode == 0 {
 			xArgs := []string{"-hide_banner", "-loglevel", "error", "-y", "-i", mkvPath, "-c:s", check.Name, "-f", "null", "-"}
-			if xRes, xErr := runner.Run(ctx, ffmpeg, xArgs...); xErr == nil && xRes.ExitCode == 0 {
+			if xRes, xErr := runner.Run(ffexec.WithCommandPhase(ctx, "retry"), ffmpeg, xArgs...); xErr == nil && xRes.ExitCode == 0 {
 				check.Status = model.PreflightStatusSupported
 				check.CommandLine = ffexec.FormatCommand(ffmpeg, xArgs)
 				check.DurationMs += xRes.DurationMs
@@ -265,7 +270,7 @@ func (r *Runner) probeDecoder(
 	var genArgs, decArgs []string
 	switch sampleMedia {
 	case "audio":
-		genArgs = []string{"-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", sampleProf.audioLavfiSource(), "-t", "0.05"}
+		genArgs = []string{"-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", sampleProf.audioLavfiSource(), "-t", defaultProbeAudioDuration}
 		genArgs = append(genArgs, sampleProf.ExtraOutputArgs...)
 		genArgs = append(genArgs, "-c:a", sampleEnc, samplePath)
 		decArgs = []string{"-hide_banner", "-loglevel", "error", "-c:a", check.Name, "-i", samplePath, "-f", "null", "-"}
@@ -286,23 +291,24 @@ func (r *Runner) probeDecoder(
 		genArgs = []string{"-hide_banner", "-loglevel", "error", "-y", "-i", subPath, "-c:s", sampleEnc, samplePath}
 		decArgs = []string{"-hide_banner", "-loglevel", "error", "-c:s", check.Name, "-i", samplePath, "-f", "null", "-"}
 	default:
-		genArgs = []string{"-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", sampleProf.videoLavfiSource(), "-frames:v", "2"}
+		genArgs = []string{"-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", sampleProf.videoLavfiSource(), "-frames:v", defaultProbeVideoFrames}
 		if sampleProf.PixelFormat != "" {
 			genArgs = append(genArgs, "-pix_fmt", sampleProf.PixelFormat)
 		}
+		genArgs = append(genArgs, sampleProf.colorOutputArgs()...)
 		genArgs = append(genArgs, sampleProf.ExtraOutputArgs...)
 		genArgs = append(genArgs, "-c:v", sampleEnc, samplePath)
-		decArgs = []string{"-hide_banner", "-loglevel", "error", "-c:v", check.Name, "-i", samplePath, "-frames:v", "2", "-f", "null", "-"}
+		decArgs = []string{"-hide_banner", "-loglevel", "error", "-c:v", check.Name, "-i", samplePath, "-frames:v", defaultProbeVideoFrames, "-f", "null", "-"}
 	}
 
-	genRes, genErr := runner.Run(ctx, ffmpeg, genArgs...)
+	genRes, genErr := runner.Run(ffexec.WithCommandPhase(ctx, "synthesize"), ffmpeg, genArgs...)
 	if genErr != nil || genRes.ExitCode != 0 {
 		check.Status = model.PreflightStatusSkipped
 		check.Hint = fmt.Sprintf("Could not synthesize %s test sample using %s.", check.CodecFamily, sampleEnc)
 		return check
 	}
 
-	res, runErr := runner.Run(ctx, ffmpeg, decArgs...)
+	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, "decode"), ffmpeg, decArgs...)
 	check.CommandLine = ffexec.FormatCommand(ffmpeg, decArgs)
 	check.DurationMs = res.DurationMs
 	check.ExitCode = res.ExitCode
@@ -338,7 +344,7 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 			args := []string{
 				"-hide_banner", "-loglevel", "error",
 				"-f", "lavfi", "-i", profile.audioLavfiSource(),
-				"-t", "0.05",
+				"-t", defaultProbeAudioDuration,
 			}
 			args = append(args, profile.ExtraOutputArgs...)
 			return append(args, "-c:a", task.Name, "-f", "null", "-")
@@ -347,11 +353,12 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 			args := []string{
 				"-hide_banner", "-loglevel", "error",
 				"-f", "lavfi", "-i", profile.videoLavfiSource(),
-				"-frames:v", "1",
+				"-frames:v", defaultProbeImageFrames,
 			}
 			if profile.PixelFormat != "" {
 				args = append(args, "-pix_fmt", profile.PixelFormat)
 			}
+			args = append(args, profile.colorOutputArgs()...)
 			args = append(args, profile.ExtraOutputArgs...)
 			return append(args, "-c:v", task.Name, "-f", "null", "-")
 		}
@@ -366,7 +373,7 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-hide_banner", "-loglevel", "error",
 				"-vaapi_device", node,
 				"-f", "lavfi", "-i", videoSrc,
-				"-frames:v", "2", "-vf", "format=nv12,hwupload",
+				"-frames:v", defaultProbeVideoFrames, "-vf", "format=nv12,hwupload",
 				"-c:v", task.Name, "-f", "null", "-",
 			}
 		case "vulkan":
@@ -374,7 +381,7 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-hide_banner", "-loglevel", "error",
 				"-init_hw_device", "vulkan=vk:0", "-filter_hw_device", "vk",
 				"-f", "lavfi", "-i", videoSrc,
-				"-frames:v", "2", "-vf", "format=nv12,hwupload",
+				"-frames:v", defaultProbeVideoFrames, "-vf", "format=nv12,hwupload",
 				"-c:v", task.Name, "-f", "null", "-",
 			}
 		case "d3d12va":
@@ -382,20 +389,21 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-hide_banner", "-loglevel", "error",
 				"-init_hw_device", "d3d12va=d12", "-filter_hw_device", "d12",
 				"-f", "lavfi", "-i", videoSrc,
-				"-frames:v", "2", "-vf", "format=nv12,hwupload",
+				"-frames:v", defaultProbeVideoFrames, "-vf", "format=nv12,hwupload",
 				"-c:v", task.Name, "-f", "null", "-",
 			}
 		default:
 			args := []string{
 				"-hide_banner", "-loglevel", "error",
 				"-f", "lavfi", "-i", videoSrc,
-				"-frames:v", "2",
+				"-frames:v", defaultProbeVideoFrames,
 			}
 			if profile.PixelFormat != "" {
 				args = append(args, "-pix_fmt", profile.PixelFormat)
 			} else if isHardwareEncoder(task.Name) {
 				args = append(args, "-pix_fmt", "nv12")
 			}
+			args = append(args, profile.colorOutputArgs()...)
 			args = append(args, profile.ExtraOutputArgs...)
 			return append(args, "-c:v", task.Name, "-f", "null", "-")
 		}
@@ -405,7 +413,7 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 			return []string{
 				"-hide_banner", "-loglevel", "error",
 				"-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-				"-t", "0.05", "-af", task.Name, "-f", "null", "-",
+				"-t", defaultProbeAudioDuration, "-af", task.Name, "-f", "null", "-",
 			}
 		}
 		switch task.Backend {
@@ -414,7 +422,7 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-hide_banner", "-loglevel", "error",
 				"-init_hw_device", "cuda=cu:0", "-filter_hw_device", "cu",
 				"-f", "lavfi", "-i", "testsrc2=size=256x256:rate=30",
-				"-frames:v", "2", "-vf", "format=nv12,hwupload_cuda," + task.Name + ",hwdownload,format=nv12",
+				"-frames:v", defaultProbeVideoFrames, "-vf", "format=nv12,hwupload_cuda," + task.Name + ",hwdownload,format=nv12",
 				"-f", "null", "-",
 			}
 		case "vaapi":
@@ -426,7 +434,7 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-hide_banner", "-loglevel", "error",
 				"-vaapi_device", node,
 				"-f", "lavfi", "-i", "testsrc2=size=256x256:rate=30",
-				"-frames:v", "2", "-vf", "format=nv12,hwupload," + task.Name + ",hwdownload,format=nv12",
+				"-frames:v", defaultProbeVideoFrames, "-vf", "format=nv12,hwupload," + task.Name + ",hwdownload,format=nv12",
 				"-f", "null", "-",
 			}
 		case "qsv":
@@ -434,7 +442,7 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-hide_banner", "-loglevel", "error",
 				"-init_hw_device", "qsv=qs", "-filter_hw_device", "qs",
 				"-f", "lavfi", "-i", "testsrc2=size=256x256:rate=30",
-				"-frames:v", "2", "-vf", "format=nv12,hwupload=extra_hw_frames=16," + task.Name + ",hwdownload,format=nv12",
+				"-frames:v", defaultProbeVideoFrames, "-vf", "format=nv12,hwupload=extra_hw_frames=16," + task.Name + ",hwdownload,format=nv12",
 				"-f", "null", "-",
 			}
 		case "vulkan":
@@ -442,14 +450,14 @@ func buildProbeArgs(task probeTask, hw *model.HardwareData, profile encoderProbe
 				"-hide_banner", "-loglevel", "error",
 				"-init_hw_device", "vulkan=vk:0", "-filter_hw_device", "vk",
 				"-f", "lavfi", "-i", "testsrc2=size=256x256:rate=30",
-				"-frames:v", "2", "-vf", "format=nv12,hwupload," + task.Name + ",hwdownload,format=nv12",
+				"-frames:v", defaultProbeVideoFrames, "-vf", "format=nv12,hwupload," + task.Name + ",hwdownload,format=nv12",
 				"-f", "null", "-",
 			}
 		default:
 			return []string{
 				"-hide_banner", "-loglevel", "error",
 				"-f", "lavfi", "-i", "testsrc2=size=256x256:rate=30",
-				"-frames:v", "2", "-vf", task.Name, "-f", "null", "-",
+				"-frames:v", defaultProbeVideoFrames, "-vf", task.Name, "-f", "null", "-",
 			}
 		}
 	}

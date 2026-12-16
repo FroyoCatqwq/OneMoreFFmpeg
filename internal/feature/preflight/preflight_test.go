@@ -114,6 +114,12 @@ func TestClassifyFailureReasons(t *testing.T) {
 
 	reason, _ = ClassifyFailure("filter", "bwdif_cuda", "cuda", "Error initializing filter 'bwdif_cuda'", nil, nil)
 	require.Equal(t, ReasonFilterInitFailed, reason)
+
+	reason, hint = ClassifyFailure("encoder", "av1_vulkan", "vulkan",
+		"WARNING: lavapipe is not a conformant vulkan implementation, testing use only.\nImpossible to convert between the formats supported by the filter 'Parsed_format_0' and the filter 'auto_scale_1'\nTask finished with error: Function not implemented",
+		nil, nil)
+	require.Equal(t, ReasonHardwareFeatureUnsupported, reason)
+	require.Contains(t, hint, "lavapipe")
 }
 
 func TestRunnerAllAdaptiveFormatsAndMediaFiltering(t *testing.T) {
@@ -129,7 +135,7 @@ func TestRunnerAllAdaptiveFormatsAndMediaFiltering(t *testing.T) {
 	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_MP3", "Muxer mp3 [MP3 (MPEG audio layer 3)]:\n    Common extensions: mp3.\n    Mime type: audio/mpeg.\n    Default video codec: png.\n    Default audio codec: mp3.\n")
 	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_SRT", "Muxer srt [SubRip subtitle]:\n    Common extensions: srt.\n    Mime type: application/x-subrip.\n    Default subtitle codec: subrip.\n")
 	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_MP4", "Muxer mp4 [MP4 (MPEG-4 Part 14)]:\n    Common extensions: mp4.\n    Mime type: video/mp4.\n    Default video codec: h264.\n    Default audio codec: aac.\n")
-	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.05 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;-c:v png -f webp=webp muxer supports only codec webp for type video;;-c:v mjpeg -f webp=webp muxer supports only codec webp for type video")
+	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.4 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;-c:v png -f webp=webp muxer supports only codec webp for type video;;-c:v mjpeg -f webp=webp muxer supports only codec webp for type video")
 
 	inst := model.Installation{
 		ID:          "inst-fake-preflight",
@@ -169,13 +175,16 @@ func TestRunnerAllAdaptiveFormatsAndMediaFiltering(t *testing.T) {
 	require.Equal(t, model.PreflightStatusSupported, byKey["hwaccel:cuda"].Status)
 	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:h261"].Status)
 	require.Contains(t, byKey["encoder:h261"].CommandLine, "352x288")
+	require.Contains(t, byKey["encoder:h261"].CommandLine, "-frames:v 10")
 	require.Contains(t, byKey["encoder:h261"].Hint, "352x288")
 	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:mpeg1video"].Status)
 	require.Contains(t, byKey["encoder:mpeg1video"].CommandLine, "rate=25")
 	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:dvdsub"].Status)
 	require.Contains(t, byKey["encoder:dvdsub"].CommandLine, "sample.sup")
 	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:png"].Status)
+	require.Contains(t, byKey["encoder:png"].CommandLine, "-frames:v 1")
 	require.Equal(t, model.PreflightStatusSupported, byKey["encoder:aac"].Status)
+	require.Contains(t, byKey["encoder:aac"].CommandLine, "-t 0.4")
 	require.NotContains(t, byKey, "encoder:vorbis", "experimental encoders excluded from --all")
 	require.Equal(t, model.PreflightStatusDeclaredButFailed, byKey["encoder:av1_amf"].Status)
 
@@ -290,4 +299,85 @@ func TestRunnerAllAdaptiveFormatsAndMediaFiltering(t *testing.T) {
 	require.Len(t, mkvRes.FormatProbes, 1)
 	require.Equal(t, model.PreflightStatusSupported, mkvRes.FormatProbes[0].Status)
 	require.Contains(t, mkvRes.FormatProbes[0].CommandLine, "-f matroska")
+	require.Contains(t, mkvRes.FormatProbes[0].CommandLine, "-frames:v 10")
+	require.Contains(t, mkvRes.FormatProbes[0].CommandLine, "-t 0.4")
+
+	// 8. Companion audio+subtitle auto-muxing on mp4 single video encoder probe + --verify-play.
+	mp4Auto, err := runner.Run(t.Context(), Options{
+		Installation:     inst,
+		Format:           "mp4",
+		Codec:            "libx264",
+		VerifyPlay:       true,
+		NoCache:          true,
+		HardwareOverride: hw,
+	})
+	require.NoError(t, err)
+	require.Len(t, mp4Auto.FormatProbes, 1)
+	require.Equal(t, model.PreflightStatusSupported, mp4Auto.FormatProbes[0].Status)
+	require.Contains(t, mp4Auto.FormatProbes[0].CommandLine, "-c:a aac")
+	require.Contains(t, mp4Auto.FormatProbes[0].CommandLine, "-c:s mov_text")
+}
+
+func TestRoundTripVerificationCatchesSilentMuxerMismatchAndFFplayErrors(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	t.Setenv("OMF_FAKE_ASSERT_HIDE_BANNER", "1")
+	t.Setenv("OMF_FAKE_STDOUT_ENCODERS", "Encoders:\n ------\n V..... libx264  libx264 H.264 (codec h264)\n V..... libvvenc  libvvenc H.266/VVC (codec vvc)\n V..... rv20  RealVideo 2.0\n A..... aac  AAC\n")
+	t.Setenv("OMF_FAKE_STDOUT_MUXERS", "File formats:\n  E rm  RealMedia\n  E mp4  MP4\n")
+	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_RM", "Muxer rm [RealMedia]:\n    Common extensions: rm.\n    Default video codec: rv20.\n    Default audio codec: ac3.\n")
+	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_MP4", "Muxer mp4 [MP4]:\n    Common extensions: mp4.\n    Default video codec: h264.\n    Default audio codec: aac.\n")
+
+	inst := model.Installation{
+		ID:          "inst-fake-verify",
+		FFmpeg:      fake.FFmpegPath,
+		FFprobe:     fake.FFprobePath,
+		FFplay:      fake.FFplayPath,
+		Fingerprint: "fp-fake-verify",
+	}
+	runner := New()
+
+	// 1. libvvenc standalone probe applies 10-bit pixel format and BT.709 color space constraints.
+	vvencRes, err := runner.Run(t.Context(), Options{
+		Installation: inst,
+		Codec:        "libvvenc",
+		NoCache:      true,
+		SkipHardware: true,
+	})
+	require.NoError(t, err)
+	require.Len(t, vvencRes.Checks, 1)
+	require.Equal(t, model.PreflightStatusSupported, vvencRes.Checks[0].Status)
+	require.Contains(t, vvencRes.Checks[0].CommandLine, "-pix_fmt yuv420p10le")
+	require.Contains(t, vvencRes.Checks[0].CommandLine, "-colorspace bt709")
+	require.Contains(t, vvencRes.Checks[0].Hint, "yuv420p10le")
+
+	// 2. Simulate FFmpeg's rm muxer silently tagging libx264 as rv20 with 0 readable frames.
+	t.Setenv("OMF_FAKE_STDOUT_FFPROBE", `{"streams":[{"index":0,"codec_type":"video","codec_name":"rv20","nb_read_frames":"N/A"}],"format":{"format_name":"rm","nb_streams":1}}`)
+	rmRes, err := runner.Run(t.Context(), Options{
+		Installation: inst,
+		Format:       "rm",
+		Codec:        "libx264",
+		NoCache:      true,
+		SkipHardware: true,
+	})
+	require.NoError(t, err)
+	require.Len(t, rmRes.FormatProbes, 1)
+	require.Equal(t, model.PreflightStatusDeclaredButFailed, rmRes.FormatProbes[0].Status)
+	require.Equal(t, ReasonFormatIncompatible, rmRes.FormatProbes[0].FailureReason)
+	require.Contains(t, rmRes.FormatProbes[0].Hint, "rv20")
+
+	// 3. Simulate ffplay reporting playback errors on stderr even while returning exit code 0.
+	t.Setenv("OMF_FAKE_STDOUT_FFPROBE", "")
+	t.Setenv("OMF_FAKE_FFPLAY_STDERR", "[h264 @ 0x1] Invalid data found when processing input")
+	playFailRes, err := runner.Run(t.Context(), Options{
+		Installation: inst,
+		Format:       "mp4",
+		Codec:        "libx264",
+		VerifyPlay:   true,
+		NoCache:      true,
+		SkipHardware: true,
+	})
+	require.NoError(t, err)
+	require.Len(t, playFailRes.FormatProbes, 1)
+	require.Equal(t, model.PreflightStatusDeclaredButFailed, playFailRes.FormatProbes[0].Status)
+	require.Equal(t, ReasonFormatIncompatible, playFailRes.FormatProbes[0].FailureReason)
+	require.Contains(t, playFailRes.FormatProbes[0].Hint, "ffplay")
 }

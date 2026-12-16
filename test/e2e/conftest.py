@@ -118,7 +118,73 @@ func main() {
                 }
             }
         }
+        if name == "ffplay" {
+            if s := os.Getenv("OMF_FAKE_FFPLAY_STDERR"); s != "" {
+                fmt.Fprintln(os.Stderr, s)
+            }
+            return
+        }
+        if name == "ffprobe" {
+            if s := os.Getenv("OMF_FAKE_STDOUT_FFPROBE"); s != "" {
+                fmt.Print(s)
+                return
+            }
+            if len(args) > 0 {
+                if raw, err := os.ReadFile(args[len(args)-1]); err == nil && strings.HasPrefix(string(raw), "{") {
+                    fmt.Print(string(raw))
+                    return
+                }
+            }
+            return
+        }
+        if name == "ffmpeg" && len(args) >= 3 {
+            outPath := args[len(args)-1]
+            if outPath != "-" && !strings.HasPrefix(outPath, "-") {
+                fmtName := "mp4"
+                var streams []string
+                idx := 0
+                for i := 0; i < len(args)-1; i++ {
+                    switch args[i] {
+                    case "-f":
+                        if i+1 < len(args)-1 { fmtName = args[i+1] }
+                    case "-c:v":
+                        if i+1 < len(args)-1 {
+                            streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"video\",\"codec_name\":%q,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
+                            idx++
+                        }
+                    case "-c:a":
+                        if i+1 < len(args)-1 {
+                            streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"audio\",\"codec_name\":%q,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
+                            idx++
+                        }
+                    case "-c:s":
+                        if i+1 < len(args)-1 {
+                            streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"subtitle\",\"codec_name\":%q,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
+                            idx++
+                        }
+                    }
+                }
+                if fmtName != "null" && len(streams) > 0 {
+                    payload := fmt.Sprintf("{\"streams\":[%s],\"format\":{\"format_name\":%q,\"nb_streams\":%d}}\n", strings.Join(streams, ","), fmtName, len(streams))
+                    _ = os.WriteFile(outPath, []byte(payload), 0o644)
+                }
+            }
+        }
         fmt.Printf("%s %s\n", name, arg)
+    }
+}
+func fakeCodecFamily(enc string) string {
+    switch enc {
+    case "libx264", "h264_nvenc", "libopenh264": return "h264"
+    case "libx265", "hevc_nvenc": return "hevc"
+    case "libaom-av1", "libsvtav1", "av1_amf", "av1_nvenc": return "av1"
+    case "libvvenc": return "vvc"
+    case "libwebp", "libwebp_anim": return "webp"
+    case "flv": return "flv1"
+    case "srt": return "subrip"
+    case "dvdsub": return "dvd_subtitle"
+    case "dvbsub": return "dvb_subtitle"
+    default: return enc
     }
 }
 '''
