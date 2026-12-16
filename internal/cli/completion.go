@@ -378,6 +378,25 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			})
 		}
 		return true
+	case "--subtitle-mode":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"soft", "verify soft/embedded container subtitles (default)"},
+			{"burn", "verify hardsub burn-in subtitles (libass / bitmap overlay)"},
+			{"both", "verify both soft/embedded and burned-in subtitles"},
+			{"none", "skip companion subtitle verification"},
+		})
+		return true
+	case "--subtitle-format":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"auto", "auto-select container-compatible subtitle format (default)"},
+			{"srt", "SubRip (.srt) text subtitle fixture"},
+			{"ass", "ASS/SSA (.ass) styled text subtitle fixture"},
+			{"vtt", "WebVTT (.vtt) text subtitle fixture"},
+			{"pgs", "Blu-ray HDMV PGS (.sup) bitmap subtitle fixture"},
+			{"dvdsub", "DVD VobSub (dvdsub) bitmap subtitle fixture"},
+			{"dvbsub", "DVB (dvbsub) bitmap subtitle fixture"},
+		})
+		return true
 	case "--media-type":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"video", "video encoders only"},

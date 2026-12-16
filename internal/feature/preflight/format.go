@@ -3,7 +3,6 @@ package preflight
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -45,7 +44,7 @@ func (r *Runner) runFormatProbes(
 	if err != nil {
 		return nil, nil, err
 	}
-	defer func() { _ = os.RemoveAll(tmpDir) }()
+	defer cleanupProbeDir(tmpDir)
 
 	ffprobe := resolveSiblingTool(opts.Installation.FFprobe, ffmpeg, "ffprobe")
 	ffplay := resolveSiblingTool(opts.Installation.FFplay, ffmpeg, "ffplay")
@@ -157,20 +156,28 @@ func (r *Runner) probeOneFormat(
 	hw *model.HardwareData,
 ) (model.PreflightFormatProbe, bool) {
 	mediaTypes := make([]string, len(task.Encoders))
+	encoderDetails := make([]model.PreflightEncoderDetail, len(task.Encoders))
 	var missing []string
 	for i, enc := range task.Encoders {
-		mediaTypes[i] = declared.encoderMediaType(enc)
+		mt := declared.encoderMediaType(enc)
+		mediaTypes[i] = mt
+		encoderDetails[i] = model.PreflightEncoderDetail{
+			Name:        enc,
+			MediaType:   mt,
+			CodecFamily: declared.encoderCodecFamily(enc),
+		}
 		if !declared.hasEncoder(enc) {
 			missing = append(missing, enc)
 		}
 	}
 
 	probe := model.PreflightFormatProbe{
-		Format:     task.Format,
-		Encoders:   slices.Clone(task.Encoders),
-		MediaTypes: mediaTypes,
-		CodecKey:   task.CodecKey,
-		Declared:   spec.Declared && len(missing) == 0,
+		Format:         task.Format,
+		Encoders:       slices.Clone(task.Encoders),
+		MediaTypes:     mediaTypes,
+		EncoderDetails: encoderDetails,
+		CodecKey:       task.CodecKey,
+		Declared:       spec.Declared && len(missing) == 0,
 	}
 
 	if !probe.Declared {
@@ -206,15 +213,18 @@ func (r *Runner) probeOneFormat(
 		profiles[i] = knownEncoderProfile(enc, mediaTypes[i])
 	}
 
-	// For single video encoder probes in multi-stream containers, automatically
-	// attach a compatible companion audio stream (and companion subtitle stream
-	// when the container supports subtitles). Fall back cleanly to video+audio
-	// or video-only if companion streams cause container issues so a valid video
-	// encoder is never falsely rejected.
+	subMode := normalizeSubtitleMode(opts.SubtitleMode)
+	subFmt := normalizeSubtitleFormat(opts.SubtitleFormat)
+	explicitSubFmt := subFmt != "auto"
+	wantSoftSub := subMode == SubtitleModeSoft || subMode == SubtitleModeBoth
+	wantBurnSub := subMode == SubtitleModeBurn || subMode == SubtitleModeBoth
+	useNoise := declared.hasFilter("noise")
+
 	type streamAttempt struct {
 		encoders   []string
 		mediaTypes []string
 		profiles   []encoderProbeProfile
+		subFormat  string // explicit subtitle format override for companion/soft subtitle
 		companion  bool
 	}
 	buildAttempts := func(primaryProfiles []encoderProbeProfile) []streamAttempt {
@@ -223,12 +233,36 @@ func (r *Runner) probeOneFormat(
 			mediaTypes: mediaTypes,
 			profiles:   primaryProfiles,
 		}
-		if len(task.Encoders) != 1 || mediaTypes[0] != "video" || spec.IsImageExtension {
+		hasVideo := slices.Contains(mediaTypes, "video")
+		hasSub := slices.Contains(mediaTypes, "subtitle")
+		if !hasVideo || spec.IsImageExtension {
+			return []streamAttempt{base}
+		}
+
+		// Explicit --subtitle-format with soft/both mode attaches that exact
+		// subtitle format without silently dropping it on failure.
+		if wantSoftSub && explicitSubFmt && !hasSub {
+			subEnc := softSubtitleEncoderForFormat(subFmt, declared)
+			if subEnc != "" {
+				encs := append(slices.Clone(task.Encoders), subEnc)
+				mts := append(slices.Clone(mediaTypes), "subtitle")
+				profs := append(slices.Clone(primaryProfiles), knownEncoderProfile(subEnc, "subtitle"))
+				return []streamAttempt{{
+					encoders:   encs,
+					mediaTypes: mts,
+					profiles:   profs,
+					subFormat:  subFmt,
+					companion:  false,
+				}}
+			}
+		}
+
+		if len(task.Encoders) != 1 || mediaTypes[0] != "video" {
 			return []streamAttempt{base}
 		}
 		compAudio, compSub := companionFormatStreams(spec, declared)
 		var attempts []streamAttempt
-		if compAudio != "" && compSub != "" {
+		if wantSoftSub && compAudio != "" && compSub != "" {
 			attempts = append(attempts, streamAttempt{
 				encoders:   []string{task.Encoders[0], compAudio, compSub},
 				mediaTypes: []string{"video", "audio", "subtitle"},
@@ -248,13 +282,22 @@ func (r *Runner) probeOneFormat(
 		return attempts
 	}
 
-	runAttempt := func(att streamAttempt, suffix, phase string) (ffexec.Result, []string, string, string, verifyResult, error) {
-		res, args, outPath, skipHint, runErr := r.execFormatProbe(ctx, ffmpeg, tmpDir, idx, suffix, phase, task.CodecKey, att.encoders, spec, att.mediaTypes, att.profiles, opts)
+	runAttempt := func(att streamAttempt, suffix, phase string) (ffexec.Result, []string, string, verifyResult, error) {
+		res, args, outPath, tmpFiles, skipHint, runErr := r.execFormatProbe(
+			ctx, ffmpeg, tmpDir, idx, suffix, phase, task.CodecKey,
+			att.encoders, spec, att.mediaTypes, att.profiles, att.subFormat, useNoise, opts,
+		)
+		defer func() {
+			removeProbeFile(outPath)
+			for _, f := range tmpFiles {
+				removeProbeFile(f)
+			}
+		}()
 		if skipHint != "" || runErr != nil || res.ExitCode != 0 {
-			return res, args, outPath, skipHint, verifyResult{}, runErr
+			return res, args, skipHint, verifyResult{}, runErr
 		}
-		vr := r.verifyFormatOutput(ctx, ffmpeg, ffprobe, ffplay, outPath, task.Encoders, mediaTypes, att.mediaTypes, declared, opts)
-		return res, args, outPath, "", vr, nil
+		vr := r.verifyFormatOutput(ctx, ffmpeg, ffprobe, ffplay, outPath, task.Encoders, mediaTypes, att.encoders, att.mediaTypes, declared, opts)
+		return res, args, "", vr, nil
 	}
 
 	var (
@@ -269,7 +312,7 @@ func (r *Runner) probeOneFormat(
 		attempts := buildAttempts(curProfiles)
 		for ai, att := range attempts {
 			suffix := fmt.Sprintf("%s-%d", tag, ai)
-			res, args, _, skipHint, vr, runErr := runAttempt(att, suffix, phase)
+			res, args, skipHint, vr, runErr := runAttempt(att, suffix, phase)
 			if skipHint != "" {
 				if att.companion {
 					continue
@@ -284,6 +327,33 @@ func (r *Runner) probeOneFormat(
 			lastRunErr = runErr
 			lastVerify = vr
 			if runErr == nil && res.ExitCode == 0 && vr.OK {
+				// Run burn-in hardsub verification when requested for video outputs.
+				if wantBurnSub && !spec.IsImageExtension {
+					videoIdx := slices.Index(mediaTypes, "video")
+					if videoIdx >= 0 {
+						burnFmt := subFmt
+						if burnFmt == "auto" {
+							burnFmt = "ass"
+						}
+						subFixture, subErr := r.prepareSyntheticSubtitle(ctx, ffmpeg, tmpDir, fmt.Sprintf("%03d-%s-burn", idx, suffix), burnFmt, opts)
+						if subErr != nil {
+							lastVerify = verifyResult{
+								OK:     false,
+								Stage:  "subtitle_burn",
+								Reason: ReasonFormatIncompatible,
+								Hint:   "Unable to synthesize subtitle fixture for burn-in verification: " + subErr.Error(),
+							}
+							return false, ""
+						}
+						defer removeProbeFile(subFixture.Path)
+						burnVR := r.verifySubtitleBurnIn(ctx, ffmpeg, tmpDir, fmt.Sprintf("%03d-%s", idx, suffix), task.Encoders[videoIdx], spec, curProfiles[videoIdx], subFixture, declared, opts)
+						probe.DurationMs += burnVR.DurationMs
+						if !burnVR.OK {
+							lastVerify = burnVR
+							return false, ""
+						}
+					}
+				}
 				probe.CommandLine = ffexec.FormatCommand(ffmpeg, args)
 				probe.DurationMs += res.DurationMs + vr.DurationMs
 				probe.ExitCode = res.ExitCode
@@ -291,8 +361,6 @@ func (r *Runner) probeOneFormat(
 				probe.Hint = combineFormatNotes(spec.ResolutionHint, curProfiles)
 				return true, ""
 			}
-			// If a companion multi-stream attempt failed, fall through to the
-			// next simpler attempt (video+audio -> video-only) before giving up.
 			if att.companion {
 				continue
 			}
@@ -330,8 +398,8 @@ func (r *Runner) probeOneFormat(
 		}
 	}
 
-	// If FFmpeg encode exited 0 but round-trip verification (ffprobe / decode / ffplay) failed,
-	// report the verification failure directly.
+	// If FFmpeg encode exited 0 but round-trip verification (ffprobe / decode /
+	// subtitle / burn-in / ffplay) failed, report the verification failure directly.
 	if lastRunErr == nil && lastRes.ExitCode == 0 && !lastVerify.OK && lastVerify.Stage != "" {
 		probe.Status = model.PreflightStatusDeclaredButFailed
 		probe.FailureReason = lastVerify.Reason
@@ -365,6 +433,40 @@ func (r *Runner) probeOneFormat(
 		}
 	}
 	return probe, ffplayMissing
+}
+
+func softSubtitleEncoderForFormat(subFmt string, declared declaredCatalog) string {
+	switch strings.ToLower(strings.TrimSpace(subFmt)) {
+	case "pgs":
+		// FFmpeg demuxes/muxes HDMV PGS via stream copy (no PGS encoder exists).
+		return "copy"
+	case "dvdsub":
+		if declared.hasEncoder("dvdsub") {
+			return "dvdsub"
+		}
+		return "copy"
+	case "dvbsub":
+		if declared.hasEncoder("dvbsub") {
+			return "dvbsub"
+		}
+		return "copy"
+	case "ass":
+		if declared.hasEncoder("ass") {
+			return "ass"
+		}
+	case "vtt":
+		if declared.hasEncoder("webvtt") {
+			return "webvtt"
+		}
+	case "srt":
+		if declared.hasEncoder("srt") {
+			return "srt"
+		}
+		if declared.hasEncoder("subrip") {
+			return "subrip"
+		}
+	}
+	return ""
 }
 
 func companionFormatStreams(spec resolvedFormat, declared declaredCatalog) (audioEnc, subEnc string) {
@@ -401,8 +503,10 @@ func (r *Runner) execFormatProbe(
 	spec resolvedFormat,
 	mediaTypes []string,
 	profiles []encoderProbeProfile,
+	subFormat string,
+	useNoise bool,
 	opts Options,
-) (ffexec.Result, []string, string, string, error) {
+) (ffexec.Result, []string, string, []string, string, error) {
 	ext := spec.FileExt
 	if ext == "" {
 		ext = ".out"
@@ -411,6 +515,7 @@ func (r *Runner) execFormatProbe(
 	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
 
 	var outputOpts []string
+	var tmpFiles []string
 	hasVideoInput := false
 	hasAudioInput := false
 	hasSubInput := false
@@ -431,29 +536,45 @@ func (r *Runner) execFormatProbe(
 				hasAudioInput = true
 			}
 			outputOpts = append(outputOpts, "-t", defaultProbeAudioDuration)
+			outputOpts = append(outputOpts, prof.audioChannelArgs()...)
+			outputOpts = append(outputOpts, prof.audioBitrateArgs()...)
 			outputOpts = append(outputOpts, prof.ExtraOutputArgs...)
 			outputOpts = append(outputOpts, "-c:a", enc)
 		case "subtitle":
 			if !hasSubInput {
-				var subPath string
-				var wErr error
-				if prof.BitmapSubtitle {
-					subPath = filepath.Join(tmpDir, fmt.Sprintf("sub-%03d-%s.sup", idx, suffix))
-					wErr = writeSampleBitmapSubtitle(subPath)
-				} else {
-					subPath = filepath.Join(tmpDir, fmt.Sprintf("sub-%03d-%s.srt", idx, suffix))
-					wErr = writeSampleSubtitle(subPath)
+				chosenFmt := subFormat
+				if chosenFmt == "" {
+					if prof.BitmapSubtitle {
+						chosenFmt = "pgs"
+						if strings.EqualFold(enc, "xsub") {
+							chosenFmt = "dvdsub"
+						}
+					} else {
+						chosenFmt = "srt"
+					}
 				}
+				// When encoding dvdsub/dvbsub from scratch, feed raw HDMV PGS (.sup)
+				// with -fix_sub_duration so the encoded bitmap subtitle preserves the
+				// full 1.0s display duration instead of resetting to 0ms on re-encode.
+				if (strings.EqualFold(enc, "dvdsub") || strings.EqualFold(enc, "dvbsub")) &&
+					(chosenFmt == "dvdsub" || chosenFmt == "dvbsub") {
+					chosenFmt = "pgs"
+				}
+				subFixture, wErr := r.prepareSyntheticSubtitle(ctx, ffmpeg, tmpDir, fmt.Sprintf("%03d-%s", idx, suffix), chosenFmt, opts)
 				if wErr != nil {
-					return ffexec.Result{}, nil, "", "Unable to write sample subtitle file for format probe.", nil
+					return ffexec.Result{}, nil, outPath, tmpFiles, "Unable to write sample subtitle file for format probe: " + wErr.Error(), nil
 				}
-				args = append(args, "-i", subPath)
+				tmpFiles = append(tmpFiles, subFixture.Path)
+				if subFixture.Format == "pgs" {
+					args = append(args, "-fix_sub_duration")
+				}
+				args = append(args, "-i", subFixture.Path)
 				hasSubInput = true
 			}
 			outputOpts = append(outputOpts, "-c:s", enc)
 		default: // video or image
 			if !hasVideoInput {
-				args = append(args, "-f", "lavfi", "-i", prof.videoLavfiSource())
+				args = append(args, "-f", "lavfi", "-i", prof.videoLavfiSource(useNoise))
 				hasVideoInput = true
 			}
 			frames := defaultProbeImageFrames
@@ -467,6 +588,7 @@ func (r *Runner) execFormatProbe(
 				outputOpts = append(outputOpts, "-pix_fmt", "nv12")
 			}
 			outputOpts = append(outputOpts, prof.colorOutputArgs()...)
+			outputOpts = append(outputOpts, prof.videoBitrateArgs()...)
 			outputOpts = append(outputOpts, prof.ExtraOutputArgs...)
 			outputOpts = append(outputOpts, "-c:v", enc)
 		}
@@ -480,7 +602,7 @@ func (r *Runner) execFormatProbe(
 
 	runner := r.execRunner(opts.Timeout)
 	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, phase), ffmpeg, args...)
-	return res, args, outPath, "", runErr
+	return res, args, outPath, tmpFiles, "", runErr
 }
 
 func combineFormatNotes(resolutionHint string, profiles []encoderProbeProfile) string {

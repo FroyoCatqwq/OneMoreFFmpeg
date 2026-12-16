@@ -454,6 +454,9 @@ github.com/sethvargo/go-retry
 | `github.com/google/go-github/v93` | v93.0.0 | **v1.1.2 引入**：GitHub Releases 查询（自更新 + FFmpeg 资产获取） |
 | `github.com/hashicorp/go-retryablehttp` | v0.7.8 | **v1.2.14 引入**：幂等 GET/HEAD HTTP 重试与退避（封装在 `internal/infra/netpolicy/retry.go`，统一供 `selfupdate`/`provider`/`download` 使用，MPL-2.0） |
 | `github.com/maypok86/otter/v2` | v2.4.0 | **v1.1 引入**：内存缓存（封装在 `internal/infra/cache`） |
+| `github.com/asticode/go-astisub` | v0.45.0 | **v1.3.0-pre6 引入**：SRT/ASS/WebVTT 合成字幕夹具生成与软字幕抽取解析校验（MIT） |
+| `github.com/gabriel-vasile/mimetype` | v1.4.16 | **v1.3.0-pre6 引入**：字幕/媒体夹具 MIME 与魔数识别（MIT） |
+| `golang.org/x/mod` | v0.44.0 | **v1.3.0-pre6 引入**：`semver` 比较 Linux `glibc >= 2.28` 启动基线门禁（BSD-3-Clause） |
 | 标准库 `encoding/json/v2` | Go 1.27 内置 | **v1.1 引入**：JSON 编解码（封装在 `internal/infra/output`） |
 
 - **关于 `github.com/bytedance/sonic`**：经评估当前**暂缓引入**；CLI 主链路继续使用 Go 1.27 标准库 `encoding/json/v2` 以避免不必要的可选 JIT/汇编约束并保持纯 Go 跨平台一致性。
@@ -466,6 +469,8 @@ github.com/sethvargo/go-retry
 - `github.com/mattn/go-runewidth` v0.0.33、`github.com/rivo/uniseg` v0.4.7、`github.com/clipperhouse/uax29/v2` v2.7.0（`go-pretty` / `mpb` 终端宽度与 Unicode 宽度依赖）
 - `go.yaml.in/yaml/v3` v3.0.6、`golang.org/x/text` v0.45.0、`golang.org/x/tools` v0.54.0
 - `github.com/google/go-querystring` v1.2.0、`github.com/dlclark/regexp2` v1.12.0
+- `github.com/asticode/go-astikit` v0.20.0、`github.com/asticode/go-astits` v1.8.0（`go-astisub` 依赖，MIT）
+- `golang.org/x/net` v0.65.0（`mimetype` 依赖，BSD-3-Clause）
 
 ### 8.3 开发工具链（不在 go.mod）
 
@@ -490,3 +495,4 @@ github.com/sethvargo/go-retry
 | v1.3.0-pre1 | 新增 `shirou/gopsutil/v4 v4.26.11`、`klauspost/cpuid/v2 v2.4.2`、`ebitengine/purego v0.11.3`、`jaypipes/ghw v0.27.0`（仅 Linux）、`Microsoft/go-winio v0.6.4`（仅 Windows）与 `moby/sys/{mountinfo,sequential,symlink,user}`；支撑实验性 `hardware` 硬件画像与平台底层加固 |
 | v1.3.0-pre2 | 新增 `github.com/expr-lang/expr v1.18.2`（MIT）；支撑实验性 `preflight` 声明式硬件加速决策规则引擎 |
 | v1.3.0-pre3 | 精简 `preflight`（移除 `--prefer` 与推荐引擎，聚焦短链实测与 `--format` 兼容性），`github.com/expr-lang/expr` 暂移出 `go.mod` 并延后至 `v1.4.0-pre1` `--where` 引入；完成 `hardware` / `preflight` 模块化拆分 |
+| v1.3.0-pre6 | 引入 `asticode/go-astisub v0.45.0`（MIT）、`gabriel-vasile/mimetype v1.4.16`（MIT）与 `golang.org/x/mod v0.44.0`（BSD-3-Clause），支撑多格式字幕合成/解析、MIME 识别与 `glibc >= 2.28` 启动门禁；升级 `go-ole v1.3.0`、`plan9stats` 及全部 Python E2E 依赖至最新版本 |

@@ -19,6 +19,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 type RunOptions struct {
@@ -153,6 +154,12 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	}
 	if len(opts.Args) == 0 {
 		opts.Args = []string{"one-more-ffmpeg"}
+	}
+	// Hard-reject unsupported CPU microarchitectures (< x86-64-v2), i386,
+	// Linux glibc < 2.28 / musl, and Windows builds older than 10 1809 / Server 2019.
+	if err := platform.CheckRuntimeBaseline(); err != nil {
+		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
+		return apperrors.ExitCode(err)
 	}
 	generatingCompletion := hasGenerateShellCompletion(opts.Args)
 	var compState completionState
@@ -391,6 +398,7 @@ var takesValue = map[string]bool{
 	"--list": true, "--options": true, "--common-args": true, "--inspect": true,
 	"--codec": true, "--codecs": true, "--encoder": true, "--decoder": true,
 	"--hwaccel": true, "--filter": true, "--format": true, "--media-type": true,
+	"--subtitle-mode": true, "--subtitle-format": true,
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {

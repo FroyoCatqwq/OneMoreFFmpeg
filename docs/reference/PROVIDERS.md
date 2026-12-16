@@ -64,7 +64,7 @@ one-more-ffmpeg install --release release.json --apply   # 默认自动完成 en
 ## 4. 明确不做
 
 - 稳定版（n*）下载安装（待命名规则确定）；
-- 非 x86_64 架构（win32/arm64 等）自动解析；
+- 非 x86_64 架构自动解析（已放弃 `i386`/32 位；未来 ARM 仅规划 `arm64`，当前暂不构建）；
 - Go API / 插件 / JSON-RPC / C ABI；私有制品库；后台自动更新（用户主动 `update` 已支持）。
 
 详见 [`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md) 与 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)。

@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-15" "OneMoreFFmpeg v1.3.0-pre3" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-16" "OneMoreFFmpeg v1.3.0-pre6" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -183,14 +183,14 @@ exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .B hardware [--include-virtual] [--no-runtime-probe] [--json]
 [experimental] Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
 .TP
-.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
-[experimental] Run 10-frame video / 0.4s audio short-chain FFmpeg probes verifying declared vs runnable encoders, decoders, hwaccels, filters, and truly playable output format compatibility via ffprobe + ffmpeg full decode round-trip (and optional headless ffplay playback with
+.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
+[experimental] Run 10-frame noisy YUY2 video / 0.4s 1760Hz audio short-chain FFmpeg probes verifying declared vs runnable encoders (with inline [video]/[audio]/[image]/[subtitle] tags), decoders, hwaccels, filters, and truly playable output format compatibility via ffprobe + ffmpeg full decode round-trip (blackdetect video check, volumedetect audio check, soft/burn-in subtitle verification across SRT/ASS/VTT/mov_text/HDMV PGS/DVD dvdsub/DVB dvbsub, and optional headless ffplay playback with
 .B --verify-play
 ). Bare
 .B preflight
 and bare
 .B --format
-are rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers, adapts probes for resolution/fps/pixel-format/color-space/bitmap-subtitle constraints (h261, h263, mpeg1video, mpeg2video, libvvenc, libx264rgb, prores_ks, dvvideo, dnxhd, dvdsub, etc.), and emits stderr wait reminders after 2s (use
+are rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers, adapts probes for bitrate/resolution/fps/pixel-format/color-space/bitmap-subtitle constraints (h261, h263, mpeg1video, mpeg2video, libvvenc, libx264rgb, prores_ks, dvvideo, dnxhd, libopenh264, g723_1, libopencore_amrnb, sbc, ac3, dvdsub, etc.), immediately cleans per-probe temporary files, and emits stderr wait reminders after 2s (use
 .B --log-level info
 or
 .B debug

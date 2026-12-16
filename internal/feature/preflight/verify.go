@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,7 +17,7 @@ import (
 
 type verifyResult struct {
 	OK                 bool
-	Stage              string // "stat", "ffprobe", "decode", "ffplay"
+	Stage              string // "stat", "ffprobe", "decode", "subtitle_soft", "subtitle_burn", "ffplay"
 	Reason             string
 	Hint               string
 	CommandLine        string
@@ -34,14 +36,24 @@ type ffprobeJSON struct {
 }
 
 type ffprobeStream struct {
-	Index        int    `json:"index"`
-	CodecType    string `json:"codec_type"`
-	CodecName    string `json:"codec_name"`
-	Width        int    `json:"width"`
-	Height       int    `json:"height"`
-	NbReadFrames string `json:"nb_read_frames"`
-	NbFrames     string `json:"nb_frames"`
+	Index         int    `json:"index"`
+	CodecType     string `json:"codec_type"`
+	CodecName     string `json:"codec_name"`
+	Width         int    `json:"width"`
+	Height        int    `json:"height"`
+	SampleRate    string `json:"sample_rate"`
+	Channels      int    `json:"channels"`
+	NbReadFrames  string `json:"nb_read_frames"`
+	NbFrames      string `json:"nb_frames"`
+	NbReadPackets string `json:"nb_read_packets"`
 }
+
+var (
+	volNSamplesPattern  = regexp.MustCompile(`n_samples:\s*(\d+)`)
+	volMaxVolumePattern = regexp.MustCompile(`max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB`)
+	blackDurPattern     = regexp.MustCompile(`black_duration:\s*(\d+(?:\.\d+)?)`)
+	psnrAvgPattern      = regexp.MustCompile(`average:([^\s]+)`)
+)
 
 func resolveSiblingTool(explicit, ffmpegPath, toolName string) string {
 	if p := strings.TrimSpace(explicit); p != "" {
@@ -55,18 +67,18 @@ func resolveSiblingTool(explicit, ffmpegPath, toolName string) string {
 	return ""
 }
 
-// verifyFormatOutput validates that a muxed temporary file is genuinely
-// demuxable and decodable (catching silent muxer mis-tagging such as FFmpeg's
-// `rm` muxer writing H.264/AV1 packets under an `rv20` header):
+// verifyFormatOutput validates that a muxed temporary file genuinely produces
+// visible video pictures, audible audio output, and displayable subtitles:
 //  1. non-empty file size
-//  2. ffprobe stream/codec/frame-count check (when ffprobe is installed)
-//  3. ffmpeg -v error -xerror full decode round-trip
-//  4. optional headless ffplay playback verification (--verify-play)
+//  2. ffprobe stream/codec/dimension/sample-rate/frame/packet check
+//  3. ffmpeg -v info -xerror full decode round-trip with video blackdetect + audio volumedetect
+//  4. soft subtitle extraction (text via go-astisub) or bitmap overlay render (PGS/DVD/DVB/XSUB)
+//  5. optional headless ffplay playback verification (--verify-play)
 func (r *Runner) verifyFormatOutput(
 	ctx context.Context,
 	ffmpeg, ffprobe, ffplay, outPath string,
 	primaryEncoders, primaryMediaTypes []string,
-	allMediaTypes []string,
+	allEncoders, allMediaTypes []string,
 	declared declaredCatalog,
 	opts Options,
 ) verifyResult {
@@ -83,13 +95,14 @@ func (r *Runner) verifyFormatOutput(
 	}
 
 	runner := r.execRunner(opts.Timeout)
+	var probedStreams []ffprobeStream
 
-	// 1. ffprobe demux + stream codec family + readable frame verification.
+	// 1. ffprobe demux + stream codec family + readable frame/packet verification.
 	if ffprobe != "" {
 		probeArgs := []string{
 			"-hide_banner", "-v", "error",
-			"-show_entries", "format=format_name,nb_streams:stream=index,codec_type,codec_name,width,height,nb_read_frames,nb_frames",
-			"-count_frames",
+			"-show_entries", "format=format_name,nb_streams:stream=index,codec_type,codec_name,width,height,sample_rate,channels,nb_read_frames,nb_frames,nb_read_packets",
+			"-count_frames", "-count_packets",
 			"-of", "json",
 			outPath,
 		}
@@ -118,7 +131,8 @@ func (r *Runner) verifyFormatOutput(
 				DurationMs:  totalMs,
 			}
 		}
-		if errMsg := validateFFprobeStreams(probeRes.Stdout, primaryEncoders, primaryMediaTypes, declared); errMsg != "" {
+		streams, errMsg := validateFFprobeStreams(probeRes.Stdout, primaryEncoders, primaryMediaTypes, declared)
+		if errMsg != "" {
 			return verifyResult{
 				OK:          false,
 				Stage:       "ffprobe",
@@ -129,21 +143,28 @@ func (r *Runner) verifyFormatOutput(
 				DurationMs:  totalMs,
 			}
 		}
+		probedStreams = streams
 	}
 
-	// 2. Full decode round-trip via ffmpeg -v error -xerror.
-	subtitleOnly := len(allMediaTypes) > 0
-	for _, mt := range allMediaTypes {
-		if mt != "subtitle" {
-			subtitleOnly = false
-			break
-		}
-	}
+	hasVideo := slices.Contains(allMediaTypes, "video")
+	hasImage := slices.Contains(allMediaTypes, "image")
+	hasAudio := slices.Contains(allMediaTypes, "audio")
+	hasSubtitle := slices.Contains(allMediaTypes, "subtitle")
+	subtitleOnly := hasSubtitle && !hasVideo && !hasImage && !hasAudio
+
+	// 2. Full decode round-trip via ffmpeg -xerror + video picture & audio signal checks.
 	var decArgs []string
 	if subtitleOnly {
 		decArgs = []string{"-hide_banner", "-v", "error", "-xerror", "-i", outPath, "-map", "0", "-c", "copy", "-f", "null", "-"}
 	} else {
-		decArgs = []string{"-hide_banner", "-v", "error", "-xerror", "-i", outPath, "-f", "null", "-"}
+		decArgs = []string{"-hide_banner", "-v", "info", "-xerror", "-i", outPath}
+		if hasVideo && declared.hasFilter("blackdetect") {
+			decArgs = append(decArgs, "-vf", "blackdetect=d=0.25:pix_th=0.05")
+		}
+		if hasAudio && declared.hasFilter("volumedetect") {
+			decArgs = append(decArgs, "-af", "volumedetect")
+		}
+		decArgs = append(decArgs, "-f", "null", "-")
 	}
 	decCtx := ffexec.WithCommandPhase(ctx, "decode")
 	decRes, decErr := runner.Run(decCtx, ffmpeg, decArgs...)
@@ -159,8 +180,48 @@ func (r *Runner) verifyFormatOutput(
 			DurationMs:  totalMs,
 		}
 	}
+	if !subtitleOnly {
+		if hasVideo {
+			if msg := checkDecodedVideoSignal(decRes.Stderr); msg != "" {
+				return verifyResult{
+					OK:          false,
+					Stage:       "decode",
+					Reason:      ReasonFormatIncompatible,
+					Hint:        msg,
+					CommandLine: ffexec.FormatCommand(ffmpeg, decArgs),
+					Stderr:      decRes.Stderr,
+					DurationMs:  totalMs,
+				}
+			}
+		}
+		if hasAudio {
+			if msg := checkDecodedAudioSignal(decRes.Stderr); msg != "" {
+				return verifyResult{
+					OK:          false,
+					Stage:       "decode",
+					Reason:      ReasonFormatIncompatible,
+					Hint:        msg,
+					CommandLine: ffexec.FormatCommand(ffmpeg, decArgs),
+					Stderr:      decRes.Stderr,
+					DurationMs:  totalMs,
+				}
+			}
+		}
+	}
 
-	// 3. Optional headless ffplay playback verification (--verify-play).
+	// 3. Soft / embedded subtitle display verification (text cues via go-astisub
+	// or bitmap overlay rendering for HDMV PGS / DVD dvdsub / DVB dvbsub / XSUB).
+	if hasSubtitle {
+		subCodec := resolveProbedSubtitleCodec(probedStreams, allEncoders, allMediaTypes, declared)
+		subVR := r.verifySoftSubtitleStream(ctx, runner, ffmpeg, outPath, subCodec, declared)
+		totalMs += subVR.DurationMs
+		if !subVR.OK {
+			subVR.DurationMs = totalMs
+			return subVR
+		}
+	}
+
+	// 4. Optional headless ffplay playback verification (--verify-play).
 	if !opts.VerifyPlay {
 		return verifyResult{OK: true, DurationMs: totalMs}
 	}
@@ -172,13 +233,7 @@ func (r *Runner) verifyFormatOutput(
 		return verifyResult{OK: true, DurationMs: totalMs, FFplayMissing: true}
 	}
 
-	audioOnly := len(allMediaTypes) > 0
-	for _, mt := range allMediaTypes {
-		if mt != "audio" {
-			audioOnly = false
-			break
-		}
-	}
+	audioOnly := hasAudio && !hasVideo && !hasImage
 	playArgs := []string{"-hide_banner", "-v", "error"}
 	if audioOnly {
 		playArgs = append(playArgs, "-nodisp")
@@ -205,17 +260,299 @@ func (r *Runner) verifyFormatOutput(
 	return verifyResult{OK: true, DurationMs: totalMs, VerifiedWithFFplay: true}
 }
 
-func validateFFprobeStreams(rawJSON string, encoders, mediaTypes []string, declared declaredCatalog) string {
+func (r *Runner) verifySoftSubtitleStream(
+	ctx context.Context,
+	runner ffexec.Runner,
+	ffmpeg, outPath, subCodec string,
+	declared declaredCatalog,
+) verifyResult {
+	if isBitmapSubtitleCodec(subCodec) {
+		// Verify bitmap subtitle (HDMV PGS / DVD dvdsub / DVB dvbsub / XSUB)
+		// actually decodes and overlays visible pixels onto a black canvas.
+		if !declared.hasFilter("overlay") {
+			return verifyResult{OK: true}
+		}
+		vf := "[0:v][1:s:0]overlay=eof_action=pass"
+		if declared.hasFilter("blackdetect") {
+			vf += ",blackdetect=d=0.4:pix_th=0.05"
+		}
+		args := []string{
+			"-hide_banner", "-v", "info", "-xerror",
+			"-f", "lavfi", "-i", "color=c=black:s=256x256:r=10:d=0.5",
+			"-i", outPath,
+			"-filter_complex", vf,
+			"-frames:v", "5", "-f", "null", "-",
+		}
+		res, err := runner.Run(ffexec.WithCommandPhase(ctx, "subtitle_soft"), ffmpeg, args...)
+		if err != nil || res.ExitCode != 0 {
+			return verifyResult{
+				OK:          false,
+				Stage:       "subtitle_soft",
+				Reason:      ReasonFormatIncompatible,
+				Hint:        fmt.Sprintf("Bitmap subtitle stream (%s) failed decode/overlay display verification.", subCodec),
+				CommandLine: ffexec.FormatCommand(ffmpeg, args),
+				Stderr:      res.Stderr,
+				DurationMs:  res.DurationMs,
+			}
+		}
+		if hasAllBlackDuration(res.Stderr, 0.4) {
+			return verifyResult{
+				OK:          false,
+				Stage:       "subtitle_soft",
+				Reason:      ReasonFormatIncompatible,
+				Hint:        fmt.Sprintf("Bitmap subtitle stream (%s) decoded with no visible pixels on overlay canvas.", subCodec),
+				CommandLine: ffexec.FormatCommand(ffmpeg, args),
+				Stderr:      res.Stderr,
+				DurationMs:  res.DurationMs,
+			}
+		}
+		return verifyResult{OK: true, DurationMs: res.DurationMs}
+	}
+
+	// Text subtitle stream: extract as SRT and confirm via go-astisub that
+	// displayable cue text survived container muxing.
+	args := []string{
+		"-hide_banner", "-v", "error", "-xerror",
+		"-i", outPath, "-map", "0:s:0", "-f", "srt", "-",
+	}
+	res, err := runner.Run(ffexec.WithCommandPhase(ctx, "subtitle_soft"), ffmpeg, args...)
+	if err != nil || res.ExitCode != 0 {
+		return verifyResult{
+			OK:          false,
+			Stage:       "subtitle_soft",
+			Reason:      ReasonFormatIncompatible,
+			Hint:        "Soft subtitle stream was muxed, but FFmpeg failed to decode/extract displayable cues from it.",
+			CommandLine: ffexec.FormatCommand(ffmpeg, args),
+			Stderr:      res.Stderr,
+			DurationMs:  res.DurationMs,
+		}
+	}
+	if _, parseErr := validateExtractedTextSubtitle(res.Stdout); parseErr != nil {
+		return verifyResult{
+			OK:          false,
+			Stage:       "subtitle_soft",
+			Reason:      ReasonFormatIncompatible,
+			Hint:        "Soft subtitle stream decoded without displayable cues: " + parseErr.Error(),
+			CommandLine: ffexec.FormatCommand(ffmpeg, args),
+			Stderr:      res.Stderr,
+			DurationMs:  res.DurationMs,
+		}
+	}
+	return verifyResult{OK: true, DurationMs: res.DurationMs}
+}
+
+// verifySubtitleBurnIn renders a synthetic text (SRT/ASS/VTT via libass) or
+// bitmap (HDMV PGS / DVD dvdsub / DVB dvbsub via overlay) subtitle onto video
+// frames and proves via PSNR against a clean reference that subtitle pixels
+// genuinely appeared on the output picture.
+func (r *Runner) verifySubtitleBurnIn(
+	ctx context.Context,
+	ffmpeg, tmpDir, tag, videoEnc string,
+	spec resolvedFormat,
+	profile encoderProbeProfile,
+	sub syntheticSubtitle,
+	declared declaredCatalog,
+	opts Options,
+) verifyResult {
+	var totalMs int64
+	runner := r.execRunner(opts.Timeout)
+
+	ext := spec.FileExt
+	if ext == "" {
+		ext = ".out"
+	}
+	cleanPath := filepath.Join(tmpDir, fmt.Sprintf("burn-clean-%s%s", tag, ext))
+	burnedPath := filepath.Join(tmpDir, fmt.Sprintf("burn-sub-%s%s", tag, ext))
+	defer removeProbeFile(cleanPath)
+	defer removeProbeFile(burnedPath)
+
+	// Use deterministic YUY2 testsrc2 (no random noise) for A/B PSNR comparison
+	// so any pixel difference between clean and burned is strictly from subtitles.
+	detSrc := profile.videoLavfiSource(false)
+	const burnFrames = "5"
+
+	buildEncodeArgs := func(out string, withSub bool) ([]string, string) {
+		args := []string{"-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", detSrc}
+		if withSub {
+			if sub.IsBitmap {
+				if !declared.hasFilter("overlay") {
+					return nil, "FFmpeg build lacks the 'overlay' filter required to burn in bitmap subtitles (PGS/DVD/DVB)."
+				}
+				args = append(args, "-i", sub.Path, "-filter_complex", "[0:v][1:s:0]overlay=eof_action=pass[v]", "-map", "[v]")
+			} else {
+				filterName := "subtitles"
+				if sub.Format == "ass" && declared.hasFilter("ass") {
+					filterName = "ass"
+				}
+				if !declared.hasFilter(filterName) {
+					return nil, fmt.Sprintf("FFmpeg build lacks the %q filter (libass) required to burn in text subtitles.", filterName)
+				}
+				args = append(args, "-vf", fmt.Sprintf("%s='%s'", filterName, escapeFFmpegFilterPath(sub.Path)))
+			}
+		}
+		args = append(args, "-frames:v", burnFrames)
+		if profile.PixelFormat != "" {
+			args = append(args, "-pix_fmt", profile.PixelFormat)
+		} else if isHardwareEncoder(videoEnc) {
+			args = append(args, "-pix_fmt", "nv12")
+		}
+		args = append(args, profile.colorOutputArgs()...)
+		args = append(args, profile.videoBitrateArgs()...)
+		args = append(args, profile.ExtraOutputArgs...)
+		args = append(args, "-c:v", videoEnc, "-f", spec.MuxerName, out)
+		return args, ""
+	}
+
+	cleanArgs, errMsg := buildEncodeArgs(cleanPath, false)
+	if errMsg != "" {
+		return verifyResult{OK: false, Stage: "subtitle_burn", Reason: ReasonFilterInitFailed, Hint: errMsg}
+	}
+	cleanRes, cleanErr := runner.Run(ffexec.WithCommandPhase(ctx, "subtitle_burn"), ffmpeg, cleanArgs...)
+	totalMs += cleanRes.DurationMs
+	if cleanErr != nil || cleanRes.ExitCode != 0 {
+		return verifyResult{
+			OK:          false,
+			Stage:       "subtitle_burn",
+			Reason:      ReasonFormatIncompatible,
+			Hint:        "Failed to encode clean reference clip for subtitle burn-in verification.",
+			CommandLine: ffexec.FormatCommand(ffmpeg, cleanArgs),
+			Stderr:      cleanRes.Stderr,
+			DurationMs:  totalMs,
+		}
+	}
+
+	burnArgs, errMsg := buildEncodeArgs(burnedPath, true)
+	if errMsg != "" {
+		return verifyResult{OK: false, Stage: "subtitle_burn", Reason: ReasonFilterInitFailed, Hint: errMsg, DurationMs: totalMs}
+	}
+	burnRes, burnErr := runner.Run(ffexec.WithCommandPhase(ctx, "subtitle_burn"), ffmpeg, burnArgs...)
+	totalMs += burnRes.DurationMs
+	if burnErr != nil || burnRes.ExitCode != 0 {
+		return verifyResult{
+			OK:          false,
+			Stage:       "subtitle_burn",
+			Reason:      ReasonFormatIncompatible,
+			Hint:        fmt.Sprintf("Subtitle burn-in (%s) failed during encoding (check libass/fontconfig or bitmap overlay support).", sub.Format),
+			CommandLine: ffexec.FormatCommand(ffmpeg, burnArgs),
+			Stderr:      burnRes.Stderr,
+			DurationMs:  totalMs,
+		}
+	}
+
+	if declared.hasFilter("psnr") {
+		psnrArgs := []string{"-hide_banner", "-v", "info", "-i", burnedPath, "-i", cleanPath, "-lavfi", "psnr", "-f", "null", "-"}
+		psnrRes, psnrErr := runner.Run(ffexec.WithCommandPhase(ctx, "subtitle_burn"), ffmpeg, psnrArgs...)
+		totalMs += psnrRes.DurationMs
+		if psnrErr != nil || psnrRes.ExitCode != 0 {
+			return verifyResult{
+				OK:          false,
+				Stage:       "subtitle_burn",
+				Reason:      ReasonFormatIncompatible,
+				Hint:        "Burned-in subtitle output could not be decoded for visual verification.",
+				CommandLine: ffexec.FormatCommand(ffmpeg, psnrArgs),
+				Stderr:      psnrRes.Stderr,
+				DurationMs:  totalMs,
+			}
+		}
+		if isPSNRIdentical(psnrRes.Stderr) {
+			return verifyResult{
+				OK:          false,
+				Stage:       "subtitle_burn",
+				Reason:      ReasonFormatIncompatible,
+				Hint:        fmt.Sprintf("Subtitle burn-in (%s) produced pixel-identical frames to the clean reference (subtitle did not visibly render; check fonts/libass or overlay timing).", sub.Format),
+				CommandLine: ffexec.FormatCommand(ffmpeg, psnrArgs),
+				Stderr:      psnrRes.Stderr,
+				DurationMs:  totalMs,
+			}
+		}
+	}
+
+	return verifyResult{OK: true, DurationMs: totalMs}
+}
+
+func checkDecodedVideoSignal(stderr string) string {
+	if hasAllBlackDuration(stderr, 0.28) {
+		return "Decoded video stream rendered as solid black frames (no valid picture output)."
+	}
+	return ""
+}
+
+func checkDecodedAudioSignal(stderr string) string {
+	// FFmpeg may reinitialize the filtergraph once after stream start, emitting
+	// an initial `n_samples: 0` before the real decoded summary. Use the max
+	// reported sample count and max volume across all volumedetect blocks.
+	if matches := volNSamplesPattern.FindAllStringSubmatch(stderr, -1); len(matches) > 0 {
+		maxSamples := -1
+		for _, m := range matches {
+			if n, err := strconv.Atoi(m[1]); err == nil && n > maxSamples {
+				maxSamples = n
+			}
+		}
+		if maxSamples == 0 {
+			return "Decoded audio stream produced 0 samples (no audible output)."
+		}
+	}
+	if matches := volMaxVolumePattern.FindAllStringSubmatch(stderr, -1); len(matches) > 0 {
+		bestDB := -999.0
+		found := false
+		for _, m := range matches {
+			if db, err := strconv.ParseFloat(m[1], 64); err == nil {
+				if !found || db > bestDB {
+					bestDB = db
+					found = true
+				}
+			}
+		}
+		if found && bestDB <= -60.0 {
+			return fmt.Sprintf("Decoded audio stream is silent (max_volume=%.1f dB <= -60 dB; expected audible signal).", bestDB)
+		}
+	}
+	return ""
+}
+
+func hasAllBlackDuration(stderr string, thresholdSec float64) bool {
+	for _, m := range blackDurPattern.FindAllStringSubmatch(stderr, -1) {
+		if dur, err := strconv.ParseFloat(m[1], 64); err == nil && dur >= thresholdSec {
+			return true
+		}
+	}
+	return false
+}
+
+func isPSNRIdentical(stderr string) bool {
+	matches := psnrAvgPattern.FindAllStringSubmatch(stderr, -1)
+	if len(matches) == 0 {
+		return false
+	}
+	last := strings.ToLower(strings.TrimSpace(matches[len(matches)-1][1]))
+	return last == "inf"
+}
+
+func resolveProbedSubtitleCodec(streams []ffprobeStream, encoders, mediaTypes []string, declared declaredCatalog) string {
+	for _, st := range streams {
+		if st.CodecType == "subtitle" && st.CodecName != "" {
+			return st.CodecName
+		}
+	}
+	for i, mt := range mediaTypes {
+		if mt == "subtitle" && i < len(encoders) {
+			return declared.encoderCodecFamily(encoders[i])
+		}
+	}
+	return ""
+}
+
+func validateFFprobeStreams(rawJSON string, encoders, mediaTypes []string, declared declaredCatalog) ([]ffprobeStream, string) {
 	trimmed := strings.TrimSpace(rawJSON)
 	if trimmed == "" {
-		return "ffprobe produced empty output while verifying muxed file."
+		return nil, "ffprobe produced empty output while verifying muxed file."
 	}
 	var parsed ffprobeJSON
 	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
-		return "ffprobe returned invalid JSON while verifying muxed file."
+		return nil, "ffprobe returned invalid JSON while verifying muxed file."
 	}
 	if len(parsed.Streams) < len(encoders) {
-		return fmt.Sprintf("ffprobe found %d stream(s), expected at least %d.", len(parsed.Streams), len(encoders))
+		return parsed.Streams, fmt.Sprintf("ffprobe found %d stream(s), expected at least %d.", len(parsed.Streams), len(encoders))
 	}
 
 	for i, enc := range encoders {
@@ -239,25 +576,52 @@ func validateFFprobeStreams(rawJSON string, encoders, mediaTypes []string, decla
 			if !codecFamiliesMatch(wantFamily, enc, st.CodecName) {
 				continue
 			}
-			if wantType != "subtitle" && !streamHasReadableFrames(st) {
-				return fmt.Sprintf("ffprobe demuxed %s stream (%s) with 0 readable frames (corrupt or undecodable output).", wantType, st.CodecName)
+			switch wantType {
+			case "video":
+				if !streamHasReadableFrames(st) {
+					return parsed.Streams, fmt.Sprintf("ffprobe demuxed video stream (%s) with 0 readable frames (corrupt or undecodable output).", st.CodecName)
+				}
+				if st.Width <= 0 || st.Height <= 0 {
+					return parsed.Streams, fmt.Sprintf("ffprobe demuxed video stream (%s) with invalid dimensions %dx%d.", st.CodecName, st.Width, st.Height)
+				}
+			case "audio":
+				if !streamHasReadableFrames(st) {
+					return parsed.Streams, fmt.Sprintf("ffprobe demuxed audio stream (%s) with 0 readable frames (corrupt or undecodable output).", st.CodecName)
+				}
+			case "subtitle":
+				if isBitmapSubtitleCodec(st.CodecName) && !streamHasReadablePackets(st) {
+					return parsed.Streams, fmt.Sprintf("ffprobe demuxed bitmap subtitle stream (%s) with 0 readable packets.", st.CodecName)
+				}
 			}
 			matched = true
 			break
 		}
 		if !matched {
 			if len(seenNames) > 0 {
-				return fmt.Sprintf("container remapped/corrupted %s encoder %q (expected codec %q, ffprobe read %s); output is not genuinely compatible.",
+				return parsed.Streams, fmt.Sprintf("container remapped/corrupted %s encoder %q (expected codec %q, ffprobe read %s); output is not genuinely compatible.",
 					mtype, enc, wantFamily, strings.Join(seenNames, ","))
 			}
-			return fmt.Sprintf("ffprobe found no playable %s stream for encoder %q in muxed output.", mtype, enc)
+			return parsed.Streams, fmt.Sprintf("ffprobe found no playable %s stream for encoder %q in muxed output.", mtype, enc)
 		}
 	}
-	return ""
+	return parsed.Streams, ""
 }
 
 func streamHasReadableFrames(st ffprobeStream) bool {
 	for _, raw := range []string{st.NbReadFrames, st.NbFrames} {
+		raw = strings.TrimSpace(raw)
+		if raw == "" || strings.EqualFold(raw, "N/A") {
+			continue
+		}
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func streamHasReadablePackets(st ffprobeStream) bool {
+	for _, raw := range []string{st.NbReadPackets, st.NbReadFrames, st.NbFrames} {
 		raw = strings.TrimSpace(raw)
 		if raw == "" || strings.EqualFold(raw, "N/A") {
 			continue
@@ -307,6 +671,8 @@ func canonicalCodecAlias(name string) string {
 		return "a64_multi5"
 	case "real_144", "ra_144":
 		return "ra_144"
+	case "pgs", "pgssub", "hdmv_pgs_subtitle":
+		return "hdmv_pgs_subtitle"
 	case "dvdsub", "dvd_subtitle":
 		return "dvd_subtitle"
 	case "dvbsub", "dvb_subtitle":

@@ -2,7 +2,6 @@ package preflight
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -28,6 +27,8 @@ func computePreflightFingerprint(opts Options, scope string, hw *model.HardwareD
 		"media_types=" + strings.Join(normalizeMediaTypes(opts.MediaTypes), ","),
 		"timeout=" + opts.Timeout.String(),
 		"format=" + opts.Format,
+		"subtitle_mode=" + normalizeSubtitleMode(opts.SubtitleMode),
+		"subtitle_format=" + normalizeSubtitleFormat(opts.SubtitleFormat),
 		fmt.Sprintf("verify_play=%t", opts.VerifyPlay),
 		"codec=" + opts.Codec,
 		"codecs=" + strings.Join(opts.Codecs, ","),
@@ -45,38 +46,6 @@ func computePreflightFingerprint(opts Options, scope string, hw *model.HardwareD
 		}
 	}
 	return checksum.SumHex([]byte(strings.Join(parts, "\n")))
-}
-
-func createProbeTempDir(opts Options, prefix string) (string, error) {
-	if dir, err := os.MkdirTemp("", prefix); err == nil {
-		return dir, nil
-	}
-	var fallbacks []string
-	if strings.TrimSpace(opts.CacheDir) != "" {
-		fallbacks = append(fallbacks, opts.CacheDir)
-	}
-	if strings.TrimSpace(opts.DataRoot) != "" {
-		fallbacks = append(fallbacks, filepath.Join(opts.DataRoot, "tmp"))
-	}
-	if base, err := paths.CacheDir(); err == nil && base != "" {
-		fallbacks = append(fallbacks, filepath.Join(base, "tmp"))
-	}
-	var lastErr error
-	for _, base := range fallbacks {
-		if err := os.MkdirAll(base, 0o755); err != nil {
-			lastErr = err
-			continue
-		}
-		if dir, err := os.MkdirTemp(base, prefix); err == nil {
-			return dir, nil
-		} else {
-			lastErr = err
-		}
-	}
-	if lastErr == nil {
-		lastErr = fmt.Errorf("no writable temporary directory available")
-	}
-	return "", apperrors.New(apperrors.E5009, "cannot create temporary directory for preflight probe").WithCause(lastErr.Error())
 }
 
 func resolvePreflightCacheDir(explicit string) (string, error) {

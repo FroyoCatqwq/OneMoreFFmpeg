@@ -155,10 +155,10 @@ one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统�
 
 ### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`，`v1.3.0-pre5` 实验性）
 
-`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 **10 帧视频 / 0.4s 音频**（静态图 1 帧）短链实测验证“FFmpeg 声明支持 vs 本机真实可运行”，所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建的声明列表推导，拒绝写死固定编码器列表，输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `format_incompatible` / `timeout`）：
+`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）通过零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测验证“FFmpeg 声明支持 vs 本机真实可运行”，所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建的声明列表推导，拒绝写死固定编码器列表；终端输出以行内紧凑标签清晰标识媒体类型（如 `mp4  [video] libx264 + [audio] libmp3lame  supported  617ms`），输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因（`no_device` / `permission_denied` / `driver_version_unsupported` / `missing_runtime` / `hardware_feature_unsupported` / `pixel_format_mismatch` / `filter_init_failed` / `format_incompatible` / `timeout`）：
 
 > **必填参数规则（`v1.3.0-pre4+`）**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
-> **真可播校验与慢探测等待提示（`v1.3.0-pre5`）**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、可读帧数 > 0）+ `ffmpeg -xerror` 完整解码回环**，彻底拦截 `rm` 等封装器静默改标导致的假兼容；可选 `--verify-play` 追加无头 `ffplay` 实播校验（自动设置 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`）。多流容器单视频编码探测会自动附带兼容伴随音频与字幕流一起封装验证（若伴随流异常则自动降级，避免误伤主视频编码）。任意探测耗时超过 **2 秒** 时会自动向 `stderr` 输出进度与等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
+> **真画/真声/真字幕与临时文件清理（`v1.3.0-pre6`）**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、分辨率与可读帧/包数 > 0）+ `ffmpeg -xerror` 完整解码回环（视频 `blackdetect` 防黑屏、音频 `volumedetect` 防静音/0 采样、软字幕 `go-astisub` 抽取或位图 `overlay` 显画校验）**；可通过 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 组合验证外嵌软字幕与压制硬字幕（经 `subtitles`/`ass`/`overlay` + `psnr` 像素差异校验，覆盖 SRT/ASS/WebVTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）；可选 `--verify-play` 追加无头 `ffplay` 实播校验。单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
 
 ```bash
 # 全量实测：--all 探测当前 FFmpeg 声明的全部非实验性编码器（video/audio/image/subtitle）+ hwaccels
@@ -167,17 +167,21 @@ one-more-ffmpeg preflight --all --media-type video,audio        # 按媒体类�
 one-more-ffmpeg preflight --scope hardware                      # 全部已声明硬件后端与硬件编码器
 
 # 按真实 FFmpeg 编码器名称实测：--codec 查单个，--codecs（别名 --encoder）查多个或 all
-# 对有特定分辨率/帧率/像素格式/色彩空间/采样率/位图字幕要求的编码器自动自适应探测并附带 note 说明：
+# 对有特定分辨率/帧率/码率/像素格式/色彩空间/采样率/位图字幕要求的编码器自动自适应探测并附带 note 说明：
 one-more-ffmpeg preflight --codec h264_nvenc
-one-more-ffmpeg preflight --codecs h261,h263,h263p,mpeg1video,mpeg2video,libvvenc,libx264rgb,prores_ks,dvvideo,dnxhd,g726,dvdsub,dvbsub,xsub
+one-more-ffmpeg preflight --codecs h261,h263,h263p,mpeg1video,mpeg2video,libvvenc,libx264rgb,prores_ks,dvvideo,dnxhd,libopenh264,g723_1,libopencore_amrnb,sbc,ac3,dvdsub,dvbsub,xsub
 one-more-ffmpeg preflight --decoder h264_cuvid,h264 --filter bwdif_cuda,yadif
 one-more-ffmpeg --raw preflight --codec av1_vulkan --no-cache   # 附带完整 FFmpeg 原始 stderr（识别 lavapipe 等软 Vulkan 限制）
 
 # 输出格式 × 编码器兼容性短链实测（--format 必须搭配 --codec / --codecs / --all）
 # 支持真实 FFmpeg muxer 以及常见图像/容器扩展名（jpg、png、bmp、mkv、ts、m4a、vtt 等自动映射并校验编码族）
-# 默认执行 ffprobe + ffmpeg 解码回环；加 --verify-play 追加无头 ffplay 实播校验
-one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac --verify-play
+# 默认执行 ffprobe + ffmpeg 真画/真声/软字幕解码回环；加 --verify-play 追加无头 ffplay 实播校验
+one-more-ffmpeg preflight --format mp4 --codecs libx264+libmp3lame,mpeg1video+mp2,libx264+aac,flv+aac --verify-play
 one-more-ffmpeg preflight --format mp4 --all --media-type video,audio
+one-more-ffmpeg preflight --format mp4 --codec libx264 --subtitle-mode burn --subtitle-format ass         # 验证 ASS 压制硬字幕（libass + PSNR 像素差异）
+one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format pgs    # 验证蓝光 HDMV PGS 软字幕 + 位图压制
+one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format dvdsub # 验证 DVD dvdsub 软字幕 + 位图压制
+one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format srt    # 验证 SRT 软字幕抽取 + 压制硬字幕
 one-more-ffmpeg preflight --format rm --all                     # 仅保留真实可解码播放的 RealMedia 编码器（rv10/rv20/ac3/aac/real_144）
 one-more-ffmpeg preflight --format webp --all                   # 终端默认只展示 supported，折叠不兼容计数（--raw/--json 保留全量）
 one-more-ffmpeg preflight --format jpg --all                    # 自动通过 image2 (.jpg) 校验 mjpeg 编码族

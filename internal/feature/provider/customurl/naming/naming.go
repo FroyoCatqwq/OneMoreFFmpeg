@@ -40,7 +40,7 @@ var (
 	licenses    = []string{"gpl", "lgpl", "nonfree", "custom"}
 	releaseTyps = []string{"stable", "snapshot"}
 	oses        = []string{"windows", "linux", "darwin", "freebsd", "openbsd", "netbsd", "android"}
-	arches      = []string{"amd64", "arm64", "386", "arm", "ppc64le", "riscv64", "s390x"}
+	arches      = []string{"amd64", "arm64", "arm", "ppc64le", "riscv64", "s390x"}
 	linkages    = []string{"static", "shared"}
 	formats     = []string{"zip", "tar.gz", "tar.xz", "tar.zst"}
 )

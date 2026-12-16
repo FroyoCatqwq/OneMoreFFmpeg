@@ -191,6 +191,23 @@ func main() {
 		return
 	}
 	if name == "ffmpeg" && len(args) >= 3 {
+		joined := strings.Join(args, " ")
+		// Soft-subtitle SRT extraction probe (-f srt -)
+		if strings.Contains(joined, "-f srt -") {
+			fmt.Print("1\n00:00:00,000 --> 00:00:01,500\nOneMoreFFmpeg Preflight Subtitle\n")
+			return
+		}
+		// Burn-in PSNR visual diff probe (-lavfi psnr)
+		if strings.Contains(joined, "-lavfi psnr") {
+			fmt.Fprintln(os.Stderr, "[Parsed_psnr_0 @ 0x0] PSNR y:32.10 u:40.20 v:40.20 average:34.50 min:30.00 max:38.00")
+			return
+		}
+		// Audio volumedetect probe (-af volumedetect)
+		if strings.Contains(joined, "volumedetect") {
+			fmt.Fprintln(os.Stderr, "[Parsed_volumedetect_0 @ 0x0] n_samples: 19200")
+			fmt.Fprintln(os.Stderr, "[Parsed_volumedetect_0 @ 0x0] mean_volume: -3.0 dB")
+			fmt.Fprintln(os.Stderr, "[Parsed_volumedetect_0 @ 0x0] max_volume: -1.0 dB")
+		}
 		outPath := args[len(args)-1]
 		if outPath != "-" && !strings.HasPrefix(outPath, "-") {
 			fmtName := "mp4"
@@ -204,17 +221,17 @@ func main() {
 					}
 				case "-c:v":
 					if i+1 < len(args)-1 {
-						streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"video\",\"codec_name\":%q,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
+						streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"video\",\"codec_name\":%q,\"width\":256,\"height\":256,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
 						idx++
 					}
 				case "-c:a":
 					if i+1 < len(args)-1 {
-						streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"audio\",\"codec_name\":%q,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
+						streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"audio\",\"codec_name\":%q,\"sample_rate\":\"48000\",\"channels\":2,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
 						idx++
 					}
 				case "-c:s":
 					if i+1 < len(args)-1 {
-						streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"subtitle\",\"codec_name\":%q,\"nb_read_frames\":\"1\"}", idx, fakeCodecFamily(args[i+1])))
+						streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"subtitle\",\"codec_name\":%q,\"nb_read_frames\":\"1\",\"nb_read_packets\":\"2\"}", idx, fakeCodecFamily(args[i+1])))
 						idx++
 					}
 				}
@@ -247,6 +264,8 @@ func fakeCodecFamily(enc string) string {
 		return "dvd_subtitle"
 	case "dvbsub":
 		return "dvb_subtitle"
+	case "copy":
+		return "hdmv_pgs_subtitle"
 	default:
 		return enc
 	}

@@ -19,6 +19,7 @@ permissions:
 
 env:
   CGO_ENABLED: "0"
+  GOAMD64: "v2"
   GO_VERSION: "1.27.x"
   PYTHON_VERSION: "3.15"
   GOLANGCI_LINT_VERSION: "v2.16.0"

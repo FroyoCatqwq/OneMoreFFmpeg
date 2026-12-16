@@ -2,9 +2,9 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre1`](docs/releases/release-v1.3.0-pre1.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre6`](docs/releases/release-v1.3.0-pre6.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
-- **支持平台**：Windows x64 / Linux x86_64 · **许可证**：`GPL-3.0-only`
+- **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`) · 已移除 `i386`（未来 ARM 仅规划 `arm64`） · **许可证**：`GPL-3.0-only`
 
 > **第一次使用？** 请先阅读 [`新手上手指南 (HOWTO.md)`](docs/guides/HOWTO.md) 或从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载二进制并按 `SHA256SUMS.txt` 校验（不提供 Scoop/dnf/RPM 包）。
 > 默认拉取 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) 的 **master 最新快照 / gpl / static / x86_64**（稳定版 `n*` 暂不支持；系统要求见[上游 README](https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme)）。
@@ -64,14 +64,17 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 自动检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
-# 实验性本机硬件画像（v1.3.0-pre1/pre5）与 10 帧短链实测预检 / 真可播格式校验（v1.3.0-pre5）
+# 实验性本机硬件画像（v1.3.0-pre1/pre6）与高噪 YUY2 / 多格式字幕真可播预检（v1.3.0-pre6）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels
 one-more-ffmpeg preflight --all --media-type video,audio                          # 按媒体类型筛选全量探测
-one-more-ffmpeg preflight --codecs h261,h263,mpeg1video,mpeg2video,libvvenc,dvdsub # 自适应分辨率/帧率/像素格式/色彩空间/位图字幕约束实测
-one-more-ffmpeg preflight --format mp4 --codecs mpeg1video+mp2,libx264+aac,flv+aac --verify-play # 10 帧多流 + ffprobe/解码回环 + 可选无头 ffplay 实播校验
-one-more-ffmpeg preflight --format rm --all                                       # ffprobe + 解码回环精准筛出真可播编码器（剔除静默改标假兼容）
+one-more-ffmpeg preflight --codecs h261,mpeg2video,libvvenc,g723_1,libopencore_amrnb,dnxhd,dvdsub # 自适应分辨率/帧率/码率/像素格式/色彩空间/位图字幕约束实测
+one-more-ffmpeg preflight --format mp4 --codecs libx264+libmp3lame,libx264+aac --verify-play      # 行内媒体类型标签 + 10 帧高噪 YUY2/高音音频 + ffprobe/解码回环 + 可选无头 ffplay
+one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format pgs    # 蓝光 HDMV PGS 软字幕 + 压制硬字幕真显画校验
+one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format dvdsub # DVD 光盘字幕软封装 + 压制硬字幕真显画校验
+one-more-ffmpeg preflight --format mp4 --codec libx264 --subtitle-mode burn --subtitle-format ass         # ASS 硬字幕压制 + PSNR 像素差异校验
+one-more-ffmpeg preflight --format rm --all                                       # ffprobe + 真画/真声解码回环精准筛出真可播编码器
 one-more-ffmpeg preflight --format jpg --all                                      # 自动解析图像/容器扩展名（jpg/png/mkv 等）并校验编码族
 one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264 --verify-play # 在 stderr 追踪全部系统探测与 ffmpeg/ffprobe/ffplay 真实指令
 
@@ -138,10 +141,10 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 
 | 项 | 决策 |
 |---|---|
-| 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27.5`，CI 采用 `1.27.x` 最新补丁版本，`CGO_ENABLED=0` 交叉编译 |
-| 目标平台 | Windows x64 + Linux x86_64 |
+| 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27.5`，CI 采用 `1.27.x` 最新补丁版本，`CGO_ENABLED=0` + `GOAMD64=v2` 交叉编译 |
+| 目标平台 | Windows 10 1809 / Server 2019+ (x64, `x86-64-v2`) + Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`)；放弃 `i386` 与 `x86-64-v1`；未来 ARM 仅规划 `arm64`（暂不构建） |
 | CLI 命名 | `one-more-ffmpeg`（一键命令内置别名 `one-install` / `one-uninstall`；文档中的 `omf` 为用户自定义 alias） |
-| 核心依赖 | `urfave/cli/v3`、`vbauerster/mpb/v8`、`go-pretty/v6/table`、`pelletier/go-toml/v2`、`log/slog` + `tint`、标准库 `encoding/json/v2` |
+| 核心依赖 | `urfave/cli/v3`、`vbauerster/mpb/v8`、`go-pretty/v6/table`、`pelletier/go-toml/v2`、`asticode/go-astisub`、`gabriel-vasile/mimetype`、`ebitengine/purego`、`klauspost/cpuid/v2`、`log/slog` + `tint`、标准库 `encoding/json/v2` |
 | 安装来源 | 默认 `official`（FFmpeg-Builds `latest`，gpl/static/x86_64）+ 可选自定义 URL（`http`/`https`）；`nonfree` 仅限本地使用 |
 | 外部集成 | 仅调用 CLI 可执行文件，由 [`freeze_test.go`](internal/core/contracts/freeze_test.go) 守护契约冻结 |
 | 版本规范 | SemVer；schema / 错误码 / 目录布局显式版本化，见 [`VERSIONING.md`](docs/reference/VERSIONING.md) |
@@ -161,7 +164,7 @@ go run ./cmd/one-more-ffmpeg capabilities --dir C:/Tools/FFmpeg/bin --json --no-
 
 - **质量门禁与全量 E2E**：`mise run quality`、`mise run e2e-all`
 - **Docker 全新环境验证**：`docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh`
-- **双平台交叉编译**：`CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/one-more-ffmpeg`（Linux 同理设为 `GOOS=linux`）
+- **双平台交叉编译**：`CGO_ENABLED=0 GOAMD64=v2 GOOS=windows GOARCH=amd64 go build ./cmd/one-more-ffmpeg`（Linux 同理设为 `GOOS=linux`）
 
 ---
 

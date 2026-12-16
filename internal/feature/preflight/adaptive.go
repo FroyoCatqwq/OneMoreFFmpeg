@@ -2,9 +2,7 @@ package preflight
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,8 +29,10 @@ type encoderProbeProfile struct {
 	ColorPrimaries  string // e.g. "bt709"
 	ColorTrc        string // e.g. "bt709"
 	ColorRange      string // e.g. "tv", "pc"
+	VideoBitrate    string // e.g. "90M", "500k"
 	SampleRate      int    // e.g. 8000, 16000, 22050, 44100, 48000
 	ChannelLayout   string // e.g. "mono", "stereo"
+	AudioBitrate    string // e.g. "6300", "12.2k", "23.85k", "192k"
 	ExtraOutputArgs []string
 	BitmapSubtitle  bool
 	Note            string // concise human-readable constraint note when non-default
@@ -55,7 +55,33 @@ func (p encoderProbeProfile) colorOutputArgs() []string {
 	return args
 }
 
-func (p encoderProbeProfile) videoLavfiSource() string {
+func (p encoderProbeProfile) videoBitrateArgs() []string {
+	if strings.TrimSpace(p.VideoBitrate) == "" {
+		return nil
+	}
+	return []string{"-b:v", strings.TrimSpace(p.VideoBitrate)}
+}
+
+func (p encoderProbeProfile) audioBitrateArgs() []string {
+	if strings.TrimSpace(p.AudioBitrate) == "" {
+		return nil
+	}
+	return []string{"-b:a", strings.TrimSpace(p.AudioBitrate)}
+}
+
+func (p encoderProbeProfile) audioChannelArgs() []string {
+	switch strings.ToLower(strings.TrimSpace(p.ChannelLayout)) {
+	case "mono", "1", "1c":
+		return []string{"-ac", "1"}
+	default:
+		return []string{"-ac", "2"}
+	}
+}
+
+// videoLavfiSource synthesizes high-entropy noisy YUY2 (yuyv422) test video so
+// rate control, pixel-format conversion, and visual decode checks are exercised
+// against realistic noisy frames rather than trivial flat colors.
+func (p encoderProbeProfile) videoLavfiSource(useNoise bool) string {
 	size := p.VideoSize
 	if size == "" {
 		size = "256x256"
@@ -64,19 +90,21 @@ func (p encoderProbeProfile) videoLavfiSource() string {
 	if rate == "" {
 		rate = "30"
 	}
-	return fmt.Sprintf("testsrc2=size=%s:rate=%s", size, rate)
+	if useNoise {
+		return fmt.Sprintf("testsrc2=size=%s:rate=%s,noise=alls=20:allf=t+u,format=yuyv422", size, rate)
+	}
+	return fmt.Sprintf("testsrc2=size=%s:rate=%s,format=yuyv422", size, rate)
 }
 
+// audioLavfiSource synthesizes a high-pitched (1760Hz, safe below 8kHz Nyquist),
+// high-amplitude audible sine tone so real audio output can be verified via
+// volumedetect instead of silent anullsrc.
 func (p encoderProbeProfile) audioLavfiSource() string {
 	sr := p.SampleRate
 	if sr <= 0 {
 		sr = 48000
 	}
-	cl := p.ChannelLayout
-	if cl == "" {
-		cl = "stereo"
-	}
-	return fmt.Sprintf("anullsrc=r=%d:cl=%s", sr, cl)
+	return fmt.Sprintf("sine=frequency=1760:sample_rate=%d:duration=1", sr)
 }
 
 // knownEncoderProfile returns standard-mandated probe parameters for codecs
@@ -158,11 +186,16 @@ func knownEncoderProfile(enc, mediaType string) encoderProbeProfile {
 		}
 	case "dnxhd":
 		return encoderProbeProfile{
-			VideoSize:       "1280x720",
-			VideoRate:       "25",
-			PixelFormat:     "yuv422p",
-			ExtraOutputArgs: []string{"-b:v", "90M"},
-			Note:            "requires valid DNxHD profile (e.g. 1280x720@25fps yuv422p -b:v 90M)",
+			VideoSize:    "1280x720",
+			VideoRate:    "25",
+			PixelFormat:  "yuv422p",
+			VideoBitrate: "90M",
+			Note:         "requires valid DNxHD profile (e.g. 1280x720@25fps yuv422p -b:v 90M)",
+		}
+	case "libopenh264":
+		return encoderProbeProfile{
+			VideoBitrate: "500k",
+			Note:         "bitrate-controlled H.264 encoder (e.g. -b:v 500k)",
 		}
 	case "xface":
 		return encoderProbeProfile{
@@ -185,26 +218,85 @@ func knownEncoderProfile(enc, mediaType string) encoderProbeProfile {
 		return encoderProbeProfile{
 			SampleRate:    8000,
 			ChannelLayout: "mono",
-			Note:          "requires 8000Hz mono audio",
+			AudioBitrate:  "12.2k",
+			Note:          "requires 8000Hz mono audio with AMR-NB bitrate (4.75k..12.2k, e.g. 12.2k)",
 		}
-	case "libvo_amrwbenc", "amr_wb", "g722":
+	case "libvo_amrwbenc", "amr_wb":
 		return encoderProbeProfile{
 			SampleRate:    16000,
 			ChannelLayout: "mono",
-			Note:          "requires 16000Hz mono audio",
+			AudioBitrate:  "23.85k",
+			Note:          "requires 16000Hz mono audio with AMR-WB bitrate (6.6k..23.85k, e.g. 23.85k)",
+		}
+	case "g722":
+		return encoderProbeProfile{
+			SampleRate:    16000,
+			ChannelLayout: "mono",
+			AudioBitrate:  "64k",
+			Note:          "requires 16000Hz mono audio (64k)",
 		}
 	case "g726", "g726le":
 		return encoderProbeProfile{
 			SampleRate:    8000,
 			ChannelLayout: "mono",
-			Note:          "requires 8000Hz audio under strict compliance",
+			AudioBitrate:  "32k",
+			Note:          "requires 8000Hz audio with G.726 bitrate (16k/24k/32k/40k)",
 		}
 	case "g723_1":
 		return encoderProbeProfile{
-			SampleRate:      8000,
-			ChannelLayout:   "mono",
-			ExtraOutputArgs: []string{"-b:a", "6300"},
-			Note:            "requires 8000Hz mono audio with valid G.723.1 bitrate (6300 or 5300)",
+			SampleRate:    8000,
+			ChannelLayout: "mono",
+			AudioBitrate:  "6300",
+			Note:          "requires 8000Hz mono audio with valid G.723.1 bitrate (6300 or 5300)",
+		}
+	case "libgsm", "libgsm_ms":
+		return encoderProbeProfile{
+			SampleRate:    8000,
+			ChannelLayout: "mono",
+			AudioBitrate:  "13k",
+			Note:          "requires 8000Hz mono audio with 13k GSM bitrate",
+		}
+	case "libilbc":
+		return encoderProbeProfile{
+			SampleRate:    8000,
+			ChannelLayout: "mono",
+			AudioBitrate:  "15.2k",
+			Note:          "requires 8000Hz mono audio with iLBC bitrate (13.33k or 15.2k)",
+		}
+	case "sbc":
+		return encoderProbeProfile{
+			SampleRate:    48000,
+			ChannelLayout: "stereo",
+			AudioBitrate:  "328k",
+			Note:          "requires Bluetooth SBC sample rate (16/32/44.1/48kHz) and valid bitrate (e.g. 328k)",
+		}
+	case "dca":
+		return encoderProbeProfile{
+			SampleRate:    48000,
+			ChannelLayout: "stereo",
+			AudioBitrate:  "384k",
+			Note:          "requires DTS sample rate and valid bitrate (e.g. 384k)",
+		}
+	case "real_144":
+		return encoderProbeProfile{
+			SampleRate:    8000,
+			ChannelLayout: "mono",
+			AudioBitrate:  "8k",
+			Note:          "requires 8000Hz mono audio (8k)",
+		}
+	case "ac3", "ac3_fixed", "eac3":
+		return encoderProbeProfile{
+			SampleRate:    48000,
+			ChannelLayout: "stereo",
+			AudioBitrate:  "192k",
+			Note:          "requires standard AC-3 sample rate (32/44.1/48kHz) and standard bitrate (e.g. 192k)",
+		}
+	case "mp2", "mp2fixed", "libtwolame":
+		return encoderProbeProfile{
+			SampleRate:    48000,
+			ChannelLayout: "stereo",
+			AudioBitrate:  "192k",
+			Note:          "requires MPEG Layer II sample rate and standard bitrate (e.g. 192k)",
 		}
 	case "nellymoser":
 		return encoderProbeProfile{
@@ -233,6 +325,8 @@ var (
 	stderrSizePattern       = regexp.MustCompile(`\b(\d{2,4}x\d{2,4})\b`)
 	stderrSampleRatePattern = regexp.MustCompile(`\b(8000|11025|12000|16000|22050|24000|32000|44100|48000)\s*(?:hz|khz)?\b`)
 	stderrKHzPattern        = regexp.MustCompile(`\b(\d+)\s*khz\b`)
+	stderrBitratePattern    = regexp.MustCompile(`(?i)\b(\d+(?:\.\d+)?)\s*(kbps|kbit/s|k|mbps|mbit/s|m|bps)\b`)
+	stderrRawBpsPattern     = regexp.MustCompile(`\b(4750|5150|5300|5900|6300|6600|6700|7400|7950|8000|10200|12200|13000|13330|15200|16000|24000|32000|48000|64000|96000|128000|192000|256000|320000|384000)\b`)
 )
 
 // deriveRetryProfileFromFailure inspects FFmpeg stderr (and optionally
@@ -307,6 +401,29 @@ func (r *Runner) deriveRetryProfileFromFailure(
 			prev.ChannelLayout != "mono" {
 			next.ChannelLayout = "mono"
 			notes = append(notes, "layout=mono")
+			changed = true
+		}
+	}
+
+	// 3b. Audio/video bitrate constraints from stderr (e.g. "Bitrate 128000 is not allowed, valid bitrates are 12.2k...").
+	if strings.Contains(lower, "bitrate") || strings.Contains(lower, "bit_rate") || strings.Contains(lower, "bit rate") {
+		if br := extractBitrateHintFromStderr(stderr); br != "" {
+			if mediaType == "audio" && br != prev.AudioBitrate {
+				next.AudioBitrate = br
+				notes = append(notes, "audio_bitrate="+br)
+				changed = true
+			} else if (mediaType == "video" || mediaType == "image") && br != prev.VideoBitrate {
+				next.VideoBitrate = br
+				notes = append(notes, "video_bitrate="+br)
+				changed = true
+			}
+		} else if mediaType == "audio" && prev.AudioBitrate == "" {
+			next.AudioBitrate = "64k"
+			notes = append(notes, "audio_bitrate=64k")
+			changed = true
+		} else if mediaType == "video" && prev.VideoBitrate == "" {
+			next.VideoBitrate = "1M"
+			notes = append(notes, "video_bitrate=1M")
 			changed = true
 		}
 	}
@@ -461,54 +578,39 @@ func isNativeFormatOnlyAudioFailure(stderr string) bool {
 	return strings.Contains(lower, "conversion to dsd is not supported")
 }
 
-// writeSampleBitmapSubtitle writes a minimal valid 1x1 Blu-ray PGS (.sup)
-// bitmap subtitle stream (~90 bytes) so bitmap subtitle encoders (dvdsub,
-// dvbsub, xsub) can be verified end-to-end without external test fixtures.
-func writeSampleBitmapSubtitle(path string) error {
-	seg := func(pts uint32, stype byte, payload []byte) []byte {
-		hdr := make([]byte, 13, 13+len(payload))
-		hdr[0] = 'P'
-		hdr[1] = 'G'
-		binary.BigEndian.PutUint32(hdr[2:6], pts)
-		hdr[10] = stype
-		binary.BigEndian.PutUint16(hdr[11:13], uint16(len(payload)))
-		return append(hdr, payload...)
+func extractBitrateHintFromStderr(stderr string) string {
+	// Prefer explicit valid/supported/allowed lines first so we don't pick the
+	// rejected bitrate mentioned at the start of the error message.
+	for line := range strings.SplitSeq(strings.ReplaceAll(stderr, "\r\n", "\n"), "\n") {
+		lower := strings.ToLower(line)
+		if !strings.Contains(lower, "valid") && !strings.Contains(lower, "supported") &&
+			!strings.Contains(lower, "allowed") && !strings.Contains(lower, "must be") &&
+			!strings.Contains(lower, "use ") {
+			continue
+		}
+		if br := parseFirstBitrateToken(line); br != "" {
+			return br
+		}
 	}
+	return parseFirstBitrateToken(stderr)
+}
 
-	// Display-start PCS (PTS=0): 1920x1080, epoch start (0x80), 1 object at (0,0)
-	pcs := make([]byte, 19)
-	binary.BigEndian.PutUint16(pcs[0:2], 1920)
-	binary.BigEndian.PutUint16(pcs[2:4], 1080)
-	pcs[4] = 0x10
-	pcs[7] = 0x80
-	pcs[10] = 1
-
-	// WDS: 1 window at (0,0) 2x2 (even width satisfies xsub/dvdsub/dvbsub)
-	wds := make([]byte, 10)
-	wds[0] = 1
-	binary.BigEndian.PutUint16(wds[6:8], 2)
-	binary.BigEndian.PutUint16(wds[8:10], 2)
-
-	// PDS: palette 0, entry 1 = opaque white (Y=235, Cr=128, Cb=128, A=255)
-	pds := []byte{0, 0, 1, 235, 128, 128, 255}
-
-	// ODS: object 0, first+last (0xC0), 2x2 pixels with palette index 1 + EOL per row
-	ods := []byte{0, 0, 0, 0xC0, 0, 0, 12, 0, 2, 0, 2, 1, 1, 0, 0, 1, 1, 0, 0}
-
-	// Display-end PCS (PTS=90000 = 1s): 0 objects to provide non-zero duration for xsub
-	endPCS := make([]byte, 11)
-	binary.BigEndian.PutUint16(endPCS[0:2], 1920)
-	binary.BigEndian.PutUint16(endPCS[2:4], 1080)
-	endPCS[4] = 0x10
-	binary.BigEndian.PutUint16(endPCS[5:7], 1)
-
-	var buf []byte
-	buf = append(buf, seg(0, 0x16, pcs)...)
-	buf = append(buf, seg(0, 0x17, wds)...)
-	buf = append(buf, seg(0, 0x14, pds)...)
-	buf = append(buf, seg(0, 0x15, ods)...)
-	buf = append(buf, seg(0, 0x80, nil)...)
-	buf = append(buf, seg(90000, 0x16, endPCS)...)
-	buf = append(buf, seg(90000, 0x80, nil)...)
-	return os.WriteFile(path, buf, 0o600)
+func parseFirstBitrateToken(text string) string {
+	if matches := stderrBitratePattern.FindAllStringSubmatch(text, -1); len(matches) > 0 {
+		last := matches[len(matches)-1]
+		num := last[1]
+		unit := strings.ToLower(last[2])
+		switch {
+		case strings.HasPrefix(unit, "m"):
+			return num + "M"
+		case strings.HasPrefix(unit, "k"):
+			return num + "k"
+		default:
+			return num
+		}
+	}
+	if matches := stderrRawBpsPattern.FindAllStringSubmatch(text, -1); len(matches) > 0 {
+		return matches[len(matches)-1][1]
+	}
+	return ""
 }

@@ -32,7 +32,7 @@ ffmpeg-8.1.0-gpl-stable-windows-amd64-static.zip
 | `license` | `gpl` / `lgpl` / `nonfree` / `custom`（**不使用 bsd**） |
 | `release_type` | `stable` / `snapshot` |
 | `os` | windows / linux / darwin / freebsd / openbsd / netbsd / android |
-| `arch` | amd64 / arm64 / 386 / arm / ppc64le / riscv64 / s390x（**本工具当前只解析 amd64**） |
+| `arch` | amd64 / arm64 / arm / ppc64le / riscv64 / s390x（**已移除 `386`；本工具当前仅解析 `amd64` (`x86-64-v2+`)，未来 ARM 仅规划 `arm64`**） |
 | `linkage` | static / shared |
 | `archive_format` | `zip` / `tar.gz` / `tar.xz` / `tar.zst`（**不支持 7z**：Go 标准库无原生 7z，且无稳定依赖） |
 

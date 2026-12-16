@@ -30,7 +30,7 @@ func TestDoctorReportsUnhealthyWithoutCurrent(t *testing.T) {
 	report, err := doctor.Run(t.Context(), doctor.Options{DataRoot: root, Env: []string{"PATH=/usr/bin"}})
 	require.NoError(t, err)
 	require.False(t, report.Healthy)
-	require.Len(t, report.Checks, 5)
+	require.Len(t, report.Checks, 6)
 	require.Equal(t, []string{"journal-pending"}, report.JournalPending)
 
 	byName := map[string]bool{}

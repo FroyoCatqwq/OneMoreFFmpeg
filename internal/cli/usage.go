@@ -74,7 +74,9 @@ DISCOVERY & CAPABILITIES
                                           integrated), and acceleration runtimes (schema hardware/v1)
   preflight [--all | --scope hardware|all] [--media-type video,audio,image,subtitle]
             [--codec E] [--codecs E1,E2|all] [--decoder D] [--hwaccel H] [--filter F]
-            [--format FMT (--codec E|--codecs E1+E2,E3|--all)] [--verify-play]
+            [--format FMT (--codec E|--codecs E1+E2,E3|--all)]
+            [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub]
+            [--verify-play]
             [--no-hardware] [--refresh|--no-cache] [--json]
                                           [experimental] 10-frame short-chain FFmpeg probes (declared vs
                                           runnable) + ffprobe/decode round-trip verification (optional
@@ -243,6 +245,8 @@ var commandUsageSections = map[string]string{
         --format <fmt>                 output format/muxer or image/container extension
                                        (e.g. mp4, matroska, mkv, webm, webp, jpg, png, mp3, srt, image2);
                                        MUST be paired with --codec, --codecs, or --all
+        --subtitle-mode <mode>         subtitle verification mode: soft (default) | burn | both | none
+        --subtitle-format <fmt>        synthetic subtitle fixture: auto | srt | ass | vtt | pgs | dvdsub | dvbsub
         --verify-play                  additionally verify muxed format outputs with headless ffplay playback
         --decoder <d1,d2>              targeted decoder probe(s)
         --hwaccel <h1,h2>              targeted hwaccel initialization probe(s)

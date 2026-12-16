@@ -16,12 +16,17 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 func collectHost(ctx context.Context, dataRoot string) model.HardwareHost {
+	baseline := platform.RuntimeBaseline()
 	h := model.HardwareHost{
-		OS:   runtime.GOOS,
-		Arch: runtime.GOARCH,
+		OS:           runtime.GOOS,
+		Arch:         runtime.GOARCH,
+		X64Level:     baseline.X64Level,
+		GlibcVersion: baseline.GlibcVersion,
+		WindowsBuild: baseline.WindowsBuild,
 	}
 	if info, err := host.InfoWithContext(ctx); err == nil && info != nil {
 		h.Platform = strings.TrimSpace(info.Platform)

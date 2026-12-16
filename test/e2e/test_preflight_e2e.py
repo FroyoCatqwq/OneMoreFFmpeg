@@ -82,7 +82,7 @@ def test_preflight_codec_codecs_format_extensions_and_media_types(cli, fake_trio
     env = cli.env(
         OMF_FAKE_FAIL_CONTAINS=(
             "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;"
-            "-c:v flv -t 0.4 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;"
+            "-c:v flv -t 0.4 -ac 2 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;"
             "-c:v png -f webp=webp muxer supports only codec webp for type video;;"
             "-c:v mjpeg -f webp=webp muxer supports only codec webp for type video"
         ),
@@ -152,9 +152,26 @@ def test_preflight_codec_codecs_format_extensions_and_media_types(cli, fake_trio
     assert fmt["scope"] == "format"
     assert len(fmt["format_probes"]) == 2
     assert fmt["format_probes"][0]["encoders"] == ["flv", "aac"]
+    assert [d["media_type"] for d in fmt["format_probes"][0]["encoder_details"]] == ["video", "audio"]
     assert fmt["format_probes"][0]["status"] == "declared_but_failed"
     assert fmt["format_probes"][0]["failure_reason"] == "format_incompatible"
     assert fmt["format_probes"][1]["status"] == "supported"
+
+    # Human output displays inline media-type tags for format combos and burn-in mode.
+    fmt_human = cli.run(
+        "preflight",
+        "--dir", str(fake_trio),
+        "--format", "mp4",
+        "--codecs", "libx264+aac",
+        "--subtitle-mode", "burn",
+        "--subtitle-format", "ass",
+        "--no-hardware",
+        "--no-cache",
+        env=env,
+    )
+    assert fmt_human.returncode == 0, fmt_human.stderr
+    assert "[video] libx264 + [audio] aac" in fmt_human.stdout
+    assert "mode=burn" in fmt_human.stdout
 
     # Image extension format (--format jpg --all / --format png --codec png) via image2.
     jpg = assert_result(

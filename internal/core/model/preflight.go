@@ -61,23 +61,32 @@ type PreflightCheck struct {
 	RawStderr     string `json:"raw_stderr,omitempty"`
 }
 
+// PreflightEncoderDetail pairs an encoder name with its media type and codec
+// family for structured JSON output and formatted human display.
+type PreflightEncoderDetail struct {
+	Name        string `json:"name"`
+	MediaType   string `json:"media_type"`
+	CodecFamily string `json:"codec_family,omitempty"`
+}
+
 // PreflightFormatProbe records one output format x encoder(s) compatibility probe.
 // Encoders may contain one encoder (video, audio, image, or subtitle) or multiple
 // encoders combined via '+' in the same container (e.g. flv+aac).
 type PreflightFormatProbe struct {
-	Format        string   `json:"format"`
-	Encoders      []string `json:"encoders"`
-	MediaTypes    []string `json:"media_types,omitempty"`
-	CodecKey      string   `json:"codec_key,omitempty"`
-	Declared      bool     `json:"declared"`
-	Status        string   `json:"status"`
-	FailureReason string   `json:"failure_reason,omitempty"`
-	Hint          string   `json:"hint,omitempty"`
-	CommandLine   string   `json:"command_line,omitempty"`
-	ExitCode      int      `json:"exit_code,omitempty"`
-	DurationMs    int64    `json:"duration_ms"`
-	StderrSummary string   `json:"stderr_summary,omitempty"`
-	RawStderr     string   `json:"raw_stderr,omitempty"`
+	Format         string                   `json:"format"`
+	Encoders       []string                 `json:"encoders"`
+	MediaTypes     []string                 `json:"media_types,omitempty"`
+	EncoderDetails []PreflightEncoderDetail `json:"encoder_details,omitempty"`
+	CodecKey       string                   `json:"codec_key,omitempty"`
+	Declared       bool                     `json:"declared"`
+	Status         string                   `json:"status"`
+	FailureReason  string                   `json:"failure_reason,omitempty"`
+	Hint           string                   `json:"hint,omitempty"`
+	CommandLine    string                   `json:"command_line,omitempty"`
+	ExitCode       int                      `json:"exit_code,omitempty"`
+	DurationMs     int64                    `json:"duration_ms"`
+	StderrSummary  string                   `json:"stderr_summary,omitempty"`
+	RawStderr      string                   `json:"raw_stderr,omitempty"`
 }
 
 // PreflightSummary aggregates four-state probe counts across checks and format probes.
@@ -96,6 +105,8 @@ type PreflightData struct {
 	InstallationID  string                 `json:"installation_id"`
 	Fingerprint     string                 `json:"fingerprint"`
 	Scope           string                 `json:"scope"`
+	SubtitleMode    string                 `json:"subtitle_mode,omitempty"`
+	SubtitleFormat  string                 `json:"subtitle_format,omitempty"`
 	CollectedAt     string                 `json:"collected_at"`
 	CacheHit        bool                   `json:"cache_hit,omitempty"`
 	HardwareSummary *HardwareSummary       `json:"hardware_summary,omitempty"`

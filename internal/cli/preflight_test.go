@@ -24,7 +24,7 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 	t.Setenv("OMF_FAKE_STDOUT_MUXERS", "File formats:\n  E mp4  MP4\n  E image2  image2 sequence\n  E webp  WebP\n")
 	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_IMAGE2", "Muxer image2 [image2 sequence]:\n    Common extensions: jpg,jpeg,png,bmp.\n    Default video codec: mjpeg.\n")
 	t.Setenv("OMF_FAKE_STDOUT_HELP_MUXER_WEBP", "Muxer webp [WebP]:\n    Common extensions: webp.\n    Default video codec: webp.\n")
-	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.4 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;-c:v png -f webp=webp muxer supports only codec webp for type video;;-c:v mjpeg -f webp=webp muxer supports only codec webp for type video")
+	t.Setenv("OMF_FAKE_FAIL_CONTAINS", "av1_amf=CreateComponent(AMFVideoEncoderHW_AV1) failed with error 30;;-c:v flv -t 0.4 -ac 2 -c:a aac=Could not find tag for codec flv1 in stream #0, codec not currently supported in container;;-c:v png -f webp=webp muxer supports only codec webp for type video;;-c:v mjpeg -f webp=webp muxer supports only codec webp for type video")
 
 	cacheDir := t.TempDir()
 
@@ -140,7 +140,7 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 	})
 	require.Equal(t, 0, code, stderr.String())
 	require.Contains(t, stdout.String(), "[experimental] preflight: scope=format")
-	require.Contains(t, stdout.String(), "flv+aac")
+	require.Contains(t, stdout.String(), "[video] flv + [audio] aac")
 	require.Contains(t, stdout.String(), "format_incompatible")
 
 	// 6. Validation errors: removed auto scope, invalid media-type, multi-value --codec, '+' without --format.
@@ -149,6 +149,8 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--all", "--media-type", "bogus", "--json"},
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codec", "h264_nvenc,aac", "--json"},
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codecs", "flv+aac", "--json"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codec", "libx264", "--subtitle-mode", "invalid", "--json"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codec", "libx264", "--subtitle-format", "invalid", "--json"},
 	} {
 		stdout.Reset()
 		stderr.Reset()
@@ -172,6 +174,8 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 		{[]string{"one-more-ffmpeg", "preflight", "--format", "j", "--generate-shell-completion"}, "jpg:"},
 		{[]string{"one-more-ffmpeg", "preflight", "--codec", "h264_", "--generate-shell-completion"}, "h264_nvenc:"},
 		{[]string{"one-more-ffmpeg", "preflight", "--codecs", "a", "--generate-shell-completion"}, "all:"},
+		{[]string{"one-more-ffmpeg", "preflight", "--subtitle-mode", "b", "--generate-shell-completion"}, "burn:"},
+		{[]string{"one-more-ffmpeg", "preflight", "--subtitle-format", "p", "--generate-shell-completion"}, "pgs:"},
 		{[]string{"one-more-ffmpeg", "completion", "u", "--generate-shell-completion"}, "update:"},
 	} {
 		stdout.Reset()

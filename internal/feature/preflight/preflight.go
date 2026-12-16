@@ -27,7 +27,7 @@ const (
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v4"
+	preflightCacheVer   = "preflight-v5"
 )
 
 var (
@@ -47,6 +47,8 @@ type Options struct {
 	HWAccels         []string // targeted hwaccels (--hwaccel)
 	Filters          []string // targeted filters (--filter)
 	Format           string   // output container/format or image extension for compatibility probes (--format)
+	SubtitleMode     string   // --subtitle-mode: soft (default) | burn | both | none
+	SubtitleFormat   string   // --subtitle-format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
 	VerifyPlay       bool     // --verify-play: additionally verify muxed outputs with headless ffplay playback
 	Timeout          time.Duration
 	MaxParallel      int
@@ -159,6 +161,14 @@ func ValidateOptions(opts Options) error {
 		return apperrors.New(apperrors.E7005, "invalid identifier for --format").
 			WithDetails(map[string]any{"flag": "--format", "value": opts.Format})
 	}
+	if sm := strings.ToLower(strings.TrimSpace(opts.SubtitleMode)); sm != "" && !slices.Contains(validSubtitleModes, sm) {
+		return apperrors.New(apperrors.E7005, "invalid --subtitle-mode (expected soft, burn, both, or none)").
+			WithDetails(map[string]any{"flag": "--subtitle-mode", "value": opts.SubtitleMode, "allowed": validSubtitleModes})
+	}
+	if sf := strings.ToLower(strings.TrimSpace(opts.SubtitleFormat)); sf != "" && !slices.Contains(validSubtitleFormats, sf) {
+		return apperrors.New(apperrors.E7005, "invalid --subtitle-format (expected auto, srt, ass, vtt, pgs, dvdsub, or dvbsub)").
+			WithDetails(map[string]any{"flag": "--subtitle-format", "value": opts.SubtitleFormat, "allowed": validSubtitleFormats})
+	}
 
 	// Require explicit targets: bare `one-more-ffmpeg preflight` is rejected.
 	hasTargets := opts.All ||
@@ -222,6 +232,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 	if nowFn == nil {
 		nowFn = time.Now
 	}
+	sweepStaleProbeTempDirs(ctx, opts, nowFn())
 	if opts.Timeout <= 0 {
 		opts.Timeout = defaultProbeTimeout
 	}
@@ -309,6 +320,8 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		InstallationID:  opts.Installation.ID,
 		Fingerprint:     fingerprint,
 		Scope:           effectiveScope,
+		SubtitleMode:    normalizeSubtitleMode(opts.SubtitleMode),
+		SubtitleFormat:  normalizeSubtitleFormat(opts.SubtitleFormat),
 		CollectedAt:     nowFn().UTC().Format(time.RFC3339),
 		HardwareSummary: summarizeHardware(hw),
 		Summary:         summary,
@@ -427,6 +440,22 @@ func appendUnique(items []string, val string) []string {
 		return items
 	}
 	return append(items, val)
+}
+
+func normalizeSubtitleMode(raw string) string {
+	m := strings.ToLower(strings.TrimSpace(raw))
+	if m == "" {
+		return SubtitleModeSoft
+	}
+	return m
+}
+
+func normalizeSubtitleFormat(raw string) string {
+	f := strings.ToLower(strings.TrimSpace(raw))
+	if f == "" {
+		return "auto"
+	}
+	return f
 }
 
 func sortedKeys[V any](m map[string]V) []string {

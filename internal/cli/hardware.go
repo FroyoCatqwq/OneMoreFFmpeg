@@ -57,6 +57,15 @@ func formatHardwareHuman(data model.HardwareData) string {
 	if data.Host.KernelVersion != "" {
 		hostParts = append(hostParts, "kernel="+data.Host.KernelVersion)
 	}
+	if data.Host.X64Level > 0 {
+		hostParts = append(hostParts, fmt.Sprintf("isa=x86-64-v%d", data.Host.X64Level))
+	}
+	if data.Host.GlibcVersion != "" {
+		hostParts = append(hostParts, "glibc="+data.Host.GlibcVersion)
+	}
+	if data.Host.WindowsBuild > 0 {
+		hostParts = append(hostParts, fmt.Sprintf("build=%d", data.Host.WindowsBuild))
+	}
 	if data.Host.WSL {
 		hostParts = append(hostParts, "wsl=true")
 	}

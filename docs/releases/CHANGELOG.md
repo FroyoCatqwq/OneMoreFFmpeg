@@ -2,6 +2,29 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre6] — 2026-12-16
+
+`v1.3.0` 第六批预览版（Prerelease）：升级运行基线至 **`x86-64-v2` + `glibc >= 2.28` + `Windows 10 1809 / Windows Server 2019+`**（移除 `i386`，未来 ARM 仅规划 `arm64`）并加入启动期硬门禁；优化 `preflight` 媒体类型行内标签对齐输出；升级合成素材为**高噪 YUY2 视频 + 1760Hz 高音音频**并纳入编码器码率约束；实现视频出画、音频有声与多格式软/硬字幕（SRT/ASS/VTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）真显示校验；完善临时文件即时清理与残留清扫；引入 `go-astisub`/`mimetype`/`golang.org/x/mod` 并升级全部 Go/Python/mise 依赖。
+
+### Added
+- **平台运行基线启动期硬门禁（新增 `internal/infra/platform/requirements*.go`）**：
+  - GoReleaser、CI 与 `mise.toml` 全面启用 `GOAMD64=v2`，启动期叠加 `cpuid.CPU.X64Level() >= 2`、Linux `purego` 零子进程 `gnu_get_libc_version()`（`glibc >= 2.28`，拒绝 musl 与低版本 glibc）及 Windows `RtlGetNtVersionNumbers()`（build `>= 17763`，Windows 10 1809 / Windows Server 2019+）校验，不满足时直接返回结构化 `OMF-E1004` 退出；
+  - `hardware` 与 `doctor` 同步输出 `isa=x86-64-v*`、`glibc` / `build` 与 `platform_baseline` 检查项。
+- **`preflight` 媒体类型行内标签输出与 `encoder_details`**：
+  - `format compatibility:` 以自动对齐的行内标签输出（如 `mp4  [video] libx264 + [audio] libmp3lame  supported  617ms`），`checks:` 同步标注 `[video]`/`[audio]`/`[image]`/`[subtitle]`；JSON 新增向后兼容 `encoder_details[]`。
+- **编码器码率约束画像与动态重试**：
+  - 扩展 `knownEncoderProfile` 与 `deriveRetryProfileFromFailure`，覆盖 `g723_1`、`libopencore_amrnb`、`libvo_amrwbenc`、`libgsm`/`libgsm_ms`、`libilbc`、`sbc`、`dca`、`real_144`、`ac3`/`ac3_fixed`/`eac3`、`mp2`/`mp2fixed`/`libtwolame`、`dnxhd`、`libopenh264` 等码率敏感编码器并自动解析 stderr 合法码率重试。
+- **多格式软/硬字幕真显示校验（新增 `internal/feature/preflight/subtitle.go`）与真画/真声校验**：
+  - 新增 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub`（覆盖 SRT、ASS、WebVTT、mov_text、蓝光 HDMV PGS `.sup`、DVD `dvdsub`、DVB `dvbsub`）；
+  - 视频解码附加 `blackdetect` 拦截全黑画面；音频改用 1760Hz 高音正弦波并附加 `volumedetect` 验证 `n_samples > 0` 且 `max_volume > -60 dB`；文本软字幕经 `go-astisub` 抽取解析校验非空字幕条，位图软字幕经 `overlay + blackdetect` 校验显画，硬字幕压制经 `subtitles`/`ass`/`overlay` + `psnr` 对比无字幕参考帧验证像素真实变化。
+- **临时文件即时清理与残留清扫（新增 `internal/feature/preflight/tempcleanup.go`）**：
+  - 单探针完成后立即删除各自临时媒体与字幕文件（含 Windows 句柄释放重试），退出时重试清理目录，启动时自动清扫超过 1 小时的残留 `omf-preflight-*` 目录。
+
+### Changed
+- **高噪 YUY2 合成素材与滤镜能力预采集**：视频源升级为 `testsrc2 + noise=alls=20:allf=t+u + format=yuyv422`（缓存版本升级至 `preflight-v5`），`catalog.go` 统一预采 `-filters` 列表确保 `noise`/`blackdetect`/`volumedetect`/`overlay`/`subtitles`/`ass`/`psnr` 准确生效；
+- **移除 `i386` 架构枚举**（`customurl/naming` 等）；
+- **依赖升级**：新增 `github.com/asticode/go-astisub v0.45.0`、`github.com/gabriel-vasile/mimetype v1.4.16`、`golang.org/x/mod v0.44.0`，升级 `go-ole v1.3.0`、`plan9stats` 与全部 Python E2E 依赖（`pytest>=9.2`、`pytest-asyncio>=1.5`、`pytest-xdist>=3.9`、`pytest-timeout>=2.4`、`robotframework>=7.5`、`paramiko>=5.1`）。
+
 ## [1.3.0-pre5] — 2026-12-16
 
 `v1.3.0` 第五批预览版（Prerelease）：基于真实 Linux 虚拟机（Ubuntu 20.04.6 ESM / QEMU）实测反馈，彻底消除虚拟机 `hardware` 的 `numa_node` stderr 警告并识别虚拟 GPU PCI 厂商、修复 `lavapipe` 软 Vulkan 误判并扩展像素格式与色彩空间约束自适应、升级 `preflight` 为 **10 帧视频 / 0.4s 音频 + 多流伴随封装 + `ffprobe` & `ffmpeg` 解码回环真可播校验**（可选 `--verify-play` 追加无头 `ffplay` 实播验证）、新增慢探测 >2s `stderr` 等待提醒，以及完善 `hardware`/`capabilities`/`preflight` 的结构化系统与 FFmpeg 全家桶指令日志。

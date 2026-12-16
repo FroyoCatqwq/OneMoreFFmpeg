@@ -17,6 +17,7 @@ permissions:
 
 env:
   CGO_ENABLED: "0"
+  GOAMD64: "v2"
   GO_VERSION: "1.27.x"
   GOLANGCI_LINT_VERSION: "v2.16.0"
   GOVULNCHECK_VERSION: "v1.11.0"
@@ -95,8 +96,8 @@ jobs:
         run: |
           set -e
           VERSION="${{ steps.version.outputs.version }}"
-          WIN_BIN="dist/one-more-ffmpeg_windows_amd64_v1/one-more-ffmpeg.exe"
-          LIN_BIN="dist/one-more-ffmpeg_linux_amd64_v1/one-more-ffmpeg"
+          WIN_BIN="dist/one-more-ffmpeg_windows_amd64_v2/one-more-ffmpeg.exe"
+          LIN_BIN="dist/one-more-ffmpeg_linux_amd64_v2/one-more-ffmpeg"
           test -f "$WIN_BIN"
           test -f "$LIN_BIN"
           cp "$WIN_BIN" "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.exe"

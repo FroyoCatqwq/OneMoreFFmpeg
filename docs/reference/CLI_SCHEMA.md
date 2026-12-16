@@ -653,25 +653,27 @@ provider 摘要：
 
 ---
 
-### 4.20 `preflight`（`v1.3.0-pre5` 实验性）
+### 4.20 `preflight`（`v1.3.0-pre6` 实验性）
 
 - `result.command`：`preflight`
 - `data.schema`：`onemoreffmpeg.preflight/v1`
 - 示例：[`schemas/examples/preflight.example.json`](schemas/examples/preflight.example.json)
-- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；支持 `--media-type video,audio,image,subtitle` 过滤媒体类别、`--verify-play` 追加无头 `ffplay` 实播校验、常见图像/容器扩展名解析、10 帧多流封装 + `ffprobe`/`ffmpeg` 解码回环真可播校验，以及分辨率/帧率/像素格式/色彩空间/位图字幕自适应约束探测（耗时 >2s 自动向 `stderr` 输出等待提醒，不污染 `--json` `stdout`）。
+- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；支持 `--media-type video,audio,image,subtitle` 过滤媒体类别、`--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 验证软字幕（SRT/ASS/VTT/mov_text/HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）与硬字幕压制（`subtitles`/`ass`/`overlay` + `psnr`）、`--verify-play` 追加无头 `ffplay` 实播校验、高噪 YUY2 视频与 1760Hz 高音音频解码验证（`blackdetect` + `volumedetect`），以及码率/分辨率/帧率/像素格式/色彩空间/位图字幕自适应约束探测（即时删除单探针临时文件；耗时 >2s 自动向 `stderr` 输出等待提醒，不污染 `--json` `stdout`）。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `experimental` | boolean | 可选；`v1.3.0-pre*` 预览期为 `true`，转正后省略 |
 | `installation_id` | string | 执行短链实测的目标 FFmpeg 安装 ID |
-| `fingerprint` | string | 64 位小写 SHA-256（绑定安装指纹、主机 GPU/运行库、scope/all/media_types/format/目标编码器与超时），用于缓存复用与失效 |
+| `fingerprint` | string | 64 位小写 SHA-256（绑定安装指纹、主机 GPU/运行库、scope/all/media_types/format/subtitle_mode/subtitle_format/目标编码器与超时），用于缓存复用与失效 |
 | `scope` | string | `hardware` \| `all` \| `targeted` \| `format`（历史兼容保留 `auto` 枚举值，不再由 CLI 默认生成） |
+| `subtitle_mode` | string | 可选；本次运行的字幕验证模式（`soft` \| `burn` \| `both` \| `none`） |
+| `subtitle_format` | string | 可选；本次运行的字幕夹具格式（`auto` \| `srt` \| `ass` \| `vtt` \| `pgs` \| `dvdsub` \| `dvbsub`） |
 | `collected_at` | string | RFC3339 UTC 实测时间戳 |
 | `cache_hit` | boolean | 可选；命中预检缓存时为 `true`（未命中省略） |
 | `hardware_summary` | object | 可选；主机 OS/Arch/WSL/核数/SIMD/GPU 厂商与列表/`candidate_backends` 精简摘要 |
 | `summary` | object | 四态聚合计数：`total`、`supported`、`declared_but_failed`、`not_declared`、`skipped` |
 | `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`）、`name`、`media_type`（`video`\|`audio`\|`image`\|`subtitle`\|`hardware`）、`codec_family`、`backend`、`declared`、`status`、`failure_reason`、`hint`（成功时若使用特殊参数约束，记录生效约束说明）、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
-| `format_probes[]` | array | 输出格式 × 编码器短链实测：`format`、`encoders[]`（单个编码器或 `+` 组合，如 `["mpeg1video","mp2"]`）、`media_types[]`、`codec_key`、`declared`、`status`、`failure_reason`（不兼容时为 `format_incompatible`）、`hint`（如扩展名解析与编码约束说明）、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留）；人类输出在 `--format <fmt> --all` 下默认折叠不兼容/不可用项计数，`--raw` 与 `--json` 保留全量 |
+| `format_probes[]` | array | 输出格式 × 编码器短链实测：`format`、`encoders[]`（单个编码器或 `+` 组合，如 `["libx264","libmp3lame"]`）、`media_types[]`、`encoder_details[]`（`{name, media_type, codec_family}`）、`codec_key`、`declared`、`status`、`failure_reason`（不兼容时为 `format_incompatible`）、`hint`（如扩展名解析与编码约束说明）、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留）；人类输出带行内 `[video]`/`[audio]`/`[image]`/`[subtitle]` 标签，`--format <fmt> --all` 下默认折叠不兼容/不可用项计数，`--raw` 与 `--json` 保留全量 |
 | `warnings[]` | array | 警告数组 |
 
 ---

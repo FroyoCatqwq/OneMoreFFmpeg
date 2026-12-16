@@ -17,6 +17,7 @@ import (
 	appenv "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/env"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/journal"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 const defaultProbeTimeout = 5 * time.Second
@@ -36,7 +37,24 @@ func Run(ctx context.Context, opts Options) (model.DoctorData, error) {
 		return model.DoctorData{}, apperrors.ContextError(err, apperrors.E1006, apperrors.E9004, "doctor timed out", "context canceled")
 	}
 	status := appenv.Status(appenv.Options{DataRoot: opts.DataRoot, Env: opts.Env})
-	checks := make([]model.Check, 0, 5)
+	checks := make([]model.Check, 0, 6)
+
+	baseline := platform.RuntimeBaseline()
+	baselineDetail := fmt.Sprintf("%s/%s", baseline.OS, baseline.Arch)
+	if baseline.X64Level > 0 {
+		baselineDetail += fmt.Sprintf(" x86-64-v%d", baseline.X64Level)
+	}
+	if baseline.Detected != "" {
+		baselineDetail += " (" + baseline.Detected + ")"
+	}
+	if !baseline.Supported && baseline.Reason != "" {
+		baselineDetail = baseline.Reason
+	}
+	checks = append(checks, model.Check{
+		Name:   "platform_baseline",
+		OK:     baseline.Supported,
+		Detail: baselineDetail,
+	})
 
 	dataRootOK := dirExists(opts.DataRoot)
 	dataRootDetail := opts.DataRoot

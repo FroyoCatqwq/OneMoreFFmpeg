@@ -231,33 +231,33 @@ func (r *Runner) collectDeclaredCatalog(ctx context.Context, opts Options, scope
 func requiredCapabilityKinds(scope string, opts Options) []string {
 	switch scope {
 	case "format":
-		return []string{"encoders", "muxers"}
+		return []string{"encoders", "muxers", "filters"}
 	case "targeted":
 		var kinds []string
 		if len(requestedEncoders(opts)) > 0 {
-			kinds = append(kinds, "encoders")
+			kinds = append(kinds, "encoders", "filters")
 		}
 		if len(opts.Decoders) > 0 {
-			kinds = append(kinds, "decoders", "encoders")
+			kinds = append(kinds, "decoders", "encoders", "filters")
 		}
 		if len(opts.HWAccels) > 0 {
-			kinds = append(kinds, "hwaccels")
+			kinds = append(kinds, "hwaccels", "filters")
 		}
 		if len(opts.Filters) > 0 {
 			kinds = append(kinds, "filters")
 		}
 		if strings.TrimSpace(opts.Format) != "" {
-			kinds = append(kinds, "muxers", "encoders")
+			kinds = append(kinds, "muxers", "encoders", "filters")
 		}
 		return kinds
 	case "hardware", "all":
-		kinds := []string{"encoders", "hwaccels"}
+		kinds := []string{"encoders", "hwaccels", "filters"}
 		if strings.TrimSpace(opts.Format) != "" {
 			kinds = append(kinds, "muxers")
 		}
 		return kinds
 	default:
-		return []string{"encoders"}
+		return []string{"encoders", "filters"}
 	}
 }
 

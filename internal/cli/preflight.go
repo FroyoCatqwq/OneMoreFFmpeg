@@ -27,6 +27,8 @@ func preflightFlags() []urfave.Flag {
 		&urfave.StringSliceFlag{Name: "hwaccel", Usage: "targeted hwaccel backend(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringSliceFlag{Name: "filter", Usage: "targeted filter name(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringFlag{Name: "format", Usage: "output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all"},
+		&urfave.StringFlag{Name: "subtitle-mode", Usage: "subtitle verification mode for format probes: soft (default) | burn | both | none"},
+		&urfave.StringFlag{Name: "subtitle-format", Usage: "synthetic subtitle fixture format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub"},
 		&urfave.BoolFlag{Name: "verify-play", Usage: "additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary)"},
 		&urfave.BoolFlag{Name: "no-hardware", Usage: "skip host hardware probing before running short-chain FFmpeg checks"},
 	)
@@ -62,6 +64,8 @@ func preflightCommand() *urfave.Command {
 				HWAccels:       splitCSVTokens(cmd.StringSlice("hwaccel")),
 				Filters:        splitCSVTokens(cmd.StringSlice("filter")),
 				Format:         strings.TrimSpace(cmd.String("format")),
+				SubtitleMode:   strings.TrimSpace(cmd.String("subtitle-mode")),
+				SubtitleFormat: strings.TrimSpace(cmd.String("subtitle-format")),
 				VerifyPlay:     cmd.Bool("verify-play"),
 				Timeout:        capOpts.CommandTimeout,
 				Refresh:        capOpts.Refresh,
@@ -113,6 +117,39 @@ func splitCSVTokens(inputs []string) []string {
 	return out
 }
 
+func formatTaggedEncoderCombo(fp model.PreflightFormatProbe) string {
+	if len(fp.EncoderDetails) > 0 {
+		parts := make([]string, 0, len(fp.EncoderDetails))
+		for _, d := range fp.EncoderDetails {
+			mt := d.MediaType
+			if mt == "" {
+				mt = "unknown"
+			}
+			parts = append(parts, fmt.Sprintf("[%s] %s", mt, d.Name))
+		}
+		return strings.Join(parts, " + ")
+	}
+	parts := make([]string, 0, len(fp.Encoders))
+	for i, enc := range fp.Encoders {
+		mt := "unknown"
+		if i < len(fp.MediaTypes) && fp.MediaTypes[i] != "" {
+			mt = fp.MediaTypes[i]
+		}
+		parts = append(parts, fmt.Sprintf("[%s] %s", mt, enc))
+	}
+	return strings.Join(parts, " + ")
+}
+
+func formatCheckTag(c model.PreflightCheck) string {
+	if c.Kind == "encoder" && c.MediaType != "" {
+		return "[" + c.MediaType + "]"
+	}
+	if c.MediaType != "" && c.Kind != "hwaccel" {
+		return "[" + c.Kind + "/" + c.MediaType + "]"
+	}
+	return "[" + c.Kind + "]"
+}
+
 func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) string {
 	var b strings.Builder
 	prefix := ""
@@ -137,58 +174,83 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 			fmt.Fprintf(&b, "  backends: %s\n", strings.Join(hw.CandidateBackends, ", "))
 		}
 	}
+	if (data.SubtitleMode != "" && data.SubtitleMode != apppreflight.SubtitleModeSoft) ||
+		(data.SubtitleFormat != "" && data.SubtitleFormat != "auto") {
+		fmt.Fprintf(&b, "  subtitle: mode=%s · format=%s\n", data.SubtitleMode, data.SubtitleFormat)
+	}
 
 	fmt.Fprintf(&b, "  summary:  total=%d supported=%d declared_but_failed=%d not_declared=%d skipped=%d\n",
 		data.Summary.Total, data.Summary.Supported, data.Summary.DeclaredButFailed, data.Summary.NotDeclared, data.Summary.Skipped)
 
 	if len(data.Checks) > 0 {
 		b.WriteString("\nchecks:\n")
+		tagW, nameW := 10, 18
 		for _, c := range data.Checks {
-			label := c.Kind
-			if c.Kind == "encoder" && c.MediaType != "" {
-				label = "enc/" + c.MediaType
+			if w := len(formatCheckTag(c)); w > tagW {
+				tagW = w
 			}
-			line := fmt.Sprintf("  %-12s %-18s %-20s %4dms", label, c.Name, c.Status, c.DurationMs)
+			if w := len(c.Name); w > nameW {
+				nameW = w
+			}
+		}
+		indent := strings.Repeat(" ", 2+tagW+2+nameW+2)
+		for _, c := range data.Checks {
+			tag := formatCheckTag(c)
+			line := fmt.Sprintf("  %-*s  %-*s  %-20s %4dms", tagW, tag, nameW, c.Name, c.Status, c.DurationMs)
 			if c.FailureReason != "" {
 				line += "  reason=" + c.FailureReason
 			}
 			b.WriteString(line + "\n")
 			if c.Hint != "" {
 				if c.Status == model.PreflightStatusSupported {
-					fmt.Fprintf(&b, "               note: %s\n", c.Hint)
+					fmt.Fprintf(&b, "%snote: %s\n", indent, c.Hint)
 				} else {
-					fmt.Fprintf(&b, "               hint: %s\n", c.Hint)
+					fmt.Fprintf(&b, "%shint: %s\n", indent, c.Hint)
 				}
 			}
 			if raw && c.RawStderr != "" {
-				fmt.Fprintf(&b, "               stderr: %s\n", strings.TrimSpace(c.RawStderr))
+				fmt.Fprintf(&b, "%sstderr: %s\n", indent, strings.TrimSpace(c.RawStderr))
 			}
 		}
 	}
 
 	if len(data.FormatProbes) > 0 {
 		b.WriteString("\nformat compatibility:\n")
+		visible := make([]model.PreflightFormatProbe, 0, len(data.FormatProbes))
 		omitted := 0
 		for _, fp := range data.FormatProbes {
 			if bulkFormatAll && !raw && fp.Status != model.PreflightStatusSupported && fp.Status != model.PreflightStatusNotDeclared {
 				omitted++
 				continue
 			}
-			combo := strings.Join(fp.Encoders, "+")
-			line := fmt.Sprintf("  %-10s %-22s %-20s %4dms", fp.Format, combo, fp.Status, fp.DurationMs)
+			visible = append(visible, fp)
+		}
+		fmtW, comboW := 8, 22
+		for _, fp := range visible {
+			if w := len(fp.Format); w > fmtW {
+				fmtW = w
+			}
+			if w := len(formatTaggedEncoderCombo(fp)); w > comboW {
+				comboW = w
+			}
+		}
+		indent := strings.Repeat(" ", 2+fmtW+2)
+		for _, fp := range visible {
+			combo := formatTaggedEncoderCombo(fp)
+			line := fmt.Sprintf("  %-*s  %-*s  %-20s %4dms", fmtW, fp.Format, comboW, combo, fp.Status, fp.DurationMs)
 			if fp.FailureReason != "" {
 				line += "  reason=" + fp.FailureReason
 			}
 			b.WriteString(line + "\n")
 			if fp.Hint != "" {
 				if fp.Status == model.PreflightStatusSupported {
-					fmt.Fprintf(&b, "             note: %s\n", fp.Hint)
+					fmt.Fprintf(&b, "%snote: %s\n", indent, fp.Hint)
 				} else {
-					fmt.Fprintf(&b, "             hint: %s\n", fp.Hint)
+					fmt.Fprintf(&b, "%shint: %s\n", indent, fp.Hint)
 				}
 			}
 			if raw && fp.RawStderr != "" {
-				fmt.Fprintf(&b, "             stderr: %s\n", strings.TrimSpace(fp.RawStderr))
+				fmt.Fprintf(&b, "%sstderr: %s\n", indent, strings.TrimSpace(fp.RawStderr))
 			}
 		}
 		if omitted > 0 {

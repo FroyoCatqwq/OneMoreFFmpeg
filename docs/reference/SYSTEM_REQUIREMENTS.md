@@ -1,8 +1,8 @@
 # 系统要求与权限模型
 
-> 状态：v1.2.14 现行
-> 日期：2026-12-14
-> 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0` 静态二进制）
+> 状态：v1.3.0-pre6 现行
+> 日期：2026-12-16
+> 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0`，`GOAMD64=v2` 静态二进制）
 
 ---
 
@@ -21,13 +21,23 @@
 
 ---
 
-## 1. 操作系统
+## 1. 处理器架构与操作系统基线（启动期硬门禁）
+
+自 `v1.3.0-pre6` 起，OneMoreFFmpeg 在**编译期（`GOAMD64=v2`）与进程启动期**双重强制以下最低平台基线；不满足条件时直接返回结构化错误 `OMF-E1004`（退出码 `1`，兼容 `--json` 信封）并拒绝继续执行，同时在 `hardware` 与 `doctor`（`platform_baseline`）中透明报告检测结果。
+
+### 处理器架构
+
+| 架构 | 状态 | 说明 |
+|---|---|---|
+| `amd64`（`x86-64-v2` 及以上） | **强制要求** | 需支持 SSE4.2 / SSSE3 / POPCNT / CMPXCHG16B / LAHF-SAHF（`GOAMD64=v2`）；**已放弃 `x86-64-v1`** |
+| `i386`（32 位 x86） | **已放弃** | 不再提供构建与运行时支持 |
+| `arm64` | 未来规划 | 未来 ARM 仅提供 `arm64` 版本，当前暂不构建 ARM 产物（不支持 32 位 ARM） |
 
 ### Windows
 
 | 级别 | 版本 | 说明 |
 |---|---|---|
-| 最低 | Windows 10 1809（build 17763） | x64；可运行静态二进制 |
+| 最低 | **Windows 10 1809 / Windows Server 2019**（build `17763`） | x64（`x86-64-v2`+）；启动期通过 `RtlGetNtVersionNumbers()` 校验，**放弃 1809 / Server 2019 以前所有旧版 Windows** |
 | 推荐 | Windows 11 24H2 及以上 | 内置 `sudo`，开发者模式完善 |
 
 current 指针优先使用目录 **junction**（普通用户通常无需特权）。junction 创建被拒绝时回退到目录 **symlink**，再回退到 `current.pointer` 文件。symlink 在以下任一条件下可用：
@@ -45,10 +55,10 @@ current 指针优先使用目录 **junction**（普通用户通常无需特权�
 
 | 级别 | 要求 | 说明 |
 |---|---|---|
-| 最低 | glibc ≥ 2.28（RHEL 8 系列） | Go 与 FFmpeg 共同支持的发行版 |
-| 推荐 | glibc ≥ 2.39（RHEL 10、Debian 13 及以上） | 更新的内核与工具链 |
+| 最低 | **`glibc >= 2.28`**（与上游 FFmpeg 一致，如 RHEL 8 / Debian 10 / Ubuntu 20.04+） | x86_64（`x86-64-v2`+）；启动期零子进程检查 `gnu_get_libc_version()`（回退 `ldd --version`），低于 `2.28` 或 musl 直接拒绝（`OMF-E1004`） |
+| 推荐 | `glibc >= 2.39`（RHEL 10、Debian 13、Ubuntu 24.04 及以上） | 更新的内核、GPU 驱动与工具链 |
 
-二进制为 `CGO_ENABLED=0` 静态链接，原则上只要 Go 与 FFmpeg 共同支持的系统即可运行；上表给出经过验证的最低/推荐基线。
+二进制为 `CGO_ENABLED=0` + `GOAMD64=v2` 静态链接；但因受管 FFmpeg 依赖上游 Linux glibc 生态，启动门禁与上游 FFmpeg 保持一致，统一要求 `glibc >= 2.28`。
 
 ---
 

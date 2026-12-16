@@ -89,7 +89,7 @@ func main() {
     case "-muxers", "-demuxers", "-devices":
         fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n E image2 image2 sequence\n E webp WebP\n E mp3 MP3\n E srt SubRip subtitle\n", strings.TrimPrefix(arg, "-"))
     case "-filters":
-        fmt.Println("Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video")
+        fmt.Println("Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video\n ... noise V->V Add noise\n ... blackdetect V->V Detect video intervals that are black\n ... volumedetect A->A Detect audio volume\n ... overlay VV->V Overlay a video source on top of the input\n ... subtitles V->V Render text subtitles onto input video\n ... ass V->V Render ASS subtitles onto input video\n ... psnr VV->V Calculate PSNR")
     case "-hwaccels":
         fmt.Println("Hardware acceleration methods:\ncuda\nvulkan")
     case "-protocols":
@@ -138,6 +138,20 @@ func main() {
             return
         }
         if name == "ffmpeg" && len(args) >= 3 {
+            joined := strings.Join(args, " ")
+            if strings.Contains(joined, "-f srt -") {
+                fmt.Print("1\n00:00:00,000 --> 00:00:01,500\nOneMoreFFmpeg Preflight Subtitle\n")
+                return
+            }
+            if strings.Contains(joined, "-lavfi psnr") {
+                fmt.Fprintln(os.Stderr, "[Parsed_psnr_0 @ 0x0] PSNR y:32.10 u:40.20 v:40.20 average:34.50 min:30.00 max:38.00")
+                return
+            }
+            if strings.Contains(joined, "volumedetect") {
+                fmt.Fprintln(os.Stderr, "[Parsed_volumedetect_0 @ 0x0] n_samples: 19200")
+                fmt.Fprintln(os.Stderr, "[Parsed_volumedetect_0 @ 0x0] mean_volume: -3.0 dB")
+                fmt.Fprintln(os.Stderr, "[Parsed_volumedetect_0 @ 0x0] max_volume: -1.0 dB")
+            }
             outPath := args[len(args)-1]
             if outPath != "-" && !strings.HasPrefix(outPath, "-") {
                 fmtName := "mp4"
@@ -149,12 +163,12 @@ func main() {
                         if i+1 < len(args)-1 { fmtName = args[i+1] }
                     case "-c:v":
                         if i+1 < len(args)-1 {
-                            streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"video\",\"codec_name\":%q,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
+                            streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"video\",\"codec_name\":%q,\"width\":256,\"height\":256,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
                             idx++
                         }
                     case "-c:a":
                         if i+1 < len(args)-1 {
-                            streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"audio\",\"codec_name\":%q,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
+                            streams = append(streams, fmt.Sprintf("{\"index\":%d,\"codec_type\":\"audio\",\"codec_name\":%q,\"sample_rate\":\"48000\",\"channels\":2,\"nb_read_frames\":\"10\"}", idx, fakeCodecFamily(args[i+1])))
                             idx++
                         }
                     case "-c:s":
@@ -184,6 +198,7 @@ func fakeCodecFamily(enc string) string {
     case "srt": return "subrip"
     case "dvdsub": return "dvd_subtitle"
     case "dvbsub": return "dvb_subtitle"
+    case "copy": return "hdmv_pgs_subtitle"
     default: return enc
     }
 }
