@@ -32,6 +32,7 @@ type InstallRequest struct {
 	Proxy        string
 	GitHubMirror string
 	CAPath       string
+	DisableHTTP3 bool
 	Apply        bool
 	Force        bool
 	NoCurrent    bool
@@ -104,6 +105,7 @@ func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, err
 		Proxy:        req.Proxy,
 		GitHubMirror: req.GitHubMirror,
 		CAPath:       req.CAPath,
+		DisableHTTP3: req.DisableHTTP3,
 		Warn:         req.Warn,
 		Progress:     req.Progress,
 	})

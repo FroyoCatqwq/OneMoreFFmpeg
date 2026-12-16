@@ -2,6 +2,20 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre9] — 2026-12-16
+
+`v1.3.0` 第九批预览版（Prerelease）：全面审计并修复 `--verify-play` 在缓存命中与独立编码器场景下的校验/日志缺陷（缓存命中跳过重复 SMB 抽流并完整打印 cached `ffprobe`/`decode`/`ffplay` 阶段日志）；将 17 个超长 Go 业务文件、5 个大型 Go 测试文件与 Python E2E 测试套件全面模块化拆分（全部非测试 `.go` 文件 ≤ 442 行）；在保持 `onemoreffmpeg.config/v1` 向后兼容前提下完善全部 v1.3 TOML 配置节并新增配置参考文档。
+
+### Fixed
+- **`--verify-play` 缓存命中零重复拉流与完整阶段追踪**：将 `preflight --input` 拆分为缓存前轻量门禁（路径、SMB2/3 + 认证、实时 SMB 健康检查）与缓存未命中才执行的抽流/1 帧解码；新增可选 `/v1` 字段 `verify_stages[]` 与 `verify_commands[]`，缓存命中在 `--log-level trace` 下完整输出 cached `ffmpeg`/`ffprobe`/`decode`/`ffplay` 命令，`--raw` 展示校验阶段链，预检缓存升级为 `preflight-v8`。
+- **独立编码器 `--verify-play` 校验补全与 `ffprobe` 缺失告警**：不带 `--format` 的独立编码器 `--verify-play` 现完整执行 `verify_encode -> ffprobe -> decode -> ffplay`，复用自适应重试参数与 `vaapi`/`vulkan`/`d3d12va` 硬件上传链并覆盖图像编码器；缺失 `ffprobe` 时发出 `OMF-W1002` 告警且不标记 `verified`。
+
+### Added
+- **完善 `onemoreffmpeg.config/v1` TOML 配置项与文档**：模块化拆分 `internal/infra/config/`（`config.go`/`parse.go`/`validate.go`），向后兼容增量新增 `[output]`、`[network].http3`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]`）与 `[update]` 配置节并完整接入 CLI 优先级链（CLI > Env > `config.toml` > 默认值）；重写 `config.example.toml` 并新增 `docs/reference/CONFIGURATION.md` 与 `test/e2e/test_config_toml_e2e.py`。
+
+### Changed
+- **全仓库大文件模块化重构**：无损拆分 17 个超长 Go 业务文件（48 个单一职责模块，全部 ≤ 442 行）、5 个大型 Go 测试文件（≤ 367 行）及 Python E2E（`fake_ffmpeg.py` / `runner.py` / `test_preflight_core_e2e.py` / `test_preflight_format_e2e.py`）。
+
 ## [1.3.0-pre8] — 2026-12-16
 
 `v1.3.0` 第八批预览版（Prerelease）：全局修复 `--help`/`--usage` 在带值标志后被误解析为参数值的问题；`preflight` 新增 `--status`（含 `verified` 真支持）/ `--tag` 双过滤、输入流 1 帧解码体检（精准归因 8-bit `libdavs2` 无法解码 10-bit AVS2）、已认证 Windows SMB2/SMB3 UNC 路径支持与 SMB 网络质量门禁；全命令实现管道友好化（优雅 `SIGPIPE`/`EPIPE` + 实验性 `--compact` 适配 `jq`/`ripgrep`）；出于安全原因移除 `capabilities check-args --file`；扩充 Go（`testing/synctest`）与 Python E2E（`anyio`/`hypothesis`/`pydantic`/`pytest-rerunfailures`）异步并发与属性测试，并完成 6 组真实 SMB 媒体库实测。

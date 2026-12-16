@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> 面向正式与进阶用户的完整使用手册（覆盖 `v1.2.14` 正式版与 `v1.3.0-pre3` 实验特性）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)。
+> 面向正式与进阶用户的完整使用手册（覆盖 `v1.2.14` 正式版与 `v1.3.0-pre9` 预览特性）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)，TOML 配置全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
 
 ---
 
@@ -333,7 +333,9 @@ one-more-ffmpeg download --release .\release.json --log-level debug --json
 
 `update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `channel` / `prerelease` / `changelog_url` / `release_url`）；默认对正式版仅检查稳定发布，对已安装的预览版自动跟踪更新预览版与正式版，也可显式传 `--prerelease` 或 `--channel stable|prerelease` 切换通道（按严格 SemVer 2.0.0 优先级比较，同号正式版优先于预览版）。`--apply` 时按平台选裸二进制产物（下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出）。`--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与其它 update 标志同用；非 amd64 平台不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
 
-日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细）、`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
+日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg`/`ffprobe`/`ffplay` 命令行，预检缓存命中也会完整打印各 cached 校验阶段；`trace` 比 `debug` 更详细）、`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
+
+配置文件：支持通过 `--config <PATH>` 或 `<data-root>/config.toml`（schema `onemoreffmpeg.config/v1`，向后兼容）持久化 `[log]`、`[output]`（`compact`）、`[network]`（含 `http3`、`proxy`、`github_mirror`、`ca_path`）、`[download]`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]` 网络阈值）与 `[update]` 默认项，优先级为 **CLI 标志 > 环境变量 > `config.toml` > 内置默认值**，详见 [`config.example.toml`](../../config.example.toml) 与 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
 
 进度条：`download`、`install`、`upgrade`、`one-install` 与 `update --apply` 输出进度。TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA）；在 CI（`CI` / `GITHUB_ACTIONS` / `GITLAB_CI`）、`TERM=dumb`、`NO_COLOR` 或非 TTY 输出重定向时改为阶段日志（`label: 25%` / `50%` / `75%` 与 `label: completed 100% (<size>)`，无控制字符）；`--json` 与 `--quiet` 不渲染。进度只写 stderr。
 

@@ -1,0 +1,291 @@
+package cli_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+
+	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
+	"github.com/stretchr/testify/require"
+)
+
+func TestHelp(t *testing.T) {
+	opts, stdout, _ := testOptions("--help")
+	code := appcli.Run(t.Context(), opts)
+	require.Equal(t, 0, code)
+	require.Contains(t, stdout.String(), "one-more-ffmpeg")
+}
+
+func TestMissingConfigJSONError(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing.toml")
+	opts, stdout, _ := testOptions("--config", missing, "version", "--json")
+	code := appcli.Run(t.Context(), opts)
+	require.Equal(t, 2, code)
+
+	var obj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, model.ErrorSchema, obj.Schema)
+	require.False(t, obj.OK)
+	require.Equal(t, "OMF-E7007", obj.Code)
+}
+
+func TestCapabilitiesRejectsMultipleTargetsAndNoFFmpegFound(t *testing.T) {
+	opts, stdout, _ := testOptions("capabilities", "--dir", t.TempDir(), "--installation-id", "inst-x", "--json")
+	code := appcli.Run(t.Context(), opts)
+	require.Equal(t, 2, code)
+
+	var obj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E7001", obj.Code)
+
+	opts, stdout, _ = testOptions("capabilities", "--no-path", "--no-env", "--no-common", "--json")
+	code = appcli.Run(t.Context(), opts)
+	require.Equal(t, 1, code)
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E1002", obj.Code)
+}
+
+func TestCapabilitiesOnlyReturnsSingleList(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	setCapabilityEnv(t, fake)
+
+	opts, stdout, _ := testOptions(
+		"capabilities",
+		"--dir", fake.Dir,
+		"--only", "encoders",
+		"--no-cache",
+		"--json",
+	)
+	code := appcli.Run(t.Context(), opts)
+	require.Equal(t, 0, code)
+
+	var object map[string]any
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &object))
+	data := object["data"].(map[string]any)
+	require.Equal(t, "onemoreffmpeg.capability-list/v1", data["schema"])
+	require.Equal(t, "encoders", data["kind"])
+	require.NotEmpty(t, data["entries"])
+	require.NotContains(t, data, "muxers")
+	require.NotContains(t, data, "decoders")
+}
+
+func TestCapabilitiesNoValidateRejected(t *testing.T) {
+	opts, stdout, _ := testOptions("capabilities", "--dir", t.TempDir(), "--no-validate", "--json")
+	code := appcli.Run(t.Context(), opts)
+	require.Equal(t, 2, code)
+
+	var obj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E7001", obj.Code)
+}
+
+func TestCapabilitiesHappyPath(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	setCapabilityEnv(t, fake)
+
+	opts, stdout, _ := testOptions(
+		"capabilities",
+		"--dir", fake.Dir,
+		"--no-cache",
+		"--no-path", "--no-env", "--no-common",
+		"--json",
+	)
+	code := appcli.Run(t.Context(), opts)
+	require.Equal(t, 0, code)
+
+	var result model.Result
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &result))
+	require.Equal(t, "capabilities", result.Command)
+	data, ok := result.Data.(map[string]any)
+	require.True(t, ok)
+	require.Equal(t, model.CapabilitiesSchema, data["schema"])
+	commands, ok := data["commands"].(map[string]any)
+	require.True(t, ok)
+	require.Len(t, commands, 19)
+	// Raw output is omitted by default unless --raw is specified.
+	versionObj := data["version"].(map[string]any)
+	require.NotContains(t, versionObj, "raw")
+}
+
+func TestCapabilitiesDirRejectsScanFlags(t *testing.T) {
+	for _, extra := range [][]string{
+		{"--scan"},
+		{"--recursive"},
+		{"--scan", "--roots", t.TempDir()},
+	} {
+		args := append([]string{"capabilities", "--dir", t.TempDir()}, extra...)
+		args = append(args, "--json")
+		opts, stdout, _ := testOptions(args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 2, code, extra)
+
+		var obj model.ErrorObject
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+		require.Equal(t, "OMF-E7001", obj.Code)
+	}
+}
+
+func TestJSONRejectsHelpAliasAndBoolFlagEquals(t *testing.T) {
+	for _, args := range [][]string{
+		{"--json", "h"},
+		{"--json", "provider", "h"},
+		{"--json", "--help=true"},
+		{"--json", "-h=1"},
+		{"--json", "--in-detail-usage=true"},
+		{"--json", "--usage"},
+		{"--json", "capabilities", "--usage"},
+	} {
+		opts, stdout, _ := testOptions(args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 1, code, args)
+
+		var obj model.ErrorObject
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj), "stdout must be valid JSON: %s", stdout.String())
+		require.Equal(t, "OMF-E1001", obj.Code, args)
+	}
+}
+
+func TestPerCommandHelpAndUsageScoping(t *testing.T) {
+	// 1. Global --usage and --in-detail-usage return full overview.
+	for _, flag := range []string{"--usage", "--in-detail-usage"} {
+		opts, stdout, _ := testOptions(flag)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code)
+		require.Contains(t, stdout.String(), "OneMoreFFmpeg - detailed usage")
+		require.Contains(t, stdout.String(), "DISCOVERY & CAPABILITIES")
+		require.Contains(t, stdout.String(), "PROVIDERS / DOWNLOAD / INSTALL")
+	}
+
+	// 2. Scoped --usage / --in-detail-usage (both leading and trailing, including aliases).
+	scopedUsageCases := []struct {
+		args       []string
+		wantHeader string
+		wantBody   string
+		forbid     string
+	}{
+		{[]string{"capabilities", "--usage"}, "detailed usage: capabilities", "capabilities inspect", "PROVIDERS / DOWNLOAD / INSTALL"},
+		{[]string{"--usage", "capabilities"}, "detailed usage: capabilities", "capabilities batch", "PROVIDERS / DOWNLOAD / INSTALL"},
+		{[]string{"download", "--in-detail-usage"}, "detailed usage: download", "--release FILE", "DISCOVERY & CAPABILITIES"},
+		{[]string{"--in-detail-usage", "download"}, "detailed usage: download", "--release FILE", "DISCOVERY & CAPABILITIES"},
+		{[]string{"one-install", "--usage"}, "detailed usage: one-key-install-ffmpeg", "one-key-install-ffmpeg", "DISCOVERY & CAPABILITIES"},
+		{[]string{"--usage", "one-install"}, "detailed usage: one-key-install-ffmpeg", "one-key-install-ffmpeg", "DISCOVERY & CAPABILITIES"},
+		{[]string{"preflight", "--usage"}, "detailed usage: preflight", "--format <fmt>", "PROVIDERS / DOWNLOAD / INSTALL"},
+	}
+	for _, tc := range scopedUsageCases {
+		opts, stdout, _ := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, tc.args)
+		require.Contains(t, stdout.String(), tc.wantHeader, tc.args)
+		require.Contains(t, stdout.String(), tc.wantBody, tc.args)
+		require.NotContains(t, stdout.String(), tc.forbid, tc.args)
+	}
+
+	// 3. Unknown command with --usage returns usage error (exit 2).
+	opts, _, stderr := testOptions("not-a-cmd", "--usage")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	require.Contains(t, stderr.String(), "OMF-E7001")
+
+	// 4. Scoped --help / -h (both `<cmd> --help` and `--help <cmd>` and `help <cmd>`, including aliases).
+	scopedHelpCases := []struct {
+		args   []string
+		want   string
+		forbid string
+	}{
+		{[]string{"--help", "capabilities"}, "one-more-ffmpeg capabilities", "one-key-uninstall-ffmpeg"},
+		{[]string{"-h", "download"}, "one-more-ffmpeg download", "one-key-uninstall-ffmpeg"},
+		{[]string{"--help", "one-install"}, "one-more-ffmpeg one-key-install-ffmpeg", "one-key-uninstall-ffmpeg"},
+		{[]string{"one-install", "--help"}, "one-more-ffmpeg one-key-install-ffmpeg", "one-key-uninstall-ffmpeg"},
+		{[]string{"help", "preflight"}, "one-more-ffmpeg preflight", "one-key-uninstall-ffmpeg"},
+	}
+	for _, tc := range scopedHelpCases {
+		opts, stdout, _ := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, tc.args)
+		require.Contains(t, stdout.String(), tc.want, tc.args)
+		require.NotContains(t, stdout.String(), tc.forbid, tc.args)
+	}
+}
+
+func TestHelpAndUsageAfterValueTakingFlagsNotMisparsed(t *testing.T) {
+	usageCases := []struct {
+		args       []string
+		wantHeader string
+	}{
+		{[]string{"preflight", "--scope", "hardware", "--input", "--usage"}, "detailed usage: preflight"},
+		{[]string{"preflight", "--format", "--usage"}, "detailed usage: preflight"},
+		{[]string{"capabilities", "--help-topic", "--in-detail-usage"}, "detailed usage: capabilities"},
+		{[]string{"download", "--provider", "--usage"}, "detailed usage: download"},
+	}
+	for _, tc := range usageCases {
+		opts, stdout, stderr := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, "args=%v stderr=%s", tc.args, stderr.String())
+		require.Contains(t, stdout.String(), tc.wantHeader, tc.args)
+	}
+
+	helpCases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"preflight", "--scope", "hardware", "--input", "--help"}, "one-more-ffmpeg preflight"},
+		{[]string{"preflight", "--codec", "-h"}, "one-more-ffmpeg preflight"},
+		{[]string{"capabilities", "check-args", "--cmd", "--help"}, "check-args"},
+		{[]string{"download", "--release", "--help"}, "one-more-ffmpeg download"},
+	}
+	for _, tc := range helpCases {
+		opts, stdout, stderr := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, "args=%v stderr=%s", tc.args, stderr.String())
+		require.Contains(t, stdout.String(), tc.want, tc.args)
+	}
+
+	// Combining --json with `--input --usage` must still refuse plain-text usage cleanly.
+	opts, stdout, _ := testOptions("--json", "preflight", "--input", "--usage")
+	require.Equal(t, 1, appcli.Run(t.Context(), opts))
+	var obj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E1001", obj.Code)
+}
+
+type brokenPipeWriter struct{}
+
+func (brokenPipeWriter) Write([]byte) (int, error) {
+	return 0, syscall.EPIPE
+}
+
+func TestCompactAndBrokenPipeExitsZeroSilently(t *testing.T) {
+	// --compact removes blank lines and leading whitespace for grep/rg pipelines.
+	opts, stdout, _ := testOptions("--compact", "version")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts))
+	for line := range strings.SplitSeq(strings.TrimSuffix(stdout.String(), "\n"), "\n") {
+		require.NotEmpty(t, strings.TrimSpace(line))
+		require.Equal(t, strings.TrimSpace(line), line)
+	}
+
+	// Broken pipe on human stdout exits 0 with zero stderr noise.
+	stderrHuman := &bytes.Buffer{}
+	codeHuman := appcli.Run(t.Context(), appcli.RunOptions{
+		Args:    []string{"one-more-ffmpeg", "version"},
+		Stdout:  brokenPipeWriter{},
+		Stderr:  stderrHuman,
+		Version: opts.Version,
+	})
+	require.Equal(t, 0, codeHuman, stderrHuman.String())
+	require.Empty(t, stderrHuman.String())
+
+	// Broken pipe on JSON stdout also exits 0 with zero stderr noise.
+	stderrJSON := &bytes.Buffer{}
+	codeJSON := appcli.Run(t.Context(), appcli.RunOptions{
+		Args:    []string{"one-more-ffmpeg", "version", "--json"},
+		Stdout:  brokenPipeWriter{},
+		Stderr:  stderrJSON,
+		Version: opts.Version,
+	})
+	require.Equal(t, 0, codeJSON, stderrJSON.String())
+	require.Empty(t, stderrJSON.String())
+}

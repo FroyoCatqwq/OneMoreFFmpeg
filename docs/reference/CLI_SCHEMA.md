@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.3.0-pre5（含 23 个一级命令 / 23 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 为预览期实验特性）
+> 状态：v1.3.0-pre9（含 23 个一级命令 / 24 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 为预览期实验特性）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -653,7 +653,7 @@ provider 摘要：
 
 ---
 
-### 4.20 `preflight`（`v1.3.0-pre6` 实验性）
+### 4.20 `preflight`（`v1.3.0-pre9` 实验性）
 
 - `result.command`：`preflight`
 - `data.schema`：`onemoreffmpeg.preflight/v1`
@@ -671,9 +671,9 @@ provider 摘要：
 | `collected_at` | string | RFC3339 UTC 实测时间戳 |
 | `cache_hit` | boolean | 可选；命中预检缓存时为 `true`（未命中省略） |
 | `hardware_summary` | object | 可选；主机 OS/Arch/WSL/核数/SIMD/GPU 厂商与列表/`candidate_backends` 精简摘要 |
-| `summary` | object | 四态聚合计数：`total`、`supported`、`declared_but_failed`、`not_declared`、`skipped` |
-| `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`）、`name`、`media_type`（`video`\|`audio`\|`image`\|`subtitle`\|`hardware`）、`codec_family`、`backend`、`declared`、`status`、`failure_reason`、`hint`（成功时若使用特殊参数约束，记录生效约束说明）、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
-| `format_probes[]` | array | 输出格式 × 编码器短链实测：`format`、`encoders[]`（单个编码器或 `+` 组合，如 `["libx264","libmp3lame"]`）、`media_types[]`、`encoder_details[]`（`{name, media_type, codec_family}`）、`codec_key`、`declared`、`status`、`failure_reason`（不兼容时为 `format_incompatible`）、`hint`（如扩展名解析与编码约束说明）、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留）；人类输出带行内 `[video]`/`[audio]`/`[image]`/`[subtitle]` 标签，`--format <fmt> --all` 下默认折叠不兼容/不可用项计数，`--raw` 与 `--json` 保留全量 |
+| `summary` | object | 聚合计数：`total`、`supported`、`verified`（可选，通过完整验证/实播的真支持数）、`declared_but_failed`、`not_declared`、`skipped` |
+| `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`）、`name`、`media_type`（`video`\|`audio`\|`image`\|`subtitle`\|`hardware`）、`codec_family`、`backend`、`declared`、`status`、`verified`（可选）、`verify_stages[]`（可选，如 `["verify_encode","ffprobe","decode","ffplay"]`）、`verify_commands[]`（可选，记录 `{tool, phase, command_line}`）、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
+| `format_probes[]` | array | 输出格式 × 编码器短链实测：`format`、`encoders[]`、`media_types[]`、`encoder_details[]`（`{name, media_type, codec_family}`）、`codec_key`、`declared`、`status`、`verified`（可选）、`verify_stages[]`（可选，如 `["ffprobe","decode","ffplay"]`）、`verify_commands[]`（可选，记录 `{tool, phase, command_line}`）、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
 | `warnings[]` | array | 警告数组 |
 
 ---

@@ -153,10 +153,16 @@ func NewHTTPClient(timeout time.Duration, explicitProxy string) (*http.Client, e
 // NewHTTPClientWithCA constructs an http.Client with whole-request timeout,
 // proxy support, and an optional PEM CA bundle.
 func NewHTTPClientWithCA(timeout time.Duration, explicitProxy, caPath string) (*http.Client, error) {
+	return NewHTTPClientWithConfig(timeout, explicitProxy, caPath, true)
+}
+
+// NewHTTPClientWithConfig constructs an http.Client with whole-request timeout,
+// proxy support, an optional PEM CA bundle, and configurable HTTP/3 fallback.
+func NewHTTPClientWithConfig(timeout time.Duration, explicitProxy, caPath string, enableHTTP3 bool) (*http.Client, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	tr, err := NewRoundTripperWithCA(timeout, explicitProxy, caPath)
+	tr, err := NewRoundTripperWithConfig(timeout, explicitProxy, caPath, enableHTTP3)
 	if err != nil {
 		return nil, err
 	}

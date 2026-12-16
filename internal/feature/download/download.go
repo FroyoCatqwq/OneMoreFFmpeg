@@ -52,6 +52,7 @@ type Options struct {
 	Proxy        string // optional http(s):// or socks5(h):// proxy URL
 	GitHubMirror string // auto (default), gh-proxy, off, or comma-separated https:// mirror URLs
 	CAPath       string // optional PEM bundle for private CA custom URLs
+	DisableHTTP3 bool   // disable opportunistic HTTP/3 (QUIC) fallback (also via OMF_DISABLE_HTTP3=1)
 	HTTPClient   *http.Client
 	Now          func() time.Time
 
@@ -94,7 +95,7 @@ func New(options Options) (*Downloader, error) {
 	var tr http.RoundTripper
 	if options.HTTPClient == nil {
 		var err error
-		tr, err = netpolicy.NewRoundTripperWithCA(options.Timeout, options.Proxy, options.CAPath)
+		tr, err = netpolicy.NewRoundTripperWithConfig(options.Timeout, options.Proxy, options.CAPath, !options.DisableHTTP3)
 		if err != nil {
 			return nil, err
 		}

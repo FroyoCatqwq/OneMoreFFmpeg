@@ -99,6 +99,7 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 			Proxy:        netCfg.Proxy,
 			GitHubMirror: netCfg.GitHubMirror,
 			CAPath:       netCfg.CAPath,
+			DisableHTTP3: !netCfg.HTTP3Enabled(),
 			Apply:        cmd.Bool("apply"),
 			Force:        cmd.Bool("force"),
 			NoCurrent:    noCurrent,

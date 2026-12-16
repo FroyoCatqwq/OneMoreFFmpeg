@@ -1,34 +1,35 @@
 // Package config loads the strict TOML 1.1 config schema.
 package config
 
-import (
-	"bytes"
-	stderrors "errors"
-	"io"
-	"os"
-	"path/filepath"
-	"strings"
-	"time"
-
-	"github.com/pelletier/go-toml/v2"
-
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
-)
-
 const SchemaVersion = "onemoreffmpeg.config/v1"
 
+// Config represents the strict onemoreffmpeg.config/v1 TOML schema.
+// All v1.3 sections ([output], [cache], [capabilities], [preflight], [update])
+// are optional so older v1 configs remain 100% backward compatible.
+// Security-sensitive flags such as --allow-nonfree intentionally remain
+// CLI-only and are never accepted via config.toml.
 type Config struct {
-	Schema   string         `toml:"schema"`
-	Log      LogConfig      `toml:"log"`
-	Network  NetworkConfig  `toml:"network"`
-	Download DownloadConfig `toml:"download"`
+	Schema       string             `toml:"schema"`
+	Log          LogConfig          `toml:"log"`
+	Output       OutputConfig       `toml:"output"`
+	Network      NetworkConfig      `toml:"network"`
+	Download     DownloadConfig     `toml:"download"`
+	Cache        CacheConfig        `toml:"cache"`
+	Capabilities CapabilitiesConfig `toml:"capabilities"`
+	Preflight    PreflightConfig    `toml:"preflight"`
+	Update       UpdateConfig       `toml:"update"`
 }
 
 type LogConfig struct {
 	Level string `toml:"level"`
 	JSON  bool   `toml:"json"`
 	Color string `toml:"color"`
+}
+
+type OutputConfig struct {
+	// Compact enables dense, grep-friendly human output by default (equivalent
+	// to global --compact). CLI --compact overrides this setting.
+	Compact bool `toml:"compact"`
 }
 
 type NetworkConfig struct {
@@ -44,6 +45,14 @@ type NetworkConfig struct {
 	GitHubMirror string `toml:"github_mirror"`
 	// CAPath is an optional PEM bundle for a private CA (custom-URL downloads).
 	CAPath string `toml:"ca_path"`
+	// HTTP3 controls opportunistic HTTP/3 (QUIC) with automatic HTTP/2 / HTTP/1.1
+	// fallback. Defaults to true; OMF_DISABLE_HTTP3=1 always disables HTTP/3.
+	HTTP3 *bool `toml:"http3"`
+}
+
+// HTTP3Enabled returns the effective HTTP/3 toggle (defaults to true when unset).
+func (n NetworkConfig) HTTP3Enabled() bool {
+	return BoolValue(n.HTTP3, true)
 }
 
 type DownloadConfig struct {
@@ -51,6 +60,80 @@ type DownloadConfig struct {
 	MaxRedirects int   `toml:"max_redirects"`
 	// Dir overrides the default downloads directory when non-empty.
 	Dir string `toml:"dir"`
+}
+
+type CacheConfig struct {
+	// Dir overrides the default capability/preflight cache root when non-empty.
+	Dir string `toml:"dir"`
+	// Enabled controls capability & preflight disk caching (default: true).
+	Enabled *bool `toml:"enabled"`
+}
+
+// IsEnabled returns whether disk caching is enabled (defaults to true).
+func (c CacheConfig) IsEnabled() bool {
+	return BoolValue(c.Enabled, true)
+}
+
+type CapabilitiesConfig struct {
+	// ProbeTimeout overrides the default per-command FFmpeg probe timeout when
+	// non-empty (e.g. "15s", range 1s..5m).
+	ProbeTimeout string `toml:"probe_timeout"`
+	// Concurrency caps concurrent workers for capabilities check-args (0 = auto,
+	// range 0..32).
+	Concurrency int `toml:"concurrency"`
+}
+
+type PreflightConfig struct {
+	// Timeout overrides the per-probe FFmpeg execution timeout (default "8s",
+	// range 1s..2m).
+	Timeout string `toml:"timeout"`
+	// MaxParallel caps concurrent preflight probes (0 = auto, range 0..32).
+	MaxParallel int `toml:"max_parallel"`
+	// VerifyPlay enables headless ffplay verification by default for preflight.
+	VerifyPlay bool `toml:"verify_play"`
+	// SubtitleMode sets default subtitle verification: soft | burn | both | none.
+	SubtitleMode string `toml:"subtitle_mode"`
+	// SubtitleFormat sets default synthetic subtitle fixture: auto | srt | ass | vtt | pgs | dvdsub | dvbsub.
+	SubtitleFormat string `toml:"subtitle_format"`
+	// ChunkSizeMiB sets chunked read size in MiB for SMB/large --input files (1..64, default 4).
+	ChunkSizeMiB int `toml:"chunk_size_mib"`
+	// NoHardware skips host hardware profiling before preflight probes when true.
+	NoHardware bool `toml:"no_hardware"`
+	// SMB configures pre-transfer SMB2/SMB3 network health thresholds.
+	SMB PreflightSMBConfig `toml:"smb"`
+}
+
+type PreflightSMBConfig struct {
+	// MaxRTTMs is the maximum allowed P95 probe latency in ms (default 150).
+	MaxRTTMs float64 `toml:"max_rtt_ms"`
+	// MaxJitterMs is the maximum allowed inter-sample jitter in ms (default 80).
+	MaxJitterMs float64 `toml:"max_jitter_ms"`
+	// MinMBps is the minimum required read throughput in MiB/s (default 5).
+	MinMBps float64 `toml:"min_mbps"`
+}
+
+type UpdateConfig struct {
+	// Channel selects the default self-update channel: "" (auto), "stable", or "prerelease".
+	Channel string `toml:"channel"`
+	// RefreshCompletions automatically refreshes installed shell completions after
+	// `update --apply` (default: true).
+	RefreshCompletions *bool `toml:"refresh_completions"`
+}
+
+// ShouldRefreshCompletions returns whether shell completions refresh after update --apply.
+func (u UpdateConfig) ShouldRefreshCompletions() bool {
+	return BoolValue(u.RefreshCompletions, true)
+}
+
+// BoolPtr returns a pointer to v for optional TOML boolean fields.
+func BoolPtr(v bool) *bool { return &v }
+
+// BoolValue dereferences p or returns fallback when p is nil.
+func BoolValue(p *bool, fallback bool) bool {
+	if p == nil {
+		return fallback
+	}
+	return *p
 }
 
 func Default() Config {
@@ -61,128 +144,47 @@ func Default() Config {
 			JSON:  false,
 			Color: "auto",
 		},
+		Output: OutputConfig{
+			Compact: false,
+		},
 		Network: NetworkConfig{
 			Timeout:      "30s",
 			MaxAttempts:  3,
 			GitHubAPI:    "https://api.github.com",
 			Proxy:        "",
 			GitHubMirror: "auto",
+			HTTP3:        BoolPtr(true),
 		},
 		Download: DownloadConfig{
 			MaxBytes:     512 << 20,
 			MaxRedirects: 5,
 			Dir:          "",
 		},
+		Cache: CacheConfig{
+			Dir:     "",
+			Enabled: BoolPtr(true),
+		},
+		Capabilities: CapabilitiesConfig{
+			ProbeTimeout: "",
+			Concurrency:  0,
+		},
+		Preflight: PreflightConfig{
+			Timeout:        "8s",
+			MaxParallel:    0,
+			VerifyPlay:     false,
+			SubtitleMode:   "soft",
+			SubtitleFormat: "auto",
+			ChunkSizeMiB:   4,
+			NoHardware:     false,
+			SMB: PreflightSMBConfig{
+				MaxRTTMs:    150,
+				MaxJitterMs: 80,
+				MinMBps:     5,
+			},
+		},
+		Update: UpdateConfig{
+			Channel:            "",
+			RefreshCompletions: BoolPtr(true),
+		},
 	}
-}
-
-func Load(path string) (Config, error) {
-	if path == "" {
-		return Default(), nil
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return Config{}, apperrors.New(apperrors.E7007, "config path invalid or unreadable").WithCause(err.Error())
-	}
-	defer f.Close()
-	if fi, statErr := f.Stat(); statErr == nil && fi.IsDir() {
-		return Config{}, apperrors.New(apperrors.E7007, "config path is a directory")
-	}
-	return Parse(f)
-}
-
-// LoadOptional loads path when it exists and returns defaults otherwise.
-// A missing default config file is not an error; an unreadable path is.
-func LoadOptional(path string) (Config, error) {
-	if strings.TrimSpace(path) == "" {
-		return Default(), nil
-	}
-	if _, err := os.Stat(path); err != nil {
-		if stderrors.Is(err, os.ErrNotExist) {
-			return Default(), nil
-		}
-		return Config{}, apperrors.New(apperrors.E7007, "config path invalid or unreadable").WithCause(err.Error())
-	}
-	return Load(path)
-}
-
-// maxConfigBytes bounds configuration files: a TOML config is a few hundred
-// bytes by design, so anything larger is malformed or abusive.
-const maxConfigBytes = 1 << 20
-
-func Parse(r io.Reader) (Config, error) {
-	raw, err := io.ReadAll(io.LimitReader(r, maxConfigBytes+1))
-	if err != nil {
-		return Config{}, apperrors.New(apperrors.E7002, "config cannot be read").WithCause(err.Error())
-	}
-	if len(raw) > maxConfigBytes {
-		return Config{}, apperrors.New(apperrors.E7005, "config file is too large")
-	}
-
-	var presence struct {
-		Schema string `toml:"schema"`
-	}
-	if err := toml.Unmarshal(raw, &presence); err != nil {
-		return Config{}, apperrors.New(apperrors.E7002, "TOML 1.1 syntax error").WithCause(err.Error())
-	}
-	if presence.Schema == "" {
-		return Config{}, apperrors.New(apperrors.E7003, "config schema is required")
-	}
-	if presence.Schema != SchemaVersion {
-		return Config{}, apperrors.New(apperrors.E7003, "config schema mismatch")
-	}
-
-	cfg := Default()
-	dec := toml.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&cfg); err != nil {
-		// Syntax was already validated above, so the only remaining failures are
-		// unknown keys or type/value mismatches; no message matching is needed.
-		if _, ok := stderrors.AsType[*toml.StrictMissingError](err); ok {
-			return Config{}, apperrors.New(apperrors.E7004, "unknown key in config").WithCause(err.Error())
-		}
-		return Config{}, apperrors.New(apperrors.E7005, "config value type mismatch").WithCause(err.Error())
-	}
-	if err := cfg.validate(); err != nil {
-		return Config{}, err
-	}
-	return cfg, nil
-}
-
-func (c Config) validate() error {
-	switch c.Log.Level {
-	case "error", "warn", "info", "debug", "trace":
-	default:
-		return apperrors.New(apperrors.E7005, "invalid log level")
-	}
-	switch c.Log.Color {
-	case "auto", "always", "never":
-	default:
-		return apperrors.New(apperrors.E7005, "invalid color mode")
-	}
-	if timeout, err := time.ParseDuration(c.Network.Timeout); err != nil || timeout <= 0 || timeout > 5*time.Minute {
-		return apperrors.New(apperrors.E7005, "invalid network timeout")
-	}
-	if c.Network.MaxAttempts < 1 || c.Network.MaxAttempts > 10 {
-		return apperrors.New(apperrors.E7005, "network max_attempts must be 1..10")
-	}
-	if !netpolicy.IsStrictURL(c.Network.GitHubAPI) {
-		return apperrors.New(apperrors.E7005, "network github_api must be an https URL")
-	}
-	if _, err := netpolicy.ValidateProxyURL(c.Network.Proxy); err != nil {
-		return err
-	}
-	if err := netpolicy.ValidateGitHubMirror(c.Network.GitHubMirror); err != nil {
-		return err
-	}
-	if c.Download.MaxBytes <= 0 || c.Download.MaxBytes > 8<<30 {
-		return apperrors.New(apperrors.E7005, "download max_bytes must be within 1..8589934592")
-	}
-	if c.Download.MaxRedirects < 0 || c.Download.MaxRedirects > 20 {
-		return apperrors.New(apperrors.E7005, "download max_redirects must be 0..20")
-	}
-	if c.Download.Dir != "" && !filepath.IsAbs(c.Download.Dir) {
-		return apperrors.New(apperrors.E7005, "download dir must be absolute")
-	}
-	return nil
 }

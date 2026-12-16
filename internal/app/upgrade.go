@@ -35,6 +35,7 @@ type UpgradeRequest struct {
 	Proxy           string
 	GitHubMirror    string
 	CAPath          string
+	DisableHTTP3    bool
 	Apply           bool
 	Force           bool
 	SaveOld         bool
@@ -186,6 +187,7 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 				Proxy:        req.Proxy,
 				GitHubMirror: req.GitHubMirror,
 				CAPath:       req.CAPath,
+				DisableHTTP3: req.DisableHTTP3,
 				Apply:        false,
 				Force:        installForce,
 				NoCurrent:    false,
@@ -250,6 +252,7 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			Proxy:        req.Proxy,
 			GitHubMirror: req.GitHubMirror,
 			CAPath:       req.CAPath,
+			DisableHTTP3: req.DisableHTTP3,
 			Apply:        true,
 			Force:        installForce,
 			NoCurrent:    false,

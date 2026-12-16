@@ -43,23 +43,33 @@ func (h HardwareSummary) Normalize() HardwareSummary {
 	return h
 }
 
+// PreflightVerifyStep records one verification command executed after the
+// primary encode probe (e.g. ffprobe, decode, subtitle_soft, subtitle_burn, ffplay).
+type PreflightVerifyStep struct {
+	Tool        string `json:"tool"`
+	Phase       string `json:"phase"`
+	CommandLine string `json:"command_line"`
+}
+
 // PreflightCheck records one declared-vs-runnable short-chain FFmpeg probe.
 type PreflightCheck struct {
-	Kind          string `json:"kind"`
-	Name          string `json:"name"`
-	MediaType     string `json:"media_type,omitempty"`
-	CodecFamily   string `json:"codec_family,omitempty"`
-	Backend       string `json:"backend,omitempty"`
-	Declared      bool   `json:"declared"`
-	Status        string `json:"status"`
-	Verified      bool   `json:"verified,omitempty"`
-	FailureReason string `json:"failure_reason,omitempty"`
-	Hint          string `json:"hint,omitempty"`
-	CommandLine   string `json:"command_line,omitempty"`
-	ExitCode      int    `json:"exit_code,omitempty"`
-	DurationMs    int64  `json:"duration_ms"`
-	StderrSummary string `json:"stderr_summary,omitempty"`
-	RawStderr     string `json:"raw_stderr,omitempty"`
+	Kind           string                `json:"kind"`
+	Name           string                `json:"name"`
+	MediaType      string                `json:"media_type,omitempty"`
+	CodecFamily    string                `json:"codec_family,omitempty"`
+	Backend        string                `json:"backend,omitempty"`
+	Declared       bool                  `json:"declared"`
+	Status         string                `json:"status"`
+	Verified       bool                  `json:"verified,omitempty"`
+	VerifyStages   []string              `json:"verify_stages,omitempty"`
+	VerifyCommands []PreflightVerifyStep `json:"verify_commands,omitempty"`
+	FailureReason  string                `json:"failure_reason,omitempty"`
+	Hint           string                `json:"hint,omitempty"`
+	CommandLine    string                `json:"command_line,omitempty"`
+	ExitCode       int                   `json:"exit_code,omitempty"`
+	DurationMs     int64                 `json:"duration_ms"`
+	StderrSummary  string                `json:"stderr_summary,omitempty"`
+	RawStderr      string                `json:"raw_stderr,omitempty"`
 }
 
 // PreflightEncoderDetail pairs an encoder name with its media type and codec
@@ -82,6 +92,8 @@ type PreflightFormatProbe struct {
 	Declared       bool                     `json:"declared"`
 	Status         string                   `json:"status"`
 	Verified       bool                     `json:"verified,omitempty"`
+	VerifyStages   []string                 `json:"verify_stages,omitempty"`
+	VerifyCommands []PreflightVerifyStep    `json:"verify_commands,omitempty"`
 	FailureReason  string                   `json:"failure_reason,omitempty"`
 	Hint           string                   `json:"hint,omitempty"`
 	CommandLine    string                   `json:"command_line,omitempty"`

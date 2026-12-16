@@ -40,6 +40,12 @@ type SMBHealthConfig struct {
 // EffectiveSMBHealthConfig resolves thresholds in precedence order:
 // explicit flag (>0) > OMF_SMB_* env var > built-in strict practical defaults.
 func EffectiveSMBHealthConfig(override *SMBHealthConfig) SMBHealthConfig {
+	return EffectiveSMBHealthConfigWithBase(nil, override)
+}
+
+// EffectiveSMBHealthConfigWithBase resolves thresholds in precedence order:
+// explicit CLI flag (override) > OMF_SMB_* env var > config.toml (base) > built-in defaults.
+func EffectiveSMBHealthConfigWithBase(base, override *SMBHealthConfig) SMBHealthConfig {
 	cfg := SMBHealthConfig{
 		MaxP95RTTMs:       defaultSMBMaxP95RTTMs,
 		MaxJitterMs:       defaultSMBMaxJitterMs,
@@ -47,6 +53,17 @@ func EffectiveSMBHealthConfig(override *SMBHealthConfig) SMBHealthConfig {
 		SampleCount:       defaultSMBSampleCount,
 		SampleTimeout:     defaultSMBSampleTimeout,
 		ChunkTimeout:      defaultSMBChunkTimeout,
+	}
+	if base != nil {
+		if base.MaxP95RTTMs > 0 {
+			cfg.MaxP95RTTMs = base.MaxP95RTTMs
+		}
+		if base.MaxJitterMs > 0 {
+			cfg.MaxJitterMs = base.MaxJitterMs
+		}
+		if base.MinThroughputMBps > 0 {
+			cfg.MinThroughputMBps = base.MinThroughputMBps
+		}
 	}
 	if v, ok := parsePositiveEnvFloat("OMF_SMB_MAX_RTT_MS"); ok {
 		cfg.MaxP95RTTMs = v

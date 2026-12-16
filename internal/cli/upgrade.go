@@ -112,6 +112,7 @@ func upgradeCommand() *urfave.Command {
 				Proxy:           netCfg.Proxy,
 				GitHubMirror:    netCfg.GitHubMirror,
 				CAPath:          netCfg.CAPath,
+				DisableHTTP3:    !netCfg.HTTP3Enabled(),
 				Apply:           apply,
 				Force:           cmd.Bool("force"),
 				SaveOld:         cmd.Bool("save-old"),

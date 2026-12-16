@@ -1,0 +1,387 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
+	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
+	urfave "github.com/urfave/cli/v3"
+)
+
+func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName, inlinePrefix, prefix string) bool {
+	cmdName := ""
+	if cmd != nil {
+		cmdName = cmd.Name
+	}
+	switch flagName {
+	case "--log-level":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"error", "only log errors"},
+			{"warn", "log warnings and errors"},
+			{"info", "log operational milestones and FFmpeg commands"},
+			{"debug", "log detailed diagnostics"},
+			{"trace", "log verbose trace output"},
+		})
+		return true
+	case "--github-mirror":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"auto", "try direct GitHub first, then gh-proxy fallback (default)"},
+			{"gh-proxy", "route GitHub downloads via gh-proxy"},
+			{"off", "disable GitHub mirror fallback"},
+		})
+		return true
+	case "--channel":
+		if cmdName == "update" {
+			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+				{"stable", "follow stable releases only"},
+				{"prerelease", "include preview/prerelease builds alongside stable releases"},
+			})
+		} else {
+			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+				{"daily", "daily/latest build channel"},
+				{"stable", "stable release channel"},
+			})
+		}
+		return true
+	case "--provider":
+		items := [][2]string{{official.ProviderID, "official FFmpeg-Builds latest provider"}}
+		if custom, err := loadCustomProviders(); err == nil {
+			for _, entry := range custom {
+				items = append(items, [2]string{entry.ID, "custom provider (" + entry.URL + ")"})
+			}
+		}
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
+		return true
+	case "--target":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"win64", "Windows x86_64"},
+			{"linux64", "Linux x86_64"},
+		})
+		return true
+	case "--variant":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"gpl", "GPL build (default, redistributable)"},
+			{"lgpl", "LGPL build (redistributable)"},
+			{"nonfree", "nonfree build (requires --allow-nonfree; local use only)"},
+		})
+		return true
+	case "--linkage":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"static", "statically linked binaries (default)"},
+			{"shared", "dynamically linked binaries"},
+		})
+		return true
+	case "--release-line":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"master", "FFmpeg master snapshot line (default)"},
+		})
+		return true
+	case "--mode":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"direct", "direct archive URL with explicit SHA-256 pin (default)"},
+			{"directory", "static directory hosting with latest.txt and checksum.sha256"},
+		})
+		return true
+	case "--license-hint":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"gpl", "GPL license"},
+			{"lgpl", "LGPL license"},
+			{"nonfree", "nonfree license (local use only)"},
+			{"custom", "custom license"},
+		})
+		return true
+	case "--scope":
+		switch cmdName {
+		case "options", "common":
+			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+				{"basic", "basic FFmpeg CLI options (-h)"},
+				{"long", "common and advanced FFmpeg CLI options (-h long)"},
+				{"full", "all CLI options and component AVOptions (-h full)"},
+			})
+		case "preflight":
+			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+				{"hardware", "all FFmpeg-declared hardware hwaccels and hardware encoders"},
+				{"all", "all declared non-experimental encoders (video/audio/image/subtitle) + hwaccels"},
+			})
+		default:
+			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+				{"user", "current user environment/PATH (default)"},
+				{"system", "system-wide environment/PATH (requires elevation)"},
+			})
+		}
+		return true
+	case "--subtitle-mode":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"soft", "verify soft/embedded container subtitles (default)"},
+			{"burn", "verify hardsub burn-in subtitles (libass / bitmap overlay)"},
+			{"both", "verify both soft/embedded and burned-in subtitles"},
+			{"none", "skip companion subtitle verification"},
+		})
+		return true
+	case "--subtitle-format":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"auto", "auto-select container-compatible subtitle format (default)"},
+			{"srt", "SubRip (.srt) text subtitle fixture"},
+			{"ass", "ASS/SSA (.ass) styled text subtitle fixture"},
+			{"vtt", "WebVTT (.vtt) text subtitle fixture"},
+			{"pgs", "Blu-ray HDMV PGS (.sup) bitmap subtitle fixture"},
+			{"dvdsub", "DVD VobSub (dvdsub) bitmap subtitle fixture"},
+			{"dvbsub", "DVB (dvbsub) bitmap subtitle fixture"},
+		})
+		return true
+	case "--chunk-size-mib":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"1", "1 MiB chunked read size"},
+			{"4", "4 MiB chunked read size (default)"},
+			{"8", "8 MiB chunked read size"},
+			{"16", "16 MiB chunked read size"},
+		})
+		return true
+	case "--status":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"supported", "all supported probes"},
+			{"verified", "truly verified probes (passed round-trip / --verify-play)"},
+			{"declared_but_failed", "declared by FFmpeg but failed live probe"},
+			{"not_declared", "not declared / unavailable in this FFmpeg build"},
+			{"skipped", "skipped probes (e.g. native-format-only encoders)"},
+		})
+		return true
+	case "--tag":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"hwaccel", "hardware acceleration backend checks"},
+			{"video", "video encoder checks/probes"},
+			{"audio", "audio encoder checks/probes"},
+			{"image", "image encoder checks/probes"},
+			{"subtitle", "subtitle encoder checks/probes"},
+			{"decoder", "decoder checks"},
+			{"filter", "filter checks"},
+			{"encoder", "all encoder checks"},
+			{"format", "output format compatibility probes"},
+		})
+		return true
+	case "--concurrency":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"2", "2 concurrent checks"},
+			{"4", "4 concurrent checks"},
+			{"8", "8 concurrent checks"},
+		})
+		return true
+	case "--cmd":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4", "full FFmpeg command example"},
+			{"-vf yadif,crop=640:480,fps=15:round=down", "partial filtergraph snippet example"},
+		})
+		return true
+	case "--media-type":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"video", "video encoders only"},
+			{"audio", "audio encoders only"},
+			{"image", "still/animated image encoders only"},
+			{"subtitle", "subtitle encoders only"},
+			{"video,audio", "video and audio encoders"},
+			{"video,audio,subtitle", "video, audio, and subtitle encoders"},
+		})
+		return true
+	case "--format":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"mp4", "MPEG-4 Part 14 container"},
+			{"matroska", "Matroska (.mkv) container"},
+			{"mkv", "Matroska container alias"},
+			{"webm", "WebM container"},
+			{"mov", "QuickTime (.mov) container"},
+			{"flv", "Flash Video (.flv) container"},
+			{"mpegts", "MPEG-TS transport stream"},
+			{"avi", "AVI container"},
+			{"ogg", "Ogg container"},
+			{"mp3", "MP3 audio format (supports cover art)"},
+			{"flac", "FLAC audio format (supports cover art)"},
+			{"m4a", "M4A audio format (supports cover art)"},
+			{"wav", "WAV audio format"},
+			{"srt", "SubRip subtitle format"},
+			{"ass", "ASS/SSA subtitle format"},
+			{"webvtt", "WebVTT subtitle format"},
+			{"image2", "Generic image sequence / still image muxer"},
+			{"jpg", "JPEG image format (via image2)"},
+			{"png", "PNG image format (via image2)"},
+			{"bmp", "BMP image format (via image2)"},
+			{"webp", "WebP image format"},
+			{"gif", "GIF animation format"},
+			{"apng", "Animated PNG format"},
+		})
+		return true
+	case "--codec", "--codecs", "--encoder":
+		items := [][2]string{
+			{"h264_nvenc", "NVIDIA NVENC H.264 video encoder"},
+			{"hevc_nvenc", "NVIDIA NVENC HEVC video encoder"},
+			{"av1_nvenc", "NVIDIA NVENC AV1 video encoder"},
+			{"h264_amf", "AMD AMF H.264 video encoder"},
+			{"hevc_amf", "AMD AMF HEVC video encoder"},
+			{"av1_amf", "AMD AMF AV1 video encoder"},
+			{"h264_qsv", "Intel QSV H.264 video encoder"},
+			{"hevc_qsv", "Intel QSV HEVC video encoder"},
+			{"av1_qsv", "Intel QSV AV1 video encoder"},
+			{"h264_vaapi", "VAAPI H.264 video encoder"},
+			{"hevc_vaapi", "VAAPI HEVC video encoder"},
+			{"libx264", "x264 software H.264 video encoder"},
+			{"libopenh264", "Cisco OpenH264 video encoder"},
+			{"libx265", "x265 software HEVC video encoder"},
+			{"libsvtav1", "SVT-AV1 software AV1 video encoder"},
+			{"flv", "FLV1 video encoder"},
+			{"aac", "AAC audio encoder"},
+			{"libopus", "Opus audio encoder"},
+			{"libmp3lame", "LAME MP3 audio encoder"},
+			{"flac", "FLAC lossless audio encoder"},
+			{"png", "PNG image encoder"},
+			{"mjpeg", "MJPEG image/video encoder"},
+			{"libwebp", "WebP image encoder"},
+			{"mov_text", "3GPP Timed Text subtitle encoder"},
+		}
+		if flagName != "--codec" {
+			items = append([][2]string{{"all", "probe all declared non-experimental encoders"}}, items...)
+		}
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
+		return true
+	case "--decoder":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"h264_cuvid", "NVIDIA CUVID H.264 decoder"},
+			{"hevc_cuvid", "NVIDIA CUVID HEVC decoder"},
+			{"av1_cuvid", "NVIDIA CUVID AV1 decoder"},
+			{"h264_qsv", "Intel QSV H.264 decoder"},
+			{"hevc_qsv", "Intel QSV HEVC decoder"},
+			{"h264", "H.264 software decoder"},
+			{"hevc", "HEVC software decoder"},
+		})
+		return true
+	case "--hwaccel":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"cuda", "NVIDIA CUDA / NVDEC"},
+			{"d3d11va", "Windows Direct3D 11 Video Acceleration"},
+			{"dxva2", "Windows DXVA2"},
+			{"d3d12va", "Windows Direct3D 12 Video Acceleration"},
+			{"vaapi", "Linux Video Acceleration API"},
+			{"qsv", "Intel Quick Sync Video"},
+			{"vulkan", "Vulkan Video"},
+			{"amf", "AMD AMF"},
+			{"opencl", "OpenCL"},
+		})
+		return true
+	case "--filter":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"yadif", "CPU deinterlace filter"},
+			{"bwdif", "CPU motion-adaptive deinterlace filter"},
+			{"scale", "CPU scaler filter"},
+			{"scale_cuda", "CUDA GPU scaler"},
+			{"yadif_cuda", "CUDA GPU deinterlace"},
+			{"bwdif_cuda", "CUDA GPU bwdif deinterlace"},
+			{"scale_vaapi", "VAAPI GPU scaler"},
+			{"scale_qsv", "QSV GPU scaler"},
+			{"scale_vulkan", "Vulkan GPU scaler"},
+		})
+		return true
+	case "--shell":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"bash", "Bash"},
+			{"zsh", "Zsh"},
+			{"fish", "Fish"},
+			{"pwsh", "PowerShell 7+"},
+			{"powershell", "Windows PowerShell 5.1"},
+		})
+		return true
+	case "--only", "--list":
+		kinds := appcaps.CapabilityKinds()
+		items := make([][2]string, 0, len(kinds)+2)
+		for _, k := range kinds {
+			items = append(items, [2]string{k, "capability list: " + k})
+		}
+		if flagName == "--list" {
+			items = append(items,
+				[2]string{"encoders,decoders", "batch query encoders and decoders"},
+				[2]string{"formats,muxers,demuxers", "batch query container formats"},
+			)
+		}
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
+		return true
+	case "--help-topic", "--topic":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"basic", "basic FFmpeg CLI options (-h)"},
+			{"long", "common and advanced FFmpeg CLI options (-h long)"},
+			{"full", "all CLI options and component AVOptions (-h full)"},
+			{"formats", "common muxer/demuxer format options (AVFormatContext)"},
+			{"format=", "combined muxer + demuxer help (e.g. format=mp4)"},
+			{"encoder=", "encoder help & AVOptions (e.g. encoder=libx264)"},
+			{"decoder=", "decoder help & AVOptions (e.g. decoder=h264)"},
+			{"filter=", "filter help & AVOptions (e.g. filter=scale)"},
+			{"muxer=", "muxer help (e.g. muxer=mp4)"},
+			{"demuxer=", "demuxer help (e.g. demuxer=mov)"},
+			{"bsf=", "bitstream filter help"},
+			{"protocol=", "protocol help"},
+			{"common-args=-", "single/multi FFmpeg argument query"},
+		})
+		return true
+	case "--options":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"basic", "basic FFmpeg CLI options"},
+			{"long", "common and advanced FFmpeg CLI options"},
+			{"full", "all CLI options and AVOptions"},
+			{"basic,long", "batch query basic and long option scopes"},
+		})
+		return true
+	case "--common-args":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"[-bufsize|-crf]", "multi-argument bracket query"},
+			{"-bufsize", "ratecontrol buffer size"},
+			{"-crf", "constant rate factor"},
+			{"-c:v", "video codec selector"},
+			{"-b:v", "video bitrate"},
+			{"-pix_fmt", "pixel format"},
+			{"-hwaccel", "hardware acceleration"},
+		})
+		return true
+	case "--inspect":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"-vf yadif,crop=640:480", "inspect video filtergraph"},
+			{"-vf yadif,crop=640:480,fps=15:round=down", "inspect multi-filter chain with fps round=down"},
+			{"-c:v libx264 -b:v 512k -f mp4", "inspect compound encoder/container arguments"},
+		})
+		return true
+	case "--installation-id":
+		printManagedInstallationIDCompletions(cmd, inlinePrefix, prefix)
+		return true
+	default:
+		_ = ctx
+		return false
+	}
+}
+
+func printManagedInstallationIDCompletions(cmd *urfave.Command, inlinePrefix, prefix string) {
+	dataRoot, err := paths.DataRoot()
+	if err != nil {
+		return
+	}
+	managed, err := app.ListManagedInstallations(dataRoot)
+	if err != nil {
+		return
+	}
+	if strings.HasPrefix(prefix, "-") {
+		prefix = ""
+	}
+	seen := map[string]bool{}
+	var items [][2]string
+	for _, m := range managed {
+		desc := fmt.Sprintf("%s/%s", emptyAs(m.Provider, "managed"), emptyAs(m.ReleaseTag, "-"))
+		if m.IsCurrent {
+			desc += " (current)"
+		}
+		for _, id := range []string{m.DetectID, m.InstallationID} {
+			if id != "" && !seen[id] {
+				seen[id] = true
+				items = append(items, [2]string{id, desc})
+			}
+		}
+	}
+	printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
+}

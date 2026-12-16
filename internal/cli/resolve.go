@@ -72,7 +72,7 @@ func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw prov
 		return model.Release{}, err
 	}
 	timeout, _ := time.ParseDuration(netCfg.Timeout)
-	hc, err := netpolicy.NewHTTPClientWithCA(timeout, netCfg.Proxy, netCfg.CAPath)
+	hc, err := netpolicy.NewHTTPClientWithConfig(timeout, netCfg.Proxy, netCfg.CAPath, netCfg.HTTP3Enabled())
 	if err != nil {
 		return model.Release{}, err
 	}

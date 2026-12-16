@@ -28,9 +28,19 @@ func NewRoundTripper(timeout time.Duration, explicitProxy string) (http.RoundTri
 // When a proxy is active or the target is plain HTTP / loopback, requests go
 // directly through the underlying *http.Transport.
 func NewRoundTripperWithCA(timeout time.Duration, explicitProxy, caPath string) (http.RoundTripper, error) {
+	return NewRoundTripperWithConfig(timeout, explicitProxy, caPath, true)
+}
+
+// NewRoundTripperWithConfig constructs an HTTP RoundTripper with optional PEM
+// CA bundle and configurable opportunistic HTTP/3 (QUIC) fallback.
+// OMF_DISABLE_HTTP3=1 always disables HTTP/3 regardless of enableHTTP3.
+func NewRoundTripperWithConfig(timeout time.Duration, explicitProxy, caPath string, enableHTTP3 bool) (http.RoundTripper, error) {
 	base, err := NewTransportWithCA(timeout, explicitProxy, caPath)
 	if err != nil {
 		return nil, err
+	}
+	if !enableHTTP3 {
+		return base, nil
 	}
 	return WrapHTTP3Fallback(base, timeout), nil
 }

@@ -27,7 +27,7 @@ const (
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v7"
+	preflightCacheVer   = "preflight-v8"
 )
 
 var (
@@ -37,34 +37,35 @@ var (
 
 // Options configures a preflight run.
 type Options struct {
-	Installation     model.Installation
-	All              bool     // --all: probe all declared non-experimental encoders (+ hwaccels, or all matching encoders for --format)
-	Scope            string   // optional preset scope: hardware | all
-	MediaTypes       []string // --media-type: video | audio | image | subtitle (comma-separated or repeatable)
-	Codec            string   // single real FFmpeg encoder (--codec)
-	Codecs           []string // multiple real FFmpeg encoders / '+' combos / 'all' (--codecs or alias --encoder)
-	Decoders         []string // targeted decoders (--decoder)
-	HWAccels         []string // targeted hwaccels (--hwaccel)
-	Filters          []string // targeted filters (--filter)
-	Format           string   // output container/format or image extension for compatibility probes (--format)
-	SubtitleMode     string   // --subtitle-mode: soft (default) | burn | both | none
-	SubtitleFormat   string   // --subtitle-format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
-	Input            string   // --input: optional local or authenticated SMB2/SMB3 media file (mapped drive or UNC)
-	ChunkSizeBytes   int64    // optional chunk size for SMB/large input staging (default 4 MiB)
-	StatusFilters    []string // --status: filter output by supported|verified|declared_but_failed|not_declared|skipped
-	TagFilters       []string // --tag: filter output by hwaccel|video|audio|image|subtitle|decoder|filter|encoder|format
-	SMBHealthConfig  *SMBHealthConfig
-	VerifyPlay       bool // --verify-play: additionally verify muxed outputs with headless ffplay playback
-	Timeout          time.Duration
-	MaxParallel      int
-	Refresh          bool
-	NoCache          bool
-	CacheDir         string
-	DataRoot         string
-	SkipHardware     bool
-	HardwareOverride *model.HardwareData
-	ProgressWriter   io.Writer // optional stderr writer for >2s wait/progress notices (nil disables)
-	Now              func() time.Time
+	Installation      model.Installation
+	All               bool     // --all: probe all declared non-experimental encoders (+ hwaccels, or all matching encoders for --format)
+	Scope             string   // optional preset scope: hardware | all
+	MediaTypes        []string // --media-type: video | audio | image | subtitle (comma-separated or repeatable)
+	Codec             string   // single real FFmpeg encoder (--codec)
+	Codecs            []string // multiple real FFmpeg encoders / '+' combos / 'all' (--codecs or alias --encoder)
+	Decoders          []string // targeted decoders (--decoder)
+	HWAccels          []string // targeted hwaccels (--hwaccel)
+	Filters           []string // targeted filters (--filter)
+	Format            string   // output container/format or image extension for compatibility probes (--format)
+	SubtitleMode      string   // --subtitle-mode: soft (default) | burn | both | none
+	SubtitleFormat    string   // --subtitle-format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
+	Input             string   // --input: optional local or authenticated SMB2/SMB3 media file (mapped drive or UNC)
+	ChunkSizeBytes    int64    // optional chunk size for SMB/large input staging (default 4 MiB)
+	StatusFilters     []string // --status: filter output by supported|verified|declared_but_failed|not_declared|skipped
+	TagFilters        []string // --tag: filter output by hwaccel|video|audio|image|subtitle|decoder|filter|encoder|format
+	SMBHealthDefaults *SMBHealthConfig
+	SMBHealthConfig   *SMBHealthConfig
+	VerifyPlay        bool // --verify-play: additionally verify muxed outputs with headless ffplay playback
+	Timeout           time.Duration
+	MaxParallel       int
+	Refresh           bool
+	NoCache           bool
+	CacheDir          string
+	DataRoot          string
+	SkipHardware      bool
+	HardwareOverride  *model.HardwareData
+	ProgressWriter    io.Writer // optional stderr writer for >2s wait/progress notices (nil disables)
+	Now               func() time.Time
 }
 
 // Runner executes preflight probes against an FFmpeg installation.
@@ -82,142 +83,6 @@ func New() *Runner {
 		},
 		Collector: capabilities.New(),
 	}
-}
-
-// ValidateOptions validates required targets, scope, media types, format, and
-// encoder/decoder/hwaccel/filter identifiers.
-func ValidateOptions(opts Options) error {
-	scope := strings.ToLower(strings.TrimSpace(opts.Scope))
-	if scope != "" {
-		switch scope {
-		case "hardware", "all":
-		default:
-			return apperrors.New(apperrors.E7005, "invalid preflight scope (expected hardware or all; bare auto scope was removed — use --all or explicit targets)").
-				WithDetails(map[string]any{"scope": opts.Scope, "allowed": []string{"hardware", "all"}})
-		}
-	}
-
-	for _, rawMT := range opts.MediaTypes {
-		mt := strings.ToLower(strings.TrimSpace(rawMT))
-		if !slices.Contains(validMediaTypes, mt) {
-			return apperrors.New(apperrors.E7005, "invalid --media-type (expected video, audio, image, or subtitle)").
-				WithDetails(map[string]any{"flag": "--media-type", "value": rawMT, "allowed": validMediaTypes})
-		}
-	}
-
-	if rawCodec := strings.TrimSpace(opts.Codec); rawCodec != "" {
-		if strings.ContainsAny(rawCodec, ",+") {
-			return apperrors.New(apperrors.E7005, "--codec accepts only a single encoder; use --codecs for multiple encoders or '+' combinations").
-				WithDetails(map[string]any{"flag": "--codec", "value": opts.Codec})
-		}
-		if !safeIdentifierPattern.MatchString(rawCodec) {
-			return apperrors.New(apperrors.E7005, "invalid identifier for --codec").
-				WithDetails(map[string]any{"flag": "--codec", "value": opts.Codec})
-		}
-	}
-
-	hasFormat := strings.TrimSpace(opts.Format) != ""
-	for _, raw := range opts.Codecs {
-		trimmed := strings.TrimSpace(raw)
-		if trimmed == "" {
-			return apperrors.New(apperrors.E7005, "empty identifier for --codecs").
-				WithDetails(map[string]any{"flag": "--codecs", "value": raw})
-		}
-		if strings.Contains(trimmed, "+") {
-			if !hasFormat {
-				return apperrors.New(apperrors.E7005, "'+' encoder combinations require --format").
-					WithDetails(map[string]any{"flag": "--codecs", "value": trimmed})
-			}
-			for p := range strings.SplitSeq(trimmed, "+") {
-				p = strings.TrimSpace(p)
-				if p == "" || !safeIdentifierPattern.MatchString(p) {
-					return apperrors.New(apperrors.E7005, "invalid encoder identifier in '+' combination for --codecs").
-						WithDetails(map[string]any{"flag": "--codecs", "value": trimmed})
-				}
-			}
-			continue
-		}
-		if !safeIdentifierPattern.MatchString(trimmed) {
-			return apperrors.New(apperrors.E7005, "invalid identifier for --codecs").
-				WithDetails(map[string]any{"flag": "--codecs", "value": raw})
-		}
-	}
-
-	checkList := func(flag string, values []string) error {
-		for _, v := range values {
-			trimmed := strings.TrimSpace(v)
-			if trimmed == "" || !safeIdentifierPattern.MatchString(trimmed) {
-				return apperrors.New(apperrors.E7005, "invalid identifier for "+flag).
-					WithDetails(map[string]any{"flag": flag, "value": v})
-			}
-		}
-		return nil
-	}
-	if err := checkList("--decoder", opts.Decoders); err != nil {
-		return err
-	}
-	if err := checkList("--hwaccel", opts.HWAccels); err != nil {
-		return err
-	}
-	if err := checkList("--filter", opts.Filters); err != nil {
-		return err
-	}
-	if hasFormat && !safeIdentifierPattern.MatchString(strings.TrimPrefix(strings.TrimSpace(opts.Format), ".")) {
-		return apperrors.New(apperrors.E7005, "invalid identifier for --format").
-			WithDetails(map[string]any{"flag": "--format", "value": opts.Format})
-	}
-	if sm := strings.ToLower(strings.TrimSpace(opts.SubtitleMode)); sm != "" && !slices.Contains(validSubtitleModes, sm) {
-		return apperrors.New(apperrors.E7005, "invalid --subtitle-mode (expected soft, burn, both, or none)").
-			WithDetails(map[string]any{"flag": "--subtitle-mode", "value": opts.SubtitleMode, "allowed": validSubtitleModes})
-	}
-	if sf := strings.ToLower(strings.TrimSpace(opts.SubtitleFormat)); sf != "" && !slices.Contains(validSubtitleFormats, sf) {
-		return apperrors.New(apperrors.E7005, "invalid --subtitle-format (expected auto, srt, ass, vtt, pgs, dvdsub, or dvbsub)").
-			WithDetails(map[string]any{"flag": "--subtitle-format", "value": opts.SubtitleFormat, "allowed": validSubtitleFormats})
-	}
-	if _, err := NormalizeStatusFilters(opts.StatusFilters); err != nil {
-		return err
-	}
-	if _, err := NormalizeTagFilters(opts.TagFilters); err != nil {
-		return err
-	}
-
-	// Require explicit targets: bare `one-more-ffmpeg preflight` is rejected.
-	hasTargets := opts.All ||
-		scope != "" ||
-		len(requestedEncoders(opts)) > 0 ||
-		len(opts.Decoders) > 0 ||
-		len(opts.HWAccels) > 0 ||
-		len(opts.Filters) > 0 ||
-		hasFormat
-	if !hasTargets {
-		return apperrors.New(apperrors.E7001,
-			"preflight requires explicit targets (use --all, --scope hardware, --codec, --codecs, --decoder, --hwaccel, --filter, or --format with --codec/--codecs/--all)").
-			WithDetails(map[string]any{
-				"examples": []string{
-					"one-more-ffmpeg preflight --all",
-					"one-more-ffmpeg preflight --all --media-type video,audio",
-					"one-more-ffmpeg preflight --codec h264_nvenc",
-					"one-more-ffmpeg preflight --format mp4 --codecs libx264+aac,mpeg1video+mp2",
-					"one-more-ffmpeg preflight --format mp4 --all",
-				},
-			})
-	}
-
-	// Require explicit encoder(s) or --all when --format is specified.
-	if hasFormat && !opts.All && scope != "all" && len(requestedEncoders(opts)) == 0 {
-		return apperrors.New(apperrors.E7001,
-			"preflight --format requires explicit encoder(s) via --codec, --codecs, or --all").
-			WithDetails(map[string]any{
-				"format": opts.Format,
-				"examples": []string{
-					"one-more-ffmpeg preflight --format " + opts.Format + " --all",
-					"one-more-ffmpeg preflight --format " + opts.Format + " --codecs libx264+aac,mpeg1video+mp2",
-					"one-more-ffmpeg preflight --format " + opts.Format + " --codec libx264",
-				},
-			})
-	}
-
-	return nil
 }
 
 // Run executes the requested preflight probes and returns structured results.
@@ -277,15 +142,12 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 
 	fingerprint := computePreflightFingerprint(opts, effectiveScope, hw)
 
-	// Validate & stage optional --input (local or mounted authenticated SMB2/3)
-	// before consulting cache so SMB1 / guest / missing-file gates always fire.
-	ffprobe := resolveSiblingTool(opts.Installation.FFprobe, opts.Installation.FFmpeg, "ffprobe")
-	staged, err := r.preparePreflightInput(ctx, opts.Installation.FFmpeg, ffprobe, opts)
+	// Run lightweight `--input` gates (existence, SMB2/3 + auth, SMB network
+	// health) before consulting cache so security/connectivity checks always
+	// fire, while deferring heavy clip extraction & decode checks to cache misses.
+	validatedInput, err := validatePreflightInput(ctx, opts)
 	if err != nil {
 		return model.PreflightData{}, err
-	}
-	if staged != nil {
-		defer staged.Close()
 	}
 
 	statusFilters, err := NormalizeStatusFilters(opts.StatusFilters)
@@ -307,13 +169,27 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		if !opts.Refresh {
 			if cached, ok := readPreflightCache(cacheDir, fingerprint, opts.Installation.ID); ok {
 				cached.CacheHit = true
-				logging.LogProbe(ctx, "preflight cache hit",
+				if validatedInput != nil && cached.InputSource != nil && validatedInput.SMBHealth != nil {
+					cp := *validatedInput.SMBHealth
+					cached.InputSource.SMBHealth = &cp
+				}
+				logging.LogProbe(ctx, "preflight cache hit (skipping input clip staging)",
 					"tool", "preflight", "phase", "cache",
 					"scope", effectiveScope, "cache_hit", true,
+					"verify_play", opts.VerifyPlay,
 					"checks", len(cached.Checks), "format_probes", len(cached.FormatProbes))
 				return ApplyOutputFilters(cached.Normalize(), statusFilters, tagFilters), nil
 			}
 		}
+	}
+
+	ffprobe := resolveSiblingTool(opts.Installation.FFprobe, opts.Installation.FFmpeg, "ffprobe")
+	staged, err := r.stageValidatedInput(ctx, opts.Installation.FFmpeg, ffprobe, opts, validatedInput)
+	if err != nil {
+		return model.PreflightData{}, err
+	}
+	if staged != nil {
+		defer staged.Close()
 	}
 
 	logging.LogProbe(ctx, "preflight started",
@@ -407,36 +283,6 @@ func defaultParallelism() int {
 		return 10
 	}
 	return n
-}
-
-func requestedEncoders(opts Options) []string {
-	var out []string
-	if single := strings.TrimSpace(opts.Codec); single != "" {
-		out = appendUnique(out, single)
-	}
-	for _, raw := range opts.Codecs {
-		if trimmed := strings.TrimSpace(raw); trimmed != "" {
-			out = appendUnique(out, trimmed)
-		}
-	}
-	return out
-}
-
-func resolveEffectiveScope(opts Options) string {
-	explicit := strings.ToLower(strings.TrimSpace(opts.Scope))
-	hasFormat := strings.TrimSpace(opts.Format) != ""
-	hasOtherTargets := len(opts.Decoders) > 0 || len(opts.HWAccels) > 0 || len(opts.Filters) > 0
-
-	if hasFormat && !hasOtherTargets && explicit != "hardware" {
-		return "format"
-	}
-	if opts.All || explicit == "all" {
-		return "all"
-	}
-	if explicit == "hardware" {
-		return "hardware"
-	}
-	return "targeted"
 }
 
 func summarizeHardware(hw *model.HardwareData) *model.HardwareSummary {

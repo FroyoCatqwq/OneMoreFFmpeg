@@ -123,6 +123,7 @@ func downloadCommand() *urfave.Command {
 				Proxy:        netCfg.Proxy,
 				GitHubMirror: netCfg.GitHubMirror,
 				CAPath:       netCfg.CAPath,
+				DisableHTTP3: !netCfg.HTTP3Enabled(),
 				Warn:         warnToStderr(ctx),
 				Progress:     progress,
 			})

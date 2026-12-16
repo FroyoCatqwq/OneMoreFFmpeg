@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-16" "OneMoreFFmpeg v1.3.0-pre6" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-16" "OneMoreFFmpeg v1.3.0-pre9" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -258,7 +258,7 @@ global data-root transaction lock
 .SH FILES
 .TP
 .I ONE_MORE_FFMPEG_HOME/config.toml
-Optional configuration.
+Optional TOML 1.1 configuration (schema onemoreffmpeg.config/v1): [log], [output], [network] (including http3/proxy/github_mirror/ca_path), [download], [cache], [capabilities], [preflight] (including [preflight.smb]), and [update]. See docs/reference/CONFIGURATION.md and config.example.toml.
 .TP
 .I ONE_MORE_FFMPEG_HOME/providers.toml
 Custom providers.

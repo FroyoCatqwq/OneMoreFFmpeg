@@ -299,3 +299,92 @@ level = "verbose"
 	require.True(t, ok)
 	require.Equal(t, apperrors.E7005, typed.Code)
 }
+
+func TestParseV13SectionsAndDefaults(t *testing.T) {
+	root := "/"
+	if runtime.GOOS == "windows" {
+		root = `C:\`
+	}
+	cacheDir := filepath.Join(root, "tmp", "omf-cache")
+	body := fmt.Sprintf(`
+schema = "onemoreffmpeg.config/v1"
+
+[output]
+compact = true
+
+[network]
+http3 = false
+
+[cache]
+dir = '%s'
+enabled = false
+
+[capabilities]
+probe_timeout = "15s"
+concurrency = 6
+
+[preflight]
+timeout = "12s"
+max_parallel = 4
+verify_play = true
+subtitle_mode = "both"
+subtitle_format = "pgs"
+chunk_size_mib = 8
+no_hardware = true
+
+[preflight.smb]
+max_rtt_ms = 220
+max_jitter_ms = 90
+min_mbps = 12.5
+
+[update]
+channel = "prerelease"
+refresh_completions = false
+`, cacheDir)
+	cfg, err := config.Parse(strings.NewReader(body))
+	require.NoError(t, err)
+	require.True(t, cfg.Output.Compact)
+	require.False(t, cfg.Network.HTTP3Enabled())
+	require.Equal(t, cacheDir, cfg.Cache.Dir)
+	require.False(t, cfg.Cache.IsEnabled())
+	require.Equal(t, "15s", cfg.Capabilities.ProbeTimeout)
+	require.Equal(t, 6, cfg.Capabilities.Concurrency)
+	require.Equal(t, "12s", cfg.Preflight.Timeout)
+	require.Equal(t, 4, cfg.Preflight.MaxParallel)
+	require.True(t, cfg.Preflight.VerifyPlay)
+	require.Equal(t, "both", cfg.Preflight.SubtitleMode)
+	require.Equal(t, "pgs", cfg.Preflight.SubtitleFormat)
+	require.Equal(t, 8, cfg.Preflight.ChunkSizeMiB)
+	require.True(t, cfg.Preflight.NoHardware)
+	require.InDelta(t, 220, cfg.Preflight.SMB.MaxRTTMs, 0.01)
+	require.InDelta(t, 90, cfg.Preflight.SMB.MaxJitterMs, 0.01)
+	require.InDelta(t, 12.5, cfg.Preflight.SMB.MinMBps, 0.01)
+	require.Equal(t, "prerelease", cfg.Update.Channel)
+	require.False(t, cfg.Update.ShouldRefreshCompletions())
+}
+
+func TestRejectInvalidV13Sections(t *testing.T) {
+	cases := []string{
+		"schema = \"onemoreffmpeg.config/v1\"\n[cache]\ndir = \"relative/cache\"\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[capabilities]\nprobe_timeout = \"200ms\"\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[capabilities]\nconcurrency = 99\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[preflight]\ntimeout = \"5m\"\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[preflight]\nmax_parallel = 64\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[preflight]\nsubtitle_mode = \"magic\"\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[preflight]\nsubtitle_format = \"pdf\"\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[preflight]\nchunk_size_mib = 128\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[preflight.smb]\nmax_rtt_ms = -1\n",
+		"schema = \"onemoreffmpeg.config/v1\"\n[update]\nchannel = \"nightly\"\n",
+	}
+	for _, body := range cases {
+		_, err := config.Parse(strings.NewReader(body))
+		typed, ok := apperrors.As(err)
+		require.True(t, ok, body)
+		require.Equal(t, apperrors.E7005, typed.Code, body)
+	}
+	// Security boundary: allow_nonfree must still be rejected as an unknown key.
+	_, err := config.Parse(strings.NewReader("schema = \"onemoreffmpeg.config/v1\"\n[download]\nallow_nonfree = true\n"))
+	typed, ok := apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E7004, typed.Code)
+}

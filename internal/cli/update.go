@@ -45,7 +45,11 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			if cmd.Bool("recover") && (cmd.Bool("apply") || cmd.Bool("check")) {
 				return apperrors.New(apperrors.E1001, "--recover cannot be combined with --apply or --check")
 			}
+			cfg := configFrom(ctx)
 			rawChannel := cmd.String("channel")
+			if !cmd.IsSet("channel") && !cmd.Bool("prerelease") && !cmd.Bool("recover") && rawChannel == "" {
+				rawChannel = strings.TrimSpace(cfg.Update.Channel)
+			}
 			normChannel, err := selfupdate.NormalizeChannel(rawChannel)
 			if err != nil {
 				return err
@@ -53,7 +57,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			if cmd.Bool("prerelease") && normChannel == selfupdate.ChannelStable {
 				return apperrors.New(apperrors.E1001, "--prerelease and --channel stable are mutually exclusive")
 			}
-			if cmd.Bool("recover") && (cmd.Bool("prerelease") || normChannel != "") {
+			if cmd.Bool("recover") && (cmd.Bool("prerelease") || (cmd.IsSet("channel") && normChannel != "")) {
 				return apperrors.New(apperrors.E1001, "--recover cannot be combined with --prerelease or --channel")
 			}
 			exe, err := os.Executable()
@@ -65,7 +69,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return err
 			}
 			timeout, _ := time.ParseDuration(netCfg.Timeout)
-			httpClient, err := netpolicy.NewHTTPClientWithCA(timeout, netCfg.Proxy, netCfg.CAPath)
+			httpClient, err := netpolicy.NewHTTPClientWithConfig(timeout, netCfg.Proxy, netCfg.CAPath, netCfg.HTTP3Enabled())
 			if err != nil {
 				return err
 			}
@@ -142,7 +146,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			}
 			// Binary downloads can take longer than the short API timeout; use
 			// phase timeouts on the transport without capping total body transfer.
-			applyTr, err := netpolicy.NewRoundTripperWithCA(timeout, netCfg.Proxy, netCfg.CAPath)
+			applyTr, err := netpolicy.NewRoundTripperWithConfig(timeout, netCfg.Proxy, netCfg.CAPath, netCfg.HTTP3Enabled())
 			if err != nil {
 				return err
 			}
@@ -153,7 +157,11 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			data.Applied = true
 			data.Operations = []string{"download", "verify sha256", "replace executable"}
 			human += fmt.Sprintf("applied update to %s\n", update.Version)
-			if !cmd.Bool("no-completion-refresh") {
+			shouldRefreshCompletions := cfg.Update.ShouldRefreshCompletions()
+			if cmd.IsSet("no-completion-refresh") {
+				shouldRefreshCompletions = !cmd.Bool("no-completion-refresh")
+			}
+			if shouldRefreshCompletions {
 				refreshedShells, reloadHint, warnMsg := refreshCompletionsAfterUpdate(ctx, exe)
 				if len(refreshedShells) > 0 {
 					summary := strings.Join(refreshedShells, ", ")

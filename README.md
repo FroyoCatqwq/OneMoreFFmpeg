@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre8`](docs/releases/release-v1.3.0-pre8.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre9`](docs/releases/release-v1.3.0-pre9.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`) · 已移除 `i386`（未来 ARM 仅规划 `arm64`） · **许可证**：`GPL-3.0-only`
 
@@ -66,7 +66,7 @@ one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
 # 并发 FFmpeg 命令静态分析 + 实测诊断与纠错建议（check-args，v1.3.0-pre7/pre8）
 one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4" --cmd "-vf yadif,crop=640:480,round=down" --concurrency 4
-# 实验性本机硬件画像与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3（含认证 UNC 与网络质量门禁）预检（v1.3.0-pre8）
+# 实验性本机硬件画像与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3（含认证 UNC 与网络质量门禁）预检（v1.3.0-pre9）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels

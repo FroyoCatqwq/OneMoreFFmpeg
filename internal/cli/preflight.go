@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dustin/go-humanize"
 	urfave "github.com/urfave/cli/v3"
@@ -65,10 +66,23 @@ func preflightCommand() *urfave.Command {
 			if !quietEnabled(cmd) && (!output.IsPipedOutput(writerFor(cmd)) || isFlagSetInChain(cmd, "log-level")) {
 				progressWriter = stderrFrom(ctx)
 			}
+			cfg := configFrom(ctx)
+			pfCfg := cfg.Preflight
 			chunkMiB := cmd.Int("chunk-size-mib")
+			if !cmd.IsSet("chunk-size-mib") && pfCfg.ChunkSizeMiB > 0 {
+				chunkMiB = pfCfg.ChunkSizeMiB
+			}
 			if chunkMiB < 1 || chunkMiB > 64 {
 				return apperrors.New(apperrors.E7005, "--chunk-size-mib must be between 1 and 64").
 					WithDetails(map[string]any{"chunk_size_mib": chunkMiB})
+			}
+			var smbHealthDefaults *apppreflight.SMBHealthConfig
+			if pfCfg.SMB.MaxRTTMs > 0 || pfCfg.SMB.MaxJitterMs > 0 || pfCfg.SMB.MinMBps > 0 {
+				smbHealthDefaults = &apppreflight.SMBHealthConfig{
+					MaxP95RTTMs:       pfCfg.SMB.MaxRTTMs,
+					MaxJitterMs:       pfCfg.SMB.MaxJitterMs,
+					MinThroughputMBps: pfCfg.SMB.MinMBps,
+				}
 			}
 			var smbHealthCfg *apppreflight.SMBHealthConfig
 			maxRTT := cmd.Float64("smb-max-rtt-ms")
@@ -84,32 +98,59 @@ func preflightCommand() *urfave.Command {
 					MinThroughputMBps: minMBps,
 				}
 			}
+			probeTimeout := capOpts.CommandTimeout
+			if !isFlagSetInChain(cmd, "probe-timeout") {
+				probeTimeout = 0
+				if raw := strings.TrimSpace(pfCfg.Timeout); raw != "" {
+					if parsed, pErr := time.ParseDuration(raw); pErr == nil && parsed > 0 {
+						probeTimeout = parsed
+					}
+				}
+			}
+			subtitleMode := strings.TrimSpace(cmd.String("subtitle-mode"))
+			if !cmd.IsSet("subtitle-mode") && subtitleMode == "" {
+				subtitleMode = strings.TrimSpace(pfCfg.SubtitleMode)
+			}
+			subtitleFormat := strings.TrimSpace(cmd.String("subtitle-format"))
+			if !cmd.IsSet("subtitle-format") && subtitleFormat == "" {
+				subtitleFormat = strings.TrimSpace(pfCfg.SubtitleFormat)
+			}
+			verifyPlay := cmd.Bool("verify-play")
+			if !cmd.IsSet("verify-play") {
+				verifyPlay = pfCfg.VerifyPlay
+			}
+			skipHardware := cmd.Bool("no-hardware")
+			if !cmd.IsSet("no-hardware") {
+				skipHardware = pfCfg.NoHardware
+			}
 			opts := apppreflight.Options{
-				Installation:    capOpts.Installation,
-				All:             cmd.Bool("all"),
-				Scope:           strings.TrimSpace(cmd.String("scope")),
-				MediaTypes:      splitCSVTokens(cmd.StringSlice("media-type")),
-				Codec:           strings.TrimSpace(cmd.String("codec")),
-				Codecs:          codecs,
-				Decoders:        splitCSVTokens(cmd.StringSlice("decoder")),
-				HWAccels:        splitCSVTokens(cmd.StringSlice("hwaccel")),
-				Filters:         splitCSVTokens(cmd.StringSlice("filter")),
-				Format:          strings.TrimSpace(cmd.String("format")),
-				SubtitleMode:    strings.TrimSpace(cmd.String("subtitle-mode")),
-				SubtitleFormat:  strings.TrimSpace(cmd.String("subtitle-format")),
-				Input:           strings.TrimSpace(cmd.String("input")),
-				ChunkSizeBytes:  int64(chunkMiB) << 20,
-				StatusFilters:   splitCSVTokens(cmd.StringSlice("status")),
-				TagFilters:      splitCSVTokens(cmd.StringSlice("tag")),
-				SMBHealthConfig: smbHealthCfg,
-				VerifyPlay:      cmd.Bool("verify-play"),
-				Timeout:         capOpts.CommandTimeout,
-				Refresh:         capOpts.Refresh,
-				NoCache:         capOpts.NoCache,
-				CacheDir:        capOpts.CacheDir,
-				DataRoot:        dataRoot,
-				SkipHardware:    cmd.Bool("no-hardware"),
-				ProgressWriter:  progressWriter,
+				Installation:      capOpts.Installation,
+				All:               cmd.Bool("all"),
+				Scope:             strings.TrimSpace(cmd.String("scope")),
+				MediaTypes:        splitCSVTokens(cmd.StringSlice("media-type")),
+				Codec:             strings.TrimSpace(cmd.String("codec")),
+				Codecs:            codecs,
+				Decoders:          splitCSVTokens(cmd.StringSlice("decoder")),
+				HWAccels:          splitCSVTokens(cmd.StringSlice("hwaccel")),
+				Filters:           splitCSVTokens(cmd.StringSlice("filter")),
+				Format:            strings.TrimSpace(cmd.String("format")),
+				SubtitleMode:      subtitleMode,
+				SubtitleFormat:    subtitleFormat,
+				Input:             strings.TrimSpace(cmd.String("input")),
+				ChunkSizeBytes:    int64(chunkMiB) << 20,
+				StatusFilters:     splitCSVTokens(cmd.StringSlice("status")),
+				TagFilters:        splitCSVTokens(cmd.StringSlice("tag")),
+				SMBHealthDefaults: smbHealthDefaults,
+				SMBHealthConfig:   smbHealthCfg,
+				VerifyPlay:        verifyPlay,
+				Timeout:           probeTimeout,
+				MaxParallel:       pfCfg.MaxParallel,
+				Refresh:           capOpts.Refresh,
+				NoCache:           capOpts.NoCache,
+				CacheDir:          capOpts.CacheDir,
+				DataRoot:          dataRoot,
+				SkipHardware:      skipHardware,
+				ProgressWriter:    progressWriter,
 			}
 
 			runner := apppreflight.New()
@@ -118,16 +159,7 @@ func preflightCommand() *urfave.Command {
 				return err
 			}
 			if data.CacheHit {
-				for _, c := range data.Checks {
-					if c.CommandLine != "" {
-						logging.LogProbe(ctx, "exec ffmpeg (cached)", "tool", "ffmpeg", "phase", "preflight", "command", c.CommandLine)
-					}
-				}
-				for _, fp := range data.FormatProbes {
-					if fp.CommandLine != "" {
-						logging.LogProbe(ctx, "exec ffmpeg (cached)", "tool", "ffmpeg", "phase", "preflight", "command", fp.CommandLine)
-					}
-				}
+				logCachedPreflightSteps(ctx, data)
 			}
 			if !rawEnabled(cmd) {
 				data = data.StripRaw()
@@ -283,6 +315,9 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 					fmt.Fprintf(&b, "%shint: %s\n", indent, c.Hint)
 				}
 			}
+			if raw && len(c.VerifyStages) > 0 {
+				fmt.Fprintf(&b, "%sverify: %s\n", indent, strings.Join(c.VerifyStages, " -> "))
+			}
 			if raw && c.RawStderr != "" {
 				fmt.Fprintf(&b, "%sstderr: %s\n", indent, strings.TrimSpace(c.RawStderr))
 			}
@@ -327,6 +362,9 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 					fmt.Fprintf(&b, "%shint: %s\n", indent, fp.Hint)
 				}
 			}
+			if raw && len(fp.VerifyStages) > 0 {
+				fmt.Fprintf(&b, "%sverify: %s\n", indent, strings.Join(fp.VerifyStages, " -> "))
+			}
 			if raw && fp.RawStderr != "" {
 				fmt.Fprintf(&b, "%sstderr: %s\n", indent, strings.TrimSpace(fp.RawStderr))
 			}
@@ -340,4 +378,32 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 		fmt.Fprintf(&b, "warning: %s: %s\n", w.Code, w.Message)
 	}
 	return b.String()
+}
+
+func logCachedPreflightSteps(ctx context.Context, data model.PreflightData) {
+	for _, c := range data.Checks {
+		if c.CommandLine != "" {
+			logging.LogProbe(ctx, "exec ffmpeg (cached)", "tool", "ffmpeg", "phase", "probe", "target", c.Name, "verify_stages", strings.Join(c.VerifyStages, ","), "command", c.CommandLine)
+		}
+		for _, step := range c.VerifyCommands {
+			tool := step.Tool
+			if tool == "" {
+				tool = "ffmpeg"
+			}
+			logging.LogProbe(ctx, "exec "+tool+" (cached)", "tool", tool, "phase", step.Phase, "target", c.Name, "command", step.CommandLine)
+		}
+	}
+	for _, fp := range data.FormatProbes {
+		target := fp.Format + ":" + strings.Join(fp.Encoders, "+")
+		if fp.CommandLine != "" {
+			logging.LogProbe(ctx, "exec ffmpeg (cached)", "tool", "ffmpeg", "phase", "encode", "target", target, "verify_stages", strings.Join(fp.VerifyStages, ","), "command", fp.CommandLine)
+		}
+		for _, step := range fp.VerifyCommands {
+			tool := step.Tool
+			if tool == "" {
+				tool = "ffmpeg"
+			}
+			logging.LogProbe(ctx, "exec "+tool+" (cached)", "tool", tool, "phase", step.Phase, "target", target, "command", step.CommandLine)
+		}
+	}
 }
