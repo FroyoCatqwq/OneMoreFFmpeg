@@ -14,6 +14,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	apppreflight "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/preflight"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
@@ -31,8 +32,13 @@ func preflightFlags() []urfave.Flag {
 		&urfave.StringFlag{Name: "format", Usage: "output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all"},
 		&urfave.StringFlag{Name: "subtitle-mode", Usage: "subtitle verification mode for format probes: soft (default) | burn | both | none"},
 		&urfave.StringFlag{Name: "subtitle-format", Usage: "synthetic subtitle fixture format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub"},
-		&urfave.StringFlag{Name: "input", Usage: "optional local or mounted authenticated SMB2/SMB3 media file to test with (SMB1 and unmounted smb:// are rejected)"},
+		&urfave.StringFlag{Name: "input", Usage: "optional local or authenticated SMB2/SMB3 media file (mapped drive or Windows UNC; SMB1 and unmounted smb:// are rejected)"},
 		&urfave.IntFlag{Name: "chunk-size-mib", Value: 4, Usage: "chunk size in MiB for SMB/large input staged reads (default: 4)"},
+		&urfave.StringSliceFlag{Name: "status", Usage: "filter results by status (comma-separated or repeatable): supported, verified, declared_but_failed, not_declared, skipped"},
+		&urfave.StringSliceFlag{Name: "tag", Usage: "filter results by tag (comma-separated or repeatable): hwaccel, video, audio, image, subtitle, decoder, filter, encoder, format"},
+		&urfave.Float64Flag{Name: "smb-max-rtt-ms", Usage: "maximum allowed SMB P95 probe latency in ms before forbidding SMB reads (default: 150, env: OMF_SMB_MAX_RTT_MS)"},
+		&urfave.Float64Flag{Name: "smb-max-jitter-ms", Usage: "maximum allowed SMB probe jitter in ms before forbidding SMB reads (default: 80, env: OMF_SMB_MAX_JITTER_MS)"},
+		&urfave.Float64Flag{Name: "smb-min-mbps", Usage: "minimum required SMB probe read throughput in MiB/s (default: 5, env: OMF_SMB_MIN_MBPS)"},
 		&urfave.BoolFlag{Name: "verify-play", Usage: "additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary)"},
 		&urfave.BoolFlag{Name: "no-hardware", Usage: "skip host hardware probing before running short-chain FFmpeg checks"},
 	)
@@ -54,7 +60,9 @@ func preflightCommand() *urfave.Command {
 			dataRoot, _ := paths.DataRoot()
 			codecs := splitCSVTokens(cmd.StringSlice("codecs"))
 			var progressWriter io.Writer
-			if !quietEnabled(cmd) {
+			// Suppress interactive stderr wait notices under --quiet or when
+			// stdout is piped to external tools (jq/ripgrep) without explicit --log-level.
+			if !quietEnabled(cmd) && (!output.IsPipedOutput(writerFor(cmd)) || isFlagSetInChain(cmd, "log-level")) {
 				progressWriter = stderrFrom(ctx)
 			}
 			chunkMiB := cmd.Int("chunk-size-mib")
@@ -62,29 +70,46 @@ func preflightCommand() *urfave.Command {
 				return apperrors.New(apperrors.E7005, "--chunk-size-mib must be between 1 and 64").
 					WithDetails(map[string]any{"chunk_size_mib": chunkMiB})
 			}
+			var smbHealthCfg *apppreflight.SMBHealthConfig
+			maxRTT := cmd.Float64("smb-max-rtt-ms")
+			maxJitter := cmd.Float64("smb-max-jitter-ms")
+			minMBps := cmd.Float64("smb-min-mbps")
+			if maxRTT < 0 || maxJitter < 0 || minMBps < 0 {
+				return apperrors.New(apperrors.E7005, "SMB health thresholds (--smb-max-rtt-ms, --smb-max-jitter-ms, --smb-min-mbps) must be >= 0")
+			}
+			if maxRTT > 0 || maxJitter > 0 || minMBps > 0 {
+				smbHealthCfg = &apppreflight.SMBHealthConfig{
+					MaxP95RTTMs:       maxRTT,
+					MaxJitterMs:       maxJitter,
+					MinThroughputMBps: minMBps,
+				}
+			}
 			opts := apppreflight.Options{
-				Installation:   capOpts.Installation,
-				All:            cmd.Bool("all"),
-				Scope:          strings.TrimSpace(cmd.String("scope")),
-				MediaTypes:     splitCSVTokens(cmd.StringSlice("media-type")),
-				Codec:          strings.TrimSpace(cmd.String("codec")),
-				Codecs:         codecs,
-				Decoders:       splitCSVTokens(cmd.StringSlice("decoder")),
-				HWAccels:       splitCSVTokens(cmd.StringSlice("hwaccel")),
-				Filters:        splitCSVTokens(cmd.StringSlice("filter")),
-				Format:         strings.TrimSpace(cmd.String("format")),
-				SubtitleMode:   strings.TrimSpace(cmd.String("subtitle-mode")),
-				SubtitleFormat: strings.TrimSpace(cmd.String("subtitle-format")),
-				Input:          strings.TrimSpace(cmd.String("input")),
-				ChunkSizeBytes: int64(chunkMiB) << 20,
-				VerifyPlay:     cmd.Bool("verify-play"),
-				Timeout:        capOpts.CommandTimeout,
-				Refresh:        capOpts.Refresh,
-				NoCache:        capOpts.NoCache,
-				CacheDir:       capOpts.CacheDir,
-				DataRoot:       dataRoot,
-				SkipHardware:   cmd.Bool("no-hardware"),
-				ProgressWriter: progressWriter,
+				Installation:    capOpts.Installation,
+				All:             cmd.Bool("all"),
+				Scope:           strings.TrimSpace(cmd.String("scope")),
+				MediaTypes:      splitCSVTokens(cmd.StringSlice("media-type")),
+				Codec:           strings.TrimSpace(cmd.String("codec")),
+				Codecs:          codecs,
+				Decoders:        splitCSVTokens(cmd.StringSlice("decoder")),
+				HWAccels:        splitCSVTokens(cmd.StringSlice("hwaccel")),
+				Filters:         splitCSVTokens(cmd.StringSlice("filter")),
+				Format:          strings.TrimSpace(cmd.String("format")),
+				SubtitleMode:    strings.TrimSpace(cmd.String("subtitle-mode")),
+				SubtitleFormat:  strings.TrimSpace(cmd.String("subtitle-format")),
+				Input:           strings.TrimSpace(cmd.String("input")),
+				ChunkSizeBytes:  int64(chunkMiB) << 20,
+				StatusFilters:   splitCSVTokens(cmd.StringSlice("status")),
+				TagFilters:      splitCSVTokens(cmd.StringSlice("tag")),
+				SMBHealthConfig: smbHealthCfg,
+				VerifyPlay:      cmd.Bool("verify-play"),
+				Timeout:         capOpts.CommandTimeout,
+				Refresh:         capOpts.Refresh,
+				NoCache:         capOpts.NoCache,
+				CacheDir:        capOpts.CacheDir,
+				DataRoot:        dataRoot,
+				SkipHardware:    cmd.Bool("no-hardware"),
+				ProgressWriter:  progressWriter,
 			}
 
 			runner := apppreflight.New()
@@ -107,7 +132,7 @@ func preflightCommand() *urfave.Command {
 			if !rawEnabled(cmd) {
 				data = data.StripRaw()
 			}
-			bulkFormatAll := opts.Format != "" && (opts.All || strings.EqualFold(opts.Scope, "all") || slices.ContainsFunc(codecs, func(s string) bool {
+			bulkFormatAll := opts.Format != "" && len(data.StatusFilter) == 0 && len(data.TagFilter) == 0 && (opts.All || strings.EqualFold(opts.Scope, "all") || slices.ContainsFunc(codecs, func(s string) bool {
 				return strings.EqualFold(s, "all")
 			}))
 			return writeResult(cmd, "preflight", data, formatPreflightHuman(data, rawEnabled(cmd), bulkFormatAll))
@@ -205,10 +230,29 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 		if len(in.DetectedStreams) > 0 {
 			fmt.Fprintf(&b, "  streams:  %s\n", strings.Join(in.DetectedStreams, ", "))
 		}
+		if in.SMBHealth != nil {
+			h := in.SMBHealth
+			fmt.Fprintf(&b, "  smb_net:  healthy=%t · rtt_p95=%.1fms · jitter=%.1fms · throughput=%.1f MiB/s (%d/%d ok)\n",
+				h.Healthy, h.P95RTTMs, h.JitterMs, h.ThroughputMBps, h.Samples-h.FailedSamples, h.Samples)
+		}
+		if in.DecodeReason != "" {
+			fmt.Fprintf(&b, "  decode:   FAILED reason=%s (%s)\n", in.DecodeReason, in.DecodeHint)
+		}
 	}
 
-	fmt.Fprintf(&b, "  summary:  total=%d supported=%d declared_but_failed=%d not_declared=%d skipped=%d\n",
-		data.Summary.Total, data.Summary.Supported, data.Summary.DeclaredButFailed, data.Summary.NotDeclared, data.Summary.Skipped)
+	if len(data.StatusFilter) > 0 || len(data.TagFilter) > 0 {
+		var parts []string
+		if len(data.StatusFilter) > 0 {
+			parts = append(parts, "status="+strings.Join(data.StatusFilter, ","))
+		}
+		if len(data.TagFilter) > 0 {
+			parts = append(parts, "tag="+strings.Join(data.TagFilter, ","))
+		}
+		fmt.Fprintf(&b, "  filter:   %s (showing %d/%d)\n", strings.Join(parts, " · "), data.Summary.Total, data.UnfilteredTotal)
+	}
+
+	fmt.Fprintf(&b, "  summary:  total=%d supported=%d verified=%d declared_but_failed=%d not_declared=%d skipped=%d\n",
+		data.Summary.Total, data.Summary.Supported, data.Summary.Verified, data.Summary.DeclaredButFailed, data.Summary.NotDeclared, data.Summary.Skipped)
 
 	if len(data.Checks) > 0 {
 		b.WriteString("\nchecks:\n")
@@ -225,6 +269,9 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 		for _, c := range data.Checks {
 			tag := formatCheckTag(c)
 			line := fmt.Sprintf("  %-*s  %-*s  %-20s %4dms", tagW, tag, nameW, c.Name, c.Status, c.DurationMs)
+			if c.Verified {
+				line += "  [verified]"
+			}
 			if c.FailureReason != "" {
 				line += "  reason=" + c.FailureReason
 			}
@@ -266,6 +313,9 @@ func formatPreflightHuman(data model.PreflightData, raw, bulkFormatAll bool) str
 		for _, fp := range visible {
 			combo := formatTaggedEncoderCombo(fp)
 			line := fmt.Sprintf("  %-*s  %-*s  %-20s %4dms", fmtW, fp.Format, comboW, combo, fp.Status, fp.DurationMs)
+			if fp.Verified {
+				line += "  [verified]"
+			}
 			if fp.FailureReason != "" {
 				line += "  reason=" + fp.FailureReason
 			}

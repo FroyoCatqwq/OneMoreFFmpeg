@@ -729,6 +729,10 @@ func hasSevereProbeError(stderr string) bool {
 		"could not find codec parameters",
 		"decode error rate",
 		"invalid qscale value",
+		"un-supported bit-depth",
+		"unsupported bit-depth",
+		"unsupported bit depth",
+		"failed to update decoder",
 	)
 }
 
@@ -744,5 +748,9 @@ func hasSeverePlaybackError(stderr string) bool {
 		"unable to find a suitable",
 		"decode error rate",
 		"invalid qscale value",
+		"un-supported bit-depth",
+		"unsupported bit-depth",
+		"unsupported bit depth",
+		"failed to update decoder",
 	)
 }

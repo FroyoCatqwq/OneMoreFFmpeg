@@ -52,6 +52,7 @@ type PreflightCheck struct {
 	Backend       string `json:"backend,omitempty"`
 	Declared      bool   `json:"declared"`
 	Status        string `json:"status"`
+	Verified      bool   `json:"verified,omitempty"`
 	FailureReason string `json:"failure_reason,omitempty"`
 	Hint          string `json:"hint,omitempty"`
 	CommandLine   string `json:"command_line,omitempty"`
@@ -80,6 +81,7 @@ type PreflightFormatProbe struct {
 	CodecKey       string                   `json:"codec_key,omitempty"`
 	Declared       bool                     `json:"declared"`
 	Status         string                   `json:"status"`
+	Verified       bool                     `json:"verified,omitempty"`
 	FailureReason  string                   `json:"failure_reason,omitempty"`
 	Hint           string                   `json:"hint,omitempty"`
 	CommandLine    string                   `json:"command_line,omitempty"`
@@ -93,27 +95,45 @@ type PreflightFormatProbe struct {
 type PreflightSummary struct {
 	Total             int `json:"total"`
 	Supported         int `json:"supported"`
+	Verified          int `json:"verified,omitempty"`
 	DeclaredButFailed int `json:"declared_but_failed"`
 	NotDeclared       int `json:"not_declared"`
 	Skipped           int `json:"skipped"`
 }
 
-// PreflightInputInfo describes an optional user-supplied local or mounted
+// PreflightSMBHealth records pre-transfer SMB network quality metrics.
+type PreflightSMBHealth struct {
+	Samples        int     `json:"samples"`
+	FailedSamples  int     `json:"failed_samples"`
+	AvgRTTMs       float64 `json:"avg_rtt_ms"`
+	P95RTTMs       float64 `json:"p95_rtt_ms"`
+	JitterMs       float64 `json:"jitter_ms"`
+	ThroughputMBps float64 `json:"throughput_mbps"`
+	Healthy        bool    `json:"healthy"`
+}
+
+// PreflightInputInfo describes an optional user-supplied local or authenticated
 // SMB2/SMB3 input file inspected and staged for preflight testing.
 type PreflightInputInfo struct {
-	Path            string   `json:"path"`
-	SourceType      string   `json:"source_type"` // local | smb
-	SizeBytes       int64    `json:"size_bytes"`
-	SMBDialect      string   `json:"smb_dialect,omitempty"`
-	RemoteShare     string   `json:"remote_share,omitempty"`
-	MountPoint      string   `json:"mount_point,omitempty"`
-	Authenticated   bool     `json:"authenticated,omitempty"`
-	TransferMode    string   `json:"transfer_mode"` // direct_local | chunked_copy | chunked_clip_extract
-	ChunkSizeBytes  int64    `json:"chunk_size_bytes,omitempty"`
-	ChunksRead      int      `json:"chunks_read,omitempty"`
-	StagedBytes     int64    `json:"staged_bytes,omitempty"`
-	TransferMs      int64    `json:"transfer_ms,omitempty"`
-	DetectedStreams []string `json:"detected_streams,omitempty"`
+	Path            string              `json:"path"`
+	SourceType      string              `json:"source_type"` // local | smb
+	SizeBytes       int64               `json:"size_bytes"`
+	SMBDialect      string              `json:"smb_dialect,omitempty"`
+	RemoteShare     string              `json:"remote_share,omitempty"`
+	MountPoint      string              `json:"mount_point,omitempty"`
+	Authenticated   bool                `json:"authenticated,omitempty"`
+	TransferMode    string              `json:"transfer_mode"` // direct_local | chunked_copy | chunked_clip_extract
+	ChunkSizeBytes  int64               `json:"chunk_size_bytes,omitempty"`
+	ChunksRead      int                 `json:"chunks_read,omitempty"`
+	StagedBytes     int64               `json:"staged_bytes,omitempty"`
+	TransferMs      int64               `json:"transfer_ms,omitempty"`
+	DetectedStreams []string            `json:"detected_streams,omitempty"`
+	VideoDecodeOK   *bool               `json:"video_decode_ok,omitempty"`
+	AudioDecodeOK   *bool               `json:"audio_decode_ok,omitempty"`
+	DecodeReason    string              `json:"decode_reason,omitempty"`
+	DecodeError     string              `json:"decode_error,omitempty"`
+	DecodeHint      string              `json:"decode_hint,omitempty"`
+	SMBHealth       *PreflightSMBHealth `json:"smb_health,omitempty"`
 }
 
 // PreflightData is the data payload of `one-more-ffmpeg preflight --json`.
@@ -126,6 +146,9 @@ type PreflightData struct {
 	SubtitleMode    string                 `json:"subtitle_mode,omitempty"`
 	SubtitleFormat  string                 `json:"subtitle_format,omitempty"`
 	InputSource     *PreflightInputInfo    `json:"input_source,omitempty"`
+	StatusFilter    []string               `json:"status_filter,omitempty"`
+	TagFilter       []string               `json:"tag_filter,omitempty"`
+	UnfilteredTotal int                    `json:"unfiltered_total,omitempty"`
 	CollectedAt     string                 `json:"collected_at"`
 	CacheHit        bool                   `json:"cache_hit,omitempty"`
 	HardwareSummary *HardwareSummary       `json:"hardware_summary,omitempty"`

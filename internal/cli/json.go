@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,10 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
 
+// errBrokenPipe signals that a downstream pipe reader (e.g. `| rg -m 1` or
+// `| head`) closed stdout early; Run exits 0 cleanly without polluting stderr.
+var errBrokenPipe = errors.New("broken pipe")
+
 func wantsJSON(args []string) bool {
 	value := false
 	for i := 0; i < len(args); i++ {
@@ -22,7 +27,8 @@ func wantsJSON(args []string) bool {
 		if arg == "--" {
 			break
 		}
-		if takesValue[arg] {
+		name, _, hasEquals := strings.Cut(arg, "=")
+		if shouldSkipFlagValue(args, i, name, hasEquals) {
 			i++
 			continue
 		}
@@ -38,6 +44,46 @@ func wantsJSON(args []string) bool {
 		}
 	}
 	return value
+}
+
+func wantsCompact(args []string) bool {
+	value := false
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			break
+		}
+		name, _, hasEquals := strings.Cut(arg, "=")
+		if shouldSkipFlagValue(args, i, name, hasEquals) {
+			i++
+			continue
+		}
+		switch {
+		case arg == "--compact" || arg == "-compact":
+			value = true
+		case strings.HasPrefix(arg, "--compact=") || strings.HasPrefix(arg, "-compact="):
+			_, raw, _ := strings.Cut(arg, "=")
+			parsed, err := strconv.ParseBool(raw)
+			if err == nil {
+				value = parsed
+			}
+		}
+	}
+	return value
+}
+
+func compactEnabled(cmd *urfave.Command) bool {
+	if cmd == nil {
+		return false
+	}
+	if cmd.Bool("compact") {
+		return true
+	}
+	root := cmd.Root()
+	if root != nil && root != cmd && root.Bool("compact") {
+		return true
+	}
+	return false
 }
 
 func jsonEnabled(cmd *urfave.Command) bool {
@@ -61,7 +107,8 @@ func wantsQuiet(args []string) bool {
 		if arg == "--" {
 			break
 		}
-		if takesValue[arg] {
+		name, _, hasEquals := strings.Cut(arg, "=")
+		if shouldSkipFlagValue(args, i, name, hasEquals) {
 			i++
 			continue
 		}
@@ -125,6 +172,9 @@ func encodeJSON(w io.Writer, value any) error {
 		return apperrors.New(apperrors.E7006, "stdout JSON serialization failed").WithCause(err.Error())
 	}
 	if _, err := w.Write(payload); err != nil {
+		if output.IsBrokenPipe(err) {
+			return errBrokenPipe
+		}
 		// Mark this specific error so writeFailure does not attempt a second
 		// stdout write (which would mix a partial object with an error object).
 		return apperrors.New(apperrors.E7006, "stdout JSON write failed").WithCause(err.Error()).
@@ -141,7 +191,14 @@ func writeResult(cmd *urfave.Command, command string, data any, human string) er
 		return err
 	}
 	if !jsonEnabled(cmd) {
-		if _, err := fmt.Fprint(writerFor(cmd), human); err != nil {
+		rendered := human
+		if compactEnabled(cmd) {
+			rendered = output.CompactHumanOutput(human)
+		}
+		if _, err := fmt.Fprint(writerFor(cmd), rendered); err != nil {
+			if output.IsBrokenPipe(err) {
+				return errBrokenPipe
+			}
 			return apperrors.New(apperrors.E7006, "stdout write failed").WithCause(err.Error())
 		}
 		return nil

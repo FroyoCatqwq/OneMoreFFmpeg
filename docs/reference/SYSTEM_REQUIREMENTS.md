@@ -1,6 +1,6 @@
 # 系统要求与权限模型
 
-> 状态：v1.3.0-pre7 现行
+> 状态：v1.3.0-pre8 现行
 > 日期：2026-12-16
 > 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0`，`GOAMD64=v2` 静态二进制）
 
@@ -85,7 +85,7 @@ OneMoreFFmpeg **绝不自动提权**（不会静默调用 `sudo` / `runas`）。
 - `env rollback` 从 journal 读取 shim 目录与 shell profile 路径时会做白名单校验（`internal/feature/env/rollback_guard.go`）：shim 目录仅接受 `~/.local/bin`（用户级）与 `/usr/local/bin`（系统级）——两者都在 data root **之外**，故不能用 data-root 包含判断；shell profile 仅接受受管白名单路径（用户级 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；系统级 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`、`/etc/zsh/zshenv`）；其余/相对/空白一律 `OMF-E7001`。这防止有人篡改 journal 文件后让回滚往任意目录写文件。
 - 程序启动**不打印任何提示**，也不写任何标记文件（`.first-use` 已移除）。只读命令（`version` / `detect` / `validate` / `provider list` / `resolve` / `doctor` / `env status` / `journal list` / 默认 `update` 等）以及各写命令的 dry-run 预览完全不写盘；只有带 `--apply` 的写命令、默认直接生效的写命令（`upgrade`、`one-key-install-ffmpeg`、`one-key-uninstall-ffmpeg`、`completion install|uninstall`，均支持 `--dry-run`）、`download` 与 `capabilities`（写缓存，`--no-cache` 除外）才会落文件。
 
-## 5. 网络传输与 SMB 共享素材要求（`v1.3.0-pre7+`）
+## 5. 网络传输与 SMB 共享素材要求（`v1.3.0-pre7+` / `v1.3.0-pre8`）
 
 - **HTTP/3（QUIC）自动回退**：直连 HTTPS 的 `GET`/`HEAD` 请求由 `quic-go` 优先尝试 HTTP/3（UDP/443），超时或不可用时自动无缝回退至 HTTP/2 / HTTP/1.1 并缓存主机状态；存在 `--proxy`/环境代理、访问回环地址或设置 `OMF_DISABLE_HTTP3=1` 时自动绕过 HTTP/3。
-- **SMB2/SMB3 素材预检门禁（`preflight --input`）**：仅接受**已挂载到本地盘符/目录、协议为 SMB2/SMB3 且已完成认证**的网络共享文件；未挂载的 `smb://` URL、未映射 UNC 路径、SMB1 共享及 Guest/匿名会话均被硬拒绝。
+- **SMB2/SMB3 素材预检与网络质量门禁（`preflight --input`）**：接受**已挂载到本地盘符/目录的认证 SMB2/SMB3 共享**以及**已建立活跃认证会话的 Windows SMB2/SMB3 UNC 路径（`\\server\share\...`）**；未挂载的 `smb://` URL、SMB1 共享及 Guest/匿名会话均被硬拒绝。在读取素材前会执行 SMB 网络条件健康检查（默认 0 丢包/超时、P95 RTT ≤ 150ms、样本间抖动 ≤ 80ms、吞吐 ≥ 5 MiB/s，可通过 `--smb-max-rtt-ms` / `--smb-max-jitter-ms` / `--smb-min-mbps` 或 `OMF_SMB_*` 调整，不可绕过 SMB1/认证禁令），网络不稳定或丢包时直接以 `OMF-E1004` 禁止使用 SMB。

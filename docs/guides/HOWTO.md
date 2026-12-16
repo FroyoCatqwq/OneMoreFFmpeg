@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg（稳定版 `v1.2.14` · 最新预览版 `v1.3.0-pre7`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。
+> 面向第一次使用 OneMoreFFmpeg（稳定版 `v1.2.14` · 最新预览版 `v1.3.0-pre8`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。
 > 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ---
@@ -136,9 +136,9 @@ one-more-ffmpeg doctor                       # healthy: true
 | `capabilities` / `capabilities <kind>` / `options` / `common-args` / `topic` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件/格式选项（完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
 | `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
 | `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
-| `capabilities check-args` | （`v1.3.0-pre7`）并发校验一条或多条完整/部分 FFmpeg 命令（静态能力分析 + 默认安全短链实测，`--static-only` 跳过实测），指出错误并给出修正命令（别名 `check`，支持 `--cmd`/`--file`/`--concurrency`） | 否（只读，写缓存文件） |
+| `capabilities check-args` | （`v1.3.0-pre7/pre8`）并发校验一条或多条完整/部分 FFmpeg 命令（静态能力分析 + 默认安全短链实测，`--static-only` 跳过实测），指出错误并给出修正命令（别名 `check`，支持位置参数与可重复 `--cmd`/`--concurrency`；出于安全原因已移除 `--file`） | 否（只读，写缓存文件） |
 | `hardware` | `[experimental]`（`v1.3.0-pre1/pre6`）探测本机 CPU/SIMD、`x86-64-v*` 与 `glibc`/Windows build 基线、内存、核显/独显（自动过滤虚拟 GPU 且无虚拟机 NUMA 警告噪音）与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
-| `preflight` | `[experimental]`（`v1.3.0-pre7`）10 帧高噪 YUY2 视频 / 0.4s 高音音频短链实测与可选 `--input` 本地/已挂载认证 SMB2-3 素材分片暂存预检（严禁 SMB1）；支持音频容器封面图（`attached_pic`）、多格式软/硬字幕、行内媒体类型标签、可选 `--verify-play` 与即时临时文件清理 | 否（只读，写缓存文件） |
+| `preflight` | `[experimental]`（`v1.3.0-pre8`）10 帧高噪 YUY2 视频 / 0.4s 高音音频短链实测与可选 `--input` 本地/认证 SMB2-3（含 Windows UNC 与网络质量门禁、1 帧解码体检）预检；支持 `--status`/`--tag` 过滤与 `verified` 真支持标识、音频封面图、多格式软/硬字幕、可选 `--verify-play` 与即时清理 | 否（只读，写缓存文件） |
 | `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
 > **按需查看可复现系统探测与 FFmpeg 指令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 及系统探测日志以保持终端清爽；如需查看并手动复现 `capabilities`、`hardware`、`preflight` 实际执行的全部系统探测与 `ffmpeg`/`ffprobe`/`ffplay` 指令（含工具名、阶段、退出码与耗时），传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。

@@ -405,6 +405,28 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			{"16", "16 MiB chunked read size"},
 		})
 		return true
+	case "--status":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"supported", "all supported probes"},
+			{"verified", "truly verified probes (passed round-trip / --verify-play)"},
+			{"declared_but_failed", "declared by FFmpeg but failed live probe"},
+			{"not_declared", "not declared / unavailable in this FFmpeg build"},
+			{"skipped", "skipped probes (e.g. native-format-only encoders)"},
+		})
+		return true
+	case "--tag":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"hwaccel", "hardware acceleration backend checks"},
+			{"video", "video encoder checks/probes"},
+			{"audio", "audio encoder checks/probes"},
+			{"image", "image encoder checks/probes"},
+			{"subtitle", "subtitle encoder checks/probes"},
+			{"decoder", "decoder checks"},
+			{"filter", "filter checks"},
+			{"encoder", "all encoder checks"},
+			{"format", "output format compatibility probes"},
+		})
+		return true
 	case "--concurrency":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"2", "2 concurrent checks"},

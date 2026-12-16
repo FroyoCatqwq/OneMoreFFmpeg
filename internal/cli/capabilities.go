@@ -551,7 +551,7 @@ func rewriteCapabilitiesCommonArgs(args []string) []string {
 		switch {
 		case isCommonArgsCLIFlag(arg, name):
 			flagsPart = append(flagsPart, arg)
-			if strings.HasPrefix(name, "--") && takesValue[name] && !hasEquals && idx+1 < len(tail) {
+			if strings.HasPrefix(name, "--") && shouldSkipFlagValue(tail, idx, name, hasEquals) {
 				idx++
 				flagsPart = append(flagsPart, tail[idx])
 			}
@@ -583,7 +583,8 @@ func isCommonArgsCLIFlag(arg, name string) bool {
 		"--json", "-json",
 		"--raw", "-raw",
 		"--quiet", "-quiet",
-		"--in-detail-usage", "-in-detail-usage",
+		"--in-detail-usage", "-in-detail-usage", "--usage", "-usage",
+		"--compact", "-compact",
 		"--recursive", "--scan", "--include-removable", "--include-network",
 		"--no-path", "--no-env", "--no-common", "--no-validate",
 		"--refresh", "--no-cache",

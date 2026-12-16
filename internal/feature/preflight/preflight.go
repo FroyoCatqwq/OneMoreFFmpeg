@@ -27,7 +27,7 @@ const (
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v6"
+	preflightCacheVer   = "preflight-v7"
 )
 
 var (
@@ -49,9 +49,12 @@ type Options struct {
 	Format           string   // output container/format or image extension for compatibility probes (--format)
 	SubtitleMode     string   // --subtitle-mode: soft (default) | burn | both | none
 	SubtitleFormat   string   // --subtitle-format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
-	Input            string   // --input: optional local or mounted authenticated SMB2/SMB3 media file
+	Input            string   // --input: optional local or authenticated SMB2/SMB3 media file (mapped drive or UNC)
 	ChunkSizeBytes   int64    // optional chunk size for SMB/large input staging (default 4 MiB)
-	VerifyPlay       bool     // --verify-play: additionally verify muxed outputs with headless ffplay playback
+	StatusFilters    []string // --status: filter output by supported|verified|declared_but_failed|not_declared|skipped
+	TagFilters       []string // --tag: filter output by hwaccel|video|audio|image|subtitle|decoder|filter|encoder|format
+	SMBHealthConfig  *SMBHealthConfig
+	VerifyPlay       bool // --verify-play: additionally verify muxed outputs with headless ffplay playback
 	Timeout          time.Duration
 	MaxParallel      int
 	Refresh          bool
@@ -171,6 +174,12 @@ func ValidateOptions(opts Options) error {
 		return apperrors.New(apperrors.E7005, "invalid --subtitle-format (expected auto, srt, ass, vtt, pgs, dvdsub, or dvbsub)").
 			WithDetails(map[string]any{"flag": "--subtitle-format", "value": opts.SubtitleFormat, "allowed": validSubtitleFormats})
 	}
+	if _, err := NormalizeStatusFilters(opts.StatusFilters); err != nil {
+		return err
+	}
+	if _, err := NormalizeTagFilters(opts.TagFilters); err != nil {
+		return err
+	}
 
 	// Require explicit targets: bare `one-more-ffmpeg preflight` is rejected.
 	hasTargets := opts.All ||
@@ -279,6 +288,15 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		defer staged.Close()
 	}
 
+	statusFilters, err := NormalizeStatusFilters(opts.StatusFilters)
+	if err != nil {
+		return model.PreflightData{}, err
+	}
+	tagFilters, err := NormalizeTagFilters(opts.TagFilters)
+	if err != nil {
+		return model.PreflightData{}, err
+	}
+
 	cacheDir := ""
 	if !opts.NoCache {
 		var cacheErr error
@@ -293,7 +311,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 					"tool", "preflight", "phase", "cache",
 					"scope", effectiveScope, "cache_hit", true,
 					"checks", len(cached.Checks), "format_probes", len(cached.FormatProbes))
-				return cached.Normalize(), nil
+				return ApplyOutputFilters(cached.Normalize(), statusFilters, tagFilters), nil
 			}
 		}
 	}
@@ -330,6 +348,28 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 	if staged != nil {
 		cp := staged.Info
 		inputInfo = &cp
+		if staged.HasVideo && !staged.VideoDecodeOK {
+			warnings = append(warnings, model.Warning{
+				Code:    string(apperrors.W1002),
+				Message: "input video stream failed 1-frame decode check: " + staged.VideoDecodeHint,
+				Details: map[string]any{
+					"stream":        "video",
+					"decode_reason": staged.VideoDecodeReason,
+					"decode_error":  staged.VideoDecodeError,
+				},
+			})
+		}
+		if staged.HasAudio && !staged.AudioDecodeOK {
+			warnings = append(warnings, model.Warning{
+				Code:    string(apperrors.W1002),
+				Message: "input audio stream failed decode check: " + staged.AudioDecodeHint,
+				Details: map[string]any{
+					"stream":        "audio",
+					"decode_reason": staged.AudioDecodeReason,
+					"decode_error":  staged.AudioDecodeError,
+				},
+			})
+		}
 	}
 
 	summary := buildPreflightSummary(checks, formatProbes)
@@ -355,7 +395,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 			data.Warnings = append(data.Warnings, *w)
 		}
 	}
-	return data, nil
+	return ApplyOutputFilters(data, statusFilters, tagFilters), nil
 }
 
 func defaultParallelism() int {
@@ -433,11 +473,14 @@ func summarizeHardware(hw *model.HardwareData) *model.HardwareSummary {
 
 func buildPreflightSummary(checks []model.PreflightCheck, formats []model.PreflightFormatProbe) model.PreflightSummary {
 	var s model.PreflightSummary
-	countStatus := func(status string) {
+	countStatus := func(status string, verified bool) {
 		s.Total++
 		switch status {
 		case model.PreflightStatusSupported:
 			s.Supported++
+			if verified {
+				s.Verified++
+			}
 		case model.PreflightStatusDeclaredButFailed:
 			s.DeclaredButFailed++
 		case model.PreflightStatusNotDeclared:
@@ -447,10 +490,10 @@ func buildPreflightSummary(checks []model.PreflightCheck, formats []model.Prefli
 		}
 	}
 	for _, c := range checks {
-		countStatus(c.Status)
+		countStatus(c.Status, c.Verified)
 	}
 	for _, f := range formats {
-		countStatus(f.Status)
+		countStatus(f.Status, f.Verified)
 	}
 	return s
 }

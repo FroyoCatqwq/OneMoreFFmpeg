@@ -9,7 +9,8 @@ const detailedUsage = `OneMoreFFmpeg - detailed usage
 
 BASICS
   one-more-ffmpeg <command>               concise human-readable output (default)
-  one-more-ffmpeg --json <command>        machine-readable JSON output on stdout
+  one-more-ffmpeg --json <command>        machine-readable JSON output on stdout (jq-friendly)
+  one-more-ffmpeg --compact <command>     [experimental] dense, grep-friendly output for external tools (ripgrep, jq, awk)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:
                                           explained by default, or FFmpeg native raw table with --raw)
@@ -69,7 +70,7 @@ DISCOVERY & CAPABILITIES
                                           execute multiple capability queries concurrently
                                           (e.g. encoders,decoders encoder=libx264,decoder=wmv3
                                           "inspect:-vf yadif,crop=640:480"; schema capability-batch/v1)
-  capabilities check-args [cmd...] [--cmd C]... [--file F] [--static-only] [--concurrency N]
+  capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N]
                                           validate full or partial FFmpeg commands concurrently via
                                           static capability analysis + live FFmpeg dry-run probe,
                                           pointing out errors and suggested fixes (alias: check;
@@ -82,6 +83,9 @@ DISCOVERY & CAPABILITIES
             [--format FMT (--codec E|--codecs E1+E2,E3|--all)]
             [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub]
             [--input PATH] [--chunk-size-mib 4]
+            [--status supported,verified,declared_but_failed,not_declared,skipped]
+            [--tag hwaccel,video,audio,image,subtitle,decoder,filter,encoder,format]
+            [--smb-max-rtt-ms 150] [--smb-max-jitter-ms 80] [--smb-min-mbps 5]
             [--verify-play]
             [--no-hardware] [--refresh|--no-cache] [--json]
                                           [experimental] 10-frame short-chain FFmpeg probes (declared vs
@@ -254,10 +258,18 @@ var commandUsageSections = map[string]string{
                                        MUST be paired with --codec, --codecs, or --all
         --subtitle-mode <mode>         subtitle verification mode: soft (default) | burn | both | none
         --subtitle-format <fmt>        synthetic subtitle fixture: auto | srt | ass | vtt | pgs | dvdsub | dvbsub
-        --input <path>                 optional local or mounted authenticated SMB2/SMB3 media file
-                                       (chunked staging for <=64MiB SMB; 2s clip extraction for >64MiB;
-                                       SMB1, guest/anonymous, and unmounted smb:// are strictly rejected)
+        --input <path>                 optional local or authenticated SMB2/SMB3 media file (mapped drive or
+                                       Windows UNC \\server\share\...; chunked staging for <=64MiB SMB; 2s clip
+                                       extraction for >64MiB; 1-frame decode health check; SMB1, guest/anonymous,
+                                       unmounted smb://, and poor/unstable SMB links are strictly rejected)
         --chunk-size-mib <N>           chunk size in MiB for SMB/large input staging (1..64, default: 4)
+        --status <statuses>            filter results by status (comma-separated): supported, verified,
+                                       declared_but_failed, not_declared, skipped
+        --tag <tags>                   filter results by tag (comma-separated): hwaccel, video, audio,
+                                       image, subtitle, decoder, filter, encoder, format
+        --smb-max-rtt-ms <ms>          max allowed SMB P95 probe RTT in ms (default: 150, env: OMF_SMB_MAX_RTT_MS)
+        --smb-max-jitter-ms <ms>       max allowed SMB probe jitter in ms (default: 80, env: OMF_SMB_MAX_JITTER_MS)
+        --smb-min-mbps <MiB/s>         min required SMB probe throughput in MiB/s (default: 5, env: OMF_SMB_MIN_MBPS)
         --verify-play                  additionally verify muxed format outputs with headless ffplay playback
         --decoder <d1,d2>              targeted decoder probe(s)
         --hwaccel <h1,h2>              targeted hwaccel initialization probe(s)

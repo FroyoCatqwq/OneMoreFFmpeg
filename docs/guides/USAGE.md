@@ -162,17 +162,19 @@ one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统�
 one-more-ffmpeg capabilities check-args -vf yadif,crop=640:480,round=down
 one-more-ffmpeg capabilities check-args "ffmpeg -i in.mp4 -c:v flv -c:a aac out.mp4"
 
-# 并发校验多条命令（--cmd 可重复，或 --file 从文件 / '-' 从 stdin 读取）
+# 并发校验多条命令（--cmd 可重复；出于安全原因，v1.3.0-pre8 起已移除 --file）
 one-more-ffmpeg capabilities check-args --concurrency 4 \
   --cmd "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4" \
   --cmd "ffmpeg -i in.mp4 -hwaccel cuda -c:v libx264 out.mp4" \
   --cmd "ffmpeg -i in.mp4 -c:v libopenh264 -preset fast out.mp4"
-one-more-ffmpeg capabilities check-args --file cmds.txt --static-only --json
+one-more-ffmpeg capabilities check-args --static-only --json \
+  --cmd "ffmpeg -i in.mp4 -c:v libx264 out.mp4" \
+  --cmd "-vf yadif,crop=640:480,round=down" | jq '.data.results[] | {valid, suggested_command}'
 ```
 
-### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`，`v1.3.0-pre7` 实验性）
+### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`，`v1.3.0-pre8` 实验性）
 
-`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）默认使用零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测，也支持通过 `--input <path>` 指定**本地素材或已挂载且已认证的 SMB2/SMB3 共享素材**（严格拒绝 SMB1、未认证 Guest 与未挂载的 `smb://`；`<=64MiB` SMB 文件并发分片读入本地临时目录，`>64MiB` 超大文件校验头尾分片后提取 2 秒流拷贝短片并在结束后彻底清理）。所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建推导，并自动识别支持内嵌封面图（`attached_pic`）的音频格式（如 `flac`、`mp3`、`m4a`、`mka`、`wma`）；终端以行内紧凑标签标识媒体类型（如 `mp4  [video] libx264 + [audio] libmp3lame  supported  617ms`、`flac  [audio] flac + [image] mjpeg  supported  163ms`），输出四态结果（`supported` / `declared_but_failed` / `not_declared` / `skipped`）与结构化失败归因：
+`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）默认使用零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测，也支持通过 `--input <path>` 指定**本地素材、已挂载认证 SMB2/SMB3 盘符或已认证 Windows SMB2/SMB3 UNC 路径（`\\server\share\...`）**（严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`；读取前自动执行 SMB 网络质量健康门禁，0 丢包/P95 RTT ≤ 150ms/抖动 ≤ 80ms/吞吐 ≥ 5 MiB/s，不达标即以 `OMF-E1004` 禁止使用 SMB；暂存后自动执行 1 帧视频 / 0.2s 音频解码体检，精准归因如 8-bit `libdavs2` 无法解码 10-bit AVS2 等输入流限制）。所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建推导，支持 **`--status`**（`supported` / `verified` 真支持 / `declared_but_failed` / `not_declared` / `skipped`）与 **`--tag`**（`hwaccel` / `video` / `audio` / `image` / `subtitle` / `decoder` / `filter` / `encoder` / `format`）双过滤，并支持全命令实验性 **`--compact`** + 优雅 `SIGPIPE`/`EPIPE` 管道输出直接对接 `jq` / `ripgrep`：
 
 > **必填参数规则（`v1.3.0-pre4+`）**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
 > **真画/真声/真字幕与临时文件清理（`v1.3.0-pre6`）**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、分辨率与可读帧/包数 > 0）+ `ffmpeg -xerror` 完整解码回环（视频 `blackdetect` 防黑屏、音频 `volumedetect` 防静音/0 采样、软字幕 `go-astisub` 抽取或位图 `overlay` 显画校验）**；可通过 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 组合验证外嵌软字幕与压制硬字幕（经 `subtitles`/`ass`/`overlay` + `psnr` 像素差异校验，覆盖 SRT/ASS/WebVTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）；可选 `--verify-play` 追加无头 `ffplay` 实播校验。单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
@@ -205,8 +207,10 @@ one-more-ffmpeg preflight --format jpg --all                    # 自动通过 i
 one-more-ffmpeg preflight --format png --codec png
 one-more-ffmpeg preflight --format mp3 --all                    # 探测音频编码器 + 内嵌封面图（attached_pic）图像编码器
 one-more-ffmpeg preflight --format flac --codecs flac+mjpeg,flac+png                              # 音频 + 封面图双路真解校验
-one-more-ffmpeg preflight --format flac --codecs flac+mjpeg --input "I:\音乐库\track.flac"         # 指定本地或已挂载认证 SMB2/SMB3 素材（默认 4MiB 分片暂存）
-one-more-ffmpeg preflight --format mp4 --codecs libx264+aac --input "I:\影视库\prores.mov" --chunk-size-mib 4
+one-more-ffmpeg preflight --scope hardware --status verified --tag hwaccel,video   # 按状态与标签过滤（命中缓存即时返回）
+one-more-ffmpeg preflight --format flac --codecs flac+mjpeg --input "\\server\share\track.flac"   # 支持已认证 Windows UNC（含网络健康门禁）
+one-more-ffmpeg preflight --format mp4 --codecs libx264+aac --input "I:\影视库\prores.mov" --chunk-size-mib 4 --smb-max-rtt-ms 150 --smb-min-mbps 5
+one-more-ffmpeg --compact preflight --scope hardware --status verified | rg nvenc                 # 管道对接 ripgrep / jq（非 TTY 自动静默等待提示）
 one-more-ffmpeg preflight --format srt --all                    # 仅探测字幕编码器
 
 # 完整指令与系统探测日志（stderr 输出工具名、阶段、完整命令、退出码与耗时）

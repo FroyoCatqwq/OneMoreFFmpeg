@@ -192,6 +192,27 @@ func (r *Runner) probeOneFormat(
 		return probe, false
 	}
 
+	// If a real --input file was supplied and its video/audio stream cannot be
+	// decoded by this FFmpeg build (e.g. 10-bit AVS2 on 8-bit libdavs2), fail
+	// input-dependent format probes honestly with input_decode_failed.
+	if staged != nil {
+		needsVideo := slices.Contains(mediaTypes, "video") || (slices.Contains(mediaTypes, "image") && !staged.HasAttachedPic)
+		if needsVideo && staged.HasVideo && !staged.VideoDecodeOK {
+			probe.Status = model.PreflightStatusDeclaredButFailed
+			probe.FailureReason = ReasonInputDecodeFailed
+			probe.StderrSummary = staged.VideoDecodeError
+			probe.Hint = formatInputDecodeFailureHint("video", staged.VideoDecodeReason, staged.VideoDecodeHint)
+			return probe, false
+		}
+		if slices.Contains(mediaTypes, "audio") && staged.HasAudio && !staged.AudioDecodeOK {
+			probe.Status = model.PreflightStatusDeclaredButFailed
+			probe.FailureReason = ReasonInputDecodeFailed
+			probe.StderrSummary = staged.AudioDecodeError
+			probe.Hint = formatInputDecodeFailureHint("audio", staged.AudioDecodeReason, staged.AudioDecodeHint)
+			return probe, false
+		}
+	}
+
 	// Single-codec image extensions routed through image2 (e.g. jpg -> mjpeg,
 	// png -> png) must verify codec-family compatibility because FFmpeg's image2
 	// muxer writes raw packets to any filename without rejecting mismatched codecs.
@@ -385,6 +406,8 @@ func (r *Runner) probeOneFormat(
 				probe.DurationMs += res.DurationMs + vr.DurationMs
 				probe.ExitCode = res.ExitCode
 				probe.Status = model.PreflightStatusSupported
+				subOnly := slices.Contains(mediaTypes, "subtitle") && !slices.Contains(mediaTypes, "video") && !slices.Contains(mediaTypes, "image") && !slices.Contains(mediaTypes, "audio")
+				probe.Verified = !opts.VerifyPlay || vr.VerifiedWithFFplay || subOnly
 				probe.Hint = combineFormatNotes(spec.ResolutionHint, curProfiles)
 				return true, ""
 			}

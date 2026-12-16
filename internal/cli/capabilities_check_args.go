@@ -1,11 +1,8 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	urfave "github.com/urfave/cli/v3"
@@ -19,7 +16,6 @@ func capabilitiesCheckArgsFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
 		&urfave.StringSliceFlag{Name: "cmd", Usage: "FFmpeg command or argument snippet to check (repeatable for concurrent checking)"},
-		&urfave.StringFlag{Name: "file", Usage: "read newline-separated FFmpeg commands from a file (or '-' for stdin; ignores blank lines and '#' comments)"},
 		&urfave.BoolFlag{Name: "static-only", Usage: "skip live FFmpeg dry-run probe and run static capability analysis only"},
 		&urfave.IntFlag{Name: "concurrency", Usage: "maximum concurrent command checks (default: min(CPU, 8))"},
 	)
@@ -44,7 +40,6 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 				{`"ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4"`, "check a full FFmpeg command"},
 				{`"-vf yadif,crop=640:480,fps=15:round=down"`, "check a partial filtergraph snippet"},
 				{"--cmd", "pass a command string (repeatable for concurrent checks)"},
-				{"--file", "read multiple commands from a file or '-' for stdin"},
 				{"--static-only", "run static capability check only without executing FFmpeg dry-run"},
 				{"--concurrency", "maximum concurrent command checks"},
 			})
@@ -89,13 +84,6 @@ func collectCheckArgsCommands(_ context.Context, cmd *urfave.Command) ([]string,
 			commands = append(commands, trimmed)
 		}
 	}
-	if filePath := strings.TrimSpace(cmd.String("file")); filePath != "" {
-		fromFile, err := readCommandsFromFile(filePath)
-		if err != nil {
-			return nil, err
-		}
-		commands = append(commands, fromFile...)
-	}
 
 	pos := cmd.Args().Slice()
 	if len(pos) > 0 {
@@ -135,7 +123,7 @@ func collectCheckArgsCommands(_ context.Context, cmd *urfave.Command) ([]string,
 
 	if len(commands) == 0 {
 		return nil, apperrors.New(apperrors.E7001,
-			"at least one FFmpeg command or argument snippet is required (pass positional args, --cmd, or --file)").
+			"at least one FFmpeg command or argument snippet is required (pass positional args or --cmd)").
 			WithDetails(map[string]any{"examples": []string{
 				`one-more-ffmpeg capabilities check-args "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4"`,
 				`one-more-ffmpeg capabilities check-args -vf yadif,crop=640:480,round=down`,
@@ -143,38 +131,6 @@ func collectCheckArgsCommands(_ context.Context, cmd *urfave.Command) ([]string,
 			}})
 	}
 	return commands, nil
-}
-
-func readCommandsFromFile(path string) ([]string, error) {
-	var r io.Reader
-	if path == "-" {
-		r = os.Stdin
-	} else {
-		f, err := os.Open(path)
-		if err != nil {
-			return nil, apperrors.New(apperrors.E7005, "cannot open --file for check-args").
-				WithCause(err.Error()).
-				WithDetails(map[string]any{"file": path})
-		}
-		defer func() { _ = f.Close() }()
-		r = f
-	}
-	var out []string
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		out = append(out, line)
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, apperrors.New(apperrors.E7005, "failed reading --file for check-args").
-			WithCause(err.Error()).
-			WithDetails(map[string]any{"file": path})
-	}
-	return out, nil
 }
 
 func formatCapabilitiesCheckArgsHuman(data model.CapabilityCheckArgsData, includeRaw bool) string {

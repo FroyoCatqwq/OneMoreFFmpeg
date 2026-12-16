@@ -8,6 +8,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import anyio
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -275,6 +276,28 @@ def cli(binary: Path, tmp_path: Path):
 
         async def arun(self, *args: str, env: dict[str, str] | None = None, timeout: int = 40) -> CLIResult:
             return await _run(binary, args, env or base_env(), timeout)
+
+        async def arun_many(
+            self,
+            invocations: list[tuple[str, ...]],
+            *,
+            env: dict[str, str] | None = None,
+            timeout: int = 40,
+            max_concurrency: int = 4,
+        ) -> list[CLIResult]:
+            """Run multiple CLI invocations concurrently using AnyIO structured concurrency."""
+            results: list[CLIResult | None] = [None] * len(invocations)
+            limiter = anyio.CapacityLimiter(max(1, max_concurrency))
+            effective_env = env or base_env()
+
+            async def _worker(idx: int, cmd_args: tuple[str, ...]) -> None:
+                async with limiter:
+                    results[idx] = await _run(binary, cmd_args, effective_env, timeout)
+
+            async with anyio.create_task_group() as tg:
+                for idx, cmd_args in enumerate(invocations):
+                    tg.start_soon(_worker, idx, cmd_args)
+            return [r for r in results if r is not None]
 
     return Runner()
 

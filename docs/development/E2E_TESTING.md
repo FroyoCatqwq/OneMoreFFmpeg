@@ -1,7 +1,7 @@
 # 端到端测试
 
 > 基础环境：PowerShell 7 + coreutils；Linux 服务器信息文件为仓库同级的 `Linux-Server-Info.txt`（由 `OMF_LINUX_SERVER_INFO` 覆盖）
-> 工具：mise、uv（Python 3.15）、pytest + pytest-asyncio + pytest-xdist + pytest-timeout、Robot Framework、Bats 1.14.0（pin）
+> 工具：mise、uv（Python 3.15）、pytest + pytest-asyncio + pytest-xdist + pytest-timeout + pytest-rerunfailures + anyio + hypothesis + pydantic、Robot Framework、Bats 1.14.0（pin）、Go 1.27 (`testing/synctest`)
 > 平台：Windows x64 本机 + Linux x86_64 远程服务器 + Docker 全新环境 + GitHub Actions matrix
 
 ---
@@ -71,7 +71,7 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - 非法 release 拒绝；
 - asyncio 并行只读命令；
 - Windows junction / Linux symlink 与 shim 路径差异由同一套 pytest 用例覆盖；
-- 模块化 pytest 套件（`test_envelope_and_core_e2e.py` / `test_capabilities_e2e.py` / `test_capabilities_inspect_batch_e2e.py` / `test_completion_e2e.py` / `test_lifecycle_e2e.py`，共享 `helpers.py`）：全部 21 个冻结命令的 JSON 信封形状、stdout JSON-only、capabilities 19 项探测与 15 种 `--only`、`topic formats`/`format=<name>`、`common-args` 单/多参数、`capabilities inspect` 复合参数与非法滤镜参数反查、`capabilities batch` 并发批量查询、5 种 Shell 动态补全（含子命令/标志值补全）、`upgrade`/`uninstall --installation-id --purge` 与错误退出码；
+- 模块化 pytest 套件（`test_envelope_and_core_e2e.py` / `test_capabilities_e2e.py` / `test_capabilities_inspect_batch_e2e.py` / `test_completion_e2e.py` / `test_lifecycle_e2e.py` / `test_hardware_e2e.py` / `test_preflight_e2e.py` / `test_async_pipe_and_filters_e2e.py`，共享基于 Pydantic v2 的 `helpers.py` 与 AnyIO 并发封装 `arun_many`）：全部 23 个冻结命令 / 24 个 `/v1` schema、帮助选项防吞没（含 Hypothesis 属性测试）、`preflight` 状态/标签过滤与 AVS2 10-bit 解码体检归因、`capabilities check-args` 并发校验、`--compact` 与 `jq`/`ripgrep` 真实管道断管测试及错误退出码；
 - Go CLI 脚本与集成测试（`cmd/one-more-ffmpeg/testdata/{onekey,common_args,completion}.txtar`、`internal/cli/{onekey,upgrade_uninstall,completion,capabilities_common_args,capabilities_inspect_batch}_test.go`、`internal/app/{onekey,upgrade_uninstall}_test.go`）：
   覆盖 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` 完整在线下载与回滚链路、幂等复用与 `--force`、`--variant nonfree` / `--allow-nonfree` 门禁、`upgrade`（`--save-old`/删旧/回滚）、`uninstall --current` / `--installation-id` / `--purge` / `--unset-env`、`common-args`、`inspect`/`batch` 与全命令树 `completion`。
 

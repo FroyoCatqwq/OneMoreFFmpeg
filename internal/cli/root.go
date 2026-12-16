@@ -18,6 +18,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
@@ -143,6 +144,7 @@ func networkConfigFor(ctx context.Context, cmd *urfave.Command) (config.NetworkC
 }
 
 func Run(ctx context.Context, opts RunOptions) (code int) {
+	ignoreBrokenPipeSignal()
 	if opts.Stdin == nil {
 		opts.Stdin = os.Stdin
 	}
@@ -192,11 +194,17 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 				writeFailure(opts.Stdout, opts.Stderr, false, err)
 				return apperrors.ExitCode(err)
 			}
-			_, _ = fmt.Fprint(opts.Stdout, text)
+			if wantsCompact(opts.Args) {
+				text = output.CompactHumanOutput(text)
+			}
+			if _, err := fmt.Fprint(opts.Stdout, text); err != nil && !output.IsBrokenPipe(err) {
+				writeFailure(opts.Stdout, opts.Stderr, false, apperrors.New(apperrors.E7006, "stdout write failed").WithCause(err.Error()))
+				return 1
+			}
 			return 0
 		}
 		if hasHelpFlag(opts.Args) {
-			opts.Args = normalizeLeadingHelpFlag(opts.Args)
+			opts.Args = normalizeHelpArgs(opts.Args)
 		}
 	}
 	defer func() {
@@ -223,6 +231,9 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 		ctx = withCompletionState(ctx, compState)
 	}
 	if err := cmd.Run(ctx, opts.Args); err != nil {
+		if errors.Is(err, errBrokenPipe) || output.IsBrokenPipe(err) {
+			return 0
+		}
 		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
 		return apperrors.ExitCode(err)
 	}
@@ -253,6 +264,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		ErrWriter:                       opts.Stderr,
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "json", Usage: "write machine-readable JSON to stdout"},
+			&urfave.BoolFlag{Name: "compact", Usage: "emit dense, grep-friendly output for external tools (jq, ripgrep, awk) (preview)"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
 			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "TOML config path"},
 			&urfave.StringFlag{Name: "proxy", Usage: "HTTP/HTTPS/SOCKS5 proxy URL (e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080)"},
@@ -396,11 +408,38 @@ var takesValue = map[string]bool{
 	"--proxy": true, "--github-mirror": true,
 	"--shell": true, "--path": true, "--channel": true,
 	"--list": true, "--options": true, "--common-args": true, "--inspect": true,
-	"--cmd": true, "--file": true, "--concurrency": true,
+	"--cmd": true, "--concurrency": true,
 	"--codec": true, "--codecs": true, "--encoder": true, "--decoder": true,
 	"--hwaccel": true, "--filter": true, "--format": true, "--media-type": true,
 	"--subtitle-mode": true, "--subtitle-format": true,
 	"--input": true, "--chunk-size-mib": true,
+	"--status": true, "--tag": true,
+	"--smb-max-rtt-ms": true, "--smb-max-jitter-ms": true, "--smb-min-mbps": true,
+}
+
+func isHelpToken(arg string) bool {
+	return matchesBoolFlag(arg, "--help", "-h", "-help")
+}
+
+func isUsageToken(arg string) bool {
+	return matchesBoolFlag(arg, "--in-detail-usage", "-in-detail-usage", "--usage", "-usage")
+}
+
+func isHelpOrUsageToken(arg string) bool {
+	return isHelpToken(arg) || isUsageToken(arg)
+}
+
+func shouldSkipFlagValue(args []string, index int, name string, hasEquals bool) bool {
+	if !takesValue[name] || hasEquals || index+1 >= len(args) {
+		return false
+	}
+	// Never let a value-taking flag swallow an explicit help/usage flag such as
+	// `--input --usage` or `--format --help`. Callers who genuinely need a
+	// literal value named `--usage` can pass `--input=--usage` or place it after `--`.
+	if isHelpOrUsageToken(args[index+1]) {
+		return false
+	}
+	return true
 }
 
 func matchesBoolFlag(arg string, names ...string) bool {
@@ -418,19 +457,19 @@ func matchesBoolFlag(arg string, names ...string) bool {
 	return false
 }
 
-// hasInDetailUsage avoids treating a flag value such as
-// `--config --in-detail-usage` as the usage flag itself.
+// hasInDetailUsage detects --usage / --in-detail-usage before `--`, even when
+// typed right after a value-taking flag (e.g. `preflight --input --usage`).
 func hasInDetailUsage(args []string) bool {
 	for index := 0; index < len(args); index++ {
 		arg := args[index]
 		if arg == "--" {
 			break
 		}
-		if matchesBoolFlag(arg, "--in-detail-usage", "-in-detail-usage", "--usage", "-usage") {
+		if isUsageToken(arg) {
 			return true
 		}
 		name, _, hasEquals := strings.Cut(arg, "=")
-		if takesValue[name] && !hasEquals {
+		if shouldSkipFlagValue(args, index, name, hasEquals) {
 			index++
 		}
 	}
@@ -447,7 +486,7 @@ func extractTopLevelCommand(args []string) string {
 		}
 		if strings.HasPrefix(arg, "-") {
 			name, _, hasEquals := strings.Cut(arg, "=")
-			if takesValue[name] && !hasEquals {
+			if shouldSkipFlagValue(args, index, name, hasEquals) {
 				index++
 			}
 			continue
@@ -460,52 +499,52 @@ func extractTopLevelCommand(args []string) string {
 	return ""
 }
 
-// normalizeLeadingHelpFlag rewrites `one-more-ffmpeg --help <cmd> [subcmd...]`
-// into `one-more-ffmpeg <cmd> [subcmd...] --help` so urfave/cli prints only the
-// requested command's help instead of dumping the full root help.
-func normalizeLeadingHelpFlag(args []string) []string {
+// normalizeHelpArgs rewrites any help invocation—whether leading
+// (`one-more-ffmpeg --help <cmd> [subcmd]`) or trailing after an incomplete
+// value-taking flag (`one-more-ffmpeg preflight --scope hardware --input --help`)—
+// into `one-more-ffmpeg [cmd [subcmd...]] --help` so urfave/cli never swallows
+// `--help` as a flag value and always prints the targeted command's help.
+func normalizeHelpArgs(args []string) []string {
 	if len(args) <= 2 {
 		return args
 	}
-	helpIdx := -1
-	cmdIdx := -1
+	var cmdTokens []string
 	for i := 1; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
 			break
 		}
-		if matchesBoolFlag(arg, "--help", "-h", "-help") {
-			if helpIdx == -1 {
-				helpIdx = i
-			}
+		if isHelpOrUsageToken(arg) {
 			continue
 		}
 		if strings.HasPrefix(arg, "-") {
 			name, _, hasEquals := strings.Cut(arg, "=")
-			if takesValue[name] && !hasEquals {
+			if shouldSkipFlagValue(args, i, name, hasEquals) {
 				i++
 			}
 			continue
 		}
-		if cmdIdx == -1 {
-			cmdIdx = i
+		if len(cmdTokens) == 0 {
+			if _, _, ok := resolveUsageCommand(arg); !ok {
+				return args
+			}
+			cmdTokens = append(cmdTokens, arg)
+			continue
+		}
+		// Keep subcommand tokens (e.g. `capabilities check-args`, `provider add`).
+		if len(cmdTokens) < 3 {
+			cmdTokens = append(cmdTokens, arg)
 		}
 	}
-	if helpIdx == -1 || cmdIdx == -1 || helpIdx > cmdIdx {
-		return args
-	}
-	// Only rewrite when the token after --help is a known top-level command (or alias).
-	if _, _, ok := resolveUsageCommand(args[cmdIdx]); !ok {
-		return args
-	}
-	out := make([]string, 0, len(args))
-	out = append(out, args[:helpIdx]...)
-	out = append(out, args[helpIdx+1:]...)
+	out := make([]string, 0, 1+len(cmdTokens)+1)
+	out = append(out, args[0])
+	out = append(out, cmdTokens...)
 	out = append(out, "--help")
 	return out
 }
 
-// hasHelpFlag detects --help/-h requested as a flag (not as a flag value).
+// hasHelpFlag detects --help/-h requested before `--`, even when placed right
+// after a value-taking flag (e.g. `preflight --input --help`).
 // Combined with --json it must be refused so stdout stays JSON-only.
 func hasHelpFlag(args []string) bool {
 	for index := 0; index < len(args); index++ {
@@ -513,11 +552,11 @@ func hasHelpFlag(args []string) bool {
 		if arg == "--" {
 			break
 		}
-		if matchesBoolFlag(arg, "--help", "-h", "-help") {
+		if isHelpToken(arg) {
 			return true
 		}
 		name, _, hasEquals := strings.Cut(arg, "=")
-		if takesValue[name] && !hasEquals {
+		if shouldSkipFlagValue(args, index, name, hasEquals) {
 			index++
 		}
 	}
@@ -540,7 +579,7 @@ func hasHelpSubcommand(args []string) bool {
 		}
 		if strings.HasPrefix(arg, "-") {
 			name, _, hasEquals := strings.Cut(arg, "=")
-			if takesValue[name] && !hasEquals {
+			if shouldSkipFlagValue(args, index, name, hasEquals) {
 				index++ // this flag consumes the next token as its value
 			}
 		}

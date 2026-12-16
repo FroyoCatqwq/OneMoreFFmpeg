@@ -27,7 +27,9 @@ func TestWarnToStderrUsesInjectedWriter(t *testing.T) {
 func TestHasHelpFlag(t *testing.T) {
 	require.True(t, hasHelpFlag([]string{"--json", "--help"}))
 	require.True(t, hasHelpFlag([]string{"provider", "-h"}))
-	require.False(t, hasHelpFlag([]string{"--help-topic", "--help"}), "flag value must be skipped")
+	require.True(t, hasHelpFlag([]string{"--help-topic", "--help"}), "help flag after value flag must trigger help")
+	require.True(t, hasHelpFlag([]string{"preflight", "--scope", "hardware", "--input", "--help"}))
+	require.False(t, hasHelpFlag([]string{"--help-topic=--help"}), "explicit equals value must not trigger help")
 	require.False(t, hasHelpFlag([]string{"--", "--help"}), "args after -- are not flags")
 }
 
@@ -48,6 +50,8 @@ func TestHasHelpSubcommand(t *testing.T) {
 func TestHasInDetailUsageStopsAtSeparator(t *testing.T) {
 	require.False(t, hasInDetailUsage([]string{"--", "--in-detail-usage"}))
 	require.True(t, hasInDetailUsage([]string{"version", "--in-detail-usage"}))
+	require.True(t, hasInDetailUsage([]string{"preflight", "--scope", "hardware", "--input", "--usage"}))
+	require.False(t, hasInDetailUsage([]string{"preflight", "--input=--usage"}))
 }
 
 func TestErrorObjectDegradesOffContractEnvelope(t *testing.T) {

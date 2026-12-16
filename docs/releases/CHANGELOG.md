@@ -2,6 +2,23 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre8] — 2026-12-16
+
+`v1.3.0` 第八批预览版（Prerelease）：全局修复 `--help`/`--usage` 在带值标志后被误解析为参数值的问题；`preflight` 新增 `--status`（含 `verified` 真支持）/ `--tag` 双过滤、输入流 1 帧解码体检（精准归因 8-bit `libdavs2` 无法解码 10-bit AVS2）、已认证 Windows SMB2/SMB3 UNC 路径支持与 SMB 网络质量门禁；全命令实现管道友好化（优雅 `SIGPIPE`/`EPIPE` + 实验性 `--compact` 适配 `jq`/`ripgrep`）；出于安全原因移除 `capabilities check-args --file`；扩充 Go（`testing/synctest`）与 Python E2E（`anyio`/`hypothesis`/`pydantic`/`pytest-rerunfailures`）异步并发与属性测试，并完成 6 组真实 SMB 媒体库实测。
+
+### Fixed
+- **全局修复 `--help` / `-h` / `--usage` / `--in-detail-usage` 被误解析为参数值**：任意 `takesValue` 标志（如 `--input`、`--format`、`--codec`、`--help-topic`、`--provider`）后紧跟帮助/用法标志时不再将其吞作参数值，统一由 `normalizeHelpArgs` 路由至对应命令帮助或详细用法（`--input=--usage` 或 `--` 仍可传字面值）。
+- **AVS2 10-bit（`libdavs2`）解码位深限制诊断与输入流归因**：`input_stage.go` 增加 1 帧视频 / 0.2s 音频快速解码体检，`classify.go`/`verify.go` 识别 `Un-supported bit-depth 10 in this version` 为 `decoder_bitdepth_unsupported`；依赖不可解码输入流的编码探测如实标记失败并归因为 `input_decode_failed`，不误报为编码器 `unknown_error` 且不波及独立 `hwaccel`/音频项；新增 `libxavs2` 探针约束画像。
+
+### Added
+- **`preflight` 状态/标签双过滤与 `verified`（真支持）标识（新增 `internal/feature/preflight/filter.go`）**：新增 `--status`（`supported` / `verified` / `declared_but_failed` / `not_declared` / `skipped`）与 `--tag`（`hwaccel` / `video` / `audio` / `image` / `subtitle` / `decoder` / `filter` / `encoder` / `format`）；JSON 向后兼容新增 `verified`、`summary.verified`、`status_filter`、`tag_filter`、`unfiltered_total`；缓存命中后即时过滤。
+- **已认证 Windows SMB2/SMB3 UNC 支持与 SMB 网络条件健康门禁（新增 `internal/feature/preflight/smb_health.go`）**：Windows `--input` 支持已认证 `\\server\share\...` UNC 路径（零提权 `GetFileInformationByHandleEx` + `NetUseGetInfo`/`NetUseEnum` 校验 SMB2/3 与非 Guest 认证）；SMB 读取前执行预热 + 5 次分散延迟/抖动采样与吞吐测试（默认 0 丢包、P95 RTT ≤ 150ms、RFC 样本间抖动 ≤ 80ms、吞吐 ≥ 5 MiB/s，支持 `--smb-max-rtt-ms`/`--smb-max-jitter-ms`/`--smb-min-mbps` 与 `OMF_SMB_*` 调整），不达标即以 `OMF-E1004` 禁止使用 SMB；分片读取附带单分片超时保护。
+- **全命令实验性管道友好化与 `--compact`（新增 `internal/infra/output/pipe*.go`、`internal/cli/pipe_*.go`）**：优雅处理 `SIGPIPE`/`EPIPE`/`ERROR_BROKEN_PIPE`（提前关管静默退出 0，不污染 `stderr`）；非 TTY 管道输出自动抑制 `preflight` 的 `stderr` 等待提示；新增全局 `--compact` 预览标志输出紧凑无空行文本便于对接 `ripgrep`/`grep`/`awk`。
+- **测试体系扩充**：Go 引入 Go 1.27 标准库 `testing/synctest` 确定性测试计时器；Python E2E 引入 `anyio>=4.16`、`hypothesis>=6.173`、`pydantic>=2.14`、`pytest-rerunfailures>=16.7`，新增 `test/e2e/test_async_pipe_and_filters_e2e.py` 实现结构化异步并发、Pydantic v2 契约校验、属性测试与真实 `jq`/`rg` 管道测试。
+
+### Removed
+- **安全移除 `capabilities check-args --file`**：避免从外部文件/标准输入直接批量解析命令带来的潜在命令注入与任意文件读取风险（保留位置参数与可重复 `--cmd` 并发校验）。
+
 ## [1.3.0-pre7] — 2026-12-16
 
 `v1.3.0` 第七批预览版（Prerelease）：新增并发 FFmpeg 命令静态分析 + 实测诊断子命令 **`capabilities check-args`**；新增 **`preflight --input`** 本地与实验性已挂载 **SMB2/SMB3** 素材分片暂存测试（强制认证、严禁 SMB1）；支持音频容器内嵌封面图（**`attached_pic`**，如 FLAC/MP3/M4A 音频 + MJPEG/PNG 图像）预检；引入 `mvdan.cc/sh/v3`、`alitto/pond/v2` 与 `quic-go/quic-go`（HTTP/3 自动回退 HTTP/2/1.1 传输）；便携 Release 压缩包自动打包 `USAGE.md`、`HOWTO.md`、`CHANGELOG.md`、当前版本 Release Notes 与 `man/one-more-ffmpeg.1`。

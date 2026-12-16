@@ -2154,8 +2154,37 @@
             "chunks_read": { "type": "integer", "minimum": 0 },
             "staged_bytes": { "type": "integer", "minimum": 0 },
             "transfer_ms": { "type": "integer", "minimum": 0 },
-            "detected_streams": { "type": "array", "items": { "type": "string" } }
+            "detected_streams": { "type": "array", "items": { "type": "string" } },
+            "video_decode_ok": { "type": "boolean" },
+            "audio_decode_ok": { "type": "boolean" },
+            "decode_reason": { "type": "string" },
+            "decode_error": { "type": "string" },
+            "decode_hint": { "type": "string" },
+            "smb_health": {
+              "type": "object",
+              "properties": {
+                "samples": { "type": "integer", "minimum": 0 },
+                "failed_samples": { "type": "integer", "minimum": 0 },
+                "avg_rtt_ms": { "type": "number", "minimum": 0 },
+                "p95_rtt_ms": { "type": "number", "minimum": 0 },
+                "jitter_ms": { "type": "number", "minimum": 0 },
+                "throughput_mbps": { "type": "number", "minimum": 0 },
+                "healthy": { "type": "boolean" }
+              }
+            }
           }
+        },
+        "status_filter": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "tag_filter": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "unfiltered_total": {
+          "type": "integer",
+          "minimum": 0
         },
         "collected_at": {
           "type": "string",
@@ -2202,6 +2231,7 @@
           "properties": {
             "total": { "type": "integer", "minimum": 0 },
             "supported": { "type": "integer", "minimum": 0 },
+            "verified": { "type": "integer", "minimum": 0 },
             "declared_but_failed": { "type": "integer", "minimum": 0 },
             "not_declared": { "type": "integer", "minimum": 0 },
             "skipped": { "type": "integer", "minimum": 0 }
@@ -2232,6 +2262,7 @@
                 "type": "string",
                 "enum": ["supported", "declared_but_failed", "not_declared", "skipped"]
               },
+              "verified": { "type": "boolean" },
               "failure_reason": { "type": "string" },
               "hint": { "type": "string" },
               "command_line": { "type": "string" },
@@ -2270,6 +2301,7 @@
                 "type": "string",
                 "enum": ["supported", "declared_but_failed", "not_declared", "skipped"]
               },
+              "verified": { "type": "boolean" },
               "failure_reason": { "type": "string" },
               "hint": { "type": "string" },
               "command_line": { "type": "string" },

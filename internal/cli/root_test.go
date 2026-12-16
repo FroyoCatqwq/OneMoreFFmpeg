@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -552,6 +553,85 @@ func TestPerCommandHelpAndUsageScoping(t *testing.T) {
 		require.Contains(t, stdout.String(), tc.want, tc.args)
 		require.NotContains(t, stdout.String(), tc.forbid, tc.args)
 	}
+}
+
+func TestHelpAndUsageAfterValueTakingFlagsNotMisparsed(t *testing.T) {
+	usageCases := []struct {
+		args       []string
+		wantHeader string
+	}{
+		{[]string{"preflight", "--scope", "hardware", "--input", "--usage"}, "detailed usage: preflight"},
+		{[]string{"preflight", "--format", "--usage"}, "detailed usage: preflight"},
+		{[]string{"capabilities", "--help-topic", "--in-detail-usage"}, "detailed usage: capabilities"},
+		{[]string{"download", "--provider", "--usage"}, "detailed usage: download"},
+	}
+	for _, tc := range usageCases {
+		opts, stdout, stderr := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, "args=%v stderr=%s", tc.args, stderr.String())
+		require.Contains(t, stdout.String(), tc.wantHeader, tc.args)
+	}
+
+	helpCases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"preflight", "--scope", "hardware", "--input", "--help"}, "one-more-ffmpeg preflight"},
+		{[]string{"preflight", "--codec", "-h"}, "one-more-ffmpeg preflight"},
+		{[]string{"capabilities", "check-args", "--cmd", "--help"}, "check-args"},
+		{[]string{"download", "--release", "--help"}, "one-more-ffmpeg download"},
+	}
+	for _, tc := range helpCases {
+		opts, stdout, stderr := testOptions(tc.args...)
+		code := appcli.Run(t.Context(), opts)
+		require.Equal(t, 0, code, "args=%v stderr=%s", tc.args, stderr.String())
+		require.Contains(t, stdout.String(), tc.want, tc.args)
+	}
+
+	// Combining --json with `--input --usage` must still refuse plain-text usage cleanly.
+	opts, stdout, _ := testOptions("--json", "preflight", "--input", "--usage")
+	require.Equal(t, 1, appcli.Run(t.Context(), opts))
+	var obj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	require.Equal(t, "OMF-E1001", obj.Code)
+}
+
+type brokenPipeWriter struct{}
+
+func (brokenPipeWriter) Write([]byte) (int, error) {
+	return 0, syscall.EPIPE
+}
+
+func TestCompactAndBrokenPipeExitsZeroSilently(t *testing.T) {
+	// --compact removes blank lines and leading whitespace for grep/rg pipelines.
+	opts, stdout, _ := testOptions("--compact", "version")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts))
+	for line := range strings.SplitSeq(strings.TrimSuffix(stdout.String(), "\n"), "\n") {
+		require.NotEmpty(t, strings.TrimSpace(line))
+		require.Equal(t, strings.TrimSpace(line), line)
+	}
+
+	// Broken pipe on human stdout exits 0 with zero stderr noise.
+	stderrHuman := &bytes.Buffer{}
+	codeHuman := appcli.Run(t.Context(), appcli.RunOptions{
+		Args:    []string{"one-more-ffmpeg", "version"},
+		Stdout:  brokenPipeWriter{},
+		Stderr:  stderrHuman,
+		Version: opts.Version,
+	})
+	require.Equal(t, 0, codeHuman, stderrHuman.String())
+	require.Empty(t, stderrHuman.String())
+
+	// Broken pipe on JSON stdout also exits 0 with zero stderr noise.
+	stderrJSON := &bytes.Buffer{}
+	codeJSON := appcli.Run(t.Context(), appcli.RunOptions{
+		Args:    []string{"one-more-ffmpeg", "version", "--json"},
+		Stdout:  brokenPipeWriter{},
+		Stderr:  stderrJSON,
+		Version: opts.Version,
+	})
+	require.Equal(t, 0, codeJSON, stderrJSON.String())
+	require.Empty(t, stderrJSON.String())
 }
 
 func setCapabilityEnv(t *testing.T, fake *testutil.FakeFFmpeg) {

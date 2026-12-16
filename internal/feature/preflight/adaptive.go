@@ -197,6 +197,13 @@ func knownEncoderProfile(enc, mediaType string) encoderProbeProfile {
 			VideoBitrate: "500k",
 			Note:         "bitrate-controlled H.264 encoder (e.g. -b:v 500k)",
 		}
+	case "libxavs2":
+		return encoderProbeProfile{
+			VideoSize:   "256x256",
+			VideoRate:   "25",
+			PixelFormat: "yuv420p",
+			Note:        "requires 8-bit yuv420p (or 10-bit build for yuv420p10le) and standard AVS2 frame rate",
+		}
 	case "xface":
 		return encoderProbeProfile{
 			VideoSize: "48x48",

@@ -28,6 +28,7 @@ var (
 	procGetFileInformationByHandleEx = modKernel32SMB.NewProc("GetFileInformationByHandleEx")
 	procWNetGetConnectionW           = modMPR.NewProc("WNetGetConnectionW")
 	procNetUseGetInfo                = modNetapi32.NewProc("NetUseGetInfo")
+	procNetUseEnum                   = modNetapi32.NewProc("NetUseEnum")
 	procNetApiBufferFree             = modNetapi32.NewProc("NetApiBufferFree")
 )
 
@@ -56,22 +57,27 @@ type winUseInfo2 struct {
 	DomainName *uint16
 }
 
-// inspectInputTransport detects whether absPath resides on a local volume or a
-// mounted Windows SMB share. For SMB shares it enforces:
-//   - must be mounted to a local drive letter / directory (raw unmounted smb:// or UNC is rejected)
+// inspectInputTransport detects whether absPath resides on a local volume, a
+// mapped Windows SMB drive, or an authenticated Windows SMB UNC path
+// (\\server\share\...). For SMB paths it enforces:
+//   - raw unmounted smb:// URLs are rejected
 //   - negotiated dialect must be SMB2 or SMB3 (SMB1 is strictly forbidden)
-//   - active connection must be authenticated (guest/anonymous sessions are rejected)
+//   - active connection must be authenticated (guest/anonymous/disconnected sessions are rejected)
 func inspectInputTransport(rawPath, absPath string) (inputTransportMeta, error) {
 	trimmed := strings.TrimSpace(rawPath)
 	if strings.HasPrefix(strings.ToLower(trimmed), "smb://") {
 		return inputTransportMeta{}, apperrors.New(apperrors.E7005,
-			"unmounted smb:// URLs are not supported; mount the SMB2/SMB3 share to a local drive/directory first").
+			"unmounted smb:// URLs are not supported; use a mapped SMB2/SMB3 drive or authenticated Windows UNC path (\\\\server\\share\\...)").
 			WithDetails(map[string]any{"input": rawPath})
 	}
 	if strings.HasPrefix(absPath, `\\`) {
-		return inputTransportMeta{}, apperrors.New(apperrors.E7005,
-			"unmounted UNC paths are not allowed for SMB preflight; map the authenticated SMB2/SMB3 share to a local drive letter (e.g. I:\\) or directory first").
-			WithDetails(map[string]any{"input": rawPath})
+		shareRoot, ok := extractUNCShareRoot(absPath)
+		if !ok {
+			return inputTransportMeta{}, apperrors.New(apperrors.E7005,
+				"invalid SMB UNC path (expected \\\\server\\share\\path)").
+				WithDetails(map[string]any{"input": rawPath})
+		}
+		return inspectWindowsSMBPath(rawPath, absPath, "", shareRoot, shareRoot)
 	}
 
 	vol := filepath.VolumeName(absPath) // e.g. "I:"
@@ -96,46 +102,75 @@ func inspectInputTransport(rawPath, absPath string) (inputTransportMeta, error) 
 			WithDetails(map[string]any{"drive": vol, "input": rawPath})
 	}
 
+	return inspectWindowsSMBPath(rawPath, absPath, vol, remoteShare, root)
+}
+
+func inspectWindowsSMBPath(rawPath, absPath, localDrive, remoteShare, mountPoint string) (inputTransportMeta, error) {
 	major, minor, rev, proto, err := queryRemoteProtocolInfo(absPath)
 	if err != nil {
 		return inputTransportMeta{}, apperrors.New(apperrors.E1004,
-			"failed to verify SMB protocol dialect on mounted network drive").
+			"failed to verify SMB protocol dialect on SMB share").
 			WithCause(err.Error()).
-			WithDetails(map[string]any{"drive": vol, "remote_share": remoteShare})
+			WithDetails(map[string]any{"drive": localDrive, "remote_share": remoteShare, "input": rawPath})
 	}
 	if proto != wnncNetLanman {
 		return inputTransportMeta{}, apperrors.New(apperrors.E1004,
-			fmt.Sprintf("network mount protocol 0x%x is not SMB (only authenticated SMB2/SMB3 mounts are supported)", proto)).
-			WithDetails(map[string]any{"drive": vol, "remote_share": remoteShare})
+			fmt.Sprintf("network protocol 0x%x is not SMB (only authenticated SMB2/SMB3 shares are supported)", proto)).
+			WithDetails(map[string]any{"drive": localDrive, "remote_share": remoteShare})
 	}
 	dialect := formatSMBDialect(major, minor, rev)
 	if major < 2 {
 		return inputTransportMeta{}, apperrors.New(apperrors.E1004,
-			fmt.Sprintf("SMB dialect %s (SMB1) is forbidden; mount the share using SMB2 or SMB3", dialect)).
-			WithDetails(map[string]any{"drive": vol, "remote_share": remoteShare, "smb_dialect": dialect})
+			fmt.Sprintf("SMB dialect %s (SMB1) is forbidden; connect the share using SMB2 or SMB3", dialect)).
+			WithDetails(map[string]any{"drive": localDrive, "remote_share": remoteShare, "smb_dialect": dialect})
 	}
 
-	authenticated, user, err := checkWindowsSMBAuth(vol)
+	var (
+		authenticated bool
+		user          string
+	)
+	if localDrive != "" {
+		authenticated, user, err = checkWindowsSMBAuth(localDrive)
+	} else {
+		authenticated, user, err = checkWindowsUNCAuth(remoteShare)
+	}
 	if err != nil {
 		return inputTransportMeta{}, apperrors.New(apperrors.E1004,
-			"failed to verify SMB authentication status on mounted drive").
+			"failed to verify SMB authentication status (establish an authenticated SMB2/SMB3 session first, e.g. net use)").
 			WithCause(err.Error()).
-			WithDetails(map[string]any{"drive": vol, "remote_share": remoteShare, "smb_dialect": dialect})
+			WithDetails(map[string]any{"drive": localDrive, "remote_share": remoteShare, "smb_dialect": dialect})
 	}
 	if !authenticated {
 		return inputTransportMeta{}, apperrors.New(apperrors.E1004,
-			"SMB share must be authenticated (anonymous/guest or disconnected SMB mounts are forbidden)").
-			WithDetails(map[string]any{"drive": vol, "remote_share": remoteShare, "smb_dialect": dialect, "user": user})
+			"SMB share must be authenticated (anonymous/guest or disconnected SMB sessions are forbidden)").
+			WithDetails(map[string]any{"drive": localDrive, "remote_share": remoteShare, "smb_dialect": dialect, "user": user})
 	}
 
 	return inputTransportMeta{
 		SourceType:    "smb",
-		Mounted:       true,
+		Mounted:       localDrive != "",
 		Authenticated: true,
 		SMBDialect:    dialect,
 		RemoteShare:   remoteShare,
-		MountPoint:    root,
+		MountPoint:    mountPoint,
 	}, nil
+}
+
+// extractUNCShareRoot extracts `\\server\share` from a Windows UNC path.
+func extractUNCShareRoot(path string) (string, bool) {
+	if !strings.HasPrefix(path, `\\`) {
+		return "", false
+	}
+	rest := strings.TrimPrefix(path, `\\`)
+	// Reject device/extended-length non-UNC prefixes like \\.\ or \\?\C:\
+	if strings.HasPrefix(rest, `.\`) || strings.HasPrefix(rest, `?\`) {
+		return "", false
+	}
+	parts := strings.Split(rest, `\`)
+	if len(parts) < 2 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" {
+		return "", false
+	}
+	return `\\` + parts[0] + `\` + parts[1], true
 }
 
 func wnetGetConnection(localDrive string) (string, error) {
@@ -216,6 +251,77 @@ func checkWindowsSMBAuth(localDrive string) (bool, string, error) {
 		return false, user, nil
 	}
 	return true, user, nil
+}
+
+// checkWindowsUNCAuth checks whether an active, authenticated SMB session
+// exists for shareRoot (`\\server\share`) via NetUseGetInfo or NetUseEnum.
+func checkWindowsUNCAuth(shareRoot string) (bool, string, error) {
+	if auth, user, err := checkWindowsSMBAuth(shareRoot); err == nil {
+		return auth, user, nil
+	}
+	// When a share is mapped to a drive letter (e.g. I: -> \\server\share) or
+	// authenticated via an existing session on the same server, NetUseGetInfo
+	// on the UNC name may return NERR_UseNotFound (2250). Enumerate active
+	// connections via NetUseEnum(level=2) and require an active USE_OK entry
+	// with a non-guest authenticated username matching this share (or server).
+	var (
+		buf          *winUseInfo2
+		entriesRead  uint32
+		totalEntries uint32
+		resumeHandle uint32
+	)
+	const maxPreferredLen = ^uint32(0)
+	r1, _, _ := procNetUseEnum.Call(
+		0,
+		2,
+		uintptr(unsafe.Pointer(&buf)),
+		uintptr(maxPreferredLen),
+		uintptr(unsafe.Pointer(&entriesRead)),
+		uintptr(unsafe.Pointer(&totalEntries)),
+		uintptr(unsafe.Pointer(&resumeHandle)),
+	)
+	if r1 != 0 && r1 != 234 { // 234 = ERROR_MORE_DATA
+		return false, "", syscall.Errno(r1)
+	}
+	if buf == nil || entriesRead == 0 {
+		return false, "", fmt.Errorf("no active authenticated SMB session found for %s", shareRoot)
+	}
+	defer func() { _, _, _ = procNetApiBufferFree.Call(uintptr(unsafe.Pointer(buf))) }()
+
+	entries := unsafe.Slice(buf, int(entriesRead))
+	serverPrefix := uncServerPrefix(shareRoot)
+	var fallbackUser string
+	var fallbackAuth bool
+
+	for _, e := range entries {
+		remote := strings.TrimSpace(utf16PtrToString(e.Remote))
+		user := strings.TrimSpace(utf16PtrToString(e.Username))
+		if strings.EqualFold(remote, shareRoot) {
+			if e.Status == useOK && isAuthenticatedSMBUser(user) {
+				return true, user, nil
+			}
+			return false, user, nil
+		}
+		if serverPrefix != "" && strings.HasPrefix(strings.ToLower(remote), strings.ToLower(serverPrefix)) {
+			if e.Status == useOK && isAuthenticatedSMBUser(user) {
+				fallbackAuth = true
+				fallbackUser = user
+			}
+		}
+	}
+	if fallbackAuth {
+		return true, fallbackUser, nil
+	}
+	return false, "", fmt.Errorf("no active authenticated SMB session found for %s", shareRoot)
+}
+
+func uncServerPrefix(shareRoot string) string {
+	rest := strings.TrimPrefix(shareRoot, `\\`)
+	server, _, ok := strings.Cut(rest, `\`)
+	if !ok || server == "" {
+		return ""
+	}
+	return `\\` + server + `\`
 }
 
 func utf16PtrToString(p *uint16) string {

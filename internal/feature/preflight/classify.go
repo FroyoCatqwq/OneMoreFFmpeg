@@ -16,6 +16,8 @@ const (
 	ReasonPixelFormatMismatch        = "pixel_format_mismatch"
 	ReasonFilterInitFailed           = "filter_init_failed"
 	ReasonFormatIncompatible         = "format_incompatible"
+	ReasonInputDecodeFailed          = "input_decode_failed"
+	ReasonDecoderBitdepthUnsupported = "decoder_bitdepth_unsupported"
 	ReasonTimeout                    = "timeout"
 	ReasonUnknownError               = "unknown_error"
 )
@@ -50,6 +52,20 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		"muxer supports only codec",
 	) {
 		return ReasonFormatIncompatible, "Selected encoder/codec is incompatible with this output format; choose a compatible encoder or format (e.g. matroska/mp4)."
+	}
+
+	// 1b. Decoder bit-depth / profile unsupported (e.g. 8-bit libdavs2 attempting
+	// to decode a 10-bit AVS2 stream: "Un-supported bit-depth 10 in this version").
+	if matchesAny(lower,
+		"un-supported bit-depth",
+		"unsupported bit-depth",
+		"unsupported bit depth",
+		"bit-depth 10 in this version",
+		"10-bit is not supported",
+		"only 8-bit",
+		"only 8 bit",
+	) {
+		return ReasonDecoderBitdepthUnsupported, "Active FFmpeg decoder does not support this stream's bit depth (e.g. 8-bit libdavs2 cannot decode 10-bit AVS2); use an FFmpeg build compiled with 10-bit decoder support."
 	}
 
 	// 2. Permission denied (Linux /dev/dri/renderD* or /dev/dxg access issues).

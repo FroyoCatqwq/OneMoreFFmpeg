@@ -87,6 +87,28 @@ func (r *Runner) runOneCheck(
 		return r.probeSubtitleEncoder(ctx, ffmpeg, check, opts, hw)
 	}
 
+	// If a real --input file was supplied and its video/audio stream failed the
+	// 1-frame decode health check (e.g. 10-bit AVS2 on an 8-bit libdavs2 build),
+	// fail input-dependent encoder probes honestly and attribute the root cause
+	// to input_decode_failed rather than misblaming the encoder.
+	if task.Kind == "encoder" && staged != nil {
+		if (task.MediaType == "video" || (task.MediaType == "image" && !staged.HasAttachedPic)) &&
+			staged.HasVideo && !staged.VideoDecodeOK {
+			check.Status = model.PreflightStatusDeclaredButFailed
+			check.FailureReason = ReasonInputDecodeFailed
+			check.StderrSummary = staged.VideoDecodeError
+			check.Hint = formatInputDecodeFailureHint("video", staged.VideoDecodeReason, staged.VideoDecodeHint)
+			return check
+		}
+		if task.MediaType == "audio" && staged.HasAudio && !staged.AudioDecodeOK {
+			check.Status = model.PreflightStatusDeclaredButFailed
+			check.FailureReason = ReasonInputDecodeFailed
+			check.StderrSummary = staged.AudioDecodeError
+			check.Hint = formatInputDecodeFailureHint("audio", staged.AudioDecodeReason, staged.AudioDecodeHint)
+			return check
+		}
+	}
+
 	profile := encoderProbeProfile{}
 	if task.Kind == "encoder" {
 		profile = knownEncoderProfile(task.Name, task.MediaType)
@@ -100,8 +122,9 @@ func (r *Runner) runOneCheck(
 	check.DurationMs = res.DurationMs
 	check.ExitCode = res.ExitCode
 
-	if runErr == nil && res.ExitCode == 0 {
+	if runErr == nil && res.ExitCode == 0 && !hasSevereDecodeError(res.Stderr) {
 		check.Status = model.PreflightStatusSupported
+		check.Verified = r.verifyCheckPlayback(ctx, ffmpeg, task, opts, &check)
 		if profile.Note != "" {
 			check.Hint = profile.Note
 		}
@@ -123,8 +146,9 @@ func (r *Runner) runOneCheck(
 		if retryProf, ok := r.deriveRetryProfileFromFailure(ctx, opts, task.Name, task.MediaType, res.Stderr, profile); ok {
 			retryArgs := buildProbeArgs(task, hw, retryProf, useNoise, staged)
 			retryRes, retryErr := runner.Run(ffexec.WithCommandPhase(ctx, "retry"), ffmpeg, retryArgs...)
-			if retryErr == nil && retryRes.ExitCode == 0 {
+			if retryErr == nil && retryRes.ExitCode == 0 && !hasSevereDecodeError(retryRes.Stderr) {
 				check.Status = model.PreflightStatusSupported
+				check.Verified = r.verifyCheckPlayback(ctx, ffmpeg, task, opts, &check)
 				check.CommandLine = ffexec.FormatCommand(ffmpeg, retryArgs)
 				check.DurationMs += retryRes.DurationMs
 				check.ExitCode = retryRes.ExitCode
@@ -196,6 +220,7 @@ func (r *Runner) probeSubtitleEncoder(
 	check.ExitCode = res.ExitCode
 	if runErr == nil && res.ExitCode == 0 {
 		check.Status = model.PreflightStatusSupported
+		check.Verified = true
 		if profile.Note != "" {
 			check.Hint = profile.Note
 		}
@@ -212,6 +237,7 @@ func (r *Runner) probeSubtitleEncoder(
 			xArgs := []string{"-hide_banner", "-loglevel", "error", "-y", "-i", mkvPath, "-c:s", check.Name, "-f", "null", "-"}
 			if xRes, xErr := runner.Run(ffexec.WithCommandPhase(ctx, "retry"), ffmpeg, xArgs...); xErr == nil && xRes.ExitCode == 0 {
 				check.Status = model.PreflightStatusSupported
+				check.Verified = true
 				check.CommandLine = ffexec.FormatCommand(ffmpeg, xArgs)
 				check.DurationMs += xRes.DurationMs
 				check.ExitCode = xRes.ExitCode
@@ -227,6 +253,7 @@ func (r *Runner) probeSubtitleEncoder(
 		retryRes, retryArgs, retryErr := runSub(true)
 		if retryArgs != nil && retryErr == nil && retryRes.ExitCode == 0 {
 			check.Status = model.PreflightStatusSupported
+			check.Verified = true
 			check.CommandLine = ffexec.FormatCommand(ffmpeg, retryArgs)
 			check.DurationMs += retryRes.DurationMs
 			check.ExitCode = retryRes.ExitCode
@@ -318,8 +345,9 @@ func (r *Runner) probeDecoder(
 	check.CommandLine = ffexec.FormatCommand(ffmpeg, decArgs)
 	check.DurationMs = res.DurationMs
 	check.ExitCode = res.ExitCode
-	if runErr == nil && res.ExitCode == 0 {
+	if runErr == nil && res.ExitCode == 0 && !hasSevereDecodeError(res.Stderr) {
 		check.Status = model.PreflightStatusSupported
+		check.Verified = true
 		return check
 	}
 	check.Status = model.PreflightStatusDeclaredButFailed
@@ -542,4 +570,77 @@ func (r *Runner) execRunner(timeout time.Duration) ffexec.Runner {
 		runner.MaxOutputBytes = defaultMaxOutput
 	}
 	return runner
+}
+
+// verifyCheckPlayback determines whether a supported standalone check counts as
+// deeply verified ("verified"): hwaccel/filter/decoder checks are verified on
+// direct execution; when --verify-play is requested for video/audio encoders,
+// verified requires ffplay to be available alongside ffmpeg.
+func (r *Runner) verifyCheckPlayback(ctx context.Context, ffmpeg string, task probeTask, opts Options, check *model.PreflightCheck) bool {
+	if !opts.VerifyPlay {
+		return true
+	}
+	if task.Kind != "encoder" || (task.MediaType != "video" && task.MediaType != "audio") {
+		return true
+	}
+	ffplay := resolveSiblingTool(opts.Installation.FFplay, ffmpeg, "ffplay")
+	if ffplay == "" {
+		return false
+	}
+	// Quick round-trip mux into matroska + headless ffplay check for standalone
+	// encoder probes when --verify-play is explicitly requested.
+	tmpDir, err := createProbeTempDir(opts, "omf-preflight-play-*")
+	if err != nil {
+		return false
+	}
+	defer cleanupProbeDir(tmpDir)
+
+	outPath := filepath.Join(tmpDir, "verify.mkv")
+	profile := knownEncoderProfile(task.Name, task.MediaType)
+	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
+	if task.MediaType == "audio" {
+		args = append(args, "-f", "lavfi", "-i", profile.audioLavfiSource(), "-t", defaultProbeAudioDuration)
+		args = append(args, profile.audioChannelArgs()...)
+		args = append(args, profile.audioBitrateArgs()...)
+		args = append(args, profile.ExtraOutputArgs...)
+		args = append(args, "-c:a", task.Name, "-f", "matroska", outPath)
+	} else {
+		args = append(args, "-f", "lavfi", "-i", profile.videoLavfiSource(false), "-frames:v", "5")
+		if profile.PixelFormat != "" {
+			args = append(args, "-pix_fmt", profile.PixelFormat)
+		} else if isHardwareEncoder(task.Name) {
+			args = append(args, "-pix_fmt", "nv12")
+		}
+		args = append(args, profile.colorOutputArgs()...)
+		args = append(args, profile.videoBitrateArgs()...)
+		args = append(args, profile.ExtraOutputArgs...)
+		args = append(args, "-c:v", task.Name, "-f", "matroska", outPath)
+	}
+	runner := r.execRunner(opts.Timeout)
+	encRes, encErr := runner.Run(ffexec.WithCommandPhase(ctx, "verify_encode"), ffmpeg, args...)
+	check.DurationMs += encRes.DurationMs
+	if encErr != nil || encRes.ExitCode != 0 {
+		return false
+	}
+	playArgs := []string{"-hide_banner", "-v", "error"}
+	if task.MediaType == "audio" {
+		playArgs = append(playArgs, "-nodisp")
+	}
+	playArgs = append(playArgs, "-autoexit", "-nostats", "-t", "0.3", outPath)
+	playRunner := runner
+	playRunner.Env = append(append([]string(nil), runner.Env...), "SDL_VIDEODRIVER=dummy", "SDL_AUDIODRIVER=dummy")
+	playRes, playErr := playRunner.Run(ffexec.WithCommandPhase(ctx, "ffplay"), ffplay, playArgs...)
+	check.DurationMs += playRes.DurationMs
+	return playErr == nil && playRes.ExitCode == 0 && !hasSeverePlaybackError(playRes.Stderr)
+}
+
+func formatInputDecodeFailureHint(streamKind, reason, detail string) string {
+	base := fmt.Sprintf("Input %s stream failed decode health check in this FFmpeg build", streamKind)
+	if reason != "" {
+		base += " (" + reason + ")"
+	}
+	if detail != "" {
+		base += ": " + detail
+	}
+	return base
 }

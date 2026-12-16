@@ -64,6 +64,14 @@ func TestCapabilitiesCheckArgsMissingArgsReturnsE7001(t *testing.T) {
 	require.Contains(t, out, "OMF-E7001")
 }
 
+func TestCapabilitiesCheckArgsRejectsRemovedFileFlag(t *testing.T) {
+	out, _, code := runCLICapture(t, []string{
+		"one-more-ffmpeg", "capabilities", "check-args", "--file", "cmds.txt", "--json",
+	})
+	require.Equal(t, 2, code)
+	require.Contains(t, out, "OMF-E7001")
+}
+
 func runCLICapture(t *testing.T, args []string) (string, string, int) {
 	t.Helper()
 	var stdout, stderr stringsBuilderWrapper

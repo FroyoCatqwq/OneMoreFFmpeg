@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre7`](docs/releases/release-v1.3.0-pre7.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre8`](docs/releases/release-v1.3.0-pre8.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`) · 已移除 `i386`（未来 ARM 仅规划 `arm64`） · **许可证**：`GPL-3.0-only`
 
@@ -64,18 +64,19 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 自动检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
-# 并发 FFmpeg 命令静态分析 + 实测诊断与纠错建议（check-args，v1.3.0-pre7）
-one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4" --cmd "-vf yadif,crop=640:480,round=down"
-one-more-ffmpeg capabilities check-args --file cmds.txt --concurrency 4
-# 实验性本机硬件画像（v1.3.0-pre1/pre6）与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3 素材真可播预检（v1.3.0-pre7）
+# 并发 FFmpeg 命令静态分析 + 实测诊断与纠错建议（check-args，v1.3.0-pre7/pre8）
+one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4" --cmd "-vf yadif,crop=640:480,round=down" --concurrency 4
+# 实验性本机硬件画像与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3（含认证 UNC 与网络质量门禁）预检（v1.3.0-pre8）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels
+one-more-ffmpeg preflight --scope hardware --status verified --tag hwaccel,video  # 按状态（supported/verified/declared_but_failed/not_declared/skipped）与标签精准过滤
 one-more-ffmpeg preflight --all --media-type video,audio                          # 按媒体类型筛选全量探测
 one-more-ffmpeg preflight --codecs h261,mpeg2video,libvvenc,g723_1,libopencore_amrnb,dnxhd,dvdsub # 自适应分辨率/帧率/码率/像素格式/色彩空间/位图字幕约束实测
 one-more-ffmpeg preflight --format mp4 --codecs libx264+libmp3lame,libx264+aac --verify-play      # 行内媒体类型标签 + 10 帧高噪 YUY2/高音音频 + ffprobe/解码回环 + 可选无头 ffplay
 one-more-ffmpeg preflight --format flac --codecs flac+mjpeg,flac+png                              # 音频容器内嵌封面图（attached_pic）+ 音频双路校验
-one-more-ffmpeg preflight --format flac --codecs flac+mjpeg --input "I:\音乐库\track.flac"         # 指定本地或已挂载认证 SMB2/SMB3 素材（自适应分片暂存，严禁 SMB1）
+one-more-ffmpeg preflight --format flac --codecs flac+mjpeg --input "\\server\share\track.flac"   # 指定本地、已挂载 SMB2/3 盘符或已认证 Windows UNC（含网络质量门禁与 1 帧解码体检，严禁 SMB1）
+one-more-ffmpeg --compact preflight --scope hardware --status verified | rg nvenc                 # 实验性管道友好模式（--compact + 优雅 EPIPE + --json 直接对接 jq/ripgrep）
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format pgs    # 蓝光 HDMV PGS 软字幕 + 压制硬字幕真显画校验
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format dvdsub # DVD 光盘字幕软封装 + 压制硬字幕真显画校验
 one-more-ffmpeg preflight --format mp4 --codec libx264 --subtitle-mode burn --subtitle-format ass         # ASS 硬字幕压制 + PSNR 像素差异校验

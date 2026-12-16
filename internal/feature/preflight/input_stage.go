@@ -38,18 +38,26 @@ type inputTransportMeta struct {
 // stagedInput represents a validated, optionally chunk-staged local or SMB2/3
 // input file ready for fast, repeated FFmpeg preflight probes.
 type stagedInput struct {
-	OriginalPath   string
-	StagedPath     string
-	CleanupDir     string
-	Info           model.PreflightInputInfo
-	HasVideo       bool
-	HasAttachedPic bool
-	HasAudio       bool
-	HasSubtitle    bool
-	VideoStreamIdx int
-	PicStreamIdx   int
-	AudioStreamIdx int
-	SubStreamIdx   int
+	OriginalPath      string
+	StagedPath        string
+	CleanupDir        string
+	Info              model.PreflightInputInfo
+	HasVideo          bool
+	HasAttachedPic    bool
+	HasAudio          bool
+	HasSubtitle       bool
+	VideoStreamIdx    int
+	PicStreamIdx      int
+	AudioStreamIdx    int
+	SubStreamIdx      int
+	VideoDecodeOK     bool
+	VideoDecodeReason string
+	VideoDecodeError  string
+	VideoDecodeHint   string
+	AudioDecodeOK     bool
+	AudioDecodeReason string
+	AudioDecodeError  string
+	AudioDecodeHint   string
 }
 
 func (s *stagedInput) Close() {
@@ -114,6 +122,16 @@ func (r *Runner) preparePreflightInput(
 			WithDetails(map[string]any{"input": rawPath})
 	}
 
+	smbHealthCfg := EffectiveSMBHealthConfig(opts.SMBHealthConfig)
+	var smbHealth *model.PreflightSMBHealth
+	if transport.SourceType == "smb" {
+		measured, hErr := checkSMBNetworkHealth(ctx, absPath, st.Size(), smbHealthCfg)
+		if hErr != nil {
+			return nil, hErr
+		}
+		smbHealth = &measured
+	}
+
 	chunkSize := opts.ChunkSizeBytes
 	if chunkSize <= 0 {
 		chunkSize = defaultInputChunkSize
@@ -141,6 +159,7 @@ func (r *Runner) preparePreflightInput(
 			MountPoint:     transport.MountPoint,
 			Authenticated:  transport.Authenticated,
 			ChunkSizeBytes: chunkSize,
+			SMBHealth:      smbHealth,
 		},
 	}
 
@@ -155,7 +174,7 @@ func (r *Runner) preparePreflightInput(
 		// Transfer the entire SMB file via bounded concurrent chunked reads into
 		// the local temp directory so repeated preflight probes never re-hit SMB.
 		dstPath := filepath.Join(tmpDir, "staged-input"+ext)
-		chunks, written, copyErr := copyFileChunked(ctx, absPath, dstPath, st.Size(), chunkSize, maxInputChunkWorkers)
+		chunks, written, copyErr := copyFileChunked(ctx, absPath, dstPath, st.Size(), chunkSize, maxInputChunkWorkers, smbHealthCfg.ChunkTimeout)
 		if copyErr != nil {
 			staged.Close()
 			return nil, apperrors.New(apperrors.E1004, "chunked SMB input read failed").
@@ -213,9 +232,14 @@ func (r *Runner) preparePreflightInput(
 		staged.Info.TransferMs = time.Since(start).Milliseconds()
 	}
 
-	// Fast stream inventory via ffprobe (no -count_frames so it completes in <100ms).
+	// Fast stream inventory via ffprobe (no -count_frames so it completes in <100ms),
+	// followed by a 1-frame decode health check to catch decoder limitations
+	// such as 8-bit libdavs2 rejecting 10-bit AVS2 streams.
 	if ffprobe != "" {
 		r.inspectStagedInputStreams(ctx, ffprobe, staged, opts.Timeout)
+	}
+	if ffmpeg != "" {
+		r.checkStagedInputDecode(ctx, ffmpeg, staged, opts.Timeout)
 	}
 
 	logging.LogProbe(ctx, "preflight input staged",
@@ -233,13 +257,17 @@ func (r *Runner) preparePreflightInput(
 }
 
 // copyFileChunked transfers srcPath to dstPath using concurrent ReadAt/WriteAt
-// chunks managed by github.com/alitto/pond/v2.
-func copyFileChunked(ctx context.Context, srcPath, dstPath string, totalSize, chunkSize int64, workers int) (int, int64, error) {
+// chunks managed by github.com/alitto/pond/v2, enforcing a per-chunk read
+// timeout so stalled or disconnected SMB links abort cleanly.
+func copyFileChunked(ctx context.Context, srcPath, dstPath string, totalSize, chunkSize int64, workers int, chunkTimeout time.Duration) (int, int64, error) {
 	if chunkSize <= 0 {
 		chunkSize = defaultInputChunkSize
 	}
 	if workers <= 0 {
 		workers = maxInputChunkWorkers
+	}
+	if chunkTimeout <= 0 {
+		chunkTimeout = defaultSMBChunkTimeout
 	}
 	src, err := os.Open(srcPath)
 	if err != nil {
@@ -265,9 +293,12 @@ func copyFileChunked(ctx context.Context, srcPath, dstPath string, totalSize, ch
 		workers = numChunks
 	}
 
+	chunkCtx, cancelChunks := context.WithCancel(ctx)
+	defer cancelChunks()
+
 	pool := pond.NewPool(workers)
 	defer pool.StopAndWait()
-	group := pool.NewGroupContext(ctx)
+	group := pool.NewGroupContext(chunkCtx)
 
 	var (
 		mu       sync.Mutex
@@ -279,22 +310,18 @@ func copyFileChunked(ctx context.Context, srcPath, dstPath string, totalSize, ch
 		offset := int64(i) * chunkSize
 		length := min(chunkSize, totalSize-offset)
 		group.Submit(func() {
-			if ctx.Err() != nil {
-				mu.Lock()
-				if firstErr == nil {
-					firstErr = ctx.Err()
-				}
-				mu.Unlock()
+			if chunkCtx.Err() != nil {
 				return
 			}
 			buf := make([]byte, length)
-			n, rErr := readFullAt(src, buf, offset)
+			n, rErr := readFullAtWithTimeout(chunkCtx, src, buf, offset, chunkTimeout)
 			if rErr != nil {
 				mu.Lock()
 				if firstErr == nil {
 					firstErr = rErr
 				}
 				mu.Unlock()
+				cancelChunks()
 				return
 			}
 			if _, wErr := dst.WriteAt(buf[:n], offset); wErr != nil {
@@ -303,6 +330,7 @@ func copyFileChunked(ctx context.Context, srcPath, dstPath string, totalSize, ch
 					firstErr = wErr
 				}
 				mu.Unlock()
+				cancelChunks()
 				return
 			}
 			mu.Lock()
@@ -315,6 +343,28 @@ func copyFileChunked(ctx context.Context, srcPath, dstPath string, totalSize, ch
 		return 0, 0, firstErr
 	}
 	return numChunks, written, nil
+}
+
+func readFullAtWithTimeout(ctx context.Context, r *os.File, buf []byte, off int64, timeout time.Duration) (int, error) {
+	type res struct {
+		n   int
+		err error
+	}
+	ch := make(chan res, 1)
+	go func() {
+		n, err := readFullAt(r, buf, off)
+		ch <- res{n: n, err: err}
+	}()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case out := <-ch:
+		return out.n, out.err
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	case <-timer.C:
+		return 0, fmt.Errorf("chunk read timed out after %s at offset %d", timeout, off)
+	}
 }
 
 func readFullAt(r io.ReaderAt, buf []byte, off int64) (int, error) {
@@ -443,4 +493,90 @@ func (r *Runner) inspectStagedInputStreams(ctx context.Context, ffprobe string, 
 		}
 	}
 	staged.Info.DetectedStreams = slices.Compact(staged.Info.DetectedStreams)
+}
+
+// checkStagedInputDecode runs a fast 1-frame video decode and 0.2s audio decode
+// health check on the staged input so decoder incompatibilities (e.g. 8-bit
+// libdavs2 failing on 10-bit AVS2 with "Un-supported bit-depth 10 in this
+// version") are diagnosed explicitly instead of being misreported as encoder
+// failures.
+func (r *Runner) checkStagedInputDecode(ctx context.Context, ffmpeg string, staged *stagedInput, timeout time.Duration) {
+	if staged == nil {
+		return
+	}
+	runner := r.execRunner(max(timeout, 8*time.Second))
+
+	if staged.HasVideo {
+		args := []string{
+			"-hide_banner", "-v", "error", "-xerror",
+			"-i", staged.StagedPath,
+			"-map", "0:v:0",
+			"-frames:v", "1",
+			"-f", "null", "-",
+		}
+		res, err := runner.Run(ffexec.WithCommandPhase(ctx, "input_decode_video"), ffmpeg, args...)
+		ok := err == nil && res.ExitCode == 0 && !hasSevereDecodeError(res.Stderr)
+		staged.VideoDecodeOK = ok
+		staged.Info.VideoDecodeOK = &ok
+		if !ok {
+			reason, hint := ClassifyFailure("decoder", "input_video", "cpu", res.Stderr, err, nil)
+			if reason == ReasonUnknownError {
+				reason = ReasonInputDecodeFailed
+			}
+			staged.VideoDecodeReason = reason
+			staged.VideoDecodeError = stderrSummary(res.Stderr)
+			staged.VideoDecodeHint = hint
+			staged.Info.DecodeReason = reason
+			staged.Info.DecodeError = staged.VideoDecodeError
+			staged.Info.DecodeHint = hint
+			logging.LogProbe(ctx, "preflight input video decode health check failed",
+				"tool", "preflight", "phase", "input_decode_video",
+				"reason", reason, "error", staged.VideoDecodeError)
+		}
+	}
+
+	if staged.HasAudio {
+		args := []string{
+			"-hide_banner", "-v", "error", "-xerror",
+			"-i", staged.StagedPath,
+			"-map", "0:a:0",
+			"-t", "0.2",
+			"-f", "null", "-",
+		}
+		res, err := runner.Run(ffexec.WithCommandPhase(ctx, "input_decode_audio"), ffmpeg, args...)
+		ok := err == nil && res.ExitCode == 0 && !hasSevereDecodeError(res.Stderr)
+		staged.AudioDecodeOK = ok
+		staged.Info.AudioDecodeOK = &ok
+		if !ok {
+			reason, hint := ClassifyFailure("decoder", "input_audio", "cpu", res.Stderr, err, nil)
+			if reason == ReasonUnknownError {
+				reason = ReasonInputDecodeFailed
+			}
+			staged.AudioDecodeReason = reason
+			staged.AudioDecodeError = stderrSummary(res.Stderr)
+			staged.AudioDecodeHint = hint
+			if staged.Info.DecodeReason == "" {
+				staged.Info.DecodeReason = reason
+				staged.Info.DecodeError = staged.AudioDecodeError
+				staged.Info.DecodeHint = hint
+			}
+			logging.LogProbe(ctx, "preflight input audio decode health check failed",
+				"tool", "preflight", "phase", "input_decode_audio",
+				"reason", reason, "error", staged.AudioDecodeError)
+		}
+	}
+}
+
+func hasSevereDecodeError(stderr string) bool {
+	lower := strings.ToLower(stderr)
+	return matchesAny(lower,
+		"un-supported bit-depth",
+		"unsupported bit-depth",
+		"unsupported bit depth",
+		"bit-depth 10 in this version",
+		"10-bit is not supported",
+		"failed to update decoder",
+		"could not open codec",
+		"decoder not found",
+	)
 }

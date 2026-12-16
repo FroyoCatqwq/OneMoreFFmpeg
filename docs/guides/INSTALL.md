@@ -1,7 +1,7 @@
 # 安装 OneMoreFFmpeg
 
 - **当前稳定版**：[`v1.2.14`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.2.14)
-- **最新预览版（Prerelease）**：[`v1.3.0-pre7`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.3.0-pre7)（`v1.3.0` 功能冻结版；后续至 `v1.3.0` 正式版聚焦 Bug 修复与诊断日志增强）
+- **最新预览版（Prerelease）**：[`v1.3.0-pre8`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.3.0-pre8)（`v1.3.0` 稳定化预览版；包含帮助标志解析修复、`preflight` 过滤/AVS2 解码体检/认证 UNC/SMB 网络门禁、全命令管道友好化与安全加固）
 
 所有产物由 GitHub Actions 从源码以 `CGO_ENABLED=0` + `GOAMD64=v2` 构建，附带 `SHA256SUMS.txt`、Syft SPDX SBOM（`*.spdx.json`）与 GitHub Build Provenance Attestation。
 
@@ -24,7 +24,7 @@
 
 ## Windows（手动下载）
 
-从 Release 下载裸二进制（或解压 `.zip` 便携包）与 `SHA256SUMS.txt`（下文以稳定版 `v1.2.14` 为例；如需体验最新预览版，替换为 `v1.3.0-pre7` 或先安装后再执行 `one-more-ffmpeg update --prerelease --apply`）：
+从 Release 下载裸二进制（或解压 `.zip` 便携包）与 `SHA256SUMS.txt`（下文以稳定版 `v1.2.14` 为例；如需体验最新预览版，替换为 `v1.3.0-pre8` 或先安装后再执行 `one-more-ffmpeg update --prerelease --apply`）：
 
 ```powershell
 # 校验（详见下方「校验和验证」）
@@ -42,7 +42,7 @@ Get-FileHash .\one-more-ffmpeg-v1.2.14-windows-amd64.exe -Algorithm SHA256
 ## Linux（手动下载）
 
 ```bash
-# 下载裸二进制（如需体验 v1.3.0-pre7 预览版，将版本号替换为 v1.3.0-pre7）
+# 下载裸二进制（如需体验 v1.3.0-pre8 预览版，将版本号替换为 v1.3.0-pre8）
 curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.2.14/one-more-ffmpeg-v1.2.14-linux-amd64
 curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.2.14/SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
@@ -57,7 +57,7 @@ chmod +x one-more-ffmpeg-v1.2.14-linux-amd64
 如需同时获取离线手册与 man page，可下载 `.tar.gz` 便携压缩包并解压：
 
 ```bash
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.0-pre7/one-more-ffmpeg-v1.3.0-pre7-linux-amd64.tar.gz
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.0-pre8/one-more-ffmpeg-v1.3.0-pre8-linux-amd64.tar.gz
 tar -xzf one-more-ffmpeg-v1.3.0-pre7-linux-amd64.tar.gz
 man ./man/one-more-ffmpeg.1
 ```
