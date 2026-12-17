@@ -9,7 +9,7 @@ import zipfile
 
 import pytest
 
-from helpers import ERROR_SCHEMA, assert_error, assert_result
+from helpers import ERROR_SCHEMA, assert_error, assert_result, host_target
 
 pytestmark = pytest.mark.e2e
 
@@ -79,7 +79,7 @@ def test_upgrade_save_old_delete_old_and_uninstall_by_detect_id(cli, fake_trio: 
             "asset_sha256": sha,
             "variant": "gpl",
             "linkage": "static",
-            "target": "win64" if os.name == "nt" else "linux64",
+            "target": host_target(),
             "license_hint": "gpl",
             "redistributable": True,
         }), encoding="utf-8")

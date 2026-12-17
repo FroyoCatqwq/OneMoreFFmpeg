@@ -1,6 +1,8 @@
 """Shared black-box JSON contract assertion helpers with Pydantic v2 validation."""
 from __future__ import annotations
 
+import platform as _platform
+import sys as _sys
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,6 +29,15 @@ class ErrorEnvelope(BaseModel):
     message: str = Field(min_length=1)
     details: dict[str, Any]
     cause: str | None = None
+
+
+def host_target() -> str:
+    """Return the canonical FFmpeg install target for the current host platform."""
+    if _sys.platform == "win32":
+        return "win64"
+    if _sys.platform == "darwin":
+        return "macos-arm64"
+    return "linuxarm64" if _platform.machine().lower() in ("aarch64", "arm64") else "linux64"
 
 
 def assert_result(result, command: str, schema: str) -> dict:

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from helpers import host_target
+
 pytestmark = pytest.mark.e2e
 
 
@@ -28,7 +30,7 @@ def release_for(archive: Path) -> dict:
         "asset_sha256": digest,
         "variant": "gpl",
         "linkage": "static",
-        "target": "win64" if __import__("os").name == "nt" else "linux64",
+        "target": host_target(),
         "license_hint": "gpl",
         "redistributable": True,
     }
