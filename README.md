@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre9`](docs/releases/release-v1.3.0-pre9.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
+- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre10`](docs/releases/release-v1.3.0-pre10.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`) · 已移除 `i386`（未来 ARM 仅规划 `arm64`） · **许可证**：`GPL-3.0-only`
 
@@ -66,7 +66,7 @@ one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
 # 并发 FFmpeg 命令静态分析 + 实测诊断与纠错建议（check-args，v1.3.0-pre7/pre8）
 one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4" --cmd "-vf yadif,crop=640:480,round=down" --concurrency 4
-# 实验性本机硬件画像与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3（含认证 UNC 与网络质量门禁）预检（v1.3.0-pre9）
+# 实验性本机硬件画像与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3（含认证 UNC 与网络质量门禁）预检（v1.3.0-pre10）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels
@@ -136,10 +136,10 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **新手上手** | [`HOWTO.md`](docs/guides/HOWTO.md) · [`INSTALL.md`](docs/guides/INSTALL.md) | 零基础安装、一键命令、代理镜像与常见问题排查 |
 | **使用教程** | [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) | 全流程命令示例、版本迁移与回滚说明 |
 | **外部集成** | [`INTEGRATION.md`](docs/guides/INTEGRATION.md) · [`schemas/`](docs/reference/schemas/README.md) | 外部程序（Python / PowerShell）调用规范与 Schema 示例 |
-| **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（21 个命令 / 21 个 `/v1` schema / 退出码 0·1·2·130） |
+| **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（23 个命令 / 24 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 19 项能力入口、可读标志表、原生表格、文档锚点与 `inspect`/`batch` |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、模块化 E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.14.md`](docs/releases/release-v1.2.14.md) · [`release-v1.3.0-pre7.md`](docs/releases/release-v1.3.0-pre7.md) | 变更历史、稳定版与最新预览版发布说明（便携 `.zip`/`.tar.gz` 内置 `docs/` 与 `man/` 手册，附 Syft SPDX SBOM） |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.2.14.md`](docs/releases/release-v1.2.14.md) · [`release-v1.3.0-pre10.md`](docs/releases/release-v1.3.0-pre10.md) | 变更历史、稳定版与最新预览版发布说明（便携 `.zip`/`.tar.gz` 内置 `docs/` 与 `man/` 手册，附 Syft SPDX SBOM） |
 
 ---
 

@@ -21,6 +21,7 @@ func installCommand() *urfave.Command {
 	flags = append(flags,
 		&urfave.StringFlag{Name: "release", Usage: "offline release JSON (skips resolve)"},
 		&urfave.StringFlag{Name: "artifact", Usage: "downloaded archive path (absolute)"},
+		&urfave.Int64Flag{Name: "min-speed", Usage: "minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables)"},
 		&urfave.BoolFlag{Name: "apply", Usage: "actually install and configure PATH/env (default is dry-run)"},
 		&urfave.BoolFlag{Name: "force", Usage: "replace an existing install directory"},
 		&urfave.BoolFlag{Name: "no-current", Usage: "do not update the current pointer (also skips env updates)"},
@@ -78,36 +79,46 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 	}
 	timeout, _ := time.ParseDuration(netCfg.Timeout)
 	var progress download.ProgressFactory
+	var stage func(string)
 	if !jsonEnabled(cmd) && !quietEnabled(cmd) {
 		stderr := stderrFrom(ctx)
 		progress = func(label string, total int64) download.Progress {
 			return output.NewProgress(stderr, label, total)
 		}
+		stage = func(msg string) {
+			_, _ = fmt.Fprintln(stderr, msg)
+		}
+	}
+	minSpeedBps, err := resolveMinSpeedBytesPerSec(cmd, cfg.Download.MinSpeedBytesPerSec())
+	if err != nil {
+		return err
 	}
 	noCurrent := cmd.Bool("no-current")
 	skipEnv := cmd.Bool("no-env") || noCurrent
 
 	res, err := app.OneKeyInstall(ctx, app.OneKeyInstallRequest{
 		Install: app.InstallRequest{
-			DataRoot:     dataRoot,
-			Release:      release,
-			ArtifactPath: strings.TrimSpace(cmd.String("artifact")),
-			DownloadDir:  downloadDir,
-			MaxBytes:     cfg.Download.MaxBytes,
-			MaxRedirects: cfg.Download.MaxRedirects,
-			Timeout:      timeout,
-			Proxy:        netCfg.Proxy,
-			GitHubMirror: netCfg.GitHubMirror,
-			CAPath:       netCfg.CAPath,
-			DisableHTTP3: !netCfg.HTTP3Enabled(),
-			Apply:        cmd.Bool("apply"),
-			Force:        cmd.Bool("force"),
-			NoCurrent:    noCurrent,
-			EmitLock:     cmd.Bool("emit-trio-lock"),
-			AllowNonfree: cmd.Bool("allow-nonfree"),
-			Warn:         warnToStderr(ctx),
-			Progress:     progress,
-			Runner:       newInstallRunner(),
+			DataRoot:            dataRoot,
+			Release:             release,
+			ArtifactPath:        strings.TrimSpace(cmd.String("artifact")),
+			DownloadDir:         downloadDir,
+			MaxBytes:            cfg.Download.MaxBytes,
+			MaxRedirects:        cfg.Download.MaxRedirects,
+			MinSpeedBytesPerSec: minSpeedBps,
+			Timeout:             timeout,
+			Proxy:               netCfg.Proxy,
+			GitHubMirror:        netCfg.GitHubMirror,
+			CAPath:              netCfg.CAPath,
+			DisableHTTP3:        !netCfg.HTTP3Enabled(),
+			Apply:               cmd.Bool("apply"),
+			Force:               cmd.Bool("force"),
+			NoCurrent:           noCurrent,
+			EmitLock:            cmd.Bool("emit-trio-lock"),
+			AllowNonfree:        cmd.Bool("allow-nonfree"),
+			Warn:                warnToStderr(ctx),
+			Progress:            progress,
+			Stage:               stage,
+			Runner:              newInstallRunner(),
 		},
 		SelfExecutable:  resolveSelfExecutable(),
 		NoEnv:           skipEnv,
@@ -125,9 +136,15 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 	if res.Install.DryRun {
 		human.WriteString("dry-run (use --apply to install)\n")
 	}
+	if res.Install.AlreadyInstalled {
+		fmt.Fprintf(&human, "already installed: FFmpeg %s/%s is already up to date (use --force to reinstall)\n",
+			res.Install.Provider, res.Install.ReleaseTag)
+	}
 	fmt.Fprintf(&human, "root: %s\ncurrent: %s\ninstallation: %s\n",
 		res.Install.RootDir, res.Install.CurrentPointer, res.Install.InstallationID)
-	if !res.EnvSkipped {
+	if res.EnvAlreadyConfigured {
+		human.WriteString("env: already configured\n")
+	} else if !res.EnvSkipped {
 		fmt.Fprintf(&human, "env: applied=%v journal=%s\n", res.Env.Applied, emptyAs(res.Env.JournalID, "-"))
 		for _, op := range res.Env.Operations {
 			human.WriteString("- " + op + "\n")

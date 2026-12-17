@@ -60,6 +60,7 @@ OneMoreFFmpeg 采用**零配置启动**原则：找不到默认配置文件时�
 | `max_bytes` | int64 | `536870912` (512 MiB) | 单个资产硬上限（`1 .. 8589934592` / 8 GiB） |
 | `max_redirects` | int | `5` | 允许跟踪的重定向次数（`0..20`） |
 | `dir` | string | `""` | 留空使用 `<data-root>/downloads`；非空须为绝对路径 |
+| `min_speed_kib` | int64 | `512` | 持续下载速率低于该阈值（KiB/s）时自动保留 `.part` 切换下一镜像并 HTTP `Range` 续传；全部镜像均低速时告警继续完成；`0` 关闭慢速切换（范围 `0..1048576`，CLI `--min-speed` 优先） |
 
 ### `[cache]` — 能力探测与预检磁盘缓存
 

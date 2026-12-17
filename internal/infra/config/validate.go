@@ -75,6 +75,9 @@ func (c Config) validateDownload() error {
 	if c.Download.Dir != "" && !filepath.IsAbs(c.Download.Dir) {
 		return apperrors.New(apperrors.E7005, "download dir must be absolute")
 	}
+	if c.Download.MinSpeedKiB != nil && (*c.Download.MinSpeedKiB < 0 || *c.Download.MinSpeedKiB > 1048576) {
+		return apperrors.New(apperrors.E7005, "download min_speed_kib must be within 0..1048576")
+	}
 	return nil
 }
 

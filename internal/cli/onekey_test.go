@@ -310,3 +310,67 @@ func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	_, statErr := os.Stat(installEnv.Data.RootDir)
 	require.ErrorIs(t, statErr, os.ErrNotExist)
 }
+
+func TestOneKeyAlreadyInstalledSkipsDownloadEvenWithoutCachedArchive(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	setVersionEnv(t, fake)
+	_, assetName := currentPlatformAsset(t)
+	archiveBytes := buildPlatformArchiveBytes(t, fake, assetName)
+	sha := checksum.SumHex(archiveBytes)
+
+	assetDownloads := 0
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "/releases/tags/latest"):
+			w.Header().Set("Content-Type", "application/json")
+			body, _ := json.Marshal(map[string]any{
+				"tag_name":     "latest",
+				"name":         "Latest Auto-Build",
+				"draft":        false,
+				"prerelease":   false,
+				"published_at": "2026-12-17T00:00:00Z",
+				"id":           42,
+				"assets": []any{map[string]any{
+					"name":                 assetName,
+					"digest":               "sha256:" + sha,
+					"browser_download_url": srvURL + "/downloads/" + assetName,
+				}},
+			})
+			_, _ = w.Write(body)
+		case strings.HasPrefix(r.URL.Path, "/downloads/"):
+			assetDownloads++
+			_, _ = w.Write(archiveBytes)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+
+	dataRoot := t.TempDir()
+	cfgTOML := fmt.Sprintf("schema = \"onemoreffmpeg.config/v1\"\n[network]\ngithub_api = %q\n", srv.URL)
+	require.NoError(t, os.WriteFile(filepath.Join(dataRoot, "config.toml"), []byte(cfgTOML), 0o644))
+	t.Setenv(paths.HomeEnv, dataRoot)
+
+	// 1. Initial install downloads archive once.
+	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
+	require.Equal(t, 1, assetDownloads)
+
+	// Remove cached downloads to prove the second run skips downloading entirely.
+	require.NoError(t, os.RemoveAll(filepath.Join(dataRoot, "downloads")))
+
+	// 2. Re-running one-install skips download & reinstall and reports already_installed=true.
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
+	require.Equal(t, 1, assetDownloads, "already-installed latest must not re-download the archive")
+
+	var second struct {
+		OK   bool              `json:"ok"`
+		Data model.InstallData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &second))
+	require.True(t, second.OK)
+	require.True(t, second.Data.AlreadyInstalled)
+}

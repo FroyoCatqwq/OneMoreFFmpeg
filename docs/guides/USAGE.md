@@ -248,16 +248,16 @@ one-more-ffmpeg download --release .\release.json --json
 one-more-ffmpeg install --release .\release.json --json
 one-more-ffmpeg install --release .\release.json --apply --emit-trio-lock --json
 
-# 或一条命令完成默认安装与 PATH 配置（别名 one-install）：
+# 或一条命令完成默认安装与 PATH 配置（别名 one-install；若托管目录已为最新版则跳过重装）：
 one-more-ffmpeg one-install
 
-# 如需走 SOCKS5 代理或优先走 gh-proxy 加速：
-one-more-ffmpeg --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-install
+# 如需走 SOCKS5 代理、优先走 gh-proxy 加速或调整慢速切源阈值（默认 512 KiB/s，0 关闭）：
+one-more-ffmpeg --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-install --min-speed 512
 ```
 
 PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 UTF-16LE，程序也能读取，但建议显式指定编码。
 
-`install --apply` 会：校验归档 SHA-256 → 安全解压（支持 256 MiB+ 字典 `.tar.xz`）→ 保留 `bin/` 与 LICENSE/README → 运行 `ffmpeg -hide_banner -version` / `ffprobe -hide_banner -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。
+`install --apply` / `one-install` 会：检测是否已安装相同最新 `AssetSHA256`（已安装且健康时直接跳过下载与解压，传 `--force` 强制重装）→ 支持 `Ctrl+C`/断流保留 `.part` 断点续传与 `<512 KiB/s` 自动切镜像续传 → 单遍拷贝校验归档 SHA-256 → 纯 Go 高速安全解压并展示解压进度（512 KiB 缓冲、`klauspost/compress`、并发 zip 解包，支持 256 MiB+ 字典 `.tar.xz`）→ O(1) 移入 `bin/` 并并发校验 `ffmpeg -hide_banner -version` / `ffprobe -hide_banner -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。国内用户如遇 `api.github.com` 限流可配置 `GITHUB_TOKEN`/`GH_TOKEN` 或 `--proxy`。
 
 ---
 

@@ -3,6 +3,7 @@ package netpolicy
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 )
@@ -63,6 +64,18 @@ func TestHTTP3FallbackSkipsLoopbackAndProxy(t *testing.T) {
 	directRT.markHostFailed(req.URL.Host)
 	if directRT.shouldTryHTTP3(req) {
 		t.Fatalf("expected host marked failed to bypass HTTP/3")
+	}
+
+	// Known non-HTTP/3 GitHub hosts must skip UDP handshake attempts.
+	ghReq, _ := http.NewRequest(http.MethodGet, "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/tags/latest", nil)
+	if directRT.shouldTryHTTP3(ghReq) {
+		t.Fatalf("expected api.github.com to bypass HTTP/3")
+	}
+}
+
+func TestHTTP3SuppressesQUICBufferWarning(t *testing.T) {
+	if got := os.Getenv(envDisableQUICBufferWarn); got != "true" {
+		t.Fatalf("expected %s=true by default, got %q", envDisableQUICBufferWarn, got)
 	}
 }
 

@@ -23,36 +23,38 @@ import (
 // inspect current managed installation -> install & verify new release ->
 // switch `current` -> refresh env -> remove previous version unless SaveOld.
 type UpgradeRequest struct {
-	DataRoot        string
-	Root            string
-	InstallationID  string
-	Release         model.Release
-	ArtifactPath    string
-	DownloadDir     string
-	MaxBytes        int64
-	MaxRedirects    int
-	Timeout         time.Duration
-	Proxy           string
-	GitHubMirror    string
-	CAPath          string
-	DisableHTTP3    bool
-	Apply           bool
-	Force           bool
-	SaveOld         bool
-	EmitLock        bool
-	AllowNonfree    bool
-	SelfExecutable  string
-	NoEnv           bool
-	NoPath          bool
-	NoVariables     bool
-	NoShellRC       bool
-	LAECompat       bool
-	System          bool
-	AuthorizeSystem bool
-	EnvStore        platform.EnvStore
-	Warn            func(string)
-	Progress        download.ProgressFactory
-	Runner          ffexec.Runner
+	DataRoot            string
+	Root                string
+	InstallationID      string
+	Release             model.Release
+	ArtifactPath        string
+	DownloadDir         string
+	MaxBytes            int64
+	MaxRedirects        int
+	MinSpeedBytesPerSec int64
+	Timeout             time.Duration
+	Proxy               string
+	GitHubMirror        string
+	CAPath              string
+	DisableHTTP3        bool
+	Apply               bool
+	Force               bool
+	SaveOld             bool
+	EmitLock            bool
+	AllowNonfree        bool
+	SelfExecutable      string
+	NoEnv               bool
+	NoPath              bool
+	NoVariables         bool
+	NoShellRC           bool
+	LAECompat           bool
+	System              bool
+	AuthorizeSystem     bool
+	EnvStore            platform.EnvStore
+	Warn                func(string)
+	Progress            download.ProgressFactory
+	Stage               func(string)
+	Runner              ffexec.Runner
 }
 
 // UpgradeResult captures both the upgrade outcome and optional environment refresh.
@@ -177,25 +179,27 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 	if !req.Apply {
 		previewRes, err := OneKeyInstall(ctx, OneKeyInstallRequest{
 			Install: InstallRequest{
-				DataRoot:     req.DataRoot,
-				Release:      req.Release,
-				ArtifactPath: req.ArtifactPath,
-				DownloadDir:  req.DownloadDir,
-				MaxBytes:     req.MaxBytes,
-				MaxRedirects: req.MaxRedirects,
-				Timeout:      req.Timeout,
-				Proxy:        req.Proxy,
-				GitHubMirror: req.GitHubMirror,
-				CAPath:       req.CAPath,
-				DisableHTTP3: req.DisableHTTP3,
-				Apply:        false,
-				Force:        installForce,
-				NoCurrent:    false,
-				EmitLock:     req.EmitLock,
-				AllowNonfree: req.AllowNonfree,
-				Warn:         req.Warn,
-				Progress:     req.Progress,
-				Runner:       req.Runner,
+				DataRoot:            req.DataRoot,
+				Release:             req.Release,
+				ArtifactPath:        req.ArtifactPath,
+				DownloadDir:         req.DownloadDir,
+				MaxBytes:            req.MaxBytes,
+				MaxRedirects:        req.MaxRedirects,
+				MinSpeedBytesPerSec: req.MinSpeedBytesPerSec,
+				Timeout:             req.Timeout,
+				Proxy:               req.Proxy,
+				GitHubMirror:        req.GitHubMirror,
+				CAPath:              req.CAPath,
+				DisableHTTP3:        req.DisableHTTP3,
+				Apply:               false,
+				Force:               installForce,
+				NoCurrent:           false,
+				EmitLock:            req.EmitLock,
+				AllowNonfree:        req.AllowNonfree,
+				Warn:                req.Warn,
+				Progress:            req.Progress,
+				Stage:               req.Stage,
+				Runner:              req.Runner,
 			},
 			SelfExecutable:  req.SelfExecutable,
 			NoEnv:           req.NoEnv,

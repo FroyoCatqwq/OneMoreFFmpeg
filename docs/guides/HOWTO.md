@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg（稳定版 `v1.2.14` · 最新预览版 `v1.3.0-pre9`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
+> 面向第一次使用 OneMoreFFmpeg（稳定版 `v1.2.14` · 最新预览版 `v1.3.0-pre10`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
 > 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ---

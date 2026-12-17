@@ -2,17 +2,27 @@ package install
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/archive"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
+
+const installCopyBufSize = 512 * 1024
 
 // TargetDir returns the versioned install directory for a release.
 func TargetDir(dataRoot string, release model.Release) string {
@@ -144,7 +154,8 @@ func copyFileWithMode(source, destination string, executable bool) error {
 	if err != nil {
 		return apperrors.New(apperrors.E5009, "archive binary cannot be written").WithCause(err.Error())
 	}
-	_, copyErr := io.Copy(out, in)
+	buf := make([]byte, installCopyBufSize)
+	_, copyErr := io.CopyBuffer(out, in, buf)
 	closeErr := out.Close()
 	if copyErr != nil {
 		_ = os.Remove(destination)
@@ -157,22 +168,150 @@ func copyFileWithMode(source, destination string, executable bool) error {
 	return nil
 }
 
+// copyAndHashFile copies source into a brand-new destination file while
+// computing its SHA-256 in a single streaming pass so the exact bytes written
+// to the private archive copy are verified without double-reading disk.
+func copyAndHashFile(ctx context.Context, source, destination string) (string, error) {
+	in, err := os.Open(source)
+	if err != nil {
+		return "", apperrors.New(apperrors.E5009, "archive cannot be read").WithCause(err.Error())
+	}
+	defer in.Close()
+	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", apperrors.New(apperrors.E5009, "private archive copy cannot be created").WithCause(err.Error())
+	}
+	hasher := sha256.New()
+	buf := make([]byte, installCopyBufSize)
+	for {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			_ = out.Close()
+			_ = os.Remove(destination)
+			return "", apperrors.New(apperrors.E9004, "context canceled").WithCause(ctxErr.Error())
+		}
+		n, readErr := in.Read(buf)
+		if n > 0 {
+			if _, writeErr := out.Write(buf[:n]); writeErr != nil {
+				_ = out.Close()
+				_ = os.Remove(destination)
+				return "", apperrors.New(apperrors.E5009, "private archive copy cannot be written").WithCause(writeErr.Error())
+			}
+			_, _ = hasher.Write(buf[:n])
+		}
+		if readErr != nil {
+			if readErr == io.EOF {
+				break
+			}
+			_ = out.Close()
+			_ = os.Remove(destination)
+			return "", apperrors.New(apperrors.E5009, "archive cannot be read").WithCause(readErr.Error())
+		}
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(destination)
+		return "", apperrors.New(apperrors.E5009, "private archive copy cannot be closed").WithCause(err.Error())
+	}
+	return hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+// moveOrCopyBinary moves an extracted binary within the same temp filesystem
+// in O(1) time, falling back to a buffered copy on cross-device mounts.
+func moveOrCopyBinary(source, destination string) error {
+	if err := os.Rename(source, destination); err == nil {
+		info, statErr := os.Stat(destination)
+		mode := os.FileMode(0o755)
+		if statErr == nil {
+			mode = (info.Mode().Perm() | 0o711)
+		}
+		_ = os.Chmod(destination, mode)
+		return nil
+	}
+	return copyFileWithMode(source, destination, true)
+}
+
 func validateBinaries(ctx context.Context, runner ffexec.Runner, stage string) error {
 	if runner.Timeout <= 0 {
 		runner.Timeout = 10 * time.Second
 	}
+	g, gctx := errgroup.WithContext(ctx)
 	for _, name := range []string{"ffmpeg", "ffprobe"} {
-		path := ffexec.FindBinary(filepath.Join(stage, "bin"), name)
-		if path == "" {
-			return apperrors.New(apperrors.E5008, "installed binary is missing").WithDetails(map[string]any{"binary": name})
-		}
-		result, err := runner.Run(ctx, path, "-hide_banner", "-version")
-		if err != nil {
-			return apperrors.New(apperrors.E5008, "installed binary cannot run").WithDetails(map[string]any{"binary": name}).WithCause(err.Error())
-		}
-		if result.ExitCode != 0 || strings.TrimSpace(result.Stdout) == "" {
-			return apperrors.New(apperrors.E5008, "installed binary failed validation").WithDetails(map[string]any{"binary": name, "exit_code": result.ExitCode})
+		name := name
+		g.Go(func() error {
+			path := ffexec.FindBinary(filepath.Join(stage, "bin"), name)
+			if path == "" {
+				return apperrors.New(apperrors.E5008, "installed binary is missing").WithDetails(map[string]any{"binary": name})
+			}
+			result, err := runner.Run(gctx, path, "-hide_banner", "-version")
+			if err != nil {
+				return apperrors.New(apperrors.E5008, "installed binary cannot run").WithDetails(map[string]any{"binary": name}).WithCause(err.Error())
+			}
+			if result.ExitCode != 0 || strings.TrimSpace(result.Stdout) == "" {
+				return apperrors.New(apperrors.E5008, "installed binary failed validation").WithDetails(map[string]any{"binary": name, "exit_code": result.ExitCode})
+			}
+			return nil
+		})
+	}
+	return g.Wait()
+}
+
+func extractArchiveWithProgress(ctx context.Context, archivePath, displayName, extractDir string, factory ProgressFactory) error {
+	if factory == nil {
+		return archive.Extract(ctx, archivePath, extractDir)
+	}
+	var (
+		bar     output.Progress
+		barOnce sync.Once
+	)
+	onProgress := func(done, total int64) {
+		barOnce.Do(func() {
+			bar = factory("extracting "+displayName, total)
+		})
+		if bar != nil {
+			bar.Update(done)
 		}
 	}
-	return nil
+	err := archive.ExtractWithProgress(ctx, archivePath, extractDir, onProgress)
+	if bar != nil {
+		defer bar.Close()
+		if err == nil {
+			bar.Complete()
+		} else if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+			bar.Abort()
+		} else {
+			bar.Fail(err)
+		}
+	}
+	return err
+}
+
+func hashStagedBinaries(ctx context.Context, paths map[string]string) (model.InstallBinaries, error) {
+	var (
+		mu  sync.Mutex
+		out model.InstallBinaries
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	for name, binPath := range paths {
+		name, binPath := name, binPath
+		g.Go(func() error {
+			sum, err := checksumFile(gctx, binPath)
+			if err != nil {
+				return err
+			}
+			mu.Lock()
+			switch name {
+			case "ffmpeg":
+				out.FFmpegSHA256 = sum
+			case "ffprobe":
+				out.FFprobeSHA256 = sum
+			case "ffplay":
+				out.FFplaySHA256 = sum
+			}
+			mu.Unlock()
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return model.InstallBinaries{}, err
+	}
+	return out, nil
 }

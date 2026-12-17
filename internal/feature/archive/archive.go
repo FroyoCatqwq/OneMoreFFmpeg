@@ -20,8 +20,14 @@ const (
 	maxTotal    = 8 << 30
 	// maxRatio caps uncompressed:compressed expansion to blunt zip/tar bombs.
 	// FFmpeg archives expand well under 100x; 1000x is a generous safety margin.
-	maxRatio = 1000
+	maxRatio  = 1000
+	ioBufSize = 512 * 1024
 )
+
+// ProgressFunc receives extraction byte progress (done out of total).
+// For compressed tar streams done/total track compressed bytes read; for zip
+// archives they track uncompressed bytes written.
+type ProgressFunc func(done, total int64)
 
 // FormatFor returns the archive format implied by a file name.
 func FormatFor(name string) string {
@@ -42,6 +48,12 @@ func FormatFor(name string) string {
 
 // Extract unpacks archivePath into destDir. destDir must exist and be empty.
 func Extract(ctx context.Context, archivePath, destDir string) error {
+	return ExtractWithProgress(ctx, archivePath, destDir, nil)
+}
+
+// ExtractWithProgress unpacks archivePath into destDir while reporting byte
+// progress to onProgress when non-nil.
+func ExtractWithProgress(ctx context.Context, archivePath, destDir string, onProgress ProgressFunc) error {
 	format := FormatFor(archivePath)
 	if format == "" {
 		return apperrors.New(apperrors.E5001, "unsupported archive format").WithDetails(map[string]any{"archive": filepath.Base(archivePath)})
@@ -58,9 +70,9 @@ func Extract(ctx context.Context, archivePath, destDir string) error {
 	compressed := info.Size()
 	switch format {
 	case "zip":
-		return extractZip(ctx, archivePath, destDir, compressed)
+		return extractZip(ctx, archivePath, destDir, compressed, onProgress)
 	default:
-		return extractTar(ctx, archivePath, destDir, format, compressed)
+		return extractTar(ctx, archivePath, destDir, format, compressed, onProgress)
 	}
 }
 
@@ -133,6 +145,10 @@ func writeFile(target string, source io.Reader, mode os.FileMode, limit int64) (
 }
 
 func writeFileInRoot(root *os.Root, rel string, source io.Reader, mode os.FileMode, limit int64) (int64, error) {
+	return writeFileInRootBuf(root, rel, source, mode, limit, nil)
+}
+
+func writeFileInRootBuf(root *os.Root, rel string, source io.Reader, mode os.FileMode, limit int64, buf []byte) (int64, error) {
 	mode = (cmp.Or(mode, os.FileMode(0o644)) & 0o777) | 0o600
 	if limit <= 0 || limit > maxFileSize {
 		limit = maxFileSize
@@ -141,7 +157,10 @@ func writeFileInRoot(root *os.Root, rel string, source io.Reader, mode os.FileMo
 	if err != nil {
 		return 0, apperrors.New(apperrors.E5009, "archive file cannot be written").WithCause(err.Error())
 	}
-	written, copyErr := io.Copy(file, io.LimitReader(source, limit+1))
+	if len(buf) == 0 {
+		buf = make([]byte, ioBufSize)
+	}
+	written, copyErr := io.CopyBuffer(file, io.LimitReader(source, limit+1), buf)
 	closeErr := file.Close()
 	if copyErr != nil {
 		_ = root.Remove(rel)

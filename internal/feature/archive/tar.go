@@ -2,13 +2,14 @@ package archive
 
 import (
 	"archive/tar"
-	"compress/gzip"
+	"bufio"
 	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 
+	"github.com/klauspost/compress/gzip"
 	"github.com/klauspost/compress/zstd"
 	"github.com/ulikunitz/xz"
 
@@ -23,36 +24,63 @@ import (
 // against malicious multi-GiB dictionary headers.
 const maxXZDictCap = 512 << 20
 
-func openTarStream(file *os.File, format string) (io.Reader, func(), error) {
+type progressReader struct {
+	r            io.Reader
+	total        int64
+	read         int64
+	lastReported int64
+	onProgress   ProgressFunc
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	if n > 0 {
+		p.read += int64(n)
+		if p.onProgress != nil && (p.read-p.lastReported >= 256*1024 || p.read >= p.total) {
+			p.lastReported = p.read
+			p.onProgress(p.read, p.total)
+		}
+	}
+	return n, err
+}
+
+func openTarStream(src io.Reader, format string) (io.Reader, func(), error) {
+	// Buffer underlying file reads so byte-oriented decompressors (notably
+	// ulikunitz/xz) do not issue tiny per-byte read() syscalls.
+	buffered := bufio.NewReaderSize(src, ioBufSize)
 	switch format {
 	case "tar.xz":
-		reader, err := (xz.ReaderConfig{DictCap: maxXZDictCap}).NewReader(file)
+		reader, err := (xz.ReaderConfig{DictCap: maxXZDictCap}).NewReader(buffered)
 		return reader, nil, err
 	case "tar.gz":
-		gzipReader, err := gzip.NewReader(file)
+		gzipReader, err := gzip.NewReader(buffered)
 		if err != nil {
 			return nil, nil, err
 		}
 		return gzipReader, func() { _ = gzipReader.Close() }, nil
 	case "tar.zst":
-		zstdReader, err := zstd.NewReader(file)
+		zstdReader, err := zstd.NewReader(buffered)
 		if err != nil {
 			return nil, nil, err
 		}
 		return zstdReader, zstdReader.Close, nil
 	default:
-		return file, nil, nil
+		return buffered, nil, nil
 	}
 }
 
-func extractTar(ctx context.Context, archivePath, destDir, format string, compressed int64) error {
+func extractTar(ctx context.Context, archivePath, destDir, format string, compressed int64, onProgress ProgressFunc) error {
 	file, err := os.Open(archivePath)
 	if err != nil {
 		return apperrors.New(apperrors.E5001, "archive cannot be opened").WithCause(err.Error())
 	}
 	defer file.Close()
 
-	reader, closeReader, err := openTarStream(file, format)
+	var src io.Reader = file
+	if onProgress != nil {
+		src = &progressReader{r: file, total: compressed, onProgress: onProgress}
+	}
+	reader, closeReader, err := openTarStream(src, format)
 	if err != nil {
 		return apperrors.New(apperrors.E5001, "archive cannot be decompressed").WithCause(err.Error())
 	}
@@ -68,6 +96,14 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 	defer destRoot.Close()
 
 	globalCap := globalExpansionCap(compressed)
+	if compressed > 0 {
+		if err := checkDiskSpace(destDir, min(compressed*4, maxTotal)); err != nil {
+			return err
+		}
+	}
+	copyBuf := make([]byte, ioBufSize)
+	verifiedParents := map[string]struct{}{".": {}}
+
 	var total int64
 	entries := 0
 	for {
@@ -76,6 +112,9 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 		}
 		header, err := tarReader.Next()
 		if err == io.EOF {
+			if onProgress != nil && compressed > 0 {
+				onProgress(compressed, compressed)
+			}
 			return nil
 		}
 		if err != nil {
@@ -93,25 +132,32 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 		if pathErr != nil {
 			return pathErr
 		}
-		if !platform.NoSymlinkComponents(destDir, target) {
-			return apperrors.New(apperrors.E5002, "archive path contains a symbolic link").WithDetails(map[string]any{"entry": header.Name})
-		}
 		cleanRel := filepath.Clean(rel)
+		parent := filepath.Dir(cleanRel)
+		if _, ok := verifiedParents[parent]; !ok {
+			if !platform.NoSymlinkComponents(destDir, target) {
+				return apperrors.New(apperrors.E5002, "archive path contains a symbolic link").WithDetails(map[string]any{"entry": header.Name})
+			}
+			verifiedParents[parent] = struct{}{}
+		}
 		switch header.Typeflag {
 		case tar.TypeDir:
 			if cleanRel != "." {
 				if err := destRoot.MkdirAll(cleanRel, 0o755); err != nil {
 					return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
 				}
+				verifiedParents[cleanRel] = struct{}{}
 			}
 		case tar.TypeReg:
 			if header.Size > maxFileSize || total+header.Size > maxTotal {
 				return apperrors.New(apperrors.E5002, "archive exceeds extraction size limit").WithDetails(map[string]any{"entry": header.Name})
 			}
-			if err := checkDiskSpace(destDir, header.Size); err != nil {
-				return err
+			if header.Size >= 16<<20 {
+				if err := checkDiskSpace(destDir, header.Size); err != nil {
+					return err
+				}
 			}
-			if parent := filepath.Dir(cleanRel); parent != "." {
+			if parent != "." {
 				if err := destRoot.MkdirAll(parent, 0o755); err != nil {
 					return apperrors.New(apperrors.E5009, "archive directory cannot be created").WithCause(err.Error())
 				}
@@ -120,7 +166,7 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 			if budgetErr != nil {
 				return budgetErr
 			}
-			written, writeErr := writeFileInRoot(destRoot, cleanRel, tarReader, os.FileMode(header.Mode).Perm(), limit)
+			written, writeErr := writeFileInRootBuf(destRoot, cleanRel, tarReader, os.FileMode(header.Mode).Perm(), limit, copyBuf)
 			total += written
 			if writeErr != nil {
 				return writeErr

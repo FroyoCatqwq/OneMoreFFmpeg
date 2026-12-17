@@ -428,6 +428,7 @@ provider 摘要：
 | `lock_path` | string | 由 `--emit-trio-lock` 触发时的可选输出 |
 | `journal_id` | string | 安装事务 ID；**dry-run 时省略**，非 dry-run 必填（v0.9.0 起） |
 | `dry_run` | boolean | 是否只预览 |
+| `already_installed` | boolean | 可选；当托管目录已存在健康且 SHA-256 一致的最新版并跳过重复下载/解压时为 `true`（`v1.3.0-pre10+`） |
 
 参数：
 
@@ -435,6 +436,7 @@ provider 摘要：
 |---|---|---|
 | `--release <PATH>` | 无 | 离线 release JSON；未提供时按 provider 参数在线 resolve |
 | `--artifact <PATH>` | 自动下载 | 已下载归档；必须绝对路径且 SHA-256 与 pin 一致（`E4002`） |
+| `--min-speed <KiB/s>` | `512` | 持续低速切换镜像的速率阈值（KiB/s，0 关闭；覆盖 `[download].min_speed_kib`） |
 | `--apply` | false | 实际安装并默认配置多 Shell PATH/env；不带该参数为 dry-run，不写任何文件 |
 | `--force` | false | 目标目录已存在时先隔离旧目录再安装 |
 | `--no-current` | false | 不更新 `current` 指针（同时跳过环境变量写入） |

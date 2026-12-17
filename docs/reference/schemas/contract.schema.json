@@ -1642,6 +1642,9 @@
         },
         "dry_run": {
           "type": "boolean"
+        },
+        "already_installed": {
+          "type": "boolean"
         }
       }
     },

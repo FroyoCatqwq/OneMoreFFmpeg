@@ -255,6 +255,16 @@ schema = "onemoreffmpeg.config/v1"
 [download]
 max_bytes = "big"
 `,
+		`
+schema = "onemoreffmpeg.config/v1"
+[download]
+min_speed_kib = -1
+`,
+		`
+schema = "onemoreffmpeg.config/v1"
+[download]
+min_speed_kib = 2000000
+`,
 	}
 	for _, body := range cases {
 		_, err := config.Parse(strings.NewReader(body))

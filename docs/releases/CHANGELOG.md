@@ -2,6 +2,24 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre10] — 2026-12-17
+
+`v1.3.0` 第十批预览版（Prerelease）：在 RHEL 8 / AlmaLinux 8.10 最低运行基线环境（`glibc 2.28`、`x86-64-v2`、`net.core.rmem_max=208 kiB`）全量实测并修复 `quic-go` UDP 缓冲区告警、`official` 上游偶发 `upstream not found`、`one-install` 已装最新版重复下载重装、下载中断/低速/国内镜像体验、纯 Go 解压安装提速与分阶段进度展示，以及 `preflight` 对 Linux 无 NVIDIA 驱动时 `cuda`/`nvenc` 误报 `permission_denied` 与 `v4l2m2m` 归因缺陷。
+
+### Fixed
+- **消除 Linux 上 `quic-go` UDP 接收缓冲区刷屏告警**：在 `internal/infra/netpolicy/http3.go` 启动期默认设置 `QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING=true`（用户显式设置环境变量时优先尊重），并跳过已知不支持 HTTP/3 的 `api.github.com` / `github.com` / `uploads.github.com` 避免无谓 UDP 握手等待。
+- **修复 `one-install` / `resolve` 偶发 `upstream release not found` / `cannot be fetched`**：`official.Resolver` 接入 `hashicorp/go-retryablehttp` 幂等重试（默认 3 次）、自动读取 `GITHUB_TOKEN`/`GH_TOKEN` 提升 API 配额，并在每日构建窗口 `releases/tags/latest` 瞬时返回 404 或目标资产尚未上传完成时自动回退至 `GetLatestRelease` / `ListReleases` 选择最近完整发布（仍严格执行 SHA-256 锁定）。
+- **修复 `preflight` 在无 NVIDIA 驱动的 Linux 主机上将 `cuda`/`nvenc` 误判为 `permission_denied`**：调整 `internal/feature/preflight/classify.go` 判定优先级，明确识别 `Cannot load libcuda.so.1`（伴随 FFmpeg `AVERROR(EPERM)` `Operation not permitted`）为 `missing_runtime`；同时补充 `v4l2m2m`（`Could not find a valid device`）归因为 `no_device`。
+
+### Added
+- **已安装最新托管版 FFmpeg 自动跳过重装**：`one-install` / `install` 在下载前先校验托管目录是否已存在匹配最新 `AssetSHA256` 且二进制健康的安装，若已为最新且环境已就绪则零下载、零解压直接返回（新增向后兼容可选字段 `already_installed`，传 `--force` 可强制重装）；若 `PATH` 仅存在非托管系统 `ffmpeg` 则给出提示并继续安装托管版。
+- **下载断点续传、`< 512 KiB/s` 自动切镜像与国内网络增强**：
+  - 采用确定性 `.part` + `.part.meta` 记录并在 `Ctrl+C` 中断、网络断流或流不完整（`EOF < Content-Length`）时保留 `.part`，自动通过 HTTP `Range`（`206 Partial Content`）跨镜像断点续传并全量校验 SHA-256；
+  - 新增滚动窗口速率监控与空闲卡死看门狗（默认 20s 无数据中断重试）：持续低于 `--min-speed`（默认 `512 KiB/s`，配置项 `[download].min_speed_kib`，`0` 关闭）时保留 `.part` 自动切下一个镜像并续传，全部候选源均低速时给出告警继续完成；`auto` 模式直连 GitHub 缩短首包探测超时（10s）加快国内自动切源。
+- **纯 Go 安装/解压提速与分阶段进度展示**：
+  - 纯 Go 解压链路全面提速：`.tar.xz`/`.tar.gz`/`.tar.zst` 接入 `512 KiB` `bufio.Reader` + `512 KiB` `io.CopyBuffer` 与 `klauspost/compress/gzip`，`.zip` 注册 `klauspost/compress/flate` 并启用有界并发解压；
+  - 安装链路去重冗余磁盘 I/O：单遍 `copyAndHashFile` 合并私有归档拷贝与 SHA-256 校验、同文件系统 `os.Rename` O(1) 移入三件套、并发计算三件套 SHA-256 与并发执行 `ffmpeg`/`ffprobe` 验证，并在非 `--json`/`--quiet` 模式下完整展示下载 → 校验归档 → 解压进度条 → 二进制验证阶段进度。
+
 ## [1.3.0-pre9] — 2026-12-16
 
 `v1.3.0` 第九批预览版（Prerelease）：全面审计并修复 `--verify-play` 在缓存命中与独立编码器场景下的校验/日志缺陷（缓存命中跳过重复 SMB 抽流并完整打印 cached `ffprobe`/`decode`/`ffplay` 阶段日志）；将 17 个超长 Go 业务文件、5 个大型 Go 测试文件与 Python E2E 测试套件全面模块化拆分（全部非测试 `.go` 文件 ≤ 442 行）；在保持 `onemoreffmpeg.config/v1` 向后兼容前提下完善全部 v1.3 TOML 配置节并新增配置参考文档。

@@ -11,6 +11,7 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	appenv "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/env"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/install"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
@@ -32,9 +33,10 @@ type OneKeyInstallRequest struct {
 
 // OneKeyInstallResult captures both the installation result and optional env update.
 type OneKeyInstallResult struct {
-	Install    model.InstallData
-	Env        model.EnvSetData
-	EnvSkipped bool
+	Install              model.InstallData
+	Env                  model.EnvSetData
+	EnvSkipped           bool
+	EnvAlreadyConfigured bool
 }
 
 // OneKeyInstall performs InstallRelease followed by WriteEnv (unless NoEnv is true).
@@ -51,6 +53,14 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 	res := OneKeyInstallResult{Install: installed, EnvSkipped: req.NoEnv}
 	if req.NoEnv {
 		return res, nil
+	}
+	if installed.AlreadyInstalled && req.Install.Apply && !req.System && !req.LAECompat && req.EnvStore == nil {
+		status := appenv.Status(appenv.Options{DataRoot: req.Install.DataRoot})
+		if status.PathContainsCurrent && status.ResolvedFFmpeg != "" {
+			res.EnvSkipped = true
+			res.EnvAlreadyConfigured = true
+			return res, nil
+		}
 	}
 	envRes, err := WriteEnv(ctx, EnvWriteRequest{
 		DataRoot:        req.Install.DataRoot,

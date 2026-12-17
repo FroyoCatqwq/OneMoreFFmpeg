@@ -9,20 +9,21 @@ type InstallBinaries struct {
 
 // InstallData is the data object of `install`.
 type InstallData struct {
-	Schema          string          `json:"schema"`
-	InstallationID  string          `json:"installation_id"`
-	RootDir         string          `json:"root_dir"`
-	CurrentPointer  string          `json:"current_pointer"`
-	Provider        string          `json:"provider"`
-	Repository      string          `json:"repository"`
-	ReleaseTag      string          `json:"release_tag"`
-	AssetSHA256     string          `json:"asset_sha256"`
-	Binaries        InstallBinaries `json:"binaries"`
-	LicenseHint     string          `json:"license_hint"`
-	Redistributable bool            `json:"redistributable"`
-	LockPath        string          `json:"lock_path,omitempty"`
-	JournalID       string          `json:"journal_id,omitempty"`
-	DryRun          bool            `json:"dry_run"`
+	Schema           string          `json:"schema"`
+	InstallationID   string          `json:"installation_id"`
+	RootDir          string          `json:"root_dir"`
+	CurrentPointer   string          `json:"current_pointer"`
+	Provider         string          `json:"provider"`
+	Repository       string          `json:"repository"`
+	ReleaseTag       string          `json:"release_tag"`
+	AssetSHA256      string          `json:"asset_sha256"`
+	Binaries         InstallBinaries `json:"binaries"`
+	LicenseHint      string          `json:"license_hint"`
+	Redistributable  bool            `json:"redistributable"`
+	LockPath         string          `json:"lock_path,omitempty"`
+	JournalID        string          `json:"journal_id,omitempty"`
+	DryRun           bool            `json:"dry_run"`
+	AlreadyInstalled bool            `json:"already_installed,omitempty"`
 }
 
 // UpgradeData is the data object of `upgrade`.

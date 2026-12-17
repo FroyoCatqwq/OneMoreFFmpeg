@@ -13,9 +13,24 @@ import (
 )
 
 const (
-	envDisableHTTP3    = "OMF_DISABLE_HTTP3"
-	maxH3HandshakeWait = 2 * time.Second
+	envDisableHTTP3          = "OMF_DISABLE_HTTP3"
+	envDisableQUICBufferWarn = "QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING"
+	maxH3HandshakeWait       = 1500 * time.Millisecond
 )
+
+func init() {
+	suppressQUICReceiveBufferWarning()
+}
+
+// suppressQUICReceiveBufferWarning prevents quic-go from printing noisy
+// "failed to sufficiently increase receive buffer size" lines via Go's stdlib
+// log package on Linux hosts with default net.core.rmem_max (e.g. RHEL/Alma 8
+// at 208 kiB). Respects an explicit user value if already set in the environment.
+func suppressQUICReceiveBufferWarning() {
+	if _, exists := os.LookupEnv(envDisableQUICBufferWarn); !exists {
+		_ = os.Setenv(envDisableQUICBufferWarn, "true")
+	}
+}
 
 // NewRoundTripper constructs an HTTP RoundTripper with HTTP/3 (QUIC) support
 // backed by automatic fallback to HTTP/2 and HTTP/1.1.
@@ -59,6 +74,7 @@ func WrapHTTP3Fallback(base *http.Transport, timeout time.Duration) http.RoundTr
 	if isHTTP3Disabled() {
 		return base
 	}
+	suppressQUICReceiveBufferWarning()
 	handshake := timeout
 	if handshake <= 0 || handshake > maxH3HandshakeWait {
 		handshake = maxH3HandshakeWait
@@ -121,7 +137,7 @@ func (t *http3FallbackTransport) shouldTryHTTP3(req *http.Request) bool {
 		return false
 	}
 	host := req.URL.Hostname()
-	if host == "" || IsLoopbackHost(host) {
+	if host == "" || IsLoopbackHost(host) || isKnownNonHTTP3Host(host) {
 		return false
 	}
 	if t.base.Proxy != nil {
@@ -148,4 +164,15 @@ func (t *http3FallbackTransport) markHostFailed(host string) {
 func isHTTP3Disabled() bool {
 	v := strings.ToLower(strings.TrimSpace(os.Getenv(envDisableHTTP3)))
 	return v == "1" || v == "true" || v == "yes" || v == "on"
+}
+
+// isKnownNonHTTP3Host reports hosts that do not advertise HTTP/3 (QUIC) over
+// UDP 443; skipping them avoids burning HandshakeIdleTimeout on every CLI run.
+func isKnownNonHTTP3Host(host string) bool {
+	switch strings.ToLower(strings.TrimSpace(host)) {
+	case "api.github.com", "github.com", "uploads.github.com":
+		return true
+	default:
+		return false
+	}
 }

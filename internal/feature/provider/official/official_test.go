@@ -142,3 +142,84 @@ func TestResolveOfficialNonfreeRequiresConsent(t *testing.T) {
 	}
 	require.Contains(t, codes, string(apperrors.W1006))
 }
+
+func TestResolveRetriesTransientServerErrorAndSendsToken(t *testing.T) {
+	attempts := 0
+	var gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		gotAuth = r.Header.Get("Authorization")
+		if attempts == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(releaseBody("ffmpeg-master-latest-linux64-gpl.tar.xz", testDigest)))
+	}))
+	defer srv.Close()
+
+	rules := DefaultRules()
+	rules.APIBase = srv.URL
+	res := &Resolver{
+		Rules:       rules,
+		HTTPClient:  srv.Client(),
+		Token:       "ghp_test_token_123",
+		MaxAttempts: 3,
+	}
+	release, err := res.Resolve(t.Context(), Request{Target: "linux64"})
+	require.NoError(t, err)
+	require.Equal(t, 2, attempts)
+	require.Equal(t, "Bearer ghp_test_token_123", gotAuth)
+	require.Equal(t, "ffmpeg-master-latest-linux64-gpl.tar.xz", release.AssetName)
+}
+
+func TestResolveLatestTag404FallsBackToListReleases(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/releases/tags/latest"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"Not Found"}`))
+		case strings.HasSuffix(r.URL.Path, "/releases/latest"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"Not Found"}`))
+		case strings.HasSuffix(r.URL.Path, "/releases"):
+			_, _ = w.Write([]byte("[" + releaseBody("ffmpeg-master-latest-linux64-gpl.tar.xz", testDigest) + "]"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	rules := DefaultRules()
+	rules.APIBase = srv.URL
+	res := &Resolver{Rules: rules, HTTPClient: srv.Client(), MaxAttempts: 1}
+	release, err := res.Resolve(t.Context(), Request{Target: "linux64"})
+	require.NoError(t, err)
+	require.Equal(t, "ffmpeg-master-latest-linux64-gpl.tar.xz", release.AssetName)
+	require.Equal(t, testDigest, release.AssetSHA256)
+}
+
+func TestResolveLatestTagMissingAssetFallsBackToRecentRelease(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/releases/tags/latest"):
+			_, _ = w.Write([]byte(releaseBody("other-target.zip", testDigest)))
+		case strings.HasSuffix(r.URL.Path, "/releases/latest"):
+			_, _ = w.Write([]byte(releaseBody("other-target.zip", testDigest)))
+		case strings.HasSuffix(r.URL.Path, "/releases"):
+			_, _ = w.Write([]byte("[" + releaseBody("ffmpeg-master-latest-linux64-gpl.tar.xz", testDigest) + "]"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	rules := DefaultRules()
+	rules.APIBase = srv.URL
+	res := &Resolver{Rules: rules, HTTPClient: srv.Client(), MaxAttempts: 1}
+	release, err := res.Resolve(t.Context(), Request{Target: "linux64"})
+	require.NoError(t, err)
+	require.Equal(t, "ffmpeg-master-latest-linux64-gpl.tar.xz", release.AssetName)
+}

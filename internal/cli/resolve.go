@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -85,12 +86,19 @@ func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw prov
 			Target: raw.Target, Variant: raw.Variant, Linkage: raw.Linkage,
 			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree, // empty => master snapshot
 		}
+		token := cmp.Or(strings.TrimSpace(os.Getenv("GITHUB_TOKEN")), strings.TrimSpace(os.Getenv("GH_TOKEN")))
+		resolver := &official.Resolver{
+			HTTPClient:  hc,
+			Token:       token,
+			MaxAttempts: netCfg.MaxAttempts,
+			Now:         time.Now,
+		}
 		if netCfg.GitHubAPI != "" {
 			rules := official.DefaultRules()
 			rules.APIBase = netCfg.GitHubAPI
-			return (&official.Resolver{Rules: rules, HTTPClient: hc, Now: time.Now}).Resolve(ctx, officialReq)
+			resolver.Rules = rules
 		}
-		return (&official.Resolver{HTTPClient: hc, Now: time.Now}).Resolve(ctx, officialReq)
+		return resolver.Resolve(ctx, officialReq)
 	}
 	custom, err := loadCustomProvidersStrict()
 	if err != nil {

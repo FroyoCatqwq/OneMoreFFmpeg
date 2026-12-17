@@ -29,6 +29,7 @@ func upgradeCommand() *urfave.Command {
 		&urfave.StringFlag{Name: "installation-id", Usage: "installation_id (from detect or install) to upgrade from"},
 		&urfave.StringFlag{Name: "release", Usage: "offline release JSON (skips online resolve)"},
 		&urfave.StringFlag{Name: "artifact", Usage: "downloaded archive path (absolute)"},
+		&urfave.Int64Flag{Name: "min-speed", Usage: "minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables)"},
 		&urfave.BoolFlag{Name: "emit-trio-lock", Usage: "write ffmpeg-trio.lock inside the new install directory"},
 		&urfave.BoolFlag{Name: "no-env", Usage: "skip PATH, variable, shim and shell rc refresh"},
 		&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during environment refresh"},
@@ -92,43 +93,53 @@ func upgradeCommand() *urfave.Command {
 			}
 			timeout, _ := time.ParseDuration(netCfg.Timeout)
 			var progress download.ProgressFactory
+			var stage func(string)
 			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
 				stderr := stderrFrom(ctx)
 				progress = func(label string, total int64) download.Progress {
 					return output.NewProgress(stderr, label, total)
 				}
+				stage = func(msg string) {
+					_, _ = fmt.Fprintln(stderr, msg)
+				}
 			}
 
+			minSpeedBps, err := resolveMinSpeedBytesPerSec(cmd, cfg.Download.MinSpeedBytesPerSec())
+			if err != nil {
+				return err
+			}
 			apply := !cmd.Bool("dry-run") && !cmd.Bool("check")
 			res, err := app.Upgrade(ctx, app.UpgradeRequest{
-				DataRoot:        dataRoot,
-				Root:            prev.RootDir,
-				Release:         release,
-				ArtifactPath:    strings.TrimSpace(cmd.String("artifact")),
-				DownloadDir:     downloadDir,
-				MaxBytes:        cfg.Download.MaxBytes,
-				MaxRedirects:    cfg.Download.MaxRedirects,
-				Timeout:         timeout,
-				Proxy:           netCfg.Proxy,
-				GitHubMirror:    netCfg.GitHubMirror,
-				CAPath:          netCfg.CAPath,
-				DisableHTTP3:    !netCfg.HTTP3Enabled(),
-				Apply:           apply,
-				Force:           cmd.Bool("force"),
-				SaveOld:         cmd.Bool("save-old"),
-				EmitLock:        cmd.Bool("emit-trio-lock"),
-				AllowNonfree:    cmd.Bool("allow-nonfree"),
-				SelfExecutable:  resolveSelfExecutable(),
-				NoEnv:           cmd.Bool("no-env"),
-				NoPath:          cmd.Bool("no-path"),
-				NoVariables:     cmd.Bool("no-variables"),
-				NoShellRC:       cmd.Bool("no-shell-rc"),
-				LAECompat:       cmd.Bool("lae-compat"),
-				System:          cmd.Bool("system"),
-				AuthorizeSystem: cmd.Bool("authorize-system"),
-				Warn:            warnToStderr(ctx),
-				Progress:        progress,
-				Runner:          newInstallRunner(),
+				DataRoot:            dataRoot,
+				Root:                prev.RootDir,
+				Release:             release,
+				ArtifactPath:        strings.TrimSpace(cmd.String("artifact")),
+				DownloadDir:         downloadDir,
+				MaxBytes:            cfg.Download.MaxBytes,
+				MaxRedirects:        cfg.Download.MaxRedirects,
+				MinSpeedBytesPerSec: minSpeedBps,
+				Timeout:             timeout,
+				Proxy:               netCfg.Proxy,
+				GitHubMirror:        netCfg.GitHubMirror,
+				CAPath:              netCfg.CAPath,
+				DisableHTTP3:        !netCfg.HTTP3Enabled(),
+				Apply:               apply,
+				Force:               cmd.Bool("force"),
+				SaveOld:             cmd.Bool("save-old"),
+				EmitLock:            cmd.Bool("emit-trio-lock"),
+				AllowNonfree:        cmd.Bool("allow-nonfree"),
+				SelfExecutable:      resolveSelfExecutable(),
+				NoEnv:               cmd.Bool("no-env"),
+				NoPath:              cmd.Bool("no-path"),
+				NoVariables:         cmd.Bool("no-variables"),
+				NoShellRC:           cmd.Bool("no-shell-rc"),
+				LAECompat:           cmd.Bool("lae-compat"),
+				System:              cmd.Bool("system"),
+				AuthorizeSystem:     cmd.Bool("authorize-system"),
+				Warn:                warnToStderr(ctx),
+				Progress:            progress,
+				Stage:               stage,
+				Runner:              newInstallRunner(),
 			})
 			if err != nil {
 				return err

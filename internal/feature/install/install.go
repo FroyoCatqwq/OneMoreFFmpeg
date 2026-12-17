@@ -16,8 +16,12 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/journal"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
+
+// ProgressFactory creates a progress bar for archive extraction.
+type ProgressFactory func(label string, total int64) output.Progress
 
 type Options struct {
 	DataRoot    string
@@ -29,6 +33,8 @@ type Options struct {
 	EmitLock    bool
 	Now         func() time.Time
 	Runner      ffexec.Runner
+	Progress    ProgressFactory
+	Stage       func(string)
 }
 
 // Run installs one archive. Without Apply it only validates and previews.
@@ -76,6 +82,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 			data := existing.Installation
 			data.DryRun = !opts.Apply
 			data.JournalID = ""
+			data.AlreadyInstalled = true
 			data.CurrentPointer = currentType(opts.DataRoot, targetDir)
 			if opts.Apply {
 				if _, err := os.Stat(opts.ArchivePath); err != nil {
@@ -177,17 +184,30 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	if err != nil || stat.IsDir() {
 		return model.InstallData{}, apperrors.New(apperrors.E7007, "archive file does not exist").WithDetails(map[string]any{"path": opts.ArchivePath})
 	}
-	archiveSum, err := checksumFile(ctx, opts.ArchivePath)
+	journalID := journal.NewID()
+	tmpRoot := filepath.Join(opts.DataRoot, "tmp")
+	if err := os.MkdirAll(tmpRoot, 0o755); err != nil {
+		return model.InstallData{}, apperrors.New(apperrors.E5009, "temporary install directory cannot be created").WithCause(err.Error())
+	}
+	// Copy into a private, journalID-scoped archive file while computing its
+	// SHA-256 in a single pass BEFORE touching quarantine or journal state.
+	// This prevents TOCTOU swaps against the shared download cache while
+	// avoiding redundant double-reads of large .tar.xz/.zip archives.
+	if opts.Stage != nil {
+		opts.Stage("verifying archive " + filepath.Base(opts.ArchivePath) + "...")
+	}
+	privateArchive := filepath.Join(tmpRoot, journalID+".archive."+archive.FormatFor(opts.ArchivePath))
+	copySum, err := copyAndHashFile(ctx, opts.ArchivePath, privateArchive)
 	if err != nil {
 		return model.InstallData{}, err
 	}
-	if archiveSum != strings.ToLower(opts.Release.AssetSHA256) {
+	defer os.Remove(privateArchive)
+	if copySum != strings.ToLower(opts.Release.AssetSHA256) {
 		return model.InstallData{}, apperrors.New(apperrors.E4002, "archive does not match the pinned sha256").WithDetails(map[string]any{
 			"expected": opts.Release.AssetSHA256,
-			"actual":   archiveSum,
+			"actual":   copySum,
 		})
 	}
-	journalID := journal.NewID()
 	journalDir := filepath.Join(opts.DataRoot, "journal")
 	recordEntry := journal.Record{ID: journalID, Action: "install", Status: journal.StatusPending, Target: targetDir,
 		Details: map[string]string{"provider": opts.Release.Provider, "release_tag": opts.Release.ReleaseTag, "asset_sha256": opts.Release.AssetSHA256}}
@@ -293,30 +313,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	_ = journal.Write(journalDir, recordEntry)
 	defer os.RemoveAll(tempDir)
 
-	// The archive lives in the shared download cache keyed by sha[:16]. Between
-	// the pinned-sha check above and Extract's open() another process (or a
-	// cache cleanup) can replace that path. Copy it into a private, journalID-
-	// scoped file first and extract from the copy, so the bytes we verified are
-	// exactly the bytes we unpack. The lock stays outside the download.
-	privateArchive := filepath.Join(opts.DataRoot, "tmp",
-		journalID+".archive."+archive.FormatFor(opts.ArchivePath))
-	if err := copyFileWithMode(opts.ArchivePath, privateArchive, false); err != nil {
-		return fail(err)
-	}
-	defer os.Remove(privateArchive)
-	// Re-verify the copy itself: the shared source may have been swapped between
-	// the pin check and the copy. The bytes we unpack must be the pinned bytes.
-	copySum, err := checksumFile(ctx, privateArchive)
-	if err != nil {
-		return fail(err)
-	}
-	if copySum != strings.ToLower(opts.Release.AssetSHA256) {
-		return fail(apperrors.New(apperrors.E4002, "private archive copy does not match the pinned sha256").WithDetails(map[string]any{
-			"expected": opts.Release.AssetSHA256,
-			"actual":   copySum,
-		}))
-	}
-	if err := archive.Extract(ctx, privateArchive, extractDir); err != nil {
+	if err := extractArchiveWithProgress(ctx, privateArchive, filepath.Base(opts.ArchivePath), extractDir, opts.Progress); err != nil {
 		return fail(err)
 	}
 	binDir, err := findBinDir(extractDir)
@@ -328,7 +325,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	if err := os.MkdirAll(filepath.Join(stage, "bin"), 0o755); err != nil {
 		return fail(apperrors.New(apperrors.E5009, "staging directory cannot be created").WithCause(err.Error()))
 	}
-	binaries := model.InstallBinaries{}
+	stagedBins := make(map[string]string, 3)
 	for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
 		source := ffexec.FindBinary(binDir, name)
 		if source == "" {
@@ -338,21 +335,14 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 			return fail(apperrors.New(apperrors.E5008, "archive does not contain the required binaries").WithDetails(map[string]any{"missing": name}))
 		}
 		destination := filepath.Join(stage, "bin", filepath.Base(source))
-		if err := copyFileWithMode(source, destination, true); err != nil {
+		if err := moveOrCopyBinary(source, destination); err != nil {
 			return fail(err)
 		}
-		sum, err := checksumFile(ctx, source)
-		if err != nil {
-			return fail(err)
-		}
-		switch name {
-		case "ffmpeg":
-			binaries.FFmpegSHA256 = sum
-		case "ffprobe":
-			binaries.FFprobeSHA256 = sum
-		case "ffplay":
-			binaries.FFplaySHA256 = sum
-		}
+		stagedBins[name] = destination
+	}
+	binaries, err := hashStagedBinaries(ctx, stagedBins)
+	if err != nil {
+		return fail(err)
 	}
 
 	copyDocs(extractDir, stage)
@@ -373,6 +363,9 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	}
 	if opts.EmitLock {
 		installRecord.LockPath = filepath.Join(targetDir, "ffmpeg-trio.lock")
+	}
+	if opts.Stage != nil {
+		opts.Stage("validating ffmpeg binaries...")
 	}
 	if err := validateBinaries(ctx, opts.Runner, stage); err != nil {
 		return fail(err)

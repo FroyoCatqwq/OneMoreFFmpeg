@@ -27,7 +27,7 @@ const (
 	artifactFileName     = "artifact.json"
 )
 
-var chunkSize = 64 * 1024
+var chunkSize = 256 * 1024
 
 // Progress reports byte-transfer progress. Close releases resources only and
 // must never mark an incomplete transfer as complete.
@@ -55,6 +55,18 @@ type Options struct {
 	DisableHTTP3 bool   // disable opportunistic HTTP/3 (QUIC) fallback (also via OMF_DISABLE_HTTP3=1)
 	HTTPClient   *http.Client
 	Now          func() time.Time
+
+	// MinSpeedBytesPerSec sets the sustained speed floor before switching to the
+	// next mirror (0 uses DefaultMinSpeedBytesPerSec = 512 KiB/s; < 0 disables).
+	MinSpeedBytesPerSec int64
+	// IdleTimeout cancels a stalled download stream receiving zero bytes (0 uses 20s).
+	IdleTimeout time.Duration
+	// SpeedGracePeriod and SpeedWindow tune rolling speed monitoring (0 uses 8s each).
+	SpeedGracePeriod time.Duration
+	SpeedWindow      time.Duration
+	// DirectProbeTimeout caps direct GitHub connect/header wait when mirror
+	// fallbacks exist so users in regions with slow/blocked GitHub switch quickly.
+	DirectProbeTimeout time.Duration
 
 	// Warn receives non-fatal degradations. A release that ships no checksums
 	// file still verifies against the pinned sha256, but the second, independent
@@ -91,6 +103,21 @@ func New(options Options) (*Downloader, error) {
 	}
 	if options.Timeout <= 0 {
 		options.Timeout = defaultTimeout
+	}
+	if options.MinSpeedBytesPerSec == 0 {
+		options.MinSpeedBytesPerSec = DefaultMinSpeedBytesPerSec
+	}
+	if options.IdleTimeout <= 0 {
+		options.IdleTimeout = defaultIdleTimeout
+	}
+	if options.SpeedGracePeriod <= 0 {
+		options.SpeedGracePeriod = defaultSpeedGracePeriod
+	}
+	if options.SpeedWindow <= 0 {
+		options.SpeedWindow = defaultSpeedWindow
+	}
+	if options.DirectProbeTimeout <= 0 {
+		options.DirectProbeTimeout = defaultDirectProbeTimeout
 	}
 	var tr http.RoundTripper
 	if options.HTTPClient == nil {

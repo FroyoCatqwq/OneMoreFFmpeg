@@ -111,6 +111,29 @@ func TestClassifyFailureReasons(t *testing.T) {
 	reason, _ = ClassifyFailure("encoder", "h264_nvenc", "nvenc", "Cannot load nvcuda.dll", nil, nil)
 	require.Equal(t, ReasonMissingRuntime, reason)
 
+	// Regression: AlmaLinux 8 without NVIDIA drivers emits both "Cannot load libcuda.so.1"
+	// and AVERROR(EPERM) ("Operation not permitted"); must classify as missing_runtime,
+	// never permission_denied.
+	hwNoCUDA := &model.HardwareData{
+		Runtimes: []model.RuntimeProbe{{Name: "cuda", Library: "libcuda.so.1", Available: false}},
+	}
+	reason, hint = ClassifyFailure("hwaccel", "cuda", "cuda",
+		"[CUDA @ 0x1] Cannot load libcuda.so.1\n[CUDA @ 0x1] Could not dynamically load CUDA\nDevice creation failed: -1.\nFailed to set value 'cuda' for option 'init_hw_device': Operation not permitted",
+		nil, hwNoCUDA)
+	require.Equal(t, ReasonMissingRuntime, reason)
+	require.Contains(t, hint, "libcuda.so.1")
+
+	reason, hint = ClassifyFailure("encoder", "h264_nvenc", "nvenc",
+		"[h264_nvenc @ 0x1] Cannot load libcuda.so.1\n[vf#0:0 @ 0x1] Error sending frames to consumers: Operation not permitted",
+		nil, hwNoCUDA)
+	require.Equal(t, ReasonMissingRuntime, reason)
+	require.Contains(t, hint, "libcuda.so.1")
+
+	reason, _ = ClassifyFailure("encoder", "h263_v4l2m2m", "v4l2m2m",
+		"[h263_v4l2m2m @ 0x1] Could not find a valid device\n[h263_v4l2m2m @ 0x1] can't configure encoder",
+		nil, nil)
+	require.Equal(t, ReasonNoDevice, reason)
+
 	reason, _ = ClassifyFailure("filter", "bwdif_cuda", "cuda", "Error initializing filter 'bwdif_cuda'", nil, nil)
 	require.Equal(t, ReasonFilterInitFailed, reason)
 

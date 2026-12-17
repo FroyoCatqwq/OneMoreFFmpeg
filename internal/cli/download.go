@@ -39,6 +39,7 @@ func downloadCommand() *urfave.Command {
 		&urfave.StringFlag{Name: "release", Usage: "offline release JSON (skips resolve)"},
 		&urfave.StringFlag{Name: "dir", Usage: "download directory (absolute)"},
 		&urfave.Int64Flag{Name: "max-bytes", Usage: "per-asset size limit"},
+		&urfave.Int64Flag{Name: "min-speed", Usage: "minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables)"},
 	)
 	return &urfave.Command{
 		Name:  "download",
@@ -115,17 +116,22 @@ func downloadCommand() *urfave.Command {
 					return output.NewProgress(stderr, label, total)
 				}
 			}
+			minSpeedBps, err := resolveMinSpeedBytesPerSec(cmd, cfg.Download.MinSpeedBytesPerSec())
+			if err != nil {
+				return err
+			}
 			instance, err := download.New(download.Options{
-				Dir:          directory,
-				MaxBytes:     maxBytes,
-				MaxRedirects: cfg.Download.MaxRedirects,
-				Timeout:      timeout,
-				Proxy:        netCfg.Proxy,
-				GitHubMirror: netCfg.GitHubMirror,
-				CAPath:       netCfg.CAPath,
-				DisableHTTP3: !netCfg.HTTP3Enabled(),
-				Warn:         warnToStderr(ctx),
-				Progress:     progress,
+				Dir:                 directory,
+				MaxBytes:            maxBytes,
+				MaxRedirects:        cfg.Download.MaxRedirects,
+				MinSpeedBytesPerSec: minSpeedBps,
+				Timeout:             timeout,
+				Proxy:               netCfg.Proxy,
+				GitHubMirror:        netCfg.GitHubMirror,
+				CAPath:              netCfg.CAPath,
+				DisableHTTP3:        !netCfg.HTTP3Enabled(),
+				Warn:                warnToStderr(ctx),
+				Progress:            progress,
 			})
 			if err != nil {
 				return err
@@ -212,4 +218,18 @@ func hasWarning(warnings []model.Warning, code apperrors.Code) bool {
 		}
 	}
 	return false
+}
+
+func resolveMinSpeedBytesPerSec(cmd *urfave.Command, fallback int64) (int64, error) {
+	if !cmd.IsSet("min-speed") {
+		return fallback, nil
+	}
+	kib := cmd.Int64("min-speed")
+	if kib < 0 || kib > 1048576 {
+		return 0, apperrors.New(apperrors.E7005, "--min-speed must be between 0 and 1048576 KiB/s")
+	}
+	if kib == 0 {
+		return -1, nil
+	}
+	return kib * 1024, nil
 }

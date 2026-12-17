@@ -60,6 +60,21 @@ type DownloadConfig struct {
 	MaxRedirects int   `toml:"max_redirects"`
 	// Dir overrides the default downloads directory when non-empty.
 	Dir string `toml:"dir"`
+	// MinSpeedKiB sets the sustained minimum download speed in KiB/s before
+	// switching to the next mirror (default 512; 0 disables slow-speed switching).
+	MinSpeedKiB *int64 `toml:"min_speed_kib"`
+}
+
+// MinSpeedBytesPerSec returns the effective minimum download speed in bytes/s
+// (-1 when explicitly disabled via 0, default 512 KiB/s when unset).
+func (d DownloadConfig) MinSpeedBytesPerSec() int64 {
+	if d.MinSpeedKiB == nil {
+		return 512 * 1024
+	}
+	if *d.MinSpeedKiB <= 0 {
+		return -1
+	}
+	return *d.MinSpeedKiB * 1024
 }
 
 type CacheConfig struct {
@@ -128,6 +143,8 @@ func (u UpdateConfig) ShouldRefreshCompletions() bool {
 // BoolPtr returns a pointer to v for optional TOML boolean fields.
 func BoolPtr(v bool) *bool { return &v }
 
+func int64Ptr(v int64) *int64 { return &v }
+
 // BoolValue dereferences p or returns fallback when p is nil.
 func BoolValue(p *bool, fallback bool) bool {
 	if p == nil {
@@ -159,6 +176,7 @@ func Default() Config {
 			MaxBytes:     512 << 20,
 			MaxRedirects: 5,
 			Dir:          "",
+			MinSpeedKiB:  int64Ptr(512),
 		},
 		Cache: CacheConfig{
 			Dir:     "",

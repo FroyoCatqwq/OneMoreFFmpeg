@@ -52,6 +52,9 @@ max_bytes = 536870912
 max_redirects = 5
 # Empty: <data-root>/downloads; otherwise an absolute directory path
 dir = ""
+# Sustained minimum download speed in KiB/s before switching to the next mirror
+# and resuming via HTTP Range (default 512; 0 disables slow-speed switching)
+min_speed_kib = 512
 
 [cache]
 # Empty: OS cache dir (<cache-root>/onemoreffmpeg); otherwise an absolute directory path

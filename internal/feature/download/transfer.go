@@ -1,7 +1,6 @@
 package download
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,13 +10,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
+	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
+
+const maxResumeRetriesPerCandidate = 3
 
 func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected string) error {
 	candidates := netpolicy.GitHubDownloadCandidates(rawURL, d.options.GitHubMirror)
@@ -26,12 +25,22 @@ func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected s
 		if err := ctx.Err(); err != nil {
 			return contextError(err)
 		}
-		err := d.downloadOnce(ctx, candidate, finalPath, expected, len(candidates) == 1)
+		hasMore := idx < len(candidates)-1
+		err := d.downloadCandidate(ctx, candidate, finalPath, expected, len(candidates) == 1, hasMore)
 		if err == nil {
 			return nil
 		}
 		lastErr = err
-		if idx == len(candidates)-1 || !shouldFallbackDownload(ctx, err) {
+		var slowErr *slowDownloadError
+		if errors.As(err, &slowErr) && hasMore {
+			if d.options.Warn != nil {
+				d.options.Warn(fmt.Sprintf("%s; switching to %s and resuming",
+					slowErr.Error(),
+					netpolicy.URLHostForDisplay(candidates[idx+1])))
+			}
+			continue
+		}
+		if !hasMore || !shouldFallbackDownload(ctx, err) {
 			return err
 		}
 		if d.options.Warn != nil {
@@ -42,6 +51,36 @@ func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected s
 		}
 	}
 	return lastErr
+}
+
+func (d *Downloader) downloadCandidate(ctx context.Context, rawURL, finalPath, expected string, allowDefaultRetry, hasMore bool) error {
+	for resumeTry := 0; resumeTry < maxResumeRetriesPerCandidate; resumeTry++ {
+		before := inspectPartial(finalPath, expected, d.options.MaxBytes).Offset
+		err := d.downloadOnce(ctx, rawURL, finalPath, expected, allowDefaultRetry, hasMore)
+		if err == nil {
+			return nil
+		}
+		var slowErr *slowDownloadError
+		if errors.As(err, &slowErr) {
+			return err
+		}
+		var incErr *incompleteStreamError
+		if errors.As(err, &incErr) {
+			after := inspectPartial(finalPath, expected, d.options.MaxBytes).Offset
+			if after > before && resumeTry+1 < maxResumeRetriesPerCandidate && ctx.Err() == nil {
+				if d.options.Warn != nil {
+					d.options.Warn(fmt.Sprintf("download stream from %s interrupted at %s; resuming...",
+						netpolicy.URLHostForDisplay(rawURL), formatBytesRate(after)))
+				}
+				continue
+			}
+			return apperrors.New(apperrors.E4001, "download stream incomplete").
+				WithDetails(map[string]any{"received": incErr.Received, "expected": incErr.Expected}).
+				WithCause(incErr.Cause)
+		}
+		return err
+	}
+	return apperrors.New(apperrors.E4001, "download stream incomplete after resume retries")
 }
 
 func shouldFallbackDownload(ctx context.Context, err error) bool {
@@ -60,72 +99,170 @@ func shouldFallbackDownload(ctx context.Context, err error) bool {
 	}
 }
 
-func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expected string, allowDefaultRetry bool) error {
-	response, err := d.get(ctx, rawURL, allowDefaultRetry)
+func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expected string, allowDefaultRetry, hasMore bool) error {
+	partPath, _ := partPaths(finalPath)
+	partial := inspectPartial(finalPath, expected, d.options.MaxBytes)
+	if partial.Offset > 0 && partial.TotalBytes > 0 && partial.Offset == partial.TotalBytes {
+		if sum, err := hashPartialFile(ctx, partPath); err == nil && sum == expected {
+			if err := commitPartial(partPath, finalPath); err != nil {
+				return err
+			}
+			return nil
+		}
+		cleanupPartial(finalPath)
+		partial = partialState{}
+	}
+
+	reqTimeout := d.options.Timeout
+	if hasMore && netpolicy.IsGitHubDownloadURL(rawURL) && d.options.DirectProbeTimeout > 0 && d.options.DirectProbeTimeout < reqTimeout {
+		reqTimeout = d.options.DirectProbeTimeout
+	}
+
+	response, err := d.getRange(ctx, rawURL, partial.Offset, allowDefaultRetry, reqTimeout)
 	if err != nil {
 		return err
 	}
+	if response.StatusCode == http.StatusRequestedRangeNotSatisfiable && partial.Offset > 0 {
+		_ = response.Body.Close()
+		// Server rejected Range; either already complete or stale partial.
+		if sum, hashErr := hashPartialFile(ctx, partPath); hashErr == nil && sum == expected {
+			return commitPartial(partPath, finalPath)
+		}
+		cleanupPartial(finalPath)
+		partial = partialState{}
+		response, err = d.getRange(ctx, rawURL, 0, allowDefaultRetry, reqTimeout)
+		if err != nil {
+			return err
+		}
+	}
 	defer response.Body.Close()
-	if response.ContentLength > d.options.MaxBytes {
+
+	var resumeOffset int64
+	var totalExpected int64 = -1
+	switch response.StatusCode {
+	case http.StatusPartialContent:
+		if partial.Offset <= 0 {
+			return apperrors.New(apperrors.E4001, "unexpected partial content response")
+		}
+		total, ok := parseContentRange(response.Header.Get("Content-Range"), partial.Offset)
+		if !ok {
+			cleanupPartial(finalPath)
+			return apperrors.New(apperrors.E4001, "invalid Content-Range header on resumed download")
+		}
+		resumeOffset = partial.Offset
+		if total > 0 {
+			totalExpected = total
+		} else if response.ContentLength >= 0 {
+			totalExpected = resumeOffset + response.ContentLength
+		}
+	case http.StatusOK:
+		resumeOffset = 0
+		if response.ContentLength >= 0 {
+			totalExpected = response.ContentLength
+		}
+	default:
+		return apperrors.New(apperrors.E4001, "download request failed").WithDetails(map[string]any{"status": response.StatusCode})
+	}
+
+	if totalExpected > d.options.MaxBytes {
+		cleanupPartial(finalPath)
 		return apperrors.New(apperrors.E4004, "download exceeds size limit").WithDetails(map[string]any{
-			"content_length": response.ContentLength,
+			"content_length": totalExpected,
 			"limit":          d.options.MaxBytes,
 		})
 	}
 
-	tmp, err := os.CreateTemp(filepath.Dir(finalPath), filepath.Base(finalPath)+".*.part")
-	if err != nil {
-		return apperrors.New(apperrors.E4005, "cannot create temporary file").WithCause(err.Error())
+	openFlags := os.O_CREATE | os.O_WRONLY
+	if resumeOffset > 0 {
+		openFlags |= os.O_APPEND
+	} else {
+		openFlags |= os.O_TRUNC
 	}
-	tmpPath := tmp.Name()
+	tmp, err := os.OpenFile(partPath, openFlags, 0o644)
+	if err != nil {
+		return apperrors.New(apperrors.E4005, "cannot open temporary file").WithCause(err.Error())
+	}
+	savePartialMeta(finalPath, expected, totalExpected)
+
 	var progressBar Progress
 	if d.options.Progress != nil {
-		progressBar = d.options.Progress(filepath.Base(finalPath), response.ContentLength)
+		progressBar = d.options.Progress(filepath.Base(finalPath), totalExpected)
 		if progressBar != nil {
 			defer progressBar.Close()
+			if resumeOffset > 0 {
+				progressBar.Update(resumeOffset)
+			}
 		}
 	}
-	cleanup := func() {
+
+	failAndClean := func(err error) error {
 		_ = tmp.Close()
-		_ = os.Remove(tmpPath)
+		cleanupPartial(finalPath)
+		reportTerminalProgress(ctx, progressBar, err)
+		return err
 	}
-	failProgress := func(err error) {
-		if progressBar == nil {
-			return
-		}
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
-			errors.Is(ctx.Err(), context.Canceled) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			progressBar.Abort()
-		} else {
-			progressBar.Fail(err)
-		}
-	}
-	fail := func(err error) error {
-		cleanup()
-		failProgress(err)
+	failKeepPartial := func(err error) error {
+		_ = tmp.Sync()
+		_ = tmp.Close()
+		reportTerminalProgress(ctx, progressBar, err)
 		return err
 	}
 
-	actual, err := d.streamToFile(ctx, response.Body, tmp, progressBar)
+	streamRes, err := d.streamToFile(ctx, rawURL, response.Body, tmp, progressBar, resumeOffset, totalExpected, hasMore)
 	if err != nil {
-		return fail(err)
+		var slowErr *slowDownloadError
+		if errors.As(err, &slowErr) {
+			_ = tmp.Sync()
+			_ = tmp.Close()
+			// Close progress bar silently before switching to next mirror.
+			return slowErr
+		}
+		var incErr *incompleteStreamError
+		if errors.As(err, &incErr) {
+			_ = tmp.Sync()
+			_ = tmp.Close()
+			return incErr
+		}
+		if errors.Is(ctx.Err(), context.Canceled) {
+			if d.options.Warn != nil && streamRes.TotalOffset > 0 {
+				d.options.Warn(fmt.Sprintf("download canceled; partial file saved at %s (%s) — rerun to resume",
+					partPath, formatBytesRate(streamRes.TotalOffset)))
+			}
+			return failKeepPartial(err)
+		}
+		if typed, ok := apperrors.As(err); ok && (typed.Code == apperrors.E4004 || typed.Code == apperrors.E4005) {
+			return failAndClean(err)
+		}
+		return failKeepPartial(err)
 	}
-	if actual != expected {
-		return fail(apperrors.New(apperrors.E4002, "asset sha256 mismatch").WithDetails(map[string]any{
-			"expected": expected,
-			"actual":   actual,
-		}))
-	}
+
 	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		failProgress(err)
+		cleanupPartial(finalPath)
+		reportTerminalProgress(ctx, progressBar, err)
 		return apperrors.New(apperrors.E4005, "cannot close temporary file").WithCause(err.Error())
 	}
-	_ = os.Chmod(tmpPath, 0o644)
-	if err := commitFile(tmpPath, finalPath); err != nil {
-		_ = os.Remove(tmpPath)
-		failProgress(err)
-		return apperrors.New(apperrors.E4005, "cannot commit downloaded file").WithCause(err.Error())
+
+	actual := streamRes.SHA256
+	if actual == "" {
+		var hashErr error
+		actual, hashErr = hashPartialFile(ctx, partPath)
+		if hashErr != nil {
+			reportTerminalProgress(ctx, progressBar, hashErr)
+			return hashErr
+		}
+	}
+	if actual != expected {
+		cleanupPartial(finalPath)
+		mismatch := apperrors.New(apperrors.E4002, "asset sha256 mismatch").WithDetails(map[string]any{
+			"expected": expected,
+			"actual":   actual,
+		})
+		reportTerminalProgress(ctx, progressBar, mismatch)
+		return mismatch
+	}
+	if err := commitPartial(partPath, finalPath); err != nil {
+		reportTerminalProgress(ctx, progressBar, err)
+		return err
 	}
 	if progressBar != nil {
 		progressBar.Complete()
@@ -133,175 +270,137 @@ func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expect
 	return nil
 }
 
-func (d *Downloader) streamToFile(ctx context.Context, body io.Reader, tmp *os.File, progressBar Progress) (string, error) {
-	hasher := sha256.New()
+func commitPartial(partPath, finalPath string) error {
+	_ = os.Chmod(partPath, 0o644)
+	if err := commitFile(partPath, finalPath); err != nil {
+		_ = os.Remove(partPath)
+		return apperrors.New(apperrors.E4005, "cannot commit downloaded file").WithCause(err.Error())
+	}
+	_, metaPath := partPaths(finalPath)
+	_ = os.Remove(metaPath)
+	return nil
+}
+
+func reportTerminalProgress(ctx context.Context, progressBar Progress, err error) {
+	if progressBar == nil {
+		return
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(ctx.Err(), context.Canceled) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		progressBar.Abort()
+	} else {
+		progressBar.Fail(err)
+	}
+}
+
+type streamResult struct {
+	SHA256      string
+	TotalOffset int64
+}
+
+func (d *Downloader) streamToFile(
+	ctx context.Context,
+	rawURL string,
+	body io.ReadCloser,
+	tmp *os.File,
+	progressBar Progress,
+	resumeOffset int64,
+	totalExpected int64,
+	hasMore bool,
+) (streamResult, error) {
+	var hasher io.Writer
+	var shaHash = sha256.New()
+	if resumeOffset == 0 {
+		hasher = shaHash
+	}
 	buffer := make([]byte, chunkSize)
-	var total int64
+	total := resumeOffset
+	var sessionBytes int64
+	host := netpolicy.URLHostForDisplay(rawURL)
+
+	watchdog := startIdleWatchdog(ctx, d.options.IdleTimeout)
+	defer watchdog.Stop()
+	// Close body on idle timeout or cancellation so blocked Read() unblocks immediately.
+	stopBodyClose := context.AfterFunc(watchdog.ctx, func() {
+		_ = body.Close()
+	})
+	defer stopBodyClose()
+
+	monitor := newSpeedMonitor(time.Now(), d.options.MinSpeedBytesPerSec, d.options.SpeedGracePeriod, d.options.SpeedWindow)
+	warnedLastSlow := false
+
 	for {
 		if err := ctx.Err(); err != nil {
-			return "", contextError(err)
+			return streamResult{TotalOffset: total}, contextError(err)
 		}
 		read, readErr := body.Read(buffer)
 		if read > 0 {
+			watchdog.Touch()
 			total += int64(read)
+			sessionBytes += int64(read)
 			if progressBar != nil {
 				progressBar.Update(total)
 			}
 			if total > d.options.MaxBytes {
-				return "", apperrors.New(apperrors.E4004, "download exceeds size limit").WithDetails(map[string]any{"limit": d.options.MaxBytes})
+				return streamResult{TotalOffset: total}, apperrors.New(apperrors.E4004, "download exceeds size limit").
+					WithDetails(map[string]any{"limit": d.options.MaxBytes})
 			}
 			if _, writeErr := tmp.Write(buffer[:read]); writeErr != nil {
-				return "", apperrors.New(apperrors.E4005, "cannot write temporary file").WithCause(writeErr.Error())
+				return streamResult{TotalOffset: total}, apperrors.New(apperrors.E4005, "cannot write temporary file").WithCause(writeErr.Error())
 			}
-			_, _ = hasher.Write(buffer[:read])
+			if hasher != nil {
+				_, _ = hasher.Write(buffer[:read])
+			}
+			if slow, rate := monitor.Record(time.Now(), sessionBytes); slow {
+				if hasMore {
+					return streamResult{TotalOffset: total}, &slowDownloadError{
+						Host:         host,
+						RateBps:      rate,
+						ThresholdBps: d.options.MinSpeedBytesPerSec,
+					}
+				}
+				if !warnedLastSlow {
+					warnedLastSlow = true
+					if d.options.Warn != nil {
+						d.options.Warn(fmt.Sprintf("download from %s is slow (%s/s < %s/s); no faster mirror left, continuing",
+							host, formatBytesRate(rate), formatBytesRate(d.options.MinSpeedBytesPerSec)))
+					}
+				}
+			}
 		}
 		if readErr != nil {
 			if errors.Is(readErr, io.EOF) {
+				if totalExpected > 0 && total < totalExpected {
+					return streamResult{TotalOffset: total}, &incompleteStreamError{
+						Received: total,
+						Expected: totalExpected,
+						Cause:    "unexpected EOF before Content-Length",
+					}
+				}
 				break
 			}
 			if ctxErr := ctx.Err(); ctxErr != nil {
-				return "", contextError(ctxErr)
+				return streamResult{TotalOffset: total}, contextError(ctxErr)
 			}
-			return "", apperrors.New(apperrors.E4001, "download stream failed").WithCause(readErr.Error())
-		}
-	}
-	return hex.EncodeToString(hasher.Sum(nil)), nil
-}
-
-// verifyChecksumsFile performs the second, independent check required by
-// PROVIDER_RESOLVER §6: the released checksums file must still name the same
-// digest.
-func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Release) error {
-	if strings.TrimSpace(release.ChecksumsURL) == "" {
-		if d.options.Warn != nil {
-			d.options.Warn("no independent checksums file for this release; " +
-				"only the pinned sha256 was verified")
-		}
-		return nil
-	}
-	if !netpolicy.IsCustomURL(release.ChecksumsURL) {
-		return apperrors.New(apperrors.E4001, "checksums url must be http(s)").WithDetails(map[string]any{"url": release.ChecksumsURL})
-	}
-	candidates := netpolicy.GitHubDownloadCandidates(release.ChecksumsURL, d.options.GitHubMirror)
-	var lastErr error
-	for idx, candidate := range candidates {
-		if err := ctx.Err(); err != nil {
-			return contextError(err)
-		}
-		err := d.verifyChecksumsOnce(ctx, candidate, release, len(candidates) == 1)
-		if err == nil {
-			return nil
-		}
-		lastErr = err
-		if idx == len(candidates)-1 || !shouldFallbackDownload(ctx, err) {
-			return err
-		}
-		if d.options.Warn != nil {
-			d.options.Warn(fmt.Sprintf("checksums fetch from %s failed (%s); falling back to %s",
-				netpolicy.URLHostForDisplay(candidate),
-				apperrors.From(err).Message,
-				netpolicy.URLHostForDisplay(candidates[idx+1])))
-		}
-	}
-	return lastErr
-}
-
-func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, release model.Release, allowDefaultRetry bool) error {
-	response, err := d.get(ctx, rawURL, allowDefaultRetry)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, defaultChecksumsSize+1))
-	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return contextError(ctxErr)
-		}
-		return apperrors.New(apperrors.E4001, "checksums download failed").WithCause(err.Error())
-	}
-	if int64(len(body)) > defaultChecksumsSize {
-		return apperrors.New(apperrors.E4004, "checksums file exceeds size limit").WithDetails(map[string]any{"limit": defaultChecksumsSize})
-	}
-	expectedChecksumsSHA := strings.ToLower(strings.TrimSpace(release.ChecksumsSHA256))
-	if expectedChecksumsSHA != "" {
-		sum, _, err := checksum.StreamSHA256(ctx, bytes.NewReader(body))
-		if err != nil {
-			return err
-		}
-		if sum != expectedChecksumsSHA {
-			return apperrors.New(apperrors.E4002, "checksums file sha256 mismatch").WithDetails(map[string]any{
-				"expected": release.ChecksumsSHA256,
-				"actual":   sum,
-			})
-		}
-	}
-	digest, err := checksum.ParseChecksums(bytes.NewReader(body), release.AssetName)
-	if err != nil {
-		return err
-	}
-	if digest != strings.ToLower(strings.TrimSpace(release.AssetSHA256)) {
-		return apperrors.New(apperrors.E4002, "checksums file and pinned sha256 disagree").WithDetails(map[string]any{
-			"pinned":    release.AssetSHA256,
-			"checksums": digest,
-		})
-	}
-	return nil
-}
-
-func (d *Downloader) get(ctx context.Context, rawURL string, allowDefaultRetry bool) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, apperrors.New(apperrors.E4001, "download url is invalid").WithCause(err.Error())
-	}
-	client := d.options.HTTPClient
-	if client == nil {
-		tr := d.defaultTransport
-		if tr == nil {
-			tr, err = netpolicy.NewRoundTripperWithConfig(d.options.Timeout, d.options.Proxy, d.options.CAPath, !d.options.DisableHTTP3)
-			if err != nil {
-				return nil, err
+			if watchdog.TimedOut() {
+				return streamResult{TotalOffset: total}, &incompleteStreamError{
+					Received: total,
+					Expected: totalExpected,
+					Cause:    fmt.Sprintf("download stalled with no data for %s", d.options.IdleTimeout),
+				}
+			}
+			return streamResult{TotalOffset: total}, &incompleteStreamError{
+				Received: total,
+				Expected: totalExpected,
+				Cause:    readErr.Error(),
 			}
 		}
-		client = &http.Client{Transport: tr}
-	} else {
-		clone := *client
-		client = &clone
 	}
-	client.CheckRedirect = netpolicy.NewCustomRedirectPolicy(netpolicy.RedirectOptions{
-		MaxRedirects:         d.options.MaxRedirects,
-		RequireStickyHTTPS:   true,
-		InitialScheme:        request.URL.Scheme,
-		InvalidURLCode:       apperrors.E4001,
-		InvalidURLMessage:    "redirect target must be http(s)",
-		DowngradeMessage:     "redirect must not downgrade https",
-		RedirectLimitCode:    apperrors.E4003,
-		RedirectLimitMessage: "redirect limit exceeded",
-		RedactDetailsURL:     true,
-	}).Check
-	attempts := d.options.MaxAttempts
-	if attempts <= 0 {
-		if allowDefaultRetry {
-			attempts = 2
-		} else {
-			attempts = 1
-		}
+	res := streamResult{TotalOffset: total}
+	if hasher != nil {
+		res.SHA256 = hex.EncodeToString(shaHash.Sum(nil))
 	}
-	client = netpolicy.WrapRetryClient(client, netpolicy.RetryOptions{MaxAttempts: attempts})
-	response, err := client.Do(request)
-	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, contextError(ctxErr)
-		}
-		if typed, ok := apperrors.As(err); ok {
-			return nil, typed
-		}
-		return nil, apperrors.New(apperrors.E4001, "download request failed").WithCause(err.Error())
-	}
-	if response.StatusCode != http.StatusOK {
-		_ = response.Body.Close()
-		return nil, apperrors.New(apperrors.E4001, "download request failed").WithDetails(map[string]any{"status": response.StatusCode})
-	}
-	return response, nil
+	return res, nil
 }
 
 func contextError(err error) error {

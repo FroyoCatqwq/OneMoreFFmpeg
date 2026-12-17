@@ -68,8 +68,39 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		return ReasonDecoderBitdepthUnsupported, "Active FFmpeg decoder does not support this stream's bit depth (e.g. 8-bit libdavs2 cannot decode 10-bit AVS2); use an FFmpeg build compiled with 10-bit decoder support."
 	}
 
-	// 2. Permission denied (Linux /dev/dri/renderD* or /dev/dxg access issues).
-	if matchesAny(lower, "permission denied", "eacces", "operation not permitted") ||
+	// 2. Explicit missing runtime / dynamic library checks run BEFORE generic
+	// permission_denied so FFmpeg's AVERROR(EPERM) ("Operation not permitted")
+	// after dlopen("libcuda.so.1") failure on hosts without NVIDIA drivers is
+	// never misclassified as a render-node permission error.
+	if matchesAny(lower,
+		"cannot load libcuda",
+		"cannot load nvcuda",
+		"cannot load libnvidia-encode",
+		"cannot load nvencodeapi",
+		"could not dynamically load cuda",
+		"cannot open shared object file",
+		"implib-gen:",
+		"cannot load",
+		"failed to load",
+		"library not found",
+		"failed to open",
+		"libva",
+		"amfrt64",
+		"libmfx",
+		"libvpl",
+	) && !strings.Contains(lower, "failed to initialise vaapi connection") {
+		if missingRT := missingRuntimeHint(backend, hw); missingRT != "" {
+			return ReasonMissingRuntime, missingRT
+		}
+		return ReasonMissingRuntime, "Required hardware acceleration runtime library could not be loaded."
+	}
+
+	// 3. Permission denied (Linux /dev/dri/renderD* or /dev/dxg access issues).
+	// Note: bare "operation not permitted" (AVERROR(EPERM)) is only treated as
+	// permission_denied when tied to an inaccessible render node or explicit
+	// device path, avoiding false positives on unrelated init failures.
+	if matchesAny(lower, "permission denied", "eacces") ||
+		(strings.Contains(lower, "operation not permitted") && (hasInaccessibleRenderNode(hw) || matchesAny(lower, "/dev/", "render", "drm"))) ||
 		(backend == "vaapi" && hasInaccessibleRenderNode(hw)) {
 		if note := inaccessibleRenderNodeNote(hw); note != "" {
 			return ReasonPermissionDenied, note
@@ -77,7 +108,7 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		return ReasonPermissionDenied, "Insufficient permissions to access hardware render node (e.g. add current user to video/render groups)."
 	}
 
-	// 3. Driver version unsupported (e.g. NVENC API version mismatch).
+	// 4. Driver version unsupported (e.g. NVENC API version mismatch).
 	if matchesAny(lower,
 		"driver does not support the required nvenc api version",
 		"minimum required nvidia driver",
@@ -89,21 +120,8 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		return ReasonDriverVersionUnsupported, "Installed GPU driver is too old for this FFmpeg build's hardware SDK API; update the GPU driver."
 	}
 
-	// 4. Missing runtime / dynamic library.
-	if matchesAny(lower,
-		"cannot load libcuda",
-		"cannot load nvcuda",
-		"cannot load libnvidia-encode",
-		"cannot load nvencodeapi",
-		"cannot load",
-		"failed to load",
-		"library not found",
-		"no such file or directory",
-		"libva",
-		"amfrt64",
-		"libmfx",
-		"libvpl",
-	) && !strings.Contains(lower, "failed to initialise vaapi connection") {
+	// 4a. Fallback missing runtime for generic "no such file or directory" errors.
+	if strings.Contains(lower, "no such file or directory") && !strings.Contains(lower, "failed to initialise vaapi connection") {
 		if missingRT := missingRuntimeHint(backend, hw); missingRT != "" {
 			return ReasonMissingRuntime, missingRT
 		}
@@ -170,6 +188,8 @@ func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model
 		"failed to create direct3d",
 		"no compatible gpu",
 		"no device available",
+		"could not find a valid device",
+		"failed to open v4l2",
 		"amf failed to initialise",
 		"dll amfrt",
 	) {

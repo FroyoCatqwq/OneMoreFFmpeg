@@ -298,26 +298,29 @@ var commandUsageSections = map[string]string{
       Resolve the latest (or pinned) FFmpeg release metadata and download asset manifest.
       Default: official FFmpeg-Builds latest (gpl, static, master snapshot, x86_64).
       Schema: onemoreffmpeg.resolve/v1`,
-	"download": `  one-more-ffmpeg download [--release release.json | --provider ID] [--dir DIR] [--max-bytes N] [--proxy URL] [--github-mirror M] [--json]
-      Download an FFmpeg archive and verify its SHA-256 checksum.
+	"download": `  one-more-ffmpeg download [--release release.json | --provider ID] [--dir DIR] [--max-bytes N] [--min-speed KIB] [--proxy URL] [--github-mirror M] [--json]
+      Download an FFmpeg archive with HTTP Range resume, slow-speed mirror failover, and SHA-256 verification.
       --release FILE            offline release JSON (accepts UTF-8/UTF-16; skips resolve)
       --dir DIR                 absolute download directory
+      --min-speed KIB           sustained speed floor in KiB/s before mirror switch (default 512; 0 disables)
       Schema: onemoreffmpeg.download/v1`,
-	"install": `  one-more-ffmpeg install [--release release.json] [--artifact ARCHIVE] [--apply] [--force] [--no-current] [--no-env] [--emit-trio-lock] [--system] [--json]
+	"install": `  one-more-ffmpeg install [--release release.json] [--artifact ARCHIVE] [--apply] [--force] [--min-speed KIB] [--no-current] [--no-env] [--emit-trio-lock] [--system] [--json]
       Install a downloaded FFmpeg archive into the managed root and configure PATH/env.
+      Skips re-downloading/re-extracting when the latest managed release is already installed (use --force to reinstall).
       Dry-run by default; pass --apply to write. Journaled for rollback via 'journal rollback'.
       Schema: onemoreffmpeg.install/v1`,
 	"uninstall": `  one-more-ffmpeg uninstall [--current|--root DIR|--installation-id ID|--release FILE|--provider P --release-tag T] [--unset-env] [--purge] [--apply] [--json]
       Remove a managed FFmpeg installation (defaults to current or sole managed install).
       Dry-run by default; moves to <data-root>/quarantine unless --purge is set.
       Schema: onemoreffmpeg.uninstall/v1`,
-	"upgrade": `  one-more-ffmpeg upgrade [--save-old] [--dry-run|--check] [--force] [--no-env] [--json]
+	"upgrade": `  one-more-ffmpeg upgrade [--save-old] [--dry-run|--check] [--force] [--min-speed KIB] [--no-env] [--json]
       Upgrade the active managed FFmpeg installation to the latest release (applies by default).
       Installs, verifies, and switches current BEFORE removing the previous version (--save-old keeps it).
       Schema: onemoreffmpeg.upgrade/v1`,
-	"one-key-install-ffmpeg": `  one-more-ffmpeg one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--system] [--json]
+	"one-key-install-ffmpeg": `  one-more-ffmpeg one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--min-speed KIB] [--system] [--json]
       Aliases: one-install, one-key-install
       Resolves, downloads, verifies, installs FFmpeg, and configures PATH/env in one step (applies by default).
+      Skips re-downloading/re-extracting when the latest managed release is already installed (use --force to reinstall).
       Schema: onemoreffmpeg.one-key-install/v1`,
 	"one-key-uninstall-ffmpeg": `  one-more-ffmpeg one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--purge] [--dry-run] [--no-env] [--system] [--json]
       Aliases: one-uninstall, one-key-uninstall

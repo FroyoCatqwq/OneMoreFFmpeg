@@ -5,7 +5,9 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -18,29 +20,34 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/lock"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 // InstallRequest describes a full install use case (optional download + install).
 type InstallRequest struct {
-	DataRoot     string
-	Release      model.Release
-	ArtifactPath string
-	DownloadDir  string
-	MaxBytes     int64
-	MaxRedirects int
-	Timeout      time.Duration
-	Proxy        string
-	GitHubMirror string
-	CAPath       string
-	DisableHTTP3 bool
-	Apply        bool
-	Force        bool
-	NoCurrent    bool
-	EmitLock     bool
-	AllowNonfree bool
-	Warn         func(string)
-	Progress     download.ProgressFactory
-	Runner       ffexec.Runner
+	DataRoot            string
+	Release             model.Release
+	ArtifactPath        string
+	DownloadDir         string
+	MaxBytes            int64
+	MaxRedirects        int
+	MinSpeedBytesPerSec int64
+	Timeout             time.Duration
+	Proxy               string
+	GitHubMirror        string
+	CAPath              string
+	DisableHTTP3        bool
+	Apply               bool
+	Force               bool
+	NoCurrent           bool
+	EmitLock            bool
+	AllowNonfree        bool
+	Warn                func(string)
+	Progress            download.ProgressFactory
+	InstallProgress     install.ProgressFactory
+	Stage               func(string)
+	Runner              ffexec.Runner
 }
 
 // InstallRelease coordinates consent checks, archive resolution/download,
@@ -54,6 +61,22 @@ func InstallRelease(ctx context.Context, req InstallRequest) (model.InstallData,
 			})
 		}
 	}
+	// Fast path: if this exact release (matching AssetSHA256) is already installed
+	// and healthy under DataRoot, skip downloading and re-extracting unless --force.
+	if !req.Force && strings.TrimSpace(req.ArtifactPath) == "" {
+		existing, found, err := checkAlreadyInstalled(ctx, req)
+		if err != nil {
+			return model.InstallData{}, err
+		}
+		if found {
+			return existing, nil
+		}
+		if req.Apply && req.Warn != nil {
+			if unmanaged := findUnmanagedPathFFmpeg(req.DataRoot); unmanaged != "" {
+				req.Warn(fmt.Sprintf("unmanaged ffmpeg already exists on PATH at %s; installing OneMoreFFmpeg-managed latest build alongside it", unmanaged))
+			}
+		}
+	}
 	archivePath, err := resolveInstallArchive(ctx, req)
 	if err != nil {
 		return model.InstallData{}, err
@@ -65,6 +88,12 @@ func InstallRelease(ctx context.Context, req InstallRequest) (model.InstallData,
 		}
 		defer unlock()
 	}
+	instProgress := req.InstallProgress
+	if instProgress == nil && req.Progress != nil {
+		instProgress = func(label string, total int64) output.Progress {
+			return req.Progress(label, total)
+		}
+	}
 	return install.Run(ctx, install.Options{
 		DataRoot:    req.DataRoot,
 		Release:     req.Release,
@@ -74,6 +103,8 @@ func InstallRelease(ctx context.Context, req InstallRequest) (model.InstallData,
 		NoCurrent:   req.NoCurrent,
 		EmitLock:    req.EmitLock,
 		Runner:      req.Runner,
+		Progress:    instProgress,
+		Stage:       req.Stage,
 	})
 }
 
@@ -98,16 +129,17 @@ func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, err
 		return expected, nil
 	}
 	instance, err := download.New(download.Options{
-		Dir:          req.DownloadDir,
-		MaxBytes:     req.MaxBytes,
-		MaxRedirects: req.MaxRedirects,
-		Timeout:      req.Timeout,
-		Proxy:        req.Proxy,
-		GitHubMirror: req.GitHubMirror,
-		CAPath:       req.CAPath,
-		DisableHTTP3: req.DisableHTTP3,
-		Warn:         req.Warn,
-		Progress:     req.Progress,
+		Dir:                 req.DownloadDir,
+		MaxBytes:            req.MaxBytes,
+		MaxRedirects:        req.MaxRedirects,
+		MinSpeedBytesPerSec: req.MinSpeedBytesPerSec,
+		Timeout:             req.Timeout,
+		Proxy:               req.Proxy,
+		GitHubMirror:        req.GitHubMirror,
+		CAPath:              req.CAPath,
+		DisableHTTP3:        req.DisableHTTP3,
+		Warn:                req.Warn,
+		Progress:            req.Progress,
 	})
 	if err != nil {
 		return "", err
@@ -142,4 +174,40 @@ func verifyArchive(ctx context.Context, path, expected string) error {
 		})
 	}
 	return nil
+}
+
+func checkAlreadyInstalled(ctx context.Context, req InstallRequest) (model.InstallData, bool, error) {
+	if req.Apply {
+		unlock, err := lock.DataRoot(req.DataRoot)
+		if err != nil {
+			return model.InstallData{}, false, err
+		}
+		defer unlock()
+	}
+	return install.CheckExisting(ctx, install.Options{
+		DataRoot:  req.DataRoot,
+		Release:   req.Release,
+		Apply:     req.Apply,
+		Force:     req.Force,
+		NoCurrent: req.NoCurrent,
+		EmitLock:  req.EmitLock,
+		Runner:    req.Runner,
+	})
+}
+
+func findUnmanagedPathFFmpeg(dataRoot string) string {
+	found, err := exec.LookPath("ffmpeg")
+	if err != nil || strings.TrimSpace(found) == "" {
+		return ""
+	}
+	resolved := found
+	if eval, evalErr := filepath.EvalSymlinks(found); evalErr == nil && eval != "" {
+		resolved = eval
+	}
+	if dataRoot != "" {
+		if platform.LexicallyInside(dataRoot, found) || platform.LexicallyInside(dataRoot, resolved) {
+			return ""
+		}
+	}
+	return found
 }

@@ -21,7 +21,7 @@ data-root 解析优先级：`ONE_MORE_FFMPEG_HOME`（须绝对路径）→ Windo
 
 ## 2. 配置迁移
 
-- TOML 1.1，`schema = "onemoreffmpeg.config/v1"`；未知字段会被严格拒绝。`v1.3.0-pre9` 在保持 `v1` 100% 向后兼容前提下新增可选节 `[output]`、`[network].http3`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]`）与 `[update]`，完整说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
+- TOML 1.1，`schema = "onemoreffmpeg.config/v1"`；未知字段会被严格拒绝。`v1.3.0-pre9/pre10` 在保持 `v1` 100% 向后兼容前提下新增可选节 `[output]`、`[network].http3`、`[download].min_speed_kib`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]`）与 `[update]`，完整说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
 - 修改配置后先 `doctor --json` 确认健康；网络段（`network.github_api`）必须是 https（测试回环 http 除外）。
 - 自定义 provider 存于 `providers.toml`，`provider add` 默认 dry-run，需 `--apply`。
 
