@@ -18,6 +18,8 @@ const (
 	// MinWindowsMajor and MinWindowsBuild enforce Windows 10 1809 / Windows Server 2019.
 	MinWindowsMajor uint32 = 10
 	MinWindowsBuild uint32 = 17763
+	// MinMacOSVersion enforces macOS 14 Sonoma on Apple Silicon (darwin/arm64).
+	MinMacOSVersion = "14.0"
 	// MinX64Level enforces x86-64-v2 microarchitecture (SSE4.2 / POPCNT / SSSE3 / CMPXCHG16B).
 	MinX64Level = 2
 )
@@ -33,6 +35,7 @@ type BaselineInfo struct {
 	WindowsMajor uint32
 	WindowsMinor uint32
 	WindowsBuild uint32
+	MacOSVersion string
 	Supported    bool
 	Requirement  string
 	Detected     string
@@ -105,6 +108,23 @@ func EvaluateBaseline(info BaselineInfo) error {
 				WithDetails(map[string]any{
 					"requirement": fmt.Sprintf("Windows >= 10.0.%d (1809 / Server 2019)", MinWindowsBuild),
 					"detected":    fmt.Sprintf("Windows %d.%d.%d", info.WindowsMajor, info.WindowsMinor, info.WindowsBuild),
+				})
+		}
+	case "darwin":
+		if info.Arch != "" && info.Arch != "arm64" {
+			return apperrors.New(apperrors.E1004,
+				fmt.Sprintf("macOS %s architecture is unsupported; Apple Silicon (arm64) on macOS %s (Sonoma) or newer is required", info.Arch, MinMacOSVersion)).
+				WithDetails(map[string]any{
+					"requirement": "darwin/arm64 (Apple Silicon), macOS >= " + MinMacOSVersion,
+					"detected":    "darwin/" + info.Arch,
+				})
+		}
+		if info.MacOSVersion != "" && compareDottedVersion(info.MacOSVersion, MinMacOSVersion) < 0 {
+			return apperrors.New(apperrors.E1004,
+				fmt.Sprintf("macOS %s is unsupported; macOS %s (Sonoma) or newer on Apple Silicon is required", info.MacOSVersion, MinMacOSVersion)).
+				WithDetails(map[string]any{
+					"requirement": "macOS >= " + MinMacOSVersion + " (Sonoma)",
+					"detected":    "macOS " + info.MacOSVersion,
 				})
 		}
 	}

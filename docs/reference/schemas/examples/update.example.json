@@ -10,7 +10,7 @@
     "update_available": true,
     "asset_name": "one-more-ffmpeg-v1.2.13-windows-amd64.exe",
     "release_url": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.2.13",
-    "changelog_url": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/releases/CHANGELOG.md",
+    "changelog_url": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/stable/docs/releases/CHANGELOG.md",
     "applied": false,
     "operations": ["check: update available"]
   }

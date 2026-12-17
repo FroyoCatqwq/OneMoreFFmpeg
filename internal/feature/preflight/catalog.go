@@ -381,6 +381,8 @@ func inferBackend(name string) string {
 		return "d3d12va"
 	case strings.HasSuffix(lower, "_mf"):
 		return "mf"
+	case strings.HasSuffix(lower, "_videotoolbox") || lower == "videotoolbox":
+		return "videotoolbox"
 	case lower == "d3d11va" || lower == "dxva2" || lower == "opencl" || lower == "vdpau":
 		return lower
 	default:

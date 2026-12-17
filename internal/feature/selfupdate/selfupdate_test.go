@@ -39,7 +39,7 @@ func TestCheckFindsNewerStable(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, u)
 	require.Equal(t, "1.0.3", u.Version)
-	require.Equal(t, "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/releases/CHANGELOG.md", (selfupdate.Options{}).ChangelogURL())
+	require.Equal(t, "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/stable/docs/releases/CHANGELOG.md", (selfupdate.Options{}).ChangelogURL())
 	require.Equal(t, "https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases", (selfupdate.Options{}).ReleasesURL())
 }
 

@@ -105,7 +105,7 @@ PROVIDERS / DOWNLOAD / INSTALL
       and builds file names + checksum.sha256 by the documented convention.
   resolve --json > release.json           default: official FFmpeg-Builds latest
       --provider official (default) uses https://github.com/FFmpeg-Builds/FFmpeg-Builds
-      latest release; defaults: gpl, static, master snapshot, x86_64 only.
+      latest release; defaults: gpl, static, master snapshot (win64|linux64|linuxarm64).
       Stable lines (n9.0 ...) are not supported yet. Check the upstream README
       for OS requirements (a warning with the link is emitted).
       --provider my resolves a custom URL registered via provider add.

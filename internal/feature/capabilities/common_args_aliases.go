@@ -9,6 +9,33 @@ type commonArgAliasSpec struct {
 // commonArgAliasTable maps FFmpeg shorthand, stream-specific, and legacy aliases
 // observed in `ffmpeg -h` / `ffmpeg -h long` / `ffmpeg -h full`.
 var commonArgAliasTable = map[string]commonArgAliasSpec{
+	"-s": {
+		aliases:    []string{"-video_size"},
+		searchKeys: []string{"-s"},
+	},
+	"-aq": {
+		canonical:  "-q:a",
+		aliases:    []string{"-q:a", "-qscale:a"},
+		searchKeys: []string{"-aq", "-q:a"},
+	},
+	"-vq": {
+		canonical:  "-q:v",
+		aliases:    []string{"-q:v", "-qscale:v"},
+		searchKeys: []string{"-vq", "-q:v"},
+	},
+	"-vsync": {
+		canonical:  "-fps_mode",
+		aliases:    []string{"-fps_mode"},
+		searchKeys: []string{"-vsync"},
+	},
+	"-nostats": {
+		aliases:    []string{"-stats"},
+		searchKeys: []string{"-nostats"},
+	},
+	"-nostdin": {
+		aliases:    []string{"-stdin"},
+		searchKeys: []string{"-nostdin"},
+	},
 	"-vcodec": {
 		canonical:  "-c:v",
 		aliases:    []string{"-c:v", "-codec:v"},

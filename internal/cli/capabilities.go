@@ -327,6 +327,8 @@ func capabilitiesCommonArgsCommand() *urfave.Command {
 				{"-ar", "audio sampling rate (Hz)"},
 				{"-vf", "video filtergraph (alias for -filter:v)"},
 				{"-af", "audio filtergraph (alias for -filter:a)"},
+				{"-s", "video frame size (WxH or abbreviation, e.g. 640x360, hd720)"},
+				{"-i", "input file path or URL"},
 				{"-ss", "start time offset"},
 				{"-t", "stop after duration"},
 				{"-to", "stop at timestamp"},

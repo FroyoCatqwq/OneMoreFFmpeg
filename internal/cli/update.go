@@ -26,7 +26,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
 		Name:        "update",
 		Usage:       "check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)",
-		Description: "Changelog: https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/main/docs/releases/CHANGELOG.md\nReleases:  https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases",
+		Description: "Changelog: https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/stable/docs/releases/CHANGELOG.md\nReleases:  https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases",
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "check", Usage: "only check for updates without applying (default)"},
 			&urfave.BoolFlag{Name: "apply", Usage: "actually download and install the update"},

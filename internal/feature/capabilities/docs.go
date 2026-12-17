@@ -129,10 +129,12 @@ func DocsURLForCommonArg(q CommonArgQuery, options []model.HelpOption, scopeTopi
 		}
 	}
 	switch q.BaseFlag {
-	case "-vf", "-vcodec", "-vframes", "-vb":
+	case "-s", "-vf", "-vcodec", "-vframes", "-vb", "-vq", "-vsync":
 		return "https://ffmpeg.org/ffmpeg-all.html#Video-Options"
-	case "-af", "-acodec", "-aframes", "-ab", "-ac", "-ar", "-aq":
+	case "-af", "-acodec", "-aframes", "-ab", "-ac", "-ar", "-aq", "-vol":
 		return "https://ffmpeg.org/ffmpeg-all.html#Audio-Options"
+	case "-i":
+		return "https://ffmpeg.org/ffmpeg-all.html#Main-options"
 	case "-scodec":
 		return "https://ffmpeg.org/ffmpeg-all.html#Subtitle-Options"
 	case "-bufsize", "-maxrate", "-bt", "-g":

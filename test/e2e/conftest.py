@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import platform as py_platform
+import sys
 from pathlib import Path
 
 from faker import Faker
@@ -43,7 +45,11 @@ def binary() -> Path:
     elif os.name == "nt":
         path = ROOT / "dist" / "one-more-ffmpeg-windows-amd64.exe"
     else:
-        path = ROOT / "dist" / "one-more-ffmpeg-linux-amd64"
+        arch = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(
+            py_platform.machine().lower(), "amd64"
+        )
+        os_name = "darwin" if sys.platform == "darwin" else "linux"
+        path = ROOT / "dist" / f"one-more-ffmpeg-{os_name}-{arch}"
     assert path.exists(), f"build the CLI first: {path}"
     return path
 

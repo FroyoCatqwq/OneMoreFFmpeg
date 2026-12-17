@@ -1,8 +1,8 @@
 # 系统要求与权限模型
 
-> 状态：v1.3.0-pre8 现行
-> 日期：2026-12-16
-> 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0`，`GOAMD64=v2` 静态二进制）
+> 状态：v1.3.1-pre1 现行
+> 日期：2026-12-17
+> 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0`；`amd64` 使用 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0` 静态二进制）
 
 ---
 
@@ -31,7 +31,7 @@
 |---|---|---|
 | `amd64`（`x86-64-v2` 及以上） | **强制要求** | 需支持 SSE4.2 / SSSE3 / POPCNT / CMPXCHG16B / LAHF-SAHF（`GOAMD64=v2`）；**已放弃 `x86-64-v1`** |
 | `i386`（32 位 x86） | **已放弃** | 不再提供构建与运行时支持 |
-| `arm64` | 未来规划 | 未来 ARM 仅提供 `arm64` 版本，当前暂不构建 ARM 产物（不支持 32 位 ARM） |
+| `arm64`（`aarch64`） | **已支持（`v1.3.1-pre1+`）** | 支持 Linux `arm64`（`glibc >= 2.28`）与 macOS Apple Silicon `arm64`（macOS 14 Sonoma 及以上）；不支持 32 位 ARM 与 Intel Mac（`darwin/amd64`） |
 
 ### Windows
 
@@ -55,10 +55,19 @@ current 指针优先使用目录 **junction**（普通用户通常无需特权�
 
 | 级别 | 要求 | 说明 |
 |---|---|---|
-| 最低 | **`glibc >= 2.28`**（与上游 FFmpeg 一致，如 RHEL 8 / Debian 10 / Ubuntu 20.04+） | x86_64（`x86-64-v2`+）；启动期零子进程检查 `gnu_get_libc_version()`（回退 `ldd --version`），低于 `2.28` 或 musl 直接拒绝（`OMF-E1004`） |
+| 最低 | **`glibc >= 2.28`**（与上游 FFmpeg 一致，如 RHEL 8 / Debian 10 / Ubuntu 20.04+） | 支持 `amd64`（`x86-64-v2`+）与 `arm64`（`aarch64`）；启动期零子进程检查 `gnu_get_libc_version()`（回退 `ldd --version`），低于 `2.28` 或 musl 直接拒绝（`OMF-E1004`） |
 | 推荐 | `glibc >= 2.39`（RHEL 10、Debian 13、Ubuntu 24.04 及以上） | 更新的内核、GPU 驱动与工具链 |
 
-二进制为 `CGO_ENABLED=0` + `GOAMD64=v2` 静态链接；但因受管 FFmpeg 依赖上游 Linux glibc 生态，启动门禁与上游 FFmpeg 保持一致，统一要求 `glibc >= 2.28`。
+二进制为 `CGO_ENABLED=0` 静态链接（`amd64` 强制 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0`）；但因受管 FFmpeg 依赖上游 Linux glibc 生态，启动门禁与上游 FFmpeg 保持一致，统一要求 `glibc >= 2.28`。
+
+### macOS（Apple Silicon，`v1.3.1-pre1+`）
+
+| 级别 | 要求 | 说明 |
+|---|---|---|
+| 最低 | **macOS 14.0 Sonoma**（Apple Silicon `darwin/arm64`） | 仅支持 Apple Silicon（M1/M2/M3/M4+）；启动期通过 `kern.osproductversion` / `sw_vers` 校验，低于 macOS 14.0 或 Intel Mac（`darwin/amd64`）直接返回 `OMF-E1004` |
+| 推荐 | macOS 15 Sequoia 及以上 | 完整 VideoToolbox 硬件编解码与最新 Metal 驱动 |
+
+数据目录沿用与 Linux 一致的 XDG 风格 `~/.local/share/onemoreffmpeg`（可通过 `ONE_MORE_FFMPEG_HOME` 或 `XDG_DATA_HOME` 覆盖）；用户环境写入涵盖 `~/.local/bin` shims、`~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile` 与 Fish `conf.d`。
 
 ---
 
@@ -82,7 +91,7 @@ OneMoreFFmpeg **绝不自动提权**（不会静默调用 `sudo` / `runas`）。
 
 ## 4. 回滚路径白名单与只读不写盘
 
-- `env rollback` 从 journal 读取 shim 目录与 shell profile 路径时会做白名单校验（`internal/feature/env/rollback_guard.go`）：shim 目录仅接受 `~/.local/bin`（用户级）与 `/usr/local/bin`（系统级）——两者都在 data root **之外**，故不能用 data-root 包含判断；shell profile 仅接受受管白名单路径（用户级 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；系统级 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`、`/etc/zsh/zshenv`）；其余/相对/空白一律 `OMF-E7001`。这防止有人篡改 journal 文件后让回滚往任意目录写文件。
+- `env rollback` 从 journal 读取 shim 目录与 shell profile 路径时会做白名单校验（`internal/feature/env/rollback_guard.go`）：shim 目录仅接受 `~/.local/bin`（用户级）与 `/usr/local/bin`（系统级）——两者都在 data root **之外**，故不能用 data-root 包含判断；shell profile 仅接受受管白名单路径（用户级 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；系统级 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`、`/etc/zsh/zshenv`）；其余/相对/空白一律 `OMF-E7001`。这防止有人篡改 journal 文件后让回滚往任意目录写文件。
 - 程序启动**不打印任何提示**，也不写任何标记文件（`.first-use` 已移除）。只读命令（`version` / `detect` / `validate` / `provider list` / `resolve` / `doctor` / `env status` / `journal list` / 默认 `update` 等）以及各写命令的 dry-run 预览完全不写盘；只有带 `--apply` 的写命令、默认直接生效的写命令（`upgrade`、`one-key-install-ffmpeg`、`one-key-uninstall-ffmpeg`、`completion install|uninstall`，均支持 `--dry-run`）、`download` 与 `capabilities`（写缓存，`--no-cache` 除外）才会落文件。
 
 ## 5. 网络传输与 SMB 共享素材要求（`v1.3.0-pre7+` / `v1.3.0-pre8`）

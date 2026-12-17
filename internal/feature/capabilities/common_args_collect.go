@@ -56,6 +56,12 @@ func (c *Collector) collectSingleCommonArg(ctx context.Context, opts Options, q 
 			allowBare := strings.HasPrefix(strings.ToLower(normalizedScope), "filter=")
 			matched, related = matchCommonArgOptions(q, baseHelp.Options, allowBare)
 			sourceScopes = append(sourceScopes, normalizedScope)
+			if len(matched) == 0 && (normalizedScope == "basic" || normalizedScope == "long" || normalizedScope == "full") {
+				if builtinOpt, ok := lookupBuiltinCommonArg(q, baseHelp.Options); ok {
+					matched = append(matched, builtinOpt)
+					sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
+				}
+			}
 		}
 	} else {
 		longHelp, longErr := c.CollectHelp(ctx, opts, "long")
@@ -81,6 +87,12 @@ func (c *Collector) collectSingleCommonArg(ctx context.Context, opts Options, q 
 					baseHelp = fullHelp
 					sourceScopes = appendUniqueStr(sourceScopes, "full")
 				}
+			}
+		}
+		if len(matched) == 0 {
+			if builtinOpt, ok := lookupBuiltinCommonArg(q, longHelp.Options); ok {
+				matched = append(matched, builtinOpt)
+				sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
 			}
 		}
 	}
@@ -187,6 +199,12 @@ func (c *Collector) collectMultiCommonArgs(ctx context.Context, opts Options, qu
 		if normalizedScope != "" {
 			if baseHelp.Found {
 				qMatched, qRelated = matchCommonArgOptions(q, baseHelp.Options, allowBare)
+				if len(qMatched) == 0 && (normalizedScope == "basic" || normalizedScope == "long" || normalizedScope == "full") {
+					if builtinOpt, ok := lookupBuiltinCommonArg(q, baseHelp.Options); ok {
+						qMatched = append(qMatched, builtinOpt)
+						sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
+					}
+				}
 			}
 		} else {
 			qMatchedLong, relLong := matchCommonArgOptions(q, longHelp.Options, false)
@@ -197,6 +215,12 @@ func (c *Collector) collectMultiCommonArgs(ctx context.Context, opts Options, qu
 					qMatchedFull, relFull := matchCommonArgOptions(q, fh.Options, false)
 					qMatched = mergeUniqueHelpOptions(qMatched, qMatchedFull)
 					qRelated = appendUniqueStr(qRelated, relFull...)
+				}
+			}
+			if len(qMatched) == 0 {
+				if builtinOpt, ok := lookupBuiltinCommonArg(q, longHelp.Options); ok {
+					qMatched = append(qMatched, builtinOpt)
+					sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
 				}
 			}
 		}

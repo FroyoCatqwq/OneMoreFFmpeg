@@ -114,7 +114,7 @@ func (o Options) ReleasesURL() string {
 // ChangelogURL returns the repository CHANGELOG.md page on GitHub.
 func (o Options) ChangelogURL() string {
 	o = o.normalized()
-	return fmt.Sprintf("https://github.com/%s/%s/blob/main/docs/releases/CHANGELOG.md", o.Owner, o.Repo)
+	return fmt.Sprintf("https://github.com/%s/%s/blob/stable/docs/releases/CHANGELOG.md", o.Owner, o.Repo)
 }
 
 func (o Options) normalized() Options {

@@ -113,12 +113,16 @@ func shellProfiles(system bool) ([]shellTarget, error) {
 	if err != nil {
 		return nil, apperrors.New(apperrors.E9003, "home directory cannot be determined").WithCause(err.Error())
 	}
-	return []shellTarget{
+	targets := []shellTarget{
 		{key: "", path: filepath.Join(home, ".profile"), syntax: "posix"},
 		{key: "bashrc", path: filepath.Join(home, ".bashrc"), syntax: "posix"},
 		{key: "zshrc", path: filepath.Join(home, ".zshrc"), syntax: "posix"},
 		{key: "fish", path: filepath.Join(home, ".config", "fish", "conf.d", "onemoreffmpeg.fish"), syntax: "fish"},
-	}, nil
+	}
+	if runtime.GOOS == "darwin" {
+		targets = append(targets, shellTarget{key: "zprofile", path: filepath.Join(home, ".zprofile"), syntax: "posix"})
+	}
+	return targets, nil
 }
 
 func shellQuote(value string) string { return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'" }

@@ -73,6 +73,11 @@ func NormalizeHelpTopic(topic string) string {
 	case "formats", "format":
 		return "formats"
 	}
+	if strings.HasPrefix(trimmed, "-") {
+		if _, err := ParseCommonArgQueries(trimmed); err == nil {
+			return "common-args=" + trimmed
+		}
+	}
 	if kind, name, ok := strings.Cut(trimmed, "="); ok {
 		k := strings.ToLower(strings.TrimSpace(kind))
 		n := strings.TrimSpace(name)

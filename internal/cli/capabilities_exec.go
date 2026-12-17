@@ -174,7 +174,7 @@ func rewriteCapabilitiesCommonArgs(args []string) []string {
 		return args
 	}
 	switch args[subIdx] {
-	case "common-args", "inspect", "expr", "batch", "check-args", "check":
+	case "common-args", "inspect", "expr", "batch", "check-args", "check", "topic", "help-topic":
 	default:
 		return args
 	}

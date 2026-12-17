@@ -27,6 +27,8 @@ func ClassifyVendor(vendorID uint32, name string) string {
 		return "intel"
 	case strings.Contains(lower, "amd") || strings.Contains(lower, "radeon") || strings.Contains(lower, "advanced micro devices"):
 		return "amd"
+	case strings.Contains(lower, "apple"):
+		return "apple"
 	case strings.Contains(lower, "microsoft") || strings.Contains(lower, "basic render"):
 		return "microsoft"
 	default:
@@ -60,6 +62,8 @@ func ClassifyGPUKindWithEvidence(vendor, name string, dedicatedVRAMMB uint64, so
 			return "discrete", "high", "nvidia_vendor_and_vram"
 		}
 		return "discrete", "medium", "nvidia_vendor_default"
+	case "apple":
+		return "integrated", "high", "apple_silicon_unified_memory"
 	case "intel":
 		if strings.Contains(lower, "arc") {
 			return "discrete", "high", "intel_arc_name"
@@ -255,9 +259,16 @@ func deriveCandidateBackends(goos string, gpus []model.GPUAdapter, runtimes []mo
 			case "linux":
 				add("vaapi")
 			}
+		case "apple":
+			if goos == "darwin" {
+				add("videotoolbox")
+			}
 		}
 	}
 
+	if rtAvail["videotoolbox"] && goos == "darwin" {
+		add("videotoolbox")
+	}
 	if rtAvail["cuda"] && hasNVIDIA {
 		add("cuda")
 	}

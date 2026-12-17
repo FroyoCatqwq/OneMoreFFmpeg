@@ -4,10 +4,10 @@
 
 - **当前稳定版**：[`v1.3.0`](docs/releases/stable/1.3/release-v1.3.0.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
-- **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`) · 已移除 `i386`（未来 ARM 仅规划 `arm64`） · **许可证**：`GPL-3.0-only`
+- **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`, `v1.3.1-pre1+`) · **许可证**：`GPL-3.0-only`
 
 > **第一次使用？** 请先阅读 [`新手上手指南 (HOWTO.md)`](docs/guides/HOWTO.md) 或从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载二进制并按 `SHA256SUMS.txt` 校验（不提供 Scoop/dnf/RPM 包）。
-> 默认拉取 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) 的 **master 最新快照 / gpl / static / x86_64**（稳定版 `n*` 暂不支持；系统要求见[上游 README](https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme)）。
+> 默认在 Windows/Linux 拉取 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) 的 **master 最新快照 / gpl / static**（支持 `win64` / `linux64` / `linuxarm64`；系统要求见[上游 README](https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme)）。macOS 内置 `martin-riedl` 渠道与实验性稳定版轨道切换规划于 `v1.3.1-pre2`。
 
 ---
 

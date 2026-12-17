@@ -86,6 +86,8 @@ func Collect(ctx context.Context, opts Options) (model.HardwareData, error) {
 		defaultSource = "dxgi"
 	case "linux":
 		defaultSource = "drm_sysfs"
+	case "darwin":
+		defaultSource = "system_profiler"
 	}
 	for i := range gpus {
 		gpus[i].Index = i

@@ -374,6 +374,20 @@ func (s *inspectSession) inspectGenericFlagItem(item model.InspectItem) model.In
 	item.Found = item.FlagHelp.Found
 	item.Summary = item.FlagHelp.Summary
 	if item.Value != "" {
+		switch strings.ToLower(item.BaseFlag) {
+		case "-s", "-video_size", "-canvas_size":
+			if note, ok := describeVideoSizeValue(item.Value); ok {
+				if item.Summary != "" {
+					item.Summary += " | " + note
+				} else {
+					item.Summary = note
+				}
+			} else {
+				item.Found = false
+				item.Summary = fmt.Sprintf("invalid video size %q (expected WxH such as 640x360 or FFmpeg size abbreviation such as hd720, hd1080, vga)", item.Value)
+			}
+			return item
+		}
 		for _, opt := range item.FlagHelp.Options {
 			if note := describeMatchedEnumValue(opt, item.Value); note != "" {
 				if item.Summary != "" {

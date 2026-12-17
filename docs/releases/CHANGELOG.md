@@ -10,7 +10,7 @@
 
 - **最新版本**：**[`v1.3.0`](stable/1.3/release-v1.3.0.md)**（2026-12-17）
 - **1.3.x 正式版变更日志**：[`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md)
-- **分支策略**：`1.3.x` 分支承接向后兼容的功能演进与问题修复；大功能与破坏性变更规划于 `1.4` 分支。
+- **分支策略**：`stable` 分支为默认分支，承载经过充分测试与验证的稳定特性与正式版；`master` 分支承载最新功能、预览版与开发中改动（不再额外创建特性/版本分支）。
 
 ---
 
@@ -29,6 +29,6 @@
 
 | 系列 | 变更日志 | 发布说明（Release Notes） |
 |---|---|---|
-| **1.3.x** | [`prerelease/1.3/CHANGELOG.md`](prerelease/1.3/CHANGELOG.md) | [`pre11`](prerelease/1.3/release-v1.3.0-pre11.md) · [`pre10`](prerelease/1.3/release-v1.3.0-pre10.md) · [`pre9`](prerelease/1.3/release-v1.3.0-pre9.md) · [`pre8`](prerelease/1.3/release-v1.3.0-pre8.md) · [`pre7`](prerelease/1.3/release-v1.3.0-pre7.md) · [`pre6`](prerelease/1.3/release-v1.3.0-pre6.md) · [`pre5`](prerelease/1.3/release-v1.3.0-pre5.md) · [`pre4`](prerelease/1.3/release-v1.3.0-pre4.md) · [`pre3`](prerelease/1.3/release-v1.3.0-pre3.md) · [`pre2`](prerelease/1.3/release-v1.3.0-pre2.md) · [`pre1`](prerelease/1.3/release-v1.3.0-pre1.md) |
+| **1.3.x** | [`prerelease/1.3/CHANGELOG.md`](prerelease/1.3/CHANGELOG.md) | [`v1.3.1-pre1`](prerelease/1.3/release-v1.3.1-pre1.md) · [`pre11`](prerelease/1.3/release-v1.3.0-pre11.md) · [`pre10`](prerelease/1.3/release-v1.3.0-pre10.md) · [`pre9`](prerelease/1.3/release-v1.3.0-pre9.md) · [`pre8`](prerelease/1.3/release-v1.3.0-pre8.md) · [`pre7`](prerelease/1.3/release-v1.3.0-pre7.md) · [`pre6`](prerelease/1.3/release-v1.3.0-pre6.md) · [`pre5`](prerelease/1.3/release-v1.3.0-pre5.md) · [`pre4`](prerelease/1.3/release-v1.3.0-pre4.md) · [`pre3`](prerelease/1.3/release-v1.3.0-pre3.md) · [`pre2`](prerelease/1.3/release-v1.3.0-pre2.md) · [`pre1`](prerelease/1.3/release-v1.3.0-pre1.md) |
 | **1.2.x** | [`prerelease/1.2/CHANGELOG.md`](prerelease/1.2/CHANGELOG.md) | [`pre2`](prerelease/1.2/release-v1.2.14-pre2.md) · [`pre1`](prerelease/1.2/release-v1.2.14-pre1.md) |
 | **1.1.x** | [`prerelease/1.1/CHANGELOG.md`](prerelease/1.1/CHANGELOG.md) | 详见系列 CHANGELOG（`v1.1.2-pre1` – `v1.1.2-pre4`） |

@@ -20,7 +20,7 @@ import (
 func providerFlags() []urfave.Flag {
 	return []urfave.Flag{
 		&urfave.StringFlag{Name: "provider", Usage: "provider id: official (default, FFmpeg-Builds latest) or a custom id from `provider add`"},
-		&urfave.StringFlag{Name: "target", Usage: "win64|linux64 (default: current platform)"},
+		&urfave.StringFlag{Name: "target", Usage: "win64|linux64|linuxarm64 (default: current platform)"},
 		&urfave.StringFlag{Name: "variant", Value: "gpl", Usage: "gpl|lgpl|nonfree"},
 		&urfave.StringFlag{Name: "linkage", Value: "static", Usage: "static|shared"},
 		&urfave.BoolFlag{Name: "allow-nonfree", Usage: "accept nonfree binaries (local use only)"},

@@ -64,14 +64,21 @@ func TestResolveRejectsStableLine(t *testing.T) {
 	require.Equal(t, apperrors.E3004, typed.Code)
 }
 
-func TestResolveRejectsNonX8664(t *testing.T) {
-	client := mockClient(t, releaseBody("x", testDigest))
+func TestResolveLinuxARM64AndRejectsUnsupportedTargets(t *testing.T) {
+	client := mockClient(t, releaseBody("ffmpeg-master-latest-linuxarm64-gpl.tar.xz", testDigest))
 	res := &Resolver{Client: client}
-	_, err := res.Resolve(t.Context(), Request{Target: "linuxarm64"})
-	require.Error(t, err)
-	typed, ok := apperrors.As(err)
-	require.True(t, ok)
-	require.Equal(t, apperrors.E3003, typed.Code)
+	rel, err := res.Resolve(t.Context(), Request{Target: "linuxarm64"})
+	require.NoError(t, err)
+	require.Equal(t, "linuxarm64", rel.Target)
+	require.Equal(t, "ffmpeg-master-latest-linuxarm64-gpl.tar.xz", rel.AssetName)
+
+	for _, badTarget := range []string{"winarm64", "win32", "darwinarm64"} {
+		_, err := res.Resolve(t.Context(), Request{Target: badTarget})
+		require.Error(t, err, badTarget)
+		typed, ok := apperrors.As(err)
+		require.True(t, ok)
+		require.Equal(t, apperrors.E3003, typed.Code)
+	}
 }
 
 func TestAssetNameConfigurableTemplate(t *testing.T) {
@@ -112,6 +119,9 @@ func TestResolveDefaultsTargetFromCurrentPlatform(t *testing.T) {
 	case "linux/amd64":
 		expectedTarget = "linux64"
 		assetName = "ffmpeg-master-latest-linux64-gpl.tar.xz"
+	case "linux/arm64":
+		expectedTarget = "linuxarm64"
+		assetName = "ffmpeg-master-latest-linuxarm64-gpl.tar.xz"
 	default:
 		t.Skipf("unsupported host %s/%s", runtime.GOOS, runtime.GOARCH)
 	}

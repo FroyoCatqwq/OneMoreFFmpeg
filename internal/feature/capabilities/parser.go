@@ -18,7 +18,7 @@ var (
 	helpAVOptionBareRe  = regexp.MustCompile(`^(\s+)([A-Za-z0-9][A-Za-z0-9._+-]*)\s+(<[^>]+>)\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
 	helpEnumValueNumRe  = regexp.MustCompile(`^(\s+)([A-Za-z0-9._+:-]+)\s+(-?(?:0x[0-9A-Fa-f]+|\d+(?:\.\d+)?))\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
 	helpEnumValueFlagRe = regexp.MustCompile(`^(\s+)([A-Za-z0-9._+:-]+)\s+([A-Za-z.]{4,12})(?:\s+(.*))?$`)
-	helpCLIOptionLineRe = regexp.MustCompile(`^(-[A-Za-z0-9._+-]+(?:\[:<[^>]+>\]|\[:[A-Za-z0-9_]+\])?)(?:\s+(<[^>]*>|[^\s]+))?\s{2,}(.+)$`)
+	helpCLIOptionLineRe = regexp.MustCompile(`^(-[A-Za-z0-9._+?-]+(?:\[:<[^>]+>\]|\[:[A-Za-z0-9_]+\])?)(?:\s+(<[^>]*>|[^\s]+))?\s{2,}(.+)$`)
 	helpOptionRangeRe   = regexp.MustCompile(`\(from\s+([^\s)]+)\s+to\s+([^\s)]+)\)`)
 	helpOptionDefaultRe = regexp.MustCompile(`\(default\s+([^)]+)\)`)
 )

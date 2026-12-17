@@ -62,8 +62,31 @@ func TestEvaluateBaseline(t *testing.T) {
 			wantErr: "i386",
 		},
 		{
-			name: "future arm64 linux glibc 2.31 accepted",
+			name: "linux arm64 glibc 2.31 accepted",
 			info: BaselineInfo{OS: "linux", Arch: "arm64", LibcKind: "glibc", GlibcVersion: "2.31"},
+		},
+		{
+			name:    "linux arm64 glibc 2.27 rejected",
+			info:    BaselineInfo{OS: "linux", Arch: "arm64", LibcKind: "glibc", GlibcVersion: "2.27"},
+			wantErr: "glibc >= 2.28",
+		},
+		{
+			name: "macos 14.0 sonoma arm64 accepted",
+			info: BaselineInfo{OS: "darwin", Arch: "arm64", MacOSVersion: "14.0"},
+		},
+		{
+			name: "macos 15.3 sequoia arm64 accepted",
+			info: BaselineInfo{OS: "darwin", Arch: "arm64", MacOSVersion: "15.3.1"},
+		},
+		{
+			name:    "macos 13.6 ventura arm64 rejected",
+			info:    BaselineInfo{OS: "darwin", Arch: "arm64", MacOSVersion: "13.6.9"},
+			wantErr: "macOS 14.0 (Sonoma)",
+		},
+		{
+			name:    "macos amd64 intel rejected",
+			info:    BaselineInfo{OS: "darwin", Arch: "amd64", MacOSVersion: "14.5"},
+			wantErr: "Apple Silicon (arm64)",
 		},
 	}
 

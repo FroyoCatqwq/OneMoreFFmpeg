@@ -60,8 +60,8 @@ func DefaultRules() Rules {
 		Owner: DefaultOwner, Repo: DefaultRepo, Tag: DefaultTag,
 		APIBase:           "https://api.github.com",
 		AssetTemplate:     `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}{{.Ext}}`,
-		TargetDir:         map[string]string{"win64": "win64", "linux64": "linux64"},
-		Extensions:        map[string]string{"win64": ".zip", "linux64": ".tar.xz"},
+		TargetDir:         map[string]string{"win64": "win64", "linux64": "linux64", "linuxarm64": "linuxarm64"},
+		Extensions:        map[string]string{"win64": ".zip", "linux64": ".tar.xz", "linuxarm64": ".tar.xz"},
 		SnapshotLine:      "master",
 		StableLinePattern: `^n[0-9]+\.[0-9]+$`,
 	}
@@ -69,7 +69,7 @@ func DefaultRules() Rules {
 
 // Request selects one asset from the official release.
 type Request struct {
-	Target       string // "" => current platform (win64|linux64)
+	Target       string // "" => current platform (win64|linux64|linuxarm64)
 	Variant      string // gpl | lgpl | nonfree
 	Linkage      string // static | shared
 	Line         string // "" => snapshot (master); nX.Y => stable (rejected)
@@ -82,8 +82,14 @@ func defaultTarget() (string, error) {
 		return "win64", nil
 	case "linux/amd64":
 		return "linux64", nil
+	case "linux/arm64":
+		return "linuxarm64", nil
+	case "darwin/arm64":
+		return "", apperrors.New(apperrors.E3003,
+			"official FFmpeg-Builds provider does not publish macOS binaries (win64|linux64|linuxarm64); built-in martin-riedl macOS provider lands in v1.3.1-pre2, or register a custom provider via `provider add`").
+			WithDetails(map[string]any{"os": runtime.GOOS, "arch": runtime.GOARCH})
 	default:
-		return "", apperrors.New(apperrors.E3003, "official provider supports x86_64 only (win64|linux64)").
+		return "", apperrors.New(apperrors.E3003, "official provider supports win64|linux64|linuxarm64 only").
 			WithDetails(map[string]any{"os": runtime.GOOS, "arch": runtime.GOARCH})
 	}
 }
@@ -102,8 +108,8 @@ func (r Request) Normalize() (Request, error) {
 	r.Linkage = cmp.Or(strings.ToLower(strings.TrimSpace(r.Linkage)), "static")
 	r.Line = strings.TrimSpace(r.Line)
 	// Default line is applied in Resolve using rules.SnapshotLine (configurable).
-	if r.Target != "win64" && r.Target != "linux64" {
-		return Request{}, apperrors.New(apperrors.E3003, "official provider supports x86_64 only (win64|linux64)").
+	if r.Target != "win64" && r.Target != "linux64" && r.Target != "linuxarm64" {
+		return Request{}, apperrors.New(apperrors.E3003, "official provider supports win64|linux64|linuxarm64 only").
 			WithDetails(map[string]any{"target": r.Target})
 	}
 	switch r.Variant {

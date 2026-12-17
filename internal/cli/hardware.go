@@ -66,6 +66,9 @@ func formatHardwareHuman(data model.HardwareData) string {
 	if data.Host.WindowsBuild > 0 {
 		hostParts = append(hostParts, fmt.Sprintf("build=%d", data.Host.WindowsBuild))
 	}
+	if data.Host.MacOSVersion != "" && !strings.Contains(data.Host.PlatformVersion, data.Host.MacOSVersion) {
+		hostParts = append(hostParts, "macos="+data.Host.MacOSVersion)
+	}
 	if data.Host.WSL {
 		hostParts = append(hostParts, "wsl=true")
 	}

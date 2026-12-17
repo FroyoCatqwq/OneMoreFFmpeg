@@ -27,6 +27,7 @@ func collectHost(ctx context.Context, dataRoot string) model.HardwareHost {
 		X64Level:     baseline.X64Level,
 		GlibcVersion: baseline.GlibcVersion,
 		WindowsBuild: baseline.WindowsBuild,
+		MacOSVersion: baseline.MacOSVersion,
 	}
 	if info, err := host.InfoWithContext(ctx); err == nil && info != nil {
 		h.Platform = strings.TrimSpace(info.Platform)

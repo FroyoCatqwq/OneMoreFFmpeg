@@ -60,6 +60,7 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"win64", "Windows x86_64"},
 			{"linux64", "Linux x86_64"},
+			{"linuxarm64", "Linux ARM64 (aarch64)"},
 		})
 		return true
 	case "--variant":
@@ -226,6 +227,9 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			{"av1_qsv", "Intel QSV AV1 video encoder"},
 			{"h264_vaapi", "VAAPI H.264 video encoder"},
 			{"hevc_vaapi", "VAAPI HEVC video encoder"},
+			{"h264_videotoolbox", "Apple VideoToolbox H.264 video encoder (macOS)"},
+			{"hevc_videotoolbox", "Apple VideoToolbox HEVC video encoder (macOS)"},
+			{"prores_videotoolbox", "Apple VideoToolbox ProRes video encoder (macOS)"},
 			{"libx264", "x264 software H.264 video encoder"},
 			{"libopenh264", "Cisco OpenH264 video encoder"},
 			{"libx265", "x265 software HEVC video encoder"},
@@ -265,6 +269,7 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			{"vaapi", "Linux Video Acceleration API"},
 			{"qsv", "Intel Quick Sync Video"},
 			{"vulkan", "Vulkan Video"},
+			{"videotoolbox", "Apple VideoToolbox (macOS Apple Silicon)"},
 			{"amf", "AMD AMF"},
 			{"opencl", "OpenCL"},
 		})
@@ -337,6 +342,7 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 			{"-crf", "constant rate factor"},
 			{"-c:v", "video codec selector"},
 			{"-b:v", "video bitrate"},
+			{"-s", "video frame size (WxH or abbreviation)"},
 			{"-pix_fmt", "pixel format"},
 			{"-hwaccel", "hardware acceleration"},
 		})

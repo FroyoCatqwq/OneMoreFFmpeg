@@ -2,6 +2,25 @@
 
 > 所属通道：`prerelease` · 分支系列：`1.3.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md)
 
+## [1.3.1-pre1] — 2026-12-17
+
+`v1.3.1` 第一批预览版（Prerelease）：修复 `capabilities inspect` / `topic` / `batch` / `common-args` / `check-args` 无法识别 `-s` 等被 FFmpeg 8/9 `-h long` 省略的常用 CLI 参数；正式扩展 `linux/arm64`（含官方 `FFmpeg-Builds` `linuxarm64` 自动解析）与 `darwin/arm64`（macOS 14 Sonoma+ Apple Silicon 启动期基线门禁、Apple Silicon/VideoToolbox 硬件画像、macOS SMB2/3 共享检测、`~/.zprofile` 支持、原生 GitHub Actions E2E 与 4 平台 GoReleaser 构建产物）。
+
+### Fixed
+- **修复 `capabilities` 全家桶不识别 `-s` 及其他被上游 FFmpeg 隐藏的 CLI 参数**：
+  - 修复 `parser.go` 中 `helpCLIOptionLineRe` 遗漏 `-?` 的正则边界；
+  - 新增 `internal/feature/capabilities/common_args_builtin.go` 兜底 CLI 参数目录（仅在当前 FFmpeg `-h long`/`-h full` 无精确命中时生效，绝不覆盖真实 FFmpeg 输出），完整识别 `-s`（含 `-s:v` 及 `640x360` / `hd720` / `hd1080` / `uhd2160` 等标准分辨率校验与提示）、`-i`、`-aq`、`-vq`、`-nostats`、`-nostdin`、`-noaccurate_seek`、`-noautorotate`、`-noautoscale`、`-noloop`、已弃用的 `-vsync`（提示改用 `-fps_mode`）以及动态 `-no<bool_flag>` 取反标志；
+  - `capabilities topic -s` / `capabilities --help-topic -s` 自动归一化为 `common-args=-s`，`rewriteCapabilitiesCommonArgs` 同步纳入 `topic` / `help-topic`；`check-args` 增加 `-s` 尺寸格式校验与 `-vsync` 弃用告警。
+
+### Added
+- **`linux/arm64` 与 `darwin/arm64`（macOS 14 Sonoma+ Apple Silicon）全栈支持与 4 平台构建**：
+  - **macOS 14 Sonoma+ 启动基线硬门禁**（`internal/infra/platform/requirements_darwin.go`）：仅支持 `darwin/arm64`（拒绝 Intel `darwin/amd64`），启动期通过 `kern.osproductversion` / `sw_vers` 强制校验 macOS `>= 14.0`，不满足返回 `OMF-E1004`；
+  - **Apple Silicon 硬件画像与 VideoToolbox 后端**（`internal/feature/hardware/probe_darwin*.go`、`preflight/catalog.go`）：解析 `system_profiler SPDisplaysDataType -json`（回退 `machdep.cpu.brand_string`），通过 `purego` 动态探测 `VideoToolbox.framework` 与可选 Vulkan/MoltenVK，并在 `preflight` 中识别 `*_videotoolbox` 后端；
+  - **macOS SMB2/SMB3 共享检测**（`internal/feature/preflight/input_smb_darwin*.go`）：通过 `smbutil statshares -a` 校验已挂载 SMB 共享协议版本（禁用 SMB1）与认证状态（禁用 Guest）；
+  - **官方源启用 `linuxarm64`**：`provider/official` 自动将 `linux/arm64` 映射至 `FFmpeg-Builds` 的 `linuxarm64` 资产，并更新 `--target` 与补全项；
+  - **macOS Shell 环境完善**：`env` 在 macOS 上同步管理 `~/.zprofile`（并加入 `rollback_guard` 白名单），数据目录统一沿用 `~/.local/share/onemoreffmpeg`；
+  - **构建与 CI 升级**：`.goreleaser.yaml` 与 `release.yml` 产出 4 平台裸二进制 + 便携包 + SBOM + Provenance（`windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`）；`e2e.yml` 切换分支触发为 `[master, stable]` 并接入原生 `ubuntu-24.04-arm` 与 `macos-14` E2E 矩阵。
+
 ## [1.3.0-pre11] — 2026-12-17
 
 `v1.3.0` 第十一批预览版（Prerelease）：完善 `capabilities formats --match`（及 `topic format=<alias>`）对常用视频容器、图像、音频、字幕与裸码流扩展名的别名探测与关联编码器提示；全面重构所有 `capabilities` 子命令的 `--flags` 过滤引擎（支持滤镜 I/O 拓扑、像素位深/分量、采样格式与声道属性、单字母简写与逗号 AND 组合）；跨平台加固外部命令与管道调用（`jq`/`head`/`more`/`less`/`rg`/`grep`/`awk`/`cut`/`time`），解决 `jq` 错表达式等下游意外断管时的挂起、模板错误泄漏与虚假 `OMF-E7006` 报错。

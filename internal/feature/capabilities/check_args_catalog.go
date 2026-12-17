@@ -217,11 +217,14 @@ func (c *Collector) buildCheckArgsCatalog(ctx context.Context, opts Options, con
 	_ = loadMap("sample_formats", cat.sampleFmts)
 	_ = loadMap("channel_layouts", cat.layouts)
 
-	// Populate known flags from -h full + curated common CLI flags.
+	// Populate known flags from -h full + curated common CLI flags + builtin fallback catalog.
 	for flag := range knownNoValueFlags {
 		cat.knownFlags[flag] = true
 	}
 	for flag := range knownValueFlags {
+		cat.knownFlags[flag] = true
+	}
+	for flag := range builtinCommonArgDefs {
 		cat.knownFlags[flag] = true
 	}
 	for _, opt := range fullHelp.Options {

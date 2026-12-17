@@ -68,6 +68,7 @@ func safeShellProfileForScope(path string, systemScope bool) bool {
 		return samePath(clean, filepath.Join(home, ".profile")) ||
 			samePath(clean, filepath.Join(home, ".bashrc")) ||
 			samePath(clean, filepath.Join(home, ".zshrc")) ||
+			samePath(clean, filepath.Join(home, ".zprofile")) ||
 			samePath(clean, filepath.Join(home, ".config", "fish", "conf.d", "onemoreffmpeg.fish"))
 	}
 	return false

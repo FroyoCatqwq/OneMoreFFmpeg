@@ -5,19 +5,20 @@
 
 所有产物由 GitHub Actions 从源码以 `CGO_ENABLED=0` + `GOAMD64=v2` 构建，附带 `SHA256SUMS.txt`、Syft SPDX SBOM（`*.spdx.json`）与 GitHub Build Provenance Attestation。
 
-> **运行基线要求（`v1.3.0+`）**：
-> - **CPU**：仅支持 **`x86-64-v2`** 及以上（已放弃 `x86-64-v1` 与 `i386`；未来 ARM 仅规划 `arm64`，暂未提供 ARM 产物）；
+> **运行基线要求（`v1.3.0+` / `v1.3.1-pre1+`）**：
+> - **CPU**：`amd64` 仅支持 **`x86-64-v2`** 及以上（已放弃 `x86-64-v1` 与 `i386`）；`arm64` 支持 Linux ARM64 与 Apple Silicon macOS；
 > - **Windows**：**Windows 10 1809 / Windows Server 2019（build 17763）及以上**（x64）；
-> - **Linux**：**`glibc >= 2.28`**（与上游 FFmpeg 一致，拒绝低于 2.28 或 musl）；
+> - **Linux**：**`glibc >= 2.28`**（`amd64` / `arm64`，拒绝低于 2.28 或 musl）；
+> - **macOS（`v1.3.1-pre1+`）**：**macOS 14.0 Sonoma 及以上，仅限 Apple Silicon（`darwin/arm64`）**，不支持 Intel Mac；
 > - 不满足运行基线的主机在启动期直接返回 `OMF-E1004`；详情见 [`系统要求与权限模型`](../reference/SYSTEM_REQUIREMENTS.md)。
 >
-> 本工具只发布 **Windows / Linux 手动下载产物**（裸二进制 + 便携压缩包），**不提供 Scoop、dnf、RPM 等包管理器安装方式**。
+> 本工具只发布 **Windows / Linux / macOS 手动下载产物**（裸二进制 + 便携压缩包），**不提供 Homebrew、Scoop、dnf、RPM 等包管理器安装方式**。
 
 ## 产物形式说明
 
 每个 Release 同时提供两类产物：
-1. **裸二进制**（`one-more-ffmpeg-v<ver>-windows-amd64.exe` / `one-more-ffmpeg-v<ver>-linux-amd64`）：单文件开箱即用，直接兼容 `one-more-ffmpeg update --apply` 原子自更新；
-2. **便携压缩包**（`one-more-ffmpeg-v<ver>-windows-amd64.zip` / `one-more-ffmpeg-v<ver>-linux-amd64.tar.gz`）：完整打包离线手册与许可证文档：
+1. **裸二进制**（`one-more-ffmpeg-v<ver>-windows-amd64.exe` / `one-more-ffmpeg-v<ver>-linux-amd64` / `one-more-ffmpeg-v<ver>-linux-arm64` / `one-more-ffmpeg-v<ver>-darwin-arm64`）：单文件开箱即用，直接兼容 `one-more-ffmpeg update --apply` 原子自更新；
+2. **便携压缩包**（`one-more-ffmpeg-v<ver>-windows-amd64.zip` / `one-more-ffmpeg-v<ver>-linux-amd64.tar.gz` / `one-more-ffmpeg-v<ver>-linux-arm64.tar.gz` / `one-more-ffmpeg-v<ver>-darwin-arm64.tar.gz`）：完整打包离线手册与许可证文档：
    - 根目录：`one-more-ffmpeg[.exe]`、`LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml`
    - `docs/`：`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`release-v<ver>.md`
    - `man/`：`one-more-ffmpeg.1`（Linux 可安装至 `/usr/local/share/man/man1/` 后通过 `man one-more-ffmpeg` 查看）
@@ -39,10 +40,10 @@ Get-FileHash .\one-more-ffmpeg-v1.3.0-windows-amd64.exe -Algorithm SHA256
 .\one-more-ffmpeg-v1.3.0-windows-amd64.exe --proxy socks5://127.0.0.1:1080 one-install
 ```
 
-## Linux（手动下载）
+## Linux（手动下载，`amd64` / `arm64`）
 
 ```bash
-# 下载裸二进制
+# 下载裸二进制（ARM64 请将 linux-amd64 替换为 linux-arm64）
 curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.0/one-more-ffmpeg-v1.3.0-linux-amd64
 curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.0/SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
@@ -61,6 +62,22 @@ curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.0/o
 tar -xzf one-more-ffmpeg-v1.3.0-linux-amd64.tar.gz
 man ./man/one-more-ffmpeg.1
 ```
+
+## macOS Apple Silicon（手动下载，macOS 14 Sonoma+，`v1.3.1-pre1+`）
+
+```bash
+# 使用 curl 下载裸二进制（不带浏览器 Gatekeeper 隔离属性）
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.1-pre1/one-more-ffmpeg-v1.3.1-pre1-darwin-arm64
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.1-pre1/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+chmod +x one-more-ffmpeg-v1.3.1-pre1-darwin-arm64
+./one-more-ffmpeg-v1.3.1-pre1-darwin-arm64 version
+```
+
+> **Gatekeeper 说明**：macOS 产物采用 Go 默认 ad-hoc Mach-O 签名（未经 Apple Developer ID 公证）。通过 `curl` 或 `one-more-ffmpeg update --apply` 下载后可直接运行；若通过 Safari / Chrome 等浏览器下载，首次运行前请执行一次去隔离命令：
+> ```bash
+> xattr -d com.apple.quarantine ./one-more-ffmpeg-v1.3.1-pre1-darwin-arm64
+> ```
 
 ## 校验和验证
 

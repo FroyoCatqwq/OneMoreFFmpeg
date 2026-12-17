@@ -109,27 +109,49 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           WIN_BIN="dist/one-more-ffmpeg_windows_amd64_v2/one-more-ffmpeg.exe"
           LIN_BIN="dist/one-more-ffmpeg_linux_amd64_v2/one-more-ffmpeg"
+          LIN_ARM64_BIN="dist/one-more-ffmpeg_linux_arm64_v8.0/one-more-ffmpeg"
+          DARWIN_ARM64_BIN="dist/one-more-ffmpeg_darwin_arm64_v8.0/one-more-ffmpeg"
           test -f "$WIN_BIN"
           test -f "$LIN_BIN"
+          test -f "$LIN_ARM64_BIN"
+          test -f "$DARWIN_ARM64_BIN"
           cp "$WIN_BIN" "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.exe"
           cp "$LIN_BIN" "dist/one-more-ffmpeg-v${VERSION}-linux-amd64"
+          cp "$LIN_ARM64_BIN" "dist/one-more-ffmpeg-v${VERSION}-linux-arm64"
+          cp "$DARWIN_ARM64_BIN" "dist/one-more-ffmpeg-v${VERSION}-darwin-arm64"
           test -f "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.zip"
           test -f "dist/one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz"
+          test -f "dist/one-more-ffmpeg-v${VERSION}-linux-arm64.tar.gz"
+          test -f "dist/one-more-ffmpeg-v${VERSION}-darwin-arm64.tar.gz"
           test -f "dist/SHA256SUMS.txt"
-          grep -q "one-more-ffmpeg-v${VERSION}-windows-amd64.exe" dist/SHA256SUMS.txt
-          grep -q "one-more-ffmpeg-v${VERSION}-linux-amd64" dist/SHA256SUMS.txt
-          grep -q "one-more-ffmpeg-v${VERSION}-windows-amd64.zip" dist/SHA256SUMS.txt
-          grep -q "one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz" dist/SHA256SUMS.txt
+          for art in \
+            "one-more-ffmpeg-v${VERSION}-windows-amd64.exe" \
+            "one-more-ffmpeg-v${VERSION}-linux-amd64" \
+            "one-more-ffmpeg-v${VERSION}-linux-arm64" \
+            "one-more-ffmpeg-v${VERSION}-darwin-arm64" \
+            "one-more-ffmpeg-v${VERSION}-windows-amd64.zip" \
+            "one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz" \
+            "one-more-ffmpeg-v${VERSION}-linux-arm64.tar.gz" \
+            "one-more-ffmpeg-v${VERSION}-darwin-arm64.tar.gz"; do
+            grep -q "$art" dist/SHA256SUMS.txt
+          done
           file "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.exe" | grep -q 'PE32'
-          file "dist/one-more-ffmpeg-v${VERSION}-linux-amd64" | grep -q 'ELF'
+          file "dist/one-more-ffmpeg-v${VERSION}-linux-amd64" | grep -q 'ELF.*x86-64'
+          file "dist/one-more-ffmpeg-v${VERSION}-linux-arm64" | grep -q 'ELF.*ARM aarch64'
+          file "dist/one-more-ffmpeg-v${VERSION}-darwin-arm64" | grep -q 'Mach-O 64-bit arm64'
           # Verify bundled docs & man page inside portable archives.
-          tar -tzf "dist/one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz" | tee /tmp/tar_list.txt
-          grep -q 'docs/USAGE.md' /tmp/tar_list.txt
-          grep -q 'docs/HOWTO.md' /tmp/tar_list.txt
-          grep -q 'docs/CHANGELOG.md' /tmp/tar_list.txt
-          grep -q "docs/release-v${VERSION}.md" /tmp/tar_list.txt
-          grep -q 'man/one-more-ffmpeg.1' /tmp/tar_list.txt
-          unzip -l "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.zip" | tee /tmp/zip_list.txt
+          for tgz in \
+            "dist/one-more-ffmpeg-v${VERSION}-linux-amd64.tar.gz" \
+            "dist/one-more-ffmpeg-v${VERSION}-linux-arm64.tar.gz" \
+            "dist/one-more-ffmpeg-v${VERSION}-darwin-arm64.tar.gz"; do
+            tar -tzf "$tgz" > /tmp/tar_list.txt
+            grep -q 'docs/USAGE.md' /tmp/tar_list.txt
+            grep -q 'docs/HOWTO.md' /tmp/tar_list.txt
+            grep -q 'docs/CHANGELOG.md' /tmp/tar_list.txt
+            grep -q "docs/release-v${VERSION}.md" /tmp/tar_list.txt
+            grep -q 'man/one-more-ffmpeg.1' /tmp/tar_list.txt
+          done
+          unzip -l "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.zip" > /tmp/zip_list.txt
           grep -q 'docs/USAGE.md' /tmp/zip_list.txt
           grep -q 'docs/HOWTO.md' /tmp/zip_list.txt
           grep -q 'docs/CHANGELOG.md' /tmp/zip_list.txt
@@ -158,6 +180,8 @@ jobs:
           subject-path: |
             dist/one-more-ffmpeg-v*.exe
             dist/one-more-ffmpeg-v*-linux-amd64
+            dist/one-more-ffmpeg-v*-linux-arm64
+            dist/one-more-ffmpeg-v*-darwin-arm64
             dist/one-more-ffmpeg-v*.zip
             dist/one-more-ffmpeg-v*.tar.gz
             dist/SHA256SUMS.txt

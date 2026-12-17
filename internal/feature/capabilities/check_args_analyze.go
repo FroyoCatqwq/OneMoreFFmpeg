@@ -300,6 +300,32 @@ func (c *Collector) analyzeParsedCommand(
 				}
 			}
 
+		case "-s", "-video_size", "-canvas_size":
+			if !opt.hasValue {
+				break
+			}
+			if _, ok := describeVideoSizeValue(opt.value); !ok {
+				diags = append(diags, model.CheckArgsDiagnostic{
+					Severity:   "error",
+					Code:       "invalid_video_size",
+					Token:      opt.flag + " " + opt.value,
+					Message:    fmt.Sprintf("Invalid frame size %q for %s.", opt.value, opt.flag),
+					Suggestion: "Use WxH dimensions (e.g. 640x360, 1280x720, 1920x1080) or a standard FFmpeg size abbreviation (e.g. hd720, hd1080, vga).",
+					DocsURL:    "https://ffmpeg.org/ffmpeg-all.html#Video-Options",
+				})
+				fatalStatic = true
+			}
+
+		case "-vsync":
+			diags = append(diags, model.CheckArgsDiagnostic{
+				Severity:   "warning",
+				Code:       "deprecated_flag",
+				Token:      opt.flag,
+				Message:    "`-vsync` is deprecated in FFmpeg 5.1+ and removed in FFmpeg 8+.",
+				Suggestion: "Replace `-vsync` with `-fps_mode` (e.g. `-fps_mode cfr`, `-fps_mode vfr`, or `-fps_mode passthrough`).",
+				DocsURL:    "https://ffmpeg.org/ffmpeg-all.html#Advanced-Video-options",
+			})
+
 		case "-vf", "-af", "-filter", "-filter_complex", "-lavfi":
 			if !opt.hasValue {
 				break

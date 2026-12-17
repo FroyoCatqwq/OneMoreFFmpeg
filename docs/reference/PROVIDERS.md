@@ -11,7 +11,7 @@
 `resolve`（不带 `--provider`）与 `resolve --provider official` 都走内置 official provider：
 
 - **数据源**：<https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/latest>（由 FFmpeg 官方推荐）；
-- **默认选择**：`master` 最新快照、`gpl` variant、`static` linkage、x86_64（`win64` / `linux64`）；
+- **默认选择**：`master` 最新快照、`gpl` variant、`static` linkage，自动匹配当前平台（`win64` / `linux64` / `linuxarm64`）；macOS Apple Silicon 内置 `martin-riedl` 渠道将在 `v1.3.1-pre2` 合入；
 - **稳定版**：`n*` 版本（如 `n9.0`）的资产命名尚在评估，**暂不支持**，返回 `OMF-E3004`；
 - **系统要求**：工具**不解析**上游 README（它会变化），而是在 resolve 结果的 warning 中给出 README 链接
   <https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme>，请自行查看 Windows 版本 / UCRT、glibc / kernel 要求。
@@ -24,8 +24,8 @@
 |---|---|---|
 | `Owner` / `Repo` / `Tag` | `FFmpeg-Builds` / `FFmpeg-Builds` / `latest` | GitHub 仓库与 tag |
 | `AssetTemplate` | `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}{{.Ext}}` | Go 模板，变量 `.Line/.Target/.Variant/.LinkageSuffix/.Ext` |
-| `TargetDir` | `win64→win64`、`linux64→linux64` | 逻辑 target 到资产 token 的映射 |
-| `Extensions` | `win64→.zip`、`linux64→.tar.xz` | 归档扩展名 |
+| `TargetDir` | `win64→win64`、`linux64→linux64`、`linuxarm64→linuxarm64` | 逻辑 target 到资产 token 的映射 |
+| `Extensions` | `win64→.zip`、`linux64→.tar.xz`、`linuxarm64→.tar.xz` | 归档扩展名 |
 | `SnapshotLine` | `master` | 快照 line token |
 | `StableLinePattern` | `^n[0-9]+\.[0-9]+$` | 稳定版 line（拒绝） |
 
@@ -64,7 +64,7 @@ one-more-ffmpeg install --release release.json --apply   # 默认自动完成 en
 ## 4. 明确不做
 
 - 稳定版（n*）下载安装（待命名规则确定）；
-- 非 x86_64 架构自动解析（已放弃 `i386`/32 位；未来 ARM 仅规划 `arm64`，当前暂不构建）；
+- 32 位架构（`i386` / 32 位 ARM）与 Intel Mac（`darwin/amd64`）；
 - Go API / 插件 / JSON-RPC / C ABI；私有制品库；后台自动更新（用户主动 `update` 已支持）。
 
 详见 [`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md) 与 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)。

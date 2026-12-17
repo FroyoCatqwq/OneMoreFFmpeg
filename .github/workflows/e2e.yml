@@ -2,7 +2,7 @@ name: quality-e2e
 
 on:
   push:
-    branches: [main]
+    branches: [master, stable]
   pull_request:
   schedule:
     # Weekly supply-chain vulnerability and quality check (Mondays 03:00 UTC).
@@ -124,9 +124,19 @@ jobs:
           - os: windows-latest
             binary: dist/one-more-ffmpeg-windows-amd64.exe
             goos: windows
+            goarch: amd64
           - os: ubuntu-latest
             binary: dist/one-more-ffmpeg-linux-amd64
             goos: linux
+            goarch: amd64
+          - os: ubuntu-24.04-arm
+            binary: dist/one-more-ffmpeg-linux-arm64
+            goos: linux
+            goarch: arm64
+          - os: macos-14
+            binary: dist/one-more-ffmpeg-darwin-arm64
+            goos: darwin
+            goarch: arm64
     steps:
       - uses: actions/checkout@v7
 
@@ -142,10 +152,15 @@ jobs:
         shell: bash
         env:
           GOOS: ${{ matrix.goos }}
-          GOARCH: amd64
+          GOARCH: ${{ matrix.goarch }}
         run: |
           mkdir -p dist
           go build -trimpath -o "${{ matrix.binary }}" ./cmd/one-more-ffmpeg
+
+      - name: Go unit tests on native arm64 / macOS runner
+        if: matrix.goarch == 'arm64'
+        shell: bash
+        run: go test -count=1 ./...
 
       - name: pytest e2e (full suite, snapshots on, benchmarks off)
         shell: bash
@@ -175,8 +190,8 @@ jobs:
           uv run --python ${{ env.PYTHON_VERSION }} --with-requirements test/e2e/requirements.txt
           robot --outputdir test/e2e/results/robot test/e2e/robot
 
-      - name: Bats e2e (Linux)
-        if: runner.os == 'Linux'
+      - name: Bats e2e (POSIX)
+        if: runner.os == 'Linux' || runner.os == 'macOS'
         shell: bash
         env:
           OMF_BINARY: ${{ github.workspace }}/${{ matrix.binary }}

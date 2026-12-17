@@ -12,6 +12,7 @@ type HardwareHost struct {
 	X64Level        int    `json:"x64_level,omitempty"`
 	GlibcVersion    string `json:"glibc_version,omitempty"`
 	WindowsBuild    uint32 `json:"windows_build,omitempty"`
+	MacOSVersion    string `json:"macos_version,omitempty"`
 	WSL             bool   `json:"wsl,omitempty"`
 	Container       bool   `json:"container,omitempty"`
 	MountFS         string `json:"mount_fs,omitempty"`

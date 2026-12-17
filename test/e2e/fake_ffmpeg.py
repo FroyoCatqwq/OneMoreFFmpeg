@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 FAKE_GO = r'''package main
@@ -221,11 +222,12 @@ def build_fake_trio(directory: Path) -> Path:
     host_arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(
         os.uname().machine if hasattr(os, "uname") else "", "amd64"
     )
+    host_os = "windows" if os.name == "nt" else ("darwin" if sys.platform == "darwin" else "linux")
     env = dict(
         os.environ,
         GO111MODULE="off",
         CGO_ENABLED="0",
-        GOOS="windows" if os.name == "nt" else "linux",
+        GOOS=host_os,
         GOARCH=host_arch,
     )
     subprocess.run(["go", "build", "-o", str(executable), str(source)], check=True, env=env, timeout=180)
