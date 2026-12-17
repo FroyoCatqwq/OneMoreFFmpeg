@@ -49,9 +49,13 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		}
 		return true
 	case "--provider":
-		items := [][2]string{
-			{official.ProviderID, "official FFmpeg-Builds provider (Windows/Linux default)"},
-			{martinriedl.ProviderID, "Martin Riedl static builds (macOS default, optional on Linux with --allow-nonfree)"},
+		hostScoped := isHostScopedInstallCmd(cmdName)
+		var items [][2]string
+		if !hostScoped || app.ValidateHostProvider(official.ProviderID) == nil {
+			items = append(items, [2]string{official.ProviderID, "official FFmpeg-Builds provider (Windows/Linux default)"})
+		}
+		if !hostScoped || app.ValidateHostProvider(martinriedl.ProviderID) == nil {
+			items = append(items, [2]string{martinriedl.ProviderID, "Martin Riedl static builds (macOS default, optional on Linux with --allow-nonfree)"})
 		}
 		if custom, err := loadCustomProviders(); err == nil {
 			for _, entry := range custom {
@@ -67,12 +71,26 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		})
 		return true
 	case "--target":
-		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+		allTargets := [][2]string{
 			{"win64", "Windows x86_64"},
 			{"linux64", "Linux x86_64"},
 			{"linuxarm64", "Linux ARM64 (aarch64)"},
 			{"macos-arm64", "macOS 14+ Apple Silicon (arm64, martin-riedl)"},
-		})
+		}
+		if isHostScopedInstallCmd(cmdName) {
+			if hostTarget, err := app.HostInstallTarget(); err == nil {
+				filtered := make([][2]string, 0, 1)
+				for _, item := range allTargets {
+					if item[0] == hostTarget {
+						filtered = append(filtered, item)
+					}
+				}
+				if len(filtered) > 0 {
+					allTargets = filtered
+				}
+			}
+		}
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, allTargets)
 		return true
 	case "--variant":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
@@ -376,6 +394,15 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		return true
 	default:
 		_ = ctx
+		return false
+	}
+}
+
+func isHostScopedInstallCmd(cmdName string) bool {
+	switch cmdName {
+	case "install", "one-key-install-ffmpeg", "one-install", "one-key-install", "upgrade":
+		return true
+	default:
 		return false
 	}
 }

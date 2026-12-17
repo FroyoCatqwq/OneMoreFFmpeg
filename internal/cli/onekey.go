@@ -44,6 +44,9 @@ func oneKeyInstallCommand() *urfave.Command {
 			if err := rejectOfflineResolveFlags(cmd); err != nil {
 				return err
 			}
+			if err := preflightInstallFlags(cmd); err != nil {
+				return err
+			}
 			netCfg, err := networkConfigFor(ctx, cmd)
 			if err != nil {
 				return err

@@ -50,6 +50,12 @@ func upgradeCommand() *urfave.Command {
 			if err := rejectOfflineResolveFlags(cmd); err != nil {
 				return err
 			}
+			if err := app.ValidateHostInstallTarget(cmd.String("target")); err != nil {
+				return err
+			}
+			if err := app.ValidateHostProvider(cmd.String("provider")); err != nil {
+				return err
+			}
 			dataRoot, err := paths.DataRoot()
 			if err != nil {
 				return err
@@ -76,6 +82,12 @@ func upgradeCommand() *urfave.Command {
 				release, err = loadReleaseFile(path)
 			} else {
 				req := upgradeProviderRequest(ctx, cmd, prev)
+				if err := app.ValidateHostInstallTarget(req.Target); err != nil {
+					return err
+				}
+				if err := app.ValidateHostProvider(req.Provider); err != nil {
+					return err
+				}
 				release, err = resolveReleaseForRequest(ctx, cmd, req)
 			}
 			if err != nil {
@@ -93,6 +105,13 @@ func upgradeCommand() *urfave.Command {
 			timeout, _ := time.ParseDuration(netCfg.Timeout)
 			var progress download.ProgressFactory
 			var stage func(string)
+			var notice func(string)
+			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
+				stderr := stderrFrom(ctx)
+				notice = func(msg string) {
+					_, _ = fmt.Fprintln(stderr, msg)
+				}
+			}
 			if shouldEmitStderrProgress(cmd) {
 				stderr := stderrFrom(ctx)
 				progress = func(label string, total int64) download.Progress {
@@ -138,6 +157,7 @@ func upgradeCommand() *urfave.Command {
 				Warn:                warnToStderr(ctx),
 				Progress:            progress,
 				Stage:               stage,
+				Notice:              notice,
 				Runner:              newInstallRunner(),
 			})
 			if err != nil {
@@ -217,6 +237,8 @@ func formatUpgradeHuman(res app.UpgradeResult) string {
 		}
 		if u.SaveOld {
 			b.WriteString("old version: will be kept (--save-old)\n")
+		} else if u.TrackSwitched {
+			b.WriteString("old version: will be deleted after switch (--save-old is not allowed across tracks)\n")
 		} else {
 			b.WriteString("old version: will be deleted after switch (pass --save-old to keep)\n")
 		}

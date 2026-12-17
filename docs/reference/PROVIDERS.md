@@ -1,6 +1,6 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.3.1 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
+> 状态：v1.3.2 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
 > 默认 provider：Windows / Linux 默认 **official**（FFmpeg-Builds）；macOS 14+ Apple Silicon 默认 **martin-riedl**（`https://ffmpeg.martin-riedl.de/`）；可选：用户自定义 URL。
 > 解析细则：[`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md)；CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
@@ -51,11 +51,12 @@ one-more-ffmpeg one-install --track stable
 one-more-ffmpeg resolve --provider martin-riedl --track stable --allow-nonfree --json
 ```
 
-## 3. 每日构建版（daily）与稳定版（stable）互斥切换规则
+## 3. 每日构建版（daily）与稳定版（stable）互斥切换规则与宿主机平台校验
 
 - 通过 `--track daily|stable`（或 `--release-line master|stable|n9.1`）选择轨道，默认 `daily`；
-- **不能共存**：系统中仅保留一条受管轨道。从 `daily` 切换至 `stable`（或反向切换）时，会先完成新轨道下载、校验、解压、二进制自检、`current` 切换与环境刷新，确认全部成功后再自动删除旧轨道安装目录；
-- 跨轨道切换时禁止使用 `upgrade --save-old` 与 `install --no-current`（返回 `OMF-E7001`）；不带 `--track` 执行 `upgrade` 会自动继承当前已安装轨道。
+- **严格互斥、下载前拦截**：系统中仅保留一条受管轨道。若已安装对立轨道，执行 `one-install` / `install` 会在**任何网络请求与下载前**直接返回 `OMF-E7001`，引导改用 `upgrade --track <daily|stable>` 或先执行 `one-uninstall`；
+- **专用切换入口（`upgrade --track`）**：通过 `upgrade --track stable`（或 `daily`）切换时，会在下载前于 `stderr` 明确提示将替换并删除旧轨道，随后完成新轨道下载、校验、解压、二进制自检、`current` 切换与环境刷新，全部成功后再自动删除旧轨道安装目录；跨轨道切换禁止 `--save-old` 与 `--no-current`（返回 `OMF-E7001`）；不带 `--track` 执行 `upgrade` 会自动继承当前已安装轨道；
+- **宿主机架构硬校验**：`install`、`one-install` 与 `upgrade` 强制校验 `--target`（含离线 `--release` JSON 的 `target`）及内置 provider 必须与当前宿主机架构一致，否则在下载前直接返回 `OMF-E3003`；跨平台解析与离线下载请使用 `resolve --target ...` 与 `download --target ...`。
 
 ## 4. 自定义 provider（可选）
 

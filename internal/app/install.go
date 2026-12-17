@@ -43,6 +43,7 @@ type InstallRequest struct {
 	NoCurrent                 bool
 	EmitLock                  bool
 	AllowNonfree              bool
+	AllowTrackSwitch          bool
 	DeferOpposingTrackCleanup bool
 	Warn                      func(string)
 	Progress                  download.ProgressFactory
@@ -54,12 +55,20 @@ type InstallRequest struct {
 // InstallRelease coordinates consent checks, archive resolution/download,
 // the single DataRoot transaction lock (when Apply is true), and installation.
 func InstallRelease(ctx context.Context, req InstallRequest) (model.InstallData, error) {
+	if err := ValidateHostInstallTarget(req.Release.Target); err != nil {
+		return model.InstallData{}, err
+	}
 	if req.Release.LicenseHint == "nonfree" || provider.IsNonfreeVariant(req.Release.Variant) {
 		if !req.AllowNonfree {
 			return model.InstallData{}, apperrors.New(apperrors.E7001, "nonfree binaries require --allow-nonfree").WithDetails(map[string]any{
 				"provider": req.Release.Provider,
 				"asset":    req.Release.AssetName,
 			})
+		}
+	}
+	if !req.AllowTrackSwitch {
+		if err := CheckTrackConflict(req.DataRoot, req.Release.Channel, install.TargetDir(req.DataRoot, req.Release)); err != nil {
+			return model.InstallData{}, err
 		}
 	}
 	if req.Apply && req.NoCurrent {

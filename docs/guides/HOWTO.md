@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg（`v1.3.1` 正式版）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
+> 面向第一次使用 OneMoreFFmpeg（`v1.3.2` 正式版）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
 > 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ---
@@ -19,7 +19,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
-> - **裸二进制**（`one-more-ffmpeg-v1.3.1-windows-amd64.exe` / `one-more-ffmpeg-v1.3.1-linux-amd64` / `one-more-ffmpeg-v1.3.1-linux-arm64` / `one-more-ffmpeg-v1.3.1-darwin-arm64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
+> - **裸二进制**（`one-more-ffmpeg-v1.3.2-windows-amd64.exe` / `one-more-ffmpeg-v1.3.2-linux-amd64` / `one-more-ffmpeg-v1.3.2-linux-arm64` / `one-more-ffmpeg-v1.3.2-darwin-arm64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
 > - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`release-<tag>.md`）与 `man/one-more-ffmpeg.1`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
 
 ### 必须先懂的 5 个词
@@ -39,12 +39,12 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ## 2. 最短正确流程（Linux）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.3.1-linux-amd64`（ARM64 或 macOS 14+ Apple Silicon 对应 `linux-arm64` / `darwin-arm64`）。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.3.2-linux-amd64`（ARM64 或 macOS 14+ Apple Silicon 对应 `linux-arm64` / `darwin-arm64`）。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.3.1-linux-amd64
-alias omf=./one-more-ffmpeg-v1.3.1-linux-amd64
+chmod +x one-more-ffmpeg-v1.3.2-linux-amd64
+alias omf=./one-more-ffmpeg-v1.3.2-linux-amd64
 
 # 1) 确认能跑
 omf version
@@ -90,11 +90,11 @@ one-more-ffmpeg doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.3.1-windows-amd64.exe`，在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.3.2-windows-amd64.exe`，在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.3.1-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.3.2-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -255,7 +255,7 @@ omf install --release release.json --apply --force  # 再干净地装一次
 
 ```bash
 omf resolve --json > release.json                      # 默认 daily 快照
-omf resolve --track stable --json > release-stable.json # 实验性：上游最新稳定版（与 daily 互斥，切换时自动清理旧轨道）
+omf resolve --track stable --json > release-stable.json # 实验性：上游最新稳定版（与 daily 互斥；已装对立轨道时需用 upgrade --track 切换或先 one-uninstall）
 omf resolve --target linuxarm64 --json > release.json  # 明确平台（win64/linux64/linuxarm64/macos-arm64）
 omf download --release release.json
 omf install --release release.json --apply

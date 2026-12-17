@@ -273,6 +273,26 @@
 
 ---
 
+## v1.3.2 — RHEL 8 刚发完版就被抓包的“假互斥”与“Linux 狂下 macOS 包”
+
+### 遇到的艰难与问题
+刚庆祝完 `v1.3.1` 全平台绿灯发布，还收到一张阳光海滩图准备歇会儿，结果在真实 AlmaLinux / RHEL 8 基线机上一实测，立马被拍回来两个扎心 Bug：
+1. **“事后清理”被用户当成“根本没互斥”**：`v1.3.1` 写的是“先下载、再安装、最后把旧轨道删掉”。结果已经装了 `daily` 的机器上一敲 `one-install --track stable`，啥提示没有直接唰唰开下 61 MiB 压缩包；敲 `upgrade --track stable` 也一声不吭直接开下，用户看着进度条直接 `Ctrl+C`——从体验上看，这跟压根没做互斥有啥区别？！
+2. **Linux x64 主机居然能开下 `macos-arm64` 构建**：`one-install` / `install` / `upgrade` 共用了 `resolve` 的 `--target` 参数，但从来没校验 `--target`（以及离线 `--release` JSON 里的 `target`）是不是当前宿主机能跑的架构！结果 RHEL 8 上敲 `one-install --provider martin-riedl --target macos-arm64 --allow-nonfree`，它老老实实就开始下 macOS 的 `ffmpeg.zip` 了。
+3. **顺手还摸出三个边角料**：错误文案一不小心写了 218 字符直接撞穿 `contracts.ErrorObjectFieldsAreValid` 的 200 字符硬红线被降级成 `OMF-E9001`；`upgrade` 的 Step 1 漏透传了 `MinSpeedBytesPerSec` 与 `Stage` 回调；`upgrade --track stable --dry-run` 明明不允许 `--save-old` 却还在下面提示 `pass --save-old to keep`！
+
+### 怎么修的
+- 新增 `internal/app/target.go`（`HostInstallTarget`、`ValidateHostInstallTarget`、`ValidateHostProvider`），在 `install` / `one-install` / `upgrade` 的 CLI 入口和 `app` 层（覆盖在线与离线 `--release`）双层把关，异构 `--target` 与不兼容内置 provider 在任何网络请求前直接秒拒 `OMF-E3003`；同时保留 `resolve` / `download` 的跨平台能力，并收窄安装/升级命令的 Shell 动态补全范围。
+- 新增 `app.CheckTrackConflict` + `InstallRequest.AllowTrackSwitch`：`one-install` / `install` 检测到已装对立轨道时**下载前直接拒绝对立安装（`OMF-E7001`）**，明确提示改用 `upgrade --track <daily|stable>` 或先 `one-uninstall`；`upgrade` 作为唯一跨轨道切换入口，下载前向 `stderr` 输出 `switching track: <old> -> <new>` 明确预告，修正 `--dry-run` 提示文案并补齐 `MinSpeedBytesPerSec`/`Stage` 透传。
+- 把所有跨平台测试 fixture 改用 `app.HostInstallTarget()` 消除写死 `"win64"`/`"linux64"`，扩充 Go 单测 + CLI 集成测试 + E2E 回归测试，并直接推到真实 RHEL 8 虚拟机上按用户原命令逐条验绿。
+
+### 想骂 / 看啥不爽
+- **永远不要用“事后悄悄删掉”来糊弄用户的“互斥”预期！** 在终端里没等用户看到任何警告就开始狂拉 60 MiB 压缩包，换谁都会直接按 `Ctrl+C` 骂一句“互斥压根没生效”。安全感永远来自**动手前就把话说明白，或者直接拦下来**！
+- **复用 flag 集合（`providerFlags()`）真是把双刃剑**：当初省事让 `resolve`、`download`、`install`、`one-install`、`upgrade` 共用同一套 `--target`，结果忘了“能解析/下载跨平台归档”不等于“能把 macOS 的 Mach-O 二进制装进 RHEL 8 里跑”！以后复用 flag 必须逐命令检查语义边界。
+- 夸一句自己的契约测试：**`ErrorObjectFieldsAreValid` 的 200 字符上限门禁这次真立功了！** 要不是单测一跑立刻报 `OMF-E9001`，一条啰嗦过头的错误提示就差点溜进正式版里。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

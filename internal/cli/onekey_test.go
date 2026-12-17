@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -45,10 +46,8 @@ func buildCLIReleaseAndArchive(t *testing.T, fake *testutil.FakeFFmpeg) (release
 	require.NoError(t, err)
 	sha := checksum.SumHex(payload)
 
-	target := "linux64"
-	if runtime.GOOS == "windows" {
-		target = "win64"
-	}
+	target, err := app.HostInstallTarget()
+	require.NoError(t, err)
 	release := model.Release{
 		Schema:          model.ReleaseSchema,
 		Provider:        "custom",

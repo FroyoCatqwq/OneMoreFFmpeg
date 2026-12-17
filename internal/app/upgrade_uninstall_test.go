@@ -50,10 +50,7 @@ func buildTaggedArchive(t *testing.T, fake *testutil.FakeFFmpeg, marker string) 
 }
 
 func taggedRelease(providerID, tag, assetName, sha, variant, linkage string) model.Release {
-	target := "linux64"
-	if runtime.GOOS == "windows" {
-		target = "win64"
-	}
+	target := testHostTarget()
 	return model.Release{
 		Schema:          model.ReleaseSchema,
 		Provider:        providerID,

@@ -45,6 +45,9 @@ func installCommand() *urfave.Command {
 			if err := rejectOfflineResolveFlags(cmd); err != nil {
 				return err
 			}
+			if err := preflightInstallFlags(cmd); err != nil {
+				return err
+			}
 			var release model.Release
 			var err error
 			if path := strings.TrimSpace(cmd.String("release")); path != "" {
@@ -164,4 +167,27 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 
 func newInstallRunner() ffexec.Runner {
 	return ffexec.Runner{Timeout: 15 * time.Second}
+}
+
+// preflightInstallFlags fails fast before any network call when install or
+// one-install is invoked with a foreign target, an incompatible built-in
+// provider, or a release track opposing an already-installed managed build.
+func preflightInstallFlags(cmd *urfave.Command) error {
+	if err := app.ValidateHostInstallTarget(cmd.String("target")); err != nil {
+		return err
+	}
+	if err := app.ValidateHostProvider(cmd.String("provider")); err != nil {
+		return err
+	}
+	if strings.TrimSpace(cmd.String("release")) != "" {
+		return nil
+	}
+	if err := app.ValidateTrackFlag(cmd.String("track")); err != nil {
+		return err
+	}
+	dataRoot, err := paths.DataRoot()
+	if err != nil {
+		return err
+	}
+	return app.CheckTrackConflict(dataRoot, app.InferRequestedTrack(cmd.String("track"), cmd.String("release-line")), "")
 }

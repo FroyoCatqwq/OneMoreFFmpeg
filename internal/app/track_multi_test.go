@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -73,10 +72,7 @@ func TestMultiArchiveDownloadAndInstallTrio(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	target := "linux64"
-	if runtime.GOOS == "windows" {
-		target = "win64"
-	}
+	target := testHostTarget()
 	release := model.Release{
 		Schema:          model.ReleaseSchema,
 		Provider:        "martin-riedl",
@@ -147,7 +143,41 @@ func TestDailyAndStableTracksAreMutuallyExclusive(t *testing.T) {
 	require.Equal(t, "daily", resDaily.Install.Channel)
 	require.DirExists(t, resDaily.Install.RootDir)
 
-	// 2) Switching via upgrade --save-old across opposing tracks is forbidden.
+	// 2) Attempting to install the opposing track via OneKeyInstall or InstallRelease
+	// must fail fast (before download/install) in both dry-run and apply modes.
+	for _, apply := range []bool{false, true} {
+		_, err = app.OneKeyInstall(t.Context(), app.OneKeyInstallRequest{
+			Install: app.InstallRequest{
+				DataRoot:     dataRoot,
+				Release:      stableRel,
+				ArtifactPath: stableArchive,
+				Apply:        apply,
+				Runner:       runner,
+			},
+			NoEnv: true,
+		})
+		require.Error(t, err)
+		typed, ok := apperrors.As(err)
+		require.True(t, ok)
+		require.Equal(t, apperrors.E7001, typed.Code)
+		require.Contains(t, typed.Message, "upgrade --track stable")
+		require.DirExists(t, resDaily.Install.RootDir, "rejected one-install must leave daily untouched")
+
+		_, err = app.InstallRelease(t.Context(), app.InstallRequest{
+			DataRoot:     dataRoot,
+			Release:      stableRel,
+			ArtifactPath: stableArchive,
+			Apply:        apply,
+			NoCurrent:    apply,
+			Runner:       runner,
+		})
+		require.Error(t, err)
+		typed, ok = apperrors.As(err)
+		require.True(t, ok)
+		require.Equal(t, apperrors.E7001, typed.Code)
+	}
+
+	// 3) Switching via upgrade --save-old across opposing tracks is forbidden.
 	_, err = app.Upgrade(t.Context(), app.UpgradeRequest{
 		DataRoot:     dataRoot,
 		Release:      stableRel,
@@ -163,49 +193,58 @@ func TestDailyAndStableTracksAreMutuallyExclusive(t *testing.T) {
 	require.Equal(t, apperrors.E7001, typed.Code)
 	require.DirExists(t, resDaily.Install.RootDir, "rejected switch must leave daily untouched")
 
-	// 3) Switching via install --no-current across opposing tracks is forbidden.
-	_, err = app.InstallRelease(t.Context(), app.InstallRequest{
+	// 4) Switch daily -> stable via Upgrade; emits upfront notice and removes daily automatically.
+	var notices []string
+	upStable, err := app.Upgrade(t.Context(), app.UpgradeRequest{
 		DataRoot:     dataRoot,
 		Release:      stableRel,
 		ArtifactPath: stableArchive,
 		Apply:        true,
-		NoCurrent:    true,
+		NoEnv:        true,
+		Notice:       func(msg string) { notices = append(notices, msg) },
 		Runner:       runner,
 	})
-	require.Error(t, err)
-	typed, ok = apperrors.As(err)
-	require.True(t, ok)
-	require.Equal(t, apperrors.E7001, typed.Code)
-
-	// 4) Switch from daily -> stable via OneKeyInstall; daily must be removed automatically.
-	resStable, err := app.OneKeyInstall(t.Context(), app.OneKeyInstallRequest{
-		Install: app.InstallRequest{
-			DataRoot:     dataRoot,
-			Release:      stableRel,
-			ArtifactPath: stableArchive,
-			Apply:        true,
-			Runner:       runner,
-		},
-		NoEnv: true,
-	})
 	require.NoError(t, err)
-	require.Equal(t, "stable", resStable.Install.Channel)
-	require.Equal(t, []string{resDaily.Install.RootDir}, resStable.Install.RemovedOpposingTracks)
+	require.True(t, upStable.Upgrade.TrackSwitched)
+	require.Equal(t, "daily", upStable.Upgrade.PreviousChannel)
+	require.Equal(t, "stable", upStable.Upgrade.NewChannel)
+	require.True(t, upStable.Upgrade.OldRemoved)
 	require.NoDirExists(t, resDaily.Install.RootDir)
-	require.DirExists(t, resStable.Install.RootDir)
+	require.DirExists(t, upStable.Upgrade.NewRootDir)
+	require.Len(t, notices, 1)
+	require.Contains(t, notices[0], "switching track: daily -> stable")
 
 	managed, err := app.ListManagedInstallations(dataRoot)
 	require.NoError(t, err)
 	require.Len(t, managed, 1)
 	require.Equal(t, "stable", managed[0].EffectiveChannel())
 
-	// 5) Switch back stable -> daily via Upgrade; stable must be removed cleanly.
+	// 5) Trying OneKeyInstall with daily while stable is installed must also fail fast.
+	_, err = app.OneKeyInstall(t.Context(), app.OneKeyInstallRequest{
+		Install: app.InstallRequest{
+			DataRoot:     dataRoot,
+			Release:      dailyRel,
+			ArtifactPath: dailyArchive,
+			Apply:        true,
+			Runner:       runner,
+		},
+		NoEnv: true,
+	})
+	require.Error(t, err)
+	typed, ok = apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E7001, typed.Code)
+	require.Contains(t, typed.Message, "upgrade --track daily")
+
+	// 6) Switch back stable -> daily via Upgrade; emits upfront notice and removes stable cleanly.
+	notices = nil
 	upRes, err := app.Upgrade(t.Context(), app.UpgradeRequest{
 		DataRoot:     dataRoot,
 		Release:      dailyRel,
 		ArtifactPath: dailyArchive,
 		Apply:        true,
 		NoEnv:        true,
+		Notice:       func(msg string) { notices = append(notices, msg) },
 		Runner:       runner,
 	})
 	require.NoError(t, err)
@@ -213,8 +252,10 @@ func TestDailyAndStableTracksAreMutuallyExclusive(t *testing.T) {
 	require.Equal(t, "stable", upRes.Upgrade.PreviousChannel)
 	require.Equal(t, "daily", upRes.Upgrade.NewChannel)
 	require.True(t, upRes.Upgrade.OldRemoved)
-	require.NoDirExists(t, resStable.Install.RootDir)
+	require.NoDirExists(t, upStable.Upgrade.NewRootDir)
 	require.DirExists(t, upRes.Upgrade.NewRootDir)
+	require.Len(t, notices, 1)
+	require.Contains(t, notices[0], "switching track: stable -> daily")
 
 	managed, err = app.ListManagedInstallations(dataRoot)
 	require.NoError(t, err)

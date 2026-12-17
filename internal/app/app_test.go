@@ -41,6 +41,14 @@ func buildTestArchive(t *testing.T, fake *testutil.FakeFFmpeg) (string, string) 
 	return archivePath, checksum.SumHex(payload)
 }
 
+func testHostTarget() string {
+	target, err := app.HostInstallTarget()
+	if err != nil {
+		return "linux64"
+	}
+	return target
+}
+
 func testRelease(sha string) model.Release {
 	return model.Release{
 		Schema:          model.ReleaseSchema,
@@ -55,7 +63,7 @@ func testRelease(sha string) model.Release {
 		AssetSHA256:     sha,
 		Variant:         "gpl",
 		Linkage:         "static",
-		Target:          "linux64",
+		Target:          testHostTarget(),
 		LicenseHint:     "gpl",
 		Redistributable: true,
 	}

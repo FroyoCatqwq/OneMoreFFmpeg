@@ -186,7 +186,26 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
     assert d_inst["channel"] == "daily"
     assert Path(d_inst["root_dir"]).is_dir()
 
-    # 2. Attempting upgrade --save-old across daily -> stable is forbidden.
+    # 2. Attempting one-install or install with the opposing track fails fast
+    # BEFORE downloading/installing (both offline --release and online --track).
+    assert_error(
+        cli.run("one-install", "--track", "stable", "--json"),
+        "OMF-E7001",
+        2,
+    )
+    assert_error(
+        cli.run("one-install", "--release", str(stable_file), "--artifact", str(stable_zip), "--no-env", "--json"),
+        "OMF-E7001",
+        2,
+    )
+    assert_error(
+        cli.run("install", "--release", str(stable_file), "--artifact", str(stable_zip), "--no-env", "--apply", "--json"),
+        "OMF-E7001",
+        2,
+    )
+    assert Path(d_inst["root_dir"]).is_dir()
+
+    # 3. Attempting upgrade --save-old across daily -> stable is forbidden.
     assert_error(
         cli.run(
             "upgrade",
@@ -203,7 +222,7 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
     )
     assert Path(d_inst["root_dir"]).is_dir()
 
-    # 3. Switch daily -> stable via upgrade; daily directory is removed automatically.
+    # 4. Switch daily -> stable via upgrade; daily directory is removed automatically.
     up_stable = assert_result(
         cli.run(
             "upgrade",
@@ -224,13 +243,79 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
     assert not Path(d_inst["root_dir"]).exists()
     assert Path(up_stable["new_root_dir"]).is_dir()
 
-    # 4. Switch stable -> daily via one-install; stable directory is removed automatically.
-    back_daily = assert_result(
-        cli.run("one-install", "--release", str(daily_file), "--artifact", str(daily_zip), "--no-env", "--json"),
-        "one-key-install-ffmpeg",
-        "onemoreffmpeg.install/v1",
+    # 5. Attempting one-install with daily while stable is installed fails fast too.
+    assert_error(
+        cli.run("one-install", "--track", "daily", "--json"),
+        "OMF-E7001",
+        2,
     )
-    assert back_daily["channel"] == "daily"
-    assert up_stable["new_root_dir"] in back_daily.get("removed_opposing_tracks", [])
+    assert_error(
+        cli.run("one-install", "--release", str(daily_file), "--artifact", str(daily_zip), "--no-env", "--json"),
+        "OMF-E7001",
+        2,
+    )
+
+    # 6. Switch stable -> daily via human-mode upgrade; emits upfront switch notice
+    # on stderr and removes stable directory automatically.
+    back_res = cli.run(
+        "upgrade",
+        "--release",
+        str(daily_file),
+        "--artifact",
+        str(daily_zip),
+        "--no-env",
+    )
+    assert back_res.returncode == 0, back_res.stderr
+    assert "switching track: stable -> daily" in back_res.stderr
+    assert "track:    stable -> daily" in back_res.stdout
     assert not Path(up_stable["new_root_dir"]).exists()
-    assert Path(back_daily["root_dir"]).is_dir()
+
+
+def test_install_and_upgrade_reject_foreign_target_and_scope_completions(cli, tmp_path: Path):
+    host = _host_target()
+    foreign = "macos-arm64" if host != "macos-arm64" else "linux64"
+
+    # CLI flags reject foreign targets immediately before any network resolution.
+    for args in (
+        ("one-install", "--track", "stable", "--provider", "martin-riedl", "--target", foreign, "--allow-nonfree", "--json"),
+        ("install", "--target", foreign, "--json"),
+        ("upgrade", "--target", foreign, "--json"),
+    ):
+        assert_error(cli.run(*args), "OMF-E3003", 1)
+
+    # Offline release JSON with foreign target is also rejected.
+    foreign_rel = {
+        "schema": "onemoreffmpeg.release/v1",
+        "provider": "martin-riedl",
+        "repository": "ffmpeg.martin-riedl.de",
+        "channel": "stable",
+        "release_tag": "9.1",
+        "release_id": "1795207104_9.1",
+        "published_at": "2026-11-20T20:38:24Z",
+        "asset_name": "ffmpeg.zip",
+        "asset_url": "https://example.invalid/ffmpeg.zip",
+        "asset_sha256": "a" * 64,
+        "variant": "gpl",
+        "linkage": "static",
+        "target": foreign,
+        "license_hint": "gpl",
+        "redistributable": True,
+    }
+    rel_file = tmp_path / "foreign.json"
+    rel_file.write_text(json.dumps(foreign_rel), encoding="utf-8")
+    assert_error(cli.run("one-install", "--release", str(rel_file), "--json"), "OMF-E3003", 1)
+    assert_error(cli.run("install", "--release", str(rel_file), "--json"), "OMF-E3003", 1)
+
+    # Host-scoped completion on install/one-install/upgrade suggests only current host target.
+    for cmd in ("one-install", "install", "upgrade"):
+        r = cli.run(cmd, "--target", "", "--generate-shell-completion")
+        assert r.returncode == 0
+        assert f"{host}:" in r.stdout
+        assert f"{foreign}:" not in r.stdout
+
+    # resolve and download keep cross-platform target completions.
+    for cmd in ("resolve", "download"):
+        r = cli.run(cmd, "--target", "", "--generate-shell-completion")
+        assert r.returncode == 0
+        assert f"{host}:" in r.stdout
+        assert f"{foreign}:" in r.stdout

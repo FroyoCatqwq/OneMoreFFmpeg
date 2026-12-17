@@ -22,8 +22,8 @@ import (
 func providerFlags() []urfave.Flag {
 	return []urfave.Flag{
 		&urfave.StringFlag{Name: "provider", Usage: "provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id"},
-		&urfave.StringFlag{Name: "track", Usage: "release track: daily (default) | stable (experimental; cannot coexist with daily)"},
-		&urfave.StringFlag{Name: "target", Usage: "win64|linux64|linuxarm64|macos-arm64 (default: current platform)"},
+		&urfave.StringFlag{Name: "track", Usage: "release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)"},
+		&urfave.StringFlag{Name: "target", Usage: "win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)"},
 		&urfave.StringFlag{Name: "variant", Value: "gpl", Usage: "gpl|lgpl|nonfree"},
 		&urfave.StringFlag{Name: "linkage", Value: "static", Usage: "static|shared"},
 		&urfave.BoolFlag{Name: "allow-nonfree", Usage: "accept nonfree binaries (local use only)"},

@@ -8,7 +8,7 @@
 
 ## 当前稳定版
 
-- **最新版本**：**[`v1.3.1`](stable/1.3/release-v1.3.1.md)**（2026-12-17）
+- **最新版本**：**[`v1.3.2`](stable/1.3/release-v1.3.2.md)**（2026-12-17）
 - **1.3.x 正式版变更日志**：[`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md)
 - **分支策略**：`stable` 分支为默认分支，承载经过充分测试与验证的稳定特性与正式版；`master` 分支承载最新功能、预览版与开发中改动（不再额外创建特性/版本分支）。
 
@@ -18,7 +18,7 @@
 
 | 系列 | 变更日志 | 发布说明（Release Notes） |
 |---|---|---|
-| **1.3.x**（当前稳定） | [`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md) | [`release-v1.3.1.md`](stable/1.3/release-v1.3.1.md) · [`release-v1.3.0.md`](stable/1.3/release-v1.3.0.md) |
+| **1.3.x**（当前稳定） | [`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md) | [`release-v1.3.2.md`](stable/1.3/release-v1.3.2.md) · [`release-v1.3.1.md`](stable/1.3/release-v1.3.1.md) · [`release-v1.3.0.md`](stable/1.3/release-v1.3.0.md) |
 | **1.2.x**（历史稳定） | [`stable/1.2/CHANGELOG.md`](stable/1.2/CHANGELOG.md) | [`release-v1.2.14.md`](stable/1.2/release-v1.2.14.md) · [`release-v1.2.13.md`](stable/1.2/release-v1.2.13.md) |
 | **1.1.x**（历史稳定） | [`stable/1.1/CHANGELOG.md`](stable/1.1/CHANGELOG.md) | 详见系列 CHANGELOG（`v1.1.0` – `v1.1.2`） |
 | **1.0.x**（历史稳定） | [`stable/1.0/CHANGELOG.md`](stable/1.0/CHANGELOG.md) | 详见系列 CHANGELOG（`v1.0.1` – `v1.0.3`） |

@@ -2,6 +2,14 @@
 
 > 所属通道：`stable` · 分支系列：`1.3.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.3.x 预览演进记录：[`prerelease/1.3/CHANGELOG.md`](../../prerelease/1.3/CHANGELOG.md)
 
+## [1.3.2] — 2026-12-17
+
+`v1.3.2` 正式版：修复 `v1.3.1` 实测中发现的两个高优先级边界问题——`one-install` / `install` 未在下载前拦截与当前受管安装对立的 `daily`/`stable` 轨道，以及 `install` / `one-install` / `upgrade` 允许指定异构宿主机 `--target` 并开始下载跨平台构建（例如在 Linux x64 上下载 `macos-arm64`）。详见正式发布说明 [`release-v1.3.2.md`](release-v1.3.2.md)。
+
+### Fixed
+- **`daily` 与 `stable` 互斥前移至下载前硬拦截**：`one-install` 与 `install` 在发现已安装对立轨道时立即返回 `OMF-E7001`（零网络请求、零下载），引导改用 `upgrade --track <daily|stable>` 或先执行 `one-uninstall`；`upgrade --track` 在开始下载前向 `stderr` 输出明确的轨道切换与旧版本删除提示，并修正 `--dry-run` 跨轨道预览文案及补齐 `--min-speed`/`Stage` 回调透传。
+- **宿主机平台 `--target` 与内置 provider 硬校验**：`install`、`one-install` 与 `upgrade` 强制校验 `--target` 及离线 `--release` JSON 的 `target` 必须匹配当前宿主机平台（`win64` / `linux64` / `linuxarm64` / `macos-arm64`），同时校验内置 provider 兼容性，不匹配时在任何网络请求前直接返回 `OMF-E3003`；`resolve` 与 `download` 保留跨平台 `--target` 用于离线拉取；同步将 `install`/`one-install`/`upgrade` 的 `--target` 与 `--provider` 动态补全收窄至当前宿主机可用项。
+
 ## [1.3.1] — 2026-12-17
 
 `v1.3.1` 正式版：修复 `capabilities` 全家桶对 `-s` 等上游隐藏 CLI 参数的识别缺陷，正式发布 **`linux/arm64` 与 macOS 14 Sonoma+ Apple Silicon（`darwin/arm64`）** 4 平台构建、原生 CI 与自更新支持，内置 **[Martin Riedl](https://ffmpeg.martin-riedl.de/)** 渠道（基于 `x/net/html` + `goquery` + `htmlquery` 独立 DOM 解析子包与多压缩包合并安装），并新增实验性 **上游稳定版解析与 `daily`/`stable` 互斥切换**。详见正式发布说明 [`release-v1.3.1.md`](release-v1.3.1.md)。

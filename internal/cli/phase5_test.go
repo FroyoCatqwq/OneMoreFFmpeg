@@ -9,8 +9,16 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
+
+func phase5HostTarget(t *testing.T) string {
+	t.Helper()
+	target, err := app.HostInstallTarget()
+	require.NoError(t, err)
+	return target
+}
 
 func TestInstallDryRunJSON(t *testing.T) {
 	phase4Home(t)
@@ -27,7 +35,7 @@ func TestInstallDryRunJSON(t *testing.T) {
 		AssetSHA256:     strings.Repeat("a", 64),
 		Variant:         "gpl",
 		Linkage:         "static",
-		Target:          "win64",
+		Target:          phase5HostTarget(t),
 		LicenseHint:     "gpl",
 		Redistributable: true,
 	}
@@ -96,7 +104,7 @@ func TestInstallRejectsNonfreeWithoutConsent(t *testing.T) {
 		AssetSHA256:     strings.Repeat("b", 64),
 		Variant:         "nonfree",
 		Linkage:         "static",
-		Target:          "win64",
+		Target:          phase5HostTarget(t),
 		LicenseHint:     "nonfree",
 		Redistributable: false,
 	}
@@ -125,7 +133,7 @@ func TestInstallSystemApplyRequiresElevation(t *testing.T) {
 		AssetSHA256:     strings.Repeat("a", 64),
 		Variant:         "gpl",
 		Linkage:         "static",
-		Target:          "win64",
+		Target:          phase5HostTarget(t),
 		LicenseHint:     "gpl",
 		Redistributable: true,
 	}

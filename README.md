@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.3.1`](docs/releases/stable/1.3/release-v1.3.1.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
+- **当前稳定版**：[`v1.3.2`](docs/releases/stable/1.3/release-v1.3.2.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`) · **许可证**：`GPL-3.0-only`
 
@@ -17,15 +17,15 @@
 
 ```bash
 # Linux（amd64 / arm64）或 macOS 14+ Apple Silicon（darwin-arm64）
-chmod +x one-more-ffmpeg-v1.3.1-linux-amd64
-./one-more-ffmpeg-v1.3.1-linux-amd64 one-install
-./one-more-ffmpeg-v1.3.1-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
+chmod +x one-more-ffmpeg-v1.3.2-linux-amd64
+./one-more-ffmpeg-v1.3.2-linux-amd64 one-install
+./one-more-ffmpeg-v1.3.2-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
 ```
 
 ```powershell
 # Windows (PowerShell)
-.\one-more-ffmpeg-v1.3.1-windows-amd64.exe one-install
-.\one-more-ffmpeg-v1.3.1-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
+.\one-more-ffmpeg-v1.3.2-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.3.2-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
 ```
 
 > 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。后续升级 FFmpeg 直接运行 `one-more-ffmpeg upgrade`（自动更新并删除旧版本，加 `--save-old` 保留上一版本）；卸载指定受管版本可直接复制 `detect` 或 `install` 输出的 ID 运行 `one-more-ffmpeg uninstall --installation-id <id> --apply`（加 `--purge` 彻底删除）。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。
@@ -110,7 +110,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
   - 校验 `ffmpeg`/`ffprobe`/`ffplay` 三件套可用性与指纹；多版本并存时，交互终端提示编号选择，非交互 / CI / `--json` 返回候选清单与示例命令。
 - **下载、安装、升级与回滚（`resolve` / `download` / `install` / `upgrade` / `uninstall` / `one-install` / `one-uninstall` / `journal`）**
   - 内置 `official`（FFmpeg-Builds `latest` 快照与实验性 `nX.Y` 稳定版）、`martin-riedl`（`https://ffmpeg.martin-riedl.de/`，macOS Apple Silicon 默认 GPLv3 渠道，Linux 可选 `--allow-nonfree`，支持 `ffmpeg.zip`/`ffprobe.zip`/`ffplay.zip` 多包校验与合并安装）与自定义 URL（直链模式 / 目录模式）来源，全程强制 SHA-256 校验；
-  - 支持 `--track daily|stable`（实验性稳定版，每日构建版与稳定版可切换但不能共存：切换时先验证安装新轨道并切 `current` / 刷新环境，再自动移除对立轨道，跨轨道禁止 `--save-old` 与 `--no-current`）；
+  - 支持 `--track daily|stable`（实验性稳定版，每日构建版与稳定版严格互斥、不可共存：已装对立轨道时 `one-install` / `install` 在下载前直接返回 `OMF-E7001` 阻止下载，需通过 `upgrade --track <daily|stable>` 切换并在下载前明确提示，或先 `one-uninstall`；跨轨道禁止 `--save-old` 与 `--no-current`）；`install` / `one-install` / `upgrade` 强制校验 `--target` 与内置 provider 匹配当前宿主机平台（`OMF-E3003`），跨平台拉取请使用 `resolve` / `download`；
   - 支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、`[network].ca_path` 私密 CA 透传与 `--github-mirror`（`auto` 直连失败自动回退 `gh-proxy` 加速）；
   - 安全解压（支持 256 MiB+ 字典 `.tar.xz`）、版本化安装、`current` 指针管理、事务日志与回滚；
   - 新增 `upgrade` 自更新 FFmpeg（默认自动继承当前安装来源与变体、先校验切换新版本再删除旧版本，传入 `--save-old` 保留上一版本，支持 `--dry-run`/`--check` 预览）；

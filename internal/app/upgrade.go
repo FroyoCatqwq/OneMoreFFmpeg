@@ -55,6 +55,7 @@ type UpgradeRequest struct {
 	Warn                func(string)
 	Progress            download.ProgressFactory
 	Stage               func(string)
+	Notice              func(string)
 	Runner              ffexec.Runner
 }
 
@@ -112,6 +113,9 @@ func ResolveUpgradeCurrent(dataRoot, explicitRoot, installationID string) (Manag
 // is permanently removed ONLY after the new release is verified, switched to
 // `current`, and environment updates succeed.
 func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
+	if err := ValidateHostInstallTarget(req.Release.Target); err != nil {
+		return UpgradeResult{}, err
+	}
 	if !req.NoEnv && req.System {
 		if err := platform.AuthorizeSystemScope(req.AuthorizeSystem, req.Apply); err != nil {
 			return UpgradeResult{}, err
@@ -216,6 +220,7 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 				NoCurrent:           false,
 				EmitLock:            req.EmitLock,
 				AllowNonfree:        req.AllowNonfree,
+				AllowTrackSwitch:    true,
 				Warn:                req.Warn,
 				Progress:            req.Progress,
 				Stage:               req.Stage,
@@ -265,29 +270,49 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		}, nil
 	}
 
+	// Notify the user upfront before downloading when switching between
+	// mutually exclusive daily/stable tracks.
+	if trackSwitched || len(opposing) > 0 {
+		notify := req.Notice
+		if notify == nil {
+			notify = req.Stage
+		}
+		if notify != nil {
+			prevID := prev.InstallationID
+			if prevID == "" {
+				prevID = prev.RootDir
+			}
+			notify(fmt.Sprintf("switching track: %s -> %s (mutually exclusive; existing %s installation %s will be removed after verification)",
+				prevChannel, newChannel, prevChannel, prevID))
+		}
+	}
+
 	// Step 1: Download, verify, extract, validate binaries, switch `current`, and refresh env.
 	// If anything fails here, OneKeyInstall rolls back cleanly and prev.RootDir remains untouched.
 	installRes, err := OneKeyInstall(ctx, OneKeyInstallRequest{
 		Install: InstallRequest{
-			DataRoot:     req.DataRoot,
-			Release:      req.Release,
-			ArtifactPath: req.ArtifactPath,
-			DownloadDir:  req.DownloadDir,
-			MaxBytes:     req.MaxBytes,
-			MaxRedirects: req.MaxRedirects,
-			Timeout:      req.Timeout,
-			Proxy:        req.Proxy,
-			GitHubMirror: req.GitHubMirror,
-			CAPath:       req.CAPath,
-			DisableHTTP3: req.DisableHTTP3,
-			Apply:        true,
-			Force:        installForce,
-			NoCurrent:    false,
-			EmitLock:     req.EmitLock,
-			AllowNonfree: req.AllowNonfree,
-			Warn:         req.Warn,
-			Progress:     req.Progress,
-			Runner:       req.Runner,
+			DataRoot:            req.DataRoot,
+			Release:             req.Release,
+			ArtifactPath:        req.ArtifactPath,
+			DownloadDir:         req.DownloadDir,
+			MaxBytes:            req.MaxBytes,
+			MaxRedirects:        req.MaxRedirects,
+			MinSpeedBytesPerSec: req.MinSpeedBytesPerSec,
+			Timeout:             req.Timeout,
+			Proxy:               req.Proxy,
+			GitHubMirror:        req.GitHubMirror,
+			CAPath:              req.CAPath,
+			DisableHTTP3:        req.DisableHTTP3,
+			Apply:               true,
+			Force:               installForce,
+			NoCurrent:           false,
+			EmitLock:            req.EmitLock,
+			AllowNonfree:        req.AllowNonfree,
+			AllowTrackSwitch:    true,
+			Warn:                req.Warn,
+			Progress:            req.Progress,
+			Stage:               req.Stage,
+			Runner:              req.Runner,
 		},
 		SelfExecutable:  req.SelfExecutable,
 		NoEnv:           req.NoEnv,

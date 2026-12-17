@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,6 +26,57 @@ func NormalizeTrack(channel string) string {
 	default:
 		return "daily"
 	}
+}
+
+// ValidateTrackFlag validates an explicit CLI --track value before preflight
+// mutual-exclusivity checks run. Empty means omitted (default).
+func ValidateTrackFlag(channel string) error {
+	switch strings.ToLower(strings.TrimSpace(channel)) {
+	case "", "daily", "snapshot", "stable", "release":
+		return nil
+	default:
+		return apperrors.New(apperrors.E3004, "unsupported release track; use daily or stable").
+			WithDetails(map[string]any{"channel": channel})
+	}
+}
+
+// InferRequestedTrack derives the effective managed track ("daily" or "stable")
+// from raw CLI --track and --release-line flags prior to online resolution.
+func InferRequestedTrack(channel, releaseLine string) string {
+	if strings.TrimSpace(channel) != "" {
+		return NormalizeTrack(channel)
+	}
+	line := strings.TrimSpace(releaseLine)
+	if strings.EqualFold(line, "stable") || stableTagPattern.MatchString(line) {
+		return "stable"
+	}
+	return "daily"
+}
+
+// CheckTrackConflict fails fast when an opposing managed release track
+// ("daily" vs "stable") is already installed under <data-root>/apps.
+// Install / one-install call this before resolving or downloading so users
+// never start downloading an opposing track unexpectedly.
+func CheckTrackConflict(dataRoot, targetChannel, excludeRoot string) error {
+	opposing, err := FindOpposingTrackInstallations(dataRoot, targetChannel, excludeRoot)
+	if err != nil {
+		return err
+	}
+	if len(opposing) == 0 {
+		return nil
+	}
+	want := NormalizeTrack(targetChannel)
+	existing := opposing[0].EffectiveChannel()
+	hint := fmt.Sprintf("run `one-more-ffmpeg upgrade --track %s` to switch tracks, or `one-more-ffmpeg one-uninstall` first", want)
+	return apperrors.New(apperrors.E7001,
+		fmt.Sprintf("cannot install %s track while %s track is installed (mutually exclusive); use `upgrade --track %s` or `one-uninstall` first",
+			want, existing, want)).
+		WithDetails(map[string]any{
+			"requested_track":        want,
+			"existing_track":         existing,
+			"opposing_installations": managedSummaries(opposing),
+			"hint":                   hint,
+		})
 }
 
 // FindOpposingTrackInstallations returns managed installations under

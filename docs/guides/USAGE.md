@@ -225,7 +225,7 @@ one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264 --verify
 
 ## 4. 默认官方 provider + 自定义 provider
 
-`resolve` 不带 `--provider` 时在 Windows/Linux 默认使用内置 **official** provider（自动匹配 `win64` / `linux64` / `linuxarm64`），在 macOS 14+ Apple Silicon 默认使用内置 **martin-riedl** provider（`macos-arm64` GPLv3 静态构建；Linux 亦可通过 `--provider martin-riedl --allow-nonfree` 选用）。默认拉取每日构建版（`--track daily`），也可通过实验性 `--track stable` / `--release-line stable|n9.1` 拉取上游稳定版（每日构建版与稳定版可互相切换但不能共存）。系统要求请查看上游 README / 页面（warning 会给出链接）。
+`resolve` 不带 `--provider` 时在 Windows/Linux 默认使用内置 **official** provider（自动匹配 `win64` / `linux64` / `linuxarm64`），在 macOS 14+ Apple Silicon 默认使用内置 **martin-riedl** provider（`macos-arm64` GPLv3 静态构建；Linux 亦可通过 `--provider martin-riedl --allow-nonfree` 选用）。默认拉取每日构建版（`--track daily`），也可通过实验性 `--track stable` / `--release-line stable|n9.1` 拉取上游稳定版（每日构建版与稳定版严格互斥、不可共存：已装对立轨道时 `one-install`/`install` 会在下载前直接报错 `OMF-E7001`，需通过 `upgrade --track <daily|stable>` 切换或先 `one-uninstall`）。`install`/`one-install`/`upgrade` 严格校验 `--target` 与当前宿主机架构一致（`OMF-E3003`），跨平台下载请使用 `resolve`/`download`。系统要求请查看上游 README / 页面（warning 会给出链接）。
 
 ```powershell
 one-more-ffmpeg resolve --json | Out-File -Encoding utf8 .\release.json
