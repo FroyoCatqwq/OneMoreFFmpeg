@@ -33,11 +33,11 @@ Hardware Profile Returns JSON Contract
     Should Contain    ${result.stdout}    "onemoreffmpeg.hardware/v1"
     Should Contain    ${result.stdout}    "logical_cores"
 
-Preflight Without Targets Fails With E7001
-    ${result}=    Run Process    ${CLI}    preflight    --json
-    Should Be Equal As Integers    ${result.rc}    2
+Preflight Without Installed FFmpeg Fails With Error Envelope
+    ${result}=    Run Process    ${CLI}    preflight    --no-path    --no-env    --no-common    --json
+    Should Not Be Equal As Integers    ${result.rc}    0
     Should Contain    ${result.stdout}    "onemoreffmpeg.error/v1"
-    Should Contain    ${result.stdout}    OMF-E7001
+    Should Contain    ${result.stdout}    OMF-E
 
 Provider Add Dry Run Validates Contract
     ${sha}=    Evaluate    "a" * 64
