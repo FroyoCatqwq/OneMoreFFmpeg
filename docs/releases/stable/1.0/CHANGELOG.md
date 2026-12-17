@@ -1,0 +1,68 @@
+# OneMoreFFmpeg 1.0.x 正式版更新日志
+
+> 所属通道：`stable` · 分支系列：`1.0.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md)
+
+## [1.0.3] — 2026-11-19
+
+Bugfix 版本。全量审查核心包（provider/download/capabilities/install/env）后修复潜在 bug。
+
+### Fixed
+- 重装同一 SHA 并加 `--emit-trio-lock` 时不再静默忽略该 flag（reuse 分支补写 lock 并回写 `install.json` 的 `LockPath`）。
+- `capabilities list <kind>` 缓存命中时按当前 trio 状态补 `W1001 ffplay is missing`，与全量收集结果一致。
+- `--days` 极大正数不再因 `time.Duration` 溢出导致 daily catalog 过滤为空（clamp 100 年上界 + `AddDate`）。
+- Linux 下 `env status` 的 PATH 变量名比较改为平台敏感（`envNameKey`），小写 `path` 不再被误判为 PATH。
+
+四项均附回归测试；CLI 外部契约不变。
+
+## [1.0.2] — 2026-11-18
+
+Bugfix 版本。全量审查每个包与每份文档后修复确认的缺陷。
+
+### Security
+- `--json provider|env|journal|release help`（嵌套内置 help 子命令）不再绕过 stdout JSON-only 契约，统一返回 E1001 错误信封。
+- 事务锁文件不再在加锁前被写入（避免符号链接锁路径把 data-root 外的文件截断）；锁路径为符号链接时显式拒绝；锁文件内容保持为空，正确性完全来自 OS 锁身份。
+- `env rollback` 的 shim 目录白名单增加 scope/提权一致性校验的说明；`--system` scope 回滚强制提权。
+
+### Fixed
+- `--max-bytes` CLI flag 加上与 config 一致的 8 GiB 上限，防止 flag 绕过配置硬限制。
+- `doctor --strict` 在 human 模式的错误里输出失败检查项，不再丢失诊断信息。
+- checksums 资产按文档优先 `checksums.sha256` → `*checksums*.sha256` → `*.sha256` 查找，不再只认精确文件名。
+- GitHub `ListReleases(nil, ...)` 在满页时不再 panic；`Retry-After` 超大整数不再溢出绕过 60s 上限；officialVersions 重定向限制 10 次。
+- `provider add` 的 `gpl-shared`/`nonfree-shared` 不再覆盖用户显式 `--linkage static`。
+- 一次 detect 中 `--dir --recursive` 与 `--scan` 共享 `MaxFiles` 预算；重叠 roots 按父目录优先扫描避免重复遍历。
+- 文档修正：journal schema 字段、shell rc 托管块标记、删除 data-root 的影响、变量覆盖语义、锁错误码 E6009、latest pin 表述、Go 工具链 1.27.x 等。
+
+### Added
+
+## [1.0.1] — 2026-11-17
+
+Bugfix 版本。对全项目做源码级审计（CLI/契约、网络/provider、检测/进程、CI/测试基础设施），修复全部确认缺陷。
+
+### Security
+- `--json help [cmd]` 不再绕过 stdout JSON-only 契约：内置 `help` 子命令纳入纯文本请求拦截，返回 E1001 错误信封。
+- `network.github_api` 与 GitHub 客户端拒绝 URL userinfo（如 `https://api.github.com@evil.example`），防止 Bearer token 发往错误主机；错误信息不再回显含凭据的原始 URL。
+- 下载/GitHub API/catalog 重定向禁止 HTTPS→HTTP 降级；下载 URL 拒绝 userinfo。
+- 回滚路径符号链接防护：journal 路径解析后包含性校验、逐级 symlink 拒绝；shim body 模板校验；system scope 提权检查；archive 预置 symlink 拒绝。
+- 远程 e2e 优先使用 known_hosts 严格校验 SSH 主机密钥（缺失时告警回退）；远程命令加空闲/总体看门狗。
+- `officialVersions` 校验 releases 页 URL scheme、禁止降级跳转、限制响应体 4 MiB。
+
+### Fixed
+- `uninstall` 多个定位 flag（`--root`/`--release`/`--provider`）同时给出时改为显式报错，不再静默选优先级。
+- `provider add` 的 `--apply` 与 `--dry-run` 同时给出时显式报错。
+- GitHub Releases 列表支持最多 5 页抓取（此前只取第一页，静默漏掉旧版本）。
+- `doctor` 的 `trio_valid` 现在校验 `-version` 的 banner，exit-0 假二进制（如 `/bin/true`）不再被判为健康。
+- ffexec 中进程已成功退出后才到达的 context 取消不再把成功结果改写成取消错误。
+- 全盘扫描把目录也计入 `MaxFiles` 预算，防止大量空目录绕过资源上限。
+- `-h <topic>` 缺失检测扫描全部输出行，版本 banner 不再掩盖 `Unknown ...` 诊断。
+- Windows 下 `binaryNames` 增加 `.com`，与扫描器的可执行名识别一致。
+- `commitProvidersFile` 回滚失败时报告备份路径，不再静默丢失 providers.toml。
+- config：`timeout` 上限 5 分钟、`max_bytes` 上限 8 GiB、配置文件读取上限 1 MiB。
+- release：commit 元数据改用实际 checkout 的 ref；quality gate 补齐 gofmt/vet/fuzz；严格 SemVer tag 校验；provenance 覆盖 SHA256SUMS.txt。
+
+### Added
+- 环境变量真实修改（`--apply`）的完整 e2e：Linux 临时 HOME 隔离、Windows marker 控制的 HKCU 注册表；CI 的 Windows job 现在执行注册表 e2e。
+- 针对本轮全部修复的回归测试；新增 `.dockerignore` 避免测试产物进入镜像。
+
+### Changed
+- 源码拆分提升可维护性：`contracts`→`validation.go`、`env`→`shell.go`、`capabilities`→`cache.go`；本轮行为与 CLI 契约不变。
+- 文档全量审查：删除 archive 历史快照与旧版 release notes，余下文档与 v1.0.1 源码对齐。

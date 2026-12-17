@@ -1,0 +1,41 @@
+# Regression scripts for comma-AND --flags filtering across capability kinds.
+exec cap-list -kind filters -flags Video,Timeline
+stdout 'count=3'
+stdout 'scale'
+stdout 'yadif'
+stdout 'testsrc2'
+! stdout 'volume'
+
+exec cap-list -kind filters -flags 'V->V,C'
+stdout 'count=1'
+stdout 'entries=scale'
+
+exec cap-list -kind pix-fmts -flags 8-8-8
+stdout 'count=1'
+stdout 'entries=yuv420p'
+
+exec cap-list -kind pix-fmts -flags 10bit,3ch
+stdout 'count=1'
+stdout 'entries=yuv420p10le'
+
+exec cap-list -kind pix-fmts -flags H
+stdout 'count=1'
+stdout 'entries=cuda'
+
+exec cap-list -kind encoders -flags V,F
+stdout 'count=1'
+stdout 'entries=libx264'
+
+exec cap-list -kind formats -flags muxing
+stdout 'matroska'
+! stdout 'matroska,webm'
+
+# Flagless kinds must fail with OMF-E7001.
+! exec cap-list -kind hwaccels -flags X
+stderr 'OMF-E7001'
+
+! exec cap-list -kind bsfs -flags X
+stderr 'OMF-E7001'
+
+! exec cap-list -kind buildconf -flags X
+stderr 'OMF-E7001'

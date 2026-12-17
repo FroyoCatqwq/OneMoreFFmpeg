@@ -73,7 +73,7 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 	require.True(t, env.OK)
 	require.Equal(t, "preflight", env.Command)
 	require.Equal(t, model.PreflightSchema, env.Data.Schema)
-	require.True(t, env.Data.Experimental)
+	require.False(t, env.Data.Experimental)
 	require.Equal(t, "all", env.Data.Scope)
 	require.False(t, env.Data.CacheHit)
 	require.GreaterOrEqual(t, env.Data.Summary.Total, 10)
@@ -139,7 +139,8 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 		Version: buildinfo.Info{Version: "1.3.0-pre4"},
 	})
 	require.Equal(t, 0, code, stderr.String())
-	require.Contains(t, stdout.String(), "[experimental] preflight: scope=format")
+	require.NotContains(t, stdout.String(), "[experimental]")
+	require.Contains(t, stdout.String(), "preflight: scope=format")
 	require.Contains(t, stdout.String(), "[video] flv + [audio] aac")
 	require.Contains(t, stdout.String(), "format_incompatible")
 

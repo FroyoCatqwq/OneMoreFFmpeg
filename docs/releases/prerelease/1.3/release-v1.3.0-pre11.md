@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.3.0-pre11（Prerelease）
 
-发布日期：2026-12-17  
+发布日期：2026-12-17
 分支：`feat/v1.3`（第十一批 `v1.3.0` 预览版，能力过滤准确性与外部管道可靠性加固）
 
 > **说明**：本版本为 `v1.3.0` 稳定化阶段预览版（Prerelease），针对真实 CLI 使用反馈集中修复 `capabilities formats --match` 扩展名探测盲区、全量 `capabilities <kind> --flags` 过滤缺陷，以及与 `jq`、`head`、`more`、`less`、`ripgrep`、`grep`、`awk`、`cut`、`time` 等外部命令串联时的管道兼容性与异常断管保护。

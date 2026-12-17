@@ -34,36 +34,56 @@ func ClassifyVendor(vendorID uint32, name string) string {
 	}
 }
 
-// ClassifyGPUKind distinguishes discrete, integrated, and virtual adapters.
+// ClassifyGPUKind distinguishes discrete, integrated, virtual, and unknown adapters.
 func ClassifyGPUKind(vendor, name string, dedicatedVRAMMB uint64, softwareFlag bool) string {
+	kind, _, _ := ClassifyGPUKindWithEvidence(vendor, name, dedicatedVRAMMB, softwareFlag)
+	return kind
+}
+
+// ClassifyGPUKindWithEvidence returns the GPU adapter classification together
+// with a confidence level ("high" | "medium" | "low") and the primary evidence
+// tag used to make the determination.
+func ClassifyGPUKindWithEvidence(vendor, name string, dedicatedVRAMMB uint64, softwareFlag bool) (kind, confidence, evidence string) {
 	lower := strings.ToLower(name)
-	if softwareFlag || vendor == "microsoft" || isVirtualGPUName(lower) {
-		return "virtual"
+	if softwareFlag {
+		return "virtual", "high", "software_or_virtual_pci_flag"
+	}
+	if vendor == "microsoft" {
+		return "virtual", "high", "microsoft_software_vendor"
+	}
+	if isVirtualGPUName(lower) {
+		return "virtual", "high", "virtual_adapter_name"
 	}
 	switch vendor {
 	case "nvidia":
-		return "discrete"
-	case "intel":
-		if strings.Contains(lower, "arc") || dedicatedVRAMMB >= 2048 {
-			return "discrete"
+		if dedicatedVRAMMB > 0 {
+			return "discrete", "high", "nvidia_vendor_and_vram"
 		}
-		return "integrated"
+		return "discrete", "medium", "nvidia_vendor_default"
+	case "intel":
+		if strings.Contains(lower, "arc") {
+			return "discrete", "high", "intel_arc_name"
+		}
+		if dedicatedVRAMMB >= 2048 {
+			return "discrete", "medium", "vram_threshold_2gib"
+		}
+		return "integrated", "medium", "intel_integrated_default"
 	case "amd":
 		if isAMDIntegratedName(lower) {
-			return "integrated"
+			return "integrated", "high", "amd_apu_name"
 		}
 		if dedicatedVRAMMB >= 2048 {
-			return "discrete"
+			return "discrete", "medium", "vram_threshold_2gib"
 		}
 		if dedicatedVRAMMB > 0 {
-			return "integrated"
+			return "integrated", "medium", "amd_low_vram_heuristic"
 		}
-		return "unknown"
+		return "unknown", "low", "insufficient_amd_metadata"
 	default:
 		if dedicatedVRAMMB >= 2048 {
-			return "discrete"
+			return "discrete", "low", "unknown_vendor_vram_heuristic"
 		}
-		return "unknown"
+		return "unknown", "low", "insufficient_adapter_metadata"
 	}
 }
 
@@ -146,6 +166,9 @@ func mergeGPUsWithNVML(gpus []model.GPUAdapter, nvmlDriver string, nvmlDevices [
 				Name:            dev.Name,
 				Vendor:          "nvidia",
 				Kind:            "discrete",
+				Confidence:      "high",
+				Evidence:        "nvml_runtime_device",
+				Source:          "nvml",
 				DedicatedVRAMMB: dev.VRAMMB,
 				DriverVersion:   dev.DriverVersion,
 				RenderNode:      node,

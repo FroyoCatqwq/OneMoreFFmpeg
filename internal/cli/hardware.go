@@ -15,7 +15,7 @@ import (
 func hardwareCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:  "hardware",
-		Usage: "[experimental] probe host CPU/SIMD, memory, GPUs (discrete vs integrated), and acceleration runtimes",
+		Usage: "probe host CPU/SIMD, memory, GPUs (discrete vs integrated), and acceleration runtimes",
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "include-virtual", Usage: "include virtual/software renderers (e.g. Microsoft Basic Render Driver, llvmpipe)"},
 			&urfave.BoolFlag{Name: "no-runtime-probe", Usage: "skip dynamic NVML/CUDA/VAAPI/Vulkan shared-library probes"},

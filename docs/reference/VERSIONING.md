@@ -1,6 +1,6 @@
 # 版本与发布规范
 
-> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.2.14`。
+> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.3.0`。
 
 ## 1. 版本号含义（v1.0 起适用标准 SemVer）
 
@@ -16,7 +16,7 @@
 ```text
 1. 全量质量与测试：gofmt -w .、mise run quality（vet / golangci-lint 含 gosec / test / fuzz）、govulncheck、Windows+Linux e2e（pytest / Robot / Bats）、Docker 全新环境
 2. 发布前全量文档对齐核查（强制门禁，见下方 §2.1）：核对所有文档、man 页、JSON Schema、golden 示例与依赖清单是否已对齐当前版本
-3. 更新 docs/releases/CHANGELOG.md、docs/releases/release-vX.Y.Z.md 与本文件 §5 历史表
+3. 更新 docs/releases/CHANGELOG.md、docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md 与 release-vX.Y.Z*.md，以及本文件 §5 历史表
 4. 提交代码与文档；确认 GitHub Actions 质量门禁全绿
 5. 创建 annotated tag：git tag -a vX.Y.Z -m "vX.Y.Z"
 6. 推送 main 与 tag（按本机网络环境配置代理）
@@ -33,7 +33,7 @@
 - **权威契约与参考**：`docs/reference/{CLI_SCHEMA,CAPABILITIES,ERROR_CODES,PROVIDERS,PROVIDER_RESOLVER,CUSTOM_URL_SPEC,DETECTION_AND_VALIDATION,ENVIRONMENT,PLATFORM_ENVIRONMENT,SYSTEM_REQUIREMENTS,VERSIONING}.md` 与 `docs/reference/man/one-more-ffmpeg.1`；
 - **Schema 与黄金示例**：`docs/reference/schemas/contract.schema.json`、`docs/reference/schemas/README.md`、`docs/reference/schemas/examples/*.json`（并通过 `go test ./internal/core/contracts/...` 验证）；
 - **开发与测试文档**：`docs/development/{ARCHITECTURE,E2E_TESTING,TECHNICAL_NOTES}.md`、`docs/development/adr/0002-dependencies.md`（§8 权威依赖表）、`test/README.md`；
-- **发布说明与链接**：`docs/releases/CHANGELOG.md`、`docs/releases/release-vX.Y.Z.md`，确认无断链或指向已删除旧发布文档的引用。
+- **发布说明与链接**：`docs/releases/CHANGELOG.md`、`docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md` 与 `docs/releases/{stable|prerelease}/<X.Y>/release-vX.Y.Z*.md`，确认无断链或指向已删除旧发布文档的引用。
 
 ## 3. 产物命名
 
@@ -87,7 +87,9 @@ SHA256SUMS.txt
 | v1.2.10 | 2026-12-10 | PATCH：新增 `completion` 动态自动补全（仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`）与当前 Shell 自动检测一键安装（`completion install` / `detect` / `uninstall`）。 |
 | v1.2.11 | 2026-12-10 | PATCH：`capabilities common-args` 支持 `[-args1|-args2]` 多参数列表查询（仍拒绝 `-vf yadif` 复合表达），`update` 新增更新日志与 Release 引导链接（历史版本） |
 | v1.2.12 | 2026-12-13 | PATCH：完善 `uninstall --installation-id`（双 ID 识别、`--purge` 彻底删除、非 `current` 环境保护与动态补全）并新增 `upgrade` FFmpeg 自更新命令（默认删旧、`--save-old` 保留上一版本）（历史版本） |
-| v1.2.13 | 2026-12-14 | PATCH：新增 `ffmpeg -hide_banner -formats` 能力探测（19 项 / 15 类单列表）、除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`、修复 `capabilities buildconf` 引号含空格与多 flag 同行解析缺陷、升级 Go 依赖与 Python 3.15 / CI 工具链至最新版本。详见 [`release-v1.2.13.md`](../releases/release-v1.2.13.md) |
-| v1.2.14-pre1 | 2026-12-14 | PRERELEASE：新增主程序 `update` 预览版/正式版通道支持（`--prerelease` / `--channel stable\|prerelease`、严格 SemVer 2.0.0 比较）以及 `capabilities topic`/`--help-topic` 对 `formats` 与 `format=<name>` / `formats=<name>` 的查询支持。详见 [`release-v1.2.14-pre1.md`](../releases/release-v1.2.14-pre1.md) |
-| v1.2.14-pre2 | 2026-12-14 | PRERELEASE：新增 `capabilities inspect`（复合参数与滤镜链解析）与 `capabilities batch`（全能力并发批量查询），引入 `mattn/go-shellwords` 与 `singleflight`。详见 [`release-v1.2.14-pre2.md`](../releases/release-v1.2.14-pre2.md) |
-| v1.2.14 | 2026-12-14 | PATCH：`capabilities inspect` 与 `batch` 转正并修复滤镜非法参数判定与跨滤镜反查（如 `crop=640:480:round=down` → `fps.round=down`）、5 种 Shell 动态自动补全全面扩展至全命令树与参数值、集成 `hashicorp/go-retryablehttp` 幂等重试、拆分模块化 E2E 测试、接入 GoReleaser v2 + Syft SPDX SBOM + `actionlint` 并升级全部 GitHub Actions 与 `mise.toml`。详见 [`release-v1.2.14.md`](../releases/release-v1.2.14.md) |
+| v1.2.13 | 2026-12-14 | PATCH：新增 `ffmpeg -hide_banner -formats` 能力探测（19 项 / 15 类单列表）、除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`、修复 `capabilities buildconf` 引号含空格与多 flag 同行解析缺陷、升级 Go 依赖与 Python 3.15 / CI 工具链至最新版本。详见 [`release-v1.2.13.md`](../releases/stable/1.2/release-v1.2.13.md) |
+| v1.2.14-pre1 | 2026-12-14 | PRERELEASE：新增主程序 `update` 预览版/正式版通道支持（`--prerelease` / `--channel stable\|prerelease`、严格 SemVer 2.0.0 比较）以及 `capabilities topic`/`--help-topic` 对 `formats` 与 `format=<name>` / `formats=<name>` 的查询支持。详见 [`release-v1.2.14-pre1.md`](../releases/prerelease/1.2/release-v1.2.14-pre1.md) |
+| v1.2.14-pre2 | 2026-12-14 | PRERELEASE：新增 `capabilities inspect`（复合参数与滤镜链解析）与 `capabilities batch`（全能力并发批量查询），引入 `mattn/go-shellwords` 与 `singleflight`。详见 [`release-v1.2.14-pre2.md`](../releases/prerelease/1.2/release-v1.2.14-pre2.md) |
+| v1.2.14 | 2026-12-14 | PATCH：`capabilities inspect` 与 `batch` 转正并修复滤镜非法参数判定与跨滤镜反查（如 `crop=640:480:round=down` → `fps.round=down`）、5 种 Shell 动态自动补全全面扩展至全命令树与参数值、集成 `hashicorp/go-retryablehttp` 幂等重试、拆分模块化 E2E 测试、接入 GoReleaser v2 + Syft SPDX SBOM + `actionlint` 并升级全部 GitHub Actions 与 `mise.toml`。详见 [`release-v1.2.14.md`](../releases/stable/1.2/release-v1.2.14.md) |
+| v1.3.0-pre1–pre11 | 2026-12-15 – 2026-12-17 | PRERELEASE：11 个迭代预览版，陆续验证 `hardware`、`preflight`、`capabilities check-args`、格式别名与 `--flags`、SMB2/3 预检、HTTP/3 与断点续传、全量 TOML 配置与跨平台管道加固。详见 [`prerelease/1.3/CHANGELOG.md`](../releases/prerelease/1.3/CHANGELOG.md) |
+| v1.3.0 | 2026-12-17 | MINOR 正式版：`hardware` 与 `preflight` 正式转正（23 个冻结命令 / 24 个 `/v1` schema），升级 `x86-64-v2` + `glibc >= 2.28` + Win10 1809/Server 2019+ 基线，完成 Windows 管道查询容错、Preflight 分级内容指纹、`flags_filter` 严格校验、`format_aliases` 分层重构、GPU 分类置信度与验证阶段语义、全模块测试框架升级（`testscript`/`testcontainers-go`/`gotestsum`/`syrupy`/`pyfakefs`/`pytest-mock`/`pytest-benchmark`/`Faker`/`nox`/Robot）与发布文档分目录规范化。详见 [`release-v1.3.0.md`](../releases/stable/1.3/release-v1.3.0.md) |

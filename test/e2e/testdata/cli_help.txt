@@ -1,0 +1,21 @@
+# Smoke test: top-level and subcommand help/usage flags never get swallowed.
+exec one-more-ffmpeg --help
+stdout 'one-more-ffmpeg'
+stdout 'capabilities'
+stdout 'preflight'
+! stderr .
+
+exec one-more-ffmpeg capabilities --help
+stdout 'capabilities'
+stdout '--flags'
+! stderr .
+
+exec one-more-ffmpeg preflight --help
+stdout 'preflight'
+stdout '--format'
+! stderr .
+
+# Regression: --usage after a value-taking flag (--input) must show usage, not fail with E7005.
+exec one-more-ffmpeg preflight --scope hardware --input --usage
+stdout 'preflight'
+! stderr 'OMF-E7005'

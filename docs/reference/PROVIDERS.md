@@ -1,6 +1,6 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.2.14 现行；CLI 外部契约冻结（21 个冻结命令 / 19 个 `/v1` schema）
+> 状态：v1.3.0 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
 > 默认 provider：**official**（FFmpeg-Builds 官方 latest 快照）；可选：用户自定义 URL。
 > 解析细则：[`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md)；CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 

@@ -45,6 +45,9 @@ type GPUAdapter struct {
 	VendorID        string `json:"vendor_id,omitempty"`
 	DeviceID        string `json:"device_id,omitempty"`
 	Kind            string `json:"kind"`
+	Confidence      string `json:"confidence,omitempty"`
+	Evidence        string `json:"evidence,omitempty"`
+	Source          string `json:"source,omitempty"`
 	DedicatedVRAMMB uint64 `json:"dedicated_vram_mb,omitempty"`
 	SharedMemMB     uint64 `json:"shared_mem_mb,omitempty"`
 	DriverVersion   string `json:"driver_version,omitempty"`

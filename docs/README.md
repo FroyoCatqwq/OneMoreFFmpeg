@@ -1,7 +1,7 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
-> 当前版本 **v1.2.14**（唯一受支持稳定版）；CLI 外部契约（21 个命令 / 21 个 `/v1` schema）由契约测试守护。
+> 当前版本 **v1.3.0**（唯一受支持稳定版）；CLI 外部契约（23 个命令 / 24 个 `/v1` schema）由契约测试守护。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为五类（guides / reference / deployment / development / releases）；描述当前 `main` 分支的现行实现。
@@ -22,16 +22,17 @@
 
 | 文档 | 权威范围 |
 |---|---|
-| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 唯一对外契约：CLI JSON v1（21 个命令 / 21 个 `/v1` schema / 字段） |
+| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 唯一对外契约：CLI JSON v1（23 个命令 / 24 个 `/v1` schema / 字段） |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码 / 警告码 / 退出码映射 |
-| [`reference/CAPABILITIES.md`](reference/CAPABILITIES.md) | 19 项能力检查、完整可读标志、官方文档映射与输出模型 |
+| [`reference/CAPABILITIES.md`](reference/CAPABILITIES.md) | 19 项能力检查、完整可读标志、格式别名、`--flags`、`inspect`/`batch`/`check-args` 与官方文档映射 |
+| [`reference/CONFIGURATION.md`](reference/CONFIGURATION.md) | `onemoreffmpeg.config/v1` TOML 全量配置项与优先级 |
 | [`reference/PROVIDERS.md`](reference/PROVIDERS.md) / [`PROVIDER_RESOLVER.md`](reference/PROVIDER_RESOLVER.md) | 来源、channel、release pin、GitHub 解析与校验 |
 | [`reference/CUSTOM_URL_SPEC.md`](reference/CUSTOM_URL_SPEC.md) | 自定义 URL 直链模式与目录模式规范 |
 | [`reference/DETECTION_AND_VALIDATION.md`](reference/DETECTION_AND_VALIDATION.md) | 发现（含受管目录与 POSIX shim 去重）与校验规则 |
 | [`reference/ENVIRONMENT.md`](reference/ENVIRONMENT.md) / [`PLATFORM_ENVIRONMENT.md`](reference/PLATFORM_ENVIRONMENT.md) | 多 Shell PATH / 环境变量 / current / journal 的跨平台细则 |
 | [`reference/SYSTEM_REQUIREMENTS.md`](reference/SYSTEM_REQUIREMENTS.md) | 系统要求、权限与提权、事务锁 |
 | [`reference/VERSIONING.md`](reference/VERSIONING.md) | SemVer 版本与发布规范 |
-| [`reference/schemas/`](reference/schemas/README.md) | 21 个 `/v1` data schema 的 JSON Schema 与 golden 示例 |
+| [`reference/schemas/`](reference/schemas/README.md) | 24 个 `/v1` data schema 的 JSON Schema 与 29 份 golden 示例 |
 | [`reference/man/one-more-ffmpeg.1`](reference/man/one-more-ffmpeg.1) | Linux man 页 |
 
 ## 3. 自建镜像与部署（deployment/）
@@ -49,22 +50,24 @@
 
 ## 5. 发布记录（releases/）
 
-- [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 完整变更记录；
-- [`releases/release-v1.2.14.md`](releases/release-v1.2.14.md) — 当前稳定版发布说明。
+- [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 按通道（`stable/` / `prerelease/`）与分支系列（`1.0` / `1.1` / `1.2` / `1.3`）拆分的总索引；
+- [`releases/stable/1.3/release-v1.3.0.md`](releases/stable/1.3/release-v1.3.0.md) — 当前稳定版 `v1.3.0` 发布说明；
+- [`releases/stable/1.3/CHANGELOG.md`](releases/stable/1.3/CHANGELOG.md) — 1.3.x 正式版变更日志；
+- [`releases/prerelease/1.3/CHANGELOG.md`](releases/prerelease/1.3/CHANGELOG.md) — 1.3.x 预览版演进记录（`pre1`–`pre11`）。
 
 ## 6. 决策快照
 
 | 项 | 值 |
 |---|---|
 | 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27.5`，CI 使用 `1.27.x` 最新补丁版本 |
-| 平台 | Windows x64 + Linux x86_64；`CGO_ENABLED=0` 纯 Go 交叉编译 |
+| 平台 | Windows 10 1809 / Server 2019+ x64 + Linux x86_64（`glibc >= 2.28`，`x86-64-v2`）；`CGO_ENABLED=0` + `GOAMD64=v2` 纯 Go 交叉编译 |
 | CLI | `one-more-ffmpeg`（一键命令提供 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall` 子命令别名） |
 | 安装来源 | 默认 official（FFmpeg-Builds latest 快照，gpl/static/x86_64）+ 可选自定义 URL |
 | 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）与 `--github-mirror`（`ONE_MORE_FFMPEG_GITHUB_MIRROR`，默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
 | 能力命令 | 19 项 FFmpeg 探测（含 `-hide_banner -formats`；除 `-buildconf` 外统一 `-hide_banner`；完整可读标志 + 原生表格默认解释 + `topic formats`/`format=<name>` + 带锚点 `ffmpeg.org` 文档 + 常用参数与枚举 `values` 解析） |
-| 对外契约 | 21 个冻结命令 / 21 个 `/v1` data schema（含 `capability-inspect/v1`、`capability-batch/v1`） / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
+| 对外契约 | 23 个冻结命令 / 24 个 `/v1` data schema（含 `hardware/v1`、`preflight/v1`、`capability-inspect/v1`、`capability-batch/v1`、`capability-check-args/v1`） / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
 | 外部集成 | 只调用 CLI 可执行文件；不提供 Go API / 插件 / JSON-RPC / C ABI |
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
-| 质量门禁 | gofmt / vet / actionlint v1.7.12 / goreleaser check / golangci-lint v2.16.0（含 gosec） / `go test -count=1 ./...` / govulncheck v1.11.0 / fuzz + Windows/Linux e2e + Syft SPDX SBOM + Build Provenance |
-| 当前基线 | **v1.2.14**（唯一受支持版本） |
+| 质量门禁 | 独立 `lint`（gofmt / vet / actionlint v1.7.12 / goreleaser check / golangci-lint v2.16.0 含 gosec）+ `quality`（`gotestsum v1.13.0` / `testscript` / govulncheck v1.11.0 / fuzz）+ Windows/Linux e2e（pytest + syrupy + pyfakefs + pytest-mock + Faker + Robot + Bats）+ Syft SPDX SBOM + Build Provenance |
+| 当前基线 | **v1.3.0**（唯一受支持稳定版） |

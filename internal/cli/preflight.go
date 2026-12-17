@@ -48,7 +48,7 @@ func preflightFlags() []urfave.Flag {
 func preflightCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:  "preflight",
-		Usage: "[experimental] run short-chain FFmpeg probes (declared vs runnable) and output format compatibility checks",
+		Usage: "run short-chain FFmpeg probes (declared vs runnable) and output format compatibility checks",
 		Flags: preflightFlags(),
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectExtraArgs(cmd); err != nil {

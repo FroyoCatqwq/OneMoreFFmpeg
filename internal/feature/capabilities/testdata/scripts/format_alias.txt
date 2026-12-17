@@ -1,0 +1,24 @@
+# Regression scripts for format extension alias expansion & match_hints.
+exec cap-list -kind formats -match .mkv
+stdout 'entries=matroska,matroska,webm'
+stdout 'hint=.*matroska'
+
+exec cap-list -kind formats -match jpg
+stdout 'entries=image2,image2pipe,jpeg_pipe,mjpeg'
+stdout 'hint=.*image2'
+
+exec cap-list -kind formats -match png
+stdout 'entries=apng,image2,image2pipe,png_pipe'
+stdout 'hint=.*codec: png'
+
+exec cap-list -kind formats -match jxl
+stdout 'entries=image2,image2pipe,jpegxl_anim,jpegxl_pipe'
+stdout 'hint=.*jpegxl'
+
+exec cap-list -kind formats -match pgs
+stdout 'entries=sup'
+stdout 'hint='
+
+exec cap-list -kind formats -match y4m
+stdout 'entries=yuv4mpegpipe'
+stdout 'hint='

@@ -92,7 +92,7 @@ func TestCollectSmoke(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, model.HardwareSchema, data.Schema)
-	require.True(t, data.Experimental)
+	require.False(t, data.Experimental)
 	require.Equal(t, "2026-12-15T01:00:00Z", data.CollectedAt)
 	require.NotEmpty(t, data.Host.OS)
 	require.NotEmpty(t, data.Host.Arch)

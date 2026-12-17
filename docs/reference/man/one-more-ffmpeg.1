@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-17" "OneMoreFFmpeg v1.3.0-pre11" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-17" "OneMoreFFmpeg v1.3.0" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -190,10 +190,10 @@ exits 0 with a report; scripts must read healthy.
 exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .TP
 .B hardware [--include-virtual] [--no-runtime-probe] [--json]
-[experimental] Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
+Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual, with confidence/evidence/source metadata), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
 .TP
-.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
-[experimental] Run 10-frame noisy YUY2 video / 0.4s 1760Hz audio short-chain FFmpeg probes (or optional
+.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--status STATUSES] [--tag TAGS] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
+Run 10-frame noisy YUY2 video / 0.4s 1760Hz audio short-chain FFmpeg probes (or optional
 .B --input
 local / mounted authenticated SMB2-3 share media with adaptive chunked staging; SMB1, guest/anonymous, and unmounted smb:// URLs are forbidden) verifying declared vs runnable encoders (with inline [video]/[audio]/[image]/[subtitle] tags), decoders, hwaccels, filters, audio containers with embedded cover art (attached_pic such as flac+mjpeg, mp3+png), and truly playable output format compatibility via ffprobe + ffmpeg full decode round-trip (blackdetect video check, volumedetect audio check, soft/burn-in subtitle verification across SRT/ASS/VTT/mov_text/HDMV PGS/DVD dvdsub/DVB dvbsub, and optional headless ffplay playback with
 .B --verify-play

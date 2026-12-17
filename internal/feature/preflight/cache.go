@@ -1,7 +1,10 @@
 package preflight
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,7 +17,26 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
+const (
+	// Fingerprint strength labels surfaced in PreflightData so callers know
+	// whether input identity used a full content hash, sampled head/mid/tail
+	// hash, metadata-only fallback, or parameter-only fingerprint (no --input).
+	FingerprintStrengthParamsOnly    = "params_only"
+	FingerprintStrengthFullSHA256    = "full_sha256"
+	FingerprintStrengthSampledSHA256 = "sampled_sha256"
+	FingerprintStrengthStatOnly      = "stat_only"
+
+	smallInputFullHashMaxBytes int64 = 4 << 20  // 4 MiB: full SHA-256
+	sampledInputChunkBytes     int64 = 64 << 10 // 64 KiB per head/mid/tail sample
+)
+
 func computePreflightFingerprint(opts Options, scope string, hw *model.HardwareData) string {
+	fp, _ := computePreflightFingerprintWithStrength(opts, scope, hw)
+	return fp
+}
+
+func computePreflightFingerprintWithStrength(opts Options, scope string, hw *model.HardwareData) (string, string) {
+	strength := FingerprintStrengthParamsOnly
 	parts := []string{
 		model.PreflightSchema,
 		"ver=" + preflightCacheVer,
@@ -39,8 +61,10 @@ func computePreflightFingerprint(opts Options, scope string, hw *model.HardwareD
 		"filters=" + strings.Join(opts.Filters, ","),
 	}
 	if rawIn := strings.TrimSpace(opts.Input); rawIn != "" {
-		if st, err := os.Stat(rawIn); err == nil {
-			parts = append(parts, fmt.Sprintf("input_stat=%d|%d", st.Size(), st.ModTime().UnixNano()))
+		tag, inputStrength := fingerprintInputFile(rawIn)
+		strength = inputStrength
+		if tag != "" {
+			parts = append(parts, tag)
 		}
 	}
 	if hw != nil {
@@ -52,7 +76,59 @@ func computePreflightFingerprint(opts Options, scope string, hw *model.HardwareD
 			parts = append(parts, fmt.Sprintf("rt=%s|%t|%s", rt.Name, rt.Available, rt.Version))
 		}
 	}
-	return checksum.SumHex([]byte(strings.Join(parts, "\n")))
+	return checksum.SumHex([]byte(strings.Join(parts, "\n"))), strength
+}
+
+// fingerprintInputFile computes a tiered content fingerprint for --input:
+//   - files <= 4 MiB: full SHA-256 (strength="full_sha256")
+//   - files >  4 MiB: size + mtime + 64 KiB head/middle/tail SHA-256 (strength="sampled_sha256")
+//   - unreadable fallback: size + mtime (strength="stat_only")
+func fingerprintInputFile(path string) (string, string) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return "", FingerprintStrengthStatOnly
+	}
+	size := st.Size()
+	mtime := st.ModTime().UnixNano()
+	if st.IsDir() {
+		return fmt.Sprintf("input_stat=%d|%d", size, mtime), FingerprintStrengthStatOnly
+	}
+
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Sprintf("input_stat=%d|%d", size, mtime), FingerprintStrengthStatOnly
+	}
+	defer f.Close()
+
+	if size <= smallInputFullHashMaxBytes {
+		h := sha256.New()
+		if _, err := io.Copy(h, io.LimitReader(f, smallInputFullHashMaxBytes+1)); err == nil {
+			return fmt.Sprintf("input_full_sha256=%d|%s", size, hex.EncodeToString(h.Sum(nil))), FingerprintStrengthFullSHA256
+		}
+		return fmt.Sprintf("input_stat=%d|%d", size, mtime), FingerprintStrengthStatOnly
+	}
+
+	// Large/network file: hash head, middle, and tail 64 KiB windows so content
+	// replacements with preserved size/mtime still invalidate the cache without
+	// scanning multi-gigabyte SMB media files.
+	h := sha256.New()
+	buf := make([]byte, sampledInputChunkBytes)
+	offsets := []int64{0}
+	if mid := (size / 2) - (sampledInputChunkBytes / 2); mid > sampledInputChunkBytes {
+		offsets = append(offsets, mid)
+	}
+	if tail := size - sampledInputChunkBytes; tail > offsets[len(offsets)-1] {
+		offsets = append(offsets, tail)
+	}
+	for _, off := range offsets {
+		n, readErr := f.ReadAt(buf, off)
+		if readErr != nil && readErr != io.EOF {
+			return fmt.Sprintf("input_stat=%d|%d", size, mtime), FingerprintStrengthStatOnly
+		}
+		_, _ = fmt.Fprintf(h, "@%d:", off)
+		_, _ = h.Write(buf[:n])
+	}
+	return fmt.Sprintf("input_sampled_sha256=%d|%d|%s", size, mtime, hex.EncodeToString(h.Sum(nil))), FingerprintStrengthSampledSHA256
 }
 
 func resolvePreflightCacheDir(explicit string) (string, error) {

@@ -38,7 +38,7 @@ func FilterList(list model.CapabilityListData, match, flagsFilter string) model.
 	var aliasTargets []string
 	if match != "" && isFormatAliasKind(list.Kind) {
 		if alias, key, ok := lookupFormatAlias(match); ok {
-			aliasTargets = alias.Formats
+			aliasTargets = alias.matchTargets(list.Kind)
 			list.MatchHints = []string{key + " -> " + alias.Hint}
 		}
 	}

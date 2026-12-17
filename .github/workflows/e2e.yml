@@ -23,6 +23,7 @@ env:
   GO_VERSION: "1.27.x"
   PYTHON_VERSION: "3.15"
   GOLANGCI_LINT_VERSION: "v2.16.0"
+  GOTESTSUM_VERSION: "v1.13.0"
   GOVULNCHECK_VERSION: "v1.11.0"
   ACTIONLINT_VERSION: "v1.7.12"
   GORELEASER_VERSION: "v2.20.6"
@@ -30,8 +31,8 @@ env:
   BATS_REF: "v1.14.0"
 
 jobs:
-  quality:
-    name: quality gates
+  lint:
+    name: static analysis gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -72,8 +73,32 @@ jobs:
           go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
           golangci-lint run ./...
 
-      - name: go test (unit + contract freeze)
-        run: go test -count=1 ./...
+  quality:
+    name: go tests & supply-chain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+          cache: true
+
+      - name: go test via gotestsum (unit + testscript + contract freeze)
+        shell: bash
+        run: |
+          mkdir -p test/e2e/results
+          go install "gotest.tools/gotestsum@${GOTESTSUM_VERSION}"
+          gotestsum --format pkgname-and-test-fails --junitfile test/e2e/results/go-junit.xml -- -count=1 ./...
+
+      - name: Upload Go JUnit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-junit
+          path: test/e2e/results/go-junit.xml
+          if-no-files-found: ignore
 
       - name: govulncheck
         run: |
@@ -91,7 +116,7 @@ jobs:
   e2e:
     name: e2e ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    needs: quality
+    needs: [lint, quality]
     strategy:
       fail-fast: false
       matrix:
@@ -122,13 +147,13 @@ jobs:
           mkdir -p dist
           go build -trimpath -o "${{ matrix.binary }}" ./cmd/one-more-ffmpeg
 
-      - name: pytest e2e (full suite)
+      - name: pytest e2e (full suite, snapshots on, benchmarks off)
         shell: bash
         env:
           OMF_BINARY: ${{ github.workspace }}/${{ matrix.binary }}
         run: >-
           uv run --python ${{ env.PYTHON_VERSION }} --with-requirements test/e2e/requirements.txt
-          pytest -c test/e2e/pytest.ini -n auto --timeout=180 -v
+          pytest -c test/e2e/pytest.ini -n auto -m "not benchmark" --timeout=180 -v
           --junitxml=test/e2e/results/pytest-junit.xml
           test/e2e
 

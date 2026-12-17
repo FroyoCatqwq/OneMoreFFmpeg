@@ -1,0 +1,16 @@
+# Smoke test: version and offline provider list in human and JSON modes.
+exec one-more-ffmpeg version
+stdout 'test'
+stdout 'go1\.27'
+! stderr .
+
+exec one-more-ffmpeg version --json
+stdout '"schema":"onemoreffmpeg.result/v1"'
+stdout '"command":"version"'
+stdout '"schema":"onemoreffmpeg.version/v1"'
+! stderr .
+
+exec one-more-ffmpeg provider list --json
+stdout '"schema":"onemoreffmpeg.provider-list/v1"'
+stdout '"id":"official"'
+! stderr .

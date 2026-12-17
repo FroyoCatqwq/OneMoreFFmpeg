@@ -1,7 +1,7 @@
 # OneMoreFFmpeg v1.3.0-pre5（预览版 / Prerelease）
 
-> **发布日期**：2026-12-16  
-> **状态**：Prerelease（`v1.3.0` 第五批预览版；包含实验性一级命令 `hardware` 与 `preflight`）  
+> **发布日期**：2026-12-16
+> **状态**：Prerelease（`v1.3.0` 第五批预览版；包含实验性一级命令 `hardware` 与 `preflight`）
 > **升级方式**：`one-more-ffmpeg update --prerelease --apply`
 
 本预览版聚焦真实 Linux 虚拟机（Ubuntu 20.04.6 ESM / QEMU）与 Windows 实测中暴露的 5 类核心体验与准确性问题：消除虚拟机 `hardware` 警告噪音、强化像素格式/色彩空间约束自适应与 `lavapipe` 精准归因、引入 **`ffprobe` + `ffmpeg` 解码回环 + 可选 `--verify-play` 无头 `ffplay` 真可播校验**、将测试素材升级为 **10 帧视频 / 0.4s 音频 + 多流伴随封装**、增加 **>2 秒慢探测等待提醒**，以及补齐全链路系统与 FFmpeg 全家桶指令日志。

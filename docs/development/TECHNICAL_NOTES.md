@@ -1,8 +1,8 @@
 # 技术点与注意点
 
-> 状态：v1.2.14 现行，CLI 外部契约已冻结
+> 状态：v1.3.0 现行，CLI 外部契约已冻结（23 个命令 / 24 个 `/v1` schema）
 > Go：`go.mod` 声明 `go 1.27.5`；CI 采用 `1.27.x`（`check-latest: true`）最新补丁版本
-> 平台：Windows x64 + Linux x86_64
+> 平台：Windows 10 1809 / Server 2019+ x64 + Linux x86_64（`x86-64-v2`、`glibc >= 2.28`）
 > 当前范围：CLI-first；不做包管理器识别；不做 Go API / 插件
 
 ---

@@ -33,7 +33,7 @@ func TestHardwareCommandHumanAndJSON(t *testing.T) {
 	require.True(t, env.OK)
 	require.Equal(t, "hardware", env.Command)
 	require.Equal(t, model.HardwareSchema, env.Data.Schema)
-	require.True(t, env.Data.Experimental)
+	require.False(t, env.Data.Experimental)
 	require.Greater(t, env.Data.CPU.LogicalCores, 0)
 	require.Greater(t, env.Data.Memory.TotalMB, uint64(0))
 
@@ -47,7 +47,8 @@ func TestHardwareCommandHumanAndJSON(t *testing.T) {
 		Version: buildinfo.Info{Version: "1.3.0-pre1"},
 	})
 	require.Equal(t, 0, code, stderr.String())
-	require.Contains(t, stdout.String(), "[experimental] hardware profile")
+	require.NotContains(t, stdout.String(), "[experimental]")
+	require.Contains(t, stdout.String(), "hardware profile")
 	require.Contains(t, stdout.String(), "cpu:")
 	require.Contains(t, stdout.String(), "backends:")
 }

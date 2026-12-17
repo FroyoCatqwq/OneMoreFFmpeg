@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.3.0-pre10（Prerelease）
 
-发布日期：2026-12-17  
+发布日期：2026-12-17
 分支：`feat/v1.3`（第十批 `v1.3.0` 预览版，稳定化与诊断增强阶段）
 
 > **说明**：本版本为 `v1.3.0` 稳定化阶段预览版（Prerelease），在全新安装的 **AlmaLinux 8.10（RHEL 8 基线、`glibc 2.28`、`x86-64-v2`、`net.core.rmem_max=208 kiB`）** 环境中完成端到端实测，重点修复 `quic-go` 告警、`official` 上游偶发解析失败、重复重装、弱网/国内下载可靠性、纯 Go 解压安装性能与进度展示，以及 Linux 无 GPU 场景下的 `preflight` 归因问题。

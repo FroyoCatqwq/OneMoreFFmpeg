@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from faker import Faker
 import pytest
 
 from fake_ffmpeg import build_fake_trio
@@ -15,7 +16,23 @@ __all__ = ["CLIResult", "CLIRunner", "ROOT"]
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "e2e: end-to-end CLI tests")
+    for marker in (
+        "smoke: fast smoke checks across core CLI modules",
+        "regression: deterministic regression checks",
+        "e2e: end-to-end CLI tests",
+        "snapshot: syrupy structural snapshot regression tests",
+        "benchmark: pytest-benchmark performance checks",
+        "ndjson: v1.4 NDJSON streaming protocol contract tests",
+    ):
+        config.addinivalue_line("markers", marker)
+
+
+@pytest.fixture
+def fake_data() -> Faker:
+    """Deterministic seeded Faker instance for reproducible synthetic test data."""
+    gen = Faker()
+    gen.seed_instance(20261217)
+    return gen
 
 
 @pytest.fixture(scope="session")

@@ -1,7 +1,7 @@
 # 端到端测试
 
 > 基础环境：PowerShell 7 + coreutils；Linux 服务器信息文件为仓库同级的 `Linux-Server-Info.txt`（由 `OMF_LINUX_SERVER_INFO` 覆盖）
-> 工具：mise、uv（Python 3.15）、pytest + pytest-asyncio + pytest-xdist + pytest-timeout + pytest-rerunfailures + anyio + hypothesis + pydantic、Robot Framework、Bats 1.14.0（pin）、Go 1.27 (`testing/synctest`)
+> 工具：mise、uv（Python 3.15）、nox、pytest + pytest-asyncio + pytest-xdist + pytest-timeout + pytest-rerunfailures + pytest-mock + syrupy + pyfakefs + pytest-benchmark + Faker + anyio + hypothesis + pydantic、Robot Framework、Bats 1.14.0（pin）、Go 1.27 + testify + go-internal/testscript + gotestsum + golangci-lint + testcontainers-go（按需子模块）
 > 平台：Windows x64 本机 + Linux x86_64 远程服务器 + Docker 全新环境 + GitHub Actions matrix
 
 ---
@@ -20,7 +20,7 @@ pwsh -NoProfile -Command '
 '
 ```
 
-或 `mise run e2e-pytest` / `mise run e2e-robot`。
+或 `mise run e2e-pytest` / `mise run e2e-smoke` / `mise run e2e-regression` / `mise run e2e-benchmark` / `mise run e2e-robot`（也可通过根目录 `noxfile.py` 运行 `nox -s smoke regression e2e robot benchmark go_test go_lint containers`）。
 
 ## 2. Linux 服务器
 
@@ -39,8 +39,8 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 
 ## 3. CI
 
-- `.github/workflows/e2e.yml`（`quality-e2e`）：`quality` job 跑 `gofmt` / `go vet` / `actionlint@v1.7.12` / `goreleaser check` / `golangci-lint@v2.16.0`（含 `gosec`）/ `go test -count=1 ./...`（`CGO_ENABLED=0`）/ `govulncheck@v1.11.0` / fuzz 短跑（含每周定时巡检）；
-  `e2e` job 在 `windows-latest` + `ubuntu-latest` 矩阵（通过 `actions/setup-go@v7` + `astral-sh/setup-uv@v10.4.2` 直接配置 Go `1.27.x` 与 Python `3.15`）构建 CLI 并跑模块化 pytest 套件（`test/e2e` 自动发现、`--junitxml`）与 Robot，
+- `.github/workflows/e2e.yml`（`quality-e2e`）：拆分为并行的 `lint`（`gofmt` / `go vet` / `actionlint@v1.7.12` / `goreleaser check` / `golangci-lint@v2.16.0` 含 `gosec`）与 `quality`（`gotestsum@v1.13.0` 跑全量 `go test -count=1 ./...` 含 `testscript` 并上传 JUnit XML、`govulncheck@v1.11.0`、fuzz 短跑，含每周定时巡检）两个独立 Gate；
+  `e2e` job（`needs: [lint, quality]`）在 `windows-latest` + `ubuntu-latest` 矩阵（通过 `actions/setup-go@v7` + `astral-sh/setup-uv@v10.4.2` 直接配置 Go `1.27.x` 与 Python `3.15`）构建 CLI 并跑模块化 pytest 套件（`test/e2e` 自动发现，含 `syrupy` 快照、`pyfakefs`、`pytest-mock`、`Faker`，默认 `-m "not benchmark"` 并输出 `--junitxml`）与 Robot（`cli.robot` + `modules.robot`），
   Windows 额外跑带 `OMF_E2E_REAL_ENV=1` 的真实 HKCU 注册表 e2e；
   Linux 额外跑 pin 到 `v1.14.0` 的 Bats；`workflow_dispatch` 可额外触发远程 Linux server job。
   远程连接信息由仓库 secret `OMF_LINUX_SERVER_INFO` 提供。

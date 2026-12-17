@@ -24,6 +24,14 @@ const (
 	filePipeDisconnectedState     = 1
 	filePipeConnectedState        = 3
 	filePipeClosingState          = 4
+
+	// NTSTATUS values that explicitly confirm a broken/closing pipe handle.
+	statusPipeDisconnected uintptr = 0xC00000B0
+	statusPipeClosing      uintptr = 0xC00000B1
+	statusPipeBroken       uintptr = 0xC000014B
+
+	defaultPipePollInterval       = 50 * time.Millisecond
+	maxConsecutivePipeQueryErrors = 5
 )
 
 type ioStatusBlock struct {
@@ -45,9 +53,29 @@ type filePipeLocalInformation struct {
 	NamedPipeEnd           uint32
 }
 
-func queryPipeState(handle windows.Handle) (uint32, bool) {
+// pipeStateResult separates a confirmed pipe state from an API query failure so
+// transient NtQueryInformationFile errors are never mistaken for a closed pipe.
+type pipeStateResult struct {
+	State    uint32
+	NTStatus uintptr
+	Valid    bool
+}
+
+func isConfirmedBrokenPipe(res pipeStateResult) bool {
+	if res.Valid {
+		return res.State == filePipeClosingState || res.State == filePipeDisconnectedState
+	}
+	switch res.NTStatus {
+	case statusPipeBroken, statusPipeClosing, statusPipeDisconnected:
+		return true
+	default:
+		return false
+	}
+}
+
+func queryPipeState(handle windows.Handle) pipeStateResult {
 	if err := procNtQueryInformationFile.Find(); err != nil {
-		return 0, false
+		return pipeStateResult{Valid: false}
 	}
 	var iosb ioStatusBlock
 	var info filePipeLocalInformation
@@ -59,16 +87,17 @@ func queryPipeState(handle windows.Handle) (uint32, bool) {
 		uintptr(filePipeLocalInformationClass),
 	)
 	if r1 != 0 {
-		return 0, false
+		return pipeStateResult{NTStatus: r1, Valid: false}
 	}
-	return info.NamedPipeState, true
+	return pipeStateResult{State: info.NamedPipeState, Valid: true}
 }
 
 // WatchStdoutPipe monitors a Windows pipe stdout handle using read-only
 // NtQueryInformationFile(FilePipeLocalInformation) and cancels the returned
 // context immediately if the downstream consumer closes the read end (e.g.
 // `one-more-ffmpeg preflight --all --json | jq '.invalid['`). For non-pipe
-// destinations (console, regular files, buffers) it is a zero-cost no-op.
+// destinations (console, regular files, buffers) or non-pipe query failures it
+// never cancels prematurely; PipeSafeWriter remains the final write safeguard.
 func WatchStdoutPipe(ctx context.Context, w io.Writer) (context.Context, func() bool, func()) {
 	neverClosed := func() bool { return false }
 	noopStop := func() {}
@@ -81,8 +110,35 @@ func WatchStdoutPipe(ctx context.Context, w io.Writer) (context.Context, func() 
 	if err != nil || fileType != windows.FILE_TYPE_PIPE {
 		return ctx, neverClosed, noopStop
 	}
-	initialState, ok := queryPipeState(handle)
-	if !ok {
+	return watchPipeLoop(ctx, defaultPipePollInterval, maxConsecutivePipeQueryErrors, func() pipeStateResult {
+		return queryPipeState(handle)
+	})
+}
+
+func watchPipeLoop(
+	ctx context.Context,
+	pollInterval time.Duration,
+	maxQueryErrors int,
+	query func() pipeStateResult,
+) (context.Context, func() bool, func()) {
+	neverClosed := func() bool { return false }
+	noopStop := func() {}
+	if pollInterval <= 0 {
+		pollInterval = defaultPipePollInterval
+	}
+	if maxQueryErrors <= 0 {
+		maxQueryErrors = maxConsecutivePipeQueryErrors
+	}
+
+	initial := query()
+	if isConfirmedBrokenPipe(initial) {
+		watchCtx, cancel := context.WithCancel(ctx)
+		var pipeClosed atomic.Bool
+		pipeClosed.Store(true)
+		cancel()
+		return watchCtx, pipeClosed.Load, func() {}
+	}
+	if !initial.Valid || initial.State != filePipeConnectedState {
 		return ctx, neverClosed, noopStop
 	}
 
@@ -97,18 +153,10 @@ func WatchStdoutPipe(ctx context.Context, w io.Writer) (context.Context, func() 
 		})
 	}
 
-	if initialState == filePipeClosingState || initialState == filePipeDisconnectedState {
-		pipeClosed.Store(true)
-		cancel()
-		return watchCtx, pipeClosed.Load, stop
-	}
-	if initialState != filePipeConnectedState {
-		return ctx, neverClosed, noopStop
-	}
-
 	go func() {
-		ticker := time.NewTicker(50 * time.Millisecond)
+		ticker := time.NewTicker(pollInterval)
 		defer ticker.Stop()
+		consecutiveErrors := 0
 		for {
 			select {
 			case <-stopCh:
@@ -116,12 +164,22 @@ func WatchStdoutPipe(ctx context.Context, w io.Writer) (context.Context, func() 
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				state, ok := queryPipeState(handle)
-				if !ok || state == filePipeClosingState || state == filePipeDisconnectedState {
+				res := query()
+				if isConfirmedBrokenPipe(res) {
 					pipeClosed.Store(true)
 					cancel()
 					return
 				}
+				if !res.Valid {
+					consecutiveErrors++
+					if consecutiveErrors >= maxQueryErrors {
+						// Stop polling rather than falsely canceling an active command;
+						// actual stdout writes still enforce broken-pipe detection.
+						return
+					}
+					continue
+				}
+				consecutiveErrors = 0
 			}
 		}
 	}()

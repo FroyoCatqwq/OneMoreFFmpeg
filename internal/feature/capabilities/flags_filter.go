@@ -25,19 +25,31 @@ func SupportsFlagsFilter(kind string) bool {
 }
 
 // ValidateFlagsFilter rejects --flags on capability kinds that have no flag or
-// attribute columns (hwaccels, bsfs, buildconf) with a clear OMF-E7001 error.
+// attribute columns (hwaccels, bsfs, buildconf) and rejects malformed
+// comma-separated expressions containing empty tokens (e.g. "Video,,Timeline",
+// ",Video", "Video,") with OMF-E7001.
 func ValidateFlagsFilter(kind, flagsFilter string) error {
-	if strings.TrimSpace(flagsFilter) == "" {
+	if flagsFilter == "" {
 		return nil
 	}
 	canonical, ok := ResolveCapabilityKind(kind)
 	if !ok {
-		return nil
+		canonical = kind
 	}
-	if !SupportsFlagsFilter(canonical) {
+	if ok && !SupportsFlagsFilter(canonical) {
 		return apperrors.New(apperrors.E7001,
 			fmt.Sprintf("--flags is not supported for %s (this list has no flag attributes; use --match instead)", canonical)).
 			WithDetails(map[string]any{"kind": canonical, "flags": strings.TrimSpace(flagsFilter)})
+	}
+	if strings.TrimSpace(flagsFilter) == "" {
+		return apperrors.New(apperrors.E7001, "--flags must not be empty or whitespace-only").
+			WithDetails(map[string]any{"kind": canonical, "flags": flagsFilter})
+	}
+	for part := range strings.SplitSeq(flagsFilter, ",") {
+		if strings.TrimSpace(part) == "" {
+			return apperrors.New(apperrors.E7001, "--flags contains an empty comma-separated token (remove leading, trailing, or repeated commas)").
+				WithDetails(map[string]any{"kind": canonical, "flags": flagsFilter})
+		}
 	}
 	return nil
 }

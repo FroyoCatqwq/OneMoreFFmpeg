@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> 面向正式与进阶用户的完整使用手册（覆盖 `v1.2.14` 正式版与 `v1.3.0-pre9` 预览特性）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)，TOML 配置全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
+> 面向正式与进阶用户的完整使用手册（覆盖 `v1.3.0` 正式版全部功能）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)，TOML 配置全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
 
 ---
 
@@ -27,20 +27,20 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell)
 
 ```powershell
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe version
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.2.14-windows-amd64.exe capabilities --dir C:\ffmpeg --json
+.\one-more-ffmpeg-v1.3.0-windows-amd64.exe version
+.\one-more-ffmpeg-v1.3.0-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.3.0-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.3.0-windows-amd64.exe capabilities --dir C:\ffmpeg --json
 ```
 
 ### Linux (bash / zsh / fish)
 
 ```bash
-chmod +x ./one-more-ffmpeg-v1.2.14-linux-amd64
-./one-more-ffmpeg-v1.2.14-linux-amd64 version
-./one-more-ffmpeg-v1.2.14-linux-amd64 detect
-./one-more-ffmpeg-v1.2.14-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.2.14-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --json
+chmod +x ./one-more-ffmpeg-v1.3.0-linux-amd64
+./one-more-ffmpeg-v1.3.0-linux-amd64 version
+./one-more-ffmpeg-v1.3.0-linux-amd64 detect
+./one-more-ffmpeg-v1.3.0-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.3.0-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --json
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
@@ -145,7 +145,7 @@ one-more-ffmpeg capabilities batch encoders,invalid-kind --json
 one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --json
 ```
 
-### 3.5 本机硬件配置探测（`hardware`，`v1.3.0-pre1` / `pre5` 实验性）
+### 3.5 本机硬件配置探测（`hardware`）
 
 `one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，直接采集本机 CPU/SIMD、内存、核显/独显（自动识别并默认过滤 QEMU/VirtIO、VMware、VirtualBox、Microsoft Basic Render 等虚拟适配器，且在无 NUMA 节点的虚拟机上保持零 stderr 噪音）、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan 运行时库：
 
@@ -157,7 +157,7 @@ one-more-ffmpeg hardware --json                 # 输出结构化 hardware/v1 JS
 one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统调用/sysfs/dlopen/DXGI 探测日志
 ```
 
-### 3.5.1 并发 FFmpeg 命令预检与纠错建议（`capabilities check-args`，`v1.3.0-pre7`）
+### 3.5.1 并发 FFmpeg 命令预检与纠错建议（`capabilities check-args`）
 
 `capabilities check-args`（别名 `check`，JSON 契约 `onemoreffmpeg.capability-check-args/v1`）支持对完整或部分 FFmpeg 命令执行**并发静态能力分析 + 默认实时短链实测预检**（`--static-only` 可仅跑静态校验），精准指出拼写错误、参数位置放错（如 `-hwaccel` 置于 `-i` 后）、滤镜选项错误、编码器专属参数不兼容与容器/编码不匹配，并输出可直接复用的 `suggested_command`：
 
@@ -166,7 +166,7 @@ one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统�
 one-more-ffmpeg capabilities check-args -vf yadif,crop=640:480,round=down
 one-more-ffmpeg capabilities check-args "ffmpeg -i in.mp4 -c:v flv -c:a aac out.mp4"
 
-# 并发校验多条命令（--cmd 可重复；出于安全原因，v1.3.0-pre8 起已移除 --file）
+# 并发校验多条命令（--cmd 可重复；不提供 --file 以防范命令注入）
 one-more-ffmpeg capabilities check-args --concurrency 4 \
   --cmd "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4" \
   --cmd "ffmpeg -i in.mp4 -hwaccel cuda -c:v libx264 out.mp4" \
@@ -176,12 +176,12 @@ one-more-ffmpeg capabilities check-args --static-only --json \
   --cmd "-vf yadif,crop=640:480,round=down" | jq '.data.results[] | {valid, suggested_command}'
 ```
 
-### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`，`v1.3.0-pre8` 实验性）
+### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`）
 
 `one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）默认使用零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测，也支持通过 `--input <path>` 指定**本地素材、已挂载认证 SMB2/SMB3 盘符或已认证 Windows SMB2/SMB3 UNC 路径（`\\server\share\...`）**（严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`；读取前自动执行 SMB 网络质量健康门禁，0 丢包/P95 RTT ≤ 150ms/抖动 ≤ 80ms/吞吐 ≥ 5 MiB/s，不达标即以 `OMF-E1004` 禁止使用 SMB；暂存后自动执行 1 帧视频 / 0.2s 音频解码体检，精准归因如 8-bit `libdavs2` 无法解码 10-bit AVS2 等输入流限制）。所有编码器（视频 / 音频 / 图像 / 字幕）均动态从当前 FFmpeg 构建推导，支持 **`--status`**（`supported` / `verified` 真支持 / `declared_but_failed` / `not_declared` / `skipped`）与 **`--tag`**（`hwaccel` / `video` / `audio` / `image` / `subtitle` / `decoder` / `filter` / `encoder` / `format`）双过滤，并支持全命令实验性 **`--compact`** + 优雅 `SIGPIPE`/`EPIPE` 管道输出直接对接 `jq` / `ripgrep`：
 
-> **必填参数规则（`v1.3.0-pre4+`）**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
-> **真画/真声/真字幕与临时文件清理（`v1.3.0-pre6`）**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、分辨率与可读帧/包数 > 0）+ `ffmpeg -xerror` 完整解码回环（视频 `blackdetect` 防黑屏、音频 `volumedetect` 防静音/0 采样、软字幕 `go-astisub` 抽取或位图 `overlay` 显画校验）**；可通过 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 组合验证外嵌软字幕与压制硬字幕（经 `subtitles`/`ass`/`overlay` + `psnr` 像素差异校验，覆盖 SRT/ASS/WebVTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）；可选 `--verify-play` 追加无头 `ffplay` 实播校验。单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
+> **必填参数规则**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
+> **真画/真声/真字幕、分级内容指纹与临时文件清理**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、分辨率与可读帧/包数 > 0）+ `ffmpeg -xerror` 完整解码回环（视频 `blackdetect` 防黑屏、音频 `volumedetect` 防静音/0 采样、软字幕 `go-astisub` 抽取或位图 `overlay` 显画校验）**；可通过 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 组合验证外嵌软字幕与压制硬字幕（经 `subtitles`/`ass`/`overlay` + `psnr` 像素差异校验，覆盖 SRT/ASS/WebVTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）；可选 `--verify-play` 追加无头 `ffplay` 实播校验。单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。每项结果输出 `verification_stage` 与分级内容缓存指纹 `fingerprint_strength`。
 
 ```bash
 # 全量实测：--all 探测当前 FFmpeg 声明的全部非实验性编码器（video/audio/image/subtitle）+ hwaccels
@@ -299,7 +299,7 @@ one-more-ffmpeg completion uninstall                 # 卸载受管补全启动�
 - 全部根命令、子命令（含 `capabilities inspect`/`batch`/`formats`/`topic`/`common-args`、`completion update` 等）及叶子命令标志；
 - 空格分隔（`--flag <val>`）与内联写法（`--flag=<val>`）值补全，涵盖 `--channel`、`--provider`（含已注册的自定义 provider）、`--variant`、`--linkage`、`--target`、`--release-line`、`--mode`、`--license-hint`、`--scope`、`--media-type`、`--format`、`--codec`/`--codecs`/`--encoder`、`--shell`、`--only`/`--list`、`--help-topic`/`--topic`、`--options`、`--common-args`、`--inspect`、`--log-level`、`--github-mirror` 以及实时扫描出的受管 `--installation-id`。
 
-> 自 `v1.3.0-pre4` 起，`one-more-ffmpeg update --apply` 在替换新版二进制后会自动调用新版本执行 `completion update`，刷新所有已安装托管块的 Shell 补全配置并输出当前 Shell 的 reload 提示（如需跳过可传 `--no-completion-refresh`）。
+> `one-more-ffmpeg update --apply` 在替换新版二进制后会自动调用新版本执行 `completion update`，刷新所有已安装托管块的 Shell 补全配置并输出当前 Shell 的 reload 提示（如需跳过可传 `--no-completion-refresh`）。
 
 ---
 

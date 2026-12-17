@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.3.0-pre9（含 23 个一级命令 / 24 个 `/v1` schema；其中 `hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 为预览期实验特性）
+> 状态：v1.3.0 正式版（含 23 个冻结一级命令 / 24 个 `/v1` schema；`hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 均已正式转正）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 

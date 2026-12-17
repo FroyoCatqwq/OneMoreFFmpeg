@@ -2,7 +2,7 @@
 
 > **设计状态**：Proposed → Accepted（用户已批准目标架构与迁移原则）
 > **实施授权**：**Approved for Implementation**（用户于 2026-11-21 明确批准；允许按本 ADR 分阶段修改源码）
-> **本轮修订**：2026-11-21（基于仓库源码与既有全项目审计材料复核）  
+> **本轮修订**：2026-11-21（基于仓库源码与既有全项目审计材料复核）
 > **当前架构**：[`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 >
 > 状态说明：本架构迁移已全部落地（`internal/{core,infra,app,feature,cli,testutil}`）；后续变更继续遵守本 ADR 的边界与单向依赖约束。

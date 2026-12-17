@@ -53,11 +53,20 @@ jobs:
             echo "invalid semver version: $version (expected X.Y.Z or X.Y.Z-preN)" >&2
             exit 1
           fi
+          series="$(printf '%s' "$version" | sed -E 's/^([0-9]+\.[0-9]+)\..*$/\1/')"
+          if printf '%s' "$version" | grep -q '-'; then
+            channel="prerelease"
+          else
+            channel="stable"
+          fi
+          echo "series=$series" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "notes_path=docs/releases/${channel}/${series}/release-${ref}.md" >> "$GITHUB_OUTPUT"
 
       - name: Verify release notes exist
         shell: bash
         run: |
-          notes="docs/releases/release-${{ steps.version.outputs.tag }}.md"
+          notes="${{ steps.version.outputs.notes_path }}"
           [ -f "$notes" ] || { echo "missing $notes; add release notes before tagging" >&2; exit 1; }
 
       - name: Pre-release quality gate
@@ -87,7 +96,7 @@ jobs:
         with:
           distribution: goreleaser
           version: ${{ env.GORELEASER_VERSION }}
-          args: release --clean --release-notes "docs/releases/release-${{ steps.version.outputs.tag }}.md"
+          args: release --clean --release-notes "${{ steps.version.outputs.notes_path }}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

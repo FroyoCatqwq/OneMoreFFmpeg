@@ -1,6 +1,6 @@
 # OneMoreFFmpeg TOML 配置参考（`onemoreffmpeg.config/v1`）
 
-> 适用版本：`v1.3.0-pre9` 及以上（完全向后兼容 `v1.0`–`v1.2` 仅含 `[log]`/`[network]`/`[download]` 的旧配置）  
+> 适用版本：`v1.3.0-pre9` 及以上（完全向后兼容 `v1.0`–`v1.2` 仅含 `[log]`/`[network]`/`[download]` 的旧配置）
 > 模板文件：[`config.example.toml`](../../config.example.toml)
 
 ---

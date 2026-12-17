@@ -34,7 +34,7 @@
   - `[capabilities]`：`probe_timeout`、`concurrency`
   - `[preflight]`：`timeout`、`max_parallel`、`verify_play`、`subtitle_mode`、`subtitle_format`、`chunk_size_mib`、`no_hardware` 与 `[preflight.smb]`（`max_rtt_ms`、`max_jitter_ms`、`min_mbps`）
   - `[update]`：`channel`、`refresh_completions`
-- 同步重写 [`config.example.toml`](../../config.example.toml) 并新增完整配置参考文档 [`docs/reference/CONFIGURATION.md`](../reference/CONFIGURATION.md)。
+- 同步重写 [`config.example.toml`](../../../../config.example.toml) 并新增完整配置参考文档 [`docs/reference/CONFIGURATION.md`](../../../reference/CONFIGURATION.md)。
 
 ---
 

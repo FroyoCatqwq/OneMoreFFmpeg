@@ -61,7 +61,7 @@ archives:
       - src: docs/releases/CHANGELOG.md
         dst: docs
         strip_parent: true
-      - src: "docs/releases/release-{{ .Tag }}.md"
+      - src: "docs/releases/{{ if .Prerelease }}prerelease{{ else }}stable{{ end }}/{{ .Major }}.{{ .Minor }}/release-{{ .Tag }}.md"
         dst: docs
         strip_parent: true
       - src: docs/reference/man/one-more-ffmpeg.1
@@ -89,8 +89,8 @@ sboms:
       - "${artifact}.spdx.json"
 
 # Keep the changelog pipe enabled (do NOT set `disable: true`), because
-# GoReleaser loads `--release-notes docs/releases/release-<tag>.md` inside
-# the changelog pipe; disabling it silently drops custom release notes and
+# GoReleaser loads `--release-notes docs/releases/{stable,prerelease}/<X.Y>/release-<tag>.md`
+# inside the changelog pipe; disabling it silently drops custom release notes and
 # publishes an empty GitHub Release body.
 changelog:
   disable: false

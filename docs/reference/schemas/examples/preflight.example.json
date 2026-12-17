@@ -4,11 +4,11 @@
   "command": "preflight",
   "data": {
     "schema": "onemoreffmpeg.preflight/v1",
-    "experimental": true,
     "installation_id": "inst-477af0b52b8bf2ce",
     "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "fingerprint_strength": "params_only",
     "scope": "all",
-    "collected_at": "2026-12-15T12:00:00Z",
+    "collected_at": "2026-12-17T12:00:00Z",
     "hardware_summary": {
       "os": "windows",
       "arch": "amd64",
@@ -55,6 +55,7 @@
         "backend": "cuda",
         "declared": true,
         "status": "supported",
+        "verification_stage": "smoke_tested",
         "command_line": "ffmpeg -hide_banner -loglevel error -init_hw_device cuda -f lavfi -i testsrc2=size=256x256:rate=30 -frames:v 1 -f null -",
         "duration_ms": 142
       },
@@ -66,6 +67,7 @@
         "backend": "nvenc",
         "declared": true,
         "status": "supported",
+        "verification_stage": "smoke_tested",
         "command_line": "ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=256x256:rate=30 -frames:v 2 -pix_fmt nv12 -c:v h264_nvenc -f null -",
         "duration_ms": 210
       },
@@ -77,6 +79,7 @@
         "backend": "amf",
         "declared": true,
         "status": "declared_but_failed",
+        "verification_stage": "failed",
         "failure_reason": "hardware_feature_unsupported",
         "hint": "Active AMD GPU does not support AV1 hardware encoding; use a verified encoder or software fallback.",
         "command_line": "ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=256x256:rate=30 -frames:v 2 -pix_fmt nv12 -c:v av1_amf -f null -",
@@ -92,6 +95,7 @@
         "backend": "cpu",
         "declared": true,
         "status": "supported",
+        "verification_stage": "smoke_tested",
         "command_line": "ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=256x256:rate=30 -frames:v 2 -c:v libx264 -f null -",
         "duration_ms": 65
       }

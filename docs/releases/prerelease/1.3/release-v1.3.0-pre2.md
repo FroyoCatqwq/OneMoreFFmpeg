@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.3.0-pre2 (Prerelease)
 
-> 发布日期：2026-12-15  
+> 发布日期：2026-12-15
 > 类型：PRERELEASE（`v1.3.0` 第二批预览版；新增实验性 `one-more-ffmpeg preflight` 短链实测预检、容器 × 编码兼容性校验与 `expr-lang/expr` 声明式硬件加速推荐引擎，欢迎通过 `one-more-ffmpeg update --prerelease --apply` 下载实测反馈）
 
 ---
@@ -56,4 +56,4 @@ one-more-ffmpeg preflight --decoder h264_cuvid,h264 --filter bwdif_cuda,yadif --
 ## 下一步计划（`v1.3.0` 正式稳定版）
 - 根据 `v1.3.0-pre1` / `v1.3.0-pre2` 的实测反馈收敛细节后，移除 `hardware` 与 `preflight` 的 `[experimental]` 标注与 `experimental` JSON 字段，正式冻结全部 23 个一级命令与 23 个 `/v1` JSON 契约，合并至 `main` 并发布 `v1.3.0` 正式版。
 
-> 本仓库公开 Release 不包含任何 `nonfree` FFmpeg 二进制；详细变更见 [`CHANGELOG.md`](CHANGELOG.md)。
+> 本仓库公开 Release 不包含任何 `nonfree` FFmpeg 二进制；详细变更见 [`CHANGELOG.md`](../../CHANGELOG.md)。

@@ -21,7 +21,7 @@ data-root 解析优先级：`ONE_MORE_FFMPEG_HOME`（须绝对路径）→ Windo
 
 ## 2. 配置迁移
 
-- TOML 1.1，`schema = "onemoreffmpeg.config/v1"`；未知字段会被严格拒绝。`v1.3.0-pre9/pre10` 在保持 `v1` 100% 向后兼容前提下新增可选节 `[output]`、`[network].http3`、`[download].min_speed_kib`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]`）与 `[update]`，完整说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
+- TOML 1.1，`schema = "onemoreffmpeg.config/v1"`；未知字段会被严格拒绝。`v1.3.0` 在保持 `v1` 100% 向后兼容前提下新增可选节 `[output]`、`[network].http3`、`[download].min_speed_kib`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]`）与 `[update]`，完整说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
 - 修改配置后先 `doctor --json` 确认健康；网络段（`network.github_api`）必须是 https（测试回环 http 除外）。
 - 自定义 provider 存于 `providers.toml`，`provider add` 默认 dry-run，需 `--apply`。
 
@@ -50,11 +50,11 @@ Linux `rm -rf ~/.local/share/onemoreffmpeg`，Windows 删除 `%LOCALAPPDATA%\One
 
 ## 5. `v1.2 → v1.3` 升级与兼容注意事项
 
-- **现代 64 位运行基线（`v1.3.0-pre6+`）**：编译目标切换为 `GOAMD64=v2`（强制 `x86-64-v2`，放弃 `x86-64-v1` 与 `i386`），Linux 启动期强制检查 `glibc >= 2.28`（拒绝 musl 及旧版 glibc），Windows 强制检查 Windows 10 1809 / Windows Server 2019（build `>= 17763`）；不满足时直接返回结构化 `OMF-E1004`。
-- **`preflight` 参数约束**：裸 `preflight` 与裸 `preflight --format <fmt>` 一律返回 `OMF-E7001`，需显式指定目标（`--all` / `--scope hardware` / `--codec` / `--codecs` 等）；`--input` 支持本地文件、已挂载认证 **SMB2/SMB3** 共享及已认证 Windows SMB2/SMB3 UNC（含网络质量健康门禁与 1 帧解码体检），严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`；支持 `--status` / `--tag` 过滤。
-- **`capabilities check-args --file` 已移除（`v1.3.0-pre8`）**：出于防止命令注入与任意文件读取的安全考虑移除 `--file`，并发多命令请改用位置参数或可重复 `--cmd`。
-- **HTTP/3（QUIC）自动回退（`v1.3.0-pre7+`）**：直连 HTTPS 下载与查询自动优先尝试 HTTP/3 并在失败时透明回退 HTTP/2 / HTTP/1.1（配置代理或本地回环时自动绕过）；如所在网络环境屏蔽 UDP/443 且希望跳过首次探测，可在 `config.toml` 设置 `[network] http3 = false` 或设置环境变量 `OMF_DISABLE_HTTP3=1`。
-- **分支与维护策略**：`v1.3.0-pre7` 起至 `v1.3.0` 正式版进入**功能冻结与稳定化阶段**，专注于 Bug 修复与诊断日志完善；后续新增向后兼容功能进入 `1.3.x` 分支，重大功能与破坏性变更进入 `1.4` 分支。
+- **现代 64 位运行基线**：编译目标切换为 `GOAMD64=v2`（强制 `x86-64-v2`，放弃 `x86-64-v1` 与 `i386`），Linux 启动期强制检查 `glibc >= 2.28`（拒绝 musl 及旧版 glibc），Windows 强制检查 Windows 10 1809 / Windows Server 2019（build `>= 17763`）；不满足时直接返回结构化 `OMF-E1004`。
+- **`hardware` 与 `preflight` 转正**：`v1.3.0` 正式版移除 `[experimental]` 标识与默认 JSON `experimental` 字段；裸 `preflight` 与裸 `preflight --format <fmt>` 一律返回 `OMF-E7001`，需显式指定目标；`--input` 支持本地文件、已挂载认证 **SMB2/SMB3** 共享及已认证 Windows SMB2/SMB3 UNC（含网络质量健康门禁与 1 帧解码体检），严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`。
+- **`capabilities` 增强与严格校验**：`capabilities check-args` 出于安全考虑不提供 `--file`（使用位置参数或可重复 `--cmd`）；`--flags` 严格拒绝空逗号 token（如 `Video,,Timeline`）并返回 `OMF-E7001`。
+- **HTTP/3（QUIC）自动回退**：直连 HTTPS 下载与查询自动优先尝试 HTTP/3 并在失败时透明回退 HTTP/2 / HTTP/1.1（配置代理或本地回环时自动绕过）；如所在网络环境屏蔽 UDP/443 且希望跳过首次探测，可在 `config.toml` 设置 `[network] http3 = false` 或设置环境变量 `OMF_DISABLE_HTTP3=1`。
+- **分支与维护策略**：`1.3.x` 分支承接向后兼容的功能演进与问题修复；大功能与破坏性变更（如 JSON Summary Profile、NDJSON 流式协议等）规划于 `1.4` 分支。
 
 ## 6. 版本兼容
 

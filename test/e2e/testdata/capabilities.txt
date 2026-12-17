@@ -1,0 +1,26 @@
+# Capabilities testscript: format alias matching, --flags filtering, and flagless rejection.
+exec one-more-ffmpeg capabilities --help
+stdout 'formats'
+stdout 'filters'
+stdout 'pix-fmts'
+
+exec one-more-ffmpeg capabilities formats --dir $FAKE_FFMPEG_DIR --match mkv --json
+stdout '"schema":"onemoreffmpeg.capability-list/v1"'
+stdout '"name":"matroska"'
+stdout '"match_hints"'
+! stderr .
+
+exec one-more-ffmpeg capabilities filters --dir $FAKE_FFMPEG_DIR --flags Video,Timeline --json
+stdout '"name":"scale"'
+stdout '"name":"yadif"'
+! stdout '"name":"volume"'
+! stderr .
+
+exec one-more-ffmpeg capabilities pix-fmts --dir $FAKE_FFMPEG_DIR --flags 8-8-8 --json
+stdout '"name":"yuv420p"'
+! stdout '"name":"yuv420p10le"'
+! stderr .
+
+! exec one-more-ffmpeg capabilities hwaccels --dir $FAKE_FFMPEG_DIR --flags X --json
+stdout '"schema":"onemoreffmpeg.error/v1"'
+stdout '"code":"OMF-E7001"'

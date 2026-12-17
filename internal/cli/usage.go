@@ -78,7 +78,7 @@ DISCOVERY & CAPABILITIES
                                           pointing out errors and suggested fixes (alias: check;
                                           schema capability-check-args/v1)
   hardware [--include-virtual] [--no-runtime-probe] [--json]
-                                          [experimental] probe host CPU/SIMD, memory, GPUs (discrete vs
+                                          probe host CPU/SIMD, memory, GPUs (discrete vs
                                           integrated), and acceleration runtimes (schema hardware/v1)
   preflight [--all | --scope hardware|all] [--media-type video,audio,image,subtitle]
             [--codec E] [--codecs E1,E2|all] [--decoder D] [--hwaccel H] [--filter F]
@@ -90,7 +90,7 @@ DISCOVERY & CAPABILITIES
             [--smb-max-rtt-ms 150] [--smb-max-jitter-ms 80] [--smb-min-mbps 5]
             [--verify-play]
             [--no-hardware] [--refresh|--no-cache] [--json]
-                                          [experimental] 10-frame short-chain FFmpeg probes (declared vs
+                                          10-frame short-chain FFmpeg probes (declared vs
                                           runnable) + ffprobe/decode round-trip verification (optional
                                           --verify-play ffplay check); requires explicit targets; emits
                                           stderr wait notices after 2s (use --log-level info|debug for
@@ -235,13 +235,13 @@ var commandUsageSections = map[string]string{
       Schemas: capabilities/v1, capability-list/v1, capability-help/v1, capability-options/v1,
                capability-common-args/v1, capability-inspect/v1, capability-batch/v1, capability-check-args/v1`,
 	"hardware": `  one-more-ffmpeg hardware [--include-virtual] [--no-runtime-probe] [--json]
-      [experimental] Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual),
+      Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual),
       render-node rw permissions (Linux), and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
       --include-virtual         include software/virtual adapters (e.g. Basic Render Driver, llvmpipe)
       --no-runtime-probe        skip dynamic shared-library runtime probes
       Schema: onemoreffmpeg.hardware/v1`,
 	"preflight": `  one-more-ffmpeg preflight <targets> [flags]
-      [experimental] Run 10-frame short-chain FFmpeg probes (declared vs genuinely runnable)
+      Run 10-frame short-chain FFmpeg probes (declared vs genuinely runnable)
       for video/audio/image/subtitle encoders, decoders, hwaccels, filters, and output format compatibility.
       Format probes auto-attach compatible companion audio/subtitle streams for multi-stream containers and
       verify real playability via ffprobe (stream/codec/frame count) + ffmpeg full decode round-trip.

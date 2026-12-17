@@ -1,50 +1,43 @@
 # 测试目录
 
-本项目测试按运行方式与用途分类。
+本项目测试按**模块职责**与**运行层级**（回归 / 冒烟 / E2E / 基准 / 容器故障注入）组织。
 
-## 1. Go 单元测试（`*_test.go`）—— 按包分布
+## 1. 模块测试矩阵
 
-Go 工具链要求 `*_test.go` 与被测包**同目录**（内部测试 `package xxx` 需要访问未导出符号，`go test ./...` 按包发现测试），因此它们不放在本目录，而是跟随各自源码包：
+| 项目模块 | 回归测试 | 冒烟测试 | E2E / 集成测试 |
+|---|---|---|---|
+| CLI 命令 | `internal/cli/*_test.go`、`test/e2e/testdata/cli_help.txt` | `nox -s smoke`、`test/e2e/testdata/version.txt`、`robot/modules.robot` | `test_cli_e2e.py`、`test_envelope_and_core_e2e.py` |
+| Install Manager | `internal/feature/{install,journal}/*_test.go`、`internal/app/*_test.go` | `cmd/one-more-ffmpeg/testdata/onekey.txtar` | `test_lifecycle_e2e.py` |
+| Network Provider | `internal/infra/netpolicy/*_test.go`、`internal/feature/download/*_test.go` | `test/e2e/test_audit_matrix_e2e.py`、`robot/cli.robot` | `test/containers/`（`testcontainers-go` 按需） |
+| FSAtomic | `internal/infra/fsatomic/{fsatomic,fsatomic_regression}_test.go`、`pyfakefs` | `fsatomic_test.go` 原子写入 | `test_env_real_e2e.py`、`test_lifecycle_e2e.py` |
+| Capabilities | `internal/feature/capabilities/*_test.go` + `testdata/scripts/{format_alias,flags_filter}.txt` | `test/e2e/testdata/capabilities.txt`、`test_audit_matrix_e2e.py` | `test_capabilities_e2e.py`、`test_capabilities_inspect_batch_e2e.py` |
+| Hardware | `internal/feature/hardware/{hardware,hardware_regression}_test.go` | `test_smoke_hardware_host_inventory`、`robot/modules.robot` | `test_hardware_e2e.py` |
+| Preflight | `internal/feature/preflight/{preflight,cache_audit,script}_test.go` + `testdata/software_encoder.txt` | `test_smoke_preflight_targeted_software_encoder` | `test_preflight_core_e2e.py`、`test_preflight_format_e2e.py` |
+| JSON 契约 | `internal/core/contracts/{freeze,jsonschema,audit_contract}_test.go`、`syrupy` 快照、`Faker` | `test_snapshot_version_contract` | `test_envelope_and_core_e2e.py` |
+| NDJSON（v1.4 规划） | `audit_contract_test.go` 流协议规范校验、`test_audit_matrix_e2e.py` | `@pytest.mark.ndjson` | CLI 流式占位（`xfail`/`Skip`，随 v1.4 转绿） |
+| Shell Completion | `internal/feature/completion/*_test.go`、`syrupy` 头部快照 | `test_smoke_shell_completion_generation`、`robot/modules.robot` | `test_completion_e2e.py` |
 
-| 位置 | 覆盖 |
-|---|---|
-| `internal/{core,infra,app,feature}/<pkg>/*_test.go` / `internal/cli/*_test.go` | 对应包的单元测试（core: `buildinfo`/`contracts`/`errors`/`model`；infra: `cache`/`checksum`/`config`/`ffexec`/`fsatomic`/`lock`/`logging`/`netpolicy`/`output`/`paths`/`platform`；`app`；feature: `archive`/`capabilities`/`completion`/`detect`/`doctor`/`download`/`env`/`install`/`journal`/`provider`（含子包）/`selfupdate`） |
-| `internal/<pkg>/*_internal_test.go` | 需要访问包内未导出符号的白盒测试 |
-| `internal/<pkg>/*_fuzz_test.go` | fuzz 目标 |
-| `cmd/one-more-ffmpeg/{main_test.go,script_test.go}` + `testdata/*.txtar` | CLI 入口与 testscript 脚本测试 |
+## 2. Go 测试工具链
 
-运行：`mise exec -- go test ./...`、`mise run fuzz`、`mise run quality`。
+- `testing` + `github.com/stretchr/testify`（`assert`/`require`，避免过度 mock）
+- `github.com/rogpeppe/go-internal/testscript`：
+  - `cmd/one-more-ffmpeg/testdata/*.txtar`
+  - `test/e2e/testdata/{cli_help,version,capabilities}.txt`
+  - `internal/feature/capabilities/testdata/scripts/{format_alias,flags_filter}.txt`
+  - `internal/feature/preflight/testdata/software_encoder.txt`
+- `gotest.tools/gotestsum`（`v1.13.0`）：结构化输出与 JUnit XML（`mise run test-sum`）
+- `github.com/golangci/golangci-lint/v2`（`v2.16.0`）：与 `go test` 分离的独立 PR 静态检查 Gate（`mise run lint` / `.github/workflows/e2e.yml` `lint` job）
+- `github.com/testcontainers/testcontainers-go`（`v0.45.0`）：独立子模块 [`test/containers/`](containers/README.md) + `//go:build containers`，不污染主 `go.mod` 与默认 `go test ./...`，按需运行 `mise run test-containers` / `nox -s containers`
 
-## 2. 端到端测试（`test/e2e/`）—— 按框架分类
+## 3. Python / Robot / Nox 端到端测试
 
-| 路径 | 用途 |
-|---|---|
-| `test/e2e/test_cli_e2e.py` | CLI 基础命令（version/provider/download/install/env/journal/doctor） |
-| `test/e2e/test_envelope_and_core_e2e.py` | 统一 JSON 信封、纯文本拒绝、version/detect/validate/env/journal/doctor 契约 |
-| `test/e2e/test_capabilities_e2e.py` | 全量 19 项能力探测、15 类 `--only`、`topic`/`formats`/`format=<name>`、缓存与 `common-args` |
-| `test/e2e/test_capabilities_inspect_batch_e2e.py` | `capabilities inspect` 复合参数/滤镜链诊断与 `capabilities batch` 并发批量查询 |
-| `test/e2e/test_completion_e2e.py` | 5 种 Shell 动态补全、子命令/标志值补全、安装卸载与 `cmd` 拒绝 |
-| `test/e2e/test_lifecycle_e2e.py` | `provider add`、下载/安装安全守卫、`upgrade` 与 `uninstall --installation-id --purge` 闭环 |
-| `test/e2e/test_env_real_e2e.py` | 环境变量真实修改（Linux shim/profile、Windows 注册表） |
-| `test/e2e/test_update_e2e.py` | 自更新命令（默认 dry-run 检查、stable/prerelease 通道） |
-| `test/e2e/helpers.py` | 端到端共享 JSON 信封与错误契约断言工具 |
-| `test/e2e/robot/cli.robot` | Robot Framework CLI 流程 |
-| `test/e2e/bats/cli.bats` | Bats（Linux shell）流程 |
-| `test/e2e/conftest.py` / `pytest.ini` / `requirements.txt` | pytest 配置与 fixture |
+- 框架与库：`pytest`、`pytest-asyncio`、`pytest-xdist`、`pytest-timeout`、`pytest-rerunfailures`、`pytest-mock`、`syrupy`（快照）、`pyfakefs`（虚拟文件系统）、`pytest-benchmark`（基准，默认禁用，按需运行）、`Faker`（确定性合成测试数据）、`nox`、`anyio`、`hypothesis`、`pydantic`、`robotframework`、`paramiko`。
+- 常用命令：
+  - `mise run e2e-smoke` / `nox -s smoke`：快速全模块冒烟
+  - `mise run e2e-regression` / `nox -s regression`：`pyfakefs` / `pytest-mock` / `Faker` / `syrupy` 快照 / NDJSON 契约回归
+  - `mise run e2e-pytest` / `nox -s e2e`：全量并行 E2E（默认含 `syrupy`，跳过 `benchmark`）
+  - `mise run e2e-benchmark` / `nox -s benchmark`：`pytest-benchmark` CLI 性能基准
+  - `mise run e2e-robot` / `nox -s robot`：Robot Framework（`cli.robot` + `modules.robot`）
+  - `mise run e2e-bats`：Linux Bats 冒烟
 
-运行：`mise run e2e-pytest`、`mise run e2e-robot`、`mise run e2e-all`（pytest + Robot，通过 `uv` 使用 Python 3.15）、`mise run e2e-bats`。
-
-## 3. 测试基础设施（`test/infra/` 与 Docker）
-
-| 路径 | 用途 |
-|---|---|
-| `test/infra/remote_linux.py` | 通过 SSH 把仓库部署到 Linux 服务器并运行 `go test` + `pytest` + Robot + Bats（`bats-core v1.14.0`）全套 e2e |
-| `Dockerfile` / `docker-compose.yml` | 独立 Linux 容器化全新环境 e2e（服务 `e2e-fresh`，Go 1.27 + Python 3.15） |
-
-运行：`mise run e2e-linux-server`（需 `OMF_LINUX_SERVER_INFO` 或本地 `Linux-Server-Info.txt`）；Docker 全新环境可用 `docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh`。
-
-## 4. 运行产物
-
-`test/e2e/results/`、`__pycache__/`、`.pytest_cache/` 是运行时产物，已在 `.gitignore` 忽略，不提交。
-
-详细 e2e 说明见 [`docs/development/E2E_TESTING.md`](../docs/development/E2E_TESTING.md)。
+详细说明见 [`docs/development/E2E_TESTING.md`](../docs/development/E2E_TESTING.md)。

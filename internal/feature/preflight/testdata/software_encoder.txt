@@ -1,0 +1,17 @@
+# Bare preflight without targets must be rejected.
+! exec preflight-run -cache-dir $WORK/cache
+stderr 'OMF-E7001'
+
+# Software encoder probe succeeds and populates cache.
+exec preflight-run -codec libx264 -cache-dir $WORK/cache
+stdout 'scope=targeted cache_hit=false total=1 supported=1 failed=0'
+stdout 'check libx264=supported'
+
+# Repeating the same probe hits the cache.
+exec preflight-run -codec libx264 -cache-dir $WORK/cache
+stdout 'scope=targeted cache_hit=true total=1 supported=1 failed=0'
+stdout 'check libx264=supported'
+
+# Explicit --no-cache bypasses cache.
+exec preflight-run -codec libx264 -cache-dir $WORK/cache -no-cache
+stdout 'scope=targeted cache_hit=false total=1 supported=1 failed=0'

@@ -1,15 +1,15 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档性质**：当前架构说明（v1.2.14 现行）+ 重构边界约束
-> **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，36 个 Go 包）
-> **当前现行分层（v1.2.0–v1.2.14 已落地）**：
-> - `cmd/one-more-ffmpeg`：薄进程入口；  
-> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出与 `ffexec.WithCommandReporter` 按需日志命令输出；  
-> - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `upgrade` / `env` / `journal` / `onekey`）；  
-> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `install` / `journal` / `provider` / `selfupdate`）；
-> - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；  
-> - `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `errors` / `model`）。  
-> **重构决策记录**：见 [`ADR-0004：轻量化 Modular Monolith 架构重构方案`](adr/0004-modular-architecture.md)。  
+> **文档性质**：当前架构说明（v1.3.0 现行）+ 重构边界约束
+> **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，38 个 Go 包）
+> **当前现行分层（v1.2.0–v1.3.0 已落地）**：
+> - `cmd/one-more-ffmpeg`：薄进程入口；
+> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出、跨平台管道保护与 `ffexec.WithCommandReporter` 按需日志命令输出；
+> - `internal/app`：跨模块写事务编排与唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `upgrade` / `env` / `journal` / `onekey`）；
+> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `hardware` / `install` / `journal` / `preflight` / `provider` / `selfupdate`）；
+> - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；
+> - `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `errors` / `model`）。
+> **重构决策记录**：见 [`ADR-0004：轻量化 Modular Monolith 架构重构方案`](adr/0004-modular-architecture.md)。
 > **说明**：下方 §2–§3 保留了 v1.1.2（重构前基线 `24a3f9f`）的 As-Is 审计快照作为重构对照；最新目录结构以 `internal/{core,infra,app,feature,cli}` 与 ADR-0004 为准。
 
 ---
@@ -472,9 +472,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...
 9. `internal/infra/netpolicy` 显式区分 Strict（控制平面 HTTPS）与 Custom（允许自定义 HTTP/HTTPS）策略，并先校验 redirect 目标合法性再判定最大跳数、阻止跨链降级并验证自定义回调后的 `req.URL`。
 10. `internal/infra/fsatomic` 封装 temp + Sync + Chmod + Rename 语义，不篡改 `lockedfile`、下载 `.bak` 提交、`selfupdate.FileOps` 与 `platform` 链接替换语义。
 11. `internal/deps` 等 dead code 及冗余 `cache/fileio.go`、`github.LatestRelease`/`ReleaseByTag`、`selfupdate.Options.Now`、`platform.LinkKind` 已移除；`cache.Store` 已实际接入 `feature/capabilities`。
-12. 对外 CLI JSON v1（21 个冻结命令 / 19 个 `/v1` schema）、错误码与安装目录布局保持完全兼容。
+12. 对外 CLI JSON v1（23 个冻结命令 / 24 个 `/v1` schema）、错误码与安装目录布局保持完全兼容。
 13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；`selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
 
-## 14. 目录重组与实测规模（v1.2.14 基线）
+## 14. 目录重组与实测规模（v1.3.0 基线）
 
-源码采用 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（`36` 个 Go package、`139` 个非测试 `.go` 文件、`106` 个 `*_test.go` 文件），已移除 `internal/deps` 并将 `.github/workflows` fuzz 路径、`contracts_test.go` / `config_test.go` 仓库根查找逻辑与本目录文档同步更新。
+源码采用 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（`38` 个 Go package，新增 `feature/hardware` 与 `feature/preflight`；全仓库非测试 Go 文件保持模块化上限 ≤ 450 行），另设独立按需容器测试子模块 `test/containers/`（`testcontainers-go`）。

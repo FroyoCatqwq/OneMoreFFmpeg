@@ -27,7 +27,7 @@ const (
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v8"
+	preflightCacheVer   = "preflight-v9"
 )
 
 var (
@@ -140,7 +140,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		}
 	}
 
-	fingerprint := computePreflightFingerprint(opts, effectiveScope, hw)
+	fingerprint, fingerprintStrength := computePreflightFingerprintWithStrength(opts, effectiveScope, hw)
 
 	// Run lightweight `--input` gates (existence, SMB2/3 + auth, SMB network
 	// health) before consulting cache so security/connectivity checks always
@@ -248,22 +248,23 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		}
 	}
 
+	annotateVerificationStages(checks, formatProbes, staged)
 	summary := buildPreflightSummary(checks, formatProbes)
 	data := model.PreflightData{
-		Schema:          model.PreflightSchema,
-		Experimental:    true,
-		InstallationID:  opts.Installation.ID,
-		Fingerprint:     fingerprint,
-		Scope:           effectiveScope,
-		SubtitleMode:    normalizeSubtitleMode(opts.SubtitleMode),
-		SubtitleFormat:  normalizeSubtitleFormat(opts.SubtitleFormat),
-		InputSource:     inputInfo,
-		CollectedAt:     nowFn().UTC().Format(time.RFC3339),
-		HardwareSummary: summarizeHardware(hw),
-		Summary:         summary,
-		Checks:          checks,
-		FormatProbes:    formatProbes,
-		Warnings:        warnings,
+		Schema:              model.PreflightSchema,
+		InstallationID:      opts.Installation.ID,
+		Fingerprint:         fingerprint,
+		FingerprintStrength: fingerprintStrength,
+		Scope:               effectiveScope,
+		SubtitleMode:        normalizeSubtitleMode(opts.SubtitleMode),
+		SubtitleFormat:      normalizeSubtitleFormat(opts.SubtitleFormat),
+		InputSource:         inputInfo,
+		CollectedAt:         nowFn().UTC().Format(time.RFC3339),
+		HardwareSummary:     summarizeHardware(hw),
+		Summary:             summary,
+		Checks:              checks,
+		FormatProbes:        formatProbes,
+		Warnings:            warnings,
 	}.Normalize()
 
 	if cacheDir != "" {
@@ -272,6 +273,40 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		}
 	}
 	return ApplyOutputFilters(data, statusFilters, tagFilters), nil
+}
+
+func annotateVerificationStages(checks []model.PreflightCheck, formatProbes []model.PreflightFormatProbe, staged *stagedInput) {
+	inputDecoded := staged != nil && (staged.VideoDecodeOK || staged.AudioDecodeOK)
+	for i := range checks {
+		checks[i].VerificationStage = deriveVerificationStage(checks[i].Status, checks[i].Verified, checks[i].VerifyStages, inputDecoded)
+	}
+	for i := range formatProbes {
+		formatProbes[i].VerificationStage = deriveVerificationStage(formatProbes[i].Status, formatProbes[i].Verified, formatProbes[i].VerifyStages, inputDecoded)
+	}
+}
+
+func deriveVerificationStage(status string, verified bool, stages []string, inputDecoded bool) string {
+	switch status {
+	case model.PreflightStatusNotDeclared:
+		return "not_declared"
+	case model.PreflightStatusSkipped:
+		return "skipped"
+	case model.PreflightStatusDeclaredButFailed:
+		return "failed"
+	case model.PreflightStatusSupported:
+		if slices.Contains(stages, "ffplay") {
+			return "playback_verified"
+		}
+		if verified || len(stages) > 0 {
+			return "output_verified"
+		}
+		if inputDecoded {
+			return "input_decode_verified"
+		}
+		return "smoke_tested"
+	default:
+		return ""
+	}
 }
 
 func defaultParallelism() int {

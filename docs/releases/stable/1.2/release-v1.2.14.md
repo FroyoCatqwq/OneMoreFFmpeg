@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.2.14
 
-> 发布日期：2026-12-14  
+> 发布日期：2026-12-14
 > 类型：PATCH（正式稳定版；汇总 `v1.2.14-pre1` 与 `v1.2.14-pre2` 并正式转正 `inspect` / `batch`，同步升级 5-Shell 补全、HTTP 重试、E2E 拆分与 GoReleaser + Syft SBOM 发布体系）
 
 ---
@@ -64,4 +64,4 @@ one-more-ffmpeg completion install
 - `SHA256SUMS.txt`（全产物 SHA-256 校验清单）
 - `*.spdx.json`（Anchore Syft 生成的 SPDX 2.3 SBOM）
 
-> 本仓库公开 Release 不包含任何 `nonfree` FFmpeg 二进制；详细变更见 [`CHANGELOG.md`](CHANGELOG.md)。
+> 本仓库公开 Release 不包含任何 `nonfree` FFmpeg 二进制；详细变更见 [`CHANGELOG.md`](../../CHANGELOG.md)。

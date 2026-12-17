@@ -1,4 +1,4 @@
-"""E2E tests for the experimental `hardware` command."""
+"""E2E tests for the `hardware` command."""
 from __future__ import annotations
 
 import pytest
@@ -14,7 +14,7 @@ def test_hardware_json_and_human_modes(cli):
         "hardware",
         "onemoreffmpeg.hardware/v1",
     )
-    assert data["experimental"] is True
+    assert "experimental" not in data
     assert data["collected_at"]
     assert data["host"]["os"] in ("windows", "linux", "darwin")
     assert data["host"]["arch"]
@@ -47,9 +47,10 @@ def test_hardware_json_and_human_modes(cli):
     )
     assert len(with_virt["gpus"]) >= len(data["gpus"])
 
-    # Human mode prints [experimental] banner and core sections cleanly.
+    # Human mode prints hardware profile and core sections cleanly (graduated in v1.3.0).
     human = cli.run("hardware")
     assert human.returncode == 0, human.stderr
-    assert "[experimental] hardware profile" in human.stdout
+    assert "[experimental]" not in human.stdout
+    assert "hardware profile" in human.stdout
     assert "cpu:" in human.stdout
     assert "backends:" in human.stdout

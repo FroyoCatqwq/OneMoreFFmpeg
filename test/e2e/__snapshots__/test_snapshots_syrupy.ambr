@@ -1,0 +1,89 @@
+# serializer version: 1
+# name: test_snapshot_capabilities_format_alias_and_flags
+  dict({
+    'filters_entries': list([
+      dict({
+        'flags': 'Timeline support, Slice threading, Command support',
+        'name': 'scale',
+      }),
+      dict({
+        'flags': 'Timeline support',
+        'name': 'yadif',
+      }),
+    ]),
+    'filters_kind': 'filters',
+    'formats_entries': list([
+      dict({
+        'flags': 'Muxing supported',
+        'name': 'matroska',
+      }),
+      dict({
+        'flags': 'Demuxing supported',
+        'name': 'matroska,webm',
+      }),
+    ]),
+    'formats_kind': 'formats',
+    'formats_match_hints': list([
+      'mkv -> Matroska video container (muxer: matroska; demuxer: matroska,webm; typical codecs: h264/hevc/av1/vp9 + aac/opus/flac + ass/srt/hdmv_pgs_subtitle)',
+    ]),
+  })
+# ---
+# name: test_snapshot_completion_script_headers[bash]
+  dict({
+    'first_line': '# Dynamic bash completion for one-more-ffmpeg (requires --generate-shell-completion).',
+    'mentions_binary': True,
+    'mentions_complete_flag': True,
+    'non_empty': True,
+    'shell': 'bash',
+  })
+# ---
+# name: test_snapshot_completion_script_headers[fish]
+  dict({
+    'first_line': '# Dynamic fish completion for one-more-ffmpeg.',
+    'mentions_binary': True,
+    'mentions_complete_flag': True,
+    'non_empty': True,
+    'shell': 'fish',
+  })
+# ---
+# name: test_snapshot_completion_script_headers[powershell]
+  dict({
+    'first_line': '# Dynamic PowerShell completion for Windows PowerShell 5.1 and PowerShell 7+.',
+    'mentions_binary': True,
+    'mentions_complete_flag': True,
+    'non_empty': True,
+    'shell': 'powershell',
+  })
+# ---
+# name: test_snapshot_provider_list_contract
+  dict({
+    'providers': list([
+      dict({
+        'builtin': None,
+        'channel': None,
+        'id': 'official',
+        'mode': None,
+      }),
+    ]),
+    'schema': 'onemoreffmpeg.provider-list/v1',
+  })
+# ---
+# name: test_snapshot_version_contract
+  dict({
+    'has_arch': True,
+    'has_go_version': True,
+    'has_os': True,
+    'has_version': True,
+    'keys': list([
+      'arch',
+      'build_time',
+      'git_commit',
+      'go_version',
+      'name',
+      'os',
+      'schema',
+      'version',
+    ]),
+    'schema': 'onemoreffmpeg.version/v1',
+  })
+# ---

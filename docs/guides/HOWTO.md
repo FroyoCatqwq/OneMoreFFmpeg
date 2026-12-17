@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg（稳定版 `v1.2.14` · 最新预览版 `v1.3.0-pre11`）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
+> 面向第一次使用 OneMoreFFmpeg（`v1.3.0` 正式版）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
 > 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ---
@@ -19,7 +19,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
-> - **裸二进制**（`one-more-ffmpeg-v1.2.14-windows-amd64.exe` / `one-more-ffmpeg-v1.2.14-linux-amd64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
+> - **裸二进制**（`one-more-ffmpeg-v1.3.0-windows-amd64.exe` / `one-more-ffmpeg-v1.3.0-linux-amd64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
 > - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`release-<tag>.md`）与 `man/one-more-ffmpeg.1`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
 
 ### 必须先懂的 5 个词
@@ -39,16 +39,16 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ## 2. 最短正确流程（Linux）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.2.14-linux-amd64`。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.3.0-linux-amd64`。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.2.14-linux-amd64
-alias omf=./one-more-ffmpeg-v1.2.14-linux-amd64
+chmod +x one-more-ffmpeg-v1.3.0-linux-amd64
+alias omf=./one-more-ffmpeg-v1.3.0-linux-amd64
 
 # 1) 确认能跑
 omf version
-# 期望：OneMoreFFmpeg 1.2.14 (...) linux/amd64 ...
+# 期望：OneMoreFFmpeg 1.3.0 (...) linux/amd64 ...
 
 # 推荐捷径（一键安装）：一条命令完成解析、下载、安装并写 bash/zsh/fish PATH/shim
 omf one-install
@@ -90,11 +90,11 @@ one-more-ffmpeg doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.2.14-windows-amd64.exe`，在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.3.0-windows-amd64.exe`，在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.2.14-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.3.0-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -136,9 +136,9 @@ one-more-ffmpeg doctor                       # healthy: true
 | `capabilities` / `capabilities <kind>` / `options` / `common-args` / `topic` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件/格式选项（完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
 | `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
 | `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
-| `capabilities check-args` | （`v1.3.0-pre7/pre8`）并发校验一条或多条完整/部分 FFmpeg 命令（静态能力分析 + 默认安全短链实测，`--static-only` 跳过实测），指出错误并给出修正命令（别名 `check`，支持位置参数与可重复 `--cmd`/`--concurrency`；出于安全原因已移除 `--file`） | 否（只读，写缓存文件） |
-| `hardware` | `[experimental]`（`v1.3.0-pre1/pre6`）探测本机 CPU/SIMD、`x86-64-v*` 与 `glibc`/Windows build 基线、内存、核显/独显（自动过滤虚拟 GPU 且无虚拟机 NUMA 警告噪音）与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
-| `preflight` | `[experimental]`（`v1.3.0-pre9`）10 帧高噪 YUY2 视频 / 0.4s 高音音频短链实测与可选 `--input` 本地/认证 SMB2-3（含 Windows UNC 与网络质量门禁、1 帧解码体检、热缓存零重复抽流）预检；支持 `--status`/`--tag` 过滤与 `verified` 真支持标识、完整 `verify_stages` 追踪、音频封面图、多格式软/硬字幕、可选 `--verify-play` 与即时清理 | 否（只读，写缓存文件） |
+| `capabilities check-args` | 并发校验一条或多条完整/部分 FFmpeg 命令（静态能力分析 + 默认安全短链实测，`--static-only` 跳过实测），指出错误并给出修正命令（别名 `check`，支持位置参数与可重复 `--cmd`/`--concurrency`） | 否（只读，写缓存文件） |
+| `hardware` | 探测本机 CPU/SIMD、`x86-64-v*` 与 `glibc`/Windows build 基线、内存、核显/独显（自动过滤虚拟 GPU 且输出分类置信度 `confidence` 与依据 `evidence`）与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
+| `preflight` | 10 帧高噪 YUY2 视频 / 0.4s 高音音频短链实测与可选 `--input` 本地/认证 SMB2-3（含 Windows UNC 与网络质量门禁、1 帧解码体检、分级内容指纹缓存）预检；支持 `--status`/`--tag` 过滤、`verified` 真支持标识、`verification_stage`、`verify_stages` 追踪、音频封面图、多格式软/硬字幕、可选 `--verify-play` 与即时清理 | 否（只读，写缓存文件） |
 | `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
 > **按需查看可复现系统探测与 FFmpeg 指令**：默认不展示底层 `ffmpeg`/`ffprobe`/`ffplay` 及系统探测日志以保持终端清爽；如需查看并手动复现 `capabilities`、`hardware`、`preflight` 实际执行的全部系统探测与 `ffmpeg`/`ffprobe`/`ffplay` 指令（含工具名、阶段、退出码与耗时），传入 `--log-level info` 或 `--log-level debug`（日志走 stderr，JSON 模式下可选字段 `command_line` 始终可用）。
@@ -332,7 +332,7 @@ omf doctor                 # healthy: true
 
 ```bash
 omf update                       # 只检查有没有正式新版，不改动（默认 dry-run，附更新日志与 Releases 链接）
-omf update --prerelease          # 同时检查预览版（如 v1.3.0-pre7）与正式版（或 --channel prerelease）
+omf update --prerelease          # 同时检查预览版（Prerelease）与正式版（或 --channel prerelease）
 omf update --apply               # 下载新版、校验 SHA-256、原子替换当前程序
 omf update --prerelease --apply  # 升级到最新预览版或正式版（已是预览版时默认自动跟踪）
 omf update --recover             # 崩溃中断后的恢复与遗留 .old 清理
@@ -341,7 +341,7 @@ omf update --json                # 机器可读输出；外部程序据此决定
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；
 - Windows 上正在运行的程序不能直接删除，新版本会先原子就位；遗留的 `.old` 备份会在下次运行 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读），且不会干扰进度条显示；
-- 自 `v1.3.0-pre4` 起，`omf update --apply` 升级完成后会自动刷新所有已安装托管块的 Shell 补全配置并给出当前 Shell 的 reload 命令（传 `--no-completion-refresh` 可跳过）；也可随时手动运行 `omf completion update`。
+- `omf update --apply` 升级完成后会自动刷新所有已安装托管块的 Shell 补全配置并给出当前 Shell 的 reload 命令（传 `--no-completion-refresh` 可跳过）；也可随时手动运行 `omf completion update`。
 
 > 下载 FFmpeg 或 CLI 更新包时，如果终端是交互式的会使用 `vbauerster/mpb/v8` 渲染动画进度条（含百分比、速率与 ETA）；在 CI、`--json`、`--quiet` 或输出被重定向（pipe）时改为纯文本阶段日志或不输出，stdout 始终只有 JSON。
 

@@ -80,8 +80,27 @@ func Collect(ctx context.Context, opts Options) (model.HardwareData, error) {
 	if !opts.IncludeVirtual {
 		gpus = filterVirtualGPUs(gpus)
 	}
+	defaultSource := "platform"
+	switch hostInfo.OS {
+	case "windows":
+		defaultSource = "dxgi"
+	case "linux":
+		defaultSource = "drm_sysfs"
+	}
 	for i := range gpus {
 		gpus[i].Index = i
+		if gpus[i].Source == "" {
+			gpus[i].Source = defaultSource
+		}
+		if gpus[i].Confidence == "" || gpus[i].Evidence == "" {
+			_, conf, ev := ClassifyGPUKindWithEvidence(gpus[i].Vendor, gpus[i].Name, gpus[i].DedicatedVRAMMB, gpus[i].Kind == "virtual")
+			if gpus[i].Confidence == "" {
+				gpus[i].Confidence = conf
+			}
+			if gpus[i].Evidence == "" {
+				gpus[i].Evidence = ev
+			}
+		}
 	}
 
 	warnings := make([]model.Warning, 0, len(plat.Warnings)+len(rt.Warnings))
@@ -92,7 +111,6 @@ func Collect(ctx context.Context, opts Options) (model.HardwareData, error) {
 
 	return model.HardwareData{
 		Schema:            model.HardwareSchema,
-		Experimental:      true,
 		CollectedAt:       nowFn().UTC().Format(time.RFC3339),
 		Host:              hostInfo,
 		CPU:               cpuInfo,

@@ -4,8 +4,7 @@
   "command": "hardware",
   "data": {
     "schema": "onemoreffmpeg.hardware/v1",
-    "experimental": true,
-    "collected_at": "2026-12-15T02:00:00Z",
+    "collected_at": "2026-12-17T02:00:00Z",
     "host": {
       "os": "windows",
       "arch": "amd64",
@@ -34,6 +33,9 @@
         "vendor_id": "0x10de",
         "device_id": "0x28e0",
         "kind": "discrete",
+        "confidence": "high",
+        "evidence": "nvidia_vendor_and_vram",
+        "source": "dxgi",
         "dedicated_vram_mb": 7957,
         "shared_mem_mb": 16009,
         "driver_version": "566.14",
@@ -46,6 +48,9 @@
         "vendor_id": "0x1002",
         "device_id": "0x164e",
         "kind": "integrated",
+        "confidence": "high",
+        "evidence": "amd_apu_name",
+        "source": "dxgi",
         "dedicated_vram_mb": 512,
         "shared_mem_mb": 16009,
         "bus_info": "luid:00000000:00012346"

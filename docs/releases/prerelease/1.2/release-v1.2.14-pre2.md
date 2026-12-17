@@ -3,7 +3,7 @@
 > **发布日期**：2026-12-14
 > **标签**：`v1.2.14-pre2`（GitHub Prerelease，非正式稳定版）
 > **构建基线**：Go `1.27.5` · `CGO_ENABLED=0` · Windows x64 / Linux x86_64
-> **完整变更日志**：[`CHANGELOG.md`](CHANGELOG.md)
+> **完整变更日志**：[`CHANGELOG.md`](../../CHANGELOG.md)
 
 `v1.2.14-pre2` 是 `v1.2.14` 系列的第二批预览版。在包含 `v1.2.14-pre1` 全部功能（`update --prerelease/--channel` 与 `topic formats`/`format=<name>`）的基础上，新增两个独立 `[experimental]` 能力子命令：**复合 FFmpeg 参数/滤镜链解析（`capabilities inspect`）** 与 **全能力并发批量查询（`capabilities batch`）**，同时保持全部既有单查命令与稳定 `/v1` 契约完全向后兼容。
 

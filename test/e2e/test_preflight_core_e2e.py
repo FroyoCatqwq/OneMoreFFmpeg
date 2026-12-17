@@ -45,7 +45,7 @@ def test_preflight_all_and_cache(cli, fake_trio, tmp_path):
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
-    assert data["experimental"] is True
+    assert "experimental" not in data
     assert data["scope"] == "all"
     assert "prefer" not in data
     assert "recommendations" not in data

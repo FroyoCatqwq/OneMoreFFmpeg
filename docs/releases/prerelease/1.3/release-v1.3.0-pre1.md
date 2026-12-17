@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.3.0-pre1 (Prerelease)
 
-> 发布日期：2026-12-15  
+> 发布日期：2026-12-15
 > 类型：PRERELEASE（`v1.3.0` 第一批预览版；包含实验性 `hardware` 一级命令、组件帮助深度结构化、契约单次序列化去重与多模块平台底层加固，欢迎通过 `one-more-ffmpeg update --prerelease --apply` 下载实测反馈）
 
 ---
@@ -53,4 +53,4 @@ one-more-ffmpeg capabilities topic format=mp4 --json
 - Linux 二进制因引入 `ebitengine/purego` 动态探查系统 GPU 库而依赖标准 glibc 动态链接器（与上游 FFmpeg-Builds 的 glibc 要求一致）；
 - 下一预览版 **`v1.3.0-pre2`** 将交付实验性 `one-more-ffmpeg preflight`（硬件编解码/滤镜 1～3 帧短链实测、容器 × 编码 `Muxer × Codec` 实测，以及基于 `expr-lang/expr` 的声明式硬件加速决策引擎）。
 
-> 本仓库公开 Release 不包含任何 `nonfree` FFmpeg 二进制；详细变更见 [`CHANGELOG.md`](CHANGELOG.md)。
+> 本仓库公开 Release 不包含任何 `nonfree` FFmpeg 二进制；详细变更见 [`CHANGELOG.md`](../../CHANGELOG.md)。

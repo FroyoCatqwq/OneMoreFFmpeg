@@ -2069,6 +2069,12 @@
                 "type": "string",
                 "enum": ["discrete", "integrated", "virtual", "unknown"]
               },
+              "confidence": {
+                "type": "string",
+                "enum": ["high", "medium", "low"]
+              },
+              "evidence": { "type": "string" },
+              "source": { "type": "string" },
               "dedicated_vram_mb": { "type": "integer", "minimum": 0 },
               "shared_mem_mb": { "type": "integer", "minimum": 0 },
               "driver_version": { "type": "string" },
@@ -2136,6 +2142,10 @@
         "fingerprint": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
+        },
+        "fingerprint_strength": {
+          "type": "string",
+          "enum": ["params_only", "full_sha256", "sampled_sha256", "stat_only"]
         },
         "scope": {
           "type": "string",
@@ -2271,6 +2281,10 @@
                 "type": "string",
                 "enum": ["supported", "declared_but_failed", "not_declared", "skipped"]
               },
+              "verification_stage": {
+                "type": "string",
+                "enum": ["smoke_tested", "input_decode_verified", "output_verified", "playback_verified", "failed", "not_declared", "skipped"]
+              },
               "verified": { "type": "boolean" },
               "verify_stages": {
                 "type": "array",
@@ -2325,6 +2339,10 @@
               "status": {
                 "type": "string",
                 "enum": ["supported", "declared_but_failed", "not_declared", "skipped"]
+              },
+              "verification_stage": {
+                "type": "string",
+                "enum": ["smoke_tested", "input_decode_verified", "output_verified", "playback_verified", "failed", "not_declared", "skipped"]
               },
               "verified": { "type": "boolean" },
               "verify_stages": {
