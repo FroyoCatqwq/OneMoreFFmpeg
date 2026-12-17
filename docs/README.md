@@ -46,6 +46,7 @@
 | [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块划分、依赖方向、CLI-first 分层架构 |
 | [`development/TECHNICAL_NOTES.md`](development/TECHNICAL_NOTES.md) | 并发、安全、测试与已知取舍 |
 | [`development/E2E_TESTING.md`](development/E2E_TESTING.md) | 本机 / 远程 / Docker / CI 测试方式 |
+| [`development/DEVLOG_AND_RANTS.md`](development/DEVLOG_AND_RANTS.md) | 踩坑实录、修复笔记与版本吐槽录（`v1.2.0` 起每版持续更新） |
 | [`development/adr/`](development/adr/) | 架构决策记录（依赖、许可证、provider pin、模块化架构） |
 
 ## 5. 发布记录（releases/）
