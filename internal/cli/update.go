@@ -138,7 +138,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return writeResult(cmd, "update", data, human)
 			}
 
-			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
+			if shouldEmitStderrProgress(cmd) {
 				stderr := stderrFrom(ctx)
 				opts.Progress = func(label string, total int64) selfupdate.Progress {
 					return output.NewProgress(stderr, label, total)

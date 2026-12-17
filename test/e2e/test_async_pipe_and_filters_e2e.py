@@ -153,7 +153,7 @@ def test_pipe_compact_and_external_tools_jq_rg(binary: Path, cli, fake_trio: Pat
     assert rc == 0, (rc, stderr_out)
     assert "OMF-E7006" not in stderr_out
 
-    # Real jq pipe verification when jq is on PATH.
+    # Real jq pipe verification when jq is on PATH (valid query AND syntax-error broken pipe).
     jq_bin = shutil.which("jq")
     if jq_bin:
         p1 = subprocess.Popen(
@@ -174,6 +174,29 @@ def test_pipe_compact_and_external_tools_jq_rg(binary: Path, cli, fake_trio: Pat
         p1.wait(timeout=15)
         assert p1.returncode == 0 and p2.returncode == 0, (err,)
         assert out.decode().strip() == "onemoreffmpeg.version/v1"
+
+        # Invalid jq expression closes pipe immediately: one-more-ffmpeg must exit 0 cleanly
+        # without leaking OMF-E7006 while jq returns its syntax error exit code.
+        p1_bad = subprocess.Popen(
+            [str(binary), "capabilities", "--dir", str(fake_trio), "--no-cache", "--json"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=cli.env(),
+        )
+        p2_bad = subprocess.Popen(
+            [jq_bin, ".invalid["],
+            stdin=p1_bad.stdout,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        assert p1_bad.stdout is not None and p1_bad.stderr is not None
+        p1_bad.stdout.close()
+        _, jq_err = p2_bad.communicate(timeout=15)
+        omf_err = p1_bad.stderr.read().decode("utf-8", "replace")
+        p1_bad.wait(timeout=15)
+        assert p2_bad.returncode != 0, jq_err
+        assert p1_bad.returncode == 0, (p1_bad.returncode, omf_err)
+        assert "OMF-E7006" not in omf_err
 
     # Real ripgrep (rg) pipe verification when rg is on PATH.
     rg_bin = shutil.which("rg")
@@ -196,6 +219,77 @@ def test_pipe_compact_and_external_tools_jq_rg(binary: Path, cli, fake_trio: Pat
         p1.wait(timeout=15)
         assert p2.returncode == 0 and p1.returncode == 0, (p1.returncode, p2.returncode, err)
         assert "libx264" in out.decode()
+
+
+def test_capabilities_format_aliases_and_flags_e2e(cli, fake_trio: Path):
+    """Verify format extension aliases (jpg/png/jxl/mkv), filter/pix-fmt --flags, and flagless rejection."""
+    env = cli.env(
+        OMF_FAKE_STDOUT_FORMATS=(
+            "File formats:\n"
+            " D.. = Demuxing supported\n"
+            " .E. = Muxing supported\n"
+            " --\n"
+            " DE image2          image2 sequence\n"
+            " D  jpeg_pipe       piped jpeg sequence\n"
+            " D  jpegxl_anim     Animated JPEG XL\n"
+            " D  jpegxl_pipe     piped jpegxl sequence\n"
+            "  E matroska        Matroska\n"
+            " D  matroska,webm   Matroska / WebM\n"
+            " DE mjpeg           raw MJPEG video\n"
+            " D  png_pipe        piped png sequence\n"
+            " DE apng            Animated Portable Network Graphics\n"
+        ),
+        OMF_FAKE_STDOUT_FILTERS=(
+            "Filters:\n"
+            "  T.. = Timeline support\n"
+            "  .S. = Slice threading\n"
+            "  ..C = Command support\n"
+            " --\n"
+            " TSC scale   V->V Scale video\n"
+            " T.. volume  A->A Change audio volume\n"
+        ),
+        OMF_FAKE_STDOUT_PIX_FMTS=(
+            "Pixel formats:\n"
+            " I.... = Supported input format\n"
+            " .O... = Supported output format\n"
+            " ..H.. = Hardware accelerated format\n"
+            "FLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS\n"
+            "-----\n"
+            "IO... yuv420p                3             12      8-8-8\n"
+            "IO... rgba                   4             32      8-8-8-8\n"
+            "..H.. cuda                   0              0\n"
+        ),
+    )
+
+    for alias, must_contain in (("jpg", "image2"), ("jxl", "jpegxl_anim"), ("mkv", "matroska"), ("png", "image2")):
+        data = assert_result(
+            cli.run("capabilities", "formats", "--match", alias, "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+            "capabilities",
+            "onemoreffmpeg.capability-list/v1",
+        )
+        names = [e["name"] for e in data["entries"]]
+        assert must_contain in names, (alias, names)
+        assert data.get("match_hints"), alias
+
+    flt = assert_result(
+        cli.run("capabilities", "filters", "--flags", "Video,Timeline", "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+        "capabilities",
+        "onemoreffmpeg.capability-list/v1",
+    )
+    assert [e["name"] for e in flt["entries"]] == ["scale"]
+
+    pix = assert_result(
+        cli.run("capabilities", "pix-fmts", "--flags", "I,O,8-8-8", "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+        "capabilities",
+        "onemoreffmpeg.capability-list/v1",
+    )
+    assert [e["name"] for e in pix["entries"]] == ["yuv420p"]
+
+    assert_error(
+        cli.run("capabilities", "hwaccels", "--flags", "cuda", "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+        "OMF-E7001",
+        2,
+    )
 
 
 @settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])

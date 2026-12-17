@@ -24,22 +24,29 @@ type resolvedFormat struct {
 
 var containerExtensionAliases = map[string][]string{
 	"mkv":  {"matroska"},
+	"mk3d": {"matroska"},
 	"mka":  {"matroska"},
 	"mks":  {"matroska"},
 	"ts":   {"mpegts"},
 	"m2ts": {"mpegts"},
 	"mts":  {"mpegts"},
+	"m2t":  {"mpegts"},
 	"m4v":  {"mp4"},
 	"m4a":  {"ipod", "mp4"},
+	"m4b":  {"ipod", "mp4"},
+	"qt":   {"mov"},
 	"wmv":  {"asf"},
 	"wma":  {"asf"},
 	"vtt":  {"webvtt"},
 	"ssa":  {"ass"},
 	"mpg":  {"mpeg"},
+	"vob":  {"vob", "dvd", "mpeg"},
 	"aac":  {"adts"},
+	"ogv":  {"ogv", "ogg"},
 	"ogm":  {"ogg"},
 	"3g2":  {"3gp2", "3gp"},
 	"rmvb": {"rm"},
+	"y4m":  {"yuv4mpegpipe"},
 }
 
 // imageExtensionCodecFamily maps image2 extensions whose FFmpeg canonical codec

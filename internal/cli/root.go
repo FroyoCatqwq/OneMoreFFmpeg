@@ -35,6 +35,8 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	if opts.Stdout == nil {
 		opts.Stdout = os.Stdout
 	}
+	pipeOut := output.NewPipeSafeWriter(opts.Stdout)
+	opts.Stdout = pipeOut
 	if opts.Stderr == nil {
 		opts.Stderr = os.Stderr
 	}
@@ -114,8 +116,10 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	if generatingCompletion {
 		ctx = withCompletionState(ctx, compState)
 	}
-	if err := cmd.Run(ctx, opts.Args); err != nil {
-		if errors.Is(err, errBrokenPipe) || output.IsBrokenPipe(err) {
+	runCtx, pipeClosed, stopPipeWatch := output.WatchStdoutPipe(ctx, pipeOut)
+	defer stopPipeWatch()
+	if err := cmd.Run(runCtx, opts.Args); err != nil {
+		if pipeOut.Broken() || pipeClosed() || errors.Is(err, errBrokenPipe) || output.IsBrokenPipe(err) {
 			return 0
 		}
 		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
@@ -149,7 +153,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		Metadata:                        map[string]any{},
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "json", Usage: "write machine-readable JSON to stdout"},
-			&urfave.BoolFlag{Name: "compact", Usage: "emit dense, grep-friendly output for external tools (jq, ripgrep, awk) (preview)"},
+			&urfave.BoolFlag{Name: "compact", Usage: "emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
 			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "TOML config path"},
 			&urfave.StringFlag{Name: "proxy", Usage: "HTTP/HTTPS/SOCKS5 proxy URL (e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080)"},

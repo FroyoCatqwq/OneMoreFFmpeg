@@ -48,7 +48,15 @@
 - **Protocols**：`Input`、`Output`、`Input, Output`；
 - **Help AVOptions（`-h <topic>`）**：`Encoding`、`Decoding`、`Filtering`、`Video`、`Audio`、`Subtitle`、`Export`、`Read-only`、`Bitstream filter`、`Runtime`、`Deprecated`。
 
-`--flags` 过滤支持不区分大小写的可读关键词（如 `--flags video`、`--flags "Frame-level"`、`--flags hardware`、`--flags timeline`），同时也兼容传统紧凑代码（如 `--flags IO`、`--flags DE`）。传入 `--raw` 时仍可获取 FFmpeg 原始输出文本。
+`--flags` 过滤支持**逗号分隔 AND 组合**与不区分大小写的可读关键词、单字母简写与属性匹配：
+- `encoders` / `decoders` / `codecs`：支持完整标签、位置代码（如 `VF...D`、`D.VI.S`）及单字母/紧凑简写（如 `V`、`A`、`F`、`S`、`X`、`B`、`D`、`E`、`I`、`L`、`VF`、`EVLS`、`Encoding,Video,Lossless`）；
+- `filters`：支持能力标志（`Timeline`/`Slice`/`Command`/`T`/`S`/`C`/`TSC`）与流 I/O 拓扑（`Video`/`Audio`/`Source`/`Sink`/`Dynamic`/`V->V`/`A->A`/`|->V`/`V->|`，可组合如 `--flags Video,Timeline`）；
+- `formats` / `muxers` / `demuxers` / `devices`：精确区分 `Muxing`（`E`）与 `Demuxing`（`D`）、`Device`（`d`），避免 `muxing` 误命中 `Demuxing supported`；
+- `pixel_formats`：支持 `I`/`O`/`H`/`P`/`B`（`input`/`output`/`hardware`/`paletted`/`bitstream`）、精确位深模式（`8-8-8`、`10-10-10`、`8-8-8-8`）、单分量位深（`10bit`、`10`）、`12bpp` 与 `3ch`/`4ch`（可组合如 `--flags I,O,8-8-8`）；
+- `sample_formats` / `channel_layouts`：支持 `planar`/`interleaved`/`float`/`signed`/`unsigned`/`16bit`/`32bit` 与声道名/声道数（`LFE`、`6ch`、`2ch`）；
+- 无标志列的类别（`hwaccels`、`bsfs`、`buildconf`）传入 `--flags` 将返回明确的 `OMF-E7001` 提示（建议改用 `--match`）。
+
+自 `v1.3.0-pre11` 起，`formats` / `muxers` / `demuxers` 的 `--match` 同步支持常见容器、图像、音频、字幕及裸码流扩展名别名（如 `mkv`/`mka`/`mks`、`jpg`/`jpeg`、`png`、`jxl`/`jpegxl`、`ts`/`m2ts`/`mts`、`wmv`/`wma`、`rmvb`、`vtt`、`pgs`、`heic`、`y4m`、`h265`/`h266` 等），在命中真实 FFmpeg 封装/解封装条目的同时通过人类 `hint:` 行与可选 JSON 字段 `match_hints[]` 说明实际 muxer/demuxer 及典型编码器。传入 `--raw` 时仍可获取 FFmpeg 原始输出文本。
 
 ---
 
@@ -60,7 +68,7 @@
 - `long`（对应 `ffmpeg -hide_banner -h long` 常用与高级 CLI 参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
 - `full`（对应 `ffmpeg -hide_banner -h full` 全部 CLI 参数与 AVOptions）→ `https://ffmpeg.org/ffmpeg-all.html`
 - `formats`（别名 `format`，从带缓存的 `ffmpeg -hide_banner -h full` 提取通用 `AVFormatContext AVOptions`）→ `https://ffmpeg.org/ffmpeg-formats.html#Format-Options`
-- `format=<name>` / `formats=<name>`（自动合并查询 `muxer=<name>` + `demuxer=<name>`，因为 FFmpeg 原生 `-h` 不支持 `format=<name>`）→ `https://ffmpeg.org/ffmpeg-formats.html#<name>`
+- `format=<name>` / `formats=<name>`（自动合并查询 `muxer=<name>` + `demuxer=<name>`，因为 FFmpeg 原生 `-h` 不支持 `format=<name>`；亦支持 `mkv`/`jpg`/`png`/`jxl`/`ts`/`wmv`/`rmvb`/`vtt`/`pgs` 等常见扩展名别名回退解析）→ `https://ffmpeg.org/ffmpeg-formats.html#<resolved>`
 - `encoder=<name>` / `decoder=<name>` → `https://ffmpeg.org/ffmpeg-codecs.html#<name>`
 - `filter=<name>` → `https://ffmpeg.org/ffmpeg-filters.html#<name>`
 - `muxer=<name>` / `demuxer=<name>` → `https://ffmpeg.org/ffmpeg-formats.html#<name>`

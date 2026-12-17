@@ -170,6 +170,20 @@ func writerFor(cmd *urfave.Command) io.Writer {
 	return os.Stdout
 }
 
+// shouldEmitStderrProgress reports whether interactive/stage progress should be
+// emitted to stderr. Disabled under --json, --quiet, or when stdout is piped to
+// an external consumer (e.g. jq, head, less, more, rg, grep, awk, cut) unless
+// --log-level was explicitly passed.
+func shouldEmitStderrProgress(cmd *urfave.Command) bool {
+	if jsonEnabled(cmd) || quietEnabled(cmd) {
+		return false
+	}
+	if output.IsPipedOutput(writerFor(cmd)) && !isFlagSetInChain(cmd, "log-level") {
+		return false
+	}
+	return true
+}
+
 func encodeJSON(w io.Writer, value any) error {
 	// JSON encoding is owned by internal/output; the CLI never depends on a
 	// serialization library directly.
@@ -255,7 +269,9 @@ func writeFailure(stdout, stderr io.Writer, asJSON bool, err error) {
 	obj := errorObject(err)
 	if asJSON {
 		if writeErr := encodeJSON(stdout, obj); writeErr != nil {
-			_, _ = fmt.Fprintln(stderr, "error: OMF-E7006: stdout JSON write failed")
+			if !errors.Is(writeErr, errBrokenPipe) && !output.IsBrokenPipe(writeErr) {
+				_, _ = fmt.Fprintln(stderr, "error: OMF-E7006: stdout JSON write failed")
+			}
 		}
 		return
 	}

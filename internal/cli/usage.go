@@ -10,7 +10,7 @@ const detailedUsage = `OneMoreFFmpeg - detailed usage
 BASICS
   one-more-ffmpeg <command>               concise human-readable output (default)
   one-more-ffmpeg --json <command>        machine-readable JSON output on stdout (jq-friendly)
-  one-more-ffmpeg --compact <command>     [experimental] dense, grep-friendly output for external tools (ripgrep, jq, awk)
+  one-more-ffmpeg --compact <command>     dense, line-oriented output for external tools (jq, head, less, more, rg, grep, awk, cut)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:
                                           explained by default, or FFmpeg native raw table with --raw)
@@ -46,7 +46,9 @@ DISCOVERY & CAPABILITIES
                                           single list with readable flags & official ffmpeg.org docs link:
                                           encoders, decoders, codecs, filters, hwaccels, protocols,
                                           bsfs, formats, muxers, demuxers, devices, pix-fmts, layouts,
-                                          sample-fmts, buildconf
+                                          sample-fmts, buildconf (formats --match resolves mkv/jpg/png/jxl/...
+                                          aliases with codec hints; --flags supports comma AND filters like
+                                          Video,Timeline, V->V, I,O,8-8-8, planar,32bit)
   capabilities list <kind> [--match Q] [--flags F]
                                           generic single-list query (same as --only <kind>)
   capabilities options [basic|long|full] [--scope basic|long|full] [--match Q]
@@ -58,7 +60,7 @@ DISCOVERY & CAPABILITIES
   capabilities topic <topic> [--match Q]  query one FFmpeg help topic with readable option flags,
                                           indented enum/flag values & anchored ffmpeg.org docs link
                                           (alias: help-topic; same as --help-topic)
-                                          e.g. basic, long, full, formats, format=mp4,
+                                          e.g. basic, long, full, formats, format=mp4, format=mkv,
                                           encoder=libopenh264, filter=scale, muxer=mp4, bsf=...,
                                           protocol=..., common-args=-bufsize
   capabilities --help-topic encoder=libx264 [--match Q] --json

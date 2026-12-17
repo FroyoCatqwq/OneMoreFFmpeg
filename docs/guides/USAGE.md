@@ -58,8 +58,12 @@ chmod +x ./one-more-ffmpeg-v1.2.14-linux-amd64
 ```bash
 one-more-ffmpeg capabilities                                       # 全量 19 项能力摘要（4 并发）
 one-more-ffmpeg capabilities formats --match mp4                   # 查询封装/解封装格式（-hide_banner -formats）
-one-more-ffmpeg capabilities encoders --match h264 --flags video   # 完整可读标志过滤（兼容 --flags V）
-one-more-ffmpeg capabilities filters --flags timeline              # 自动展开流拓扑（如 Video -> Video）
+one-more-ffmpeg capabilities formats --match jpg                   # 自动匹配 image2/mjpeg/jpeg_pipe 并输出编码器提示（支持 mkv/png/jxl/ts/wmv/rmvb/vtt/pgs 等）
+one-more-ffmpeg capabilities formats --match jxl                   # 自动匹配 image2/jpegxl_anim/jpegxl_pipe 并提示 jpegxl / libjxl
+one-more-ffmpeg capabilities encoders --match h264 --flags video   # 完整可读标志过滤（支持逗号 AND 组合与单字母简写，如 --flags V,F）
+one-more-ffmpeg capabilities filters --flags Video,Timeline        # 滤镜支持 I/O 拓扑（Video/Audio/Source/Sink/Dynamic/V->V）+ TSC 组合过滤
+one-more-ffmpeg capabilities pix-fmts --flags I,O,8-8-8            # 像素格式支持位深（8-8-8 / 10bit / 12bpp / 3ch）与单字母（I/O/H/P/B）过滤
+one-more-ffmpeg capabilities sample-fmts --flags planar,32bit      # 采样格式支持 planar/interleaved/float/signed/unsigned/位宽过滤
 one-more-ffmpeg capabilities --only encoders --json                # 单列表 JSON（capability-list/v1）
 
 # 带原生列头的 3 类列表（pix-fmts / sample-fmts / layouts）：
@@ -85,7 +89,7 @@ one-more-ffmpeg capabilities --help-topic common-args=-bufsize
 
 # 单组件 / 格式主题帮助（输出可读标志、缩进枚举可选值 values 与带锚点官方文档链接）
 one-more-ffmpeg capabilities topic formats --match probesize       # AVFormatContext 通用格式选项
-one-more-ffmpeg capabilities topic format=mp4                      # 自动合并 muxer=mp4 + demuxer=mp4 与 #mp4 锚点
+one-more-ffmpeg capabilities topic format=mp4                      # 自动合并 muxer=mp4 + demuxer=mp4 与 #mp4 锚点（亦支持 format=mkv/jpg/jxl/ts/vtt 等别名）
 one-more-ffmpeg capabilities --help-topic formats=mp4 --match editlist
 one-more-ffmpeg capabilities topic encoder=libopenh264
 one-more-ffmpeg capabilities topic filter=scale --match matrix

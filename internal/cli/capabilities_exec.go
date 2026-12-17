@@ -76,6 +76,9 @@ func runCapabilitiesAll(ctx context.Context, cmd *urfave.Command, commandLabel s
 }
 
 func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel, kind, match, flagsFilter string) error {
+	if err := appcaps.ValidateFlagsFilter(kind, flagsFilter); err != nil {
+		return err
+	}
 	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
 	if err != nil {
 		return err

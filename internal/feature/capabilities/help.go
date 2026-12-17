@@ -259,39 +259,62 @@ func (c *Collector) collectFormatsOverviewHelp(ctx context.Context, opts Options
 // rather than `format=<name>`. It probes both and merges their summaries,
 // capabilities, options, and raw output into one CapabilityHelpData payload.
 func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name string) (model.CapabilityHelpData, error) {
-	muxTopic := "muxer=" + name
-	demuxTopic := "demuxer=" + name
+	muxName := name
+	demuxName := name
+	aliasNote := ""
 
-	muxData, muxErr := c.CollectHelp(ctx, opts, muxTopic)
-	if muxErr != nil && isContextError(muxErr) {
-		return model.CapabilityHelpData{}, muxErr
+	muxData, muxErr, demuxData, demuxErr, err := c.probeFormatMuxDemux(ctx, opts, muxName, demuxName)
+	if err != nil {
+		return model.CapabilityHelpData{}, err
 	}
-	demuxData, demuxErr := c.CollectHelp(ctx, opts, demuxTopic)
-	if demuxErr != nil && isContextError(demuxErr) {
-		return model.CapabilityHelpData{}, demuxErr
+	muxFound := muxErr == nil && muxData.Found
+	demuxFound := demuxErr == nil && demuxData.Found
+	if !muxFound && !demuxFound {
+		if aMux, aDemux, aHint, ok := resolveFormatTopicAlias(name); ok && (aMux != name || aDemux != name) {
+			muxName = aMux
+			demuxName = aDemux
+			aliasNote = aHint
+			muxData, muxErr, demuxData, demuxErr, err = c.probeFormatMuxDemux(ctx, opts, muxName, demuxName)
+			if err != nil {
+				return model.CapabilityHelpData{}, err
+			}
+			muxFound = muxErr == nil && muxData.Found
+			demuxFound = demuxErr == nil && demuxData.Found
+		}
 	}
-	if muxErr != nil && demuxErr != nil {
-		return model.CapabilityHelpData{}, muxErr
+
+	muxTopic := ""
+	if muxName != "" {
+		muxTopic = "muxer=" + muxName
+	}
+	demuxTopic := ""
+	if demuxName != "" {
+		demuxTopic = "demuxer=" + demuxName
 	}
 
 	var warnings []model.Warning
-	if muxErr != nil {
-		warnings = ensureWarning(warnings, newWarning(apperrors.W1002, "muxer help probe failed", map[string]any{"topic": muxTopic, "cause": muxErr.Error()}))
-	} else {
-		warnings = mergeWarnings(warnings, muxData.Warnings)
+	if muxTopic != "" {
+		if muxErr != nil {
+			warnings = ensureWarning(warnings, newWarning(apperrors.W1002, "muxer help probe failed", map[string]any{"topic": muxTopic, "cause": muxErr.Error()}))
+		} else {
+			warnings = mergeWarnings(warnings, muxData.Warnings)
+		}
 	}
-	if demuxErr != nil {
-		warnings = ensureWarning(warnings, newWarning(apperrors.W1002, "demuxer help probe failed", map[string]any{"topic": demuxTopic, "cause": demuxErr.Error()}))
-	} else {
-		warnings = mergeWarnings(warnings, demuxData.Warnings)
+	if demuxTopic != "" {
+		if demuxErr != nil {
+			warnings = ensureWarning(warnings, newWarning(apperrors.W1002, "demuxer help probe failed", map[string]any{"topic": demuxTopic, "cause": demuxErr.Error()}))
+		} else {
+			warnings = mergeWarnings(warnings, demuxData.Warnings)
+		}
 	}
 
-	muxFound := muxErr == nil && muxData.Found
-	demuxFound := demuxErr == nil && demuxData.Found
 	found := muxFound || demuxFound
 
 	var summaryParts []string
 	var caps []string
+	if aliasNote != "" {
+		caps = append(caps, "alias: "+aliasNote)
+	}
 	var options []model.HelpOption
 	var rawParts []string
 
@@ -317,7 +340,7 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 		if s := strings.TrimSpace(muxData.Summary); s != "" {
 			summaryParts = append(summaryParts, s)
 		} else {
-			summaryParts = append(summaryParts, "Muxer "+name)
+			summaryParts = append(summaryParts, "Muxer "+muxName)
 		}
 		for _, capLine := range muxData.Capabilities {
 			caps = append(caps, "[muxer] "+capLine)
@@ -325,7 +348,7 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 		for _, opt := range muxData.Options {
 			sec := strings.TrimSpace(opt.Section)
 			if sec == "" {
-				sec = "Muxer " + name + " AVOptions"
+				sec = "Muxer " + muxName + " AVOptions"
 			} else if _, dup := demuxSections[sec]; dup {
 				sec += " (muxer)"
 			}
@@ -333,14 +356,14 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 			options = append(options, opt)
 		}
 		if r := strings.TrimSpace(muxData.Raw); r != "" {
-			rawParts = append(rawParts, "# --- muxer="+name+" ---\n"+r)
+			rawParts = append(rawParts, "# --- "+muxTopic+" ---\n"+r)
 		}
 	}
 	if demuxFound {
 		if s := strings.TrimSpace(demuxData.Summary); s != "" {
 			summaryParts = append(summaryParts, s)
 		} else {
-			summaryParts = append(summaryParts, "Demuxer "+name)
+			summaryParts = append(summaryParts, "Demuxer "+demuxName)
 		}
 		for _, capLine := range demuxData.Capabilities {
 			caps = append(caps, "[demuxer] "+capLine)
@@ -348,7 +371,7 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 		for _, opt := range demuxData.Options {
 			sec := strings.TrimSpace(opt.Section)
 			if sec == "" {
-				sec = "Demuxer " + name + " AVOptions"
+				sec = "Demuxer " + demuxName + " AVOptions"
 			} else if _, dup := muxSections[sec]; dup {
 				sec += " (demuxer)"
 			}
@@ -356,23 +379,32 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 			options = append(options, opt)
 		}
 		if r := strings.TrimSpace(demuxData.Raw); r != "" {
-			rawParts = append(rawParts, "# --- demuxer="+name+" ---\n"+r)
+			rawParts = append(rawParts, "# --- "+demuxTopic+" ---\n"+r)
 		}
 	}
 
+	var cmdParts []string
 	var cmdLines []string
-	if muxErr == nil && strings.TrimSpace(muxData.CommandLine) != "" {
-		cmdLines = append(cmdLines, muxData.CommandLine)
+	var specs []commandSpec
+	if muxTopic != "" {
+		cmdParts = append(cmdParts, "-hide_banner -h "+muxTopic)
+		specs = append(specs, helpCommandSpec(muxTopic))
+		if muxErr == nil && strings.TrimSpace(muxData.CommandLine) != "" {
+			cmdLines = append(cmdLines, muxData.CommandLine)
+		}
 	}
-	if demuxErr == nil && strings.TrimSpace(demuxData.CommandLine) != "" {
-		cmdLines = append(cmdLines, demuxData.CommandLine)
+	if demuxTopic != "" {
+		cmdParts = append(cmdParts, "-hide_banner -h "+demuxTopic)
+		specs = append(specs, helpCommandSpec(demuxTopic))
+		if demuxErr == nil && strings.TrimSpace(demuxData.CommandLine) != "" {
+			cmdLines = append(cmdLines, demuxData.CommandLine)
+		}
 	}
 
 	rawMerged := strings.Join(rawParts, "\n\n")
 	if rawMerged != "" {
 		rawMerged += "\n"
 	}
-	specs := []commandSpec{helpCommandSpec(muxTopic), helpCommandSpec(demuxTopic)}
 	fp := c.capabilityFingerprint(opts.Installation, "format="+name, specs, opts.CommandTimeout)
 	installID := opts.Installation.ID
 	if installID == "" {
@@ -382,7 +414,15 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 			installID = demuxData.InstallationID
 		}
 	}
-	cacheHit := muxErr == nil && demuxErr == nil && muxData.CacheHit && demuxData.CacheHit
+	cacheHit := (muxTopic == "" || (muxErr == nil && muxData.CacheHit)) &&
+		(demuxTopic == "" || (demuxErr == nil && demuxData.CacheHit))
+
+	docsTopic := "format=" + name
+	if muxFound && muxName != "" {
+		docsTopic = "format=" + muxName
+	} else if demuxFound && demuxName != "" {
+		docsTopic = "format=" + demuxName
+	}
 
 	mergedMeta := parseHelpStructuredMeta(caps)
 	data := model.CapabilityHelpData{
@@ -390,9 +430,9 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 		InstallationID:          installID,
 		Fingerprint:             fp,
 		Topic:                   "format=" + name,
-		Command:                 "-hide_banner -h " + muxTopic + " + -hide_banner -h " + demuxTopic,
+		Command:                 strings.Join(cmdParts, " + "),
 		CommandLine:             strings.Join(cmdLines, "; "),
-		DocsURL:                 DocsURLForTopic("format=" + name),
+		DocsURL:                 DocsURLForTopic(docsTopic),
 		Found:                   found,
 		StdoutSHA256:            sha256Hex(rawMerged),
 		Summary:                 strings.Join(summaryParts, " | "),
@@ -410,6 +450,33 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 		Warnings:                warnings,
 	}.Normalize()
 	return data, nil
+}
+
+func (c *Collector) probeFormatMuxDemux(ctx context.Context, opts Options, muxName, demuxName string) (model.CapabilityHelpData, error, model.CapabilityHelpData, error, error) {
+	var muxData, demuxData model.CapabilityHelpData
+	var muxErr, demuxErr error
+	if muxName != "" {
+		muxData, muxErr = c.CollectHelp(ctx, opts, "muxer="+muxName)
+		if muxErr != nil && isContextError(muxErr) {
+			return model.CapabilityHelpData{}, nil, model.CapabilityHelpData{}, nil, muxErr
+		}
+	}
+	if demuxName != "" {
+		demuxData, demuxErr = c.CollectHelp(ctx, opts, "demuxer="+demuxName)
+		if demuxErr != nil && isContextError(demuxErr) {
+			return model.CapabilityHelpData{}, nil, model.CapabilityHelpData{}, nil, demuxErr
+		}
+	}
+	if muxName != "" && demuxName != "" && muxErr != nil && demuxErr != nil {
+		return model.CapabilityHelpData{}, nil, model.CapabilityHelpData{}, nil, muxErr
+	}
+	if muxName != "" && demuxName == "" && muxErr != nil {
+		return model.CapabilityHelpData{}, nil, model.CapabilityHelpData{}, nil, muxErr
+	}
+	if muxName == "" && demuxName != "" && demuxErr != nil {
+		return model.CapabilityHelpData{}, nil, model.CapabilityHelpData{}, nil, demuxErr
+	}
+	return muxData, muxErr, demuxData, demuxErr, nil
 }
 
 func isContextError(err error) bool {

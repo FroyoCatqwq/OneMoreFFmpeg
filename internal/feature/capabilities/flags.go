@@ -394,29 +394,3 @@ func decodeFilterSide(side string, isInput bool) (string, bool) {
 	}
 	return strings.Join(parts, "+"), true
 }
-
-func matchesFlagFilter(kind, entryFlags, flagsFilter string) bool {
-	if flagsFilter == "" {
-		return true
-	}
-	lowerEntry := strings.ToLower(entryFlags)
-	lowerFilter := strings.ToLower(flagsFilter)
-	if strings.Contains(lowerEntry, lowerFilter) {
-		return true
-	}
-	// Also allow legacy compact FFmpeg flag shorthand (e.g. "IO", "VF...D", "DE")
-	// by expanding it through the same decoder and requiring every decoded label.
-	if flagPattern.MatchString(flagsFilter) {
-		decoded := decodeCapabilityFlags(kind, flagsFilter)
-		if decoded != "" && decoded != flagsFilter {
-			for part := range strings.SplitSeq(decoded, ",") {
-				token := strings.ToLower(strings.TrimSpace(part))
-				if token != "" && !strings.Contains(lowerEntry, token) {
-					return false
-				}
-			}
-			return true
-		}
-	}
-	return false
-}

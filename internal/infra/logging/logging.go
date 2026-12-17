@@ -5,6 +5,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
+	"strings"
 
 	"github.com/lmittmann/tint"
 
@@ -57,6 +59,9 @@ func colorEnabled(w io.Writer, mode string) bool {
 	case "never", "":
 		return false
 	default:
+		if os.Getenv("NO_COLOR") != "" || strings.EqualFold(strings.TrimSpace(os.Getenv("TERM")), "dumb") {
+			return false
+		}
 		return supportsColor(w)
 	}
 }

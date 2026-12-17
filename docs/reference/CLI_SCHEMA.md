@@ -244,9 +244,9 @@ one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options 
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--help-topic` | 无 | 仅运行 `-hide_banner -h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `formats`（别名 `format`，提取 `AVFormatContext` 通用选项）/ `format=<n>`（别名 `formats=<n>`，自动合并 `muxer=<n>` + `demuxer=<n>`）/ `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>` / `common-args=[-<arg1>|-<arg2>]`（未带 `=<expr>` 时提示补充具体参数；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
+| `--help-topic` | 无 | 仅运行 `-hide_banner -h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `formats`（别名 `format`，提取 `AVFormatContext` 通用选项）/ `format=<n>`（别名 `formats=<n>`，自动合并 `muxer=<n>` + `demuxer=<n>`，支持 `mkv`/`jpg`/`jxl`/`ts`/`vtt` 等扩展名别名）/ `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>` / `common-args=[-<arg1>|-<arg2>]`（未带 `=<expr>` 时提示补充具体参数；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
 | `--only` | 无 | 仅运行并输出单个能力列表（`onemoreffmpeg.capability-list/v1`） |
-| `--match` / `--flags` | 无 | `--match` 对单列表条目或 `options`/`topic`/`--help-topic` 解析出的选项（含分区/说明/枚举值）按不区分大小写子串过滤；`--flags` 仅用于单列表，支持可读标志关键词（如 `video`/`hardware`/`timeline`）或 FFmpeg 标志代码 |
+| `--match` / `--flags` | 无 | `--match` 对单列表条目或 `options`/`topic`/`--help-topic` 解析出的选项（含分区/说明/枚举值）按不区分大小写子串过滤，对 `formats`/`muxers`/`demuxers` 额外展开常见容器/图像/媒体别名并输出 `match_hints[]`；`--flags` 仅用于单列表，支持逗号 AND 组合、单字母简写、滤镜 I/O 拓扑（`Video`/`Audio`/`V->V`）、像素位深/分量（`8-8-8`/`10bit`/`3ch`）及采样/声道属性；无标志列类别（`hwaccels`/`bsfs`/`buildconf`）返回 `OMF-E7001` |
 | `--raw`（全局） | false | 包含原始 FFmpeg 文本（`raw`）；默认不输出 `raw` |
 | `--cache-dir` | `<data-root>/cache/capabilities` | capability cache 目录；显式传入时必须为绝对路径，否则 `OMF-E7001` |
 | `--refresh` | false | 忽略旧缓存并重新执行 |

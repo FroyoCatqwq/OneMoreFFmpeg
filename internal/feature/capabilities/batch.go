@@ -356,6 +356,9 @@ func (c *Collector) executeBatchSpec(ctx context.Context, opts Options, spec Bat
 		}
 		return model.BatchItem{CacheHit: set.CacheHit, All: new(set)}, set.Warnings, nil
 	case "list":
+		if err := ValidateFlagsFilter(spec.Target, batchOpts.Flags); err != nil {
+			return model.BatchItem{}, nil, err
+		}
 		list, err := c.CollectList(ctx, opts, spec.Target)
 		if err != nil {
 			return model.BatchItem{}, nil, err

@@ -35,7 +35,7 @@ func capabilitiesRootFlags() []urfave.Flag {
 		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|formats|format=<name>|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
 		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
 		&urfave.StringFlag{Name: "match", Usage: "filter list entries or help options by case-insensitive substring"},
-		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
+		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)"},
 	)
 }
 
@@ -43,7 +43,7 @@ func capabilitiesListFlags() []urfave.Flag {
 	flags := capabilitiesBaseFlags()
 	return append(flags,
 		&urfave.StringFlag{Name: "match", Usage: "filter entries by case-insensitive substring (name or description)"},
-		&urfave.StringFlag{Name: "flags", Usage: "filter entries by readable flag text (case-insensitive, e.g. video, hardware, timeline) or FFmpeg flag code"},
+		&urfave.StringFlag{Name: "flags", Usage: "filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)"},
 	)
 }
 

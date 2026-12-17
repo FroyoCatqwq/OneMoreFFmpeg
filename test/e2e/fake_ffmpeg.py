@@ -80,11 +80,19 @@ func main() {
     case "-codecs":
         fmt.Println("Codecs:\n D..... = Decoding supported\n ------\n DEV.LS h264 H.264 / AVC")
     case "-formats":
-        fmt.Println("Formats:\n D.. = Demuxing supported\n .E. = Muxing supported\n ..d = Is a device\n ---\n DE  mp4             MP4 (MPEG-4 Part 14)\n D d dshow           DirectShow capture")
+        if s := os.Getenv("OMF_FAKE_STDOUT_FORMATS"); s != "" {
+            fmt.Print(s)
+        } else {
+            fmt.Println("Formats:\n D.. = Demuxing supported\n .E. = Muxing supported\n ..d = Is a device\n ---\n DE  mp4             MP4 (MPEG-4 Part 14)\n D d dshow           DirectShow capture")
+        }
     case "-muxers", "-demuxers", "-devices":
         fmt.Printf("%s:\n D. = Demuxing supported\n .E = Muxing supported\n --\n E mp4 MP4 (MPEG-4 Part 14)\n E image2 image2 sequence\n E webp WebP\n E mp3 MP3\n E srt SubRip subtitle\n", strings.TrimPrefix(arg, "-"))
     case "-filters":
-        fmt.Println("Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video\n ... noise V->V Add noise\n ... blackdetect V->V Detect video intervals that are black\n ... volumedetect A->A Detect audio volume\n ... overlay VV->V Overlay a video source on top of the input\n ... subtitles V->V Render text subtitles onto input video\n ... ass V->V Render ASS subtitles onto input video\n ... psnr VV->V Calculate PSNR")
+        if s := os.Getenv("OMF_FAKE_STDOUT_FILTERS"); s != "" {
+            fmt.Print(s)
+        } else {
+            fmt.Println("Filters:\n T.. = Timeline support\n ... scale V->V Scale the input video\n ... noise V->V Add noise\n ... blackdetect V->V Detect video intervals that are black\n ... volumedetect A->A Detect audio volume\n ... overlay VV->V Overlay a video source on top of the input\n ... subtitles V->V Render text subtitles onto input video\n ... ass V->V Render ASS subtitles onto input video\n ... psnr VV->V Calculate PSNR")
+        }
     case "-hwaccels":
         fmt.Println("Hardware acceleration methods:\ncuda\nvulkan")
     case "-protocols":
@@ -92,7 +100,11 @@ func main() {
     case "-bsfs":
         fmt.Println("Bitstream filters:\nh264_mp4toannexb")
     case "-pix_fmts":
-        fmt.Println("Pixel formats:\nFLAGS NAME NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS\n-----\nIO... yuv420p 3 12 8-8-8")
+        if s := os.Getenv("OMF_FAKE_STDOUT_PIX_FMTS"); s != "" {
+            fmt.Print(s)
+        } else {
+            fmt.Println("Pixel formats:\nFLAGS NAME NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS\n-----\nIO... yuv420p 3 12 8-8-8")
+        }
     case "-layouts":
         fmt.Println("Individual channels:\nNAME DESCRIPTION\nFL front left\n\nStandard channel layouts:\nNAME DECOMPOSITION\nmono FC\nstereo FL+FR")
     case "-sample_fmts":

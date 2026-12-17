@@ -1,9 +1,10 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-17" "OneMoreFFmpeg v1.3.0-pre10" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-17" "OneMoreFFmpeg v1.3.0-pre11" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
 .B one-more-ffmpeg
 .RI [ --json ]
+.RI [ --compact ]
 .RI [ --raw ]
 .RI [ --config " PATH" | -c " PATH" ]
 .RI [ --proxy " URL" ]
@@ -92,6 +93,10 @@ or
 subcommands.
 Flags are decoded into complete readable FFmpeg legend labels, indented enum/flag option values are parsed into
 .BR values ,
+.B formats --match
+expands common container/image/media extension aliases (such as mkv, jpg, png, jxl, ts, wmv, rmvb, vtt, pgs) with muxer/codec hints,
+.B --flags
+supports comma-separated AND filtering across readable labels, single-letter shorthands, filter I/O topologies (Video, Audio, V->V), pixel bit depths (8-8-8, 10bit), and sample/layout traits,
 and official ffmpeg.org documentation links (JSON
 .BR docs_url )
 automatically include component anchors such as

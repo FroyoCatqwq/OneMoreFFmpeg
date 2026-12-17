@@ -80,7 +80,7 @@ func installRelease(ctx context.Context, cmd *urfave.Command, release model.Rele
 	timeout, _ := time.ParseDuration(netCfg.Timeout)
 	var progress download.ProgressFactory
 	var stage func(string)
-	if !jsonEnabled(cmd) && !quietEnabled(cmd) {
+	if shouldEmitStderrProgress(cmd) {
 		stderr := stderrFrom(ctx)
 		progress = func(label string, total int64) download.Progress {
 			return output.NewProgress(stderr, label, total)

@@ -2,6 +2,25 @@
 
 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.3.0-pre11] — 2026-12-17
+
+`v1.3.0` 第十一批预览版（Prerelease）：完善 `capabilities formats --match`（及 `topic format=<alias>`）对常用视频容器、图像、音频、字幕与裸码流扩展名的别名探测与关联编码器提示；全面重构所有 `capabilities` 子命令的 `--flags` 过滤引擎（支持滤镜 I/O 拓扑、像素位深/分量、采样格式与声道属性、单字母简写与逗号 AND 组合）；跨平台加固外部命令与管道调用（`jq`/`head`/`more`/`less`/`rg`/`grep`/`awk`/`cut`/`time`），解决 `jq` 错表达式等下游意外断管时的挂起、模板错误泄漏与虚假 `OMF-E7006` 报错。
+
+### Fixed
+- **修复 `capabilities formats --match` 查不到常见扩展名（`mkv`/`jpg`/`png`/`jxl` 等）**：新增 `internal/feature/capabilities/format_aliases.go`，依据 FFmpeg 真实封装/解封装器与标准视频容器格式扩展别名匹配，并在人类输出 `hint:` 与向后兼容可选 JSON 字段 `match_hints[]` 中提示实际 muxer/demuxer 及典型编码器（例如 `jpg -> image2 / mjpeg`、`png -> image2 / png`、`jxl -> image2 / jpegxl_anim / jpegxl_pipe (jpegxl / libjxl)`、`mkv -> matroska`）；`capabilities topic format=<alias>` 同步支持扩展名回退解析。
+- **修复 `capabilities filters --flags Video`、`capabilities pix-fmts --flags 8-8-8` 等全能力 `--flags` 返回 `0/N` 缺陷**：拆出 `internal/feature/capabilities/flags_filter.go` 统一重构全部 15 类能力列表的 `--flags` 过滤逻辑：
+  - 支持逗号分隔 **AND** 组合（如 `filters --flags Video,Timeline`、`pix-fmts --flags I,O,8-8-8`、`codecs --flags Encoding,Video,Lossless`）；
+  - `filters` 同步匹配流 I/O 拓扑（`Video`/`Audio`/`Source`/`Sink`/`Dynamic`/`V->V`/`A->A`/`|->V`/`V->|`）与 `T`/`S`/`C` 标志；
+  - `pixel_formats` 同步匹配精确位深模式（`8-8-8` 不误命中 `8-8-8-8`）、单分量位深（`10bit`/`10`）、`12bpp`、`3ch`/`4ch` 与单字母 `I`/`O`/`H`/`P`/`B`；
+  - `formats`/`muxers`/`demuxers`/`devices` 修复 `muxing`/`E` 误命中 `Demuxing supported` 的子串缺陷；
+  - `encoders`/`decoders`/`codecs` 修复单字母与无点号简写（`F`/`E`/`V`/`L`/`X` 等）因位置解码失效的问题；
+  - `sample_formats`/`channel_layouts` 支持 `planar`/`interleaved`/`float`/`signed`/`unsigned`/`16bit`/`32bit` 与 `LFE`/`6ch`；
+  - 无标志列类别（`hwaccels`/`bsfs`/`buildconf`）传入 `--flags` 返回明确提示 `OMF-E7001`，同步完善 5 种 Shell 的 `--flags` 上下文自动补全。
+- **加固外部命令与管道调用（`jq`/`head`/`more`/`less`/`rg`/`grep`/`awk`/`cut`/`time`）**：
+  - 新增 `output.PipeSafeWriter` 统一包装所有 stdout 输出（含 `urfave/cli` `--help` 模板、`--usage`、`completion` 与 JSON），并修复 `writeFailure` 在下游 `jq` 语法错误断管时误向 stderr 输出 `OMF-E7006: stdout JSON write failed` 的缺陷；
+  - 新增跨平台只读 `output.WatchStdoutPipe`（Unix `unix.Poll(POLLERR|POLLHUP|POLLNVAL)` / Windows `NtQueryInformationFile(FilePipeLocalInformation)`），下游管道提前关闭（如 `one-more-ffmpeg preflight --all --json | jq '.invalid['` 或 `| head -n 5`）时立即取消 `ctx` 终止在途 FFmpeg 探测、清理临时文件并静默退出 `0`（`set -o pipefail` 下 `head`/`rg`/`less` 干净返回 `0`，`jq` 错表达式仍由 `jq` 自身返回非 0 退出码）；
+  - 当 stdout 接入管道时自动抑制 `download`/`install`/`one-install`/`upgrade`/`update`/`preflight` 的交互式 stderr 进度条（防止破坏 `less`/`more` 终端显示），并在 `logging` 自动颜色判定中遵守 `NO_COLOR` 与 `TERM=dumb`。
+
 ## [1.3.0-pre10] — 2026-12-17
 
 `v1.3.0` 第十批预览版（Prerelease）：在 RHEL 8 / AlmaLinux 8.10 最低运行基线环境（`glibc 2.28`、`x86-64-v2`、`net.core.rmem_max=208 kiB`）全量实测并修复 `quic-go` UDP 缓冲区告警、`official` 上游偶发 `upstream not found`、`one-install` 已装最新版重复下载重装、下载中断/低速/国内镜像体验、纯 Go 解压安装提速与分阶段进度展示，以及 `preflight` 对 Linux 无 NVIDIA 驱动时 `cuda`/`nvenc` 误报 `permission_denied` 与 `v4l2m2m` 归因缺陷。

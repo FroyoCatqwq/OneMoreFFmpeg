@@ -12,6 +12,7 @@ type CapabilityListData struct {
 	Entries        []CapabilityEntry `json:"entries"`
 	TotalEntries   int               `json:"total_entries,omitempty"`
 	Match          string            `json:"match,omitempty"`
+	MatchHints     []string          `json:"match_hints,omitempty"`
 	FlagsFilter    string            `json:"flags_filter,omitempty"`
 	Command        string            `json:"command"`
 	CommandLine    string            `json:"command_line,omitempty"`

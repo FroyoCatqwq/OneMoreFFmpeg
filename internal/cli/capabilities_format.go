@@ -43,6 +43,9 @@ func formatCapabilitiesListHuman(list model.CapabilityListData, includeRaw bool)
 	if docsURL := emptyAs(list.DocsURL, appcaps.DocsURLForKind(list.Kind)); docsURL != "" {
 		fmt.Fprintf(&b, "docs: %s\n", docsURL)
 	}
+	for _, hint := range list.MatchHints {
+		fmt.Fprintf(&b, "hint: %s\n", hint)
+	}
 	if appcaps.HasNativeTable(list.Kind) {
 		var rendered string
 		if includeRaw {

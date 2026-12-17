@@ -288,4 +288,81 @@ func TestCompactAndBrokenPipeExitsZeroSilently(t *testing.T) {
 	})
 	require.Equal(t, 0, codeJSON, stderrJSON.String())
 	require.Empty(t, stderrJSON.String())
+
+	// Broken pipe on --help (urfave template output) exits 0 with zero stderr noise.
+	stderrHelp := &bytes.Buffer{}
+	codeHelp := appcli.Run(t.Context(), appcli.RunOptions{
+		Args:    []string{"one-more-ffmpeg", "capabilities", "--help"},
+		Stdout:  brokenPipeWriter{},
+		Stderr:  stderrHelp,
+		Version: opts.Version,
+	})
+	require.Equal(t, 0, codeHelp, stderrHelp.String())
+	require.Empty(t, stderrHelp.String())
+
+	// Broken pipe when a failing --json command tries to write its error envelope
+	// (e.g. `one-more-ffmpeg badcmd --json | jq '.bad['`) must NOT print a bogus OMF-E7006 error.
+	stderrFailJSON := &bytes.Buffer{}
+	codeFailJSON := appcli.Run(t.Context(), appcli.RunOptions{
+		Args:    []string{"one-more-ffmpeg", "not-a-command", "--json"},
+		Stdout:  brokenPipeWriter{},
+		Stderr:  stderrFailJSON,
+		Version: opts.Version,
+	})
+	require.Equal(t, 2, codeFailJSON)
+	require.Empty(t, stderrFailJSON.String())
+}
+
+func TestCapabilitiesFormatsAliasesAndFlagsCLI(t *testing.T) {
+	fake := testutil.NewFakeFFmpeg(t)
+	setCapabilityEnv(t, fake)
+	t.Setenv("OMF_FAKE_STDOUT_FORMATS", "File formats:\n D.. = Demuxing supported\n .E. = Muxing supported\n --\n DE image2          image2 sequence\n D  jpeg_pipe       piped jpeg sequence\n D  jpegxl_anim     Animated JPEG XL\n D  jpegxl_pipe     piped jpegxl sequence\n  E matroska        Matroska\n D  matroska,webm   Matroska / WebM\n DE mjpeg           raw MJPEG video\n D  png_pipe        piped png sequence\n DE apng            Animated Portable Network Graphics\n")
+	t.Setenv("OMF_FAKE_STDOUT_FILTERS", "Filters:\n  T.. = Timeline support\n  .S. = Slice threading\n  ..C = Command support\n --\n TSC scale   V->V Scale video\n T.. volume  A->A Change audio volume\n ... testsrc |->V Generate test video\n")
+	t.Setenv("OMF_FAKE_STDOUT_PIX_FMTS", "Pixel formats:\n I.... = Supported input format\n .O... = Supported output format\n ..H.. = Hardware accelerated format\nFLAGS NAME            NB_COMPONENTS BITS_PER_PIXEL BIT_DEPTHS\n-----\nIO... yuv420p                3             12      8-8-8\nIO... rgba                   4             32      8-8-8-8\n..H.. cuda                   0              0\n")
+
+	// 1. formats --match jxl resolves jpegxl_anim, jpegxl_pipe, image2 + match_hints.
+	opts, stdout, stderr := testOptions("capabilities", "formats", "--match", "jxl", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	var jxlRes struct {
+		OK   bool                     `json:"ok"`
+		Data model.CapabilityListData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &jxlRes))
+	require.True(t, jxlRes.OK)
+	require.Len(t, jxlRes.Data.Entries, 3)
+	require.NotEmpty(t, jxlRes.Data.MatchHints)
+	require.Contains(t, jxlRes.Data.MatchHints[0], "jpegxl")
+
+	// 2. formats --match jpg human output renders hint line + image2/mjpeg.
+	opts, stdout, stderr = testOptions("capabilities", "formats", "--match", "jpg", "--dir", fake.Dir, "--no-cache")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	require.Contains(t, stdout.String(), "hint: jpg ->")
+	require.Contains(t, stdout.String(), "image2")
+	require.Contains(t, stdout.String(), "mjpeg")
+
+	// 3. filters --flags Video returns video filters (not 0/N!).
+	opts, stdout, stderr = testOptions("capabilities", "filters", "--flags", "Video", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	var fltRes struct {
+		Data model.CapabilityListData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &fltRes))
+	require.Len(t, fltRes.Data.Entries, 2)
+
+	// 4. pix-fmts --flags 8-8-8 matches yuv420p (not 0/N and not rgba 8-8-8-8!).
+	opts, stdout, stderr = testOptions("capabilities", "pix-fmts", "--flags", "8-8-8", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
+	var pixRes struct {
+		Data model.CapabilityListData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &pixRes))
+	require.Len(t, pixRes.Data.Entries, 1)
+	require.Equal(t, "yuv420p", pixRes.Data.Entries[0].Name)
+
+	// 5. Flagless kind hwaccels --flags returns OMF-E7001.
+	opts, stdout, _ = testOptions("capabilities", "hwaccels", "--flags", "cuda", "--dir", fake.Dir, "--no-cache", "--json")
+	require.Equal(t, 2, appcli.Run(t.Context(), opts))
+	var errObj model.ErrorObject
+	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	require.Equal(t, "OMF-E7001", errObj.Code)
 }

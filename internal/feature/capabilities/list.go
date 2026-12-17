@@ -22,8 +22,9 @@ func ResolveCapabilityKind(raw string) (string, bool) { return model.ResolveCapa
 // CapabilityKinds returns the supported --only values in a stable order.
 func CapabilityKinds() []string { return model.CapabilityKinds() }
 
-// FilterList narrows entries by optional case-insensitive match (name or
-// description) and flags substring without mutating the caller's slice.
+// FilterList narrows entries by optional case-insensitive match (name,
+// description, or common container/image/media format aliases for formats,
+// muxers, and demuxers) and --flags filter without mutating the caller's slice.
 func FilterList(list model.CapabilityListData, match, flagsFilter string) model.CapabilityListData {
 	match = strings.TrimSpace(match)
 	flagsFilter = strings.TrimSpace(flagsFilter)
@@ -34,14 +35,22 @@ func FilterList(list model.CapabilityListData, match, flagsFilter string) model.
 	list.Match = match
 	list.FlagsFilter = flagsFilter
 	lowerMatch := strings.ToLower(match)
+	var aliasTargets []string
+	if match != "" && isFormatAliasKind(list.Kind) {
+		if alias, key, ok := lookupFormatAlias(match); ok {
+			aliasTargets = alias.Formats
+			list.MatchHints = []string{key + " -> " + alias.Hint}
+		}
+	}
 	filtered := make([]model.CapabilityEntry, 0, len(list.Entries))
 	for _, entry := range list.Entries {
 		if lowerMatch != "" &&
 			!strings.Contains(strings.ToLower(entry.Name), lowerMatch) &&
-			!strings.Contains(strings.ToLower(entry.Description), lowerMatch) {
+			!strings.Contains(strings.ToLower(entry.Description), lowerMatch) &&
+			!formatEntryMatchesAlias(entry.Name, aliasTargets) {
 			continue
 		}
-		if !matchesFlagFilter(list.Kind, entry.Flags, flagsFilter) {
+		if !matchesEntryFlagFilter(list.Kind, entry, flagsFilter) {
 			continue
 		}
 		filtered = append(filtered, entry)

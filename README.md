@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre10`](docs/releases/release-v1.3.0-pre10.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
+- **当前稳定版**：[`v1.2.14`](docs/releases/release-v1.2.14.md) · **最新预览版**：[`v1.3.0-pre11`](docs/releases/release-v1.3.0-pre11.md)（历史变更见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`) · 已移除 `i386`（未来 ARM 仅规划 `arm64`） · **许可证**：`GPL-3.0-only`
 
@@ -36,17 +36,25 @@ chmod +x one-more-ffmpeg-v1.2.14-linux-amd64
 # 自动发现 FFmpeg 并输出 19 项能力摘要
 one-more-ffmpeg capabilities
 
-# 查看支持的容器格式（ffmpeg -hide_banner -formats）
+# 查看支持的容器/图像/媒体格式（ffmpeg -hide_banner -formats，支持 mkv/jpg/png/jxl/ts/wmv/rmvb/vtt/pgs 等常见别名与编码器提示）
 one-more-ffmpeg capabilities formats --match mp4
+one-more-ffmpeg capabilities formats --match jpg                   # 自动匹配 image2/mjpeg/jpeg_pipe 并提示对应编码器
+one-more-ffmpeg capabilities formats --match jxl                   # 自动匹配 image2/jpegxl_anim/jpegxl_pipe 并提示 jpegxl/libjxl
+one-more-ffmpeg capabilities formats --match mkv                   # 自动匹配 matroska/matroska,webm 并提示典型编解码器
+
+# 全能力增强 --flags 过滤（支持逗号 AND 组合、单字母简写、滤镜 I/O 拓扑、像素位深与采样格式属性）
+one-more-ffmpeg capabilities filters --flags Video,Timeline        # 滤镜支持 Video/Audio/Source/Sink/Dynamic/V->V + TSC 组合
+one-more-ffmpeg capabilities pix-fmts --flags I,O,8-8-8            # 像素格式支持 8-8-8/10bit/12bpp/3ch/H/I/O/P/B 过滤
+one-more-ffmpeg capabilities sample-fmts --flags planar,32bit      # 采样格式支持 planar/interleaved/float/signed/unsigned/位宽
 
 # 带原生列头的列表（pix-fmts / sample-fmts / layouts）默认直接输出完整解释表格
 one-more-ffmpeg capabilities pix-fmts
 one-more-ffmpeg capabilities layouts --match 5.1
 one-more-ffmpeg capabilities pix-fmts --raw          # 加 --raw 输出 FFmpeg 原生原始表
 
-# 编码器/滤镜/容器格式选项、枚举可选值（values）与带锚点官方文档链接
+# 编码器/滤镜/容器格式选项、枚举可选值（values）与带锚点官方文档链接（format= 支持 mkv/jpg/jxl 等别名）
 one-more-ffmpeg capabilities topic formats --match probesize
-one-more-ffmpeg capabilities topic format=mp4
+one-more-ffmpeg capabilities topic format=mkv
 one-more-ffmpeg capabilities topic encoder=libopenh264
 one-more-ffmpeg capabilities topic filter=scale --match matrix
 
@@ -66,7 +74,7 @@ one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
 # 并发 FFmpeg 命令静态分析 + 实测诊断与纠错建议（check-args，v1.3.0-pre7/pre8）
 one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4" --cmd "-vf yadif,crop=640:480,round=down" --concurrency 4
-# 实验性本机硬件画像与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3（含认证 UNC 与网络质量门禁）预检（v1.3.0-pre10）
+# 实验性本机硬件画像与高噪 YUY2 / 多格式字幕 / 封面图 / SMB2-3（含认证 UNC 与网络质量门禁）预检（v1.3.0-pre11）
 one-more-ffmpeg hardware
 one-more-ffmpeg hardware --include-virtual --json
 one-more-ffmpeg preflight --all                                                   # 探测全部已声明非实验性编码器（视频/音频/图像/字幕）+ hwaccels
@@ -76,7 +84,7 @@ one-more-ffmpeg preflight --codecs h261,mpeg2video,libvvenc,g723_1,libopencore_a
 one-more-ffmpeg preflight --format mp4 --codecs libx264+libmp3lame,libx264+aac --verify-play      # 行内媒体类型标签 + 10 帧高噪 YUY2/高音音频 + ffprobe/解码回环 + 可选无头 ffplay
 one-more-ffmpeg preflight --format flac --codecs flac+mjpeg,flac+png                              # 音频容器内嵌封面图（attached_pic）+ 音频双路校验
 one-more-ffmpeg preflight --format flac --codecs flac+mjpeg --input "\\server\share\track.flac"   # 指定本地、已挂载 SMB2/3 盘符或已认证 Windows UNC（含网络质量门禁与 1 帧解码体检，严禁 SMB1）
-one-more-ffmpeg --compact preflight --scope hardware --status verified | rg nvenc                 # 实验性管道友好模式（--compact + 优雅 EPIPE + --json 直接对接 jq/ripgrep）
+one-more-ffmpeg --compact capabilities filters --flags Video | head -n 10 | awk '{print $1}'      # 全面管道与外部命令友好（jq/head/more/less/rg/grep/awk/cut/time；断管立即取消探测并静默退出）
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format pgs    # 蓝光 HDMV PGS 软字幕 + 压制硬字幕真显画校验
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format dvdsub # DVD 光盘字幕软封装 + 压制硬字幕真显画校验
 one-more-ffmpeg preflight --format mp4 --codec libx264 --subtitle-mode burn --subtitle-format ass         # ASS 硬字幕压制 + PSNR 像素差异校验
