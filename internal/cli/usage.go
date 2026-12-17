@@ -168,7 +168,7 @@ SELF-UPDATE / OUTPUT
   update --recover --json                 recover from an update interrupted by a crash
       --check and --apply are mutually exclusive; --prerelease and --channel stable are
       mutually exclusive; --recover cannot combine with any other update flag;
-      amd64 only; data schema update/v1.
+      windows/amd64, linux/amd64, linux/arm64, darwin/arm64; data schema update/v1.
   --log-level info|debug|trace            show executed FFmpeg commands & diagnostics on stderr
   --quiet                                 only errors (overrides --log-level; hides progress)
   Download/update progress: TTY shows animated bar (ETA), CI/pipes show plain

@@ -1,10 +1,10 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
-> 当前版本 **v1.3.0**（唯一受支持稳定版）；CLI 外部契约（23 个命令 / 24 个 `/v1` schema）由契约测试守护。
+> 当前版本 **v1.3.1**（唯一受支持稳定版）；CLI 外部契约（23 个命令 / 24 个 `/v1` schema）由契约测试守护。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
-本目录按用途分为五类（guides / reference / deployment / development / releases）；描述当前 `main` 分支的现行实现。
+本目录按用途分为五类（guides / reference / deployment / development / releases）；描述当前 `stable`（稳定发布）与 `master`（开发预览）分支的现行实现。
 
 ## 1. 上手与使用（guides/）
 
@@ -51,23 +51,24 @@
 ## 5. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 按通道（`stable/` / `prerelease/`）与分支系列（`1.0` / `1.1` / `1.2` / `1.3`）拆分的总索引；
-- [`releases/stable/1.3/release-v1.3.0.md`](releases/stable/1.3/release-v1.3.0.md) — 当前稳定版 `v1.3.0` 发布说明；
+- [`releases/stable/1.3/release-v1.3.1.md`](releases/stable/1.3/release-v1.3.1.md) — 当前稳定版 `v1.3.1` 发布说明；
+- [`releases/stable/1.3/release-v1.3.0.md`](releases/stable/1.3/release-v1.3.0.md) — 历史稳定版 `v1.3.0` 发布说明；
 - [`releases/stable/1.3/CHANGELOG.md`](releases/stable/1.3/CHANGELOG.md) — 1.3.x 正式版变更日志；
-- [`releases/prerelease/1.3/CHANGELOG.md`](releases/prerelease/1.3/CHANGELOG.md) — 1.3.x 预览版演进记录（`pre1`–`pre11`）。
+- [`releases/prerelease/1.3/CHANGELOG.md`](releases/prerelease/1.3/CHANGELOG.md) — 1.3.x 预览版演进记录。
 
 ## 6. 决策快照
 
 | 项 | 值 |
 |---|---|
 | 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27.5`，CI 使用 `1.27.x` 最新补丁版本 |
-| 平台 | Windows 10 1809 / Server 2019+ x64 + Linux x86_64（`glibc >= 2.28`，`x86-64-v2`）；`CGO_ENABLED=0` + `GOAMD64=v2` 纯 Go 交叉编译 |
+| 平台 | Windows 10 1809 / Server 2019+ x64 + Linux `amd64`/`arm64`（`glibc >= 2.28`）+ macOS 14 Sonoma+ Apple Silicon（`darwin/arm64`）；`CGO_ENABLED=0`（`GOAMD64=v2` / `GOARM64=v8.0`）纯 Go 交叉编译 |
 | CLI | `one-more-ffmpeg`（一键命令提供 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall` 子命令别名） |
-| 安装来源 | 默认 official（FFmpeg-Builds latest 快照，gpl/static/x86_64）+ 可选自定义 URL |
+| 安装来源 | Windows/Linux 默认 `official`（FFmpeg-Builds `daily` 快照与实验性 `stable` `nX.Y`）、macOS 默认 `martin-riedl`（GPLv3 静态构建，Linux 可选 `--allow-nonfree`）+ 可选自定义 URL |
 | 下载网络 | 原生支持 `--proxy`（http/https/socks5/socks5h 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）与 `--github-mirror`（`ONE_MORE_FFMPEG_GITHUB_MIRROR`，默认 `auto` 自动回退 `gh-proxy.com` / `gh-proxy.org`） |
-| 能力命令 | 19 项 FFmpeg 探测（含 `-hide_banner -formats`；除 `-buildconf` 外统一 `-hide_banner`；完整可读标志 + 原生表格默认解释 + `topic formats`/`format=<name>` + 带锚点 `ffmpeg.org` 文档 + 常用参数与枚举 `values` 解析） |
+| 能力命令 | 19 项 FFmpeg 探测（含 `-hide_banner -formats`；除 `-buildconf` 外统一 `-hide_banner`；完整可读标志 + 原生表格默认解释 + `topic formats`/`format=<name>` + 带锚点 `ffmpeg.org` 文档 + 常用参数/兜底隐藏 CLI 参数与枚举 `values` 解析） |
 | 对外契约 | 23 个冻结命令 / 24 个 `/v1` data schema（含 `hardware/v1`、`preflight/v1`、`capability-inspect/v1`、`capability-batch/v1`、`capability-check-args/v1`） / 退出码 0/1/2/130；`internal/core/contracts/freeze_test.go` 守护 |
 | 外部集成 | 只调用 CLI 可执行文件；不提供 Go API / 插件 / JSON-RPC / C ABI |
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
-| 质量门禁 | 独立 `lint`（gofmt / vet / actionlint v1.7.12 / goreleaser check / golangci-lint v2.16.0 含 gosec）+ `quality`（`gotestsum v1.13.0` / `testscript` / govulncheck v1.11.0 / fuzz）+ Windows/Linux e2e（pytest + syrupy + pyfakefs + pytest-mock + Faker + Robot + Bats）+ Syft SPDX SBOM + Build Provenance |
-| 当前基线 | **v1.3.0**（唯一受支持稳定版） |
+| 质量门禁 | 独立 `lint`（gofmt / vet / actionlint v1.7.12 / goreleaser check / golangci-lint v2.16.0 含 gosec）+ `quality`（`gotestsum v1.13.0` / `testscript` / govulncheck v1.11.0 / fuzz）+ 4 平台原生 e2e（`windows-latest`/`ubuntu-latest`/`ubuntu-24.04-arm`/`macos-15`；pytest + syrupy + pyfakefs + pytest-mock + Faker + Robot + Bats）+ Syft SPDX SBOM + Build Provenance |
+| 当前基线 | **v1.3.1**（唯一受支持稳定版） |

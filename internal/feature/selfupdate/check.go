@@ -10,14 +10,15 @@ import (
 )
 
 func assetName(goos, goarch, version string) string {
-	if goarch != "amd64" {
-		return ""
-	}
-	switch goos {
-	case "windows":
+	switch goos + "/" + goarch {
+	case "windows/amd64":
 		return fmt.Sprintf("one-more-ffmpeg-v%s-windows-amd64.exe", version)
-	case "linux":
+	case "linux/amd64":
 		return fmt.Sprintf("one-more-ffmpeg-v%s-linux-amd64", version)
+	case "linux/arm64":
+		return fmt.Sprintf("one-more-ffmpeg-v%s-linux-arm64", version)
+	case "darwin/arm64":
+		return fmt.Sprintf("one-more-ffmpeg-v%s-darwin-arm64", version)
 	default:
 		return ""
 	}

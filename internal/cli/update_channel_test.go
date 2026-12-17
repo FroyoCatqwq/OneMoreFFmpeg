@@ -20,10 +20,18 @@ import (
 )
 
 func testUpdateAssetName(version string) string {
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "windows/amd64":
 		return "one-more-ffmpeg-v" + version + "-windows-amd64.exe"
+	case "linux/amd64":
+		return "one-more-ffmpeg-v" + version + "-linux-amd64"
+	case "linux/arm64":
+		return "one-more-ffmpeg-v" + version + "-linux-arm64"
+	case "darwin/arm64":
+		return "one-more-ffmpeg-v" + version + "-darwin-arm64"
+	default:
+		return "one-more-ffmpeg-v" + version + "-linux-amd64"
 	}
-	return "one-more-ffmpeg-v" + version + "-linux-amd64"
 }
 
 func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {

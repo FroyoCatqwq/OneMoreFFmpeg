@@ -138,21 +138,23 @@ func ResolveDirectory(ctx context.Context, entry Custom, req Request, rawURL str
 
 // targetOS/targetArch map the CLI target token to naming fields.
 func targetOS(target string) string {
-	if strings.HasPrefix(target, "win") {
+	lower := strings.ToLower(strings.TrimSpace(target))
+	switch {
+	case strings.HasPrefix(lower, "win"):
 		return "windows"
-	}
-	if strings.HasPrefix(target, "linux") {
+	case strings.HasPrefix(lower, "linux"):
 		return "linux"
-	}
-	if strings.HasPrefix(target, "darwin") {
+	case strings.HasPrefix(lower, "darwin") || strings.HasPrefix(lower, "macos"):
 		return "darwin"
+	default:
+		return lower
 	}
-	return strings.ToLower(target)
 }
 
 func targetArch(target string) string {
-	if strings.Contains(target, "64") {
-		return "amd64"
+	lower := strings.ToLower(strings.TrimSpace(target))
+	if strings.Contains(lower, "arm64") {
+		return "arm64"
 	}
-	return "amd64" // only x86_64 is supported for now
+	return "amd64"
 }

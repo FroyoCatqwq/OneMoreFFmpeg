@@ -2,6 +2,19 @@
 
 > 所属通道：`stable` · 分支系列：`1.3.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.3.x 预览演进记录：[`prerelease/1.3/CHANGELOG.md`](../../prerelease/1.3/CHANGELOG.md)
 
+## [1.3.1] — 2026-12-17
+
+`v1.3.1` 正式版：修复 `capabilities` 全家桶对 `-s` 等上游隐藏 CLI 参数的识别缺陷，正式发布 **`linux/arm64` 与 macOS 14 Sonoma+ Apple Silicon（`darwin/arm64`）** 4 平台构建、原生 CI 与自更新支持，内置 **[Martin Riedl](https://ffmpeg.martin-riedl.de/)** 渠道（基于 `x/net/html` + `goquery` + `htmlquery` 独立 DOM 解析子包与多压缩包合并安装），并新增实验性 **上游稳定版解析与 `daily`/`stable` 互斥切换**。详见正式发布说明 [`release-v1.3.1.md`](release-v1.3.1.md)。
+
+### Fixed
+- **修复 `capabilities inspect` / `topic` / `batch` / `common-args` / `check-args` 无法识别 `-s` 及其他被 FFmpeg 8/9 `-h long` 省略的常用 CLI 参数**：新增 `common_args_builtin.go` 兜底目录（绝不覆盖真实 FFmpeg 输出），支持 `-s`（含 `WxH` 与 `hd720`/`hd1080`/`uhd2160` 等尺寸校验）、`-i`、`-aq`、`-vq`、`-nostats`、`-nostdin`、`-noaccurate_seek`、`-noautorotate`、`-noautoscale`、`-noloop`、已弃用 `-vsync`（提示 `-fps_mode`）及动态 `-no<bool_flag>`；`topic -s` 自动归一化为 `common-args=-s`。
+- **修复 ARM64 / macOS 自更新与自定义 provider 目标平台限制**：`selfupdate` 扩展支持 `linux/arm64` 与 `darwin/arm64` 裸二进制原子更新；`provider.DefaultTarget()`、`NormalizeRequest()` 与目录模式 `targetOS`/`targetArch` 补齐 `linuxarm64` 与 `macos-arm64`。
+
+### Added
+- **`linux/arm64` 与 macOS 14 Sonoma+ Apple Silicon（`darwin/arm64`）全栈支持**：macOS 14.0+ 启动期基线硬门禁（拒绝 Intel Mac 与 macOS < 14.0）、Apple Silicon GPU / `VideoToolbox.framework` 动态探测与 `*_videotoolbox` 预检识别、macOS `smbutil statshares` SMB2/3 共享校验、`~/.zprofile` 管理、`official` 渠道启用 `linuxarm64`，以及 4 平台 GoReleaser 产物与 GitHub Actions 原生 `ubuntu-24.04-arm` / `macos-15` E2E。
+- **内置 `martin-riedl` 上游 FFmpeg 渠道与独立 DOM 解析子包**：引入最新版 `golang.org/x/net v0.65.0`、`github.com/PuerkitoBio/goquery v1.14.0` 与 `github.com/antchfx/htmlquery v1.4.0`（已同步 `third_party/licenses/` 与 `THIRD_PARTY_NOTICES.md`）；macOS 默认 GPLv3 可再分发、Linux 可选（通过 `versions.txt` 自动检测 `--enable-nonfree` 并强制 `--allow-nonfree` + `OMF-W1006`）；支持 307 重定向与 404 自动回退 `/info/history/...` DOM 解析；向后兼容扩展 `/v1` `companion_assets` / `companion_paths`，实现 `ffmpeg.zip` + `ffprobe.zip` + 可选 `ffplay.zip` 独立 SHA-256 校验与合并提取安装。
+- **实验性上游稳定版解析与 `daily` / `stable` 互斥切换**：`official` 新增 `StableAssetTemplate` 与最高 `n<major>.<minor>` 动态发现（`--track stable` / `--release-line stable|n9.1|n8.1`）；每日构建版与稳定版可互相切换但**不可共存**（先验证安装新轨道并切 `current` / 刷新环境，再自动清理对立轨道；跨轨道禁止 `--save-old` 与 `--no-current`）；`upgrade` 默认继承当前轨道与 provider；同步 5-Shell 动态补全。
+
 ## [1.3.0] — 2026-12-17
 
 `v1.3.0` 正式版：合入 `v1.3.0-pre1` 至 `v1.3.0-pre11` 的全部特性并完成审计加固，`hardware` 与 `preflight` 正式转正（移除 `[experimental]` 标记），契约冻结升级至 **23 个一级命令 / 24 个 `/v1` schema**。详见正式发布说明 [`release-v1.3.0.md`](release-v1.3.0.md)。

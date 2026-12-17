@@ -133,7 +133,7 @@ jobs:
             binary: dist/one-more-ffmpeg-linux-arm64
             goos: linux
             goarch: arm64
-          - os: macos-14
+          - os: macos-15
             binary: dist/one-more-ffmpeg-darwin-arm64
             goos: darwin
             goarch: arm64

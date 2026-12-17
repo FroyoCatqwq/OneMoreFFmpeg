@@ -1,6 +1,6 @@
 # 系统要求与权限模型
 
-> 状态：v1.3.1-pre1 现行
+> 状态：v1.3.1 现行
 > 日期：2026-12-17
 > 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0`；`amd64` 使用 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0` 静态二进制）
 
@@ -31,7 +31,7 @@
 |---|---|---|
 | `amd64`（`x86-64-v2` 及以上） | **强制要求** | 需支持 SSE4.2 / SSSE3 / POPCNT / CMPXCHG16B / LAHF-SAHF（`GOAMD64=v2`）；**已放弃 `x86-64-v1`** |
 | `i386`（32 位 x86） | **已放弃** | 不再提供构建与运行时支持 |
-| `arm64`（`aarch64`） | **已支持（`v1.3.1-pre1+`）** | 支持 Linux `arm64`（`glibc >= 2.28`）与 macOS Apple Silicon `arm64`（macOS 14 Sonoma 及以上）；不支持 32 位 ARM 与 Intel Mac（`darwin/amd64`） |
+| `arm64`（`aarch64`） | **已支持（`v1.3.1+`）** | 支持 Linux `arm64`（`glibc >= 2.28`）与 macOS Apple Silicon `arm64`（macOS 14 Sonoma 及以上）；不支持 32 位 ARM 与 Intel Mac（`darwin/amd64`） |
 
 ### Windows
 
@@ -60,7 +60,7 @@ current 指针优先使用目录 **junction**（普通用户通常无需特权�
 
 二进制为 `CGO_ENABLED=0` 静态链接（`amd64` 强制 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0`）；但因受管 FFmpeg 依赖上游 Linux glibc 生态，启动门禁与上游 FFmpeg 保持一致，统一要求 `glibc >= 2.28`。
 
-### macOS（Apple Silicon，`v1.3.1-pre1+`）
+### macOS（Apple Silicon，`v1.3.1+`）
 
 | 级别 | 要求 | 说明 |
 |---|---|---|

@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-17" "OneMoreFFmpeg v1.3.0" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-17" "OneMoreFFmpeg v1.3.1" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -104,26 +104,35 @@ automatically include component anchors such as
 --cache-dir, --no-cache and --refresh apply to full, single-list, options, and topic probes.
 .TP
 .B provider list|add ...
-List the built-in official provider alongside registered custom providers, or
+List the built-in official and martin-riedl providers alongside registered custom providers, or
 register your own direct/directory provider with
 .B provider add --id ID --url URL [--sha256 HEX] [--mode direct|directory]
 .RI ( http " and " https " are accepted for user-supplied mirrors)."
 provider add is dry-run by default and needs
 .BR --apply .
 .TP
-.B resolve [--provider ID] [--target T] [--variant V] [--linkage L] [--release-line LINE] [--allow-nonfree] --json
-Resolve a provider release into a pinned release record. Defaults to the
-built-in official provider (FFmpeg-Builds latest snapshot on the daily channel);
-registered custom providers support direct URL pins or directory-mode resolution.
+.B resolve [--provider ID] [--track daily|stable] [--target T] [--variant V] [--linkage L] [--release-line LINE] [--allow-nonfree] --json
+Resolve a provider release into a pinned release record. Defaults to
+.B official
+(FFmpeg-Builds, win64/linux64/linuxarm64) on Windows/Linux and
+.B martin-riedl
+(https://ffmpeg.martin-riedl.de/, GPLv3 static macos-arm64; optional on Linux with
+.BR --allow-nonfree )
+on macOS 14+ Apple Silicon.
+.B --track stable
+(experimental) resolves upstream stable lines (such as n9.1 / 9.1); daily and stable
+builds can be switched between but cannot coexist. Registered custom providers support
+direct URL pins or directory-mode resolution.
 .TP
 .B download --release FILE --json
-Download and verify the pinned asset. FILE may be UTF-8 or UTF-16 JSON.
+Download and verify the pinned asset (and any companion archives for multi-archive releases). FILE may be UTF-8 or UTF-16 JSON.
 .TP
-.B install --release FILE [--apply] [--no-env] [--emit-trio-lock] [--json]
+.B install --release FILE [--track daily|stable] [--apply] [--no-env] [--emit-trio-lock] [--json]
 Extract into a versioned directory, validate the trio, switch current, and
 configure PATH/env (pass
 .B --no-env
-to skip environment setup; dry-run by default).
+to skip environment setup; dry-run by default). Switching between daily and stable
+tracks automatically removes the opposing track after verification and env setup succeed.
 .TP
 .B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--purge] [--apply] --json
 Move a managed installation into quarantine (or permanently delete with
@@ -143,16 +152,17 @@ is used. Pass
 to also remove managed PATH/variables/shims (automatically skipped when removing
 a non-current installation while another active current remains).
 .TP
-.B upgrade [--save-old] [--dry-run | --check] [--force] [--no-env] [--json]
+.B upgrade [--track daily|stable] [--release-line LINE] [--save-old] [--dry-run | --check] [--force] [--no-env] [--json]
 Upgrade the managed FFmpeg installation to the latest release (applies by
-default; inherits provider, variant, linkage, and target from the active
+default; inherits provider, track, variant, linkage, and target from the active
 installation unless overridden). Installs, validates, and switches
 .B current
 before permanently deleting the previous version directory; pass
 .B --save-old
-to retain the previous version side by side.
+to retain the previous version side by side on the same track (forbidden when
+switching between opposing daily and stable tracks).
 .TP
-.B one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--json]
+.B one-key-install-ffmpeg [--provider ID] [--track daily|stable] [--release-line LINE] [--dry-run] [--no-env] [--emit-trio-lock] [--json]
 Resolve, download, install FFmpeg and configure environment in a
 single command (aliases:
 .BR one-install ,

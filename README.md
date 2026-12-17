@@ -2,9 +2,9 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.3.0`](docs/releases/stable/1.3/release-v1.3.0.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
+- **当前稳定版**：[`v1.3.1`](docs/releases/stable/1.3/release-v1.3.1.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
-- **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`, `v1.3.1-pre1+`) · **许可证**：`GPL-3.0-only`
+- **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`) · **许可证**：`GPL-3.0-only`
 
 > **第一次使用？** 请先阅读 [`新手上手指南 (HOWTO.md)`](docs/guides/HOWTO.md) 或从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载二进制并按 `SHA256SUMS.txt` 校验（不提供 Scoop/dnf/RPM 包）。
 > 默认来源：Windows / Linux 默认拉取 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds)（`win64` / `linux64` / `linuxarm64`）；macOS 14+ Apple Silicon 默认拉取 [Martin Riedl](https://ffmpeg.martin-riedl.de/)（`macos-arm64` GPLv3 静态包；Linux 亦可选 `--provider martin-riedl --allow-nonfree`）。实验性支持 `--track stable` / `--release-line n9.1` 解析上游稳定版（每日构建版与稳定版可互相切换，但不能共存）。
@@ -16,16 +16,16 @@
 ### 一键安装与环境配置
 
 ```bash
-# Linux
-chmod +x one-more-ffmpeg-v1.3.0-linux-amd64
-./one-more-ffmpeg-v1.3.0-linux-amd64 one-install
-./one-more-ffmpeg-v1.3.0-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
+# Linux（amd64 / arm64）或 macOS 14+ Apple Silicon（darwin-arm64）
+chmod +x one-more-ffmpeg-v1.3.1-linux-amd64
+./one-more-ffmpeg-v1.3.1-linux-amd64 one-install
+./one-more-ffmpeg-v1.3.1-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
 ```
 
 ```powershell
 # Windows (PowerShell)
-.\one-more-ffmpeg-v1.3.0-windows-amd64.exe one-install
-.\one-more-ffmpeg-v1.3.0-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
+.\one-more-ffmpeg-v1.3.1-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.3.1-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
 ```
 
 > 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。后续升级 FFmpeg 直接运行 `one-more-ffmpeg upgrade`（自动更新并删除旧版本，加 `--save-old` 保留上一版本）；卸载指定受管版本可直接复制 `detect` 或 `install` 输出的 ID 运行 `one-more-ffmpeg uninstall --installation-id <id> --apply`（加 `--purge` 彻底删除）。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。

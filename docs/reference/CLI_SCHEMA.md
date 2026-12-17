@@ -352,16 +352,17 @@ provider 摘要：
 
 ### 4.7 `resolve`（已实现）
 
-`data.schema` = `onemoreffmpeg.release/v1`。默认 `official` provider 查询 FFmpeg-Builds `latest` release（master 快照/gpl/static/x86_64）；自定义 provider 支持 `direct`（基于登记的 `asset_url` + `asset_sha256` 产出 pin）和 `directory`（按目录约定与 `checksum.sha256` 解析）。channel 固定 `daily`。稳定版（`official` 的 `n*`）与非 x86_64 不支持。
+`data.schema` = `onemoreffmpeg.release/v1`。Windows/Linux 默认 `official` provider 查询 FFmpeg-Builds `latest` release（支持 `daily` `master` 快照与实验性 `stable` `nX.Y` 稳定版）；macOS 14+ Apple Silicon 默认 `martin-riedl` provider（`https://ffmpeg.martin-riedl.de/`，GPLv3 静态构建；Linux 可通过 `--provider martin-riedl --allow-nonfree` 选用，返回主包 `ffmpeg.zip` 与可选 `companion_assets[]`）；自定义 provider 支持 `direct`（基于登记的 `asset_url` + `asset_sha256` 产出 pin）和 `directory`（按目录约定与 `checksum.sha256` 解析）。
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--provider <ID>` | `official` | `official`（默认，FFmpeg-Builds latest 快照）或已登记自定义 provider ID |
-| `--target <T>` | 当前平台 | `win64` / `linux64`；其他平台 `OMF-E3003` |
+| `--provider <ID>` | `official`（Win/Linux） / `martin-riedl`（macOS） | `official`、`martin-riedl` 或已登记自定义 provider ID |
+| `--track <TRACK>` | `daily` | `daily`（每日构建快照）或 `stable`（实验性上游稳定版；与 `daily` 互斥不可共存） |
+| `--target <T>` | 当前平台 | `win64` / `linux64` / `linuxarm64` / `macos-arm64`；其他平台 `OMF-E3003` |
 | `--variant <V>` | `gpl` | `gpl` / `lgpl` / `nonfree` |
-| `--linkage <L>` | `static` | `static` / `shared` |
-| `--release-line <LINE>` | 无（`official` 默认 `master`） | `official` 支持 `master`（`n*` 返回不支持）；自定义 `directory` 支持版本/快照线；自定义 `direct` 拒绝并返回 `OMF-E7001` |
-| `--allow-nonfree` | false | nonfree 必填，缺失返回 `OMF-E7001`；成功输出 `OMF-W1006` |
+| `--linkage <L>` | `static` | `static` / `shared`（`martin-riedl` 仅支持 `static`） |
+| `--release-line <LINE>` | 无（`daily` 默认 `master`） | 支持 `master`、`stable`（自动最新稳定线）与显式版本（如 `n9.1` / `9.1`）；自定义 `directory` 支持版本/快照线；自定义 `direct` 拒绝并返回 `OMF-E7001` |
+| `--allow-nonfree` | false | nonfree 必填（含 `martin-riedl` Linux 构建），缺失返回 `OMF-E7001`；成功输出 `OMF-W1006` |
 
 自定义 `direct` 模式不接受 `--release-line`（返回 `OMF-E7001`）；若登记了 `checksums_url`，resolve 时拉取并校验 `checksums_sha256`（失败或不一致返回错误）；`url`/`checksums_url` 允许 `http`/`https` 并阻止重定向链 `https -> http` 降级。输出前按 `onemoreffmpeg.release/v1` 做运行时字段级校验，不满足契约返回 `OMF-E7003`。nonfree 变体要求 `--allow-nonfree` 并输出 `OMF-W1006`。
 
@@ -376,7 +377,8 @@ provider 摘要：
 | `release_tag` | string | resolve 记录的 tag（可能为 `latest` + pin） |
 | `asset_name` | string | 资产名 |
 | `asset_sha256` | string | SHA-256 |
-| `local_path` | string | 本地文件路径 |
+| `local_path` | string | 本地主归档文件路径 |
+| `companion_paths` | object | 可选；多压缩包发行（如 `martin-riedl`）的伴随归档路径映射（`ffprobe`/`ffplay` → 绝对路径） |
 | `verified` | boolean | 固定 true；失败不会返回 artifact |
 | `downloaded_at` | string | RFC 3339 UTC |
 | `warnings` | array | 可选；nonfree 下载带 `OMF-W1006` |
@@ -420,6 +422,7 @@ provider 摘要：
 | `current_pointer` | string | `directory_junction` / `symlink` / `pointer_file` / `missing` |
 | `provider` | string | provider id |
 | `repository` | string | `owner/repo` 或自定义来源标识 |
+| `channel` | string | 可选；安装轨道（`daily` 或 `stable`） |
 | `release_tag` | string | 具体 tag |
 | `asset_sha256` | string | SHA-256 |
 | `binaries` | object | 三件套 hash |
@@ -428,6 +431,7 @@ provider 摘要：
 | `lock_path` | string | 由 `--emit-trio-lock` 触发时的可选输出 |
 | `journal_id` | string | 安装事务 ID；**dry-run 时省略**，非 dry-run 必填（v0.9.0 起） |
 | `dry_run` | boolean | 是否只预览 |
+| `removed_opposing_tracks` | array | 可选；切换 `daily`/`stable` 轨道时自动移除的对立轨道安装根目录列表 |
 | `already_installed` | boolean | 可选；当托管目录已存在健康且 SHA-256 一致的最新版并跳过重复下载/解压时为 `true`（`v1.3.0-pre10+`） |
 
 参数：

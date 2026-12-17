@@ -41,6 +41,10 @@ func DefaultTarget() (string, error) {
 		return "win64", nil
 	case "linux/amd64":
 		return "linux64", nil
+	case "linux/arm64":
+		return "linuxarm64", nil
+	case "darwin/arm64":
+		return "macos-arm64", nil
 	default:
 		return "", apperrors.New(apperrors.E3003, "unsupported platform for provider resolution").WithDetails(map[string]any{
 			"os":   runtime.GOOS,
@@ -85,7 +89,9 @@ func NormalizeRequest(req Request) (Request, error) {
 		req.Target = target
 	}
 	req.Target = strings.ToLower(strings.TrimSpace(req.Target))
-	if req.Target != "win64" && req.Target != "linux64" {
+	switch req.Target {
+	case "win64", "linux64", "linuxarm64", "macos-arm64":
+	default:
 		return Request{}, apperrors.New(apperrors.E3003, "unsupported target").WithDetails(map[string]any{"target": req.Target})
 	}
 	req.Variant = cmp.Or(strings.ToLower(strings.TrimSpace(req.Variant)), "gpl")

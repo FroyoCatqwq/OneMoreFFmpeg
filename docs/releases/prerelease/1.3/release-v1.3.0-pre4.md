@@ -58,4 +58,4 @@ one-more-ffmpeg preflight --format srt --all
 - Python modular E2E (`pytest test/e2e`) — 66 passed, 5 skipped; Robot Framework — 5/5 PASS
 - Live verified on Windows 11 (RTX 4060 + Radeon 610M) and WSL2 Arch Linux (`CGO_ENABLED=0` + `purego` `/dev/dxg`)
 
-Full Changelog: [CHANGELOG.md](https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/feat/v1.3/docs/releases/CHANGELOG.md)
+Full Changelog: [CHANGELOG.md](https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/stable/docs/releases/CHANGELOG.md)

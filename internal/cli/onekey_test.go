@@ -91,6 +91,9 @@ func TestResolveWithoutTargetDefaultsPlatformAndSucceeds(t *testing.T) {
 	case "linux/amd64":
 		expectedTarget = "linux64"
 		assetName = "ffmpeg-master-latest-linux64-gpl.tar.xz"
+	case "linux/arm64":
+		expectedTarget = "linuxarm64"
+		assetName = "ffmpeg-master-latest-linuxarm64-gpl.tar.xz"
 	default:
 		t.Skipf("unsupported host %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
@@ -144,6 +147,8 @@ func currentPlatformAsset(t *testing.T) (target, assetName string) {
 		return "win64", "ffmpeg-master-latest-win64-gpl.zip"
 	case "linux/amd64":
 		return "linux64", "ffmpeg-master-latest-linux64-gpl.tar.xz"
+	case "linux/arm64":
+		return "linuxarm64", "ffmpeg-master-latest-linuxarm64-gpl.tar.xz"
 	default:
 		t.Skipf("unsupported host %s/%s", runtime.GOOS, runtime.GOARCH)
 		return "", ""
