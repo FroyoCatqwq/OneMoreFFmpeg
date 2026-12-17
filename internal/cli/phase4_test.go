@@ -54,9 +54,10 @@ func TestProviderAddAndList(t *testing.T) {
 	code, object, raw = runJSON(t, "provider", "list", "--json")
 	require.Equal(t, 0, code, raw)
 	providers := object["data"].(map[string]any)["providers"].([]any)
-	require.Len(t, providers, 2)
+	require.Len(t, providers, 3)
 	require.Equal(t, "official", providers[0].(map[string]any)["id"])
-	require.Equal(t, "my-ffmpeg", providers[1].(map[string]any)["id"])
+	require.Equal(t, "martin-riedl", providers[1].(map[string]any)["id"])
+	require.Equal(t, "my-ffmpeg", providers[2].(map[string]any)["id"])
 
 	code, object, _ = runJSON(t, "provider", "add", "--id", "my-ffmpeg",
 		"--url", "https://example.invalid/other.zip", "--sha256", sha, "--json")
@@ -181,7 +182,7 @@ func TestDownloadRejectsMalformedReleaseFile(t *testing.T) {
 	require.Equal(t, "OMF-E7007", object["code"])
 
 	base.Repository = "FFmpeg-Builds/FFmpeg-Builds"
-	base.Channel = "stable"
+	base.Channel = "nightly"
 	base.PublishedAt = "2026-11-11T13:00:32Z"
 	base.Variant = "gpl"
 	base.Linkage = "static"

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -13,25 +14,38 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/martinriedl"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 func providerFlags() []urfave.Flag {
 	return []urfave.Flag{
-		&urfave.StringFlag{Name: "provider", Usage: "provider id: official (default, FFmpeg-Builds latest) or a custom id from `provider add`"},
-		&urfave.StringFlag{Name: "target", Usage: "win64|linux64|linuxarm64 (default: current platform)"},
+		&urfave.StringFlag{Name: "provider", Usage: "provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id"},
+		&urfave.StringFlag{Name: "track", Usage: "release track: daily (default) | stable (experimental; cannot coexist with daily)"},
+		&urfave.StringFlag{Name: "target", Usage: "win64|linux64|linuxarm64|macos-arm64 (default: current platform)"},
 		&urfave.StringFlag{Name: "variant", Value: "gpl", Usage: "gpl|lgpl|nonfree"},
 		&urfave.StringFlag{Name: "linkage", Value: "static", Usage: "static|shared"},
 		&urfave.BoolFlag{Name: "allow-nonfree", Usage: "accept nonfree binaries (local use only)"},
-		&urfave.StringFlag{Name: "release-line", Usage: "official release line: master (default); n* stable lines are not supported yet"},
+		&urfave.StringFlag{Name: "release-line", Usage: "release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)"},
 	}
+}
+
+func defaultProviderID(target string) string {
+	switch strings.ToLower(strings.TrimSpace(target)) {
+	case "macos-arm64", "darwin-arm64", "darwinarm64", "macosarm64":
+		return martinriedl.ProviderID
+	}
+	if runtime.GOOS == "darwin" {
+		return martinriedl.ProviderID
+	}
+	return official.ProviderID
 }
 
 func requestFromFlags(cmd *urfave.Command) provider.Request {
 	return provider.Request{
 		Provider:     cmd.String("provider"),
-		Channel:      provider.ChannelDaily,
+		Channel:      strings.TrimSpace(cmd.String("track")),
 		Target:       cmd.String("target"),
 		Variant:      cmd.String("variant"),
 		Linkage:      cmd.String("linkage"),
@@ -53,11 +67,24 @@ func resolveCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			human := fmt.Sprintf("resolved %s/%s\nasset: %s\nsha256: %s\nchecksums: %s\nvariant: %s linkage: %s target: %s\n",
-				release.Provider, release.ReleaseTag, release.AssetName, release.AssetSHA256,
+			trackNote := release.Channel
+			if trackNote == "stable" {
+				trackNote += " (experimental)"
+			}
+			var human strings.Builder
+			fmt.Fprintf(&human, "resolved %s/%s (track=%s)\nasset: %s\nsha256: %s\nchecksums: %s\nvariant: %s linkage: %s target: %s\n",
+				release.Provider, release.ReleaseTag, emptyAs(trackNote, "daily"),
+				release.AssetName, release.AssetSHA256,
 				emptyAs(release.ChecksumsURL, "-"), release.Variant, release.Linkage, release.Target)
-			human += formatWarnings(release)
-			return writeResult(cmd, "resolve", release, human)
+			if len(release.CompanionAssets) > 0 {
+				names := make([]string, 0, len(release.CompanionAssets))
+				for _, comp := range release.CompanionAssets {
+					names = append(names, comp.AssetName)
+				}
+				fmt.Fprintf(&human, "companions: %s\n", strings.Join(names, ", "))
+			}
+			human.WriteString(formatWarnings(release))
+			return writeResult(cmd, "resolve", release, human.String())
 		},
 	}
 }
@@ -77,14 +104,16 @@ func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw prov
 	if err != nil {
 		return model.Release{}, err
 	}
-	// The official FFmpeg-Builds provider is the default recommendation. It
-	// resolves assets from GitHub Releases with configurable naming rules.
-	// Check BEFORE NormalizeRequest, which requires a non-empty custom id.
+	// Built-in providers: official (Windows/Linux default) and martin-riedl
+	// (macOS Apple Silicon default, optional on Linux with --allow-nonfree).
 	providerID := strings.ToLower(strings.TrimSpace(raw.Provider))
-	if providerID == official.ProviderID || providerID == "" {
+	if providerID == "" {
+		providerID = defaultProviderID(raw.Target)
+	}
+	if providerID == official.ProviderID {
 		officialReq := official.Request{
-			Target: raw.Target, Variant: raw.Variant, Linkage: raw.Linkage,
-			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree, // empty => master snapshot
+			Target: raw.Target, Channel: raw.Channel, Variant: raw.Variant, Linkage: raw.Linkage,
+			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree,
 		}
 		token := cmp.Or(strings.TrimSpace(os.Getenv("GITHUB_TOKEN")), strings.TrimSpace(os.Getenv("GH_TOKEN")))
 		resolver := &official.Resolver{
@@ -99,6 +128,18 @@ func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw prov
 			resolver.Rules = rules
 		}
 		return resolver.Resolve(ctx, officialReq)
+	}
+	if providerID == martinriedl.ProviderID {
+		mrReq := martinriedl.Request{
+			Target: raw.Target, Channel: raw.Channel, Variant: raw.Variant, Linkage: raw.Linkage,
+			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree,
+		}
+		resolver := &martinriedl.Resolver{
+			HTTPClient:  hc,
+			MaxAttempts: netCfg.MaxAttempts,
+			Now:         time.Now,
+		}
+		return resolver.Resolve(ctx, mrReq)
 	}
 	custom, err := loadCustomProvidersStrict()
 	if err != nil {

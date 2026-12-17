@@ -13,7 +13,6 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/download"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
@@ -150,19 +149,20 @@ func upgradeCommand() *urfave.Command {
 }
 
 func upgradeProviderRequest(ctx context.Context, cmd *urfave.Command, prev app.ManagedInstallation) provider.Request {
+	target := prev.EffectiveTarget()
+	if cmd.IsSet("target") {
+		target = strings.TrimSpace(cmd.String("target"))
+	}
+
 	prov := strings.ToLower(strings.TrimSpace(prev.Provider))
 	if cmd.IsSet("provider") {
 		prov = strings.ToLower(strings.TrimSpace(cmd.String("provider")))
 	} else if prov == "" || prov == "custom" {
+		defProv := defaultProviderID(target)
 		if prov == "custom" {
-			warnToStderr(ctx)("current installation was installed from an offline release; resolving latest from official provider (pass --provider or --release to override)")
+			warnToStderr(ctx)(fmt.Sprintf("current installation was installed from an offline release; resolving latest from %s provider (pass --provider or --release to override)", defProv))
 		}
-		prov = official.ProviderID
-	}
-
-	target := prev.EffectiveTarget()
-	if cmd.IsSet("target") {
-		target = strings.TrimSpace(cmd.String("target"))
+		prov = defProv
 	}
 
 	variant := prev.EffectiveVariant()
@@ -175,9 +175,17 @@ func upgradeProviderRequest(ctx context.Context, cmd *urfave.Command, prev app.M
 		linkage = strings.TrimSpace(cmd.String("linkage"))
 	}
 
+	channel := prev.EffectiveChannel()
+	if cmd.IsSet("track") {
+		channel = strings.TrimSpace(cmd.String("track"))
+	} else if cmd.IsSet("release-line") {
+		// Let the provider infer daily vs stable from the explicit --release-line.
+		channel = ""
+	}
+
 	return provider.Request{
 		Provider:     prov,
-		Channel:      provider.ChannelDaily,
+		Channel:      channel,
 		Target:       target,
 		Variant:      variant,
 		Linkage:      linkage,
@@ -201,6 +209,9 @@ func formatUpgradeHuman(res app.UpgradeResult) string {
 		b.WriteString("dry-run (omit --dry-run/--check to upgrade)\n")
 		fmt.Fprintf(&b, "current: %s (%s)\n", emptyAs(u.PreviousInstallationID, "-"), u.PreviousRootDir)
 		fmt.Fprintf(&b, "target:  %s/%s -> %s\n", u.Provider, u.NewReleaseTag, u.NewRootDir)
+		if u.TrackSwitched {
+			fmt.Fprintf(&b, "track:   %s -> %s (opposing track will be removed after switch)\n", u.PreviousChannel, u.NewChannel)
+		}
 		if u.NewAssetName != "" {
 			fmt.Fprintf(&b, "asset:   %s (sha256=%s)\n", u.NewAssetName, shortDigest(u.NewAssetSHA256))
 		}
@@ -212,6 +223,9 @@ func formatUpgradeHuman(res app.UpgradeResult) string {
 		return b.String()
 	}
 	fmt.Fprintf(&b, "upgraded %s/%s\n", u.Provider, u.NewReleaseTag)
+	if u.TrackSwitched {
+		fmt.Fprintf(&b, "track:    %s -> %s\n", u.PreviousChannel, u.NewChannel)
+	}
 	oldStatus := "kept (--save-old)"
 	if u.OldRemoved {
 		oldStatus = "deleted"
@@ -221,6 +235,11 @@ func formatUpgradeHuman(res app.UpgradeResult) string {
 	fmt.Fprintf(&b, "previous: %s (%s) [%s]\n", emptyAs(u.PreviousInstallationID, "-"), u.PreviousRootDir, oldStatus)
 	fmt.Fprintf(&b, "current:  %s (%s)\n", emptyAs(u.NewInstallationID, "-"), u.NewRootDir)
 	fmt.Fprintf(&b, "pointer:  %s\n", u.CurrentPointer)
+	for _, removed := range u.RemovedOpposingTracks {
+		if removed != u.PreviousRootDir {
+			fmt.Fprintf(&b, "removed opposing track: %s\n", removed)
+		}
+	}
 	if res.EnvSkipped {
 		b.WriteString("env: skipped (--no-env)\n")
 	} else {

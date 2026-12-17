@@ -131,6 +131,12 @@ func oneKeyInstallCommand() *urfave.Command {
 			}
 			fmt.Fprintf(&human, "root: %s\ncurrent: %s\ninstallation: %s\n",
 				res.Install.RootDir, res.Install.CurrentPointer, res.Install.InstallationID)
+			if res.Install.Channel != "" {
+				fmt.Fprintf(&human, "track: %s\n", res.Install.Channel)
+			}
+			for _, removed := range res.Install.RemovedOpposingTracks {
+				fmt.Fprintf(&human, "removed opposing track: %s\n", removed)
+			}
 			if res.EnvAlreadyConfigured {
 				human.WriteString("env: already configured\n")
 			} else if res.EnvSkipped {

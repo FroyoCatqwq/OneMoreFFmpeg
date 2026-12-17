@@ -7,7 +7,7 @@
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`, `v1.3.1-pre1+`) · **许可证**：`GPL-3.0-only`
 
 > **第一次使用？** 请先阅读 [`新手上手指南 (HOWTO.md)`](docs/guides/HOWTO.md) 或从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载二进制并按 `SHA256SUMS.txt` 校验（不提供 Scoop/dnf/RPM 包）。
-> 默认在 Windows/Linux 拉取 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) 的 **master 最新快照 / gpl / static**（支持 `win64` / `linux64` / `linuxarm64`；系统要求见[上游 README](https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme)）。macOS 内置 `martin-riedl` 渠道与实验性稳定版轨道切换规划于 `v1.3.1-pre2`。
+> 默认来源：Windows / Linux 默认拉取 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds)（`win64` / `linux64` / `linuxarm64`）；macOS 14+ Apple Silicon 默认拉取 [Martin Riedl](https://ffmpeg.martin-riedl.de/)（`macos-arm64` GPLv3 静态包；Linux 亦可选 `--provider martin-riedl --allow-nonfree`）。实验性支持 `--track stable` / `--release-line n9.1` 解析上游稳定版（每日构建版与稳定版可互相切换，但不能共存）。
 
 ---
 
@@ -109,7 +109,8 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
   - 自动发现 `PATH`、环境变量、3 级受管目录（含 POSIX shim 与 NTFS junction 自动去重）、指定目录（`--dir`/`--ffmpeg`）、常见目录及显式 `--scan` 全盘扫描；
   - 校验 `ffmpeg`/`ffprobe`/`ffplay` 三件套可用性与指纹；多版本并存时，交互终端提示编号选择，非交互 / CI / `--json` 返回候选清单与示例命令。
 - **下载、安装、升级与回滚（`resolve` / `download` / `install` / `upgrade` / `uninstall` / `one-install` / `one-uninstall` / `journal`）**
-  - 内置 `official`（FFmpeg-Builds `latest` 快照）与自定义 URL（直链模式 / 目录模式）来源，全程强制 SHA-256 校验；
+  - 内置 `official`（FFmpeg-Builds `latest` 快照与实验性 `nX.Y` 稳定版）、`martin-riedl`（`https://ffmpeg.martin-riedl.de/`，macOS Apple Silicon 默认 GPLv3 渠道，Linux 可选 `--allow-nonfree`，支持 `ffmpeg.zip`/`ffprobe.zip`/`ffplay.zip` 多包校验与合并安装）与自定义 URL（直链模式 / 目录模式）来源，全程强制 SHA-256 校验；
+  - 支持 `--track daily|stable`（实验性稳定版，每日构建版与稳定版可切换但不能共存：切换时先验证安装新轨道并切 `current` / 刷新环境，再自动移除对立轨道，跨轨道禁止 `--save-old` 与 `--no-current`）；
   - 支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 与 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、`[network].ca_path` 私密 CA 透传与 `--github-mirror`（`auto` 直连失败自动回退 `gh-proxy` 加速）；
   - 安全解压（支持 256 MiB+ 字典 `.tar.xz`）、版本化安装、`current` 指针管理、事务日志与回滚；
   - 新增 `upgrade` 自更新 FFmpeg（默认自动继承当前安装来源与变体、先校验切换新版本再删除旧版本，传入 `--save-old` 保留上一版本，支持 `--dry-run`/`--check` 预览）；

@@ -86,7 +86,7 @@ func validateCustom(entry Custom, existing []Custom) error {
 	if !customIDPattern.MatchString(id) {
 		return apperrors.New(apperrors.E7005, "provider id is invalid").WithDetails(map[string]any{"id": entry.ID})
 	}
-	if id == IDCustom || id == "official" {
+	if id == IDCustom || id == "official" || id == "martin-riedl" {
 		return apperrors.New(apperrors.E7005, "provider id is reserved").WithDetails(map[string]any{"id": id})
 	}
 	for _, current := range existing {

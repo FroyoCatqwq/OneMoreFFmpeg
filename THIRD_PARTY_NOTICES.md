@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.3.0 (2026-12-17)
+> Status: maintained; reviewed alongside v1.3.1-pre2 (2026-12-17)
 > Date: 2026-12-17
 > Project license: GPL-3.0-only (see root LICENSE)
 
@@ -9,7 +9,11 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | Module | Version | Detected license | License text |
 |---|---|---|---|
 | `github.com/Microsoft/go-winio` | `v0.6.4` | MIT | `third_party/licenses/github.com_Microsoft_go-winio.txt` |
+| `github.com/PuerkitoBio/goquery` | `v1.14.0` | BSD-3-Clause | `third_party/licenses/github.com_PuerkitoBio_goquery.txt` |
 | `github.com/alitto/pond/v2` | `v2.7.3` | MIT | `third_party/licenses/github.com_alitto_pond_v2.txt` |
+| `github.com/andybalholm/cascadia` | `v1.3.5` | BSD-2-Clause | `third_party/licenses/github.com_andybalholm_cascadia.txt` |
+| `github.com/antchfx/htmlquery` | `v1.4.0` | MIT | `third_party/licenses/github.com_antchfx_htmlquery.txt` |
+| `github.com/antchfx/xpath` | `v1.4.0` | MIT | `third_party/licenses/github.com_antchfx_xpath.txt` |
 | `github.com/asticode/go-astisub` | `v0.45.0` | MIT | `third_party/licenses/github.com_asticode_go-astisub.txt` |
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/ebitengine/purego` | `v0.11.3` | Apache-2.0 | `third_party/licenses/github.com_ebitengine_purego.txt` |
@@ -50,6 +54,7 @@ This file lists runtime and test Go modules recorded in `go.mod` / `go list -m a
 | `github.com/clipperhouse/uax29/v2` | `v2.7.0` | BSD-3-Clause | `third_party/licenses/github.com_clipperhouse_uax29_v2.txt` |
 | `github.com/dlclark/regexp2` | `v1.12.0` | MIT | `third_party/licenses/github.com_dlclark_regexp2.txt` |
 | `github.com/go-ole/go-ole` | `v1.3.0` | MIT | `third_party/licenses/github.com_go-ole_go-ole.txt` |
+| `github.com/golang/groupcache` | `v0.0.0-20210331224755-41bb18bfe9da` | Apache-2.0 | `third_party/licenses/github.com_golang_groupcache.txt` |
 | `github.com/google/go-querystring` | `v1.2.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-querystring.txt` |
 | `github.com/hashicorp/go-cleanhttp` | `v0.5.2` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-cleanhttp.txt` |
 | `github.com/jaypipes/pcidb` | `v1.1.1` | Apache-2.0 | `third_party/licenses/github.com_jaypipes_pcidb.txt` |

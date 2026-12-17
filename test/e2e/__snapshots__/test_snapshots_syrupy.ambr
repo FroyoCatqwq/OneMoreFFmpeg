@@ -64,6 +64,12 @@
         'id': 'official',
         'mode': None,
       }),
+      dict({
+        'builtin': None,
+        'channel': None,
+        'id': 'martin-riedl',
+        'mode': None,
+      }),
     ]),
     'schema': 'onemoreffmpeg.provider-list/v1',
   })

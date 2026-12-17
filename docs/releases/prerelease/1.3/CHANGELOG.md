@@ -2,6 +2,21 @@
 
 > 所属通道：`prerelease` · 分支系列：`1.3.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md)
 
+## [1.3.1-pre2] — 2026-12-17
+
+`v1.3.1` 第二批预览版（Prerelease）：新增内置 **`martin-riedl`**（`https://ffmpeg.martin-riedl.de/`）上游渠道（macOS 14+ Apple Silicon 默认 GPLv3 渠道，Linux 可选 `--allow-nonfree`），基于 `golang.org/x/net/html` + `github.com/PuerkitoBio/goquery` + `github.com/antchfx/htmlquery` 独立解析子包结构化解析上游历史/详情页 DOM，打通多压缩包三件套（`ffmpeg.zip` + `ffprobe.zip` + `ffplay.zip`）原子校验与合并安装；新增实验性上游稳定版轨道解析（`--track stable` / `--release-line stable|n9.1`）与 **每日构建版 / 稳定版互斥切换**（可切换，不可共存）。
+
+### Added
+- **内置 `martin-riedl` 上游 FFmpeg 渠道与独立 DOM 解析子包**（`internal/feature/provider/martinriedl/` & `martinriedl/parser/`）：
+  - 引入最新版 `golang.org/x/net v0.65.0`、`github.com/PuerkitoBio/goquery v1.14.0`、`github.com/antchfx/htmlquery v1.4.0`（同步 `third_party/licenses/` 与 `THIRD_PARTY_NOTICES.md`），在专用解析子包 `martinriedl/parser` 中以 `x/net/html` 构建统一 DOM、`goquery` CSS 选择器解析 `/info/history/...` 构建表、`htmlquery` XPath 解析 `/info/detail/...` 下载/校验/元数据链接及回退锚点；
+  - 支持 `macos-arm64`（macOS 14+ Apple Silicon 自动默认，GPLv3 可再分发）、`linux64` 与 `linuxarm64`（通过 `versions.txt` 自动检测 `--enable-nonfree`，未传 `--allow-nonfree` 时以 `OMF-E7001` 拦截，授权后附带 `OMF-W1006`）；
+  - 优先探测 `/redirect/latest/...`（307），遇 404（如上游 `macos/arm64/release`）或显式指定版本号（如 `9.1` / `n9.0` / `9.0.2`）时自动回退 `/info/history/...` DOM 解析；
+  - 扩展 `/v1` 契约向后兼容可选字段 `release.companion_assets`、`artifact.companion_paths`，使 `download` 与 `install` 原子下载、独立校验 `.sha256` 并合并提取 `ffmpeg.zip` + `ffprobe.zip` + 可选 `ffplay.zip` 至同一受管版本目录。
+- **实验性上游稳定版轨道解析与 `daily` / `stable` 互斥切换**：
+  - `provider/official` 新增 `StableAssetTemplate` 与动态版本发现：支持 `--track stable` / `--release-line stable` 自动选取 `FFmpeg-Builds` `latest` 发布中最新的 `n<major>.<minor>` 稳定资产（如 `n9.1`），或 `--release-line n9.1` / `n8.1` 精确指定；
+  - CLI `resolve` / `download` / `install` / `one-install` / `upgrade` 新增 `--track daily|stable`（已纳入 `takesValue`、`rejectOfflineResolveFlags` 与 5-Shell 动态补全）；`upgrade` 默认自动继承当前安装来源与轨道；
+  - 严格执行每日构建版与稳定版 **不可共存**（`internal/app/track.go`）：切换轨道时先完成新轨道下载、校验、安装、`current` 切换与环境刷新，再自动清除对立轨道目录（写入可选 `/v1` 字段 `channel`、`removed_opposing_tracks`、`previous_channel`、`new_channel`、`track_switched`）；跨轨道切换拒绝 `upgrade --save-old` 与 `install --no-current`（`OMF-E7001`）。
+
 ## [1.3.1-pre1] — 2026-12-17
 
 `v1.3.1` 第一批预览版（Prerelease）：修复 `capabilities inspect` / `topic` / `batch` / `common-args` / `check-args` 无法识别 `-s` 等被 FFmpeg 8/9 `-h long` 省略的常用 CLI 参数；正式扩展 `linux/arm64`（含官方 `FFmpeg-Builds` `linuxarm64` 自动解析）与 `darwin/arm64`（macOS 14 Sonoma+ Apple Silicon 启动期基线门禁、Apple Silicon/VideoToolbox 硬件画像、macOS SMB2/3 共享检测、`~/.zprofile` 支持、原生 GitHub Actions E2E 与 4 平台 GoReleaser 构建产物）。

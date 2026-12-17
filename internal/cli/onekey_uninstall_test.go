@@ -119,7 +119,7 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 		// --help exits 0 and no longer labels [experimental].
 		opts, outBuf, _ := testOptions(cmdName, "--help")
 		require.Equal(t, 0, appcli.Run(t.Context(), opts), cmdName)
-		require.NotContains(t, strings.ToLower(outBuf.String()), "experimental")
+		require.NotContains(t, strings.ToLower(outBuf.String()), "[experimental]")
 	}
 
 	// Conflicting --release + --provider -> E1001.

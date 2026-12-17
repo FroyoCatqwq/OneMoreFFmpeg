@@ -103,6 +103,44 @@ func findBinDir(root string) (string, error) {
 	return fallback, nil
 }
 
+// findBinaryInRoots searches one or more extracted roots (e.g. primary binDir
+// plus companion archive extract directories) for an executable named tool.
+func findBinaryInRoots(roots []string, tool string) string {
+	for _, root := range roots {
+		if strings.TrimSpace(root) == "" {
+			continue
+		}
+		if direct := ffexec.FindBinary(root, tool); direct != "" {
+			return direct
+		}
+		var found string
+		_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return nil
+			}
+			lower := strings.ToLower(entry.Name())
+			if lower == tool || lower == tool+".exe" {
+				found = path
+				return filepath.SkipAll
+			}
+			return nil
+		})
+		if found != "" {
+			return found
+		}
+	}
+	return ""
+}
+
+func normalizeReleaseChannel(ch string) string {
+	switch strings.ToLower(strings.TrimSpace(ch)) {
+	case "stable", "release":
+		return "stable"
+	default:
+		return "daily"
+	}
+}
+
 // copyDocs keeps license/readme files from the archive root (best effort).
 func copyDocs(sourceRoot, stage string) {
 	copied := map[string]bool{}

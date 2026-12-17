@@ -54,14 +54,59 @@ func TestResolveDefaultsGPLStaticSnapshot(t *testing.T) {
 	require.Contains(t, release.Warnings[0].Message, "README")
 }
 
-func TestResolveRejectsStableLine(t *testing.T) {
-	client := mockClient(t, releaseBody("x", testDigest))
+func multiAssetReleaseBody(assets []map[string]any) string {
+	release := map[string]any{
+		"tag_name": "latest", "name": "Latest Auto-Build", "draft": false, "prerelease": false,
+		"published_at": "2026-11-19T12:57:55Z", "id": 42,
+		"assets": assets,
+	}
+	b, _ := json.Marshal(release)
+	return string(b)
+}
+
+func TestResolveStableLineExplicitAndAutoLatest(t *testing.T) {
+	body := multiAssetReleaseBody([]map[string]any{
+		{"name": "ffmpeg-master-latest-win64-gpl.zip", "digest": "sha256:" + testDigest, "browser_download_url": "https://example.invalid/master.zip"},
+		{"name": "ffmpeg-n8.1-latest-win64-gpl-8.1.zip", "digest": "sha256:" + testDigest, "browser_download_url": "https://example.invalid/n8.1.zip"},
+		{"name": "ffmpeg-n9.1-latest-win64-gpl-9.1.zip", "digest": "sha256:" + testDigest, "browser_download_url": "https://example.invalid/n9.1.zip"},
+		{"name": "ffmpeg-n9.1-latest-linuxarm64-gpl-9.1.tar.xz", "digest": "sha256:" + testDigest, "browser_download_url": "https://example.invalid/n9.1-arm64.tar.xz"},
+	})
+	client := mockClient(t, body)
 	res := &Resolver{Client: client}
-	_, err := res.Resolve(t.Context(), Request{Target: "win64", Line: "n9.0"})
+
+	// Auto-pick highest stable line (n9.1 > n8.1).
+	rel, err := res.Resolve(t.Context(), Request{Target: "win64", Channel: "stable"})
+	require.NoError(t, err)
+	require.Equal(t, "stable", rel.Channel)
+	require.Equal(t, "n9.1", rel.ReleaseTag)
+	require.Equal(t, "ffmpeg-n9.1-latest-win64-gpl-9.1.zip", rel.AssetName)
+
+	// Explicit older stable line n8.1 (inferred channel=stable).
+	rel81, err := res.Resolve(t.Context(), Request{Target: "win64", Line: "n8.1"})
+	require.NoError(t, err)
+	require.Equal(t, "stable", rel81.Channel)
+	require.Equal(t, "n8.1", rel81.ReleaseTag)
+	require.Equal(t, "ffmpeg-n8.1-latest-win64-gpl-8.1.zip", rel81.AssetName)
+
+	// Shorthand numeric line with Channel=stable works on linuxarm64.
+	relArm, err := res.Resolve(t.Context(), Request{Target: "linuxarm64", Channel: "stable", Line: "9.1"})
+	require.NoError(t, err)
+	require.Equal(t, "stable", relArm.Channel)
+	require.Equal(t, "n9.1", relArm.ReleaseTag)
+	require.Equal(t, "ffmpeg-n9.1-latest-linuxarm64-gpl-9.1.tar.xz", relArm.AssetName)
+
+	// Conflicting channel/line combinations are rejected.
+	_, err = res.Resolve(t.Context(), Request{Target: "win64", Channel: "daily", Line: "n9.1"})
 	require.Error(t, err)
 	typed, ok := apperrors.As(err)
 	require.True(t, ok)
-	require.Equal(t, apperrors.E3004, typed.Code)
+	require.Equal(t, apperrors.E7001, typed.Code)
+
+	_, err = res.Resolve(t.Context(), Request{Target: "win64", Channel: "stable", Line: "master"})
+	require.Error(t, err)
+	typed, ok = apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E7001, typed.Code)
 }
 
 func TestResolveLinuxARM64AndRejectsUnsupportedTargets(t *testing.T) {

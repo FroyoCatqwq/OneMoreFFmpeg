@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -130,10 +131,26 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		return UpgradeResult{}, err
 	}
 
+	prevChannel := prev.EffectiveChannel()
+	newChannel := NormalizeTrack(req.Release.Channel)
+	trackSwitched := prevChannel != newChannel
 	currentKind, _ := install.InspectCurrent(req.DataRoot)
 	newAssetSHA := strings.ToLower(strings.TrimSpace(req.Release.AssetSHA256))
 	sameAsset := prev.AssetSHA256 != "" && newAssetSHA != "" && strings.EqualFold(prev.AssetSHA256, newAssetSHA)
 	newTargetDir := install.TargetDir(req.DataRoot, req.Release)
+
+	opposing, err := FindOpposingTrackInstallations(req.DataRoot, newChannel, newTargetDir)
+	if err != nil {
+		return UpgradeResult{}, err
+	}
+	if req.SaveOld && (trackSwitched || len(opposing) > 0) {
+		return UpgradeResult{}, apperrors.New(apperrors.E7001,
+			"--save-old cannot be used when switching between daily and stable tracks (daily and stable builds cannot coexist)").
+			WithDetails(map[string]any{
+				"previous_channel": prevChannel,
+				"new_channel":      newChannel,
+			})
+	}
 
 	if sameAsset && !req.Force {
 		return UpgradeResult{
@@ -141,6 +158,9 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 				Schema:                 model.UpgradeSchema,
 				Provider:               req.Release.Provider,
 				Repository:             req.Release.Repository,
+				PreviousChannel:        prevChannel,
+				NewChannel:             newChannel,
+				TrackSwitched:          trackSwitched,
 				PreviousInstallationID: prev.InstallationID,
 				PreviousRootDir:        prev.RootDir,
 				PreviousReleaseTag:     prev.ReleaseTag,
@@ -219,6 +239,9 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 				Schema:                 model.UpgradeSchema,
 				Provider:               req.Release.Provider,
 				Repository:             req.Release.Repository,
+				PreviousChannel:        prevChannel,
+				NewChannel:             newChannel,
+				TrackSwitched:          trackSwitched,
 				PreviousInstallationID: prev.InstallationID,
 				PreviousRootDir:        prev.RootDir,
 				PreviousReleaseTag:     prev.ReleaseTag,
@@ -314,29 +337,34 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 	if !req.SaveOld {
 		appsRoot := filepath.Join(req.DataRoot, "apps")
 		if !samePath(prev.RootDir, installRes.Install.RootDir) {
-			_, activeTarget := install.InspectCurrent(req.DataRoot)
-			if activeTarget != "" && samePath(activeTarget, prev.RootDir) {
-				record.Status = journal.StatusFailed
-				record.Details["error"] = "refusing to delete previous installation still referenced by current"
-				_ = journal.Write(journalDir, record)
-				return UpgradeResult{}, apperrors.New(apperrors.E5004, "current pointer still targets previous installation")
+			if _, statErr := os.Stat(prev.RootDir); errors.Is(statErr, os.ErrNotExist) {
+				// Already removed during opposing-track cleanup in OneKeyInstall.
+				oldRemoved = true
+			} else {
+				_, activeTarget := install.InspectCurrent(req.DataRoot)
+				if activeTarget != "" && samePath(activeTarget, prev.RootDir) {
+					record.Status = journal.StatusFailed
+					record.Details["error"] = "refusing to delete previous installation still referenced by current"
+					_ = journal.Write(journalDir, record)
+					return UpgradeResult{}, apperrors.New(apperrors.E5004, "current pointer still targets previous installation")
+				}
+				if err := validateUninstallRoot(appsRoot, prev.RootDir); err != nil {
+					record.Status = journal.StatusFailed
+					record.Details["error"] = err.Error()
+					_ = journal.Write(journalDir, record)
+					return UpgradeResult{}, err
+				}
+				if err := os.RemoveAll(prev.RootDir); err != nil {
+					record.Status = journal.StatusFailed
+					record.Details["error"] = err.Error()
+					_ = journal.Write(journalDir, record)
+					return UpgradeResult{}, apperrors.New(apperrors.E5007, "previous FFmpeg installation cannot be deleted").
+						WithDetails(map[string]any{"previous_root": prev.RootDir, "new_root": installRes.Install.RootDir}).
+						WithCause(err.Error())
+				}
+				pruneEmptyAppsParents(appsRoot, prev.RootDir)
+				oldRemoved = true
 			}
-			if err := validateUninstallRoot(appsRoot, prev.RootDir); err != nil {
-				record.Status = journal.StatusFailed
-				record.Details["error"] = err.Error()
-				_ = journal.Write(journalDir, record)
-				return UpgradeResult{}, err
-			}
-			if err := os.RemoveAll(prev.RootDir); err != nil {
-				record.Status = journal.StatusFailed
-				record.Details["error"] = err.Error()
-				_ = journal.Write(journalDir, record)
-				return UpgradeResult{}, apperrors.New(apperrors.E5007, "previous FFmpeg installation cannot be deleted").
-					WithDetails(map[string]any{"previous_root": prev.RootDir, "new_root": installRes.Install.RootDir}).
-					WithCause(err.Error())
-			}
-			pruneEmptyAppsParents(appsRoot, prev.RootDir)
-			oldRemoved = true
 		} else if installForce && installRes.Install.JournalID != "" {
 			// Forced same-directory reinstall quarantined the previous copy under
 			// <data-root>/quarantine/<installJournalID>/; clean it up when not saving old.
@@ -359,6 +387,9 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			Schema:                 model.UpgradeSchema,
 			Provider:               req.Release.Provider,
 			Repository:             req.Release.Repository,
+			PreviousChannel:        prevChannel,
+			NewChannel:             newChannel,
+			TrackSwitched:          trackSwitched,
 			PreviousInstallationID: prev.InstallationID,
 			PreviousRootDir:        prev.RootDir,
 			PreviousReleaseTag:     prev.ReleaseTag,
@@ -373,6 +404,7 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			UpToDate:               false,
 			SaveOld:                req.SaveOld,
 			OldRemoved:             oldRemoved,
+			RemovedOpposingTracks:  installRes.Install.RemovedOpposingTracks,
 			DryRun:                 false,
 			Applied:                true,
 			JournalID:              journalID,

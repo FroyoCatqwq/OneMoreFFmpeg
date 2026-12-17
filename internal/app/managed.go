@@ -29,6 +29,7 @@ type ManagedInstallation struct {
 	AltDetectIDs   []string
 	Provider       string
 	Repository     string
+	Channel        string
 	ReleaseTag     string
 	AssetName      string
 	AssetSHA256    string
@@ -68,10 +69,27 @@ func (m ManagedInstallation) Summary() map[string]any {
 	if m.Provider != "" {
 		out["provider"] = m.Provider
 	}
+	if ch := m.EffectiveChannel(); ch != "" {
+		out["channel"] = ch
+	}
 	if m.ReleaseTag != "" {
 		out["release_tag"] = m.ReleaseTag
 	}
 	return out
+}
+
+// EffectiveChannel returns the explicit or inferred release track ("daily" or "stable").
+func (m ManagedInstallation) EffectiveChannel() string {
+	if ch := strings.ToLower(strings.TrimSpace(m.Channel)); ch != "" {
+		return NormalizeTrack(ch)
+	}
+	if stableTagPattern.MatchString(strings.TrimSpace(m.ReleaseTag)) {
+		return "stable"
+	}
+	if stableAssetPattern.MatchString(strings.ToLower(m.AssetName)) {
+		return "stable"
+	}
+	return "daily"
 }
 
 // EffectiveVariant returns the explicit or inferred release variant (gpl/lgpl/nonfree).
@@ -104,7 +122,7 @@ func (m ManagedInstallation) EffectiveLinkage() string {
 	return "static"
 }
 
-// EffectiveTarget returns the explicit or inferred target platform (win64/linux64).
+// EffectiveTarget returns the explicit or inferred target platform.
 func (m ManagedInstallation) EffectiveTarget() string {
 	if t := strings.ToLower(strings.TrimSpace(m.Target)); t != "" {
 		return t
@@ -113,8 +131,12 @@ func (m ManagedInstallation) EffectiveTarget() string {
 	switch {
 	case strings.Contains(lower, "win64"):
 		return "win64"
+	case strings.Contains(lower, "linuxarm64"):
+		return "linuxarm64"
 	case strings.Contains(lower, "linux64"):
 		return "linux64"
+	case strings.Contains(lower, "macos-arm64") || strings.Contains(lower, "darwin-arm64"):
+		return "macos-arm64"
 	default:
 		return ""
 	}
@@ -124,6 +146,7 @@ type installManifestJSON struct {
 	Schema         string            `json:"schema"`
 	InstalledAt    string            `json:"installed_at"`
 	AssetName      string            `json:"asset_name"`
+	Channel        string            `json:"channel"`
 	Variant        string            `json:"variant"`
 	Linkage        string            `json:"linkage"`
 	Target         string            `json:"target"`
@@ -262,6 +285,7 @@ func buildManagedInstallation(rootDir string, raw []byte, currentTarget string) 
 		AltDetectIDs:   altIDs,
 		Provider:       strings.TrimSpace(meta.Installation.Provider),
 		Repository:     strings.TrimSpace(meta.Installation.Repository),
+		Channel:        cmp.Or(strings.TrimSpace(meta.Installation.Channel), strings.TrimSpace(meta.Channel)),
 		ReleaseTag:     strings.TrimSpace(meta.Installation.ReleaseTag),
 		AssetName:      strings.TrimSpace(meta.AssetName),
 		AssetSHA256:    strings.ToLower(strings.TrimSpace(meta.Installation.AssetSHA256)),

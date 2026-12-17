@@ -67,16 +67,18 @@ man ./man/one-more-ffmpeg.1
 
 ```bash
 # 使用 curl 下载裸二进制（不带浏览器 Gatekeeper 隔离属性）
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.1-pre1/one-more-ffmpeg-v1.3.1-pre1-darwin-arm64
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.1-pre1/SHA256SUMS.txt
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.1-pre2/one-more-ffmpeg-v1.3.1-pre2-darwin-arm64
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.3.1-pre2/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-chmod +x one-more-ffmpeg-v1.3.1-pre1-darwin-arm64
-./one-more-ffmpeg-v1.3.1-pre1-darwin-arm64 version
+chmod +x one-more-ffmpeg-v1.3.1-pre2-darwin-arm64
+./one-more-ffmpeg-v1.3.1-pre2-darwin-arm64 version
+# 一键安装 FFmpeg（默认自动走 martin-riedl GPLv3 渠道，可用 --track stable 切换稳定版）：
+./one-more-ffmpeg-v1.3.1-pre2-darwin-arm64 one-install
 ```
 
 > **Gatekeeper 说明**：macOS 产物采用 Go 默认 ad-hoc Mach-O 签名（未经 Apple Developer ID 公证）。通过 `curl` 或 `one-more-ffmpeg update --apply` 下载后可直接运行；若通过 Safari / Chrome 等浏览器下载，首次运行前请执行一次去隔离命令：
 > ```bash
-> xattr -d com.apple.quarantine ./one-more-ffmpeg-v1.3.1-pre1-darwin-arm64
+> xattr -d com.apple.quarantine ./one-more-ffmpeg-v1.3.1-pre2-darwin-arm64
 > ```
 
 ## 校验和验证

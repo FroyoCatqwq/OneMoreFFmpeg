@@ -97,17 +97,18 @@ DISCOVERY & CAPABILITIES
                                           full ffmpeg/ffprobe/ffplay/system command traces)
 
 PROVIDERS / DOWNLOAD / INSTALL
-  provider list --json                    built-in official + your custom providers
+  provider list --json                    built-in official & martin-riedl + your custom providers
   provider add --id my --url https://.../ffmpeg.zip --sha256 <64hex> --apply
-      Direct mode (default): one archive URL + SHA-256 pin ('official' and 'custom' ids are reserved).
+      Direct mode (default): one archive URL + SHA-256 pin ('official', 'martin-riedl', and 'custom' ids are reserved).
   provider add --id mydir --mode directory --name ffmpeg --url https://host/ffmpeg --apply
       Directory mode: plain static hosting; resolves latest.txt or --release-line
       and builds file names + checksum.sha256 by the documented convention.
-  resolve --json > release.json           default: official FFmpeg-Builds latest
-      --provider official (default) uses https://github.com/FFmpeg-Builds/FFmpeg-Builds
-      latest release; defaults: gpl, static, master snapshot (win64|linux64|linuxarm64).
-      Stable lines (n9.0 ...) are not supported yet. Check the upstream README
-      for OS requirements (a warning with the link is emitted).
+  resolve [--provider official|martin-riedl|ID] [--track daily|stable] [--release-line master|stable|n9.1] --json > release.json
+      --provider official (Windows/Linux default): https://github.com/FFmpeg-Builds/FFmpeg-Builds
+      (win64|linux64|linuxarm64; daily master snapshot or experimental stable nX.Y lines).
+      --provider martin-riedl (macOS 14+ Apple Silicon default; optional on Linux with --allow-nonfree):
+      https://ffmpeg.martin-riedl.de/ (separate ffmpeg/ffprobe/ffplay archives, daily or stable).
+      --track stable is experimental; daily and stable builds can be switched between but cannot coexist.
       --provider my resolves a custom URL registered via provider add.
   download --release release.json --json
   install --release release.json --json   preview (no writes)
@@ -290,40 +291,43 @@ var commandUsageSections = map[string]string{
         one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264
       Schema: onemoreffmpeg.preflight/v1`,
 	"provider": `  one-more-ffmpeg provider <list|add|remove> [flags]
-      Manage built-in official and custom FFmpeg download providers.
+      Manage built-in official, martin-riedl, and custom FFmpeg download providers.
       provider list --json
       provider add --id my --url https://.../ffmpeg.zip --sha256 <64hex> --apply
       provider add --id mydir --mode directory --name ffmpeg --url https://host/ffmpeg --apply
       provider remove --id my --apply
       Note: provider add/remove are dry-run by default; pass --apply to write.`,
-	"resolve": `  one-more-ffmpeg resolve [--provider official|ID] [--variant gpl|lgpl] [--linkage static|shared] [--target OS/ARCH] [--json]
+	"resolve": `  one-more-ffmpeg resolve [--provider official|martin-riedl|ID] [--track daily|stable] [--release-line master|stable|n9.1] [--variant gpl|lgpl|nonfree] [--linkage static|shared] [--target TARGET] [--allow-nonfree] [--json]
       Resolve the latest (or pinned) FFmpeg release metadata and download asset manifest.
-      Default: official FFmpeg-Builds latest (gpl, static, master snapshot, x86_64).
-      Schema: onemoreffmpeg.resolve/v1`,
-	"download": `  one-more-ffmpeg download [--release release.json | --provider ID] [--dir DIR] [--max-bytes N] [--min-speed KIB] [--proxy URL] [--github-mirror M] [--json]
-      Download an FFmpeg archive with HTTP Range resume, slow-speed mirror failover, and SHA-256 verification.
+      Default: official on Windows/Linux (win64|linux64|linuxarm64), martin-riedl on macOS 14+ Apple Silicon (macos-arm64).
+      --track stable is experimental (resolves upstream stable releases; daily and stable cannot coexist when installed).
+      Schema: onemoreffmpeg.release/v1`,
+	"download": `  one-more-ffmpeg download [--release release.json | --provider ID] [--track daily|stable] [--dir DIR] [--max-bytes N] [--min-speed KIB] [--proxy URL] [--github-mirror M] [--json]
+      Download an FFmpeg archive (and any companion archives for multi-archive providers like martin-riedl) with HTTP Range resume, slow-speed mirror failover, and SHA-256 verification.
       --release FILE            offline release JSON (accepts UTF-8/UTF-16; skips resolve)
       --dir DIR                 absolute download directory
       --min-speed KIB           sustained speed floor in KiB/s before mirror switch (default 512; 0 disables)
-      Schema: onemoreffmpeg.download/v1`,
-	"install": `  one-more-ffmpeg install [--release release.json] [--artifact ARCHIVE] [--apply] [--force] [--min-speed KIB] [--no-current] [--no-env] [--emit-trio-lock] [--system] [--json]
+      Schema: onemoreffmpeg.artifact/v1`,
+	"install": `  one-more-ffmpeg install [--release release.json] [--track daily|stable] [--artifact ARCHIVE] [--apply] [--force] [--min-speed KIB] [--no-current] [--no-env] [--emit-trio-lock] [--system] [--json]
       Install a downloaded FFmpeg archive into the managed root and configure PATH/env.
       Skips re-downloading/re-extracting when the latest managed release is already installed (use --force to reinstall).
+      Switching between daily and stable tracks installs & verifies the new track first, then automatically removes the opposing track.
       Dry-run by default; pass --apply to write. Journaled for rollback via 'journal rollback'.
       Schema: onemoreffmpeg.install/v1`,
 	"uninstall": `  one-more-ffmpeg uninstall [--current|--root DIR|--installation-id ID|--release FILE|--provider P --release-tag T] [--unset-env] [--purge] [--apply] [--json]
       Remove a managed FFmpeg installation (defaults to current or sole managed install).
       Dry-run by default; moves to <data-root>/quarantine unless --purge is set.
       Schema: onemoreffmpeg.uninstall/v1`,
-	"upgrade": `  one-more-ffmpeg upgrade [--save-old] [--dry-run|--check] [--force] [--min-speed KIB] [--no-env] [--json]
+	"upgrade": `  one-more-ffmpeg upgrade [--track daily|stable] [--release-line master|stable|n9.1] [--save-old] [--dry-run|--check] [--force] [--min-speed KIB] [--no-env] [--json]
       Upgrade the active managed FFmpeg installation to the latest release (applies by default).
-      Installs, verifies, and switches current BEFORE removing the previous version (--save-old keeps it).
+      Installs, verifies, and switches current BEFORE removing the previous version (--save-old keeps it on the same track; forbidden across opposing daily/stable tracks).
       Schema: onemoreffmpeg.upgrade/v1`,
-	"one-key-install-ffmpeg": `  one-more-ffmpeg one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--min-speed KIB] [--system] [--json]
+	"one-key-install-ffmpeg": `  one-more-ffmpeg one-key-install-ffmpeg [--provider official|martin-riedl|ID] [--track daily|stable] [--release-line master|stable|n9.1] [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--min-speed KIB] [--system] [--json]
       Aliases: one-install, one-key-install
       Resolves, downloads, verifies, installs FFmpeg, and configures PATH/env in one step (applies by default).
+      Switching between daily and stable tracks automatically removes the opposing track after verification and env setup succeed.
       Skips re-downloading/re-extracting when the latest managed release is already installed (use --force to reinstall).
-      Schema: onemoreffmpeg.one-key-install/v1`,
+      Schema: onemoreffmpeg.install/v1`,
 	"one-key-uninstall-ffmpeg": `  one-more-ffmpeg one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--purge] [--dry-run] [--no-env] [--system] [--json]
       Aliases: one-uninstall, one-key-uninstall
       Cleans managed PATH/env (preserved if another current install remains) and removes the target install (applies by default).

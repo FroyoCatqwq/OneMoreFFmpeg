@@ -7,6 +7,7 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/martinriedl"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 	urfave "github.com/urfave/cli/v3"
@@ -48,7 +49,10 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		}
 		return true
 	case "--provider":
-		items := [][2]string{{official.ProviderID, "official FFmpeg-Builds latest provider"}}
+		items := [][2]string{
+			{official.ProviderID, "official FFmpeg-Builds provider (Windows/Linux default)"},
+			{martinriedl.ProviderID, "Martin Riedl static builds (macOS default, optional on Linux with --allow-nonfree)"},
+		}
 		if custom, err := loadCustomProviders(); err == nil {
 			for _, entry := range custom {
 				items = append(items, [2]string{entry.ID, "custom provider (" + entry.URL + ")"})
@@ -56,11 +60,18 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		}
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
 		return true
+	case "--track":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"daily", "daily/snapshot build track (default; mutually exclusive with stable)"},
+			{"stable", "upstream stable release track (experimental; mutually exclusive with daily)"},
+		})
+		return true
 	case "--target":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"win64", "Windows x86_64"},
 			{"linux64", "Linux x86_64"},
 			{"linuxarm64", "Linux ARM64 (aarch64)"},
+			{"macos-arm64", "macOS 14+ Apple Silicon (arm64, martin-riedl)"},
 		})
 		return true
 	case "--variant":
@@ -78,7 +89,10 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		return true
 	case "--release-line":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"master", "FFmpeg master snapshot line (default)"},
+			{"master", "FFmpeg master daily snapshot line (default)"},
+			{"stable", "latest upstream stable release line (experimental)"},
+			{"n9.1", "FFmpeg 9.1 stable line (official / martin-riedl)"},
+			{"n8.1", "FFmpeg 8.1 stable line (official)"},
 		})
 		return true
 	case "--mode":

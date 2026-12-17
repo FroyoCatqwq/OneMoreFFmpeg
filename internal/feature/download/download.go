@@ -203,11 +203,67 @@ func (d *Downloader) Fetch(ctx context.Context, release model.Release) (model.Ar
 		downloaded = true
 	}
 
-	artifact, err := d.record(targetDir, release, finalPath, sha)
-	if err != nil {
-		if downloaded {
-			_ = os.Remove(finalPath)
+	var companionPaths map[string]string
+	var downloadedCompanions []string
+	if len(release.CompanionAssets) > 0 {
+		companionPaths = make(map[string]string, len(release.CompanionAssets))
+		seenNames := map[string]struct{}{strings.ToLower(name): {}}
+		for _, comp := range release.CompanionAssets {
+			compKey := strings.TrimSpace(comp.Name)
+			compSHA := strings.ToLower(strings.TrimSpace(comp.AssetSHA256))
+			compName := strings.TrimSpace(comp.AssetName)
+			if compKey == "" || !checksum.IsLowerHex64(compSHA) {
+				cleanupDownloaded(downloaded, finalPath, downloadedCompanions)
+				cleanupDir()
+				return model.Artifact{}, apperrors.New(apperrors.E4002, "companion asset metadata is invalid").
+					WithDetails(map[string]any{"companion": comp.Name, "asset": comp.AssetName})
+			}
+			if compName == "" || compName == "." || compName == ".." || filepath.Base(compName) != compName ||
+				strings.ContainsAny(compName, "/\\") || strings.EqualFold(compName, artifactFileName) {
+				cleanupDownloaded(downloaded, finalPath, downloadedCompanions)
+				cleanupDir()
+				return model.Artifact{}, apperrors.New(apperrors.E4005, "companion asset name is unsafe").
+					WithDetails(map[string]any{"asset": comp.AssetName})
+			}
+			if _, dup := seenNames[strings.ToLower(compName)]; dup {
+				cleanupDownloaded(downloaded, finalPath, downloadedCompanions)
+				cleanupDir()
+				return model.Artifact{}, apperrors.New(apperrors.E4005, "duplicate asset name in release").
+					WithDetails(map[string]any{"asset": compName})
+			}
+			seenNames[strings.ToLower(compName)] = struct{}{}
+			if !netpolicy.IsCustomURL(comp.AssetURL) {
+				cleanupDownloaded(downloaded, finalPath, downloadedCompanions)
+				cleanupDir()
+				return model.Artifact{}, apperrors.New(apperrors.E4001, "companion asset url must be http(s)").
+					WithDetails(map[string]any{"url": comp.AssetURL})
+			}
+			if strings.TrimSpace(comp.ChecksumsURL) != "" {
+				if err := d.verifyAssetChecksumsFile(ctx, comp.ChecksumsURL, "", compName, compSHA); err != nil {
+					cleanupDownloaded(downloaded, finalPath, downloadedCompanions)
+					cleanupDir()
+					return model.Artifact{}, err
+				}
+			}
+			compPath := filepath.Join(targetDir, compName)
+			if matches, err := fileMatches(ctx, compPath, compSHA); err != nil {
+				clearOwnerMarker()
+				return model.Artifact{}, err
+			} else if !matches {
+				if err := d.download(ctx, comp.AssetURL, compPath, compSHA); err != nil {
+					cleanupDownloaded(downloaded, finalPath, downloadedCompanions)
+					cleanupDir()
+					return model.Artifact{}, err
+				}
+				downloadedCompanions = append(downloadedCompanions, compPath)
+			}
+			companionPaths[compKey] = compPath
 		}
+	}
+
+	artifact, err := d.record(targetDir, release, finalPath, sha, companionPaths)
+	if err != nil {
+		cleanupDownloaded(downloaded, finalPath, downloadedCompanions)
 		cleanupDir()
 		return model.Artifact{}, err
 	}
@@ -215,22 +271,32 @@ func (d *Downloader) Fetch(ctx context.Context, release model.Release) (model.Ar
 	return artifact, nil
 }
 
-func (d *Downloader) record(targetDir string, release model.Release, finalPath, sha string) (model.Artifact, error) {
+func cleanupDownloaded(primaryDownloaded bool, primaryPath string, companions []string) {
+	if primaryDownloaded {
+		_ = os.Remove(primaryPath)
+	}
+	for _, p := range companions {
+		_ = os.Remove(p)
+	}
+}
+
+func (d *Downloader) record(targetDir string, release model.Release, finalPath, sha string, companionPaths map[string]string) (model.Artifact, error) {
 	now := time.Now
 	if d.options.Now != nil {
 		now = d.options.Now
 	}
 	artifact := model.Artifact{
-		Schema:       model.ArtifactSchema,
-		ArtifactID:   "art-" + sha[:16],
-		Provider:     release.Provider,
-		ReleaseTag:   release.ReleaseTag,
-		AssetName:    filepath.Base(finalPath),
-		AssetSHA256:  sha,
-		LocalPath:    finalPath,
-		Verified:     true,
-		DownloadedAt: now().UTC().Format(time.RFC3339),
-		Warnings:     release.Warnings,
+		Schema:         model.ArtifactSchema,
+		ArtifactID:     "art-" + sha[:16],
+		Provider:       release.Provider,
+		ReleaseTag:     release.ReleaseTag,
+		AssetName:      filepath.Base(finalPath),
+		AssetSHA256:    sha,
+		LocalPath:      finalPath,
+		CompanionPaths: companionPaths,
+		Verified:       true,
+		DownloadedAt:   now().UTC().Format(time.RFC3339),
+		Warnings:       release.Warnings,
 	}
 	if err := writeArtifact(filepath.Join(targetDir, artifactFileName), artifact); err != nil {
 		return model.Artifact{}, err

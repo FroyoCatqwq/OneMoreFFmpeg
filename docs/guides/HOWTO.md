@@ -251,11 +251,12 @@ omf install --release release.json --apply --force  # 再干净地装一次
 
 ### provider 怎么选
 
-默认使用内置 **official** provider（FFmpeg-Builds 官方 latest 快照），无需注册：
+默认在 Windows / Linux 使用内置 **official** provider（FFmpeg-Builds 官方构建），在 macOS 14+ Apple Silicon 使用内置 **martin-riedl** provider（GPLv3 静态构建；Linux 亦可选 `--provider martin-riedl --allow-nonfree`），无需注册：
 
 ```bash
-omf resolve --json > release.json                 # 默认 gpl/static/x86_64 master 快照
-omf resolve --target linux64 --json > release.json # 明确平台
+omf resolve --json > release.json                      # 默认 daily 快照
+omf resolve --track stable --json > release-stable.json # 实验性：上游最新稳定版（与 daily 互斥，切换时自动清理旧轨道）
+omf resolve --target linuxarm64 --json > release.json  # 明确平台（win64/linux64/linuxarm64/macos-arm64）
 omf download --release release.json
 omf install --release release.json --apply
 ```

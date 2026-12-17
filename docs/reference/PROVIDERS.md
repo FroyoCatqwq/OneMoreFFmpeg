@@ -1,18 +1,18 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.3.0 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
-> 默认 provider：**official**（FFmpeg-Builds 官方 latest 快照）；可选：用户自定义 URL。
+> 状态：v1.3.1-pre2 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
+> 默认 provider：Windows / Linux 默认 **official**（FFmpeg-Builds）；macOS 14+ Apple Silicon 默认 **martin-riedl**（`https://ffmpeg.martin-riedl.de/`）；可选：用户自定义 URL。
 > 解析细则：[`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md)；CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
 ---
 
-## 1. official provider（默认，推荐）
+## 1. official provider（Windows / Linux 默认）
 
-`resolve`（不带 `--provider`）与 `resolve --provider official` 都走内置 official provider：
+`resolve`（在 Windows/Linux 上不带 `--provider`）与 `resolve --provider official` 走内置 official provider：
 
 - **数据源**：<https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/latest>（由 FFmpeg 官方推荐）；
-- **默认选择**：`master` 最新快照、`gpl` variant、`static` linkage，自动匹配当前平台（`win64` / `linux64` / `linuxarm64`）；macOS Apple Silicon 内置 `martin-riedl` 渠道将在 `v1.3.1-pre2` 合入；
-- **稳定版**：`n*` 版本（如 `n9.0`）的资产命名尚在评估，**暂不支持**，返回 `OMF-E3004`；
+- **默认选择**：`--track daily`（`master` 最新快照）、`gpl` variant、`static` linkage，自动匹配当前平台（`win64` / `linux64` / `linuxarm64`）；
+- **实验性稳定版（`--track stable` / `--release-line stable|n9.1|n8.1`）**：动态发现上游 `latest` 发布中的最新 `n<major>.<minor>` 稳定分支资产（命名模板 `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}-{{.Version}}{{.Ext}}`），或按 `--release-line n9.1` 精确锁定；
 - **系统要求**：工具**不解析**上游 README（它会变化），而是在 resolve 结果的 warning 中给出 README 链接
   <https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme>，请自行查看 Windows 版本 / UCRT、glibc / kernel 要求。
 
@@ -23,17 +23,43 @@
 | 字段 | 默认值 | 说明 |
 |---|---|---|
 | `Owner` / `Repo` / `Tag` | `FFmpeg-Builds` / `FFmpeg-Builds` / `latest` | GitHub 仓库与 tag |
-| `AssetTemplate` | `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}{{.Ext}}` | Go 模板，变量 `.Line/.Target/.Variant/.LinkageSuffix/.Ext` |
+| `AssetTemplate` | `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}{{.Ext}}` | 每日快照 Go 模板 |
+| `StableAssetTemplate` | `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}-{{.Version}}{{.Ext}}` | 稳定版 Go 模板（如 `n9.1` → `-9.1`） |
 | `TargetDir` | `win64→win64`、`linux64→linux64`、`linuxarm64→linuxarm64` | 逻辑 target 到资产 token 的映射 |
 | `Extensions` | `win64→.zip`、`linux64→.tar.xz`、`linuxarm64→.tar.xz` | 归档扩展名 |
 | `SnapshotLine` | `master` | 快照 line token |
-| `StableLinePattern` | `^n[0-9]+\.[0-9]+$` | 稳定版 line（拒绝） |
+| `StableLinePattern` | `^n[0-9]+\.[0-9]+$` | 稳定版 line 正则 |
 
 上游将来若改资产命名，只需更新 `Rules`（数据），无需改解析逻辑。
 
-## 2. 自定义 provider（可选）
+## 2. martin-riedl provider（macOS 默认 / Linux 可选）
 
-支持两种模式（均支持 `http`/`https`，适合自建静态文件服务器，`official` 与 `custom` 为保留 provider ID）：
+- **数据源**：<https://ffmpeg.martin-riedl.de/>（由独立解析子包 `internal/feature/provider/martinriedl/parser` 基于 `golang.org/x/net/html`、`goquery`、`htmlquery` 结构化解析 DOM 与重定向）；
+- **支持平台**：`macos-arm64`（macOS 14+ Apple Silicon 默认）、`linux64`、`linuxarm64`（仅静态构建 `static`）；
+- **轨道支持**：`--track daily`（上游 `snapshot`）与 `--track stable`（上游 `release`，支持 `--release-line 9.1` / `n9.1` / `9.0.2`；当 `/redirect/latest/...` 返回 404 时自动回退 `/info/history/...` DOM 解析）；
+- **多压缩包组合**：上游分别发布 `ffmpeg.zip`、`ffprobe.zip` 与可选 `ffplay.zip`（各自附带 `.sha256`），`resolve` 固定三者 SHA-256 至 `asset_*` 与 `companion_assets[]`，`download`/`install` 原子校验并合并提取到同一版本化 `bin/` 目录；
+- **许可证门禁**：
+  - `macos-arm64` 为 **GPLv3（可再分发，无 `--enable-nonfree`）**，开箱即用；
+  - `linux64` / `linuxarm64` 含 `--enable-nonfree --enable-decklink`，必须显式传入 `--allow-nonfree`（同时发出 `OMF-W1006`，仅限本地自用）。
+
+```bash
+# macOS Apple Silicon（自动默认 martin-riedl，GPLv3）
+one-more-ffmpeg resolve --json > release.json
+one-more-ffmpeg one-install --track stable
+
+# Linux 可选使用 martin-riedl（含 nonfree 组件，需显式授权）
+one-more-ffmpeg resolve --provider martin-riedl --track stable --allow-nonfree --json
+```
+
+## 3. 每日构建版（daily）与稳定版（stable）互斥切换规则
+
+- 通过 `--track daily|stable`（或 `--release-line master|stable|n9.1`）选择轨道，默认 `daily`；
+- **不能共存**：系统中仅保留一条受管轨道。从 `daily` 切换至 `stable`（或反向切换）时，会先完成新轨道下载、校验、解压、二进制自检、`current` 切换与环境刷新，确认全部成功后再自动删除旧轨道安装目录；
+- 跨轨道切换时禁止使用 `upgrade --save-old` 与 `install --no-current`（返回 `OMF-E7001`）；不带 `--track` 执行 `upgrade` 会自动继承当前已安装轨道。
+
+## 4. 自定义 provider（可选）
+
+支持两种模式（均支持 `http`/`https`，适合自建静态文件服务器，`official`、`martin-riedl` 与 `custom` 为保留 provider ID）：
 
 1. **直链模式（`--mode direct`，默认）**：URL 指向具体归档文件，`--sha256`（64 位 hex）必填；
 2. **目录模式（`--mode directory`）**：URL 指向静态目录，按命名规则与 `latest.txt` + `checksum.sha256` 动态解析最新构建（详见 [`CUSTOM_URL_SPEC.md`](CUSTOM_URL_SPEC.md)）。
@@ -51,19 +77,20 @@ one-more-ffmpeg resolve --provider my-ffmpeg --json > release.json
 - 直链模式下 SHA-256 必填，下载时强制校验，可选 `--checksums-url` 提供第二信源；目录模式从 `checksum.sha256` 自动拉取并校验；
 - `provider list` 显示内置 official + 用户自定义。
 
-## 3. 共享流程
+## 5. 共享流程
 
 ```bash
-one-more-ffmpeg resolve --json > release.json     # 默认 official
-one-more-ffmpeg download --release release.json   # 强制 SHA-256 校验
-one-more-ffmpeg install --release release.json --apply   # 默认自动完成 env set（--no-env 可跳过）
+one-more-ffmpeg resolve --json > release.json                  # 默认 official（macOS 默认 martin-riedl）
+one-more-ffmpeg resolve --track stable --json > release.json   # 实验性稳定版
+one-more-ffmpeg download --release release.json                # 强制 SHA-256 校验（含 companion_assets）
+one-more-ffmpeg install --release release.json --apply         # 自动完成 env set 与对立轨道清理
 ```
 
 `resolve` 只产出 `onemoreffmpeg.release/v1` pin，不下载；download/install 消费同一 pin，与来源无关。
 
-## 4. 明确不做
+## 6. 明确不做
 
-- 稳定版（n*）下载安装（待命名规则确定）；
+- 稳定版与每日构建版长期共存（两者支持互相切换，但不可共存）；
 - 32 位架构（`i386` / 32 位 ARM）与 Intel Mac（`darwin/amd64`）；
 - Go API / 插件 / JSON-RPC / C ABI；私有制品库；后台自动更新（用户主动 `update` 已支持）。
 

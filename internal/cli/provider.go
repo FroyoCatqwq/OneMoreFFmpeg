@@ -10,6 +10,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/martinriedl"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
@@ -43,11 +44,14 @@ func providerListCommand() *urfave.Command {
 				return err
 			}
 			rules := official.DefaultRules()
-			list := []model.ProviderSummary{{
-				ID: official.ProviderID, Repository: rules.Owner + "/" + rules.Repo,
-				Channels: []string{"daily"}, Variants: []string{"gpl", "lgpl", "nonfree"},
-				Linkages: []string{"static", "shared"}, Redistributable: true,
-			}}
+			list := []model.ProviderSummary{
+				{
+					ID: official.ProviderID, Repository: rules.Owner + "/" + rules.Repo,
+					Channels: []string{"daily", "stable"}, Variants: []string{"gpl", "lgpl", "nonfree"},
+					Linkages: []string{"static", "shared"}, Redistributable: true,
+				},
+				martinriedl.Summary(),
+			}
 			custom, err := loadCustomProviders()
 			if err != nil {
 				return err

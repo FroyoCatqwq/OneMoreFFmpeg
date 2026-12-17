@@ -33,6 +33,13 @@ func CheckExisting(ctx context.Context, opts Options) (model.InstallData, bool, 
 	}
 
 	data := existing.Installation
+	if strings.TrimSpace(data.Channel) == "" {
+		if strings.TrimSpace(existing.Channel) != "" {
+			data.Channel = normalizeReleaseChannel(existing.Channel)
+		} else {
+			data.Channel = normalizeReleaseChannel(opts.Release.Channel)
+		}
+	}
 	data.DryRun = !opts.Apply
 	data.AlreadyInstalled = true
 	data.CurrentPointer = currentType(opts.DataRoot, target)
@@ -72,6 +79,7 @@ func CheckExisting(ctx context.Context, opts Options) (model.InstallData, bool, 
 			Schema:       "onemoreffmpeg.install-record/v1",
 			InstalledAt:  now().UTC().Format(time.RFC3339),
 			AssetName:    opts.Release.AssetName,
+			Channel:      data.Channel,
 			Variant:      opts.Release.Variant,
 			Linkage:      opts.Release.Linkage,
 			Target:       opts.Release.Target,

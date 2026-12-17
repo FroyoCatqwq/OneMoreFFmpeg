@@ -303,10 +303,10 @@ func TestProviderListJSON(t *testing.T) {
 
 	providers, ok := data["providers"].([]any)
 	require.True(t, ok)
-	// The official FFmpeg-Builds provider is available by default; custom
-	// providers can be added on top.
-	require.Len(t, providers, 1)
+	// Built-in providers: official (Windows/Linux default) and martin-riedl (macOS default, Linux optional).
+	require.Len(t, providers, 2)
 	require.Equal(t, "official", providers[0].(map[string]any)["id"])
+	require.Equal(t, "martin-riedl", providers[1].(map[string]any)["id"])
 }
 
 func TestProviderUnknownSubcommand(t *testing.T) {

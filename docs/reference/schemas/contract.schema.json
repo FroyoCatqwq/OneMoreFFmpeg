@@ -1537,6 +1537,38 @@
         "checksums_sha256": {
           "type": "string"
         },
+        "companion_assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "asset_name",
+              "asset_url",
+              "asset_sha256"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "asset_name": {
+                "type": "string"
+              },
+              "asset_url": {
+                "type": "string"
+              },
+              "asset_sha256": {
+                "type": "string"
+              },
+              "checksums_url": {
+                "type": "string"
+              },
+              "optional": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
         "variant": {
           "type": "string"
         },
@@ -1588,6 +1620,12 @@
         "local_path": {
           "type": "string"
         },
+        "companion_paths": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "verified": {
           "type": "boolean"
         },
@@ -1625,6 +1663,9 @@
         "repository": {
           "type": "string"
         },
+        "channel": {
+          "type": "string"
+        },
         "release_tag": {
           "type": "string"
         },
@@ -1651,6 +1692,12 @@
         },
         "already_installed": {
           "type": "boolean"
+        },
+        "removed_opposing_tracks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -1916,6 +1963,15 @@
         "repository": {
           "type": "string"
         },
+        "previous_channel": {
+          "type": "string"
+        },
+        "new_channel": {
+          "type": "string"
+        },
+        "track_switched": {
+          "type": "boolean"
+        },
         "previous_installation_id": {
           "type": "string"
         },
@@ -1957,6 +2013,12 @@
         },
         "old_removed": {
           "type": "boolean"
+        },
+        "removed_opposing_tracks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "dry_run": {
           "type": "boolean"

@@ -27,16 +27,20 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 		}
 		return nil
 	}
-	if !netpolicy.IsCustomURL(release.ChecksumsURL) {
-		return apperrors.New(apperrors.E4001, "checksums url must be http(s)").WithDetails(map[string]any{"url": release.ChecksumsURL})
+	return d.verifyAssetChecksumsFile(ctx, release.ChecksumsURL, release.ChecksumsSHA256, release.AssetName, release.AssetSHA256)
+}
+
+func (d *Downloader) verifyAssetChecksumsFile(ctx context.Context, checksumsURL, checksumsSHA256, assetName, assetSHA256 string) error {
+	if !netpolicy.IsCustomURL(checksumsURL) {
+		return apperrors.New(apperrors.E4001, "checksums url must be http(s)").WithDetails(map[string]any{"url": checksumsURL})
 	}
-	candidates := netpolicy.GitHubDownloadCandidates(release.ChecksumsURL, d.options.GitHubMirror)
+	candidates := netpolicy.GitHubDownloadCandidates(checksumsURL, d.options.GitHubMirror)
 	var lastErr error
 	for idx, candidate := range candidates {
 		if err := ctx.Err(); err != nil {
 			return contextError(err)
 		}
-		err := d.verifyChecksumsOnce(ctx, candidate, release, len(candidates) == 1)
+		err := d.verifyChecksumsOnce(ctx, candidate, checksumsSHA256, assetName, assetSHA256, len(candidates) == 1)
 		if err == nil {
 			return nil
 		}
@@ -54,7 +58,7 @@ func (d *Downloader) verifyChecksumsFile(ctx context.Context, release model.Rele
 	return lastErr
 }
 
-func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, release model.Release, allowDefaultRetry bool) error {
+func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL, checksumsSHA256, assetName, assetSHA256 string, allowDefaultRetry bool) error {
 	response, err := d.get(ctx, rawURL, allowDefaultRetry)
 	if err != nil {
 		return err
@@ -70,7 +74,7 @@ func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, rel
 	if int64(len(body)) > defaultChecksumsSize {
 		return apperrors.New(apperrors.E4004, "checksums file exceeds size limit").WithDetails(map[string]any{"limit": defaultChecksumsSize})
 	}
-	expectedChecksumsSHA := strings.ToLower(strings.TrimSpace(release.ChecksumsSHA256))
+	expectedChecksumsSHA := strings.ToLower(strings.TrimSpace(checksumsSHA256))
 	if expectedChecksumsSHA != "" {
 		sum, _, err := checksum.StreamSHA256(ctx, bytes.NewReader(body))
 		if err != nil {
@@ -78,18 +82,18 @@ func (d *Downloader) verifyChecksumsOnce(ctx context.Context, rawURL string, rel
 		}
 		if sum != expectedChecksumsSHA {
 			return apperrors.New(apperrors.E4002, "checksums file sha256 mismatch").WithDetails(map[string]any{
-				"expected": release.ChecksumsSHA256,
+				"expected": checksumsSHA256,
 				"actual":   sum,
 			})
 		}
 	}
-	digest, err := checksum.ParseChecksums(bytes.NewReader(body), release.AssetName)
+	digest, err := checksum.ParseChecksums(bytes.NewReader(body), assetName)
 	if err != nil {
 		return err
 	}
-	if digest != strings.ToLower(strings.TrimSpace(release.AssetSHA256)) {
+	if digest != strings.ToLower(strings.TrimSpace(assetSHA256)) {
 		return apperrors.New(apperrors.E4002, "checksums file and pinned sha256 disagree").WithDetails(map[string]any{
-			"pinned":    release.AssetSHA256,
+			"pinned":    assetSHA256,
 			"checksums": digest,
 		})
 	}

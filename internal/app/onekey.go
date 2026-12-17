@@ -46,12 +46,28 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 			return OneKeyInstallResult{}, err
 		}
 	}
-	installed, err := InstallRelease(ctx, req.Install)
+	installReq := req.Install
+	installReq.DeferOpposingTrackCleanup = true
+	installed, err := InstallRelease(ctx, installReq)
 	if err != nil {
 		return OneKeyInstallResult{}, err
 	}
 	res := OneKeyInstallResult{Install: installed, EnvSkipped: req.NoEnv}
+	cleanupOpposing := func() error {
+		if !req.Install.Apply {
+			return nil
+		}
+		removed, rmErr := RemoveOpposingTrackInstallations(req.Install.DataRoot, req.Install.Release.Channel, installed.RootDir)
+		if rmErr != nil {
+			return rmErr
+		}
+		res.Install.RemovedOpposingTracks = removed
+		return nil
+	}
 	if req.NoEnv {
+		if err := cleanupOpposing(); err != nil {
+			return OneKeyInstallResult{}, err
+		}
 		return res, nil
 	}
 	if installed.AlreadyInstalled && req.Install.Apply && !req.System && !req.LAECompat && req.EnvStore == nil {
@@ -59,6 +75,9 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 		if status.PathContainsCurrent && status.ResolvedFFmpeg != "" {
 			res.EnvSkipped = true
 			res.EnvAlreadyConfigured = true
+			if err := cleanupOpposing(); err != nil {
+				return OneKeyInstallResult{}, err
+			}
 			return res, nil
 		}
 	}
@@ -90,6 +109,9 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 		return OneKeyInstallResult{}, err
 	}
 	res.Env = envRes
+	if err := cleanupOpposing(); err != nil {
+		return OneKeyInstallResult{}, err
+	}
 	return res, nil
 }
 

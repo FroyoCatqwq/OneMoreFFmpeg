@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"text/template"
 	"time"
@@ -39,17 +40,19 @@ type Rules struct {
 	Repo    string
 	Tag     string
 	APIBase string
-	// AssetTemplate renders an asset base name from the variables below.
+	// AssetTemplate renders a snapshot asset base name from the variables below.
 	// Default follows "ffmpeg-<line>-latest-<target>-<variant><suffix><ext>".
 	AssetTemplate string
+	// StableAssetTemplate renders a stable-line asset base name.
+	// Default follows "ffmpeg-<line>-latest-<target>-<variant><suffix>-<version><ext>".
+	StableAssetTemplate string
 	// TargetDir maps a logical target to the token used in asset names.
 	TargetDir map[string]string
 	// Extensions maps a target to its archive extension.
 	Extensions map[string]string
 	// SnapshotLine is the line token for the floating master snapshot.
 	SnapshotLine string
-	// StableLinePattern matches stable release lines (e.g. "n9.0"). Stable
-	// lines are intentionally rejected until their naming is finalized.
+	// StableLinePattern matches explicit stable release lines (e.g. "n9.1").
 	StableLinePattern string
 }
 
@@ -58,21 +61,23 @@ type Rules struct {
 func DefaultRules() Rules {
 	return Rules{
 		Owner: DefaultOwner, Repo: DefaultRepo, Tag: DefaultTag,
-		APIBase:           "https://api.github.com",
-		AssetTemplate:     `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}{{.Ext}}`,
-		TargetDir:         map[string]string{"win64": "win64", "linux64": "linux64", "linuxarm64": "linuxarm64"},
-		Extensions:        map[string]string{"win64": ".zip", "linux64": ".tar.xz", "linuxarm64": ".tar.xz"},
-		SnapshotLine:      "master",
-		StableLinePattern: `^n[0-9]+\.[0-9]+$`,
+		APIBase:             "https://api.github.com",
+		AssetTemplate:       `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}{{.Ext}}`,
+		StableAssetTemplate: `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}-{{.Version}}{{.Ext}}`,
+		TargetDir:           map[string]string{"win64": "win64", "linux64": "linux64", "linuxarm64": "linuxarm64"},
+		Extensions:          map[string]string{"win64": ".zip", "linux64": ".tar.xz", "linuxarm64": ".tar.xz"},
+		SnapshotLine:        "master",
+		StableLinePattern:   `^n[0-9]+\.[0-9]+$`,
 	}
 }
 
 // Request selects one asset from the official release.
 type Request struct {
 	Target       string // "" => current platform (win64|linux64|linuxarm64)
+	Channel      string // "" | daily | stable
 	Variant      string // gpl | lgpl | nonfree
 	Linkage      string // static | shared
-	Line         string // "" => snapshot (master); nX.Y => stable (rejected)
+	Line         string // "" | master | stable | nX.Y (experimental)
 	AllowNonfree bool
 }
 
@@ -86,7 +91,7 @@ func defaultTarget() (string, error) {
 		return "linuxarm64", nil
 	case "darwin/arm64":
 		return "", apperrors.New(apperrors.E3003,
-			"official FFmpeg-Builds provider does not publish macOS binaries (win64|linux64|linuxarm64); built-in martin-riedl macOS provider lands in v1.3.1-pre2, or register a custom provider via `provider add`").
+			"official FFmpeg-Builds provider does not publish macOS binaries (win64|linux64|linuxarm64); use --provider martin-riedl (macOS default) or register a custom provider via `provider add`").
 			WithDetails(map[string]any{"os": runtime.GOOS, "arch": runtime.GOARCH})
 	default:
 		return "", apperrors.New(apperrors.E3003, "official provider supports win64|linux64|linuxarm64 only").
@@ -106,8 +111,13 @@ func (r Request) Normalize() (Request, error) {
 	}
 	r.Variant = cmp.Or(strings.ToLower(strings.TrimSpace(r.Variant)), "gpl")
 	r.Linkage = cmp.Or(strings.ToLower(strings.TrimSpace(r.Linkage)), "static")
-	r.Line = strings.TrimSpace(r.Line)
-	// Default line is applied in Resolve using rules.SnapshotLine (configurable).
+	r.Channel = strings.ToLower(strings.TrimSpace(r.Channel))
+	r.Line = strings.ToLower(strings.TrimSpace(r.Line))
+	// Default channel/line are applied in Resolve using configurable Rules.
+	if r.Channel != "" && r.Channel != "daily" && r.Channel != "stable" {
+		return Request{}, apperrors.New(apperrors.E3004, "unsupported release track; use daily or stable").
+			WithDetails(map[string]any{"channel": r.Channel})
+	}
 	if r.Target != "win64" && r.Target != "linux64" && r.Target != "linuxarm64" {
 		return Request{}, apperrors.New(apperrors.E3003, "official provider supports win64|linux64|linuxarm64 only").
 			WithDetails(map[string]any{"target": r.Target})
@@ -149,6 +159,7 @@ func (r *Resolver) rules() Rules {
 	out.Tag = cmp.Or(c.Tag, out.Tag)
 	out.APIBase = cmp.Or(c.APIBase, out.APIBase)
 	out.AssetTemplate = cmp.Or(c.AssetTemplate, out.AssetTemplate)
+	out.StableAssetTemplate = cmp.Or(c.StableAssetTemplate, out.StableAssetTemplate)
 	if len(c.TargetDir) > 0 {
 		out.TargetDir = c.TargetDir
 	}
@@ -170,7 +181,13 @@ func (r *Resolver) now() time.Time {
 // assetName renders the expected asset name from the rules template.
 func (r *Resolver) assetName(req Request) (string, error) {
 	rules := r.rules()
-	tmpl, err := template.New("asset").Parse(rules.AssetTemplate)
+	tmplSrc := rules.AssetTemplate
+	version := ""
+	if req.Channel == "stable" {
+		tmplSrc = rules.StableAssetTemplate
+		version = strings.TrimPrefix(req.Line, "n")
+	}
+	tmpl, err := template.New("asset").Parse(tmplSrc)
 	if err != nil {
 		return "", apperrors.New(apperrors.E9003, "invalid asset naming rule").WithCause(err.Error())
 	}
@@ -188,7 +205,7 @@ func (r *Resolver) assetName(req Request) (string, error) {
 	}
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, map[string]any{
-		"Line": req.Line, "Target": target, "Variant": req.Variant,
+		"Line": req.Line, "Version": version, "Target": target, "Variant": req.Variant,
 		"LinkageSuffix": linkageSuffix, "Ext": ext,
 	}); err != nil {
 		return "", apperrors.New(apperrors.E9003, "cannot render asset rule").WithCause(err.Error())
@@ -222,22 +239,49 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 			WithDetails(map[string]any{"provider": ProviderID, "variant": req.Variant})
 	}
 	rules := r.rules()
-	if req.Line == "" {
-		req.Line = rules.SnapshotLine // configurable default
+	stableRe, compileErr := regexp.Compile(rules.StableLinePattern)
+	if compileErr != nil {
+		return model.Release{}, apperrors.New(apperrors.E7005,
+			"invalid stable-line rule in provider configuration").WithCause(compileErr.Error())
 	}
-	// Stable lines are intentionally unsupported (see user requirement).
-	if req.Line != rules.SnapshotLine {
-		stable, compileErr := regexp.Compile(rules.StableLinePattern)
-		if compileErr != nil {
-			return model.Release{}, apperrors.New(apperrors.E7005,
-				"invalid stable-line rule in provider configuration").WithCause(compileErr.Error())
+	// Normalize shorthand numeric version (e.g. "9.1" -> "n9.1") when stable track is active.
+	if req.Channel == "stable" && req.Line != "" && req.Line != "stable" && req.Line != rules.SnapshotLine && !strings.HasPrefix(req.Line, "n") {
+		if stableRe.MatchString("n" + req.Line) {
+			req.Line = "n" + req.Line
 		}
-		if stable.MatchString(req.Line) {
-			return model.Release{}, apperrors.New(apperrors.E3004,
-				"stable lines are not supported yet (n* asset naming is under review)").
+	}
+	if req.Channel == "" {
+		if req.Line == "stable" || stableRe.MatchString(req.Line) {
+			req.Channel = "stable"
+		} else {
+			req.Channel = "daily"
+		}
+	}
+	if req.Channel == "daily" {
+		if req.Line == "" {
+			req.Line = rules.SnapshotLine
+		}
+		if req.Line != rules.SnapshotLine {
+			if req.Line == "stable" || stableRe.MatchString(req.Line) {
+				return model.Release{}, apperrors.New(apperrors.E7001,
+					"stable release line cannot be combined with --track daily").
+					WithDetails(map[string]any{"channel": req.Channel, "line": req.Line})
+			}
+			return model.Release{}, apperrors.New(apperrors.E7001, "unsupported release line").WithDetails(map[string]any{"line": req.Line})
+		}
+	} else {
+		if req.Line == "" {
+			req.Line = "stable"
+		}
+		if req.Line == rules.SnapshotLine {
+			return model.Release{}, apperrors.New(apperrors.E7001,
+				"master release line cannot be combined with --track stable").
+				WithDetails(map[string]any{"channel": req.Channel, "line": req.Line})
+		}
+		if req.Line != "stable" && !stableRe.MatchString(req.Line) {
+			return model.Release{}, apperrors.New(apperrors.E7001, "unsupported stable release line (expected stable or n<major>.<minor>, e.g. n9.1)").
 				WithDetails(map[string]any{"line": req.Line})
 		}
-		return model.Release{}, apperrors.New(apperrors.E7001, "unsupported release line").WithDetails(map[string]any{"line": req.Line})
 	}
 
 	client := r.Client
@@ -287,13 +331,27 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 			return model.Release{}, err
 		}
 	}
-	name, err := r.assetName(req)
-	if err != nil {
-		return model.Release{}, err
-	}
-	release, chosen, err := r.resolveUpstreamRelease(ctx, client, rules, name)
-	if err != nil {
-		return model.Release{}, err
+	var (
+		release      *gh.RepositoryRelease
+		chosen       *gh.ReleaseAsset
+		name         string
+		resolvedLine = req.Line
+	)
+	if req.Channel == "stable" && req.Line == "stable" {
+		release, chosen, resolvedLine, err = r.resolveLatestStableRelease(ctx, client, rules, req)
+		if err != nil {
+			return model.Release{}, err
+		}
+		name = chosen.GetName()
+	} else {
+		name, err = r.assetName(req)
+		if err != nil {
+			return model.Release{}, err
+		}
+		release, chosen, err = r.resolveUpstreamRelease(ctx, client, rules, name)
+		if err != nil {
+			return model.Release{}, err
+		}
 	}
 	rawDigest := strings.TrimSpace(chosen.GetDigest())
 	digest := strings.ToLower(rawDigest)
@@ -308,10 +366,15 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (model.Release, err
 			WithDetails(map[string]any{"asset": name}).WithCause(err.Error())
 	}
 
+	releaseTag := release.GetTagName()
+	if req.Channel == "stable" && resolvedLine != "" {
+		releaseTag = resolvedLine
+	}
+
 	out := model.Release{
 		Schema: model.ReleaseSchema, Provider: ProviderID,
-		Repository: rules.Owner + "/" + rules.Repo, Channel: "daily",
-		ReleaseTag: release.GetTagName(), ReleaseID: fmt.Sprintf("%d", release.GetID()),
+		Repository: rules.Owner + "/" + rules.Repo, Channel: req.Channel,
+		ReleaseTag: releaseTag, ReleaseID: fmt.Sprintf("%d", release.GetID()),
 		PublishedAt: release.GetPublishedAt().UTC().Format(time.RFC3339), PinnedAt: r.now().UTC().Format(time.RFC3339),
 		AssetName: name, AssetURL: assetURL, AssetSHA256: digest,
 		Variant: req.Variant, Linkage: req.Linkage, Target: req.Target,
@@ -394,6 +457,110 @@ func findAssetByName(assets []*gh.ReleaseAsset, name string) *gh.ReleaseAsset {
 		}
 	}
 	return nil
+}
+
+func (r *Resolver) resolveLatestStableRelease(ctx context.Context, client *gh.Client, rules Rules, req Request) (*gh.RepositoryRelease, *gh.ReleaseAsset, string, error) {
+	matcher, err := stableAssetMatcher(rules, req)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	release, resp, err := client.Repositories.GetReleaseByTag(ctx, rules.Owner, rules.Repo, rules.Tag)
+	if err != nil {
+		if resp != nil && resp.StatusCode == http.StatusNotFound && rules.Tag == DefaultTag {
+			if fbRel, fbAsset, fbLine, ok := r.fallbackLatestStableRelease(ctx, client, rules, matcher); ok {
+				return fbRel, fbAsset, fbLine, nil
+			}
+		}
+		return nil, nil, "", classifyGitHubError(ctx, rules, resp, err)
+	}
+	if release.GetDraft() || release.GetPrerelease() {
+		return nil, nil, "", apperrors.New(apperrors.E3007, "upstream release is not stable")
+	}
+	if release.GetID() <= 0 || release.GetPublishedAt().IsZero() {
+		return nil, nil, "", apperrors.New(apperrors.E3010, "upstream release metadata is incomplete").
+			WithDetails(map[string]any{"tag": release.GetTagName()})
+	}
+	if chosen, line := pickHighestStableAsset(release.Assets, matcher); chosen != nil {
+		return release, chosen, line, nil
+	}
+	if rules.Tag == DefaultTag {
+		if fbRel, fbAsset, fbLine, ok := r.fallbackLatestStableRelease(ctx, client, rules, matcher); ok {
+			return fbRel, fbAsset, fbLine, nil
+		}
+	}
+	return nil, nil, "", apperrors.New(apperrors.E3003, "no matching stable release asset found in upstream release").
+		WithDetails(map[string]any{"target": req.Target, "variant": req.Variant, "linkage": req.Linkage, "release": rules.Tag})
+}
+
+func (r *Resolver) fallbackLatestStableRelease(ctx context.Context, client *gh.Client, rules Rules, matcher *regexp.Regexp) (*gh.RepositoryRelease, *gh.ReleaseAsset, string, bool) {
+	if latest, _, err := client.Repositories.GetLatestRelease(ctx, rules.Owner, rules.Repo); err == nil && isUsableRelease(latest) {
+		if asset, line := pickHighestStableAsset(latest.Assets, matcher); asset != nil {
+			return latest, asset, line, true
+		}
+	}
+	releases, _, err := client.Repositories.ListReleases(ctx, rules.Owner, rules.Repo, &gh.ListOptions{PerPage: 10})
+	if err != nil {
+		return nil, nil, "", false
+	}
+	for _, rel := range releases {
+		if !isUsableRelease(rel) {
+			continue
+		}
+		if asset, line := pickHighestStableAsset(rel.Assets, matcher); asset != nil {
+			return rel, asset, line, true
+		}
+	}
+	return nil, nil, "", false
+}
+
+func stableAssetMatcher(rules Rules, req Request) (*regexp.Regexp, error) {
+	target, ok := rules.TargetDir[req.Target]
+	if !ok {
+		return nil, apperrors.New(apperrors.E3003, "target not allowed by rules").WithDetails(map[string]any{"target": req.Target})
+	}
+	ext, ok := rules.Extensions[req.Target]
+	if !ok {
+		return nil, apperrors.New(apperrors.E3003, "extension not configured for target").WithDetails(map[string]any{"target": req.Target})
+	}
+	linkageSuffix := ""
+	if req.Linkage == "shared" {
+		linkageSuffix = "-shared"
+	}
+	pattern := fmt.Sprintf(`^ffmpeg-n([0-9]+)\.([0-9]+)-latest-%s-%s%s-([0-9]+)\.([0-9]+)%s$`,
+		regexp.QuoteMeta(target), regexp.QuoteMeta(req.Variant), regexp.QuoteMeta(linkageSuffix), regexp.QuoteMeta(ext))
+	return regexp.Compile(pattern)
+}
+
+func pickHighestStableAsset(assets []*gh.ReleaseAsset, matcher *regexp.Regexp) (*gh.ReleaseAsset, string) {
+	var (
+		bestAsset *gh.ReleaseAsset
+		bestLine  string
+		bestMaj   = -1
+		bestMin   = -1
+	)
+	for _, a := range assets {
+		if a == nil {
+			continue
+		}
+		m := matcher.FindStringSubmatch(a.GetName())
+		if len(m) != 5 {
+			continue
+		}
+		if m[1] != m[3] || m[2] != m[4] {
+			continue
+		}
+		maj, err1 := strconv.Atoi(m[1])
+		min, err2 := strconv.Atoi(m[2])
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		if maj > bestMaj || (maj == bestMaj && min > bestMin) {
+			bestMaj, bestMin = maj, min
+			bestAsset = a
+			bestLine = fmt.Sprintf("n%d.%d", maj, min)
+		}
+	}
+	return bestAsset, bestLine
 }
 
 func classifyGitHubError(ctx context.Context, rules Rules, resp *gh.Response, err error) error {

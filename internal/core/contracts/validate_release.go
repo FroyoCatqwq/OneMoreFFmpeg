@@ -30,10 +30,10 @@ func validateRelease(raw []byte) error {
 			return apperrors.New(apperrors.E7003, "release field is required").WithDetails(map[string]any{"field": field})
 		}
 	}
-	// Custom-provider pins always use the daily channel; stable-line catalogs
-	// no longer exist.
-	if release.Channel != "daily" {
-		return apperrors.New(apperrors.E7003, "release channel must be daily")
+	switch release.Channel {
+	case "daily", "stable":
+	default:
+		return apperrors.New(apperrors.E7003, "release channel must be daily or stable")
 	}
 	// D1: a floating `latest` tag is only acceptable when the record also
 	// carries an immutable release id plus the published time and asset hash.
@@ -68,9 +68,9 @@ func validateRelease(raw []byte) error {
 		return apperrors.New(apperrors.E7003, "release linkage must be static, shared or unknown")
 	}
 	switch release.Target {
-	case "win64", "linux64":
+	case "win64", "linux64", "linuxarm64", "macos-arm64":
 	default:
-		return apperrors.New(apperrors.E7003, "release target must be win64 or linux64")
+		return apperrors.New(apperrors.E7003, "release target must be win64, linux64, linuxarm64 or macos-arm64")
 	}
 	switch release.LicenseHint {
 	case "gpl", "lgpl", "nonfree", "custom":
@@ -91,6 +91,23 @@ func validateRelease(raw []byte) error {
 	// checksums_url may appear alone. The reverse (sha256 without URL) is invalid.
 	if release.ChecksumsSHA256 != "" && release.ChecksumsURL == "" {
 		return apperrors.New(apperrors.E7003, "release checksums_sha256 requires checksums_url")
+	}
+	for _, comp := range release.CompanionAssets {
+		if comp.Name == "" || comp.AssetName == "" || comp.AssetURL == "" || comp.AssetSHA256 == "" {
+			return apperrors.New(apperrors.E7003, "release companion_assets entry is incomplete")
+		}
+		if !safeAssetName(comp.AssetName) {
+			return apperrors.New(apperrors.E7003, "release companion asset_name must be a bare file name").WithDetails(map[string]any{"asset": comp.AssetName})
+		}
+		if !isHTTPS(comp.AssetURL) {
+			return apperrors.New(apperrors.E7003, "release companion asset_url must be http(s)")
+		}
+		if !sha256Pattern.MatchString(comp.AssetSHA256) {
+			return apperrors.New(apperrors.E7003, "release companion asset_sha256 must be lowercase hex")
+		}
+		if comp.ChecksumsURL != "" && !isHTTPS(comp.ChecksumsURL) {
+			return apperrors.New(apperrors.E7003, "release companion checksums_url must be http(s)")
+		}
 	}
 	return nil
 }
@@ -124,6 +141,11 @@ func validateArtifact(raw []byte, data map[string]any) error {
 	}
 	if !isAbsoluteLike(artifact.LocalPath) {
 		return apperrors.New(apperrors.E7003, "artifact local_path must be absolute")
+	}
+	for name, compPath := range artifact.CompanionPaths {
+		if name == "" || !isAbsoluteLike(compPath) {
+			return apperrors.New(apperrors.E7003, "artifact companion_paths entries must have non-empty names and absolute paths")
+		}
 	}
 	if err := validateWarnings(artifact.Warnings); err != nil {
 		return err

@@ -16,7 +16,7 @@ var takesValue = map[string]bool{
 	"--config": true, "-c": true, "--log-level": true,
 	"--dir": true, "--roots": true, "--max-depth": true, "--max-files": true,
 	"--timeout": true, "--probe-timeout": true,
-	"--provider": true, "--target": true, "--variant": true,
+	"--provider": true, "--track": true, "--target": true, "--variant": true,
 	"--linkage": true,
 	"--release": true, "--artifact": true, "--root": true, "--journal": true,
 	"--id": true, "--url": true, "--sha256": true, "--checksums-url": true,
@@ -225,7 +225,7 @@ func rejectOfflineResolveFlags(cmd *urfave.Command) error {
 	if strings.TrimSpace(cmd.String("release")) == "" {
 		return nil
 	}
-	for _, name := range []string{"provider", "target", "variant", "linkage", "release-line"} {
+	for _, name := range []string{"provider", "track", "target", "variant", "linkage", "release-line"} {
 		if cmd.IsSet(name) {
 			return apperrors.New(apperrors.E1001, "--release cannot be combined with provider resolve flags").
 				WithDetails(map[string]any{"flag": "--" + name})

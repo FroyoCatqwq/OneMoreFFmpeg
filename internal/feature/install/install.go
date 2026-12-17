@@ -24,17 +24,18 @@ import (
 type ProgressFactory func(label string, total int64) output.Progress
 
 type Options struct {
-	DataRoot    string
-	Release     model.Release
-	ArchivePath string
-	Apply       bool
-	Force       bool
-	NoCurrent   bool
-	EmitLock    bool
-	Now         func() time.Time
-	Runner      ffexec.Runner
-	Progress    ProgressFactory
-	Stage       func(string)
+	DataRoot          string
+	Release           model.Release
+	ArchivePath       string
+	CompanionArchives map[string]string
+	Apply             bool
+	Force             bool
+	NoCurrent         bool
+	EmitLock          bool
+	Now               func() time.Time
+	Runner            ffexec.Runner
+	Progress          ProgressFactory
+	Stage             func(string)
 }
 
 // Run installs one archive. Without Apply it only validates and previews.
@@ -59,6 +60,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		now = opts.Now
 	}
 
+	releaseChannel := normalizeReleaseChannel(opts.Release.Channel)
 	targetDir := targetDir(opts.DataRoot, opts.Release)
 	preview := model.InstallData{
 		Schema:          model.InstallSchema,
@@ -67,6 +69,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		CurrentPointer:  currentType(opts.DataRoot, targetDir),
 		Provider:        opts.Release.Provider,
 		Repository:      opts.Release.Repository,
+		Channel:         releaseChannel,
 		ReleaseTag:      opts.Release.ReleaseTag,
 		AssetSHA256:     opts.Release.AssetSHA256,
 		LicenseHint:     opts.Release.LicenseHint,
@@ -80,6 +83,9 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		}
 		if strings.EqualFold(existing.Installation.AssetSHA256, opts.Release.AssetSHA256) && !opts.Force {
 			data := existing.Installation
+			if strings.TrimSpace(data.Channel) == "" {
+				data.Channel = releaseChannel
+			}
 			data.DryRun = !opts.Apply
 			data.JournalID = ""
 			data.AlreadyInstalled = true
@@ -161,7 +167,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 					}
 				}
 				data.JournalID = journalID
-				if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: data}); err != nil {
+				if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Channel: data.Channel, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: data}); err != nil {
 					return failReuse(err)
 				}
 				recordEntry.Status = journal.StatusCommitted
@@ -207,6 +213,57 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 			"expected": opts.Release.AssetSHA256,
 			"actual":   copySum,
 		})
+	}
+	type stagedCompanion struct {
+		name        string
+		displayName string
+		privatePath string
+	}
+	var privateCompanions []stagedCompanion
+	defer func() {
+		for _, c := range privateCompanions {
+			_ = os.Remove(c.privatePath)
+		}
+	}()
+	for _, comp := range opts.Release.CompanionAssets {
+		compPath := strings.TrimSpace(opts.CompanionArchives[comp.Name])
+		if compPath == "" {
+			if comp.Optional {
+				continue
+			}
+			return model.InstallData{}, apperrors.New(apperrors.E7007, "companion archive file is missing").
+				WithDetails(map[string]any{"companion": comp.Name, "asset": comp.AssetName})
+		}
+		if !filepath.IsAbs(compPath) {
+			return model.InstallData{}, apperrors.New(apperrors.E7001, "companion archive path must be absolute").
+				WithDetails(map[string]any{"companion": comp.Name})
+		}
+		compFormat := archive.FormatFor(compPath)
+		if compFormat == "" {
+			return model.InstallData{}, apperrors.New(apperrors.E5001, "unsupported companion archive format").
+				WithDetails(map[string]any{"companion": comp.Name, "archive": filepath.Base(compPath)})
+		}
+		if compStat, statErr := os.Stat(compPath); statErr != nil || compStat.IsDir() {
+			return model.InstallData{}, apperrors.New(apperrors.E7007, "companion archive file does not exist").
+				WithDetails(map[string]any{"companion": comp.Name, "path": compPath})
+		}
+		if opts.Stage != nil {
+			opts.Stage("verifying companion archive " + filepath.Base(compPath) + "...")
+		}
+		privComp := filepath.Join(tmpRoot, journalID+".companion."+safeComponent(comp.Name)+"."+compFormat)
+		compSum, err := copyAndHashFile(ctx, compPath, privComp)
+		if err != nil {
+			return model.InstallData{}, err
+		}
+		privateCompanions = append(privateCompanions, stagedCompanion{
+			name:        comp.Name,
+			displayName: filepath.Base(compPath),
+			privatePath: privComp,
+		})
+		if compSum != strings.ToLower(strings.TrimSpace(comp.AssetSHA256)) {
+			return model.InstallData{}, apperrors.New(apperrors.E4002, "companion archive does not match the pinned sha256").
+				WithDetails(map[string]any{"companion": comp.Name, "expected": comp.AssetSHA256, "actual": compSum})
+		}
 	}
 	journalDir := filepath.Join(opts.DataRoot, "journal")
 	recordEntry := journal.Record{ID: journalID, Action: "install", Status: journal.StatusPending, Target: targetDir,
@@ -316,10 +373,22 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	if err := extractArchiveWithProgress(ctx, privateArchive, filepath.Base(opts.ArchivePath), extractDir, opts.Progress); err != nil {
 		return fail(err)
 	}
+	searchRoots := make([]string, 0, 1+len(privateCompanions))
+	for _, comp := range privateCompanions {
+		compExtract := filepath.Join(tempDir, "companion-"+safeComponent(comp.name))
+		if err := os.MkdirAll(compExtract, 0o755); err != nil {
+			return fail(apperrors.New(apperrors.E5009, "companion extract directory cannot be created").WithCause(err.Error()))
+		}
+		if err := extractArchiveWithProgress(ctx, comp.privatePath, comp.displayName, compExtract, opts.Progress); err != nil {
+			return fail(err)
+		}
+		searchRoots = append(searchRoots, compExtract)
+	}
 	binDir, err := findBinDir(extractDir)
 	if err != nil {
 		return fail(err)
 	}
+	searchRoots = append([]string{binDir}, searchRoots...)
 
 	stage := filepath.Join(tempDir, "stage")
 	if err := os.MkdirAll(filepath.Join(stage, "bin"), 0o755); err != nil {
@@ -327,7 +396,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	}
 	stagedBins := make(map[string]string, 3)
 	for _, name := range []string{"ffmpeg", "ffprobe", "ffplay"} {
-		source := ffexec.FindBinary(binDir, name)
+		source := findBinaryInRoots(searchRoots, name)
 		if source == "" {
 			if name == "ffplay" {
 				continue
@@ -354,6 +423,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		CurrentPointer:  model.CurrentMissing,
 		Provider:        opts.Release.Provider,
 		Repository:      opts.Release.Repository,
+		Channel:         releaseChannel,
 		ReleaseTag:      opts.Release.ReleaseTag,
 		AssetSHA256:     opts.Release.AssetSHA256,
 		Binaries:        binaries,
@@ -370,7 +440,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 	if err := validateBinaries(ctx, opts.Runner, stage); err != nil {
 		return fail(err)
 	}
-	if err := writeRecord(stage, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: installRecord}); err != nil {
+	if err := writeRecord(stage, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Channel: releaseChannel, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: installRecord}); err != nil {
 		return fail(err)
 	}
 	if opts.EmitLock {
@@ -396,7 +466,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		installRecord.CurrentPointer = pointer
 	}
 	// Refresh the record with the final pointer type.
-	if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: installRecord}); err != nil {
+	if err := writeRecord(targetDir, record{Schema: "onemoreffmpeg.install-record/v1", InstalledAt: now().UTC().Format(time.RFC3339), AssetName: opts.Release.AssetName, Channel: releaseChannel, Variant: opts.Release.Variant, Linkage: opts.Release.Linkage, Target: opts.Release.Target, Installation: installRecord}); err != nil {
 		return fail(err)
 	}
 	// Keep the quarantine so `journal rollback` can restore the previous install.

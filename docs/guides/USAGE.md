@@ -225,13 +225,14 @@ one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264 --verify
 
 ## 4. 默认官方 provider + 自定义 provider
 
-`resolve` 不带 `--provider` 时默认使用内置 **official** provider（未指定 `--target` 时会自动匹配当前主机平台：`win64` 或 `linux64`）：查询 FFmpeg-Builds 的 `latest` release，选 master 最新快照 / gpl / static / x86_64 资产。稳定版（`n*`）暂不支持；系统要求请查看上游 README（warning 会给出链接）。
+`resolve` 不带 `--provider` 时在 Windows/Linux 默认使用内置 **official** provider（自动匹配 `win64` / `linux64` / `linuxarm64`），在 macOS 14+ Apple Silicon 默认使用内置 **martin-riedl** provider（`macos-arm64` GPLv3 静态构建；Linux 亦可通过 `--provider martin-riedl --allow-nonfree` 选用）。默认拉取每日构建版（`--track daily`），也可通过实验性 `--track stable` / `--release-line stable|n9.1` 拉取上游稳定版（每日构建版与稳定版可互相切换但不能共存）。系统要求请查看上游 README / 页面（warning 会给出链接）。
 
 ```powershell
 one-more-ffmpeg resolve --json | Out-File -Encoding utf8 .\release.json
+one-more-ffmpeg resolve --track stable --json | Out-File -Encoding utf8 .\release-stable.json
 ```
 
-也可以注册自己的 URL + SHA-256（直链模式）或自建索引目录（目录模式，支持 http/https，`official` 与 `custom` ID 保留不可用）：
+也可以注册自己的 URL + SHA-256（直链模式）或自建索引目录（目录模式，支持 http/https，`official`、`martin-riedl` 与 `custom` ID 保留不可用）：
 
 ```powershell
 one-more-ffmpeg provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --json
