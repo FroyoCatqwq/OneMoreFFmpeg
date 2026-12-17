@@ -43,7 +43,7 @@ def test_version_envelope_is_complete(cli):
     assert data["name"] == "OneMoreFFmpeg"
     assert data["version"]
     assert data["go_version"].startswith("go1.")
-    assert data["os"] in ("windows", "linux")
+    assert data["os"] in ("windows", "linux", "darwin")
     assert data["arch"] in ("amd64", "arm64")
 
 

@@ -46,7 +46,7 @@ def test_version_and_envelope(cli):
     data = result.data()
     assert data["schema"] == "onemoreffmpeg.version/v1"
     assert data["name"] == "OneMoreFFmpeg"
-    assert data["os"] in ("windows", "linux")
+    assert data["os"] in ("windows", "linux", "darwin")
 
 
 def test_unknown_command_is_usage_error(cli):
