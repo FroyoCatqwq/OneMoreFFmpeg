@@ -46,8 +46,6 @@ jobs:
         run: |
           ref="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
           version="${ref#v}"
-          echo "tag=$ref" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
           # SemVer: X.Y.Z or X.Y.Z-preN (prerelease). Reject 1..0 / 1.0. / v-pre.
           if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
             echo "invalid semver version: $version (expected X.Y.Z or X.Y.Z-preN)" >&2
@@ -59,9 +57,13 @@ jobs:
           else
             channel="stable"
           fi
-          echo "series=$series" >> "$GITHUB_OUTPUT"
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
-          echo "notes_path=docs/releases/${channel}/${series}/release-${ref}.md" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=$ref"
+            echo "version=$version"
+            echo "series=$series"
+            echo "channel=$channel"
+            echo "notes_path=docs/releases/${channel}/${series}/release-${ref}.md"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Verify release notes exist
         shell: bash
