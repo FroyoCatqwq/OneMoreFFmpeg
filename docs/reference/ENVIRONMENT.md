@@ -23,7 +23,11 @@
 
 Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_DIR` / `ONE_MORE_FFMPEG_DIR` / `LAE_FFMPEG_DIR`）报告，进程环境中诸如 `ffmpeg_dir` 的小写写法也会被识别并归一到规范名。
 
-默认作用域为用户级。`env set/unset --system` 切换到系统级（Windows HKLM 系统环境；Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。授权：已提权（root/Administrator）直接放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（consent 不能替代提权），否则 `OMF-E6003`。工具绝不自动提权。权限模型与系统要求见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
+默认作用域为用户级。`env set/unset --system` 切换到系统级（Windows HKLM 系统环境；Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。
+
+授权：已提权（root/Administrator）直接放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（consent 不能替代提权），否则 `OMF-E6003`。工具绝不自动提权。
+
+权限模型与系统要求见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
 
 ### 1.1 data root 解析
 
@@ -142,7 +146,8 @@ Chocolatey
 
 - 不改 `/etc/profile`；
 - 不改 `/etc/environment`；
-- 在 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块（可用 `--no-shell-rc` 跳过），系统级写 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`（若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）；
+- 在 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块（可用 `--no-shell-rc` 跳过），
+  系统级写 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`（若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）；
 - 不要求 root（用户级）；
 - 在 `~/.local/bin` 创建受管 shims（`ffmpeg` / `ffprobe` / `ffplay` / `one-more-ffmpeg`）；
 
@@ -205,7 +210,9 @@ one-more-ffmpeg doctor --json
 
 完整参数与 JSON 字段以 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) §4.11 为准。
 
-Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / pointer_file、Linux shim / shell rc 与 journal 细则见 [`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)。错误码见 [`ERROR_CODES.md`](ERROR_CODES.md)，`env status` / `doctor` 输出形状见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)。
+Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / pointer_file、Linux shim / shell rc 与 journal 细则见 [`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)。
+
+错误码见 [`ERROR_CODES.md`](ERROR_CODES.md)，`env status` / `doctor` 输出形状见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)。
 
 `doctor` 的检查项（`platform_baseline` / `data_root` / `current_exists` / `trio_valid` / `path_contains_current` / `no_pending_journal`，及条件性的 `journals_readable`）以 [`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md) §9 为准。
 
@@ -231,7 +238,10 @@ Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / poin
 }
 ```
 
-字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，具体键随 action 而定，例如 `scope`、`*_previous`、`shell_rc_backup`、`shim_*` 以及 Windows 自别名/垫片键 `win_self_alias_{path,present,managed,target}` 与 `win_self_shim_{path,present,managed,body}`）。**没有** `operations[]` 或 `rollback_supported` 字段——命令输出形状见 `docs/reference/schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（它们是命令的 `data` 载荷，不是 journal 文件本身的样例）。
+字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，具体键随 action 而定，例如 `scope`、`*_previous`、`shell_rc_backup`、`shim_*` 以及 Windows 自别名/垫片键 `win_self_alias_{path,present,managed,target}` 与 `win_self_shim_{path,present,managed,body}`）。
+
+**没有** `operations[]` 或 `rollback_supported` 字段——
+命令输出形状见 `docs/reference/schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（它们是命令的 `data` 载荷，不是 journal 文件本身的样例）。
 
 规则：
 

@@ -14,10 +14,18 @@
 OneMoreFFmpeg 是本机 CLI 工具，安全边界如下（细则见 [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) 与 [`SYSTEM_REQUIREMENTS.md`](docs/reference/SYSTEM_REQUIREMENTS.md)）：
 
 - **数据目录信任**：`<data-root>` 为用户私有目录，应由操作系统权限保护，切勿置于共享可写目录。
-- **变更安全（Dry-Run 与事务锁）**：常规写入命令（`install` / `uninstall` / `env` / `provider add` / `journal rollback` / `update`）默认 dry-run，需显式 `--apply`；写入操作通过 `<data-root>/.transaction.lock` 串行互斥，`selfupdate` 使用独立 `.update.lock`。
-- **网络与校验**：所有下载强制 SHA-256 校验及大小/重定向上限；控制平面 API 强制 HTTPS，自定义 URL 禁止跨重定向 `https -> http` 降级；自定义 URL 安全边界见 [`CUSTOM_URL_SPEC.md`](docs/reference/CUSTOM_URL_SPEC.md)。
-- **解压与受管文件防护**：解压拒绝绝对路径、`..`、符号链接与保留名，并限制条目数、体积与压缩比；Windows 受管别名（`.exe` 硬链接 / `.cmd`）操作前锚定自身目录、阻断符号链接/Junction 并实时核验文件身份，遇用户独立文件以 `OMF-E6007` 中止。
-- **nonfree 与外部集成边界**：`nonfree` 仅限本地使用，二进制不随公开 Release 分发；外部集成仅通过 CLI 可执行文件与冻结 JSON 信封交互（见 [`INTEGRATION.md`](docs/guides/INTEGRATION.md)）。
+- **变更安全（Dry-Run 与事务锁）**：
+  - 常规写入命令（`install` / `uninstall` / `env` / `provider add` / `journal rollback` / `update`）默认 dry-run，需显式 `--apply`；
+  - 写入操作通过 `<data-root>/.transaction.lock` 串行互斥，`selfupdate` 使用独立 `.update.lock`。
+- **网络与校验**：
+  - 所有下载强制 SHA-256 校验及大小/重定向上限；控制平面 API 强制 HTTPS，自定义 URL 禁止跨重定向 `https -> http` 降级；
+  - 自定义 URL 安全边界见 [`CUSTOM_URL_SPEC.md`](docs/reference/CUSTOM_URL_SPEC.md)。
+- **解压与受管文件防护**：
+  - 解压拒绝绝对路径、`..`、符号链接与保留名，并限制条目数、体积与压缩比；
+  - Windows 受管别名（`.exe` 硬链接 / `.cmd`）操作前锚定自身目录、阻断符号链接/Junction 并实时核验文件身份，遇用户独立文件以 `OMF-E6007` 中止。
+- **nonfree 与外部集成边界**：
+  - `nonfree` 仅限本地使用，二进制不随公开 Release 分发；
+  - 外部集成仅通过 CLI 可执行文件与冻结 JSON 信封交互（见 [`INTEGRATION.md`](docs/guides/INTEGRATION.md)）。
 
 ## 已知限制
 

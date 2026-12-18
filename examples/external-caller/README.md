@@ -23,4 +23,5 @@ $env:OMF_BINARY = "C:\path\one-more-ffmpeg.exe"; ./call_omf.ps1
 - 按退出码（`0` 成功 / `2` 用法与契约错误 / `1` 运行期错误 / `130` 取消）及错误 `code` 分支，勿解析人类文本；
 - 推荐序列：`version --json` → `doctor --json`（检查 `data.healthy`）→ `detect --json` → `capabilities --dir <root> --only encoders --no-cache --json`。
 
-完整契约细则与只读/写入语义见 [`INTEGRATION.md`](../../docs/guides/INTEGRATION.md)、[`CLI_SCHEMA.md`](../../docs/reference/CLI_SCHEMA.md) 与 [`ERROR_CODES.md`](../../docs/reference/ERROR_CODES.md)。
+完整契约细则与只读/写入语义见 [`INTEGRATION.md`](../../docs/guides/INTEGRATION.md)、
+[`CLI_SCHEMA.md`](../../docs/reference/CLI_SCHEMA.md) 与 [`ERROR_CODES.md`](../../docs/reference/ERROR_CODES.md)。

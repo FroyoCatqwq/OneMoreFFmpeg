@@ -4,7 +4,11 @@
 > Date: 2026-12-18
 > Project license: GPL-3.0-only (see root LICENSE)
 
-This file lists runtime and test Go modules recorded in `go.mod` / `go list -m all`. License texts are copied under `third_party/licenses/` where available. Keep this list in sync whenever `go.mod` changes. Automated license checking via CI is planned for v1.4.0.
+This file lists runtime and test Go modules recorded in `go.mod` / `go list -m all`.
+
+License texts are copied under `third_party/licenses/` where available.
+
+Keep this list in sync whenever `go.mod` changes.Automated license checking via CI is planned for v1.4.0.
 
 | Module | Version | Detected license | License text |
 |---|---|---|---|

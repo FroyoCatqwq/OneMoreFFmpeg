@@ -18,11 +18,16 @@ CLI 外部契约保持冻结：`--json` 字段、错误码、数据目录布局�
 └─ config.toml
 ```
 
-该布局在 `v0.6`–`v1.3+` 保持兼容；配置文件（TOML 1.1，`schema = "onemoreffmpeg.config/v1"`）按严格模式解析，未知字段会被拒绝，请对照 [`config.example.toml`](../../config.example.toml) 与 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
+该布局在 `v0.6`–`v1.3+` 保持兼容；
+
+配置文件（TOML 1.1，`schema = "onemoreffmpeg.config/v1"`）按严格模式解析，未知字段会被拒绝，
+请对照 [`config.example.toml`](../../config.example.toml) 与 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
 
 ## 2. 事务与环境异常恢复
 
-所有写操作（`install` / `uninstall` / `upgrade` / `env set|unset`）均写入 journal 并由 `<data-root>/.transaction.lock` 串行化（无正在运行的写命令前勿手工删除锁文件）。当 `doctor` 提示不健康或存在 `pending` 记录时：
+所有写操作（`install` / `uninstall` / `upgrade` / `env set|unset`）均写入 journal 并由 `<data-root>/.transaction.lock` 串行化（无正在运行的写命令前勿手工删除锁文件）。
+
+当 `doctor` 提示不健康或存在 `pending` 记录时：
 
 ```bash
 omf doctor                                      # 1. 诊断现状
@@ -33,7 +38,8 @@ omf one-install --force                         # 4. 干净重装并重建环境
 ffmpeg -version && omf doctor
 ```
 
-彻底清理 data-root 前，请先执行 `omf uninstall --unset-env --apply`（或 `omf one-uninstall`）与 `omf completion uninstall`，再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux/macOS）。
+彻底清理 data-root 前，请先执行 `omf uninstall --unset-env --apply`（或 `omf one-uninstall`）与 `omf completion uninstall`，
+再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux/macOS）。
 
 ## 3. `v1.2 → v1.3`（含 `v1.3.1`–`v1.3.4`）升级要点
 

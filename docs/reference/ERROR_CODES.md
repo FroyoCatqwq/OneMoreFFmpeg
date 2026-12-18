@@ -112,7 +112,9 @@ OMF-Wxxxx  警告码（不导致命令失败）
 - 只有所有能力命令都失败或缓存/输出不可用时才返回整体错误；
 - 当前实现：单个命令失败 → `OMF-W1002`；19 个能力命令全部失败 → `OMF-E2001` 且不写缓存；`-h <topic>` 未命中 → 该命令 `ok=false` + `OMF-W1002`，整体仍成功；
 - `OMF-E2002` / `OMF-E2003` / `OMF-E2004` / `OMF-E2006` 为保留码：当前解析器对未知行降级为 `OMF-W1002`，缓存读取失败降级为 `OMF-W1003`，缓存写入失败降级为 `OMF-W1007`，不单独使用这些码。
-- `OMF-E2005` 仅用于 `-h <topic>` 的 help topic 校验；`capabilities --only <kind>` 的 kind 不在支持列表属于非法枚举值，使用 `OMF-E7005`（退出 2），不复用 `E2005`。
+- `OMF-E2005` 仅用于 `-h <topic>` 的 help topic 校验；
+
+  `capabilities --only <kind>` 的 kind 不在支持列表属于非法枚举值，使用 `OMF-E7005`（退出 2），不复用 `E2005`。
 
 ---
 
@@ -186,11 +188,17 @@ OMF-Wxxxx  警告码（不导致命令失败）
 
 说明：
 
-- `journal rollback` / `env rollback` 的 journal id 强制白名单（拒绝 `..` 与路径分隔符）；id 非法、记录不存在或读取/解析失败统一 `OMF-E6005`（退出 1），dry-run 预览同样先校验；
+- `journal rollback` / `env rollback` 的 journal id 强制白名单（拒绝 `..` 与路径分隔符）；
+
+  id 非法、记录不存在或读取/解析失败统一 `OMF-E6005`（退出 1），dry-run 预览同样先校验；
 - 记录已回滚（`rolled-back`）、action 不在支持列表，或 `env rollback` 指向非 env 记录，属于用法错误 `OMF-E7001`（退出 2），不复用 `E6005`。
-- 系统级授权模型：进程已提权（Linux root / Windows Administrator）直接放行；未提权时 dry-run 需 `--authorize-system` 才预览，而 **`--apply` 必须真正提权**（`--authorize-system` 只记录同意、不能替代提权），否则 `OMF-E6003`。工具绝不自动 `sudo`/提权；非管理员被拒绝并告知用 sudo/管理员运行。
+- 系统级授权模型：进程已提权（Linux root / Windows Administrator）直接放行；
+
+  未提权时 dry-run 需 `--authorize-system` 才预览，而 **`--apply` 必须真正提权**（`--authorize-system` 只记录同意、不能替代提权），否则 `OMF-E6003`。工具绝不自动 `sudo`/提权；非管理员被拒绝并告知用 sudo/管理员运行。
 - `doctor` 默认退出 0；`--strict` 在 `healthy=false` 时返回 `OMF-E6006`（退出 1），报告置于 `details.report`。
-- `OMF-E6009` 为跨进程锁竞争（含 `install`/`uninstall`/`upgrade`/`one-key-*`/`env`/`journal rollback` 的 data-root 事务锁、`provider add` 的 `providers.toml.lock` 及 `selfupdate` 的 `.update.lock`）；锁是 OS 级 advisory lock（绑定文件描述符、崩溃由内核释放），活跃锁等待超时返回该码。
+- `OMF-E6009` 为跨进程锁竞争（含 `install`/`uninstall`/`upgrade`/`one-key-*`/`env`/`journal rollback` 的 data-root 事务锁、`provider add` 的 `providers.toml.lock` 及 `selfupdate` 的 `.update.lock`）；
+
+  锁是 OS 级 advisory lock（绑定文件描述符、崩溃由内核释放），活跃锁等待超时返回该码。
 
 ---
 

@@ -2,12 +2,15 @@
 
 > **文档定位**：`/v1` JSON 契约基准与 29 份黄金示例索引 · **契约版本**：`v1.3.4`（23 个冻结命令 / 24 个 `/v1` schema） · **权威规范**：[`CLI_SCHEMA.md`](../CLI_SCHEMA.md) · [`ERROR_CODES.md`](../ERROR_CODES.md) · [`contract.schema.json`](contract.schema.json)
 
-本目录存放 CLI stdout JSON 的 `/v1` 黄金示例与机器可读的 JSON Schema Draft 2020-12 定义，由 `internal/core/contracts`（`freeze_test.go`、`audit_contract_test.go`、`TestValidateExamples`、`TestGoldenExamplesCoverEveryFrozenCommand`、`TestAuditP1_SchemasReadmeMatchesFrozenCounts` 与 `TestGoldenExamplesValidateAgainstJSONSchema`）在 CI 中持续守护。
+本目录存放 CLI stdout JSON 的 `/v1` 黄金示例与机器可读的 JSON Schema Draft 2020-12 定义，
+由 `internal/core/contracts`（`freeze_test.go`、`audit_contract_test.go`、`TestValidateExamples`、`TestGoldenExamplesCoverEveryFrozenCommand`、`TestAuditP1_SchemasReadmeMatchesFrozenCounts` 与 `TestGoldenExamplesValidateAgainstJSONSchema`）在 CI 中持续守护。
 
 ## 说明
 
 - 全部 **23 个冻结命令** 与 **24 个 `data.schema`**（均为 `/v1`）均有对应样例，字段语义以 [`CLI_SCHEMA.md`](../CLI_SCHEMA.md) 为准，错误码以 [`ERROR_CODES.md`](../ERROR_CODES.md) 为准；
-- `provider-resolve.example.json` 展示自定义 direct 模式的完整 pin 形状（SHA-256 为示例占位值）；所有样例均通过字段级校验（HTTPS、SHA-256、RFC 3339、枚举与 nonfree 不可再分发约束）。
+- `provider-resolve.example.json` 展示自定义 direct 模式的完整 pin 形状（SHA-256 为示例占位值）；
+
+  所有样例均通过字段级校验（HTTPS、SHA-256、RFC 3339、枚举与 nonfree 不可再分发约束）。
 
 ## 黄金示例清单（共 29 份）
 

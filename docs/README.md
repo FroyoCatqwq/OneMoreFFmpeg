@@ -4,7 +4,9 @@
 >
 > **当前稳定版**：`v1.3.4` · **冻结契约**：23 个一级命令 / 24 个 `/v1` Schema · **仓库**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
-本目录按用途分为五类：**使用指南（`guides/`）**、**权威参考（`reference/`）**、**部署样例（`deployment/`）**、**开发文档（`development/`）** 与 **版本变更（`releases/`）**。契约冲突时以 `reference/` 为准，实现细节以代码为准。
+本目录按用途分为五类：**使用指南（`guides/`）**、**权威参考（`reference/`）**、**部署样例（`deployment/`）**、**开发文档（`development/`）** 与 **版本变更（`releases/`）**。
+
+契约冲突时以 `reference/` 为准，实现细节以代码为准。
 
 ## 1. 上手与使用（`guides/`）
 

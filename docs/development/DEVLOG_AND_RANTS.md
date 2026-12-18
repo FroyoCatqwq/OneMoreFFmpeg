@@ -31,7 +31,9 @@
 ### 遇到的艰难与问题
 1. **循环依赖与锁失控**：早期包边界粘在一起，`platform -> model`、`contracts -> capabilities`、`download/selfupdate -> output` 反向互引，写路径各自加锁容易死锁或竞态。
 2. **解压路径穿越与重定向策略漏洞**：纯手写解压路径检查总怕漏掉符号链接逃逸；HTTP 重定向策略的检查顺序若放在回调之后，可能已被绕过降级到不安全目标。
-3. **Windows 8.3 短路径 + `GOCOVERDIR` 污染**：Windows 临时目录动辄出现 `RUNNER~1` 这种上古 8.3 短路径导致路径断言翻车；`testscript` 并行跑时共享 `GOCOVERDIR` 互相踩覆盖率文件。
+3. **Windows 8.3 短路径 + `GOCOVERDIR` 污染**：Windows 临时目录动辄出现 `RUNNER~1` 这种上古 8.3 短路径导致路径断言翻车；
+
+   `testscript` 并行跑时共享 `GOCOVERDIR` 互相踩覆盖率文件。
 
 ### 怎么修的
 - 强行把全仓重组成 `internal/{core,infra,app,feature,cli,testutil}` 六层，让 `internal/app` 成为生产路径唯一的 `lock.DataRoot` 持有者。
@@ -62,7 +64,8 @@
 
 ### 遇到的艰难与问题
 这一版做了一次全仓地毯式安全与可靠性审计，抓出来一串能把人吓出一身冷汗的定时炸弹：
-1. **Windows 注册表 `REG_EXPAND_SZ` 变 `REG_SZ` 惨案**：`registryEnvStore.Set` 只拿了 `SET_VALUE` 权限打开注册表键，读不到原有类型，直接按 `REG_SZ` 写回 `PATH`——如果用户 `PATH` 里有 `%USERPROFILE%`、`%SystemRoot%`，一写完直接全部失效！
+1. **Windows 注册表 `REG_EXPAND_SZ` 变 `REG_SZ` 惨案**：`registryEnvStore.Set` 只拿了 `SET_VALUE` 权限打开注册表键，读不到原有类型，
+   直接按 `REG_SZ` 写回 `PATH`——如果用户 `PATH` 里有 `%USERPROFILE%`、`%SystemRoot%`，一写完直接全部失效！
 2. **NTFS Junction 字节偏移差 2 字节**：手拼 Win32 `REPARSE_DATA_BUFFER` 时 `PrintNameOffset` 差了 2 字节，加上扩展路径前缀与 Go 1.23+ 对 Junction 的新判定行为，链接解析差点全挂。
 3. **`.tar.xz` 双后缀被 `filepath.Ext` 一刀劈断**：`install.Run` 给私有归档命名时只用了 `filepath.Ext()`，碰到 `ffmpeg.tar.xz` 只拿到 `.xz`，解压器直接认不出这是 tar 包。
 4. **`env/shell.go` 托管 shim 命令注入绕过**：旧版 `validManagedShimBody` 校验不够严，存在伪造托管脚本绕过校验的风险。
@@ -84,8 +87,11 @@
 ## v1.2.3 ~ v1.2.4 — 256 MiB 字典背刺、`D d kmsgrab` 与多 Shell 折磨
 
 ### 遇到的艰难与问题
-1. **Linux `.tar.xz` 莫名报 `OMF-E5001: archive is corrupt`**：文件明明 SHA-256 校验 100% 通过、系统 `tar` 也能解，偏偏纯 Go 解压一跑就报错“归档损坏”！深挖才发现上游 `FFmpeg-Builds` 压 `.tar.xz` 时开了 **256 MiB LZMA2 字典**，而 `ulikunitz/xz` 默认内存上限锁死在 **128 MiB**！
-2. **`ffmpeg -demuxers` 里的毒瘤行 `D d kmsgrab`**：大多数解封装器标志是连续字符（如 `D `、`DE`），唯独设备类解封装器写成了 `D d kmsgrab`——`D` 和 `d` 中间插了个空格！普通 `strings.Fields` 解析直接把 demuxer 名字认成了 `"d"`，说明认成了 `"kmsgrab ..."`。
+1. **Linux `.tar.xz` 莫名报 `OMF-E5001: archive is corrupt`**：文件明明 SHA-256 校验 100% 通过、系统 `tar` 也能解，
+   偏偏纯 Go 解压一跑就报错“归档损坏”！深挖才发现上游 `FFmpeg-Builds` 压 `.tar.xz` 时开了 **256 MiB LZMA2 字典**，
+   而 `ulikunitz/xz` 默认内存上限锁死在 **128 MiB**！
+2. **`ffmpeg -demuxers` 里的毒瘤行 `D d kmsgrab`**：大多数解封装器标志是连续字符（如 `D `、`DE`），唯独设备类解封装器写成了 `D d kmsgrab`——
+   `D` 和 `d` 中间插了个空格！普通 `strings.Fields` 解析直接把 demuxer 名字认成了 `"d"`，说明认成了 `"kmsgrab ..."`。
 3. **Linux 受管 shim 被 `detect` 当成两份 FFmpeg**：`~/.local/bin/ffmpeg`（受管 POSIX shim）指向 `<data-root>/current/bin/ffmpeg`，结果 `detect` 扫出两份互不认识的 FFmpeg。
 4. **帮助 topic 跑全量探测**：`capabilities --help-topic encoder=libx264` 居然把 18 项全量能力全跑了一遍才吐结果。
 
@@ -104,7 +110,9 @@
 ## v1.2.5 ~ v1.2.8 — Windows 沙盒鬼故事与 FFmpeg 表格考古学
 
 ### 遇到的艰难与问题
-1. **Windows 受限沙盒 `ERROR_UNTRUSTED_MOUNT_POINT` 灵异事件**：在受限令牌沙盒里，`createJunction` 调用 Win32 `FSCTL_SET_REPARSE_POINT` **返回成功（nil）**，但紧接着一执行 `os.Stat` 遍历这个刚刚建好的 Junction，NTFS 反手甩你一脸 `ERROR_UNTRUSTED_MOUNT_POINT`！导致 `platform` 和 `doctor` 在沙盒下全红。
+1. **Windows 受限沙盒 `ERROR_UNTRUSTED_MOUNT_POINT` 灵异事件**：在受限令牌沙盒里，
+   `createJunction` 调用 Win32 `FSCTL_SET_REPARSE_POINT` **返回成功（nil）**，但紧接着一执行 `os.Stat` 遍历这个刚刚建好的 Junction，
+   NTFS 反手甩你一脸 `ERROR_UNTRUSTED_MOUNT_POINT`！导致 `platform` 和 `doctor` 在沙盒下全红。
 2. **受管目录 3 级路径漏扫 + `NO_PROXY` 端口误杀 + 30 秒整包下载超时**：
    - `detect` 的 `managedDirs()` 只扫 2 级目录，漏掉了真正的 3 级目录 `apps/<provider>/<tag>/<short-sha>/bin`；
    - `NO_PROXY` 里写了 `example.com:8443`，结果连没写端口（默认 443）的 `https://example.com` 都被误判跳过代理；
@@ -115,7 +123,9 @@
 ### 怎么修的
 - `createJunction` 关闭句柄后**立即 `os.Stat` 自检遍历**，一旦遇到 `ERROR_UNTRUSTED_MOUNT_POINT` 当场清理该残废 Junction，优雅回退至 `os.Symlink` 或 `current.pointer`。
 - 修正 3 级受管目录扫描、`NO_PROXY` 默认端口推导，下载客户端把总超时改为仅连接阶段超时。
-- 重写 `parseHelpTopic` 支持缩进枚举 `values[]` 与无 `-` 滤镜选项；新增 `native_table.go` 让默认人类模式直接渲染解释后的对齐表格，`--raw` 保留原生表且与 `--match`/`--flags` 及缓存完全兼容。
+- 重写 `parseHelpTopic` 支持缩进枚举 `values[]` 与无 `-` 滤镜选项；
+
+  新增 `native_table.go` 让默认人类模式直接渲染解释后的对齐表格，`--raw` 保留原生表且与 `--match`/`--flags` 及缓存完全兼容。
 
 ### 想骂 / 看啥不爽
 - **Windows NTFS 这个设计堪称年度逆天行为**——“我允许你成功创建这个 Junction，但我禁止任何人（包括你自己）走进这个 Junction，而且创建的时候我偏不报错”。好家伙，建了个纯欣赏用的赛博盆景是吧？
@@ -131,16 +141,22 @@
    - Bash 遇到命令名 `one-more-ffmpeg` 里的连字符 `-` 直接把函数名干成语法错误；
    - PowerShell 5.1（`powershell`）和 PowerShell 7+（`pwsh`）的 `$PROFILE` 路径和行为还不完全一样；
    - `capabilities common-args -c:v` 带前导 `-` 和冒号 `:`，标准 flag 解析器一看 `-c:v` 就当成 CLI 自己的未知 flag 直接报错拦截！
-2. **`detect` ID 和 `install.json` ID 精神分裂**：`detect` 用路径+二进制哈希算出来一个 `inst-xxx`，`install.json` 里又存着安装时生成的另一个 `inst-yyy`。用户老老实实复制 `detect` 里的 ID 交给 `uninstall --installation-id`，结果程序一脸无辜地回 `OMF-E1002: not found`！
+2. **`detect` ID 和 `install.json` ID 精神分裂**：
+   - `detect` 用路径+二进制哈希算出来一个 `inst-xxx`，`install.json` 里又存着安装时生成的另一个 `inst-yyy`。
+   - 用户老老实实复制 `detect` 里的 ID 交给 `uninstall --installation-id`，结果程序一脸无辜地回 `OMF-E1002: not found`！
 3. **卸载旧版本误伤现役 `current` 环境**：卸载一个早已不是 `current` 的历史版本时，`uninstall --unset-env` 差点把用户正在用的 PATH/shim 一锅端了。
 
 ### 怎么修的
 - 重写 5-Shell 动态补全模板（并明文拒绝 `cmd.exe` 等非支持 Shell，直接返回 `OMF-E7005`），为 `common-args` 做前置参数改写允许直接传 `-c:v` / `[-bufsize|-crf]` 免敲 `--`。
-- 新增 `internal/app/managed.go` 与 `detect.InstallationIDFor`，让 `uninstall`/`validate`/`capabilities` 同时认双 ID；如果传入的是受管目录外的系统 FFmpeg，明确报 `OMF-E6007` 拒绝乱删。
+- 新增 `internal/app/managed.go` 与 `detect.InstallationIDFor`，让 `uninstall`/`validate`/`capabilities` 同时认双 ID；
+
+  如果传入的是受管目录外的系统 FFmpeg，明确报 `OMF-E6007` 拒绝乱删。
 - 卸载非 `current` 版本且另一 `current` 仍健康时自动跳过环境清理；同时落地 `upgrade`（支持默认删旧与 `--save-old`）和 `--purge`。
 
 ### 想骂 / 看啥不爽
-- **Shell 生态的碎片化真的让人头皮发麻**：`bash`、`zsh`、`fish`、`pwsh`、`powershell` 五个大哥五套补全协议，同一个空格后的空词在不同 Shell 里的传参方式都能不一样；至于 `cmd.exe`，上古遗迹，坚决不伺候！
+- **Shell 生态的碎片化真的让人头皮发麻**：
+  - `bash`、`zsh`、`fish`、`pwsh`、`powershell` 五个大哥五套补全协议，同一个空格后的空词在不同 Shell 里的传参方式都能不一样；
+  - 至于 `cmd.exe`，上古遗迹，坚决不伺候！
 - **双 ID 那个坑纯属自己挖的**：两个模块各自算了一套长得一模一样都是 `inst-<16位hex>` 的 ID，用户肉眼根本分不清谁是谁，以后凡是面向用户的 ID 一定要统一入口识别。
 
 ---
@@ -150,8 +166,11 @@
 ### 遇到的艰难与问题
 1. **`-hide_banner` 的唯一例外与 `-buildconf` 空格分词翻车**：
    - 全仓统一给 FFmpeg 加上 `-hide_banner` 清静输出，唯独 `-buildconf` 一加 `-hide_banner` 就啥也不输出（或者丢掉横幅里的配置块）！
-   - `--extra-libs='-lgomp -ldl'` 被 `strings.Fields` 拦腰劈成了 `--extra-libs`（`'-lgomp`）和莫名其妙的 `-ldl'`；同行多个 flag 在 `--raw` 里还把整行打印两遍。
-2. **滤镜非法参数 `found=true` 幻觉**：跑 `capabilities inspect -vf yadif,crop=640:480:round=down`，真实 FFmpeg 会明确报错 `Option 'round' not found on filter 'crop'`，结果我们的 `inspect` 因为 `crop` 滤镜本身存在，竟然美滋滋返回 `found=true`！
+   - `--extra-libs='-lgomp -ldl'` 被 `strings.Fields` 拦腰劈成了 `--extra-libs`（`'-lgomp`）和莫名其妙的 `-ldl'`；
+
+     同行多个 flag 在 `--raw` 里还把整行打印两遍。
+2. **滤镜非法参数 `found=true` 幻觉**：跑 `capabilities inspect -vf yadif,crop=640:480:round=down`，
+   真实 FFmpeg 会明确报错 `Option 'round' not found on filter 'crop'`，结果我们的 `inspect` 因为 `crop` 滤镜本身存在，竟然美滋滋返回 `found=true`！
 3. **GitHub Actions 连环翻车**：
    - `jdx/mise-action@v2` 在 `windows-latest` 莫名炸裂；
    - `astral-sh/setup-uv` 上游根本没发浮动 `@v10` 标签，引用 `@v10` 直接报 action not found；
@@ -173,16 +192,26 @@
 
 ### 遇到的艰难与问题
 1. **零 CGO 硬件探测的苦差事**：为了坚持 `CGO_ENABLED=0` 单文件分发，用 `purego` 裸调 NVML/CUDA/VAAPI/Vulkan，Windows 还得裸调 `dxgi.dll` COM 接口，结果遇到 IDDCX 虚拟显示驱动把同一张核显报两遍，必须自己去重。
-2. **`pre2` 刚写完的架构在 `pre3` 推翻重构**：`pre2` 兴致勃勃引入 `expr-lang/expr` 写了推荐引擎、`--prefer`、`--muxer` 和固定编码器列表；真实上手一试发现写死编码器列表毫无意义（用户真正关心的是当前 FFmpeg 构建的真实编码器，如 `h264_nvenc`、`png`、`mov_text`），而且 `preflight` 单文件已经膨胀到 1,219 行！
+2. **`pre2` 刚写完的架构在 `pre3` 推翻重构**：
+   - `pre2` 兴致勃勃引入 `expr-lang/expr` 写了推荐引擎、`--prefer`、`--muxer` 和固定编码器列表；
+   - 真实上手一试发现写死编码器列表毫无意义（用户真正关心的是当前 FFmpeg 构建的真实编码器，如 `h264_nvenc`、`png`、`mov_text`），而且 `preflight` 单文件已经膨胀到 1,219 行！
 3. **`pre4` 遭遇“上古编码器奇葩约束大赏” + 自己坑自己**：
-   - `h261` 给 `256x256` 直接罢工，只认 `176x144` 和 `352x288` 且卡死帧率；`h263`/`mpeg1video`/`mpeg2video`/`dvvideo`/`dnxhd` 全有各自严格尺寸与帧率表；`xface` 只认 `48x48`；`g723_1`/`amrnb` 卡死 `8000Hz mono`；
-   - `preflight --format jpg` / `png` 直接报 `not_declared`（因为 FFmpeg 叫它 `image2`，不叫 `jpg`/`png`！）；`preflight --format webp` 把 `bmp`/`exr`/`fits` 塞进去狂测一堆无意义的失败；
+   - `h261` 给 `256x256` 直接罢工，只认 `176x144` 和 `352x288` 且卡死帧率；
+
+     `h263`/`mpeg1video`/`mpeg2video`/`dvvideo`/`dnxhd` 全有各自严格尺寸与帧率表；`xface` 只认 `48x48`；
+
+     `g723_1`/`amrnb` 卡死 `8000Hz mono`；
+   - `preflight --format jpg` / `png` 直接报 `not_declared`（因为 FFmpeg 叫它 `image2`，不叫 `jpg`/`png`！）；
+
+     `preflight --format webp` 把 `bmp`/`exr`/`fits` 塞进去狂测一堆无意义的失败；
    - 最绷不住的是 `isExperimentalEncoder` 居然默默失效了——因为前面把单字母标志 `X` 解码成了可读英文 `"Audio, Experimental"`，后面判断实验编码器还在傻傻找单字母！
    - 测位图字幕编码器（`dvdsub`/`dvbsub`/`xsub`）没有现成文本源可转，总不能为了预检捆绑一个大视频文件吧？
 
 ### 怎么修的
-- `pre3` 果断砍掉 `--prefer` 和推荐引擎，暂移出 `expr`（留给 v1.4 `--where`），全面改为动态读取 FFmpeg 真实编码器，`--muxer` 改 `--format` 并支持 `+` 多流组合，把 `preflight` 拆成 7 个模块、`hardware` 抽出公共 `runtime_common.go`。
-- `pre4` 写了自适应约束画像与动态 stderr 重试引擎（`adaptive.go`），写了格式扩展名动态映射（`format_resolve.go`），修好 `isExperimentalEncoder`，甚至在代码里**手搓了一段 ~120 字节的零外部依赖合法 2×2 蓝光 PGS `.sup` 位图字幕二进制**来打通所有位图字幕编码器！
+- `pre3` 果断砍掉 `--prefer` 和推荐引擎，暂移出 `expr`（留给 v1.4 `--where`），全面改为动态读取 FFmpeg 真实编码器，
+  `--muxer` 改 `--format` 并支持 `+` 多流组合，把 `preflight` 拆成 7 个模块、`hardware` 抽出公共 `runtime_common.go`。
+- `pre4` 写了自适应约束画像与动态 stderr 重试引擎（`adaptive.go`），写了格式扩展名动态映射（`format_resolve.go`），修好 `isExperimentalEncoder`，
+  甚至在代码里**手搓了一段 ~120 字节的零外部依赖合法 2×2 蓝光 PGS `.sup` 位图字幕二进制**来打通所有位图字幕编码器！
 
 ### 想骂 / 看啥不爽
 - **H.261、H.263、MPEG-1、G.723.1 这些上个世纪的活化石编解码器，规矩比皇宫还多！** 尺寸差 1 像素不行、帧率不是 `30000/1001` 不行、采样率不是 8000Hz 单声道不行，偏偏 FFmpeg 默认还在列表里挂着它们，一跑 `--all` 就哗啦啦报红。
@@ -199,18 +228,27 @@
    - 跑 `preflight --format rm --all`，FFmpeg 居然对 **64 个**编码器（包括 `libx264`、`libaom-av1`、`libvvenc`、`libx265`！）全部返回 **exit 0**！
    - 打开输出文件用 `ffprobe` 一看——FFmpeg 居然把这些现代编码器的码流静默打标成了 **`rv20`**，产出一个根本放不出来的纯垃圾文件！
 2. **名场面 2：`ghw` 在虚拟机里狂喷 `numa_node` 警告**
-   - QEMU 虚拟机没有 `/sys/class/drm/card0/device/numa_node`，`ghw` 每次调用都直接往 `stderr` 喷 `WARN: failed to read int from file: ...`，把清爽的 CLI 输出搞得脏兮兮的，而且虚拟显卡（VirtIO `0x1af4`）没被认出来，导致 `hardware` 显示有 1 张卡而 `preflight` 显示 `gpus=none`。
+   - QEMU 虚拟机没有 `/sys/class/drm/card0/device/numa_node`，
+     `ghw` 每次调用都直接往 `stderr` 喷 `WARN: failed to read int from file: ...`，把清爽的 CLI 输出搞得脏兮兮的，而且虚拟显卡（VirtIO `0x1af4`）没被认出来，
+     导致 `hardware` 显示有 1 张卡而 `preflight` 显示 `gpus=none`。
 3. **名场面 3：Mesa `lavapipe` 软 Vulkan 冒充硬件还甩锅像素格式**
-   - 虚拟机里装了软件 Vulkan 实现 `lavapipe`，跑 `av1_vulkan` 失败时 FFmpeg 往 stderr 吐出两百多种像素格式转换失败，把失败分类器骗成了 `pixel_format_mismatch`（还贴心建议用户加 `-pix_fmt nv12`）——其实根本原因就是 `lavapipe` 不支持 Vulkan Video 硬件编码！
+   - 虚拟机里装了软件 Vulkan 实现 `lavapipe`，跑 `av1_vulkan` 失败时 FFmpeg 往 stderr 吐出两百多种像素格式转换失败，
+     把失败分类器骗成了 `pixel_format_mismatch`（还贴心建议用户加 `-pix_fmt nv12`）——其实根本原因就是 `lavapipe` 不支持 Vulkan Video 硬件编码！
 4. **“真出画、真有声、真显示字幕”的校验难题**：光看 FFmpeg 退出码 0 根本靠不住，黑屏、静音、空字幕、坏容器都能退出 0。
 
 ### 怎么修的
-- 彻底重写格式验证引擎（`verify.go`）：**封装完绝不轻信 exit 0**，默认强制走“非空文件 → `ffprobe -count_frames` 校验 `codec_name` 族一致性与真实可读帧数 → `ffmpeg -xerror` 解码回环 + `blackdetect` + `volumedetect` → 软字幕 `go-astisub` 抽取校验 / 位图字幕 `overlay+blackdetect` / 硬字幕 `psnr` 对比像素变化 → 可选 `--verify-play` 无头 `ffplay` 实播”！实测 `rm` 立刻从 64 个假兼容收敛到精准的 **7 个真可播**！
-- 给 `ghw` 加上 `WithDisableTopology()`、`WithDisableTools()` 与 `slog.DiscardHandler` 彻底闭嘴；补齐 VirtIO/QXL/QEMU/VMware/VirtualBox/Cirrus 虚拟 GPU 厂商 ID。
-- 专门识别 `lavapipe` 告警并归因为 `hardware_feature_unsupported`；合成源升级为高噪 YUY2 + 1760Hz 高音正弦波；`pre7` 补齐 `capabilities check-args`、零提权 SMB2/3 共享分片抽流、FLAC/MP3 `attached_pic` 封面图及 Release 压缩包内置手册。
+- 彻底重写格式验证引擎（`verify.go`）：**封装完绝不轻信 exit 0**，
+  默认强制走“非空文件 → `ffprobe -count_frames` 校验 `codec_name` 族一致性与真实可读帧数 → `ffmpeg -xerror` 解码回环 + `blackdetect` + `volumedetect` → 软字幕 `go-astisub` 抽取校验 / 位图字幕 `overlay+blackdetect` / 硬字幕 `psnr` 对比像素变化 → 可选 `--verify-play` 无头 `ffplay` 实播”！实测 `rm` 立刻从 64 个假兼容收敛到精准的 **7 个真可播**！
+- 给 `ghw` 加上 `WithDisableTopology()`、`WithDisableTools()` 与 `slog.DiscardHandler` 彻底闭嘴；
+
+  补齐 VirtIO/QXL/QEMU/VMware/VirtualBox/Cirrus 虚拟 GPU 厂商 ID。
+- 专门识别 `lavapipe` 告警并归因为 `hardware_feature_unsupported`；合成源升级为高噪 YUY2 + 1760Hz 高音正弦波；
+
+  `pre7` 补齐 `capabilities check-args`、零提权 SMB2/3 共享分片抽流、FLAC/MP3 `attached_pic` 封面图及 Release 压缩包内置手册。
 
 ### 想骂 / 看啥不爽
-- **FFmpeg 的 `rm` muxer 退出码 0 堪称软件工程界的诈骗典范！** 你把 AV1 和 H.266/VVC 塞进上世纪 90 年代的 RealMedia 容器，它既不报错也不警告，笑着给你贴个 `rv20` 标签写进磁盘，然后返回 0！**从此立下铁律：FFmpeg 退出码 0 顶多算“它没当场崩溃”，绝对不等于“文件能播”！**
+- **FFmpeg 的 `rm` muxer 退出码 0 堪称软件工程界的诈骗典范！** 你把 AV1 和 H.266/VVC 塞进上世纪 90 年代的 RealMedia 容器，它既不报错也不警告，
+  笑着给你贴个 `rv20` 标签写进磁盘，然后返回 0！**从此立下铁律：FFmpeg 退出码 0 顶多算“它没当场崩溃”，绝对不等于“文件能播”！**
 - **第三方库千万别擅自往 `stderr` 写 `WARN:`！** `ghw` 这种底层硬件库在没配置 logger 时默认直喷终端，对需要干净输出（尤其是 `--json` 和管道场景）的 CLI 工具来说简直是灾难。
 - Mesa `lavapipe` 在日志里先轻轻飘一句 `WARNING: lavapipe is not a conformant vulkan implementation`，后面紧跟 50 行像素格式报错，纯纯的误导大师。
 
@@ -224,20 +262,33 @@
 2. **CCTV-4K AVS2 10-bit 真实素材暴击**：FFmpeg 内置的 `libdavs2` 是 8-bit 版本，解码 10-bit AVS2 时狂刷 `Un-supported bit-depth 10 in this version`，结果报错全算到下游编码器头上成了 `unknown_error`。
 3. **超长代码文件与缓存重复抽流**：`pre9` 审计发现缓存命中 `--verify-play` 时还在重复从 SMB 抽流，而且仓库里已经堆出 17 个动辄七八百行的大文件。
 4. **RHEL / AlmaLinux 8 最低基线实测连环雷（`pre10`）**：
-   - 全新 AlmaLinux 8 默认内核 `net.core.rmem_max=208 kiB`，一运行 `one-install`，`quic-go` 直接往终端糊一脸 `failed to sufficiently increase receive buffer size (was: 208 kiB, wanted: 7168 kiB, got: 416 kiB)`；
+   - 全新 AlmaLinux 8 默认内核 `net.core.rmem_max=208 kiB`，一运行 `one-install`，
+     `quic-go` 直接往终端糊一脸 `failed to sufficiently increase receive buffer size (was: 208 kiB, wanted: 7168 kiB, got: 416 kiB)`；
    - `FFmpeg-Builds` 每日构建发布窗口期间 `releases/tags/latest` 瞬时返回 404，偶发 `upstream not found`；
    - 没有 NVIDIA 驱动的 Linux 跑 `cuda`/`nvenc` 探测，stderr 报 `Cannot load libcuda.so.1`，但 FFmpeg 紧跟着返回 `AVERROR(EPERM) Operation not permitted`，把归因器骗成了 `permission_denied`！
 5. **外部管道与 `--flags` 陷阱（`pre11` & `v1.3.0` 审计）**：
-   - `capabilities filters --flags Video`、`pix-fmts --flags 8-8-8` 统统返回 `0/N`；`formats --flags muxing` 因为子串匹配把 `Demuxing supported` 全捞出来了；
-   - `one-more-ffmpeg preflight --all --json | jq '.invalid['` 下游 `jq` 语法错直接秒关管道，结果上游 FFmpeg 还在傻跑、`urfave/cli` 写出 `EPIPE`、我们的 `writeFailure` 还往 stderr 补了一刀 `OMF-E7006: stdout JSON write failed`！
+   - `capabilities filters --flags Video`、`pix-fmts --flags 8-8-8` 统统返回 `0/N`；
+
+     `formats --flags muxing` 因为子串匹配把 `Demuxing supported` 全捞出来了；
+   - `one-more-ffmpeg preflight --all --json | jq '.invalid['` 下游 `jq` 语法错直接秒关管道，
+     结果上游 FFmpeg 还在傻跑、`urfave/cli` 写出 `EPIPE`、我们的 `writeFailure` 还往 stderr 补了一刀 `OMF-E7006: stdout JSON write failed`！
    - 正式版前审计又抓出 3 个极隐蔽隐患：Windows `NtQueryInformationFile` 非断管错误误判断管、`preflight` 缓存只看 `size+mtime` 没算内容哈希、`flags_filter` 放过了连续空逗号（`Video,,`）。
 
 ### 怎么修的
 - 写 `normalizeHelpArgs` 在 CLI 解析前拦截所有 `takesValue` 标志后的 `--help`/`--usage`；安全起见直接砍掉 `check-args --file` 防命令注入。
-- `preflight --input` 加入 1 帧视频 / 0.2s 音频快速解码体检，精准归因 `decoder_bitdepth_unsupported` 与 `input_decode_failed`；加入 SMB 网络健康门禁（RTT/抖动/吞吐/丢包）与 UNC 路径支持。
+- `preflight --input` 加入 1 帧视频 / 0.2s 音频快速解码体检，精准归因 `decoder_bitdepth_unsupported` 与 `input_decode_failed`；
+
+  加入 SMB 网络健康门禁（RTT/抖动/吞吐/丢包）与 UNC 路径支持。
 - `pre9` 一口气把 17 个超长业务文件无损拆成 48 个 ≤442 行的单一职责模块，拆分输入轻门禁与重抽流，补齐全部 `config.toml` 配置节。
-- `pre10` 启动期默认设 `QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING=true` 且对不支持 HTTP/3 的 `github.com` 跳过 QUIC；`official` 接入 `retryablehttp` + 每日构建窗口回退；已装最新托管版零下载直接跳过；补齐 `.part` 断点续传 + `<512 KiB/s` 自动切镜像 + 纯 Go 并发解压提速；修正 `Cannot load libcuda.so.1` 优先级归因为 `missing_runtime`。
-- `pre11` & `v1.3.0` 重构 `format_aliases.go`、`flags_filter.go`、全命令 `PipeSafeWriter` + 跨平台只读 `WatchStdoutPipe`、分级内容指纹缓存，并把测试体系升级到 `testscript` + `testcontainers-go` + `gotestsum` + `golangci-lint` + `pytest`/`syrupy`/`pyfakefs`/`Faker`/`Robot`/`Bats`，最终 `v1.3.0` 正式转正！
+- `pre10` 启动期默认设 `QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING=true` 且对不支持 HTTP/3 的 `github.com` 跳过 QUIC；
+
+  `official` 接入 `retryablehttp` + 每日构建窗口回退；已装最新托管版零下载直接跳过；
+
+  补齐 `.part` 断点续传 + `<512 KiB/s` 自动切镜像 + 纯 Go 并发解压提速；
+
+  修正 `Cannot load libcuda.so.1` 优先级归因为 `missing_runtime`。
+- `pre11` & `v1.3.0` 重构 `format_aliases.go`、`flags_filter.go`、全命令 `PipeSafeWriter` + 跨平台只读 `WatchStdoutPipe`、分级内容指纹缓存，
+  并把测试体系升级到 `testscript` + `testcontainers-go` + `gotestsum` + `golangci-lint` + `pytest`/`syrupy`/`pyfakefs`/`Faker`/`Robot`/`Bats`，最终 `v1.3.0` 正式转正！
 
 ### 想骂 / 看啥不爽
 - **`quic-go` 我真的会谢！** 在一台普通默认参数的 AlmaLinux 8 上，我没有 root 改 `sysctl`，你个 HTTP 客户端库凭什么绕过我的日志系统直接 `log.Printf` 往用户终端刷 7 MiB UDP 缓冲区警告？而且 `github.com` 压根不开 HTTP/3，白白去撞什么 UDP！
@@ -251,7 +302,9 @@
 
 ### 遇到的艰难与问题
 以为 `v1.3.1` 只是个“修 `-s` + 加 ARM64/macOS + 接个新上游”的小版本，结果每一项都精准踩在跨平台硬骨头上：
-1. **FFmpeg 8/9 把 `-s` 藏起来了**：用户查 `"-c:v libxvid -b:v 512k -bufsize 1024k -s 640x360"`，发现 `-s` 压根识别不到！一跑真实 `ffmpeg -h long`，发现 FFmpeg 8/9 根本没把 `-s`（还有 `-i`、`-aq`、`-vq`、`-nostats`、`-nostdin`、`-vsync` 等）印在 `-h long` 常规选项表里！
+1. **FFmpeg 8/9 把 `-s` 藏起来了**：用户查 `"-c:v libxvid -b:v 512k -bufsize 1024k -s 640x360"`，
+   发现 `-s` 压根识别不到！一跑真实 `ffmpeg -h long`，
+   发现 FFmpeg 8/9 根本没把 `-s`（还有 `-i`、`-aq`、`-vq`、`-nostats`、`-nostdin`、`-vsync` 等）印在 `-h long` 常规选项表里！
 2. **Martin Riedl 上游的两重“惊喜”**：
    - 人家不是一个大包，而是拆成了 **`ffmpeg.zip` + `ffprobe.zip` + `ffplay.zip`** 三个独立压缩包各自带 `.sha256`；
    - `/redirect/latest/macos/arm64/release/ffmpeg.zip` 实测直接回 **404**，但 `/info/history/macos/arm64/release` 页面里明明白白挂着最新的 `9.1` 正式版！
@@ -259,17 +312,28 @@
 3. **ARM64 / macOS 上 CI 后的四连暴击**：
    - **第一击**：GitHub Actions 刚推上去，`macos-14` runner 直接报 `The configuration 'macos-14-arm64-us-default' is not supported`——被 GitHub 退休了！
    - **第二击**：原生 `ubuntu-24.04-arm` 一跑就把之前藏着的 `amd64`-only 写死判断全揪了出来（`selfupdate/check.go` 和 `provider/resolve.go`）。
-   - **第三击（本版终极 Boss）**：`macos-15` 上所有 Go 测试全过，唯独 `TestWatchStdoutPipeCancelsImmediatelyWhenReaderCloses` 死活超时！排查内核行为发现：在 Linux 上对管道写端调用 `poll(2)` 传 `Events: 0`，读端一关内核立刻置 `POLLERR`；而在 **macOS (Darwin/XNU)** 上，`poll(2)` 对写端直接装死，根本不报 `POLLERR`/`POLLHUP`！
+   - **第三击（本版终极 Boss）**：
+     - `macos-15` 上所有 Go 测试全过，唯独 `TestWatchStdoutPipeCancelsImmediatelyWhenReaderCloses` 死活超时！排查内核行为发现：在 Linux 上对管道写端调用 `poll(2)` 传 `Events: 0`，读端一关内核立刻置 `POLLERR`；
+     - 而在 **macOS (Darwin/XNU)** 上，`poll(2)` 对写端直接装死，根本不报 `POLLERR`/`POLLHUP`！
    - **第四击**：macOS Go 单测 100% 绿了之后，Python E2E 跑了 110 条全过，却被 2 行祖传 `assert data["os"] in ("windows", "linux")` 绊倒在终点线前最后一米！
 
 ### 怎么修的
-- 新增 `common_args_builtin.go` 兜底隐藏 CLI 参数目录（仅当真实 FFmpeg `-h long`/`-h full` 无命中时生效，绝不覆盖真实 FFmpeg 输出），完整识别 `-s`（含分辨率格式校验）、`-i`、`-aq`、`-vsync`（提示改 `-fps_mode`）及动态 `-no<bool_flag>`。
-- 新建专用 DOM 解析子包 `internal/feature/provider/martinriedl/parser`（`x/net/html` + `goquery` + `htmlquery`），实现 307 重定向 → 404 自动回退历史页 DOM 解析、`versions.txt` 自动查 `--enable-nonfree`、多压缩包 `companion_assets` 原子校验合并安装，并落地 `daily`/`stable` 互斥切换。
-- CI 从 `macos-14` 切到 `macos-15`；补全 `selfupdate` 与自定义 provider 的 `linuxarm64` / `macos-arm64` 支持；新增 `internal/infra/output/pipe_watch_darwin.go` 用 XNU 原生 `kqueue`（`EVFILT_WRITE | EV_CLEAR` + `EV_EOF` + `CloseOnExec`）秒杀 macOS 断管监听；修掉 2 行 E2E 的 `("windows", "linux")` 断言，最终 4 平台原生 CI + Release 13 产物 + 11/11 线上外链全部 HTTP 200！
+- 新增 `common_args_builtin.go` 兜底隐藏 CLI 参数目录（仅当真实 FFmpeg `-h long`/`-h full` 无命中时生效，绝不覆盖真实 FFmpeg 输出），
+  完整识别 `-s`（含分辨率格式校验）、`-i`、`-aq`、`-vsync`（提示改 `-fps_mode`）及动态 `-no<bool_flag>`。
+- 新建专用 DOM 解析子包 `internal/feature/provider/martinriedl/parser`（`x/net/html` + `goquery` + `htmlquery`），
+  实现 307 重定向 → 404 自动回退历史页 DOM 解析、`versions.txt` 自动查 `--enable-nonfree`、多压缩包 `companion_assets` 原子校验合并安装，
+  并落地 `daily`/`stable` 互斥切换。
+- CI 从 `macos-14` 切到 `macos-15`；补全 `selfupdate` 与自定义 provider 的 `linuxarm64` / `macos-arm64` 支持；
+
+  新增 `internal/infra/output/pipe_watch_darwin.go` 用 XNU 原生 `kqueue`（`EVFILT_WRITE | EV_CLEAR` + `EV_EOF` + `CloseOnExec`）秒杀 macOS 断管监听；
+
+  修掉 2 行 E2E 的 `("windows", "linux")` 断言，最终 4 平台原生 CI + Release 13 产物 + 11/11 线上外链全部 HTTP 200！
 
 ### 想骂 / 看啥不爽
 - **FFmpeg 8/9 你把 `-s` 和 `-i` 这种入门第一天就会敲的参数从 `-h long` 里藏起来，到底是为了省那两行字节吗？！** 靠解析 `-h long` 吃饭的工具当场显得像个傻子。
-- **macOS XNU 的 `poll(2)` 简直是跨平台 POSIX 最大的骗局之一！** 教科书和 Linux 上都好好的 `poll(fd, Events: 0)`，到了 Darwin 上既不报错也不触发，让你在没有真 Mac 机器时纯靠远程 CI 猜谜。以后再有人说“macOS 也是 Unix，代码一套通用”，直接把 `pipe_watch_darwin.go` 糊他脸上！
+- **macOS XNU 的 `poll(2)` 简直是跨平台 POSIX 最大的骗局之一！** 教科书和 Linux 上都好好的 `poll(fd, Events: 0)`，到了 Darwin 上既不报错也不触发，让你在没有真 Mac 机器时纯靠远程 CI 猜谜。
+
+  以后再有人说“macOS 也是 Unix，代码一套通用”，直接把 `pipe_watch_darwin.go` 糊他脸上！
 - **GitHub Actions 下线 `macos-14` 能不能报错说人话**，写个 `The configuration 'macos-14-arm64-us-default' is not supported` 谁一眼看得出是 runner 退休而不是自己 YAML 写错？
 - **Martin Riedl 的 `/redirect/latest/macos/arm64/release/ffmpeg.zip` 居然 404**，还好我们没只赌 redirect 接口，老老实实写了 HTML DOM 解析兜底——永远不要把命运绑在第三方站点的单个快捷链接上。
 - 顺便骂一句以前的自己：在测试里随手写 `assert data["os"] in ("windows", "linux")` 的时候，怎么就没多打十个字符把 `"darwin"` 捎上呢？害得多等了一轮 6 分钟 CI！
@@ -280,18 +344,34 @@
 
 ### 遇到的艰难与问题
 刚庆祝完 `v1.3.1` 全平台绿灯发布，还收到一张阳光海滩图准备歇会儿，结果在真实 AlmaLinux / RHEL 8 基线机上一实测，立马被拍回来两个扎心 Bug：
-1. **“事后清理”被用户当成“根本没互斥”**：`v1.3.1` 写的是“先下载、再安装、最后把旧轨道删掉”。结果已经装了 `daily` 的机器上一敲 `one-install --track stable`，啥提示没有直接唰唰开下 61 MiB 压缩包；敲 `upgrade --track stable` 也一声不吭直接开下，用户看着进度条直接 `Ctrl+C`——从体验上看，这跟压根没做互斥有啥区别？！
-2. **Linux x64 主机居然能开下 `macos-arm64` 构建**：`one-install` / `install` / `upgrade` 共用了 `resolve` 的 `--target` 参数，但从来没校验 `--target`（以及离线 `--release` JSON 里的 `target`）是不是当前宿主机能跑的架构！结果 RHEL 8 上敲 `one-install --provider martin-riedl --target macos-arm64 --allow-nonfree`，它老老实实就开始下 macOS 的 `ffmpeg.zip` 了。
-3. **顺手还摸出三个边角料**：错误文案一不小心写了 218 字符直接撞穿 `contracts.ErrorObjectFieldsAreValid` 的 200 字符硬红线被降级成 `OMF-E9001`；`upgrade` 的 Step 1 漏透传了 `MinSpeedBytesPerSec` 与 `Stage` 回调；`upgrade --track stable --dry-run` 明明不允许 `--save-old` 却还在下面提示 `pass --save-old to keep`！
+1. **“事后清理”被用户当成“根本没互斥”**：
+   - `v1.3.1` 写的是“先下载、再安装、最后把旧轨道删掉”。
+   - 结果已经装了 `daily` 的机器上一敲 `one-install --track stable`，啥提示没有直接唰唰开下 61 MiB 压缩包；
+   - 敲 `upgrade --track stable` 也一声不吭直接开下，用户看着进度条直接 `Ctrl+C`——从体验上看，这跟压根没做互斥有啥区别？！
+2. **Linux x64 主机居然能开下 `macos-arm64` 构建**：`one-install` / `install` / `upgrade` 共用了 `resolve` 的 `--target` 参数，
+   但从来没校验 `--target`（以及离线 `--release` JSON 里的 `target`）是不是当前宿主机能跑的架构！结果 RHEL 8 上敲 `one-install --provider martin-riedl --target macos-arm64 --allow-nonfree`，
+   它老老实实就开始下 macOS 的 `ffmpeg.zip` 了。
+3. **顺手还摸出三个边角料**：
+   - 错误文案一不小心写了 218 字符直接撞穿 `contracts.ErrorObjectFieldsAreValid` 的 200 字符硬红线被降级成 `OMF-E9001`；
+   - `upgrade` 的 Step 1 漏透传了 `MinSpeedBytesPerSec` 与 `Stage` 回调；
+   - `upgrade --track stable --dry-run` 明明不允许 `--save-old` 却还在下面提示 `pass --save-old to keep`！
 
 ### 怎么修的
-- 新增 `internal/app/target.go`（`HostInstallTarget`、`ValidateHostInstallTarget`、`ValidateHostProvider`），在 `install` / `one-install` / `upgrade` 的 CLI 入口和 `app` 层（覆盖在线与离线 `--release`）双层把关，异构 `--target` 与不兼容内置 provider 在任何网络请求前直接秒拒 `OMF-E3003`；同时保留 `resolve` / `download` 的跨平台能力，并收窄安装/升级命令的 Shell 动态补全范围。
-- 新增 `app.CheckTrackConflict` + `InstallRequest.AllowTrackSwitch`：`one-install` / `install` 检测到已装对立轨道时**下载前直接拒绝对立安装（`OMF-E7001`）**，明确提示改用 `upgrade --track <daily|stable>` 或先 `one-uninstall`；`upgrade` 作为唯一跨轨道切换入口，下载前向 `stderr` 输出 `switching track: <old> -> <new>` 明确预告，修正 `--dry-run` 提示文案并补齐 `MinSpeedBytesPerSec`/`Stage` 透传。
+- 新增 `internal/app/target.go`（`HostInstallTarget`、`ValidateHostInstallTarget`、`ValidateHostProvider`），
+  在 `install` / `one-install` / `upgrade` 的 CLI 入口和 `app` 层（覆盖在线与离线 `--release`）双层把关，
+  异构 `--target` 与不兼容内置 provider 在任何网络请求前直接秒拒 `OMF-E3003`；
+
+  同时保留 `resolve` / `download` 的跨平台能力，并收窄安装/升级命令的 Shell 动态补全范围。
+- 新增 `app.CheckTrackConflict` + `InstallRequest.AllowTrackSwitch`：`one-install` / `install` 检测到已装对立轨道时**下载前直接拒绝对立安装（`OMF-E7001`）**，
+  明确提示改用 `upgrade --track <daily|stable>` 或先 `one-uninstall`；
+
+  `upgrade` 作为唯一跨轨道切换入口，下载前向 `stderr` 输出 `switching track: <old> -> <new>` 明确预告，修正 `--dry-run` 提示文案并补齐 `MinSpeedBytesPerSec`/`Stage` 透传。
 - 把所有跨平台测试 fixture 改用 `app.HostInstallTarget()` 消除写死 `"win64"`/`"linux64"`，扩充 Go 单测 + CLI 集成测试 + E2E 回归测试，并直接推到真实 RHEL 8 虚拟机上按用户原命令逐条验绿。
 
 ### 想骂 / 看啥不爽
 - **永远不要用“事后悄悄删掉”来糊弄用户的“互斥”预期！** 在终端里没等用户看到任何警告就开始狂拉 60 MiB 压缩包，换谁都会直接按 `Ctrl+C` 骂一句“互斥压根没生效”。安全感永远来自**动手前就把话说明白，或者直接拦下来**！
-- **复用 flag 集合（`providerFlags()`）真是把双刃剑**：当初省事让 `resolve`、`download`、`install`、`one-install`、`upgrade` 共用同一套 `--target`，结果忘了“能解析/下载跨平台归档”不等于“能把 macOS 的 Mach-O 二进制装进 RHEL 8 里跑”！以后复用 flag 必须逐命令检查语义边界。
+- **复用 flag 集合（`providerFlags()`）真是把双刃剑**：当初省事让 `resolve`、`download`、`install`、`one-install`、`upgrade` 共用同一套 `--target`，
+  结果忘了“能解析/下载跨平台归档”不等于“能把 macOS 的 Mach-O 二进制装进 RHEL 8 里跑”！以后复用 flag 必须逐命令检查语义边界。
 - 夸一句自己的契约测试：**`ErrorObjectFieldsAreValid` 的 200 字符上限门禁这次真立功了！** 要不是单测一跑立刻报 `OMF-E9001`，一条啰嗦过头的错误提示就差点溜进正式版里。
 
 ---
@@ -299,29 +379,64 @@
 ## v1.3.3 — DXGI 鬼影双显卡与 Windows `.cmd` 垫片吞管道符惨案
 
 ### 遇到的艰难与问题
-1. **一台笔记本凭空长出两张 RTX 4060**：用户实测 `one-more-ffmpeg hardware` 与 `hardware --no-runtime-probe`，笔记本上明明只有 1 张 `RTX 4060 Laptop GPU` + 1 张 `AMD Radeon 610M`，结果输出 `gpus (3)`——同一张 `RTX 4060` 在 `[0]` 和 `[2]` 出现了两次！之前在另一台主机上也见过 `GTX 1660 Ti, GTX 1660 Ti` 重影。深挖 `D3DKMTQueryAdapterInfo` 才抓到真凶：装了间接显示驱动（IDDCX，例如 GameViewer 虚拟显示器）后，Windows DXGI 会为该虚拟显示器再吐出一个 `IDXGIAdapter1`，**原封不动抄来绑定渲染显卡的 `Description`、`VendorID`、`DeviceID` 和 `DedicatedVideoMemory`，既不打 `DXGI_ADAPTER_FLAG_SOFTWARE`，又给它分配一个全新 `AdapterLuid`**——仅靠 DXGI 肉眼完全分不出真假！
-2. **用户照着自己文档敲命令在 PowerShell 7 / 5.1 里炸了**：用户把 `USAGE.md` 里的 `one-more-ffmpeg capabilities batch list:encoders,formats topic:format=mp4 "common-args:[-bufsize|-crf]" "inspect:-vf yadif,crop=640:480"` 贴进 PowerShell，当场报错 `'-crf]' is not recognized as an internal or external command`！明明加了双引号，怎么还冒出 `cmd.exe` 的报错？一查 `Get-Command one-more-ffmpeg` 破案了：以前为了兼容带版本号的二进制名，在同目录生成了 `one-more-ffmpeg.cmd` 垫片；PowerShell 看到参数 `"common-args:[-bufsize|-crf]"` 里没空格，会自作聪明把双引号剥掉再丢给 `cmd.exe /c one-more-ffmpeg.cmd`，结果 `cmd.exe` 把 `|` 当成了管道符，试图去执行一个叫 `-crf]` 的程序！
+1. **一台笔记本凭空长出两张 RTX 4060**：
+   - 用户实测 `one-more-ffmpeg hardware` 与 `hardware --no-runtime-probe`，
+     笔记本上明明只有 1 张 `RTX 4060 Laptop GPU` + 1 张 `AMD Radeon 610M`，结果输出 `gpus (3)`——
+     同一张 `RTX 4060` 在 `[0]` 和 `[2]` 出现了两次！之前在另一台主机上也见过 `GTX 1660 Ti, GTX 1660 Ti` 重影。
+   - 深挖 `D3DKMTQueryAdapterInfo` 才抓到真凶：装了间接显示驱动（IDDCX，例如 GameViewer 虚拟显示器）后，Windows DXGI 会为该虚拟显示器再吐出一个 `IDXGIAdapter1`，
+     **原封不动抄来绑定渲染显卡的 `Description`、`VendorID`、`DeviceID` 和 `DedicatedVideoMemory`，既不打 `DXGI_ADAPTER_FLAG_SOFTWARE`，
+     又给它分配一个全新 `AdapterLuid`**——仅靠 DXGI 肉眼完全分不出真假！
+2. **用户照着自己文档敲命令在 PowerShell 7 / 5.1 里炸了**：
+   - 用户把 `USAGE.md` 里的 `one-more-ffmpeg capabilities batch list:encoders,formats topic:format=mp4 "common-args:[-bufsize|-crf]" "inspect:-vf yadif,crop=640:480"` 贴进 PowerShell，
+     当场报错 `'-crf]' is not recognized as an internal or external command`！明明加了双引号，
+     怎么还冒出 `cmd.exe` 的报错？一查 `Get-Command one-more-ffmpeg` 破案了：以前为了兼容带版本号的二进制名，在同目录生成了 `one-more-ffmpeg.cmd` 垫片；
+   - PowerShell 看到参数 `"common-args:[-bufsize|-crf]"` 里没空格，会自作聪明把双引号剥掉再丢给 `cmd.exe /c one-more-ffmpeg.cmd`，结果 `cmd.exe` 把 `|` 当成了管道符，试图去执行一个叫 `-crf]` 的程序！
 
 ### 怎么修的
-- **Windows WDDM 内核级验明正身（`gdi32.dll` 零 CGO）**：在 `probe_windows.go` 对每个 DXGI 适配器额外调 `D3DKMTOpenAdapterFromLuid` + `D3DKMTQueryAdapterInfo`（`KMTQAITYPE_ADAPTERTYPE=15` 与 `KMTQAITYPE_ADAPTERADDRESS=6`），把 `IndirectDisplayDevice=true` 和纯显示适配器直接定性为 `virtual`（`wddm_indirect_display` / `wddm_display_only`，清零虚假显存并在 `--include-virtual` 中加 `(indirect display)` 后缀），同时采信 WDDM `HybridDiscrete`/`HybridIntegrated` 与真实 PCI BDF 地址（`pci:0000:BB:DD.F`）；修复 `mergeGPUsWithNVML` 不再往虚拟适配器贴驱动号，升级 `deduplicateGPUs` 按真实 PCI/LUID 去重并保留多插槽真双卡与 macOS `spdisplays_pci`。
-- **彻底告别 `.cmd` 垫片，换用原生 NTFS 硬链接 `one-more-ffmpeg.exe`**：`env set --apply` / `one-install` 在 NTFS 上直接给带版本号的二进制建原子硬链接 `one-more-ffmpeg.exe`（0 字节开销、不用管理员、不触发 PowerShell `ExecutionPolicy = Restricted`、更不会经过 `cmd.exe`），顺手清理旧版受管 `one-more-ffmpeg.cmd`；用 `NumberOfLinks >= 2` + `os.SameFile` 严格区分受管硬链接与用户独立重命名的 `one-more-ffmpeg.exe`，保留 FAT32/exFAT 的 `.cmd` 降级路径；同时接入 `update --apply` 同步刷新，并给 `common-args` 方括号列表补上逗号分隔兼容（`[-bufsize,-crf]`），顺手加上真实 `powershell.exe` + `pwsh.exe` 的 E2E 回归测试。
+- **Windows WDDM 内核级验明正身（`gdi32.dll` 零 CGO）**：
+  - 在 `probe_windows.go` 对每个 DXGI 适配器额外调 `D3DKMTOpenAdapterFromLuid` + `D3DKMTQueryAdapterInfo`（`KMTQAITYPE_ADAPTERTYPE=15` 与 `KMTQAITYPE_ADAPTERADDRESS=6`），
+    把 `IndirectDisplayDevice=true` 和纯显示适配器直接定性为 `virtual`（`wddm_indirect_display` / `wddm_display_only`，清零虚假显存并在 `--include-virtual` 中加 `(indirect display)` 后缀），
+    同时采信 WDDM `HybridDiscrete`/`HybridIntegrated` 与真实 PCI BDF 地址（`pci:0000:BB:DD.F`）；
+  - 修复 `mergeGPUsWithNVML` 不再往虚拟适配器贴驱动号，升级 `deduplicateGPUs` 按真实 PCI/LUID 去重并保留多插槽真双卡与 macOS `spdisplays_pci`。
+- **彻底告别 `.cmd` 垫片，换用原生 NTFS 硬链接 `one-more-ffmpeg.exe`**：
+  - `env set --apply` / `one-install` 在 NTFS 上直接给带版本号的二进制建原子硬链接 `one-more-ffmpeg.exe`（0 字节开销、不用管理员、不触发 PowerShell `ExecutionPolicy = Restricted`、更不会经过 `cmd.exe`），
+    顺手清理旧版受管 `one-more-ffmpeg.cmd`；
+  - 用 `NumberOfLinks >= 2` + `os.SameFile` 严格区分受管硬链接与用户独立重命名的 `one-more-ffmpeg.exe`，保留 FAT32/exFAT 的 `.cmd` 降级路径；
+  - 同时接入 `update --apply` 同步刷新，并给 `common-args` 方括号列表补上逗号分隔兼容（`[-bufsize,-crf]`），顺手加上真实 `powershell.exe` + `pwsh.exe` 的 E2E 回归测试。
 
 ### 想骂 / 看啥不爽
-- **微软 DXGI 的 `EnumAdapters1` 你把 IDDCX 虚拟显示器伪装成一张 8 GiB 显存、不带 `SOFTWARE` 标志的物理 RTX 4060 吐出来，到底坑了多少软件啊？！** `RenderSupported=false`、`BusNumber=0xFFFFFFFF`、`IndirectDisplayDevice=true` 全藏在 WDK 私有风的 `D3DKMTQueryAdapterInfo` 位掩码里，翻遍 `DXGI_ADAPTER_DESC1` 一个字都不提！
-- **Windows PowerShell 剥引号 + `.cmd` 垫片经过 `cmd.exe` 二次解析，堪称 Windows CLI 生态二十年经典联手背刺！** 用户老老实实写了 `"common-args:[-bufsize|-crf]"`，PowerShell 觉得“没空格我帮你把引号脱了吧”，`cmd.exe` 觉得“哟这儿有个裸管道符我帮你开个子进程吧”，最后报错信息里连 `one-more-ffmpeg` 的影子都没有。以后在 Windows 上能用原生 `.exe` 硬链接，就一秒都别碰 `.cmd`！
+- **微软 DXGI 的 `EnumAdapters1` 你把 IDDCX 虚拟显示器伪装成一张 8 GiB 显存、不带 `SOFTWARE` 标志的物理 RTX 4060 吐出来，
+  到底坑了多少软件啊？！** `RenderSupported=false`、`BusNumber=0xFFFFFFFF`、`IndirectDisplayDevice=true` 全藏在 WDK 私有风的 `D3DKMTQueryAdapterInfo` 位掩码里，
+  翻遍 `DXGI_ADAPTER_DESC1` 一个字都不提！
+- **Windows PowerShell 剥引号 + `.cmd` 垫片经过 `cmd.exe` 二次解析，
+  堪称 Windows CLI 生态二十年经典联手背刺！** 用户老老实实写了 `"common-args:[-bufsize|-crf]"`，PowerShell 觉得“没空格我帮你把引号脱了吧”，
+  `cmd.exe` 觉得“哟这儿有个裸管道符我帮你开个子进程吧”，最后报错信息里连 `one-more-ffmpeg` 的影子都没有。
+
+  以后在 Windows 上能用原生 `.exe` 硬链接，就一秒都别碰 `.cmd`！
 
 ---
 
 ## v1.3.4 — 安全审计收口：防篡改回滚、非 NTFS 显式告警与 Go 值拷贝暗坑
 
 ### 遇到的艰难与问题
-1. **审计一挖一个准：journal 里记录的 Windows 别名路径如果被篡改怎么办？** `v1.3.3` 刚上线原生 `.exe` 硬链接，回头做全量代码审计时发现：`rollback` 校验 `win_self_alias_path` 只看了文件名是不是 `one-more-ffmpeg.exe`，没锚定到当前可执行文件目录，也没拦符号链接/Junction，更没在删除前再次核验 `NumberOfLinks >= 2 && os.SameFile`；新建硬链接也有“先删后建”窗口，理论上可能被恶意篡改的 journal 或竞态拖下水。
+1. **审计一挖一个准：journal 里记录的 Windows 别名路径如果被篡改怎么办？** `v1.3.3` 刚上线原生 `.exe` 硬链接，
+   回头做全量代码审计时发现：`rollback` 校验 `win_self_alias_path` 只看了文件名是不是 `one-more-ffmpeg.exe`，没锚定到当前可执行文件目录，也没拦符号链接/Junction，
+   更没在删除前再次核验 `NumberOfLinks >= 2 && os.SameFile`；
+
+   新建硬链接也有“先删后建”窗口，理论上可能被恶意篡改的 journal 或竞态拖下水。
 2. **非 NTFS 卷静默降级 `.cmd`**：FAT32 / exFAT 上 `os.Link` 失败自动回退 `.cmd` 后，操作摘要里还写着 `alias`，也没有显式提醒用户 PowerShell 下用逗号写法 `[-bufsize,-crf]`。
-3. **加完 `OMF-W1005` 告警单元测试直接红了**：`TestWindowsNonNTFSFallbackEmitsWarningAndRollsBack` 断言 `res.Warnings` 非空，结果拿到个干干净净的 `[]`！排查两分钟破案：`plan` 是值类型 `envPlan`，构建闭包时把 `plan` 值拷贝了一遍，闭包里 `append(plan.warnings, ...)` 全写进空气副本里了，外层的 `plan.warnings` 纹丝不动。
+3. **加完 `OMF-W1005` 告警单元测试直接红了**：`TestWindowsNonNTFSFallbackEmitsWarningAndRollsBack` 断言 `res.Warnings` 非空，
+   结果拿到个干干净净的 `[]`！排查两分钟破案：`plan` 是值类型 `envPlan`，构建闭包时把 `plan` 值拷贝了一遍，闭包里 `append(plan.warnings, ...)` 全写进空气副本里了，
+   外层的 `plan.warnings` 纹丝不动。
 
 ### 怎么修的
-- **Windows 受管别名全链路防线**：在 `rollback_guard.go` 增加 `noSymlinkTargetOrParent` 与 `sameResolvedDir`（特意避开从 `/` 逐级查符号链接，防止在 macOS `/var -> /private/var` 上误伤），将 `apply` / `unset` / `rollback` / `SyncWindowsSelfAlias` 严格锚定至 `SelfExecutable` 目录；所有删除/替换在执行前实时核验文件身份（`.exe` 校验硬链接计数与 `os.SameFile`，`.cmd` 校验受管头），遇用户独立文件立刻以 `OMF-E6007` 中止；新建硬链接改为原子非覆写 `os.Link`。
-- **非 NTFS 显式 `OMF-W1005` 告警 + 指针传递修复**：把 `envPlan` 统一改为 `*envPlan`，在 FAT32/exFAT 回退分支更新操作摘要为 `shim ... (non-NTFS .cmd fallback)` 并写入 `OMF-W1005` 警告（在 `onemoreffmpeg.env-set/v1` 向后兼容新增可选 `warnings,omitempty` 字段，并在 CLI 人类输出打印）；补齐确定性单元测试。
+- **Windows 受管别名全链路防线**：
+  - 在 `rollback_guard.go` 增加 `noSymlinkTargetOrParent` 与 `sameResolvedDir`（特意避开从 `/` 逐级查符号链接，防止在 macOS `/var -> /private/var` 上误伤），
+    将 `apply` / `unset` / `rollback` / `SyncWindowsSelfAlias` 严格锚定至 `SelfExecutable` 目录；
+  - 所有删除/替换在执行前实时核验文件身份（`.exe` 校验硬链接计数与 `os.SameFile`，`.cmd` 校验受管头），遇用户独立文件立刻以 `OMF-E6007` 中止；
+  - 新建硬链接改为原子非覆写 `os.Link`。
+- **非 NTFS 显式 `OMF-W1005` 告警 + 指针传递修复**：把 `envPlan` 统一改为 `*envPlan`，
+  在 FAT32/exFAT 回退分支更新操作摘要为 `shim ... (non-NTFS .cmd fallback)` 并写入 `OMF-W1005` 警告（在 `onemoreffmpeg.env-set/v1` 向后兼容新增可选 `warnings,omitempty` 字段，并在 CLI 人类输出打印）；补齐确定性单元测试。
 - **文档边界对齐**：在 `docs/reference/CUSTOM_URL_SPEC.md` 明确同源 `checksum.sha256` 仅保传输完整性而非发布者认证，并标注多租户服务封装时的 SSRF 入口校验责任。
 
 ### 想骂 / 看啥不爽

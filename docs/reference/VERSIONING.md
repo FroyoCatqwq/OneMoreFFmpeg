@@ -17,9 +17,12 @@
 
 ## 2. 发布流程
 
-1. **质量与测试门禁**：依次完成 `gofmt -w .`、`mise run quality`（`vet` / `golangci-lint` 含 `gosec` / `test` / `fuzz`）、`govulncheck`、4 平台原生 E2E（`windows-latest` / `ubuntu-latest` / `ubuntu-24.04-arm` / `macos-15`；`pytest` / Robot / Bats）与 Docker 全新环境验证；
+1. **质量与测试门禁**：依次完成 `gofmt -w .`、`mise run quality`（`vet` / `golangci-lint` 含 `gosec` / `test` / `fuzz`）、
+   `govulncheck`、
+   4 平台原生 E2E（`windows-latest` / `ubuntu-latest` / `ubuntu-24.04-arm` / `macos-15`；`pytest` / Robot / Bats）与 Docker 全新环境验证；
 2. **文档对齐核查**：对照下方 §2.1 核对文档、man 页、JSON Schema、golden 示例与依赖清单；
-3. **更新变更日志**：按通道与版本系列更新 `docs/releases/CHANGELOG.md`、对应 `docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md`（GitHub Release 说明由工作流直接从此处按 `## [<version>]` 自动抽取，无需维护逐版本 `release-*.md`），以及本文件 §5 与 [`DEVLOG_AND_RANTS.md`](../development/DEVLOG_AND_RANTS.md)；
+3. **更新变更日志**：按通道与版本系列更新 `docs/releases/CHANGELOG.md`、对应 `docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md`（GitHub Release 说明由工作流直接从此处按 `## [<version>]` 自动抽取，无需维护逐版本 `release-*.md`），
+   以及本文件 §5 与 [`DEVLOG_AND_RANTS.md`](../development/DEVLOG_AND_RANTS.md)；
 4. **合并与打标**：提交至 `master`，待 4 平台 CI 全绿后 fast-forward 至 `stable`，创建 annotated tag `git tag -a vX.Y.Z -m "vX.Y.Z"` 并推送 `stable` 与 tag；
 5. **自动发布与验收**：tag 触发 `.github/workflows/release.yml` 构建 4 平台产物、`SHA256SUMS.txt`、Syft SBOM 与 provenance，随后核验资产完整性、文档外链 HTTP 200 及无 nonfree 二进制。
 
@@ -27,7 +30,8 @@
 
 - **入口与安全**：`README.md`、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`（核对 `go list -m all`）、`docs/README.md`；
 - **指南与示例**：`docs/guides/{INSTALL,HOWTO,USAGE,INTEGRATION,MIGRATION}.md`、`examples/external-caller/README.md`、`internal/cli/usage.go`；
-- **参考与契约**：`docs/reference/*.md`、`docs/reference/man/one-more-ffmpeg.1`、`docs/reference/schemas/{contract.schema.json,README.md,examples/*.json}`（运行 `go test ./internal/core/contracts/...`）；
+- **参考与契约**：`docs/reference/*.md`、`docs/reference/man/one-more-ffmpeg.1`、
+  `docs/reference/schemas/{contract.schema.json,README.md,examples/*.json}`（运行 `go test ./internal/core/contracts/...`）；
 - **开发与测试**：`docs/development/{ARCHITECTURE,E2E_TESTING,TECHNICAL_NOTES}.md`、`docs/development/adr/0002-dependencies.md`、`test/README.md`；
 - **更新日志**：`docs/releases/CHANGELOG.md` 及对应 `docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md`，确认无断链。
 

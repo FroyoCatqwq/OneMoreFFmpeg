@@ -31,4 +31,6 @@
 | Robot Framework / Bats | `mise run e2e-robot` / `mise run e2e-bats` | `nox -s robot` |
 | 容器故障注入（需 Docker） | `mise run test-containers` | `nox -s containers` |
 
-Go 侧工具链：`testing` + `testify`、`testscript`、`gotestsum`、`golangci-lint v2` 与独立子模块 `testcontainers-go`；Python 侧工具链：`pytest`、`pytest-xdist`、`pytest-mock`、`syrupy`、`pyfakefs`、`pytest-benchmark`、`Faker`、`nox`、`hypothesis`、`pydantic` 与 `robotframework`。
+Go 侧工具链：`testing` + `testify`、`testscript`、`gotestsum`、`golangci-lint v2` 与独立子模块 `testcontainers-go`；
+
+Python 侧工具链：`pytest`、`pytest-xdist`、`pytest-mock`、`syrupy`、`pyfakefs`、`pytest-benchmark`、`Faker`、`nox`、`hypothesis`、`pydantic` 与 `robotframework`。

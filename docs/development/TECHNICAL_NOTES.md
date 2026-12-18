@@ -121,8 +121,14 @@ Windows/Linux 可用
 - 控制平面强制 HTTPS（允许 loopback 测试），自定义 URL 支持 `http`/`https` 并阻止重定向链 `https -> http` 降级；
 - 禁止 `file://` 与 URL 内嵌凭据；
 - 限制重定向次数与下载大小；
-- 大文件下载超时只约束连接阶段（dial / TLS 握手 / 响应头），不设整体 `http.Client.Timeout`，避免大资产与自更新包在慢链路上被 body 读取超时中断；代理支持 `--proxy`、`ONE_MORE_FFMPEG_PROXY`、`config.toml` 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`；`ca_path` 私密 CA 透传至 resolve / download / install / update；公开 GitHub 资产支持 `gh-proxy` 镜像回退加速；
-- 校验来源：`official` provider 读取 GitHub Release Asset 原生 `digest`（`sha256:...`）；自定义 `directory` 模式读取 `checksum.sha256`；自定义 `direct` 模式强制 `--sha256` pin（可选 `--checksums-url` 二次核对）；
+- 大文件下载超时只约束连接阶段（dial / TLS 握手 / 响应头），不设整体 `http.Client.Timeout`，避免大资产与自更新包在慢链路上被 body 读取超时中断；
+
+  代理支持 `--proxy`、`ONE_MORE_FFMPEG_PROXY`、`config.toml` 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`；
+
+  `ca_path` 私密 CA 透传至 resolve / download / install / update；公开 GitHub 资产支持 `gh-proxy` 镜像回退加速；
+- 校验来源：`official` provider 读取 GitHub Release Asset 原生 `digest`（`sha256:...`）；
+
+  自定义 `directory` 模式读取 `checksum.sha256`；自定义 `direct` 模式强制 `--sha256` pin（可选 `--checksums-url` 二次核对）；
 - direct URL 必须显式提供 SHA-256；
 - 先下载到临时文件，再原子移动；
 - 下载完成前不执行、不解压；
@@ -185,7 +191,8 @@ Windows/Linux 可用
 - 可执行位；
 - XDG 目录；
 - `~/.local/bin` 是否已在 PATH；
-- 用户级默认不写 `/etc/profile`、不写 root 拥有文件（仅在显式 `--system --apply` 且已提权时写入 `/usr/local/bin/*`、`/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish` 与条件性的 `/etc/zsh/zshenv`）；
+- 用户级默认不写 `/etc/profile`、
+  不写 root 拥有文件（仅在显式 `--system --apply` 且已提权时写入 `/usr/local/bin/*`、`/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish` 与条件性的 `/etc/zsh/zshenv`）；
 - `current` 用 symlink 或 directory pointer；
 - 不覆盖 `/usr/bin/ffmpeg`；
 - 当前不解析 Homebrew prefix；
@@ -269,7 +276,9 @@ Windows/Linux 可用
 - zip slip / tar escape 测试；
 - PATH rollback 测试；
 - 真机集成：官方 `official`（FFmpeg-Builds）与自定义 URL（direct / directory）各至少一次；
-- CI 4 平台矩阵（`windows-latest` / `ubuntu-latest` / `ubuntu-24.04-arm` / `macos-15`）+ Go 1.27.x；发布前必须按 [`VERSIONING.md`](../reference/VERSIONING.md) §2.1 执行全量文档对齐核查。
+- CI 4 平台矩阵（`windows-latest` / `ubuntu-latest` / `ubuntu-24.04-arm` / `macos-15`）+ Go 1.27.x；
+
+  发布前必须按 [`VERSIONING.md`](../reference/VERSIONING.md) §2.1 执行全量文档对齐核查。
 
 当前不做：
 

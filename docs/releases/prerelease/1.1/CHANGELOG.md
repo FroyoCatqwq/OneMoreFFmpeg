@@ -22,7 +22,9 @@
 新功能：默认 FFmpeg-Builds 官方 latest 快照 provider。
 
 ### Added
-- **official provider（默认）**：`resolve` 不带 `--provider` 时查询 FFmpeg-Builds/FFmpeg-Builds 的 `latest` release，按可配置命名规则选资产。默认 `master` 快照 / `gpl` / `static` / x86_64（win64、linux64）。
+- **official provider（默认）**：
+  - `resolve` 不带 `--provider` 时查询 FFmpeg-Builds/FFmpeg-Builds 的 `latest` release，按可配置命名规则选资产。
+  - 默认 `master` 快照 / `gpl` / `static` / x86_64（win64、linux64）。
 - 命名规则数据驱动：集中在 `internal/provider/official` 的 `Rules` 结构（Owner/Repo/Tag/AssetTemplate/TargetDir/Extensions/SnapshotLine/StableLinePattern），上游改名只需改数据不改逻辑。
 - 系统要求提示：resolve 结果给出上游 README 链接（不解析 README 内容，避免上游改版导致解析失败）。
 - `provider list` 显示内置 official + 自定义 provider。
@@ -36,11 +38,15 @@
 预发布版本：第二轮细致排查后修复更深层 bug，并补文档/CI 一致性。
 
 ### Fixed
-- **自更新崩溃恢复**：`Recover()` 此前是死代码（CLI 无入口），且把 `replaced`（新二进制已就位）误判为需回滚；现接线 `update --recover`，并修正状态机（`replaced` 提交新版本、`backup_created` 才回滚）。错误消息指向恢复命令。
+- **自更新崩溃恢复**：
+  - `Recover()` 此前是死代码（CLI 无入口），且把 `replaced`（新二进制已就位）误判为需回滚；
+  - 现接线 `update --recover`，并修正状态机（`replaced` 提交新版本、`backup_created` 才回滚）。错误消息指向恢复命令。
 - **panic**：`fetchURL` 在检查 `url.Parse` 错误前解引用 `parsed`，畸形 URL（控制字符/坏转义）会 panic；现先判错。
 - **TOCTOU**：下载缓存版本目录新增符号链接防护（此前 archive/install/journal 有、download 缺）。
 - **重试配置**：`[network] max_attempts` 通过 retry transport 真正作用于 go-github 自更新查询（此前死配置）。
-- **竞态/隔离**：progress terminal state 读写锁；testscript 隔离 Windows `LOCALAPPDATA`；cache 读写统一使用同一把 `lockedfile` 锁（`<path>.lock`），消除锁不一致。
+- **竞态/隔离**：
+  - progress terminal state 读写锁；testscript 隔离 Windows `LOCALAPPDATA`；
+  - cache 读写统一使用同一把 `lockedfile` 锁（`<path>.lock`），消除锁不一致。
 - `doctor --help`/内置 usage 修正退出码描述并补 `--strict`；usage 补 `update --recover`。
 
 ### Changed
@@ -53,7 +59,9 @@
 
 ### Security / Correctness
 - 自更新读取 `[network] github_api` / `max_attempts` 配置（此前为死配置）；URL 校验拒绝 userinfo、重定向禁止 https→http 降级；digest 校验完整 hex。
-- 自定义 URL（provider add / asset_url / checksums_url / download / resolve）**允许 http 与 https**，便于自建镜像服务器；仍拒绝 URL 内嵌凭据，禁止 https→http 重定向降级。
+- 自定义 URL（provider add / asset_url / checksums_url / download / resolve）**允许 http 与 https**，便于自建镜像服务器；
+
+  仍拒绝 URL 内嵌凭据，禁止 https→http 重定向降级。
 - checksums 抓取真正使用 `Resolver.Timeout` / `MaxRedirects`（此前硬编码 30s）。
 - `provider add --json` dry-run 输出规范化后的 provider ID，与 `--apply` 一致。
 - `env rollback` / `journal rollback` 缺 `--journal` 返回 `E6005`（对齐文档），不再误报用法错误。

@@ -48,7 +48,8 @@ one-more-ffmpeg update --apply                           # 自更新 OneMoreFFmp
 
 - **发现与校验（`detect` / `validate`）**：自动扫描 `PATH`、环境变量、受管目录与常见路径，校验 `ffmpeg` / `ffprobe` / `ffplay` 三件套指纹。
 - **安装、升级与回滚（`resolve` / `download` / `install` / `upgrade` / `uninstall` / `one-install` / `one-uninstall` / `journal`）**：全程强制 SHA-256 校验，支持代理、镜像回退、HTTP/3、断点续传、版本化目录与事务回滚。
-- **环境集成与补全（`env` / `completion` / `doctor` / `update`）**：Windows 原生 NTFS 硬链接别名 + HKCU/HKLM `PATH`，Linux/macOS `~/.local/bin` shims + 多 Shell 配置，支持 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 动态补全。
+- **环境集成与补全（`env` / `completion` / `doctor` / `update`）**：Windows 原生 NTFS 硬链接别名 + HKCU/HKLM `PATH`，
+  Linux/macOS `~/.local/bin` shims + 多 Shell 配置，支持 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 动态补全。
 - **19 项能力与参数诊断（`capabilities`）**：完整可读标志表、原生表格解释、官方文档锚点、`topic` / `options` / `common-args` / `inspect` / `batch` / `check-args`。
 - **硬件画像与短链预检（`hardware` / `preflight`）**：零 CGO 探测 CPU/SIMD 与多平台 GPU（Windows WDDM 内核级去重），短链实测编码器、封装格式、软硬字幕、封面图与 SMB2/3 输入。
 - **安全与边界**：常规写入命令默认 **dry-run**（需 `--apply`），全局事务锁串行化写入；不接管第三方包管理器（Scoop / winget / apt），不提供 Go SDK / GUI / 后台常驻更新服务。
@@ -81,5 +82,7 @@ mise run e2e-all
 
 ## 许可证与安全
 
-- **许可证**：`GPL-3.0-only`（[`LICENSE`](LICENSE) · [`ADR-0003`](docs/development/adr/0003-license.md)），仅覆盖本仓库源码与文档，不自动覆盖第三方 FFmpeg 二进制；依赖清单见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- **许可证**：
+  - `GPL-3.0-only`（[`LICENSE`](LICENSE) · [`ADR-0003`](docs/development/adr/0003-license.md)），仅覆盖本仓库源码与文档，不自动覆盖第三方 FFmpeg 二进制；
+  - 依赖清单见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 - **安全反馈**：详见 [`SECURITY.md`](SECURITY.md)。

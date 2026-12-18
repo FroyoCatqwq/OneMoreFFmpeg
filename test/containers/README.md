@@ -2,7 +2,11 @@
 
 > **Scope**: Isolated opt-in Docker fault-injection Go module (`github.com/FroyoCatqwq/OneMoreFFmpeg/test/containers`) · **Main Test Index**: [`test/README.md`](../README.md)
 
-This sub-module hosts opt-in Docker container tests powered by [`testcontainers-go`](https://github.com/testcontainers/testcontainers-go). Keeping it isolated preserves a fast, zero-Docker `go test ./...` and keeps Docker SDK / OpenTelemetry dependencies out of the root `go.mod` and release SBOMs. (Docker tests complement—never replace—native Windows API and real GPU/FFmpeg tests.)
+This sub-module hosts opt-in Docker container tests powered by [`testcontainers-go`](https://github.com/testcontainers/testcontainers-go).
+
+Keeping it isolated preserves a fast, zero-Docker `go test ./...` and keeps Docker SDK / OpenTelemetry dependencies out of the root `go.mod` and release SBOMs.
+
+(Docker tests complement—never replace—native Windows API and real GPU/FFmpeg tests.)
 
 ## Covered Scenarios
 

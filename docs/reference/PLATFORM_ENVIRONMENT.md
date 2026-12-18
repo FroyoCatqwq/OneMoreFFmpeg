@@ -31,7 +31,15 @@ v1 支持三种实现：
 | `symlink` | junction 失败时回退（开发者模式 / sudo / gsudo） | 默认 | 目录 symlink |
 | `pointer_file` | 回退 | 回退 | 写 `current.pointer` 指向版本化目录 |
 
-junction 限制：目标必须已存在；本机路径写入 `\??\<path>` 替换名，UNC 网络路径（`\\server\share`）写入 `\??\UNC\server\share`，因此支持本机跨卷与 UNC 目标。创建 junction 后会通过 `os.Stat` 验证可遍历性（用于捕获 Windows 受限沙盒的 `ERROR_UNTRUSTED_MOUNT_POINT` 并回退）。Windows 回退链为 junction → 目录 symlink → `pointer_file`；symlink 需要开发者模式（Win10 1809+）、Win11 24H2 `sudo` 或 `gsudo`（见 `scripts/elevate.ps1`、`scripts/enable-developer-mode.ps1`）。`ReplaceLink` 返回实际创建的 kind。
+junction 限制：目标必须已存在；本机路径写入 `\??\<path>` 替换名，UNC 网络路径（`\\server\share`）写入 `\??\UNC\server\share`，因此支持本机跨卷与 UNC 目标。
+
+创建 junction 后会通过 `os.Stat` 验证可遍历性（用于捕获 Windows 受限沙盒的 `ERROR_UNTRUSTED_MOUNT_POINT` 并回退）。
+
+Windows 回退链为 junction → 目录 symlink → `pointer_file`；
+
+symlink 需要开发者模式（Win10 1809+）、Win11 24H2 `sudo` 或 `gsudo`（见 `scripts/elevate.ps1`、`scripts/enable-developer-mode.ps1`）。
+
+`ReplaceLink` 返回实际创建的 kind。
 
 目录布局：
 
@@ -135,7 +143,9 @@ Windows 不能可靠覆盖正在运行的 exe。
 - 不强制 kill 用户进程；
 - 可把旧目录移动到 quarantine，记录 `OMF-E5007` 风险；
 - quarantine 目录必须由 journal 管理，不能自动无限期删除；
-- 目录 rename（install 提交、quarantine 恢复、current 切换）可能被 Defender/索引器等短暂占用而返回 `ACCESS_DENIED` / `SHARING_VIOLATION`；`platform.RenamePath` 对这两类错误做有限次退避重试，非占用类错误立即失败。
+- 目录 rename（install 提交、quarantine 恢复、current 切换）可能被 Defender/索引器等短暂占用而返回 `ACCESS_DENIED` / `SHARING_VIOLATION`；
+
+  `platform.RenamePath` 对这两类错误做有限次退避重试，非占用类错误立即失败。
 
 ---
 
@@ -174,7 +184,9 @@ LAE_FFMPEG_DIR
 
 规则：
 
-- 写入带托管标记（`# OneMoreFFmpeg managed shim`）的 `#!/bin/sh` 脚本，`exec` 到 `<data-root>/current/bin/*`（`one-more-ffmpeg` shim 指向当前 CLI 可执行文件）；目标路径用单引号包裹并转义其中的单引号，含空格/特殊字符的路径也安全；
+- 写入带托管标记（`# OneMoreFFmpeg managed shim`）的 `#!/bin/sh` 脚本，`exec` 到 `<data-root>/current/bin/*`（`one-more-ffmpeg` shim 指向当前 CLI 可执行文件）；
+
+  目标路径用单引号包裹并转义其中的单引号，含空格/特殊字符的路径也安全；
 - 若 `~/.local/bin` 不存在，可创建（`--system` 作用域使用 `/usr/local/bin/*`）；
 - 默认在 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块以持久化 PATH 与变量（可用 `--no-shell-rc` 跳过）；
 - 不写 `/etc/profile`；
@@ -229,7 +241,11 @@ export PATH="..."
 }
 ```
 
-字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，含 `scope`、`*_previous`、`shell_rc_backup`、`shim_*` 以及 Windows 自别名/垫片键 `win_self_alias_{path,present,managed,target}`、`win_self_shim_{path,present,managed,body}` 等）。没有 `operations[]` / `rollback_supported`；命令输出形状见 `schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（命令 `data` 载荷，非 journal 文件样例）。
+字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，含 `scope`、`*_previous`、`shell_rc_backup`、`shim_*` 以及 Windows 自别名/垫片键 `win_self_alias_{path,present,managed,target}`、`win_self_shim_{path,present,managed,body}` 等）。
+
+没有 `operations[]` / `rollback_supported`；
+
+命令输出形状见 `schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（命令 `data` 载荷，非 journal 文件样例）。
 
 规则：
 

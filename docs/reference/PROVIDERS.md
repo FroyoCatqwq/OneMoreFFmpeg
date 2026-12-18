@@ -10,7 +10,8 @@
 
 - **数据源**：<https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/latest>（由 FFmpeg 官方推荐）；
 - **默认选择**：`--track daily`（`master` 最新快照）、`gpl` variant、`static` linkage，自动匹配当前平台（`win64` / `linux64` / `linuxarm64`）；
-- **实验性稳定版（`--track stable` / `--release-line stable|n9.1|n8.1`）**：动态发现上游 `latest` 发布中的最新 `n<major>.<minor>` 稳定分支资产（命名模板 `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}-{{.Version}}{{.Ext}}`），或按 `--release-line n9.1` 精确锁定；
+- **实验性稳定版（`--track stable` / `--release-line stable|n9.1|n8.1`）**：动态发现上游 `latest` 发布中的最新 `n<major>.<minor>` 稳定分支资产（命名模板 `ffmpeg-{{.Line}}-latest-{{.Target}}-{{.Variant}}{{.LinkageSuffix}}-{{.Version}}{{.Ext}}`），
+  或按 `--release-line n9.1` 精确锁定；
 - **系统要求**：工具**不解析**上游 README（它会变化），而是在 resolve 结果的 warning 中给出 README 链接
   <https://github.com/FFmpeg-Builds/FFmpeg-Builds#readme>，请自行查看 Windows 版本 / UCRT、glibc / kernel 要求。
 
@@ -35,7 +36,8 @@
 - **数据源**：<https://ffmpeg.martin-riedl.de/>（由独立解析子包 `internal/feature/provider/martinriedl/parser` 基于 `golang.org/x/net/html`、`goquery`、`htmlquery` 结构化解析 DOM 与重定向）；
 - **支持平台**：`macos-arm64`（macOS 14+ Apple Silicon 默认）、`linux64`、`linuxarm64`（仅静态构建 `static`）；
 - **轨道支持**：`--track daily`（上游 `snapshot`）与 `--track stable`（上游 `release`，支持 `--release-line 9.1` / `n9.1` / `9.0.2`；当 `/redirect/latest/...` 返回 404 时自动回退 `/info/history/...` DOM 解析）；
-- **多压缩包组合**：上游分别发布 `ffmpeg.zip`、`ffprobe.zip` 与可选 `ffplay.zip`（各自附带 `.sha256`），`resolve` 固定三者 SHA-256 至 `asset_*` 与 `companion_assets[]`，`download`/`install` 原子校验并合并提取到同一版本化 `bin/` 目录；
+- **多压缩包组合**：上游分别发布 `ffmpeg.zip`、`ffprobe.zip` 与可选 `ffplay.zip`（各自附带 `.sha256`），
+  `resolve` 固定三者 SHA-256 至 `asset_*` 与 `companion_assets[]`，`download`/`install` 原子校验并合并提取到同一版本化 `bin/` 目录；
 - **许可证门禁**：
   - `macos-arm64` 为 **GPLv3（可再分发，无 `--enable-nonfree`）**，开箱即用；
   - `linux64` / `linuxarm64` 含 `--enable-nonfree --enable-decklink`，必须显式传入 `--allow-nonfree`（同时发出 `OMF-W1006`，仅限本地自用）。
@@ -52,9 +54,15 @@ one-more-ffmpeg resolve --provider martin-riedl --track stable --allow-nonfree -
 ## 3. 每日构建版（daily）与稳定版（stable）互斥切换规则与宿主机平台校验
 
 - 通过 `--track daily|stable`（或 `--release-line master|stable|n9.1`）选择轨道，默认 `daily`；
-- **严格互斥、下载前拦截**：系统中仅保留一条受管轨道。若已安装对立轨道，执行 `one-install` / `install` 会在**任何网络请求与下载前**直接返回 `OMF-E7001`，引导改用 `upgrade --track <daily|stable>` 或先执行 `one-uninstall`；
-- **专用切换入口（`upgrade --track`）**：通过 `upgrade --track stable`（或 `daily`）切换时，会在下载前于 `stderr` 明确提示将替换并删除旧轨道，随后完成新轨道下载、校验、解压、二进制自检、`current` 切换与环境刷新，全部成功后再自动删除旧轨道安装目录；跨轨道切换禁止 `--save-old` 与 `--no-current`（返回 `OMF-E7001`）；不带 `--track` 执行 `upgrade` 会自动继承当前已安装轨道；
-- **宿主机架构硬校验**：`install`、`one-install` 与 `upgrade` 强制校验 `--target`（含离线 `--release` JSON 的 `target`）及内置 provider 必须与当前宿主机架构一致，否则在下载前直接返回 `OMF-E3003`；跨平台解析与离线下载请使用 `resolve --target ...` 与 `download --target ...`。
+- **严格互斥、下载前拦截**：系统中仅保留一条受管轨道。
+
+  若已安装对立轨道，执行 `one-install` / `install` 会在**任何网络请求与下载前**直接返回 `OMF-E7001`，引导改用 `upgrade --track <daily|stable>` 或先执行 `one-uninstall`；
+- **专用切换入口（`upgrade --track`）**：
+  - 通过 `upgrade --track stable`（或 `daily`）切换时，会在下载前于 `stderr` 明确提示将替换并删除旧轨道，随后完成新轨道下载、校验、解压、二进制自检、`current` 切换与环境刷新，全部成功后再自动删除旧轨道安装目录；
+  - 跨轨道切换禁止 `--save-old` 与 `--no-current`（返回 `OMF-E7001`）；不带 `--track` 执行 `upgrade` 会自动继承当前已安装轨道；
+- **宿主机架构硬校验**：
+  - `install`、`one-install` 与 `upgrade` 强制校验 `--target`（含离线 `--release` JSON 的 `target`）及内置 provider 必须与当前宿主机架构一致，否则在下载前直接返回 `OMF-E3003`；
+  - 跨平台解析与离线下载请使用 `resolve --target ...` 与 `download --target ...`。
 
 ## 4. 自定义 provider（可选）
 
@@ -93,7 +101,9 @@ one-more-ffmpeg install --release release.json --apply         # 校验宿主机
 - **`martin-riedl`**：每个 zip 包（`ffmpeg.zip` / `ffprobe.zip` / `ffplay.zip`）附带独立 `.sha256` 校验并写入 `asset_sha256` 与 `companion_assets[]`；
 - **自定义 `direct` 模式**：登记的 `asset_sha256` 为必需 pin；若配置 `checksums_url` 则同时按最多 `max_redirects`（默认 5）与 4 MiB 上限拉取验证一致，不一致直接失败；
 - **自定义 `directory` 模式**：按 7 字段命名规则组装 URL 并从同目录 `checksum.sha256`（单文件上限 2 MiB）读取摘要；
-- **通用防护**：自定义来源允许 `http`/`https`，禁止 URL 内嵌 userinfo（`user:pass@host`），重定向链全程阻止 `https -> http` 降级；资产名经 `SafeAssetName` 校验（无路径分隔符、无 `..`）；写入路径受 OS 级跨进程锁保护。
+- **通用防护**：
+  - 自定义来源允许 `http`/`https`，禁止 URL 内嵌 userinfo（`user:pass@host`），重定向链全程阻止 `https -> http` 降级；
+  - 资产名经 `SafeAssetName` 校验（无路径分隔符、无 `..`）；写入路径受 OS 级跨进程锁保护。
 
 ## 6. 明确不做
 

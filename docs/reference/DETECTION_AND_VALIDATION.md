@@ -18,7 +18,9 @@
 7. 全盘扫描（仅 --scan 显式触发）
 ```
 
-结果排序（已实现）：先按“是否找到 ffmpeg”，再按来源优先级（`explicit_dir` < `env` < `PATH` < `common_dir` < `scan`），最后按 `root_dir` 字典序。`detect` 返回全部候选，不自动选中；`validate --dir` / `capabilities --dir` 取排序后的第一个含 `ffmpeg` 的安装。
+结果排序（已实现）：先按“是否找到 ffmpeg”，再按来源优先级（`explicit_dir` < `env` < `PATH` < `common_dir` < `scan`），最后按 `root_dir` 字典序。
+
+`detect` 返回全部候选，不自动选中；`validate --dir` / `capabilities --dir` 取排序后的第一个含 `ffmpeg` 的安装。
 
 ### 1.1 当前不做的发现源
 

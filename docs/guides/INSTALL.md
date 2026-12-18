@@ -2,7 +2,9 @@
 
 > **文档定位**：下载、校验与自更新快速入口 · **当前稳定版**：[`v1.3.4`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.3.4) · **全部版本与变更**：[`CHANGELOG.md`](../releases/CHANGELOG.md) / [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 
-所有产物由 GitHub Actions 从源码以 `CGO_ENABLED=0`（`GOAMD64=v2` / `GOARM64=v8.0`）构建，附带 `SHA256SUMS.txt`、Syft SPDX SBOM（`*.spdx.json`）与 GitHub Build Provenance。本工具仅提供手动下载产物（裸二进制与便携压缩包），不通过 Homebrew、Scoop、dnf 或 RPM 分发。
+所有产物由 GitHub Actions 从源码以 `CGO_ENABLED=0`（`GOAMD64=v2` / `GOARM64=v8.0`）构建，附带 `SHA256SUMS.txt`、Syft SPDX SBOM（`*.spdx.json`）与 GitHub Build Provenance。
+
+本工具仅提供手动下载产物（裸二进制与便携压缩包），不通过 Homebrew、Scoop、dnf 或 RPM 分发。
 
 ## 1. 运行基线与产物形式
 
@@ -13,7 +15,9 @@
 | **Linux ARM64** | `glibc >= 2.28`（不支持 musl），`ARMv8.0` | `one-more-ffmpeg-v<ver>-linux-arm64` | `one-more-ffmpeg-v<ver>-linux-arm64.tar.gz` |
 | **macOS Apple Silicon** | macOS 14.0 Sonoma+，仅限 `darwin/arm64`（不支持 Intel） | `one-more-ffmpeg-v<ver>-darwin-arm64` | `one-more-ffmpeg-v<ver>-darwin-arm64.tar.gz` |
 
-便携压缩包内包含可执行文件、`LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml`、`docs/{USAGE,HOWTO,CONFIGURATION,CHANGELOG,SERIES_CHANGELOG}.md` 与 `man/one-more-ffmpeg.1`。详细基线见 [`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)。
+便携压缩包内包含可执行文件、`LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml`、`docs/{USAGE,HOWTO,CONFIGURATION,CHANGELOG,SERIES_CHANGELOG}.md` 与 `man/one-more-ffmpeg.1`。
+
+详细基线见 [`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)。
 
 ## 2. 下载与安装（以 `v1.3.4` 为例）
 
@@ -61,7 +65,9 @@ chmod +x one-more-ffmpeg-v1.3.4-darwin-arm64
 ./one-more-ffmpeg-v1.3.4-darwin-arm64 one-install
 ```
 
-> **Gatekeeper 提示**：macOS 产物为 Go 默认 ad-hoc 签名。通过 `curl` 或 `update --apply` 下载可直接运行；若由浏览器下载，首次运行前需执行 `xattr -d com.apple.quarantine ./one-more-ffmpeg-v1.3.4-darwin-arm64`。
+> **Gatekeeper 提示**：macOS 产物为 Go 默认 ad-hoc 签名。
+>
+> 通过 `curl` 或 `update --apply` 下载可直接运行；若由浏览器下载，首次运行前需执行 `xattr -d com.apple.quarantine ./one-more-ffmpeg-v1.3.4-darwin-arm64`。
 
 ## 3. 校验与自更新
 

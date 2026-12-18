@@ -10,7 +10,9 @@
 
 ## 1. 判定
 
-Phase 3 已提供可复用的进程边界（`ffexec`）、错误码（`apperrors`）、只读安装模型（`model.Installation`）与能力缓存。Phase 4 的**契约文本基本齐备**（`PROVIDERS.md`、`PROVIDER_RESOLVER.md`、`CLI_SCHEMA.md`、`ERROR_CODES.md`、`schemas/examples/`）。
+Phase 3 已提供可复用的进程边界（`ffexec`）、错误码（`apperrors`）、只读安装模型（`model.Installation`）与能力缓存。
+
+Phase 4 的**契约文本基本齐备**（`PROVIDERS.md`、`PROVIDER_RESOLVER.md`、`CLI_SCHEMA.md`、`ERROR_CODES.md`、`schemas/examples/`）。
 
 截至 2026-11-11 的代码状态：
 
@@ -108,7 +110,9 @@ ffmpeg-N-128790-g9bee1e603c-linux64-gpl-shared.tar.xz
 3. 因此 `stable` 无法既“使用 n9.0 资产”又“pin 到具体 autobuild tag”——这是 D1 的根因；
 4. `checksums.sha256` 在 `latest` 与每个 `autobuild-*` 中都存在，BtbN 的 `OMF-E3005` 只在异常时出现；
 5. 文档中的 `ffmpeg-n9.0-latest-win64-gpl-9.0.zip` 示例与真实资产一致，未被证伪；
-6. `docs/reference/schemas/examples/provider-resolve.example.json` 已按 D1 替换为真实可达组合：`channel=stable`、`release_tag=latest`、`release_id=441698707`、`published_at=2026-11-11T13:00:32Z`、`ffmpeg-n9.0-latest-win64-gpl-9.0.zip`（2026-11-11 实测）。
+6. `docs/reference/schemas/examples/provider-resolve.example.json` 已按 D1 替换为真实可达组合：`channel=stable`、
+   `release_tag=latest`、`release_id=441698707`、`published_at=2026-11-11T13:00:32Z`、
+   `ffmpeg-n9.0-latest-win64-gpl-9.0.zip`（2026-11-11 实测）。
 
 ### 3.2 BnqDzj nonfree（`BnqDzj/FFmpeg-Builds-nonfree`）
 
@@ -193,7 +197,9 @@ type Artifact struct { /* CLI_SCHEMA.md §4.8 字段 */ }
 
 要求：
 
-- 所有 slice/map 字段实现 nil → `[]`，与 `CapabilitySet.Normalize` 同样的做法；`ProviderListData` / `ProviderSummary` 已实现 `Normalize` + `MarshalJSON`；
+- 所有 slice/map 字段实现 nil → `[]`，与 `CapabilitySet.Normalize` 同样的做法；
+
+  `ProviderListData` / `ProviderSummary` 已实现 `Normalize` + `MarshalJSON`；
 - `contracts.ValidateExample` 已增加 release / artifact / provider-list / provider-add 的字段级检查（schema、枚举、HTTPS、SHA-256、RFC 3339、nonfree 不可再分发）；
 - 不把 Go 结构体当公共 API，字段名以 JSON 契约为准。
 
@@ -228,7 +234,9 @@ max_redirects = 5
 dir = ""            # 空 = <data-root>/downloads
 ```
 
-校验规则（已实现）：`timeout` 可解析且 > 0；`max_attempts` 1..10；`github_api` 必须是 https URL；`max_bytes` > 0；`max_redirects` 0..20；`dir` 为空或绝对路径。违反时返回 `OMF-E7005`。
+校验规则（已实现）：`timeout` 可解析且 > 0；`max_attempts` 1..10；`github_api` 必须是 https URL；`max_bytes` > 0；`max_redirects` 0..20；
+
+`dir` 为空或绝对路径。违反时返回 `OMF-E7005`。
 
 注意：新增字段对旧配置是向后兼容的（缺省走默认值）；但**字段一旦发布不能改语义**，需在 Phase 4 一次定好。
 
@@ -285,7 +293,9 @@ type Client struct {
 
 - 单元测试使用 `httptest.Server`，默认不联网；
 - 覆盖 200 / 403 rate limit / 429 + `Retry-After` / 5xx / 重定向上限 / 响应超限 / 取消 / 404；
-- v1.1.2 现行：自定义 URL 允许 http 与 https（自建静态服务器场景，见 `docs/reference/CUSTOM_URL_SPEC.md`）；拒绝 URL 内嵌凭据、禁止 https→http 重定向降级；（此条为历史 ADR 的阶段性决策，已被现行规范取代）
+- v1.1.2 现行：自定义 URL 允许 http 与 https（自建静态服务器场景，见 `docs/reference/CUSTOM_URL_SPEC.md`）；
+
+  拒绝 URL 内嵌凭据、禁止 https→http 重定向降级；（此条为历史 ADR 的阶段性决策，已被现行规范取代）
 - 真实网络测试仍留到 `//go:build network`。
 
 ### G7：token 脱敏没有落地（已完成）
@@ -444,7 +454,9 @@ resolve（或读取 --release）
 - 下载：`Content-Length` 超限、chunked 超限、SHA 不匹配、ctx 取消（检查 `.part` 被删除）；
 - token 脱敏：JSON 与日志均不含 token；
 - 自定义 URL：`http://`、`file://`、UNC、缺 `--sha256`；
-- 契约：release / artifact / provider-list / provider-add 示例通过 `contracts.ValidateExample` 的字段级校验；该校验当前只作用于示例，Phase 4 实现 `writeResult` 时可复用同一套规则。
+- 契约：release / artifact / provider-list / provider-add 示例通过 `contracts.ValidateExample` 的字段级校验；
+
+  该校验当前只作用于示例，Phase 4 实现 `writeResult` 时可复用同一套规则。
 
 集成（`//go:build network`）：
 

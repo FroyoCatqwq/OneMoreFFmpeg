@@ -11,7 +11,9 @@
 规则：
 
 - stdout 只写机器结果；
-- stderr 只写日志、进度、人类错误；调用 FFmpeg 的具体命令行默认不展示，开启日志（`--log-level info|debug|trace`）时以结构化日志输出到 stderr；`--json` 与 `--quiet` 下默认不输出进度条与命令日志；
+- stderr 只写日志、进度、人类错误；调用 FFmpeg 的具体命令行默认不展示，开启日志（`--log-level info|debug|trace`）时以结构化日志输出到 stderr；
+
+  `--json` 与 `--quiet` 下默认不输出进度条与命令日志；
 - `--json` 成功/失败都必须返回 JSON；
 - `--help` 与 `--json` 互斥：`--json help [cmd]` 或 `--json --help` 会以 `OMF-E1001` 错误信封拒绝（退出码 1），因为帮助文本是纯文本，无法放进 stdout JSON；需要帮助请用不带 `--json` 的调用；
 - 无 `--json` 时输出人类可读文本，但不能混入 stdout JSON；
@@ -84,7 +86,11 @@
 
 未知子命令、未知 flag、多余位置参数都会返回 `OMF-E7001` 且退出码 2，不会退化为“打印帮助并退出 0”。
 
-`--release <FILE>` 接受 UTF-8（可带 BOM）以及 UTF-16LE/BE（PowerShell 5 `>` 默认编码）；仍建议使用 PowerShell 7 的 `Out-File -Encoding utf8`。写入类命令中 `install` / `uninstall` / `env set|unset|rollback` / `journal rollback` / `provider add` 默认 dry-run；`download` 与 capabilities 缓存会立即写文件，脚本可用 `--no-cache` 关闭能力缓存。stdout 输出前会校验 `command` 与 `data` 契约，非法输出返回 `OMF-E7003`。
+`--release <FILE>` 接受 UTF-8（可带 BOM）以及 UTF-16LE/BE（PowerShell 5 `>` 默认编码）；仍建议使用 PowerShell 7 的 `Out-File -Encoding utf8`。
+
+写入类命令中 `install` / `uninstall` / `env set|unset|rollback` / `journal rollback` / `provider add` 默认 dry-run；
+
+`download` 与 capabilities 缓存会立即写文件，脚本可用 `--no-cache` 关闭能力缓存。stdout 输出前会校验 `command` 与 `data` 契约，非法输出返回 `OMF-E7003`。
 
 ---
 
@@ -113,7 +119,11 @@
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（正式一键命令，别名 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall`，默认直接应用，可用 `--dry-run` 预览；一键卸载支持 `--purge`） |
 | `completion` | 已实现（纯文本动态自动补全与自动检测安装，仅支持 `bash`/`zsh`/`fish`/`pwsh`/`powershell`，拒绝 `cmd`；传入 `--json` 返回 `OMF-E1001`） |
 
-23 个冻结命令的 data 表与示例**均已实现**，包含 24 个 `/v1` schema（含 `hardware/v1`、`preflight/v1`、`capability-inspect/v1`、`capability-batch/v1` 与 `capability-check-args/v1`），由 `internal/core/contracts` 做字段级校验；`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
+23 个冻结命令的 data 表与示例**均已实现**，
+包含 24 个 `/v1` schema（含 `hardware/v1`、`preflight/v1`、`capability-inspect/v1`、`capability-batch/v1` 与 `capability-check-args/v1`），
+由 `internal/core/contracts` 做字段级校验；
+
+`data.schema` 冻结为 `/v1`，未注册的 schema、主版本升级或命令/data.schema 不匹配会得到 `OMF-E7003`。
 
 ### 4.1 `version`
 
@@ -198,7 +208,9 @@ one-more-ffmpeg validate --ffmpeg <EXE>
 one-more-ffmpeg validate --installation-id <ID>
 ```
 
-- 省略目标参数时自动发现本机及受管目录中的 FFmpeg：仅 1 个时自动选中；存在多个时，交互式终端会提示用户编号选择，非交互场景（`--json` / CI / 管道 / Agent）会返回 `OMF-E7001` 并在 `details.installations`、`details.hint`、`details.examples` 中列出候选版本与操作指引；
+- 省略目标参数时自动发现本机及受管目录中的 FFmpeg：仅 1 个时自动选中；
+
+  存在多个时，交互式终端会提示用户编号选择，非交互场景（`--json` / CI / 管道 / Agent）会返回 `OMF-E7001` 并在 `details.installations`、`details.hint`、`details.examples` 中列出候选版本与操作指引；
 - `--dir` / `--ffmpeg` 只校验指定路径，且与 `--scan` / `--recursive` / `--roots` 互斥（`OMF-E7001`）；父目录下的 `bin/` 会被自动发现；
 - `--installation-id` 会重新做一次默认发现并匹配 ID，与 `--scan` / `--recursive` / 非空 `--roots` 互斥（`OMF-E7001`）；纯空白的 `--roots` 视为未提供；
 - `--no-validate` 对 validate 无意义，使用即返回 `OMF-E7001`；
@@ -236,7 +248,8 @@ one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options 
 one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N] [--raw] [--json]
 ```
 
-快捷子命令 `<kind>` 包括：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
+快捷子命令 `<kind>` 包括：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、
+`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
 
 主要参数：
 
@@ -253,7 +266,13 @@ one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [-
 | `--no-path` / `--no-env` / `--no-common` | false | 控制自动发现与 `--installation-id` 的发现范围 |
 | `--scan` / `--roots` | false / 无 | 可选重新发现范围；与 `--dir` / `--ffmpeg` 互斥 |
 
-`capabilities` 不提供 `--no-validate`（help 中也不显示），因为能力采集必须先完成校验。`--dir` / `--ffmpeg` 与 `--scan` / `--recursive` / `--roots` 同时出现时返回 `OMF-E7001`。`--timeout` 只约束 detect 的发现预算；能力命令超时由 `--probe-timeout` 显式覆盖，可以大于 `--timeout`。生效的单命令超时与输出上限参与缓存键。全量模式输出前校验 19 个命令键与必需字段；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；默认省略所有 `raw` 字段，仅在指定 `--raw` 时输出。
+`capabilities` 不提供 `--no-validate`（help 中也不显示），因为能力采集必须先完成校验。
+
+`--dir` / `--ffmpeg` 与 `--scan` / `--recursive` / `--roots` 同时出现时返回 `OMF-E7001`。
+
+`--timeout` 只约束 detect 的发现预算；能力命令超时由 `--probe-timeout` 显式覆盖，可以大于 `--timeout`。生效的单命令超时与输出上限参与缓存键。
+
+全量模式输出前校验 19 个命令键与必需字段；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；默认省略所有 `raw` 字段，仅在指定 `--raw` 时输出。
 
 `data` 遵循 [`CAPABILITIES.md`](CAPABILITIES.md) 中的 `onemoreffmpeg.capabilities/v1`，必须包含：
 
@@ -272,7 +291,10 @@ one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [-
 | `help` | object | key 为 help topic；值为 `{topic, docs_url?, stdout_sha256, found, summary, capabilities, options}`（加 `--raw` 时含 `raw`） |
 | `warnings` | array | `OMF-W*` 列表 |
 
-当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]>` 时，返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 19 个命令全部失败时返回 `OMF-E2001`，不写缓存。
+当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]>` 时，
+返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。
+
+`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 19 个命令全部失败时返回 `OMF-E2001`，不写缓存。
 
 `CapabilityEntry`（默认不含 `raw`，传 `--raw` 时附带 `raw`）：
 
@@ -284,9 +306,19 @@ one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [-
 }
 ```
 
-示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)、[`schemas/examples/capabilities-inspect.example.json`](schemas/examples/capabilities-inspect.example.json)、[`schemas/examples/capabilities-batch.example.json`](schemas/examples/capabilities-batch.example.json)
+示例：[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、
+[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、
+[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)、
+[`schemas/examples/capabilities-inspect.example.json`](schemas/examples/capabilities-inspect.example.json)、
+[`schemas/examples/capabilities-batch.example.json`](schemas/examples/capabilities-batch.example.json)
 
-当使用 `capabilities inspect` 时，返回 `onemoreffmpeg.capability-inspect/v1`（包含 `expression`、`found`、`items[]`——每项标注 `kind` 为 `filtergraph`/`component`/`flag` 并内嵌匹配的 `filters[]`/`params[]`/`hint` 或 `component_help`/`list_entry`/`flag_help`；滤镜参数不合法时 `found` 严格为 `false` 并发出 `OMF-W1002`）。当使用 `capabilities batch` 时，返回 `onemoreffmpeg.capability-batch/v1`（包含 `total`、`succeeded`、`failed`、`items[]`——每项承载 `all`/`list`/`help`/`inspect` 之一或结构化 `error`）。当使用 `capabilities check-args` 时，返回 `onemoreffmpeg.capability-check-args/v1`（包含 `concurrency`、`static_only`、`total`、`valid`、`invalid`、`results[]`——每项记录 `mode`、`valid`、`static_valid`、`probe_status`、`diagnostics[]` 与 `suggested_command`）。
+当使用 `capabilities inspect` 时，
+返回 `onemoreffmpeg.capability-inspect/v1`（包含 `expression`、`found`、`items[]`——每项标注 `kind` 为 `filtergraph`/`component`/`flag` 并内嵌匹配的 `filters[]`/`params[]`/`hint` 或 `component_help`/`list_entry`/`flag_help`；滤镜参数不合法时 `found` 严格为 `false` 并发出 `OMF-W1002`）。
+
+当使用 `capabilities batch` 时，返回 `onemoreffmpeg.capability-batch/v1`（包含 `total`、`succeeded`、`failed`、`items[]`——每项承载 `all`/`list`/`help`/`inspect` 之一或结构化 `error`）。
+
+当使用 `capabilities check-args` 时，
+返回 `onemoreffmpeg.capability-check-args/v1`（包含 `concurrency`、`static_only`、`total`、`valid`、`invalid`、`results[]`——每项记录 `mode`、`valid`、`static_valid`、`probe_status`、`diagnostics[]` 与 `suggested_command`）。
 
 ---
 
@@ -360,7 +392,13 @@ provider 摘要：
 
 ### 4.7 `resolve`（已实现）
 
-`data.schema` = `onemoreffmpeg.release/v1`。Windows/Linux 默认 `official` provider 查询 FFmpeg-Builds `latest` release（支持 `daily` `master` 快照与实验性 `stable` `nX.Y` 稳定版）；macOS 14+ Apple Silicon 默认 `martin-riedl` provider（`https://ffmpeg.martin-riedl.de/`，GPLv3 静态构建；Linux 可通过 `--provider martin-riedl --allow-nonfree` 选用，返回主包 `ffmpeg.zip` 与可选 `companion_assets[]`）；自定义 provider 支持 `direct`（基于登记的 `asset_url` + `asset_sha256` 产出 pin）和 `directory`（按目录约定与 `checksum.sha256` 解析）。
+`data.schema` = `onemoreffmpeg.release/v1`。
+
+Windows/Linux 默认 `official` provider 查询 FFmpeg-Builds `latest` release（支持 `daily` `master` 快照与实验性 `stable` `nX.Y` 稳定版）；
+
+macOS 14+ Apple Silicon 默认 `martin-riedl` provider（`https://ffmpeg.martin-riedl.de/`，GPLv3 静态构建；Linux 可通过 `--provider martin-riedl --allow-nonfree` 选用，返回主包 `ffmpeg.zip` 与可选 `companion_assets[]`）；
+
+自定义 provider 支持 `direct`（基于登记的 `asset_url` + `asset_sha256` 产出 pin）和 `directory`（按目录约定与 `checksum.sha256` 解析）。
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
@@ -372,7 +410,13 @@ provider 摘要：
 | `--release-line <LINE>` | 无（`daily` 默认 `master`） | 支持 `master`、`stable`（自动最新稳定线）与显式版本（如 `n9.1` / `9.1`）；自定义 `directory` 支持版本/快照线；自定义 `direct` 拒绝并返回 `OMF-E7001` |
 | `--allow-nonfree` | false | nonfree 必填（含 `martin-riedl` Linux 构建），缺失返回 `OMF-E7001`；成功输出 `OMF-W1006` |
 
-自定义 `direct` 模式不接受 `--release-line`（返回 `OMF-E7001`）；若登记了 `checksums_url`，resolve 时拉取并校验 `checksums_sha256`（失败或不一致返回错误）；`url`/`checksums_url` 允许 `http`/`https` 并阻止重定向链 `https -> http` 降级。输出前按 `onemoreffmpeg.release/v1` 做运行时字段级校验，不满足契约返回 `OMF-E7003`。nonfree 变体要求 `--allow-nonfree` 并输出 `OMF-W1006`。
+自定义 `direct` 模式不接受 `--release-line`（返回 `OMF-E7001`）；
+
+若登记了 `checksums_url`，resolve 时拉取并校验 `checksums_sha256`（失败或不一致返回错误）；
+
+`url`/`checksums_url` 允许 `http`/`https` 并阻止重定向链 `https -> http` 降级。
+
+输出前按 `onemoreffmpeg.release/v1` 做运行时字段级校验，不满足契约返回 `OMF-E7003`。nonfree 变体要求 `--allow-nonfree` 并输出 `OMF-W1006`。
 
 ### 4.8 `download`（已实现）
 
@@ -521,11 +565,26 @@ provider 摘要：
 | `rollback_supported` | boolean | 是否可回滚 |
 | `warnings` | array | 可选（`omitempty`），执行期产生的 `OMF-W*` 警告（例如 Windows 非 NTFS 卷回退 `.cmd` 时发出 `OMF-W1005`） |
 
-参数：`--apply`（默认 dry-run）、`--no-path`、`--no-variables`、`--lae-compat`、`--no-shell-rc`、`--system`、`--authorize-system`；`env rollback --journal <id> --apply` 恢复备份，默认 dry-run。Windows 写入后广播 `WM_SETTINGCHANGE`（同时将 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录加入 PATH，并在 NTFS 卷上为带版本后缀的 exe 创建受管 `one-more-ffmpeg.exe` 硬链接且清理旧版受管 `.cmd`，非 NTFS 卷回退 `.cmd` 并发出 `OMF-W1005` 警告；`apply`/`unset`/`rollback` 均将路径锚定到当前 `SelfExecutable` 目录并在删除/替换前实时核验文件身份，遇用户独立文件返回 `OMF-E6007`）；Linux/macOS 维护 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，并支持 `--no-path` / `--no-variables` / `--lae-compat` 控制内容。
+参数：`--apply`（默认 dry-run）、`--no-path`、`--no-variables`、`--lae-compat`、`--no-shell-rc`、`--system`、`--authorize-system`；
 
-`--system` 切换到系统级作用域（Windows `HKLM` 系统环境；Linux `/usr/local/bin` shim + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。授权规则：进程已提权（root / Administrator）直接放行；未提权时 dry-run 可用 `--authorize-system` 预览，但 **`--apply` 必须真正提权**——`--authorize-system` 只记录同意、不能替代提权，未提权的 `--apply` 返回 `OMF-E6003`（退出 2）。工具绝不自动提权。详见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
+`env rollback --journal <id> --apply` 恢复备份，默认 dry-run。
 
-`install` / `uninstall` / `upgrade` / `one-key-*` / `env set|unset|rollback` / `journal rollback` 的实际写入路径均持有全局 data root 事务锁 `<data-root>/.transaction.lock`；被其他事务占用且等待超时返回 `OMF-E6009`（退出 1）。
+Windows 写入后广播 `WM_SETTINGCHANGE`（同时将 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录加入 PATH，并在 NTFS 卷上为带版本后缀的 exe 创建受管 `one-more-ffmpeg.exe` 硬链接且清理旧版受管 `.cmd`，非 NTFS 卷回退 `.cmd` 并发出 `OMF-W1005` 警告；`apply`/`unset`/`rollback` 均将路径锚定到当前 `SelfExecutable` 目录并在删除/替换前实时核验文件身份，遇用户独立文件返回 `OMF-E6007`）；
+
+Linux/macOS 维护 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，
+并支持 `--no-path` / `--no-variables` / `--lae-compat` 控制内容。
+
+`--system` 切换到系统级作用域（Windows `HKLM` 系统环境；Linux `/usr/local/bin` shim + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。
+
+授权规则：进程已提权（root / Administrator）直接放行；
+
+未提权时 dry-run 可用 `--authorize-system` 预览，但 **`--apply` 必须真正提权**——`--authorize-system` 只记录同意、不能替代提权，未提权的 `--apply` 返回 `OMF-E6003`（退出 2）。工具绝不自动提权。
+
+详见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
+
+`install` / `uninstall` / `upgrade` / `one-key-*` / `env set|unset|rollback` / `journal rollback` 的实际写入路径均持有全局 data root 事务锁 `<data-root>/.transaction.lock`；
+
+被其他事务占用且等待超时返回 `OMF-E6009`（退出 1）。
 
 示例：[`schemas/examples/env-set.example.json`](schemas/examples/env-set.example.json)
 
@@ -543,7 +602,11 @@ provider 摘要：
 | `journal_pending` | array | 未提交/未回滚 journal |
 
 检查项：`platform_baseline`、`data_root`、`current_exists`、`trio_valid`、`path_contains_current`、`no_pending_journal`；
-当 journal 目录中有损坏/不可读记录时额外出现 `journals_readable`（v0.9.0 起，值为 false）。默认报告整体仍退出 0，脚本必须读取 `healthy`；`journal_pending` 为未完成 journal 的 ID 列表。`--strict` 在 `healthy=false` 时改为返回 `OMF-E6006`（退出 1），完整报告置于错误对象 `details.report`；健康时仍输出正常结果并退出 0。
+当 journal 目录中有损坏/不可读记录时额外出现 `journals_readable`（v0.9.0 起，值为 false）。
+
+默认报告整体仍退出 0，脚本必须读取 `healthy`；`journal_pending` 为未完成 journal 的 ID 列表。
+
+`--strict` 在 `healthy=false` 时改为返回 `OMF-E6006`（退出 1），完整报告置于错误对象 `details.report`；健康时仍输出正常结果并退出 0。
 
 示例：[`schemas/examples/doctor.example.json`](schemas/examples/doctor.example.json)
 
@@ -557,10 +620,14 @@ provider 摘要：
   - `--root <ABS>`：必须是 `<data-root>/apps/` 下的安装目录，否则 `OMF-E6007`；
   - `--release <json>`：根据 release pin 推导目标目录；
   - `--provider <id> --release-tag <tag>`：按来源与 release 标签唯一匹配；
-  - `--installation-id <ID>`：同时识别 `detect` 与 `install` 报告的安装 ID（支持动态 Tab 补全）；若命中受管目录之外的外部 FFmpeg 则返回 `OMF-E6007` 明确拒绝，未命中时返回 `OMF-E1002` 并列出受管候选；
+  - `--installation-id <ID>`：同时识别 `detect` 与 `install` 报告的安装 ID（支持动态 Tab 补全）；
+
+    若命中受管目录之外的外部 FFmpeg 则返回 `OMF-E6007` 明确拒绝，未命中时返回 `OMF-E1002` 并列出受管候选；
   - `--current`：卸载当前 `current` 指向的受管安装（无激活指针返 `OMF-E1002`）；
 - `--unset-env`：清理本工具托管的 PATH / 环境变量 / shim 后再移除目录；若卸载的是非 `current` 旧版本且仍有另一激活 `current` 版本，自动跳过环境清理以保护当前可用环境；
-- `--purge`：在原子清理 `current` 后彻底删除安装目录（不保留 quarantine，无法通过 `journal rollback` 恢复）；不传时默认移入 `<data-root>/quarantine/<journal-id>/`（可回滚）；
+- `--purge`：在原子清理 `current` 后彻底删除安装目录（不保留 quarantine，无法通过 `journal rollback` 恢复）；
+
+  不传时默认移入 `<data-root>/quarantine/<journal-id>/`（可回滚）；
 - `--apply`：实际执行隔离/删除（写入 journal 并清理 `<data-root>/apps` 下空父目录）；不带时为 dry-run；
 - 隔离或删除后若 `current` 指向该目录，同时移除 `current` / `current.pointer`；
 - 不删除下载归档、provider、配置或非本项目管理的目录。
@@ -569,19 +636,35 @@ provider 摘要：
 
 ### 4.14 `capabilities --only <kind>`（已实现）
 
-`data` 遵循 `onemoreffmpeg.capability-list/v1`：`kind` / `entries` / 可选 `total_entries` / 可选 `match` / 可选 `flags_filter` / `command` / 可选 `command_line` / 可选 `docs_url` / `installation_id` / `fingerprint` / 可选 `cache_hit` / `warnings`。只执行该类别所需的 FFmpeg 命令，不输出其他类别。`--cache-dir` / `--no-cache` / `--refresh` 同样生效（缓存键 `list-v2:<kind>:<fingerprint>`，写入失败记录 `OMF-W1007`）。不支持的 `--only <kind>` 属于非法枚举值，返回 `OMF-E7005`（退出 2），而非 help topic 的 `OMF-E2005`。
+`data` 遵循 `onemoreffmpeg.capability-list/v1`：`kind` / `entries` / 可选 `total_entries` / 可选 `match` / 可选 `flags_filter` / `command` / 可选 `command_line` / 可选 `docs_url` / `installation_id` / `fingerprint` / 可选 `cache_hit` / `warnings`。
+
+只执行该类别所需的 FFmpeg 命令，不输出其他类别。
+
+`--cache-dir` / `--no-cache` / `--refresh` 同样生效（缓存键 `list-v2:<kind>:<fingerprint>`，写入失败记录 `OMF-W1007`）。
+
+不支持的 `--only <kind>` 属于非法枚举值，返回 `OMF-E7005`（退出 2），而非 help topic 的 `OMF-E2005`。
 
 ### 4.15 `journal list` / `journal rollback`（已实现）
 
-- `journal list`：`onemoreffmpeg.journal-list/v1`，输出全部 record 摘要与 pending ID；遇到损坏/不可读记录不再静默跳过，返回 `OMF-E6005`（带 `file` 详情，退出 1）；
-- `journal rollback --journal <id> --apply`：`onemoreffmpeg.journal-action/v1`，支持 `install` / `uninstall` / `env-set` / `env-unset`；默认 dry-run，只返回预览，预览的 `action` 取自记录本身；
-- 校验在 dry-run 与 `--apply` 下都先执行：journal id 强制白名单，拒绝 `..` 与路径分隔符；id 非法、记录不存在或读取失败返回 `OMF-E6005`（退出 1）；记录已回滚（`rolled-back`）或 action 不在支持列表返回 `OMF-E7001`（退出 2）；
-- `env rollback --journal <id>` 只接受 `env-set` / `env-unset` 记录；指向 install/uninstall 记录或已回滚记录返回 `OMF-E7001`，id 非法/缺失返回 `OMF-E6005`；
+- `journal list`：`onemoreffmpeg.journal-list/v1`，输出全部 record 摘要与 pending ID；
+
+  遇到损坏/不可读记录不再静默跳过，返回 `OMF-E6005`（带 `file` 详情，退出 1）；
+- `journal rollback --journal <id> --apply`：`onemoreffmpeg.journal-action/v1`，支持 `install` / `uninstall` / `env-set` / `env-unset`；
+
+  默认 dry-run，只返回预览，预览的 `action` 取自记录本身；
+- 校验在 dry-run 与 `--apply` 下都先执行：journal id 强制白名单，拒绝 `..` 与路径分隔符；id 非法、记录不存在或读取失败返回 `OMF-E6005`（退出 1）；
+
+  记录已回滚（`rolled-back`）或 action 不在支持列表返回 `OMF-E7001`（退出 2）；
+- `env rollback --journal <id>` 只接受 `env-set` / `env-unset` 记录；
+
+  指向 install/uninstall 记录或已回滚记录返回 `OMF-E7001`，id 非法/缺失返回 `OMF-E6005`；
 - uninstall 先把安装目录移入 `<data-root>/quarantine/<journal-id>/`，回滚时恢复目录与 current。
 
 ### 4.16 `update`（v1.1，默认 dry-run）
 
-`data.schema` = `onemoreffmpeg.update/v1`。查询 OneMoreFFmpeg 自身 GitHub Releases 的最新版，与内建版本比较；默认只检查，`--apply` 才下载并替换当前可执行文件（`update --recover` 用于崩溃恢复）。
+`data.schema` = `onemoreffmpeg.update/v1`。
+
+查询 OneMoreFFmpeg 自身 GitHub Releases 的最新版，与内建版本比较；默认只检查，`--apply` 才下载并替换当前可执行文件（`update --recover` 用于崩溃恢复）。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -599,10 +682,17 @@ provider 摘要：
 
 规则：
 
-- 支持 `--prerelease` 与 `--channel <stable|prerelease>`（接受别名 `pre`/`preview`）：稳定版默认仅检查正式版（`stable`），预览版默认自动跟踪更新预览版与正式版（`prerelease`），传 `--channel stable` 可强制只看正式版；按严格 SemVer 2.0.0 优先级比较（同号正式版 > 预览版）；
-- `--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与 `--apply`/`--check`/`--prerelease`/`--channel` 同用，冲突返回 `OMF-E1001`；非法 `--channel` 值返回 `OMF-E7005`；
+- 支持 `--prerelease` 与 `--channel <stable|prerelease>`（接受别名 `pre`/`preview`）：稳定版默认仅检查正式版（`stable`），预览版默认自动跟踪更新预览版与正式版（`prerelease`），传 `--channel stable` 可强制只看正式版；
+
+  按严格 SemVer 2.0.0 优先级比较（同号正式版 > 预览版）；
+- `--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与 `--apply`/`--check`/`--prerelease`/`--channel` 同用，冲突返回 `OMF-E1001`；
+
+  非法 `--channel` 值返回 `OMF-E7005`；
 - 默认严格只读 dry-run：只检查不下载、不替换、不改磁盘（`applied=false`）；
-- `--apply` 时按平台选择二进制（支持 `windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`；下载仅约束连接阶段超时，支持 `--proxy`/`ca_path`/`--github-mirror`），SHA-256 校验通过后原子替换，并自动刷新已安装的 Shell 自动补全（传 `--no-completion-refresh` 可跳过）；Windows 同步刷新同目录受管原生 NTFS `one-more-ffmpeg.exe` 硬链接（并清理旧版受管 `.cmd`），运行中的 exe 改名为 `.old` 并留待下次 `update --apply` / `update --recover` 时静默自动清理；任一步提交前失败则自动回滚；
+- `--apply` 时按平台选择二进制（支持 `windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`；下载仅约束连接阶段超时，支持 `--proxy`/`ca_path`/`--github-mirror`），
+  SHA-256 校验通过后原子替换，并自动刷新已安装的 Shell 自动补全（传 `--no-completion-refresh` 可跳过）；
+
+  Windows 同步刷新同目录受管原生 NTFS `one-more-ffmpeg.exe` 硬链接（并清理旧版受管 `.cmd`），运行中的 exe 改名为 `.old` 并留待下次 `update --apply` / `update --recover` 时静默自动清理；任一步提交前失败则自动回滚；
 - 进度条走 stderr，`--json` 与 `--quiet` 时不渲染，stdout 仍是纯 JSON 信封；
 - 上述 4 个平台之外不支持自更新，返回 `OMF-E3007`。
 
@@ -610,12 +700,17 @@ provider 摘要：
 
 两条高层快捷命令复用已有 `/v1` 安装与卸载 schema（分别返回 `onemoreffmpeg.install/v1` 与 `onemoreffmpeg.uninstall/v1`），默认直接应用，可通过 `--dry-run` 演练、`--no-env` 跳过环境变量修改。
 
-- `one-key-install-ffmpeg`（别名 `one-install` / `one-key-install`）：顺序执行 `resolve`（或 `--release`）→ `download`/`install`（支持 `--emit-trio-lock`、`--force`、`--system` 等）→ `env set`；重复执行且未传 `--force` 时幂等复用已有同 SHA-256 安装并写入新的复用回滚 `journal_id`，传入 `--force` 时则执行全新强制覆盖重装；
-- `one-key-uninstall-ffmpeg`（别名 `one-uninstall` / `one-key-uninstall`）：按 `--root` / `--installation-id` → 当前激活 `current` → `<data-root>/apps` 下唯一受管安装定位目标，校验边界后执行 `env unset` → `uninstall`（支持 `--purge` 彻底删除，不传则移入 quarantine；0 个安装报 `OMF-E1002`，多个且无激活 `current` 报 `OMF-E7001`）。
+- `one-key-install-ffmpeg`（别名 `one-install` / `one-key-install`）：顺序执行 `resolve`（或 `--release`）→ `download`/`install`（支持 `--emit-trio-lock`、`--force`、`--system` 等）→ `env set`；
+
+  重复执行且未传 `--force` 时幂等复用已有同 SHA-256 安装并写入新的复用回滚 `journal_id`，传入 `--force` 时则执行全新强制覆盖重装；
+- `one-key-uninstall-ffmpeg`（别名 `one-uninstall` / `one-key-uninstall`）：按 `--root` / `--installation-id` → 当前激活 `current` → `<data-root>/apps` 下唯一受管安装定位目标，
+  校验边界后执行 `env unset` → `uninstall`（支持 `--purge` 彻底删除，不传则移入 quarantine；0 个安装报 `OMF-E1002`，多个且无激活 `current` 报 `OMF-E7001`）。
 
 ### 4.18 `upgrade`（v1.2.12，FFmpeg 自更新，默认直接执行）
 
-`data.schema` = `onemoreffmpeg.upgrade/v1`（示例：[`schemas/examples/upgrade.example.json`](schemas/examples/upgrade.example.json)）。用于升级受管 FFmpeg 到最新构建，默认自动继承当前受管安装的 `provider` / `variant` / `linkage` / `target`（也可通过显式参数覆盖）。
+`data.schema` = `onemoreffmpeg.upgrade/v1`（示例：[`schemas/examples/upgrade.example.json`](schemas/examples/upgrade.example.json)）。
+
+用于升级受管 FFmpeg 到最新构建，默认自动继承当前受管安装的 `provider` / `variant` / `linkage` / `target`（也可通过显式参数覆盖）。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -648,7 +743,9 @@ provider 摘要：
 规则：
 - 默认直接执行升级；`--dry-run` / `--check` 仅检查并预览升级计划，不下载、不落盘、不删旧；
 - 严格采用“先下载校验新归档 → 解压验证新三件套 → 原子切换 `current` 并刷新环境 → 最后处理旧版本”的顺序，任一前置步骤失败时原有 FFmpeg 与 `current` 保持完全完好；
-- 未传 `--save-old` 时，在切换完成后彻底删除上一版本目录并清理 `<data-root>/apps` 下空父目录；传入 `--save-old` 时保留上一版本目录（可用 `detect` 发现并通过 `uninstall --installation-id` 随时卸载）；
+- 未传 `--save-old` 时，在切换完成后彻底删除上一版本目录并清理 `<data-root>/apps` 下空父目录；
+
+  传入 `--save-old` 时保留上一版本目录（可用 `detect` 发现并通过 `uninstall --installation-id` 随时卸载）；
 - 若尚无任何受管 FFmpeg 安装，返回 `OMF-E1002` 并提示先执行 `one-key-install-ffmpeg`。
 
 ---
@@ -678,7 +775,12 @@ provider 摘要：
 - `result.command`：`preflight`
 - `data.schema`：`onemoreffmpeg.preflight/v1`
 - 示例：[`schemas/examples/preflight.example.json`](schemas/examples/preflight.example.json)
-- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；支持 `--media-type video,audio,image,subtitle`、`--status` / `--tag` 过滤、`--input`（本地文件 / 已挂载认证 SMB2-3 / 已认证 Windows SMB2-3 UNC 含网络质量门禁与 1 帧解码体检）、`--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub`、`--verify-play` 追加无头 `ffplay` 实播校验，以及码率/分辨率/帧率/像素格式/色彩空间/位图字幕自适应约束探测。
+- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；
+
+  须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；
+
+支持 `--media-type video,audio,image,subtitle`、`--status` / `--tag` 过滤、`--input`（本地文件 / 已挂载认证 SMB2-3 / 已认证 Windows SMB2-3 UNC 含网络质量门禁与 1 帧解码体检）、`--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub`、`--verify-play` 追加无头 `ffplay` 实播校验，
+以及码率/分辨率/帧率/像素格式/色彩空间/位图字幕自适应约束探测。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -725,4 +827,6 @@ docs/reference/schemas/examples/
 ```
 
 它们是 v1 形状基准，不是完整 JSON Schema Draft 文件。
-这些示例即当前 golden 基准，由 `internal/core/contracts/TestValidateExamples` 与 `TestGoldenExamplesCoverEveryFrozenCommand` 在 CI 中守护；新增或修改命令/schema 必须同步更新示例与冻结测试。
+这些示例即当前 golden 基准，由 `internal/core/contracts/TestValidateExamples` 与 `TestGoldenExamplesCoverEveryFrozenCommand` 在 CI 中守护；
+
+新增或修改命令/schema 必须同步更新示例与冻结测试。

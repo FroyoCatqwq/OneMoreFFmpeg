@@ -16,7 +16,9 @@
 本轮明确修正以下问题：
 
 1. **架构图按真实包依赖描述**：`internal/platform` 已经存在；当前没有 `internal/app`、`netpolicy`、`httpfetch`、`fsatomic`。这些只能出现在 To-Be 方案中。
-2. **`provider/fetch.go` 的策略归属修正**：该实现允许用户自定义来源使用任意 host 的 HTTP/HTTPS。将它迁入“仅 HTTPS 或 loopback HTTP”的严格 URL 策略会破坏既有行为。它不能照旧 ADR 的示例映射到 `StrictPolicy`。
+2. **`provider/fetch.go` 的策略归属修正**：
+   - 该实现允许用户自定义来源使用任意 host 的 HTTP/HTTPS。将它迁入“仅 HTTPS 或 loopback HTTP”的严格 URL 策略会破坏既有行为。
+   - 它不能照旧 ADR 的示例映射到 `StrictPolicy`。
 3. **URL 接受规则与 redirect-chain 规则分开**：是否允许普通 HTTP 与是否要求整条 redirect chain 不降级，是两个不同维度。旧 ADR 将它们压成 Strict / Custom 两档，表达力不足。
 4. **`app` 继续保持条件创建**：当前 CLI 同时承担组合与跨模块编排，但不代表必须立即创建 App；单模块命令不得经过空转发层。
 5. **文件操作不预先统一实现**：普通原子替换、lockedfile 写入、下载 `.bak` 提交、自更新 FileOps、symlink/junction 操作必须保留各自语义。
@@ -37,7 +39,11 @@
 - `internal/platform` 是现有包，当前仍依赖 `model` 中的链接/current 表示常量。
 - `contracts` 依赖 `capabilities`、`errors`、`model`；其中纯能力元数据不应由契约层反向依赖 feature 实现。
 - `download` 与 `selfupdate` 当前依赖 `output` 的进度实现。
-- `provider` 汇集自定义 provider 配置存储、resolver 和多项基础能力；官方 FFmpeg-Builds resolver 独立位于 `provider/official`，由 CLI 显式选择且是默认来源。`provider.go` 中“没有内置 provider”的旧注释与实际 CLI 默认路径冲突，应作为后续文档/注释修正项。
+- `provider` 汇集自定义 provider 配置存储、resolver 和多项基础能力；
+
+  官方 FFmpeg-Builds resolver 独立位于 `provider/official`，由 CLI 显式选择且是默认来源。
+
+  `provider.go` 中“没有内置 provider”的旧注释与实际 CLI 默认路径冲突，应作为后续文档/注释修正项。
 - `provider/fetch.go` 的网络语义与 GitHub API 控制平面不同；自定义来源当前允许 HTTP/HTTPS。
 - `model.KnownDataSchemas`、`contracts.CommandDataSchemas` 是导出可变 map。
 - 旧审计快照记录 34 个 package、约 119 个 Go 测试文件；这些统计必须在实际重构 checkout 上重跑。
@@ -321,9 +327,13 @@ func WriteLockedFile(path string, payload []byte, mode os.FileMode) error
 | Self-update state / executable 操作 | `FileOps` 注入、阶段状态和 rollback | 保留注入边界与状态机语义 |
 | current pointer | symlink / junction / fallback pointer | 使用 platform 适配，不作为普通文件写入 |
 
-**平台保证必须审慎描述**：Unix `rename` 的同文件系统目录项替换、Windows `os.Rename` 的运行时实现、网络文件系统行为、权限元数据和掉电持久性并不等价。不要在 ADR 中笼统声称“所有 Windows 文件系统都原子”或“rename 成功即崩溃持久”。
+**平台保证必须审慎描述**：Unix `rename` 的同文件系统目录项替换、Windows `os.Rename` 的运行时实现、网络文件系统行为、权限元数据和掉电持久性并不等价。
 
-`ReserveFile` / `ReserveLink` 的 Lstat + SameFile + Remove 存在竞态窗口。它们最多在可信、隔离目录下提供常见误删防护，不得宣传为不可信共享目录下的绝对 TOCTOU 防护。优先使用权限隔离、随机文件名和句柄生命周期，必要时单独研究 `unlinkat` / Windows handle-based delete。
+不要在 ADR 中笼统声称“所有 Windows 文件系统都原子”或“rename 成功即崩溃持久”。
+
+`ReserveFile` / `ReserveLink` 的 Lstat + SameFile + Remove 存在竞态窗口。它们最多在可信、隔离目录下提供常见误删防护，不得宣传为不可信共享目录下的绝对 TOCTOU 防护。
+
+优先使用权限隔离、随机文件名和句柄生命周期，必要时单独研究 `unlinkat` / Windows handle-based delete。
 
 ### 6.5 `internal/platform`（扩展现有 package）
 
@@ -334,7 +344,9 @@ func WriteLockedFile(path string, payload []byte, mode os.FileMode) error
 - `install` 的路径包含判断改为委托现有 `platform.LexicallyInside`；
 - `Canonicalize` 只有在调用方确实需要完整路径解析时才新增，并明确不存在路径、symlink、权限、硬链接和 Windows junction 的边界。
 
-`platform` 自己定义链接类型，避免 `platform → model`。Windows `os.Symlink`、junction 和 dangling link 语义需基于现有实际代码、目标是否存在和 CI 环境决定；不在本 ADR 预先要求使用某个 Win32 API，也不把 junction→symlink fallback 写成已批准行为。
+`platform` 自己定义链接类型，避免 `platform → model`。
+
+Windows `os.Symlink`、junction 和 dangling link 语义需基于现有实际代码、目标是否存在和 CI 环境决定；不在本 ADR 预先要求使用某个 Win32 API，也不把 junction→symlink fallback 写成已批准行为。
 
 ### 6.6 `internal/errors`（按需扩展）
 
@@ -350,7 +362,9 @@ func ContextError(err error, timeoutCode, canceledCode Code) error
 
 ### 6.7 `internal/ffexec`（按需扩展）
 
-`install` 与 `doctor` 的 `findBinary` 若确认逐字符且语义完全相同，可选择放入 `ffexec` 或更合适的现有基础 package。提取必须保留 Windows 扩展名、可执行文件判定、错误吞吐方式等现有语义。
+`install` 与 `doctor` 的 `findBinary` 若确认逐字符且语义完全相同，可选择放入 `ffexec` 或更合适的现有基础 package。
+
+提取必须保留 Windows 扩展名、可执行文件判定、错误吞吐方式等现有语义。
 
 不提取 `HasBanner`：detect 扫描完整版本输出与 doctor 只检查首行存在语义差异，不为单个共享调用扩大 API。
 
@@ -379,7 +393,9 @@ func ContextError(err error, timeoutCode, canceledCode Code) error
 
 ### 7.3 `contracts → capabilities`
 
-把 `IsCapabilityKind`、`CommandKeys` 等纯 metadata 从具体 capabilities 实现包移到中立定义位置。若放入 `model`，需确认其语义是 JSON / DTO 元数据，而非采集业务。保留 `contracts` 对错误类型和 DTO 的依赖，不引入循环。
+把 `IsCapabilityKind`、`CommandKeys` 等纯 metadata 从具体 capabilities 实现包移到中立定义位置。
+
+若放入 `model`，需确认其语义是 JSON / DTO 元数据，而非采集业务。保留 `contracts` 对错误类型和 DTO 的依赖，不引入循环。
 
 ## 8. 大型 package / 函数拆分
 

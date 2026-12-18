@@ -2,19 +2,35 @@
 
 > **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.3.4` · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 >
-> 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux / macOS 可通过 `man ./docs/reference/man/one-more-ffmpeg.1` 阅读 man 页。
+> 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；
+>
+> Linux / macOS 可通过 `man ./docs/reference/man/one-more-ffmpeg.1` 阅读 man 页。
 
 ## 1. 第一次使用注意
 
-1. **写操作默认 dry-run**：`install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要显式 `--apply` 才会修改文件；`upgrade`（支持 `--check`/`--dry-run`/`--save-old`）、一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）与 `completion install|uninstall` 默认直接应用（均可加 `--dry-run` 预览）；`download` 与能力缓存会立即写文件。
+1. **写操作默认 dry-run**：
+   - `install`、`uninstall`、`env set/unset/rollback`、`journal rollback`、`provider add`、`update` 都需要显式 `--apply` 才会修改文件；
+   - `upgrade`（支持 `--check`/`--dry-run`/`--save-old`）、
+     一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）与 `completion install|uninstall` 默认直接应用（均可加 `--dry-run` 预览）；
+   - `download` 与能力缓存会立即写文件。
 2. **输出分离原则**：所有命令默认输出精简人类可读文本；传入 `--json` 时 stdout 只输出单行 JSON 信封、诊断与进度写 stderr（外部脚本请始终加 `--json`）。
-3. **按需查看可复现 FFmpeg 命令**：调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；JSON 结果通过可选 `command_line` 字段提供可复现命令。除 `-buildconf` 外，所有底层 FFmpeg 调用统一附加 `-hide_banner`。
+3. **按需查看可复现 FFmpeg 命令**：
+   - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；
+   - 开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；
+   - JSON 结果通过可选 `command_line` 字段提供可复现命令。除 `-buildconf` 外，所有底层 FFmpeg 调用统一附加 `-hide_banner`。
 4. **零配置启动**：没有配置文件时使用内置默认值；启动时**不打印任何提示**，也不写标记文件。
-5. **data root 路径**：由 `ONE_MORE_FFMPEG_HOME` 决定；未设置时 Windows 为 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux / macOS 为 `$XDG_DATA_HOME/onemoreffmpeg` 或 `~/.local/share/onemoreffmpeg`。
+5. **data root 路径**：
+   - 由 `ONE_MORE_FFMPEG_HOME` 决定；
+   - 未设置时 Windows 为 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux / macOS 为 `$XDG_DATA_HOME/onemoreffmpeg` 或 `~/.local/share/onemoreffmpeg`。
 6. **许可证边界**：`nonfree` 构建必须显式 `--allow-nonfree`，且只在本机使用；不会随公开产物分发。
 7. **事务日志与回滚**：写操作会写 journal；出问题先用 `journal list --json` 找 ID，再 `journal rollback --journal <id> --apply --json`。
-8. **自更新与能力缓存**：`update` 用于自更新 CLI 本身（默认严格只读检查，`--apply` 才替换，`--recover` 崩溃恢复，支持 `--prerelease` / `--channel stable|prerelease`）；能力缓存按 FFmpeg 二进制内容指纹失效，替换二进制后下次采集自动重建。
-9. **网络、代理与自动重试**：网络下载支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 或 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、`[network].ca_path` 私密 CA 与 `--github-mirror`（默认 `auto` 直连失败自动回退 `gh-proxy.com` / `gh-proxy.org` 加速）；内置基于 `hashicorp/go-retryablehttp` 的幂等 `GET`/`HEAD` 指数退避重试（绝不重试非幂等请求或安全拦截错误，多镜像回退保持即时切换）。
+8. **自更新与能力缓存**：
+   - `update` 用于自更新 CLI 本身（默认严格只读检查，`--apply` 才替换，`--recover` 崩溃恢复，支持 `--prerelease` / `--channel stable|prerelease`）；
+   - 能力缓存按 FFmpeg 二进制内容指纹失效，替换二进制后下次采集自动重建。
+9. **网络、代理与自动重试**：
+   - 网络下载支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 或 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、
+     `[network].ca_path` 私密 CA 与 `--github-mirror`（默认 `auto` 直连失败自动回退 `gh-proxy.com` / `gh-proxy.org` 加速）；
+   - 内置基于 `hashicorp/go-retryablehttp` 的幂等 `GET`/`HEAD` 指数退避重试（绝不重试非幂等请求或安全拦截错误，多镜像回退保持即时切换）。
 10. **自适应进度条与日志**：TTY 显示动画进度条（`vbauerster/mpb/v8`，含百分比、速率与 ETA），CI / 输出重定向显示纯文本阶段日志，`--json` 与 `--quiet` 不渲染；进度与日志始终只走 stderr。
 11. **5 种 Shell 动态自动补全**：内置 `completion install` 自动识别并配置 `bash`、`zsh`、`fish`、`pwsh`（PowerShell 7+）与 `powershell`（Windows PowerShell 5.1）全命令树动态补全，明确拒绝 `cmd`。
 
@@ -22,7 +38,8 @@
 
 ## 2. 快速开始（Windows / Linux / macOS）
 
-GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` 自更新）与含许可证和离线文档的 **`.zip` / `.tar.gz` 便携压缩包**，并附带 `SHA256SUMS.txt` 与 Anchore Syft 生成的 SPDX 2.3 SBOM（`*.spdx.json`）及 GitHub Build Provenance 证明。
+GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` 自更新）与含许可证和离线文档的 **`.zip` / `.tar.gz` 便携压缩包**，
+并附带 `SHA256SUMS.txt` 与 Anchore Syft 生成的 SPDX 2.3 SBOM（`*.spdx.json`）及 GitHub Build Provenance 证明。
 
 ### Windows (PowerShell, `amd64`)
 
@@ -50,11 +67,16 @@ chmod +x ./one-more-ffmpeg-v1.3.4-linux-amd64
 
 ## 3. 能力探测、参数诊断（`inspect`）与批量查询（`batch`）
 
-所有 `capabilities` 子命令均支持 `--dir` / `--ffmpeg` / `--installation-id` 显式指定目标（未传时自动发现已验证安装），并统一支持 `--cache-dir`、`--no-cache`、`--refresh`、`--probe-timeout <秒>`、`--raw` 与 `--json`。完整契约与字段说明见 [`CAPABILITIES.md`](../reference/CAPABILITIES.md)。
+所有 `capabilities` 子命令均支持 `--dir` / `--ffmpeg` / `--installation-id` 显式指定目标（未传时自动发现已验证安装），
+并统一支持 `--cache-dir`、`--no-cache`、`--refresh`、`--probe-timeout <秒>`、`--raw` 与 `--json`。
+
+完整契约与字段说明见 [`CAPABILITIES.md`](../reference/CAPABILITIES.md)。
 
 ### 3.1 全量摘要与 15 种单列表
 
-支持全部 15 种单列表（既可用快捷子命令，也可用 `capabilities list <kind>` 或 `capabilities --only <kind>`）：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`（`pixel_formats`）、`layouts`（`channel_layouts`）、`sample-fmts`（`sample_formats`）、`buildconf`。
+支持全部 15 种单列表（既可用快捷子命令，也可用 `capabilities list <kind>` 或 `capabilities --only <kind>`）：`formats`、`encoders`、
+`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、
+`pix-fmts`（`pixel_formats`）、`layouts`（`channel_layouts`）、`sample-fmts`（`sample_formats`）、`buildconf`。
 
 ```bash
 one-more-ffmpeg capabilities                                       # 全量 19 项能力摘要（4 并发）
@@ -151,7 +173,8 @@ one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --json
 
 ### 3.5 本机硬件配置探测（`hardware`）
 
-`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，直接采集本机 CPU/SIMD、内存、核显/独显（在 Windows 上通过 WDDM `D3DKMT` 内核级查询过滤 IDDCX 间接显示镜像与纯显示适配器并采信真实 PCI BDF / Hybrid 标志，在 macOS Apple Silicon 上通过 `system_profiler` 与 `VideoToolbox.framework` 识别 GPU 与硬件编码能力，同时过滤 QEMU/VirtIO、VMware、VirtualBox、Microsoft Basic Render 等虚拟适配器，在无 NUMA 节点的虚拟机上保持零 stderr 噪音）、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan/VideoToolbox 运行时库：
+`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，
+直接采集本机 CPU/SIMD、内存、核显/独显（在 Windows 上通过 WDDM `D3DKMT` 内核级查询过滤 IDDCX 间接显示镜像与纯显示适配器并采信真实 PCI BDF / Hybrid 标志，在 macOS Apple Silicon 上通过 `system_profiler` 与 `VideoToolbox.framework` 识别 GPU 与硬件编码能力，同时过滤 QEMU/VirtIO、VMware、VirtualBox、Microsoft Basic Render 等虚拟适配器，在无 NUMA 节点的虚拟机上保持零 stderr 噪音）、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan/VideoToolbox 运行时库：
 
 ```bash
 one-more-ffmpeg hardware                        # 输出本机硬件画像（默认过滤虚拟渲染器）
@@ -163,7 +186,8 @@ one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统�
 
 ### 3.5.1 并发 FFmpeg 命令预检与纠错建议（`capabilities check-args`）
 
-`capabilities check-args`（别名 `check`，JSON 契约 `onemoreffmpeg.capability-check-args/v1`）支持对完整或部分 FFmpeg 命令执行**并发静态能力分析 + 默认实时短链实测预检**（`--static-only` 可仅跑静态校验），精准指出拼写错误、参数位置放错（如 `-hwaccel` 置于 `-i` 后）、滤镜选项错误、编码器专属参数不兼容与容器/编码不匹配，并输出可直接复用的 `suggested_command`：
+`capabilities check-args`（别名 `check`，JSON 契约 `onemoreffmpeg.capability-check-args/v1`）支持对完整或部分 FFmpeg 命令执行**并发静态能力分析 + 默认实时短链实测预检**（`--static-only` 可仅跑静态校验），
+精准指出拼写错误、参数位置放错（如 `-hwaccel` 置于 `-i` 后）、滤镜选项错误、编码器专属参数不兼容与容器/编码不匹配，并输出可直接复用的 `suggested_command`：
 
 ```bash
 # 单条部分参数或完整命令校验
@@ -182,10 +206,25 @@ one-more-ffmpeg capabilities check-args --static-only --json \
 
 ### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`）
 
-`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）默认使用零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测，也支持通过 `--input <path>` 指定**本地素材、已挂载认证 SMB2/SMB3 盘符/挂载点（Linux `mountinfo`、macOS `smbutil statshares`、Windows WNet/SMB3）或已认证 Windows SMB2/SMB3 UNC 路径（`\\server\share\...`）**（严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`；读取前自动执行 SMB 网络质量健康门禁，0 丢包/P95 RTT ≤ 150ms/抖动 ≤ 80ms/吞吐 ≥ 5 MiB/s，不达标即以 `OMF-E1004` 禁止使用 SMB；暂存后自动执行 1 帧视频 / 0.2s 音频解码体检，精准归因如 8-bit `libdavs2` 无法解码 10-bit AVS2 等输入流限制）。所有编码器（视频 / 音频 / 图像 / 字幕，含 macOS `*_videotoolbox`）均动态从当前 FFmpeg 构建推导，支持 **`--status`**（`supported` / `verified` 真支持 / `declared_but_failed` / `not_declared` / `skipped`）与 **`--tag`**（`hwaccel` / `video` / `audio` / `image` / `subtitle` / `decoder` / `filter` / `encoder` / `format`）双过滤，并支持全命令实验性 **`--compact`** + 优雅 `SIGPIPE`/`EPIPE` 管道输出直接对接 `jq` / `ripgrep`：
+`one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）默认使用零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测，
+也支持通过 `--input <path>` 指定**本地素材、已挂载认证 SMB2/SMB3 盘符/挂载点（Linux `mountinfo`、macOS `smbutil statshares`、Windows WNet/SMB3）或已认证 Windows SMB2/SMB3 UNC 路径（`\\server\share\...`）**（严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`；读取前自动执行 SMB 网络质量健康门禁，0 丢包/P95 RTT ≤ 150ms/抖动 ≤ 80ms/吞吐 ≥ 5 MiB/s，不达标即以 `OMF-E1004` 禁止使用 SMB；暂存后自动执行 1 帧视频 / 0.2s 音频解码体检，精准归因如 8-bit `libdavs2` 无法解码 10-bit AVS2 等输入流限制）。
 
-> **必填参数规则**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
-> **真画/真声/真字幕、分级内容指纹与临时文件清理**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、分辨率与可读帧/包数 > 0）+ `ffmpeg -xerror` 完整解码回环（视频 `blackdetect` 防黑屏、音频 `volumedetect` 防静音/0 采样、软字幕 `go-astisub` 抽取或位图 `overlay` 显画校验）**；可通过 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 组合验证外嵌软字幕与压制硬字幕（经 `subtitles`/`ass`/`overlay` + `psnr` 像素差异校验，覆盖 SRT/ASS/WebVTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）；可选 `--verify-play` 追加无头 `ffplay` 实播校验。单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。每项结果输出 `verification_stage` 与分级内容缓存指纹 `fingerprint_strength`。
+所有编码器（视频 / 音频 / 图像 / 字幕，含 macOS `*_videotoolbox`）均动态从当前 FFmpeg 构建推导，
+支持 **`--status`**（`supported` / `verified` 真支持 / `declared_but_failed` / `not_declared` / `skipped`）与 **`--tag`**（`hwaccel` / `video` / `audio` / `image` / `subtitle` / `decoder` / `filter` / `encoder` / `format`）双过滤，
+并支持全命令实验性 **`--compact`** + 优雅 `SIGPIPE`/`EPIPE` 管道输出直接对接 `jq` / `ripgrep`：
+
+> **必填参数规则**：直接运行无参数的 `one-more-ffmpeg preflight` 或仅传 `one-more-ffmpeg preflight --format <fmt>` 将直接返回 `OMF-E7001`，
+> 必须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`、`--decoder`、`--hwaccel`、`--filter` 等目标参数。
+> **真画/真声/真字幕、
+> 分级内容指纹与临时文件清理**：所有 `--format` 探测默认执行 **`ffprobe`（校验流数、编码族一致、分辨率与可读帧/包数 > 0）+ `ffmpeg -xerror` 完整解码回环（视频 `blackdetect` 防黑屏、音频 `volumedetect` 防静音/0 采样、软字幕 `go-astisub` 抽取或位图 `overlay` 显画校验）**；
+>
+> 可通过 `--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 组合验证外嵌软字幕与压制硬字幕（经 `subtitles`/`ass`/`overlay` + `psnr` 像素差异校验，覆盖 SRT/ASS/WebVTT/mov_text/蓝光 HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）；
+>
+> 可选 `--verify-play` 追加无头 `ffplay` 实播校验。
+>
+> 单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
+>
+> 每项结果输出 `verification_stage` 与分级内容缓存指纹 `fingerprint_strength`。
 
 ```bash
 # 全量实测：--all 探测当前 FFmpeg 声明的全部非实验性编码器（video/audio/image/subtitle）+ hwaccels
@@ -229,7 +268,15 @@ one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264 --verify
 
 ## 4. 默认官方 provider + 自定义 provider
 
-`resolve` 不带 `--provider` 时在 Windows/Linux 默认使用内置 **official** provider（自动匹配 `win64` / `linux64` / `linuxarm64`），在 macOS 14+ Apple Silicon 默认使用内置 **martin-riedl** provider（`macos-arm64` GPLv3 静态构建；Linux 亦可通过 `--provider martin-riedl --allow-nonfree` 选用）。默认拉取每日构建版（`--track daily`），也可通过实验性 `--track stable` / `--release-line stable|n9.1` 拉取上游稳定版（每日构建版与稳定版严格互斥、不可共存：已装对立轨道时 `one-install`/`install` 会在下载前直接报错 `OMF-E7001`，需通过 `upgrade --track <daily|stable>` 切换或先 `one-uninstall`）。`install`/`one-install`/`upgrade` 严格校验 `--target` 与当前宿主机架构一致（`OMF-E3003`），跨平台下载请使用 `resolve`/`download`。系统要求请查看上游 README / 页面（warning 会给出链接）。
+`resolve` 不带 `--provider` 时在 Windows/Linux 默认使用内置 **official** provider（自动匹配 `win64` / `linux64` / `linuxarm64`），
+在 macOS 14+ Apple Silicon 默认使用内置 **martin-riedl** provider（`macos-arm64` GPLv3 静态构建；Linux 亦可通过 `--provider martin-riedl --allow-nonfree` 选用）。
+
+默认拉取每日构建版（`--track daily`），
+也可通过实验性 `--track stable` / `--release-line stable|n9.1` 拉取上游稳定版（每日构建版与稳定版严格互斥、不可共存：已装对立轨道时 `one-install`/`install` 会在下载前直接报错 `OMF-E7001`，需通过 `upgrade --track <daily|stable>` 切换或先 `one-uninstall`）。
+
+`install`/`one-install`/`upgrade` 严格校验 `--target` 与当前宿主机架构一致（`OMF-E3003`），跨平台下载请使用 `resolve`/`download`。
+
+系统要求请查看上游 README / 页面（warning 会给出链接）。
 
 ```powershell
 one-more-ffmpeg resolve --json | Out-File -Encoding utf8 .\release.json
@@ -266,7 +313,9 @@ one-more-ffmpeg --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-ins
 
 PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 UTF-16LE，程序也能读取，但建议显式指定编码。
 
-`install --apply` / `one-install` 会：检测是否已安装相同最新 `AssetSHA256`（已安装且健康时直接跳过下载与解压，传 `--force` 强制重装）→ 支持 `Ctrl+C`/断流保留 `.part` 断点续传与 `<512 KiB/s` 自动切镜像续传 → 单遍拷贝校验归档 SHA-256 → 纯 Go 高速安全解压并展示解压进度（512 KiB 缓冲、`klauspost/compress`、并发 zip 解包，支持 256 MiB+ 字典 `.tar.xz`）→ O(1) 移入 `bin/` 并并发校验 `ffmpeg -hide_banner -version` / `ffprobe -hide_banner -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux / macOS symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。国内用户如遇 `api.github.com` 限流可配置 `GITHUB_TOKEN`/`GH_TOKEN` 或 `--proxy`。
+`install --apply` / `one-install` 会：检测是否已安装相同最新 `AssetSHA256`（已安装且健康时直接跳过下载与解压，传 `--force` 强制重装）→ 支持 `Ctrl+C`/断流保留 `.part` 断点续传与 `<512 KiB/s` 自动切镜像续传 → 单遍拷贝校验归档 SHA-256 → 纯 Go 高速安全解压并展示解压进度（512 KiB 缓冲、`klauspost/compress`、并发 zip 解包，支持 256 MiB+ 字典 `.tar.xz`）→ O(1) 移入 `bin/` 并并发校验 `ffmpeg -hide_banner -version` / `ffprobe -hide_banner -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux / macOS symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。
+
+国内用户如遇 `api.github.com` 限流可配置 `GITHUB_TOKEN`/`GH_TOKEN` 或 `--proxy`。
 
 ---
 
@@ -282,9 +331,21 @@ one-more-ffmpeg doctor --json
 one-more-ffmpeg doctor --strict --json    # 不健康时返回 OMF-E6006 并退出 1
 ```
 
-Windows `env set` 写 `HKCU\Environment`（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在 NTFS 卷上为带版本后缀的 exe 创建原子受管 `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`；非 NTFS 卷优雅回退 `.cmd`）并广播 `WM_SETTINGCHANGE`；Linux/macOS 写 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）并维护 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块（`--no-shell-rc`、`--no-path`、`--no-variables`、`--lae-compat` 可控制内容）。当前进程不会立即看到新的 PATH，请打开新终端。`doctor` 默认退出 0，即使 `healthy=false`，脚本必须读取 `data.healthy`；加 `--strict` 后不健康会返回 `OMF-E6006` 并退出 1（报告在 `details.report`）。
+Windows `env set` 写 `HKCU\Environment`（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在 NTFS 卷上为带版本后缀的 exe 创建原子受管 `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`；非 NTFS 卷优雅回退 `.cmd`）并广播 `WM_SETTINGCHANGE`；
 
-系统级（全局）环境：`env set --system --apply` 写 Windows HKLM 系统环境或 Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`（若存在 `/etc/zsh` 则含 `/etc/zsh/zshenv`）。授权——以 Administrator/root 直接运行可放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（`--authorize-system` 只记录同意、不能替代提权），否则 `OMF-E6003`。工具不会自动 sudo/提权；详见 [`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)。
+Linux/macOS 写 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）并维护 `~/.profile`、`~/.bashrc`、
+`~/.zshrc`、`~/.zprofile`、
+`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块（`--no-shell-rc`、`--no-path`、`--no-variables`、`--lae-compat` 可控制内容）。
+
+当前进程不会立即看到新的 PATH，请打开新终端。
+
+`doctor` 默认退出 0，即使 `healthy=false`，脚本必须读取 `data.healthy`；加 `--strict` 后不健康会返回 `OMF-E6006` 并退出 1（报告在 `details.report`）。
+
+系统级（全局）环境：`env set --system --apply` 写 Windows HKLM 系统环境或 Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`（若存在 `/etc/zsh` 则含 `/etc/zsh/zshenv`）。
+
+授权——以 Administrator/root 直接运行可放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（`--authorize-system` 只记录同意、不能替代提权），否则 `OMF-E6003`。
+
+工具不会自动 sudo/提权；详见 [`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)。
 
 ### 6.2 5 种 Shell 全命令树动态自动补全
 
@@ -302,7 +363,8 @@ one-more-ffmpeg completion uninstall                 # 卸载受管补全启动�
 
 动态补全在每次按 Tab 时实时回调 `one-more-ffmpeg --generate-shell-completion`，随 CLI 升级自动覆盖新命令与新参数，并支持：
 - 全部根命令、子命令（含 `capabilities inspect`/`batch`/`formats`/`topic`/`common-args`、`completion update` 等）及叶子命令标志；
-- 空格分隔（`--flag <val>`）与内联写法（`--flag=<val>`）值补全，涵盖 `--track`、`--channel`、`--provider`（含已注册的自定义 provider）、`--variant`、`--linkage`、`--target`、`--release-line`、`--mode`、`--license-hint`、`--scope`、`--media-type`、`--format`、`--codec`/`--codecs`/`--encoder`、`--shell`、`--only`/`--list`、`--help-topic`/`--topic`、`--options`、`--common-args`、`--inspect`、`--log-level`、`--github-mirror` 以及实时扫描出的受管 `--installation-id`。
+- 空格分隔（`--flag <val>`）与内联写法（`--flag=<val>`）值补全，
+  涵盖 `--track`、`--channel`、`--provider`（含已注册的自定义 provider）、`--variant`、`--linkage`、`--target`、`--release-line`、`--mode`、`--license-hint`、`--scope`、`--media-type`、`--format`、`--codec`/`--codecs`/`--encoder`、`--shell`、`--only`/`--list`、`--help-topic`/`--topic`、`--options`、`--common-args`、`--inspect`、`--log-level`、`--github-mirror` 以及实时扫描出的受管 `--installation-id`。
 
 > `one-more-ffmpeg update --apply` 在替换新版二进制后会自动调用新版本执行 `completion update`，刷新所有已安装托管块的 Shell 补全配置并输出当前 Shell 的 reload 提示（如需跳过可传 `--no-completion-refresh`）。
 
@@ -325,9 +387,21 @@ one-more-ffmpeg journal list --json
 one-more-ffmpeg journal rollback --journal journal-... --apply --json
 ```
 
-`upgrade` 默认自动继承当前受管安装的来源、轨道与变体（`provider`/`track`/`variant`/`linkage`/`target`，可显式传参覆盖），严格校验 `--target` 与内置 provider 匹配当前宿主机平台（`OMF-E3003`），按“先下载校验 → 解压验证新三件套 → 原子切换 `current` 并刷新环境 → 再删除上一版本”顺序执行；传入 `--track <daily|stable>` 可在下载前打印切换提示并跨轨道替换（跨轨道互斥，禁止同时传 `--save-old`，否则 `OMF-E7001`）；同轨道传入 `--save-old` 可保留上一版本，传入 `--dry-run` / `--check` 仅预览不改动磁盘。
+`upgrade` 默认自动继承当前受管安装的来源、轨道与变体（`provider`/`track`/`variant`/`linkage`/`target`，可显式传参覆盖），
+严格校验 `--target` 与内置 provider 匹配当前宿主机平台（`OMF-E3003`），按“先下载校验 → 解压验证新三件套 → 原子切换 `current` 并刷新环境 → 再删除上一版本”顺序执行；
 
-`uninstall` 默认把安装目录移到 `<data-root>/quarantine/<journal-id>/`（可用 `journal rollback` 完整恢复），加 `--purge` 可彻底删除释放磁盘空间；不会删除下载归档、provider 或非本项目管理目录。除 `--root` / `--release` / `--provider --release-tag` 外，还支持 `--current`、`--installation-id`（同时识别 `detect` 与 `install` 输出的 ID，并支持动态 Tab 补全）、以及省略定位参数时自动选中 active `current`（或唯一已安装目录）；加 `--unset-env` 可清理托管的 PATH 与环境变量（卸载非 `current` 旧版本时自动保留激活环境）。`journal rollback` 支持 `install`（含复用安装回滚）、`uninstall`（未 `--purge`）、`env-set`、`env-unset`。
+传入 `--track <daily|stable>` 可在下载前打印切换提示并跨轨道替换（跨轨道互斥，禁止同时传 `--save-old`，否则 `OMF-E7001`）；
+
+同轨道传入 `--save-old` 可保留上一版本，传入 `--dry-run` / `--check` 仅预览不改动磁盘。
+
+`uninstall` 默认把安装目录移到 `<data-root>/quarantine/<journal-id>/`（可用 `journal rollback` 完整恢复），加 `--purge` 可彻底删除释放磁盘空间；不会删除下载归档、provider 或非本项目管理目录。
+
+除 `--root` / `--release` / `--provider --release-tag` 外，
+还支持 `--current`、`--installation-id`（同时识别 `detect` 与 `install` 输出的 ID，并支持动态 Tab 补全）、以及省略定位参数时自动选中 active `current`（或唯一已安装目录）；
+
+加 `--unset-env` 可清理托管的 PATH 与环境变量（卸载非 `current` 旧版本时自动保留激活环境）。
+
+`journal rollback` 支持 `install`（含复用安装回滚）、`uninstall`（未 `--purge`）、`env-set`、`env-unset`。
 
 ---
 
@@ -342,13 +416,33 @@ one-more-ffmpeg update --recover --json          # 崩溃恢复
 one-more-ffmpeg download --release .\release.json --log-level debug --json
 ```
 
-`update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `channel` / `prerelease` / `changelog_url` / `release_url`）；默认对正式版仅检查稳定发布，对已安装的预览版自动跟踪更新预览版与正式版，也可显式传 `--prerelease` 或 `--channel stable|prerelease` 切换通道（按严格 SemVer 2.0.0 优先级比较，同号正式版优先于预览版）。`--apply` 时按平台选裸二进制产物（完整支持 `windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`；下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出；且若同目录存在受管 Windows 别名/垫片，会同步刷新为原生 NTFS `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`）。`--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与其它 update 标志同用；上述 4 个平台之外不支持自更新（`OMF-E3007`）。返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
+`update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `channel` / `prerelease` / `changelog_url` / `release_url`）；
 
-日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg`/`ffprobe`/`ffplay` 命令行，预检缓存命中也会完整打印各 cached 校验阶段；`trace` 比 `debug` 更详细）、`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
+默认对正式版仅检查稳定发布，对已安装的预览版自动跟踪更新预览版与正式版，也可显式传 `--prerelease` 或 `--channel stable|prerelease` 切换通道（按严格 SemVer 2.0.0 优先级比较，同号正式版优先于预览版）。
 
-配置文件：支持通过 `--config <PATH>` 或 `<data-root>/config.toml`（schema `onemoreffmpeg.config/v1`，向后兼容）持久化 `[log]`、`[output]`（`compact`）、`[network]`（含 `http3`、`proxy`、`github_mirror`、`ca_path`）、`[download]`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]` 网络阈值）与 `[update]` 默认项，优先级为 **CLI 标志 > 环境变量 > `config.toml` > 内置默认值**，详见 [`config.example.toml`](../../config.example.toml) 与 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
+`--apply` 时按平台选裸二进制产物（完整支持 `windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`；下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，
+成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出；且若同目录存在受管 Windows 别名/垫片，会同步刷新为原生 NTFS `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`）。
 
-进度条：`download`、`install`、`upgrade`、`one-install` 与 `update --apply` 输出进度。TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA）；在 CI（`CI` / `GITHUB_ACTIONS` / `GITLAB_CI`）、`TERM=dumb`、`NO_COLOR` 或非 TTY 输出重定向时改为阶段日志（`label: 25%` / `50%` / `75%` 与 `label: completed 100% (<size>)`，无控制字符）；`--json` 与 `--quiet` 不渲染。进度只写 stderr。
+`--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与其它 update 标志同用；上述 4 个平台之外不支持自更新（`OMF-E3007`）。
+
+返回 `onemoreffmpeg.update/v1` data schema，字段见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)。
+
+日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg`/`ffprobe`/`ffplay` 命令行，预检缓存命中也会完整打印各 cached 校验阶段；`trace` 比 `debug` 更详细）、
+`--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。
+
+日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
+
+配置文件：支持通过 `--config <PATH>` 或 `<data-root>/config.toml`（schema `onemoreffmpeg.config/v1`，向后兼容）持久化 `[log]`、`[output]`（`compact`）、`[network]`（含 `http3`、`proxy`、`github_mirror`、`ca_path`）、`[download]`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]` 网络阈值）与 `[update]` 默认项，
+优先级为 **CLI 标志 > 环境变量 > `config.toml` > 内置默认值**，
+详见 [`config.example.toml`](../../config.example.toml) 与 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
+
+进度条：`download`、`install`、`upgrade`、`one-install` 与 `update --apply` 输出进度。
+
+TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA）；
+
+在 CI（`CI` / `GITHUB_ACTIONS` / `GITLAB_CI`）、`TERM=dumb`、`NO_COLOR` 或非 TTY 输出重定向时改为阶段日志（`label: 25%` / `50%` / `75%` 与 `label: completed 100% (<size>)`，无控制字符）；
+
+`--json` 与 `--quiet` 不渲染。进度只写 stderr。
 
 ---
 

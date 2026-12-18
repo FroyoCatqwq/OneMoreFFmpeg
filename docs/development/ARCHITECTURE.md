@@ -21,7 +21,9 @@ OneMoreFFmpeg 是一个以命令行为唯一稳定集成边界的 FFmpeg 管理�
 - 通过 journal 支持写操作回滚；
 - 检查并应用 CLI 自更新。
 
-**当前唯一对外集成形态是 CLI 可执行文件。** 其他项目通过命令行参数、JSON 输出、退出码和文件产物集成；`internal/*` 是内部实现，不是公共 Go API。当前不提供承诺稳定的 Go SDK、插件协议、JSON-RPC/gRPC 或 C ABI。
+**当前唯一对外集成形态是 CLI 可执行文件。** 其他项目通过命令行参数、JSON 输出、退出码和文件产物集成；`internal/*` 是内部实现，不是公共 Go API。
+
+当前不提供承诺稳定的 Go SDK、插件协议、JSON-RPC/gRPC 或 C ABI。
 
 核心约束：
 
@@ -196,7 +198,9 @@ write installation metadata → switch current pointer
 write/update journal → optional env update
 ```
 
-具体命令参数可能让用户提供已经存在的 release JSON 或 artifact 路径，因此上图表达能力流程，不代表所有命令调用都必须执行全部步骤。`download` 与 `install` 是独立命令，也存在 install 路径中按参数获取归档的组合行为；实现和 HOWTO 必须统一说明，不能在文档中绝对声称 install 永远不触发下载。
+具体命令参数可能让用户提供已经存在的 release JSON 或 artifact 路径，因此上图表达能力流程，不代表所有命令调用都必须执行全部步骤。
+
+`download` 与 `install` 是独立命令，也存在 install 路径中按参数获取归档的组合行为；实现和 HOWTO 必须统一说明，不能在文档中绝对声称 install 永远不触发下载。
 
 ### 7.1 DataRoot 事务锁
 
@@ -248,7 +252,9 @@ write/update journal → optional env update
 
 ## 10. 依赖策略与当前 go.mod
 
-当前仓库 `go.mod` 声明 `go 1.27.5`；截至 `v1.3.4` 实测记录 **38 个直接依赖、28 个间接依赖（共 66 个非主模块）**；完整版本与许可证清单以 `go.mod` / `go.sum` / [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) 与 [`ADR-0002`](adr/0002-dependencies.md) §8 为准。
+当前仓库 `go.mod` 声明 `go 1.27.5`；截至 `v1.3.4` 实测记录 **38 个直接依赖、28 个间接依赖（共 66 个非主模块）**；
+
+完整版本与许可证清单以 `go.mod` / `go.sum` / [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) 与 [`ADR-0002`](adr/0002-dependencies.md) §8 为准。
 
 主要落点：
 
@@ -263,7 +269,9 @@ write/update journal → optional env update
 | Archive / 媒体与字幕 | `github.com/klauspost/compress`、`github.com/ulikunitz/xz`、`github.com/asticode/go-astisub`、`github.com/gabriel-vasile/mimetype` |
 | JSON schema / 测试 | `github.com/santhosh-tekuri/jsonschema/v6`、`github.com/stretchr/testify`、`github.com/rogpeppe/go-internal` |
 
-> 说明：`sethvargo/go-retry`、`golang.org/x/term`、`golang.org/x/time/rate` 已不在 `go.mod` 中；HTTP 幂等重试由 `hashicorp/go-retryablehttp` 统一封装在 `internal/infra/netpolicy/retry.go`。
+> 说明：`sethvargo/go-retry`、`golang.org/x/term`、`golang.org/x/time/rate` 已不在 `go.mod` 中；
+>
+> HTTP 幂等重试由 `hashicorp/go-retryablehttp` 统一封装在 `internal/infra/netpolicy/retry.go`。
 
 依赖治理原则：
 
@@ -276,7 +284,9 @@ write/update journal → optional env update
 
 ## 11. 测试与质量门禁
 
-现有测试体系由 Go package tests、命令行为测试以及独立 E2E 组成。截至 `v1.3.4` 包含 **147 个 `*_test.go`**，并配套 `testscript`、`testcontainers-go`（独立子模块 `test/containers`）、`pytest`（16 个 E2E/回归/快照/基准文件）、Robot Framework、Bats 和 4 平台真实环境 CI 测试。
+现有测试体系由 Go package tests、命令行为测试以及独立 E2E 组成。
+
+截至 `v1.3.4` 包含 **147 个 `*_test.go`**，并配套 `testscript`、`testcontainers-go`（独立子模块 `test/containers`）、`pytest`（16 个 E2E/回归/快照/基准文件）、Robot Framework、Bats 和 4 平台真实环境 CI 测试。
 
 既有测试能力：
 
@@ -289,7 +299,9 @@ write/update journal → optional env update
 | Progress | 输出侧有 progress 实现 | 将接口移至使用方，不让 feature 依赖 output |
 | Process runner | `ffexec.Runner` 是配置 struct | 只有出现具体测试缺口时才考虑窄接口 |
 
-**覆盖率基线不能使用失败命令生成的部分数字。** 既有 ADR 记载：`go test -coverprofile=... ./...` 曾因 CLI testscript 的 stderr 断言失败，部分 `67.3%` 并非完整、可信基线。该问题应先在固定 commit 上复现并修复，再采集完整覆盖率。
+**覆盖率基线不能使用失败命令生成的部分数字。** 既有 ADR 记载：`go test -coverprofile=... ./...` 曾因 CLI testscript 的 stderr 断言失败，部分 `67.3%` 并非完整、可信基线。
+
+该问题应先在固定 commit 上复现并修复，再采集完整覆盖率。
 
 ### 11.1 每次重构至少执行
 
@@ -325,8 +337,12 @@ CGO_ENABLED=0 GOARM64=v8.0 GOOS=darwin GOARCH=arm64 go build ./...
 
 以下架构约束已在 `refactor/modular-cleanup` 分支落地并由 `go list` 与测试持续验证：
 
-1. `cmd/one-more-ffmpeg` 保持薄入口（`run()`）；`internal/cli` 负责 CLI 展示与组合，直接依赖内部包数由 22 降至 19（不再直接 import `lock`、`checksum`、`install`、`platform`）。
-2. `internal/app` 承担 `install` / `uninstall` / `upgrade` / `onekey` / `env` / `journal` 跨模块写事务，并作为生产代码中唯一持有 `lock.DataRoot` 的包；单模块命令仍由 CLI 直接调用 `feature`。
+1. `cmd/one-more-ffmpeg` 保持薄入口（`run()`）；
+
+   `internal/cli` 负责 CLI 展示与组合，直接依赖内部包数由 22 降至 19（不再直接 import `lock`、`checksum`、`install`、`platform`）。
+2. `internal/app` 承担 `install` / `uninstall` / `upgrade` / `onekey` / `env` / `journal` 跨模块写事务，并作为生产代码中唯一持有 `lock.DataRoot` 的包；
+
+   单模块命令仍由 CLI 直接调用 `feature`。
 3. `internal/core/{errors,model,buildinfo}`、`internal/infra/output` 与 `internal/testutil` 均保持零内部依赖。
 4. `internal/infra/platform` 不依赖任何 feature 或 `core/model`（仅依赖 `core/errors`）。
 5. `internal/core/contracts` 不依赖 `cli` 或 `feature/capabilities`（仅依赖 `core/errors` 与 `core/model`）。
@@ -335,10 +351,15 @@ CGO_ENABLED=0 GOARM64=v8.0 GOOS=darwin GOARCH=arm64 go build ./...
 8. `selfupdate` 通过 `lock.FilePathWithTimeout` 对目标可执行路径持有独立更新互斥锁，不与 DataRoot 锁混用。
 9. `internal/infra/netpolicy` 显式区分 Strict（控制平面 HTTPS）与 Custom（允许自定义 HTTP/HTTPS）策略，并先校验 redirect 目标合法性再判定最大跳数、阻止跨链降级并验证自定义回调后的 `req.URL`。
 10. `internal/infra/fsatomic` 封装 temp + Sync + Chmod + Rename 语义，不篡改 `lockedfile`、下载 `.bak` 提交、`selfupdate.FileOps` 与 `platform` 链接替换语义。
-11. `internal/deps` 等 dead code 及冗余 `cache/fileio.go`、`github.LatestRelease`/`ReleaseByTag`、`selfupdate.Options.Now`、`platform.LinkKind` 已移除；`cache.Store` 已实际接入 `feature/capabilities`。
+11. `internal/deps` 等 dead code 及冗余 `cache/fileio.go`、`github.LatestRelease`/`ReleaseByTag`、`selfupdate.Options.Now`、`platform.LinkKind` 已移除；
+
+    `cache.Store` 已实际接入 `feature/capabilities`。
 12. 对外 CLI JSON v1（23 个冻结命令 / 24 个 `/v1` schema）、错误码与安装目录布局保持完全兼容。
-13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；`selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
+13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；
+
+    `selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
 
 ## 14. 目录重组与实测规模（v1.3.4 基线）
 
-源码采用 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（**40** 个 Go package，新增 `feature/hardware`、`feature/preflight`、`feature/provider/martinriedl` 与 `feature/provider/martinriedl/parser`；非测试 Go 文件按职责模块化拆分，个别解析/安装核心文件约 450–600 行），另设独立按需容器测试子模块 `test/containers/`（`testcontainers-go`）。
+源码采用 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（**40** 个 Go package，新增 `feature/hardware`、`feature/preflight`、`feature/provider/martinriedl` 与 `feature/provider/martinriedl/parser`；非测试 Go 文件按职责模块化拆分，个别解析/安装核心文件约 450–600 行），
+另设独立按需容器测试子模块 `test/containers/`（`testcontainers-go`）。
