@@ -2,6 +2,15 @@
 
 > 所属通道：`stable` · 分支系列：`1.3.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.3.x 预览演进记录：[`prerelease/1.3/CHANGELOG.md`](../../prerelease/1.3/CHANGELOG.md)
 
+## [1.3.4] — 2026-12-18
+
+`v1.3.4` 正式版：基于 `v1.3.3` 全量代码审计，对 Windows 受管别名（`.exe` 硬链接 / `.cmd` 垫片）的路径白名单与文件身份核验进行全面安全加固，补齐非 NTFS 卷回退 `.cmd` 时的显式 `OMF-W1005` 告警提示，并明确自定义 URL 校验边界。详见正式发布说明 [`release-v1.3.4.md`](release-v1.3.4.md)。
+
+### Fixed
+- **Windows 受管别名路径白名单与文件身份二次核验（防越界与防误删）**：将 `env set` / `env unset` / `env rollback` / `journal rollback` / `update --apply`（`SyncWindowsSelfAlias`）对 `one-more-ffmpeg.exe` 与 `one-more-ffmpeg.cmd` 的操作严格锚定至当前可执行文件所在目录，并阻断目标路径或父目录为符号链接/NTFS Junction；所有删除/覆写操作改为执行前实时核验文件身份（`.exe` 要求 `NumberOfLinks >= 2 && os.SameFile`，`.cmd` 要求受管标记），遇用户独立文件立即以 `OMF-E6007` 中止；新建硬链接改用非覆写原子 `os.Link`。
+- **非 NTFS 卷回退 `.cmd` 显式告警与操作摘要修正**：当 FAT32/exFAT 等不支持硬链接的卷回退生成 `one-more-ffmpeg.cmd` 时，将操作摘要更新为 `shim ... (non-NTFS .cmd fallback)`，并通过 `onemoreffmpeg.env-set/v1` 可选字段 `warnings`（`omitempty`）与人类输出发出 `OMF-W1005` 告警，提示 PowerShell 用户改用逗号分隔写法 `[-bufsize,-crf]` 规避 `cmd.exe` 管道符解析问题；同步修复 `envPlan` 指针传递以确保执行期警告准确回传。
+- **自定义 URL 安全边界文档澄清**：在 `docs/reference/CUSTOM_URL_SPEC.md` 明确同源 `checksum.sha256` 仅保证完整性而非发布者认证，并标注多租户服务封装时的 SSRF 入口校验责任。
+
 ## [1.3.3] — 2026-12-18
 
 `v1.3.3` 正式版：修复 Windows 环境下间接显示驱动（IDDCX）导致的显卡重复识别与误识别，以及 Windows PowerShell 5.1 / PowerShell 7 通过受管 `.cmd` 垫片调用含 `|` 参数（如 `"common-args:[-bufsize|-crf]"`）时被 `cmd.exe` 截断报错的问题。详见正式发布说明 [`release-v1.3.3.md`](release-v1.3.3.md)。

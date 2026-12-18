@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.3.3 (2026-12-18)
+> Status: maintained; reviewed alongside v1.3.4 (2026-12-18)
 > Date: 2026-12-18
 > Project license: GPL-3.0-only (see root LICENSE)
 

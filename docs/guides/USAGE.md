@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> 面向正式与进阶用户的完整使用手册（覆盖 `v1.3.3` 正式版全部功能）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux / macOS 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)，TOML 配置全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
+> 面向正式与进阶用户的完整使用手册（覆盖 `v1.3.4` 正式版全部功能）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux / macOS 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)，TOML 配置全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
 
 ---
 
@@ -27,21 +27,21 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell, `amd64`)
 
 ```powershell
-.\one-more-ffmpeg-v1.3.3-windows-amd64.exe version
-.\one-more-ffmpeg-v1.3.3-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.3.3-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.3.3-windows-amd64.exe capabilities --dir C:\ffmpeg --json
+.\one-more-ffmpeg-v1.3.4-windows-amd64.exe version
+.\one-more-ffmpeg-v1.3.4-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.3.4-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.3.4-windows-amd64.exe capabilities --dir C:\ffmpeg --json
 ```
 
 ### Linux (`amd64` / `arm64`) 与 macOS 14+ Apple Silicon (`darwin/arm64`)
 
 ```bash
 # ARM64 Linux 请替换为 linux-arm64；macOS Apple Silicon 请替换为 darwin-arm64
-chmod +x ./one-more-ffmpeg-v1.3.3-linux-amd64
-./one-more-ffmpeg-v1.3.3-linux-amd64 version
-./one-more-ffmpeg-v1.3.3-linux-amd64 detect
-./one-more-ffmpeg-v1.3.3-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.3.3-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --json
+chmod +x ./one-more-ffmpeg-v1.3.4-linux-amd64
+./one-more-ffmpeg-v1.3.4-linux-amd64 version
+./one-more-ffmpeg-v1.3.4-linux-amd64 detect
+./one-more-ffmpeg-v1.3.4-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.3.4-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --json
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。

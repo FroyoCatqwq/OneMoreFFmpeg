@@ -9,17 +9,17 @@ import (
 	"strings"
 )
 
-func buildPosixEnvPlan(opts ApplyOptions, add bool, plan envPlan) (envPlan, error) {
+func buildPosixEnvPlan(opts ApplyOptions, add bool, plan *envPlan) (*envPlan, error) {
 	shimDir, err := shimDirectory(opts.System)
 	if err != nil {
 		return plan, err
 	}
 	plan.details["shim_dir"] = shimDir
 	if !opts.NoPath {
-		planPosixShims(shimDir, opts, add, &plan)
+		planPosixShims(shimDir, opts, add, plan)
 	}
 	if !opts.NoShellRC && (!opts.NoPath || !opts.NoVariables) {
-		if err := planShellRCs(opts, add, &plan); err != nil {
+		if err := planShellRCs(opts, add, plan); err != nil {
 			return plan, err
 		}
 	}

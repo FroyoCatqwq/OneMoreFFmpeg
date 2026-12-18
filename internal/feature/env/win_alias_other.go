@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"os"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 )
 
 func findManagedWindowsAliasTarget(_, _, _ string) (string, bool) {
@@ -14,6 +16,28 @@ func findManagedWindowsAliasTarget(_, _, _ string) (string, bool) {
 
 func linkWindowsExeAlias(_, _ string) error {
 	return errors.ErrUnsupported
+}
+
+func removeManagedWindowsAlias(aliasPath, _, _ string) error {
+	if _, err := os.Lstat(aliasPath); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return apperrors.New(apperrors.E6007, "refusing to remove non-managed windows alias").
+		WithDetails(map[string]any{"path": aliasPath})
+}
+
+func removeManagedWindowsCmdShim(shimPath string) error {
+	if _, err := os.Lstat(shimPath); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if _, managed := readManagedWindowsCmdShim(shimPath); !managed {
+		return apperrors.New(apperrors.E6007, "refusing to remove non-managed windows shim").
+			WithDetails(map[string]any{"path": shimPath})
+	}
+	if err := os.Remove(shimPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // HasManagedWindowsSelfAliasOrShim is a no-op on non-Windows platforms.

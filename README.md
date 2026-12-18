@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.3.3`](docs/releases/stable/1.3/release-v1.3.3.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
+- **当前稳定版**：[`v1.3.4`](docs/releases/stable/1.3/release-v1.3.4.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`) · **许可证**：`GPL-3.0-only`
 
@@ -17,15 +17,15 @@
 
 ```bash
 # Linux（amd64 / arm64）或 macOS 14+ Apple Silicon（darwin-arm64）
-chmod +x one-more-ffmpeg-v1.3.3-linux-amd64
-./one-more-ffmpeg-v1.3.3-linux-amd64 one-install
-./one-more-ffmpeg-v1.3.3-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
+chmod +x one-more-ffmpeg-v1.3.4-linux-amd64
+./one-more-ffmpeg-v1.3.4-linux-amd64 one-install
+./one-more-ffmpeg-v1.3.4-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
 ```
 
 ```powershell
 # Windows (PowerShell)
-.\one-more-ffmpeg-v1.3.3-windows-amd64.exe one-install
-.\one-more-ffmpeg-v1.3.3-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
+.\one-more-ffmpeg-v1.3.4-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.3.4-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
 ```
 
 > 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。后续升级 FFmpeg 直接运行 `one-more-ffmpeg upgrade`（自动更新并删除旧版本，加 `--save-old` 保留上一版本）；卸载指定受管版本可直接复制 `detect` 或 `install` 输出的 ID 运行 `one-more-ffmpeg uninstall --installation-id <id> --apply`（加 `--purge` 彻底删除）。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。
@@ -153,7 +153,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（23 个命令 / 24 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 19 项能力入口、可读标志表、原生表格、文档锚点与 `inspect`/`batch` |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、模块化 E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.3.3.md`](docs/releases/stable/1.3/release-v1.3.3.md) · [`1.3 预览演进`](docs/releases/prerelease/1.3/CHANGELOG.md) | 按 `stable/` 与 `prerelease/` 及 `1.0`–`1.3` 分支系列拆分的变更历史与发布说明（便携 `.zip`/`.tar.gz` 内置 `docs/` 与 `man/` 手册，附 Syft SPDX SBOM） |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.3.4.md`](docs/releases/stable/1.3/release-v1.3.4.md) · [`1.3 预览演进`](docs/releases/prerelease/1.3/CHANGELOG.md) | 按 `stable/` 与 `prerelease/` 及 `1.0`–`1.3` 分支系列拆分的变更历史与发布说明（便携 `.zip`/`.tar.gz` 内置 `docs/` 与 `man/` 手册，附 Syft SPDX SBOM） |
 
 ---
 

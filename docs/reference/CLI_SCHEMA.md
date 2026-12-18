@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.3.3 现行（含 23 个冻结一级命令 / 24 个 `/v1` schema；`hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 均已正式转正）
+> 状态：v1.3.4 现行（含 23 个冻结一级命令 / 24 个 `/v1` schema；`hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 均已正式转正）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -523,8 +523,9 @@ provider 摘要：
 | `operations` | array | 操作摘要 |
 | `journal_id` | string | 事务 ID |
 | `rollback_supported` | boolean | 是否可回滚 |
+| `warnings` | array | 可选（`omitempty`），执行期产生的 `OMF-W*` 警告（例如 Windows 非 NTFS 卷回退 `.cmd` 时发出 `OMF-W1005`） |
 
-参数：`--apply`（默认 dry-run）、`--no-path`、`--no-variables`、`--lae-compat`、`--no-shell-rc`、`--system`、`--authorize-system`；`env rollback --journal <id> --apply` 恢复备份，默认 dry-run。Windows 写入后广播 `WM_SETTINGCHANGE`（同时将 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录加入 PATH，并在 NTFS 卷上为带版本后缀的 exe 创建受管 `one-more-ffmpeg.exe` 硬链接且清理旧版受管 `.cmd`，非 NTFS 卷回退 `.cmd`）；Linux/macOS 维护 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，并支持 `--no-path` / `--no-variables` / `--lae-compat` 控制内容。
+参数：`--apply`（默认 dry-run）、`--no-path`、`--no-variables`、`--lae-compat`、`--no-shell-rc`、`--system`、`--authorize-system`；`env rollback --journal <id> --apply` 恢复备份，默认 dry-run。Windows 写入后广播 `WM_SETTINGCHANGE`（同时将 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录加入 PATH，并在 NTFS 卷上为带版本后缀的 exe 创建受管 `one-more-ffmpeg.exe` 硬链接且清理旧版受管 `.cmd`，非 NTFS 卷回退 `.cmd` 并发出 `OMF-W1005` 警告；`apply`/`unset`/`rollback` 均将路径锚定到当前 `SelfExecutable` 目录并在删除/替换前实时核验文件身份，遇用户独立文件返回 `OMF-E6007`）；Linux/macOS 维护 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，并支持 `--no-path` / `--no-variables` / `--lae-compat` 控制内容。
 
 `--system` 切换到系统级作用域（Windows `HKLM` 系统环境；Linux `/usr/local/bin` shim + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。授权规则：进程已提权（root / Administrator）直接放行；未提权时 dry-run 可用 `--authorize-system` 预览，但 **`--apply` 必须真正提权**——`--authorize-system` 只记录同意、不能替代提权，未提权的 `--apply` 返回 `OMF-E6003`（退出 2）。工具绝不自动提权。详见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
 

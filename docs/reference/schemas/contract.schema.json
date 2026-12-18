@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/stable/docs/reference/schemas/contract.schema.json",
   "title": "OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)",
-  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and all 24 /v1 data schemas (aligned with v1.3.3). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
+  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and all 24 /v1 data schemas (aligned with v1.3.4). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
   "oneOf": [
     {
       "$ref": "#/$defs/result"
@@ -1825,6 +1825,12 @@
         },
         "rollback_supported": {
           "type": "boolean"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
         }
       }
     },

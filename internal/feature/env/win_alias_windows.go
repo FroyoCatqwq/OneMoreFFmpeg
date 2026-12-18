@@ -12,6 +12,9 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
 func windowsFileLinkCount(path string) (uint32, error) {
@@ -48,7 +51,7 @@ func windowsFileLinkCount(path string) (uint32, error) {
 // `one-more-ffmpeg.exe` (link count == 1) is never considered managed.
 func findManagedWindowsAliasTarget(aliasPath, selfDir, selfExe string) (string, bool) {
 	info, err := os.Lstat(aliasPath)
-	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || platform.IsLink(aliasPath) {
 		return "", false
 	}
 	links, err := windowsFileLinkCount(aliasPath)
@@ -82,15 +85,39 @@ func findManagedWindowsAliasTarget(aliasPath, selfDir, selfExe string) (string, 
 }
 
 // linkWindowsExeAlias atomically creates or replaces aliasPath as an NTFS
-// hardlink to targetExe. On filesystems that do not support hardlinks (such as
-// FAT32/exFAT), os.Link fails and callers can fall back to the .cmd shim.
+// hardlink to targetExe without ever clobbering a standalone user-owned file.
+// When aliasPath does not exist, it creates the hardlink directly via os.Link
+// (atomic, non-overwriting). When aliasPath already exists, it re-verifies that
+// the existing file is a managed hardlink before replacing it.
+// On filesystems that do not support hardlinks (such as FAT32/exFAT), os.Link
+// fails and callers can fall back to the .cmd shim.
 func linkWindowsExeAlias(targetExe, aliasPath string) error {
-	if targetInfo, err := os.Stat(targetExe); err == nil {
-		if aliasInfo, aliasErr := os.Lstat(aliasPath); aliasErr == nil &&
-			!aliasInfo.IsDir() && aliasInfo.Mode()&os.ModeSymlink == 0 &&
-			os.SameFile(targetInfo, aliasInfo) {
-			return nil
-		}
+	if !noSymlinkTargetOrParent(targetExe) || !noSymlinkTargetOrParent(aliasPath) {
+		return apperrors.New(apperrors.E7001, "windows alias path contains a symlink or junction")
+	}
+	targetInfo, err := os.Stat(targetExe)
+	if err != nil {
+		return err
+	}
+	aliasInfo, aliasErr := os.Lstat(aliasPath)
+	if errors.Is(aliasErr, os.ErrNotExist) {
+		// Atomic non-overwriting creation: if a standalone file races into place,
+		// os.Link fails with os.ErrExist instead of overwriting it.
+		return os.Link(targetExe, aliasPath)
+	}
+	if aliasErr != nil {
+		return aliasErr
+	}
+	if aliasInfo.IsDir() || aliasInfo.Mode()&os.ModeSymlink != 0 || platform.IsLink(aliasPath) {
+		return apperrors.New(apperrors.E6007, "existing windows alias path is not a managed hardlink").
+			WithDetails(map[string]any{"path": aliasPath})
+	}
+	if os.SameFile(targetInfo, aliasInfo) {
+		return nil
+	}
+	if _, managed := findManagedWindowsAliasTarget(aliasPath, filepath.Dir(aliasPath), targetExe); !managed {
+		return apperrors.New(apperrors.E6007, "refusing to overwrite non-managed one-more-ffmpeg.exe").
+			WithDetails(map[string]any{"path": aliasPath})
 	}
 	dir := filepath.Dir(aliasPath)
 	tmpLink := filepath.Join(dir, fmt.Sprintf(".one-more-ffmpeg-alias-%d.tmp", time.Now().UnixNano()))
@@ -109,6 +136,40 @@ func linkWindowsExeAlias(targetExe, aliasPath string) error {
 	}
 	if err := windows.MoveFileEx(srcPtr, dstPtr, windows.MOVEFILE_REPLACE_EXISTING); err != nil {
 		_ = os.Remove(tmpLink)
+		return err
+	}
+	return nil
+}
+
+// removeManagedWindowsAlias re-verifies that aliasPath is a managed hardlink
+// alias before deleting it. Missing files are a no-op; standalone user-owned
+// executables are rejected with OMF-E6007.
+func removeManagedWindowsAlias(aliasPath, selfDir, selfExe string) error {
+	if _, err := os.Lstat(aliasPath); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if _, managed := findManagedWindowsAliasTarget(aliasPath, selfDir, selfExe); !managed {
+		return apperrors.New(apperrors.E6007, "refusing to remove non-managed windows alias").
+			WithDetails(map[string]any{"path": aliasPath})
+	}
+	if err := os.Remove(aliasPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// removeManagedWindowsCmdShim re-verifies that shimPath is a managed `.cmd`
+// shim before deleting it. Missing files are a no-op; unmanaged files are
+// rejected with OMF-E6007.
+func removeManagedWindowsCmdShim(shimPath string) error {
+	if _, err := os.Lstat(shimPath); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if _, managed := readManagedWindowsCmdShim(shimPath); !managed {
+		return apperrors.New(apperrors.E6007, "refusing to remove non-managed windows shim").
+			WithDetails(map[string]any{"path": shimPath})
+	}
+	if err := os.Remove(shimPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
@@ -142,11 +203,14 @@ func SyncWindowsSelfAlias(selfExe string) (string, error) {
 	aliasPath := filepath.Join(dir, "one-more-ffmpeg.exe")
 	cmdPath := filepath.Join(dir, "one-more-ffmpeg.cmd")
 
-	if err := linkWindowsExeAlias(exe, aliasPath); err == nil {
-		if _, managedCmd := readManagedWindowsCmdShim(cmdPath); managedCmd {
-			_ = os.Remove(cmdPath)
-		}
+	err := linkWindowsExeAlias(exe, aliasPath)
+	if err == nil {
+		_ = removeManagedWindowsCmdShim(cmdPath)
 		return "alias " + aliasPath + " -> " + exe, nil
+	}
+	if typed, ok := apperrors.As(err); ok && typed.Code == apperrors.E6007 {
+		// Standalone user-owned one-more-ffmpeg.exe exists; never overwrite it.
+		return "", nil
 	}
 	// Non-NTFS fallback: keep legacy managed .cmd shim updated.
 	if desiredBody, ok := formatWindowsShimBody(exe); ok {
@@ -162,7 +226,7 @@ func SyncWindowsSelfAlias(selfExe string) (string, error) {
 
 func readManagedWindowsCmdShim(shimPath string) ([]byte, bool) {
 	info, err := os.Lstat(shimPath)
-	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 4096 {
+	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || platform.IsLink(shimPath) || info.Size() > 4096 {
 		return nil, false
 	}
 	f, err := os.Open(shimPath)

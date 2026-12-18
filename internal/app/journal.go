@@ -17,6 +17,12 @@ import (
 // apply is false, or acquires the DataRoot transaction lock and rolls back
 // either an env or install/uninstall transaction.
 func RollbackJournal(ctx context.Context, dataRoot, journalID string, apply bool) (model.JournalActionData, error) {
+	return RollbackJournalWithSelf(ctx, dataRoot, journalID, "", apply)
+}
+
+// RollbackJournalWithSelf behaves like RollbackJournal while pinning Windows
+// env alias/shim rollback paths to selfExecutable's directory when non-empty.
+func RollbackJournalWithSelf(ctx context.Context, dataRoot, journalID, selfExecutable string, apply bool) (model.JournalActionData, error) {
 	if journalID == "" {
 		return model.JournalActionData{}, apperrors.New(apperrors.E6005, "--journal id is required for rollback")
 	}
@@ -72,7 +78,11 @@ func RollbackJournal(ctx context.Context, dataRoot, journalID string, apply bool
 	detail := ""
 	switch record.Action {
 	case "env-set", "env-unset":
-		result, err := appenv.Rollback(ctx, dataRoot, journalID)
+		result, err := appenv.RollbackWithOptions(ctx, appenv.RollbackOptions{
+			DataRoot:       dataRoot,
+			JournalID:      journalID,
+			SelfExecutable: selfExecutable,
+		})
 		if err != nil {
 			return model.JournalActionData{}, err
 		}

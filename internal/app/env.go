@@ -61,12 +61,23 @@ func WriteEnv(ctx context.Context, req EnvWriteRequest) (model.EnvSetData, error
 
 // RollbackEnv validates an env journal record and rolls it back under DataRoot lock.
 func RollbackEnv(ctx context.Context, dataRoot, journalID string, apply bool) (model.EnvSetData, error) {
-	return RollbackEnvWithStore(ctx, dataRoot, journalID, apply, nil)
+	return RollbackEnvWithSelf(ctx, dataRoot, journalID, "", apply)
+}
+
+// RollbackEnvWithSelf validates an env journal record and rolls it back under
+// DataRoot lock, pinning Windows self-alias/shim rollback targets to selfExecutable's
+// directory when non-empty.
+func RollbackEnvWithSelf(ctx context.Context, dataRoot, journalID, selfExecutable string, apply bool) (model.EnvSetData, error) {
+	return rollbackEnv(ctx, dataRoot, journalID, selfExecutable, apply, nil)
 }
 
 // RollbackEnvWithStore validates an env journal record and rolls it back using
 // an injectable EnvStore under the DataRoot lock.
 func RollbackEnvWithStore(ctx context.Context, dataRoot, journalID string, apply bool, store platform.EnvStore) (model.EnvSetData, error) {
+	return rollbackEnv(ctx, dataRoot, journalID, "", apply, store)
+}
+
+func rollbackEnv(ctx context.Context, dataRoot, journalID, selfExecutable string, apply bool, store platform.EnvStore) (model.EnvSetData, error) {
 	if journalID == "" {
 		return model.EnvSetData{}, apperrors.New(apperrors.E6005, "--journal id is required for rollback")
 	}
@@ -96,5 +107,10 @@ func RollbackEnvWithStore(ctx context.Context, dataRoot, journalID string, apply
 		return model.EnvSetData{}, err
 	}
 	defer unlock()
-	return appenv.RollbackWithStore(ctx, dataRoot, journalID, store)
+	return appenv.RollbackWithOptions(ctx, appenv.RollbackOptions{
+		DataRoot:       dataRoot,
+		JournalID:      journalID,
+		SelfExecutable: selfExecutable,
+		Store:          store,
+	})
 }

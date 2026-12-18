@@ -1,8 +1,8 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档性质**：当前架构说明（v1.3.3 现行）+ 架构边界约束
+> **文档性质**：当前架构说明（v1.3.4 现行）+ 架构边界约束
 > **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，40 个 Go 包）
-> **当前现行分层（v1.2.0–v1.3.3 已落地）**：
+> **当前现行分层（v1.2.0–v1.3.4 已落地）**：
 > - `cmd/one-more-ffmpeg`：薄进程入口；
 > - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出、跨平台管道保护与 `ffexec.WithCommandReporter` 按需日志命令输出；
 > - `internal/app`：跨模块写事务编排、宿主机平台目标校验与轨道互斥检查、唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `upgrade` / `env` / `journal` / `onekey`）；
@@ -36,7 +36,7 @@ OneMoreFFmpeg 是一个以命令行为唯一稳定集成边界的 FFmpeg 管理�
 5. 跨平台行为必须基于 Windows / Linux / macOS 实际实现与测试，不以单个平台行为推定另一个平台。
 6. 先保留已正确的实现，再收敛重复与依赖方向；不为“分层”或“接口化”而改造。
 
-## 2. 当前总体结构（v1.3.3 现行，40 个 Go Package）
+## 2. 当前总体结构（v1.3.4 现行，40 个 Go Package）
 
 > 重构前（`v1.1.2`）扁平布局历史快照已归档至 [`ADR-0004`](adr/0004-modular-architecture.md) §1，本文直接描述现行六层 Modular Monolith 布局：
 
@@ -252,7 +252,7 @@ write/update journal → optional env update
 
 ## 10. 依赖策略与当前 go.mod
 
-当前仓库 `go.mod` 声明 `go 1.27.5`；截至 `v1.3.3` 实测记录 **38 个直接依赖、28 个间接依赖（共 66 个非主模块）**；完整版本与许可证清单以 `go.mod` / `go.sum` / [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) 与 [`ADR-0002`](adr/0002-dependencies.md) §8 为准。
+当前仓库 `go.mod` 声明 `go 1.27.5`；截至 `v1.3.4` 实测记录 **38 个直接依赖、28 个间接依赖（共 66 个非主模块）**；完整版本与许可证清单以 `go.mod` / `go.sum` / [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) 与 [`ADR-0002`](adr/0002-dependencies.md) §8 为准。
 
 主要落点：
 
@@ -280,7 +280,7 @@ write/update journal → optional env update
 
 ## 11. 测试与质量门禁
 
-现有测试体系由 Go package tests、命令行为测试以及独立 E2E 组成。截至 `v1.3.3` 包含 **147 个 `*_test.go`**，并配套 `testscript`、`testcontainers-go`（独立子模块 `test/containers`）、`pytest`（16 个 E2E/回归/快照/基准文件）、Robot Framework、Bats 和 4 平台真实环境 CI 测试。
+现有测试体系由 Go package tests、命令行为测试以及独立 E2E 组成。截至 `v1.3.4` 包含 **147 个 `*_test.go`**，并配套 `testscript`、`testcontainers-go`（独立子模块 `test/containers`）、`pytest`（16 个 E2E/回归/快照/基准文件）、Robot Framework、Bats 和 4 平台真实环境 CI 测试。
 
 既有测试能力：
 
@@ -343,6 +343,6 @@ CGO_ENABLED=0 GOARM64=v8.0 GOOS=darwin GOARCH=arm64 go build ./...
 12. 对外 CLI JSON v1（23 个冻结命令 / 24 个 `/v1` schema）、错误码与安装目录布局保持完全兼容。
 13. `infra/output` 使用 `vbauerster/mpb/v8` 渲染 TTY 进度条（`Wait()` 通过 `sync.Once` 串行刷新）；`selfupdate` 在替换可执行文件后先 flush 进度输出再删除旧备份，并在 Windows 下把被占用的 `.old` 备份留待下次 `update` 自动清理。
 
-## 14. 目录重组与实测规模（v1.3.3 基线）
+## 14. 目录重组与实测规模（v1.3.4 基线）
 
 源码采用 `internal/{core,infra,app,feature,cli,testutil}` 分层结构（**40** 个 Go package，新增 `feature/hardware`、`feature/preflight`、`feature/provider/martinriedl` 与 `feature/provider/martinriedl/parser`；非测试 Go 文件按职责模块化拆分，个别解析/安装核心文件约 450–600 行），另设独立按需容器测试子模块 `test/containers/`（`testcontainers-go`）。

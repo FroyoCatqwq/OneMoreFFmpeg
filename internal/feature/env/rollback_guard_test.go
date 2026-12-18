@@ -64,3 +64,28 @@ func TestOnlyTheKnownShimDirsAreAccepted(t *testing.T) {
 	require.False(t, safeShimDir("relative/bin"))
 	require.False(t, safeShimDir(""))
 }
+
+func TestWindowsSelfAliasAndShimPathGuards(t *testing.T) {
+	dir := t.TempDir()
+	otherDir := t.TempDir()
+
+	aliasPath := filepath.Join(dir, "one-more-ffmpeg.exe")
+	shimPath := filepath.Join(dir, "one-more-ffmpeg.cmd")
+	targetExe := filepath.Join(dir, "one-more-ffmpeg-v1.3.4-windows-amd64.exe")
+	require.NoError(t, os.WriteFile(targetExe, []byte("stub"), 0o755))
+
+	// Expected directory pinning accepts matching directory and rejects other directories.
+	require.True(t, safeWindowsSelfAliasPath(aliasPath, dir))
+	require.False(t, safeWindowsSelfAliasPath(aliasPath, otherDir))
+	require.False(t, safeWindowsSelfAliasPath(filepath.Join(dir, "evil.exe"), dir))
+
+	require.True(t, safeWindowsSelfShimPath(shimPath, dir))
+	require.False(t, safeWindowsSelfShimPath(shimPath, otherDir))
+	require.False(t, safeWindowsSelfShimPath(filepath.Join(dir, "evil.cmd"), dir))
+
+	// Target must be a sibling .exe, never one-more-ffmpeg.exe itself or in another dir.
+	require.True(t, safeWindowsSelfAliasTarget(aliasPath, targetExe))
+	require.False(t, safeWindowsSelfAliasTarget(aliasPath, aliasPath))
+	require.False(t, safeWindowsSelfAliasTarget(aliasPath, filepath.Join(otherDir, "one-more-ffmpeg-v1.3.4-windows-amd64.exe")))
+	require.False(t, safeWindowsSelfAliasTarget(aliasPath, shimPath))
+}

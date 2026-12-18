@@ -640,6 +640,6 @@ func ContextError(err error, timeoutCode, canceledCode Code) error
 
 - [x] 用户批准目标架构与迁移原则（2026-11-21）；
 - [x] Phase 0 基线与 Stage 1–4 重构实施已完成落地；
-- [x] 实测包依赖图（v1.2.0 落地时 35 packages；v1.2.10 新增 `internal/feature/completion` 为 36 packages；截至 v1.3.3 演进至 40 packages）与模块边界已同步至 [`ARCHITECTURE.md`](../ARCHITECTURE.md)。
+- [x] 实测包依赖图（v1.2.0 落地时 35 packages；v1.2.10 新增 `internal/feature/completion` 为 36 packages；截至 v1.3.4 演进至 40 packages）与模块边界已同步至 [`ARCHITECTURE.md`](../ARCHITECTURE.md)。
 
 **授权范围**：可按第 13 节 Phase 1–6 分阶段修改源码；每个 PR 必须满足第 14 节验收标准，并保持 CLI JSON v1、错误码、安装布局与文件格式不变。

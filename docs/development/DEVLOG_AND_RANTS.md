@@ -21,6 +21,7 @@
 - [v1.3.1 — FFmpeg 藏起 `-s`、Martin Riedl 404 捉迷藏与 macOS `poll(2)` 终极坑王](#v131--ffmpeg-藏起--smartin-riedl-404-捉迷藏与-macos-poll2-终极坑王)
 - [v1.3.2 — 轨道互斥没拦截，RHEL 8 竟能拉 macOS 包](#v132--轨道互斥没拦截rhel-8-竟能拉-macos-包)
 - [v1.3.3 — 虚拟显示器冒充第二张 RTX 4060 与 PowerShell `.cmd` 垫片管道符惨案](#v133--虚拟显示器冒充第二张-rtx-4060-与-powershell-cmd-垫片管道符惨案)
+- [v1.3.4 — 安全审计收口：防篡改回滚、非 NTFS 显式告警与 Go 值拷贝暗坑](#v134--安全审计收口防篡改回滚非-ntfs-显式告警与-go-值拷贝暗坑)
 - [后续版本追加模板](#后续版本追加模板)
 
 ---
@@ -308,6 +309,23 @@
 ### 想骂 / 看啥不爽
 - **微软 DXGI 的 `EnumAdapters1` 你把 IDDCX 虚拟显示器伪装成一张 8 GiB 显存、不带 `SOFTWARE` 标志的物理 RTX 4060 吐出来，到底坑了多少软件啊？！** `RenderSupported=false`、`BusNumber=0xFFFFFFFF`、`IndirectDisplayDevice=true` 全藏在 WDK 私有风的 `D3DKMTQueryAdapterInfo` 位掩码里，翻遍 `DXGI_ADAPTER_DESC1` 一个字都不提！
 - **Windows PowerShell 剥引号 + `.cmd` 垫片经过 `cmd.exe` 二次解析，堪称 Windows CLI 生态二十年经典联手背刺！** 用户老老实实写了 `"common-args:[-bufsize|-crf]"`，PowerShell 觉得“没空格我帮你把引号脱了吧”，`cmd.exe` 觉得“哟这儿有个裸管道符我帮你开个子进程吧”，最后报错信息里连 `one-more-ffmpeg` 的影子都没有。以后在 Windows 上能用原生 `.exe` 硬链接，就一秒都别碰 `.cmd`！
+
+---
+
+## v1.3.4 — 安全审计收口：防篡改回滚、非 NTFS 显式告警与 Go 值拷贝暗坑
+
+### 遇到的艰难与问题
+1. **审计一挖一个准：journal 里记录的 Windows 别名路径如果被篡改怎么办？** `v1.3.3` 刚上线原生 `.exe` 硬链接，回头做全量代码审计时发现：`rollback` 校验 `win_self_alias_path` 只看了文件名是不是 `one-more-ffmpeg.exe`，没锚定到当前可执行文件目录，也没拦符号链接/Junction，更没在删除前再次核验 `NumberOfLinks >= 2 && os.SameFile`；新建硬链接也有“先删后建”窗口，理论上可能被恶意篡改的 journal 或竞态拖下水。
+2. **非 NTFS 卷静默降级 `.cmd`**：FAT32 / exFAT 上 `os.Link` 失败自动回退 `.cmd` 后，操作摘要里还写着 `alias`，也没有显式提醒用户 PowerShell 下用逗号写法 `[-bufsize,-crf]`。
+3. **加完 `OMF-W1005` 告警单元测试直接红了**：`TestWindowsNonNTFSFallbackEmitsWarningAndRollsBack` 断言 `res.Warnings` 非空，结果拿到个干干净净的 `[]`！排查两分钟破案：`plan` 是值类型 `envPlan`，构建闭包时把 `plan` 值拷贝了一遍，闭包里 `append(plan.warnings, ...)` 全写进空气副本里了，外层的 `plan.warnings` 纹丝不动。
+
+### 怎么修的
+- **Windows 受管别名全链路防线**：在 `rollback_guard.go` 增加 `noSymlinkTargetOrParent` 与 `sameResolvedDir`（特意避开从 `/` 逐级查符号链接，防止在 macOS `/var -> /private/var` 上误伤），将 `apply` / `unset` / `rollback` / `SyncWindowsSelfAlias` 严格锚定至 `SelfExecutable` 目录；所有删除/替换在执行前实时核验文件身份（`.exe` 校验硬链接计数与 `os.SameFile`，`.cmd` 校验受管头），遇用户独立文件立刻以 `OMF-E6007` 中止；新建硬链接改为原子非覆写 `os.Link`。
+- **非 NTFS 显式 `OMF-W1005` 告警 + 指针传递修复**：把 `envPlan` 统一改为 `*envPlan`，在 FAT32/exFAT 回退分支更新操作摘要为 `shim ... (non-NTFS .cmd fallback)` 并写入 `OMF-W1005` 警告（在 `onemoreffmpeg.env-set/v1` 向后兼容新增可选 `warnings,omitempty` 字段，并在 CLI 人类输出打印）；补齐确定性单元测试。
+- **文档边界对齐**：在 `docs/reference/CUSTOM_URL_SPEC.md` 明确同源 `checksum.sha256` 仅保传输完整性而非发布者认证，并标注多租户服务封装时的 SSRF 入口校验责任。
+
+### 想骂 / 看啥不爽
+- **Go 结构体里塞个 slice 字段再按值传给闭包，编译零警告、运行零报错，就是悄悄把 `append` 扔进黑洞！** 好在没偷懒，老老实实补了确定性单元测试一脚踩爆，不然非 NTFS 告警就成了“纸面告警”。
 
 ---
 

@@ -42,6 +42,7 @@ type envAction struct {
 
 type envPlan struct {
 	operations []string
+	warnings   []model.Warning
 	details    map[string]string
 	actions    []envAction
 	store      platform.EnvStore
@@ -137,11 +138,12 @@ func runEnvTransaction(ctx context.Context, opts ApplyOptions, action string, ad
 	result.Applied = true
 	result.JournalID = id
 	result.Operations = plan.operations
+	result.Warnings = plan.warnings
 	return result, nil
 }
 
-func buildEnvPlan(opts ApplyOptions, add bool) (envPlan, error) {
-	plan := envPlan{details: map[string]string{}, operations: []string{}}
+func buildEnvPlan(opts ApplyOptions, add bool) (*envPlan, error) {
+	plan := &envPlan{details: map[string]string{}, operations: []string{}}
 	plan.details["scope"] = map[bool]string{true: "system", false: "user"}[opts.System]
 	if runtime.GOOS == "windows" {
 		return buildWindowsEnvPlan(opts, add, plan)

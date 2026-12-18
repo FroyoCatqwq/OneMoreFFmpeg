@@ -94,9 +94,61 @@ func safeShimDirForScope(path string, systemScope bool) bool {
 	return false
 }
 
+// noSymlinkTargetOrParent reports whether path itself and its immediate parent
+// directory are not symlinks or Windows junctions. Using the immediate parent
+// rather than walking to `/` avoids false positives on OS-managed root symlinks
+// such as `/var -> /private/var` on macOS while still blocking junction/symlink
+// redirection on the target directory and file.
+func noSymlinkTargetOrParent(path string) bool {
+	clean := filepath.Clean(strings.TrimSpace(path))
+	if clean == "" || !filepath.IsAbs(clean) {
+		return false
+	}
+	if info, err := os.Lstat(clean); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 || platform.IsLink(clean) {
+			return false
+		}
+	} else if !os.IsNotExist(err) {
+		return false
+	}
+	parent := filepath.Dir(clean)
+	if parent != clean {
+		if info, err := os.Lstat(parent); err == nil {
+			if info.Mode()&os.ModeSymlink != 0 || platform.IsLink(parent) {
+				return false
+			}
+		} else if !os.IsNotExist(err) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameResolvedDir(dir, expectedDir string) bool {
+	cleanDir := filepath.Clean(dir)
+	cleanExpected := filepath.Clean(expectedDir)
+	if !samePath(cleanDir, cleanExpected) {
+		// Also compare canonical resolved paths in case one side used an alias
+		// (e.g. 8.3 short path or /var vs /private/var); both must resolve to the
+		// exact same directory.
+		resDir, err1 := filepath.EvalSymlinks(cleanDir)
+		resExp, err2 := filepath.EvalSymlinks(cleanExpected)
+		if err1 != nil || err2 != nil || !samePath(resDir, resExp) {
+			return false
+		}
+	}
+	if resDir, err := filepath.EvalSymlinks(cleanDir); err == nil {
+		if resExp, err2 := filepath.EvalSymlinks(cleanExpected); err2 == nil {
+			return samePath(resDir, resExp)
+		}
+	}
+	return true
+}
+
 // safeWindowsSelfShimPath allows rollback only of a managed `one-more-ffmpeg.cmd`
-// file at an absolute path with no symlink escape.
-func safeWindowsSelfShimPath(path string) bool {
+// file at an absolute path with no symlink/junction escape. When expectedDir is
+// non-empty, the file must reside directly inside expectedDir.
+func safeWindowsSelfShimPath(path, expectedDir string) bool {
 	clean := filepath.Clean(strings.TrimSpace(path))
 	if clean == "" || !filepath.IsAbs(clean) {
 		return false
@@ -104,15 +156,19 @@ func safeWindowsSelfShimPath(path string) bool {
 	if !strings.EqualFold(filepath.Base(clean), "one-more-ffmpeg.cmd") {
 		return false
 	}
-	if info, err := os.Lstat(clean); err == nil && info.Mode()&os.ModeSymlink != 0 {
+	if !noSymlinkTargetOrParent(clean) {
+		return false
+	}
+	if expectedDir != "" && !sameResolvedDir(filepath.Dir(clean), expectedDir) {
 		return false
 	}
 	return true
 }
 
 // safeWindowsSelfAliasPath allows rollback only of a managed `one-more-ffmpeg.exe`
-// hardlink alias at an absolute path with no symlink escape.
-func safeWindowsSelfAliasPath(path string) bool {
+// hardlink alias at an absolute path with no symlink/junction escape. When
+// expectedDir is non-empty, the file must reside directly inside expectedDir.
+func safeWindowsSelfAliasPath(path, expectedDir string) bool {
 	clean := filepath.Clean(strings.TrimSpace(path))
 	if clean == "" || !filepath.IsAbs(clean) {
 		return false
@@ -120,27 +176,36 @@ func safeWindowsSelfAliasPath(path string) bool {
 	if !strings.EqualFold(filepath.Base(clean), "one-more-ffmpeg.exe") {
 		return false
 	}
-	if info, err := os.Lstat(clean); err == nil && info.Mode()&os.ModeSymlink != 0 {
+	if !noSymlinkTargetOrParent(clean) {
+		return false
+	}
+	if expectedDir != "" && !sameResolvedDir(filepath.Dir(clean), expectedDir) {
 		return false
 	}
 	return true
 }
 
 // safeWindowsSelfAliasTarget verifies that a journaled hardlink target is a
-// sibling `.exe` file inside the same directory as aliasPath.
+// sibling `.exe` file (not `one-more-ffmpeg.exe` itself) inside the same
+// directory as aliasPath with no symlink/junction escape.
 func safeWindowsSelfAliasTarget(aliasPath, targetPath string) bool {
 	cleanAlias := filepath.Clean(strings.TrimSpace(aliasPath))
 	cleanTarget := filepath.Clean(strings.TrimSpace(targetPath))
 	if cleanTarget == "" || !filepath.IsAbs(cleanTarget) {
 		return false
 	}
-	if !strings.EqualFold(filepath.Dir(cleanAlias), filepath.Dir(cleanTarget)) {
+	if !sameResolvedDir(filepath.Dir(cleanAlias), filepath.Dir(cleanTarget)) {
 		return false
 	}
-	if !strings.HasSuffix(strings.ToLower(filepath.Base(cleanTarget)), ".exe") {
+	lowerBase := strings.ToLower(filepath.Base(cleanTarget))
+	if lowerBase == "one-more-ffmpeg.exe" || !strings.HasSuffix(lowerBase, ".exe") {
 		return false
 	}
-	if info, err := os.Lstat(cleanTarget); err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+	if !noSymlinkTargetOrParent(cleanTarget) {
+		return false
+	}
+	info, err := os.Lstat(cleanTarget)
+	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || platform.IsLink(cleanTarget) {
 		return false
 	}
 	return true

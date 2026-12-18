@@ -87,7 +87,7 @@ func journalRollbackCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			result, err := app.RollbackJournal(ctx, dataRoot, cmd.String("journal"), cmd.Bool("apply"))
+			result, err := app.RollbackJournalWithSelf(ctx, dataRoot, cmd.String("journal"), resolveSelfExecutable(), cmd.Bool("apply"))
 			if err != nil {
 				return err
 			}

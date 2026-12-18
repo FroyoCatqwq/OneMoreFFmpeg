@@ -13,12 +13,13 @@ type EnvStatusData struct {
 
 // EnvSetData is the data object of `env set/unset/rollback`.
 type EnvSetData struct {
-	Schema            string   `json:"schema"`
-	DryRun            bool     `json:"dry_run"`
-	Applied           bool     `json:"applied"`
-	Operations        []string `json:"operations"`
-	JournalID         string   `json:"journal_id,omitempty"`
-	RollbackSupported bool     `json:"rollback_supported"`
+	Schema            string    `json:"schema"`
+	DryRun            bool      `json:"dry_run"`
+	Applied           bool      `json:"applied"`
+	Operations        []string  `json:"operations"`
+	JournalID         string    `json:"journal_id,omitempty"`
+	RollbackSupported bool      `json:"rollback_supported"`
+	Warnings          []Warning `json:"warnings,omitempty"`
 }
 
 // DoctorData is the data object of `doctor`.

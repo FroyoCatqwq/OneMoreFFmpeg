@@ -1,6 +1,6 @@
 # 版本与发布规范
 
-> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.3.3`。
+> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.3.4`。
 
 ## 1. 版本号含义（v1.0 起适用标准 SemVer）
 
@@ -100,3 +100,4 @@ SHA256SUMS.txt
 | v1.3.1 | 2026-12-17 | PATCH 正式版：修复 `capabilities` 对 `-s` 等隐藏 CLI 参数的识别并支持 `topic -s` 自动路由；新增 `linux/arm64` 与 macOS 14+ Apple Silicon（`darwin/arm64`）全链路构建与测试（含 VideoToolbox 与 `smbutil` SMB2/3 探测）；新增独立 DOM 解析包驱动的 `martin-riedl` provider 与多包合并安装；新增实验性 `--track stable` 上游稳定版与 `daily`/`stable` 互斥切换。详见 [`release-v1.3.1.md`](../releases/stable/1.3/release-v1.3.1.md) |
 | v1.3.2 | 2026-12-17 | PATCH 正式版：将 `daily`/`stable` 轨道互斥拦截前移至网络下载前（`install`/`one-install` 直接返回 `OMF-E7001`，仅 `upgrade --track` 可切换并在下载前明示）；强化 `install`/`one-install`/`upgrade` 宿主机 OS/架构与内置 provider 硬校验（跨平台目标在下载前直接返回 `OMF-E3003`）。详见 [`release-v1.3.2.md`](../releases/stable/1.3/release-v1.3.2.md) |
 | v1.3.3 | 2026-12-18 | PATCH 正式版：Windows `hardware` 接入 WDDM `D3DKMT` 内核级查询，精准识别并过滤 IDDCX 间接显示/纯显示适配器并按物理 PCI BDF / LUID 去重（消除 RTX 4060/GTX 1660 Ti 重复识别）；Windows 受管别名改用原生 NTFS `one-more-ffmpeg.exe` 硬链接替代 `.cmd`（非 NTFS 回退 `.cmd`，`update --apply` 自动同步），彻底解决 PowerShell 5.1/7 传 `|` 参数被 `cmd.exe` 截断报错；`capabilities common-args` 同步兼容逗号多参数写法 `[-bufsize,-crf]`。详见 [`release-v1.3.3.md`](../releases/stable/1.3/release-v1.3.3.md) |
+| v1.3.4 | 2026-12-18 | PATCH 正式版：安全审计加固 Windows 受管别名（`.exe` 硬链接 / `.cmd` 垫片）目录锚定、符号链接/Junction 阻断、执行前实时文件身份核验（`OMF-E6007`）与原子非覆写 `os.Link`；非 NTFS 卷回退 `.cmd` 显式输出 `OMF-W1005` 告警与准确操作摘要；澄清自定义 URL 完整性校验与多租户 SSRF 边界。详见 [`release-v1.3.4.md`](../releases/stable/1.3/release-v1.3.4.md) |

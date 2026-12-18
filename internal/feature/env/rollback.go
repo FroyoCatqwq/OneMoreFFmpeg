@@ -14,11 +14,11 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
 )
 
-func undoEnvPlan(plan envPlan) error {
+func undoEnvPlan(plan *envPlan) error {
 	return undoAppliedActions(plan, len(plan.actions))
 }
 
-func undoAppliedActions(plan envPlan, count int) error {
+func undoAppliedActions(plan *envPlan, count int) error {
 	// Keep undoing after a failure and report ALL of them: dropping every error
 	// after the first hid a partially restored PATH/shim/profile state.
 	var all error
@@ -60,13 +60,28 @@ func restoreShellRCBackupWithPrefix(details map[string]string, systemScope bool,
 	return restoreShellRC(backup, profile, existed, mode)
 }
 
+// RollbackOptions configures an env rollback transaction.
+type RollbackOptions struct {
+	DataRoot       string
+	JournalID      string
+	SelfExecutable string
+	Store          platform.EnvStore
+}
+
 // Rollback restores the values captured before an env-set/env-unset record.
 func Rollback(ctx context.Context, dataRoot, journalID string) (model.EnvSetData, error) {
-	return RollbackWithStore(ctx, dataRoot, journalID, nil)
+	return RollbackWithOptions(ctx, RollbackOptions{DataRoot: dataRoot, JournalID: journalID})
 }
 
 // RollbackWithStore restores an env transaction using an injectable backend.
 func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store platform.EnvStore) (model.EnvSetData, error) {
+	return RollbackWithOptions(ctx, RollbackOptions{DataRoot: dataRoot, JournalID: journalID, Store: store})
+}
+
+// RollbackWithOptions restores an env transaction with optional SelfExecutable
+// path pinning and an injectable EnvStore.
+func RollbackWithOptions(ctx context.Context, opts RollbackOptions) (model.EnvSetData, error) {
+	dataRoot, journalID, store := opts.DataRoot, opts.JournalID, opts.Store
 	if err := ctx.Err(); err != nil {
 		return model.EnvSetData{}, err
 	}
@@ -99,6 +114,7 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 			store = platform.NewEnvStore()
 		}
 	}
+	_, expectedSelfDir := normalizedSelfExecutable(opts.SelfExecutable)
 	operations := []string{}
 	if runtime.GOOS == "windows" {
 		for _, name := range []string{"PATH", "ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR", "LAE_FFMPEG_DIR"} {
@@ -119,7 +135,7 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 				operations = append(operations, "restore "+name)
 			}
 		}
-		if err := rollbackWindowsSelfShim(record.Details, &operations); err != nil {
+		if err := rollbackWindowsSelfShim(record.Details, expectedSelfDir, &operations); err != nil {
 			return model.EnvSetData{}, err
 		}
 		if err := platform.NotifyEnvChange(); err != nil {
@@ -203,8 +219,8 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 	return model.EnvSetData{Schema: model.EnvSetSchema, Applied: true, Operations: operations, JournalID: journalID, RollbackSupported: false}, nil
 }
 
-func rollbackWindowsSelfShim(details map[string]string, operations *[]string) error {
-	if err := rollbackWindowsSelfAlias(details, operations); err != nil {
+func rollbackWindowsSelfShim(details map[string]string, expectedSelfDir string, operations *[]string) error {
+	if err := rollbackWindowsSelfAlias(details, expectedSelfDir, operations); err != nil {
 		return err
 	}
 	present, tracked := details["win_self_shim_present"]
@@ -212,7 +228,7 @@ func rollbackWindowsSelfShim(details map[string]string, operations *[]string) er
 		return nil
 	}
 	shimPath := strings.TrimSpace(details["win_self_shim_path"])
-	if !safeWindowsSelfShimPath(shimPath) {
+	if !safeWindowsSelfShimPath(shimPath, expectedSelfDir) {
 		return apperrors.New(apperrors.E7001, "journal windows shim path is invalid").
 			WithDetails(map[string]any{"win_self_shim_path": shimPath})
 	}
@@ -221,26 +237,34 @@ func rollbackWindowsSelfShim(details map[string]string, operations *[]string) er
 		if !validManagedWindowsShimBody(body) {
 			return apperrors.New(apperrors.E7001, "journal windows shim body is not a managed shim")
 		}
+		if _, statErr := os.Lstat(shimPath); statErr == nil {
+			if _, managed := readManagedWindowsCmdShim(shimPath); !managed {
+				return apperrors.New(apperrors.E6007, "refusing to overwrite non-managed windows shim").
+					WithDetails(map[string]any{"win_self_shim_path": shimPath})
+			}
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return statErr
+		}
 		if err := writeFileAtomic(shimPath, []byte(body), 0o755); err != nil {
 			return err
 		}
 		*operations = append(*operations, "restore "+shimPath)
 		return nil
 	}
-	if err := os.Remove(shimPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := removeManagedWindowsCmdShim(shimPath); err != nil {
 		return err
 	}
 	*operations = append(*operations, "remove "+shimPath)
 	return nil
 }
 
-func rollbackWindowsSelfAlias(details map[string]string, operations *[]string) error {
+func rollbackWindowsSelfAlias(details map[string]string, expectedSelfDir string, operations *[]string) error {
 	present, tracked := details["win_self_alias_present"]
 	if !tracked || (present == "1" && details["win_self_alias_managed"] == "0") {
 		return nil
 	}
 	aliasPath := strings.TrimSpace(details["win_self_alias_path"])
-	if !safeWindowsSelfAliasPath(aliasPath) {
+	if !safeWindowsSelfAliasPath(aliasPath, expectedSelfDir) {
 		return apperrors.New(apperrors.E7001, "journal windows alias path is invalid").
 			WithDetails(map[string]any{"win_self_alias_path": aliasPath})
 	}
@@ -250,13 +274,13 @@ func rollbackWindowsSelfAlias(details map[string]string, operations *[]string) e
 			return apperrors.New(apperrors.E7001, "journal windows alias target is invalid").
 				WithDetails(map[string]any{"win_self_alias_target": target})
 		}
-		if err := linkWindowsExeAlias(target, aliasPath); err != nil {
+		if err := linkWindowsExeAliasFn(target, aliasPath); err != nil {
 			return err
 		}
 		*operations = append(*operations, "restore "+aliasPath)
 		return nil
 	}
-	if err := os.Remove(aliasPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := removeManagedWindowsAlias(aliasPath, filepath.Dir(aliasPath), ""); err != nil {
 		return err
 	}
 	*operations = append(*operations, "remove "+aliasPath)

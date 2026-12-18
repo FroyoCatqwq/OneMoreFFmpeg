@@ -1,6 +1,6 @@
 # Go 依赖库评估
 
-> 决策日期：2026-11-10；最近更新：2026-12-18（v1.3.3，§8 权威依赖表已对齐 38 个直接依赖 + 28 个间接依赖 = 66 个模块）
+> 决策日期：2026-11-10；最近更新：2026-12-18（v1.3.4，§8 权威依赖表已对齐 38 个直接依赖 + 28 个间接依赖 = 66 个模块）
 > 状态：已接受。§1–§7 是 2026-11-10 的**历史评估快照**（版本表为当时数据，不再更新）；
 > **当前实际依赖以 §8 与 `go.mod` / `THIRD_PARTY_NOTICES.md` 为准**。
 > 适用：OneMoreFFmpeg CLI-first 范围
@@ -417,7 +417,7 @@ github.com/sethvargo/go-retry
 
 ---
 
-## 8. 当前实际依赖（v1.3.3，权威）
+## 8. 当前实际依赖（v1.3.4，权威）
 
 以 `go.mod` 与 [`THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md) 为准（共 **38 个直接依赖 + 28 个间接依赖 = 66 个非主模块**）；许可证全文见 `third_party/licenses/`。
 
@@ -508,4 +508,4 @@ github.com/sethvargo/go-retry
 | v1.3.0-pre7 | 引入 `mvdan.cc/sh/v3 v3.15.0`、`alitto/pond/v2 v2.7.3` 与 `quic-go/quic-go v0.66.0`，支撑 `capabilities check-args`、SMB2/3 并发分片读取与 HTTP/3 自动回退 |
 | v1.3.0 | 正式版转正，引入独立按需子模块 `test/containers/`（`testcontainers-go`）与 `gotestsum v1.13.0` / `syrupy` / `pyfakefs` / `pytest-mock` / `pytest-benchmark` / `Faker` / `nox` 全链路测试体系 |
 | v1.3.1 | 引入 `PuerkitoBio/goquery v1.14.0`、`antchfx/htmlquery v1.4.0` 并将 `golang.org/x/net v0.65.0` 提升为直接依赖，支撑独立子包 `martinriedl/parser` 解析 `ffmpeg.martin-riedl.de` |
-| v1.3.2–v1.3.3 | 无新增第三方依赖；v1.3.3 通过 `golang.org/x/sys/windows` 直接调用 `gdi32.dll` WDDM `D3DKMT` 与 NTFS `MoveFileEx` / `GetFileInformationByHandle`（零 CGO） |
+| v1.3.2–v1.3.4 | 无新增第三方依赖；v1.3.3 通过 `golang.org/x/sys/windows` 直接调用 `gdi32.dll` WDDM `D3DKMT` 与 NTFS `MoveFileEx` / `GetFileInformationByHandle`（零 CGO）；v1.3.4 加固 Windows 受管别名路径与身份校验 |

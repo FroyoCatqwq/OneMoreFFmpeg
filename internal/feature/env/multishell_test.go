@@ -1,6 +1,7 @@
 package env
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -170,6 +171,112 @@ func TestWindowsApplyMigratesLegacyCmdShimAndPreservesStandaloneExe(t *testing.T
 	raw, err := os.ReadFile(standaloneExe)
 	require.NoError(t, err)
 	require.Equal(t, "user-owned-standalone", string(raw))
+
+	// Direct linkWindowsExeAlias must also refuse to clobber a standalone exe (P3-1).
+	err = linkWindowsExeAlias(standaloneVersioned, standaloneExe)
+	require.Error(t, err)
+	typed, ok := apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E6007, typed.Code)
+	raw, err = os.ReadFile(standaloneExe)
+	require.NoError(t, err)
+	require.Equal(t, "user-owned-standalone", string(raw))
+}
+
+func TestWindowsRollbackRejectsWrongSelfDirAndUnmanagedFiles(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("windows-specific rollback guard test")
+	}
+	root := t.TempDir()
+	selfDir := t.TempDir()
+	otherDir := t.TempDir()
+	selfExe := filepath.Join(selfDir, "one-more-ffmpeg-v1.3.4-windows-amd64.exe")
+	otherExe := filepath.Join(otherDir, "one-more-ffmpeg-v1.3.4-windows-amd64.exe")
+	require.NoError(t, os.WriteFile(selfExe, []byte("stub"), 0o755))
+	require.NoError(t, os.WriteFile(otherExe, []byte("other"), 0o755))
+
+	store := &memEnvStore{values: map[string]string{"PATH": `C:\Windows\System32`}}
+	res, err := Apply(t.Context(), ApplyOptions{
+		DataRoot:       root,
+		SelfExecutable: selfExe,
+		Apply:          true,
+		Store:          store,
+	})
+	require.NoError(t, err)
+
+	// Rollback pinned to a different SelfExecutable directory must reject the journal path (P2-1).
+	_, err = RollbackWithOptions(t.Context(), RollbackOptions{
+		DataRoot:       root,
+		JournalID:      res.JournalID,
+		SelfExecutable: otherExe,
+		Store:          store,
+	})
+	require.Error(t, err)
+	typed, ok := apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E7001, typed.Code)
+
+	// If the managed hardlink is replaced by a standalone user-owned exe before rollback,
+	// rollback must refuse to delete it with OMF-E6007.
+	aliasPath := filepath.Join(selfDir, "one-more-ffmpeg.exe")
+	require.NoError(t, os.Remove(aliasPath))
+	require.NoError(t, os.WriteFile(aliasPath, []byte("user-replaced-standalone"), 0o755))
+
+	_, err = RollbackWithOptions(t.Context(), RollbackOptions{
+		DataRoot:       root,
+		JournalID:      res.JournalID,
+		SelfExecutable: selfExe,
+		Store:          store,
+	})
+	require.Error(t, err)
+	typed, ok = apperrors.As(err)
+	require.True(t, ok)
+	require.Equal(t, apperrors.E6007, typed.Code)
+	raw, readErr := os.ReadFile(aliasPath)
+	require.NoError(t, readErr)
+	require.Equal(t, "user-replaced-standalone", string(raw))
+}
+
+func TestWindowsNonNTFSFallbackEmitsWarningAndRollsBack(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("windows-specific non-NTFS fallback test")
+	}
+	origLink := linkWindowsExeAliasFn
+	linkWindowsExeAliasFn = func(_, _ string) error { return errors.ErrUnsupported }
+	t.Cleanup(func() { linkWindowsExeAliasFn = origLink })
+
+	root := t.TempDir()
+	selfDir := t.TempDir()
+	selfExe := filepath.Join(selfDir, "one-more-ffmpeg-v1.3.4-windows-amd64.exe")
+	require.NoError(t, os.WriteFile(selfExe, []byte("stub"), 0o755))
+
+	store := &memEnvStore{values: map[string]string{"PATH": `C:\Windows\System32`}}
+	res, err := Apply(t.Context(), ApplyOptions{
+		DataRoot:       root,
+		SelfExecutable: selfExe,
+		Apply:          true,
+		Store:          store,
+	})
+	require.NoError(t, err)
+	require.True(t, res.Applied)
+
+	cmdShim := filepath.Join(selfDir, "one-more-ffmpeg.cmd")
+	require.FileExists(t, cmdShim)
+	require.NoFileExists(t, filepath.Join(selfDir, "one-more-ffmpeg.exe"))
+	require.NotEmpty(t, res.Warnings)
+	require.Equal(t, string(apperrors.W1005), res.Warnings[0].Code)
+	require.Contains(t, res.Warnings[0].Message, "[-bufsize,-crf]")
+
+	// Rollback cleanly removes the managed fallback .cmd shim.
+	rbRes, err := RollbackWithOptions(t.Context(), RollbackOptions{
+		DataRoot:       root,
+		JournalID:      res.JournalID,
+		SelfExecutable: selfExe,
+		Store:          store,
+	})
+	require.NoError(t, err)
+	require.True(t, rbRes.Applied)
+	require.NoFileExists(t, cmdShim)
 }
 
 func TestPosixApplyUpdatesAllShellProfilesAndSelfShim(t *testing.T) {

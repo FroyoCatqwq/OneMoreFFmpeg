@@ -154,6 +154,9 @@ func envWriteCommand(name, usage string) *urfave.Command {
 			for _, op := range result.Operations {
 				human.WriteString("- " + op + "\n")
 			}
+			for _, warning := range result.Warnings {
+				fmt.Fprintf(&human, "warning: %s: %s\n", warning.Code, warning.Message)
+			}
 			return writeResult(cmd, "env."+name, result, human.String())
 		},
 	}
@@ -174,7 +177,7 @@ func envRollbackCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			result, err := app.RollbackEnv(ctx, root, cmd.String("journal"), cmd.Bool("apply"))
+			result, err := app.RollbackEnvWithSelf(ctx, root, cmd.String("journal"), resolveSelfExecutable(), cmd.Bool("apply"))
 			if err != nil {
 				return err
 			}
