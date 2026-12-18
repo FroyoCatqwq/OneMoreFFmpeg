@@ -1,10 +1,8 @@
 # 端到端测试
 
-> 基础环境：PowerShell 7 + coreutils；Linux 服务器信息文件为仓库同级的 `Linux-Server-Info.txt`（由 `OMF_LINUX_SERVER_INFO` 覆盖）
-> 工具：mise、uv（Python 3.15）、nox、pytest + pytest-asyncio + pytest-xdist + pytest-timeout + pytest-rerunfailures + pytest-mock + syrupy + pyfakefs + pytest-benchmark + Faker + anyio + hypothesis + pydantic、Robot Framework、Bats 1.14.0（pin）、Go 1.27 + testify + go-internal/testscript + gotestsum + golangci-lint + testcontainers-go（按需子模块）
-> 平台：Windows x64 本机 + Linux `amd64`/`arm64` + macOS 14+ Apple Silicon + Docker 全新环境 + GitHub Actions 4 平台 matrix
-
----
+> **文档定位**：多平台与多框架 E2E 测试执行指南 · **测试入口矩阵**：[`test/README.md`](../../test/README.md) · **容器测试**：[`test/containers/README.md`](../../test/containers/README.md)
+>
+> **覆盖平台**：Windows x64 本机 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon · Docker 全新环境 · GitHub Actions 4 平台 matrix（`mise` + `uv` Python 3.15 + `pytest` / `nox` / Robot Framework / Bats / Go `testscript`）。
 
 ## 1. Windows 本地
 

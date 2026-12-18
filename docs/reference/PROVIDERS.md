@@ -1,10 +1,8 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.3.4 现行（已合并原 `PROVIDER_RESOLVER.md` 解析与校验细则）；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
-> 默认 provider：Windows / Linux 默认 **official**（FFmpeg-Builds）；macOS 14+ Apple Silicon 默认 **martin-riedl**（`https://ffmpeg.martin-riedl.de/`）；可选：用户自定义 URL。
-> CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)；错误码见 [`ERROR_CODES.md`](ERROR_CODES.md)
-
----
+> **文档定位**：内置渠道（`official` / `martin-riedl`）、自定义渠道与 Release Pin 规范 · **适用版本**：`v1.3.4` · **配套文档**：[`CUSTOM_URL_SPEC.md`](CUSTOM_URL_SPEC.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
+>
+> Windows / Linux 默认 `official`（FFmpeg-Builds），macOS 14+ Apple Silicon 默认 `martin-riedl`，另支持用户自定义 URL。
 
 ## 1. official provider（Windows / Linux 默认）
 

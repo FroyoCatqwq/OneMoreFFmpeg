@@ -1,8 +1,8 @@
 # OneMoreFFmpeg 使用教程
 
-> 面向正式与进阶用户的完整使用手册（覆盖 `v1.3.4` 正式版全部功能）；全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令按需查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux / macOS 可用 `man ./docs/reference/man/one-more-ffmpeg.1` 查看 man 页；零基础入门请先看 [`HOWTO.md`](HOWTO.md)，TOML 配置全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
-
----
+> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.3.4` · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
+>
+> 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；Linux / macOS 可通过 `man ./docs/reference/man/one-more-ffmpeg.1` 阅读 man 页。
 
 ## 1. 第一次使用注意
 

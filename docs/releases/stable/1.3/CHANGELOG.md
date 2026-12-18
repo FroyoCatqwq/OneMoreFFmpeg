@@ -4,7 +4,7 @@
 
 ## [1.3.4] — 2026-12-18
 
-`v1.3.4` 正式版：基于 `v1.3.3` 全量代码审计，对 Windows 受管别名（`.exe` 硬链接 / `.cmd` 垫片）的路径白名单与文件身份核验进行全面安全加固，补齐非 NTFS 卷回退 `.cmd` 时的显式 `OMF-W1005` 告警提示，并明确自定义 URL 校验边界。详见正式发布说明 [`release-v1.3.4.md`](release-v1.3.4.md)。
+`v1.3.4` 正式版：基于 `v1.3.3` 全量代码审计，对 Windows 受管别名（`.exe` 硬链接 / `.cmd` 垫片）的路径白名单与文件身份核验进行全面安全加固，补齐非 NTFS 卷回退 `.cmd` 时的显式 `OMF-W1005` 告警提示，并明确自定义 URL 校验边界。
 
 ### Fixed
 - **Windows 受管别名路径白名单与文件身份二次核验（防越界与防误删）**：将 `env set` / `env unset` / `env rollback` / `journal rollback` / `update --apply`（`SyncWindowsSelfAlias`）对 `one-more-ffmpeg.exe` 与 `one-more-ffmpeg.cmd` 的操作严格锚定至当前可执行文件所在目录，并阻断目标路径或父目录为符号链接/NTFS Junction；所有删除/覆写操作改为执行前实时核验文件身份（`.exe` 要求 `NumberOfLinks >= 2 && os.SameFile`，`.cmd` 要求受管标记），遇用户独立文件立即以 `OMF-E6007` 中止；新建硬链接改用非覆写原子 `os.Link`。
@@ -13,7 +13,7 @@
 
 ## [1.3.3] — 2026-12-18
 
-`v1.3.3` 正式版：修复 Windows 环境下间接显示驱动（IDDCX）导致的显卡重复识别与误识别，以及 Windows PowerShell 5.1 / PowerShell 7 通过受管 `.cmd` 垫片调用含 `|` 参数（如 `"common-args:[-bufsize|-crf]"`）时被 `cmd.exe` 截断报错的问题。详见正式发布说明 [`release-v1.3.3.md`](release-v1.3.3.md)。
+`v1.3.3` 正式版：修复 Windows 环境下间接显示驱动（IDDCX）导致的显卡重复识别与误识别，以及 Windows PowerShell 5.1 / PowerShell 7 通过受管 `.cmd` 垫片调用含 `|` 参数（如 `"common-args:[-bufsize|-crf]"`）时被 `cmd.exe` 截断报错的问题。
 
 ### Fixed
 - **修复显卡误识别与重复识别（Windows WDDM `D3DKMT` + 跨平台物理总线去重）**：在 Windows 探测链路中零 CGO 调用 `gdi32.dll` 的 `D3DKMTOpenAdapterFromLuid` / `D3DKMTQueryAdapterInfo`（`KMTQAITYPE_ADAPTERTYPE` 与 `KMTQAITYPE_ADAPTERADDRESS`），准确将 IDDCX 间接显示镜像（如 GameViewer/Parsec/Sunshine/远程虚拟显示器）与纯显示适配器识别为 `virtual`（`wddm_indirect_display` / `wddm_display_only`，清零虚假显存并在 `--include-virtual` 中标注 `(indirect display)`），默认模式及 `--no-runtime-probe` 均不再重复上报物理显卡；直接采信 WDDM `HybridDiscrete`/`HybridIntegrated` 与真实 PCI BDF 地址（`pci:0000:BB:DD.F`）；修复 `mergeGPUsWithNVML` 跳过虚拟适配器，升级 `deduplicateGPUs` 按物理 PCI/LUID 去重同时保留真实多独显与 macOS `spdisplays_pci`；扩充虚拟适配器与新一代 AMD 核显识别关键字。
@@ -21,7 +21,7 @@
 
 ## [1.3.2] — 2026-12-17
 
-`v1.3.2` 正式版：修复 `v1.3.1` 实测中发现的两个高优先级边界问题——`one-install` / `install` 未在下载前拦截与当前受管安装对立的 `daily`/`stable` 轨道，以及 `install` / `one-install` / `upgrade` 允许指定异构宿主机 `--target` 并开始下载跨平台构建（例如在 Linux x64 上下载 `macos-arm64`）。详见正式发布说明 [`release-v1.3.2.md`](release-v1.3.2.md)。
+`v1.3.2` 正式版：修复 `v1.3.1` 实测中发现的两个高优先级边界问题——`one-install` / `install` 未在下载前拦截与当前受管安装对立的 `daily`/`stable` 轨道，以及 `install` / `one-install` / `upgrade` 允许指定异构宿主机 `--target` 并开始下载跨平台构建（例如在 Linux x64 上下载 `macos-arm64`）。
 
 ### Fixed
 - **`daily` 与 `stable` 互斥前移至下载前硬拦截**：`one-install` 与 `install` 在发现已安装对立轨道时立即返回 `OMF-E7001`（零网络请求、零下载），引导改用 `upgrade --track <daily|stable>` 或先执行 `one-uninstall`；`upgrade --track` 在开始下载前向 `stderr` 输出明确的轨道切换与旧版本删除提示，并修正 `--dry-run` 跨轨道预览文案及补齐 `--min-speed`/`Stage` 回调透传。
@@ -29,7 +29,7 @@
 
 ## [1.3.1] — 2026-12-17
 
-`v1.3.1` 正式版：修复 `capabilities` 全家桶对 `-s` 等上游隐藏 CLI 参数的识别缺陷，正式发布 **`linux/arm64` 与 macOS 14 Sonoma+ Apple Silicon（`darwin/arm64`）** 4 平台构建、原生 CI 与自更新支持，内置 **[Martin Riedl](https://ffmpeg.martin-riedl.de/)** 渠道（基于 `x/net/html` + `goquery` + `htmlquery` 独立 DOM 解析子包与多压缩包合并安装），并新增实验性 **上游稳定版解析与 `daily`/`stable` 互斥切换**。详见正式发布说明 [`release-v1.3.1.md`](release-v1.3.1.md)。
+`v1.3.1` 正式版：修复 `capabilities` 全家桶对 `-s` 等上游隐藏 CLI 参数的识别缺陷，正式发布 **`linux/arm64` 与 macOS 14 Sonoma+ Apple Silicon（`darwin/arm64`）** 4 平台构建、原生 CI 与自更新支持，内置 **[Martin Riedl](https://ffmpeg.martin-riedl.de/)** 渠道（基于 `x/net/html` + `goquery` + `htmlquery` 独立 DOM 解析子包与多压缩包合并安装），并新增实验性 **上游稳定版解析与 `daily`/`stable` 互斥切换**。
 
 ### Fixed
 - **修复 `capabilities inspect` / `topic` / `batch` / `common-args` / `check-args` 无法识别 `-s` 及其他被 FFmpeg 8/9 `-h long` 省略的常用 CLI 参数**：新增 `common_args_builtin.go` 兜底目录（绝不覆盖真实 FFmpeg 输出），支持 `-s`（含 `WxH` 与 `hd720`/`hd1080`/`uhd2160` 等尺寸校验）、`-i`、`-aq`、`-vq`、`-nostats`、`-nostdin`、`-noaccurate_seek`、`-noautorotate`、`-noautoscale`、`-noloop`、已弃用 `-vsync`（提示 `-fps_mode`）及动态 `-no<bool_flag>`；`topic -s` 自动归一化为 `common-args=-s`。
@@ -42,7 +42,7 @@
 
 ## [1.3.0] — 2026-12-17
 
-`v1.3.0` 正式版：合入 `v1.3.0-pre1` 至 `v1.3.0-pre11` 的全部特性并完成审计加固，`hardware` 与 `preflight` 正式转正（移除 `[experimental]` 标记），契约冻结升级至 **23 个一级命令 / 24 个 `/v1` schema**。详见正式发布说明 [`release-v1.3.0.md`](release-v1.3.0.md)。
+`v1.3.0` 正式版：合入 `v1.3.0-pre1` 至 `v1.3.0-pre11` 的全部特性并完成审计加固，`hardware` 与 `preflight` 正式转正（移除 `[experimental]` 标记），契约冻结升级至 **23 个一级命令 / 24 个 `/v1` schema**。
 
 ### Added
 - **正式版 `hardware` 命令（`onemoreffmpeg.hardware/v1`）**：零 CGO 采集 CPU/SIMD、内存、核显/独显/虚拟 GPU（含 `confidence`/`evidence`/`source`）、Linux 渲染节点权限与 NVML/CUDA/VAAPI/Vulkan 动态运行时。
@@ -56,7 +56,7 @@
 ### Changed
 - **平台运行基线升级与启动硬门禁**：要求 `x86-64-v2`（`GOAMD64=v2`）、Linux `glibc >= 2.28`（拒绝 musl）与 Windows 10 1809 / Windows Server 2019+，移除 `i386`；不满足基线时启动直接返回 `OMF-E1004`。
 - **一级命令按需 `--help` / `--usage`**：修复带值标志吞没帮助/用法参数的问题。
-- **发布文档按通道与分支系列拆分**：`docs/releases/` 按 `stable/<X.Y>/` 与 `prerelease/<X.Y>/` 分目录维护各系列 `CHANGELOG.md` 与 `release-*.md`。
+- **发布文档按通道与分支系列拆分**：`docs/releases/` 按 `stable/<X.Y>/` 与 `prerelease/<X.Y>/` 分目录维护各系列 `CHANGELOG.md`。
 
 ### Fixed
 - 修复 Windows stdout 管道监听将 `NtQueryInformationFile` 非断管查询失败误判为断管的风险。

@@ -1,9 +1,6 @@
 # OneMoreFFmpeg TOML 配置参考（`onemoreffmpeg.config/v1`）
 
-> 适用版本：`v1.3.0+`（当前对齐 `v1.3.4`，完全向后兼容 `v1.0`–`v1.2` 仅含 `[log]`/`[network]`/`[download]` 的旧配置）
-> 模板文件：[`config.example.toml`](../../config.example.toml)
-
----
+> **文档定位**：TOML 1.1 全量配置项参考 · **适用版本**：`v1.3.0+`（当前对齐 `v1.3.4`，完全向后兼容 `v1.0`–`v1.2`） · **配置模板**：[`config.example.toml`](../../config.example.toml)
 
 ## 1. 配置文件发现与覆盖优先级
 

@@ -1,17 +1,13 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档性质**：当前架构说明（v1.3.4 现行）+ 架构边界约束
-> **项目形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，40 个 Go 包）
-> **当前现行分层（v1.2.0–v1.3.4 已落地）**：
+> **文档定位**：当前架构说明与分层边界约束 · **适用版本**：`v1.3.4` · **形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，40 个包） · **重构决策**：[`ADR-0004`](adr/0004-modular-architecture.md)
+>
 > - `cmd/one-more-ffmpeg`：薄进程入口；
-> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出、跨平台管道保护与 `ffexec.WithCommandReporter` 按需日志命令输出；
-> - `internal/app`：跨模块写事务编排、宿主机平台目标校验与轨道互斥检查、唯一生产 `lock.DataRoot` 持有者（`install` / `uninstall` / `upgrade` / `env` / `journal` / `onekey`）；
-> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `hardware` / `install` / `journal` / `preflight` / `provider`（含 `official` / `github` / `martinriedl` / `martinriedl/parser` / `customurl/*`） / `selfupdate`）；
+> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出、跨平台管道保护与 `ffexec.WithCommandReporter` 按需日志；
+> - `internal/app`：跨模块写事务编排、宿主机平台校验与轨道互斥检查、唯一生产 `lock.DataRoot` 持有者；
+> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `hardware` / `install` / `journal` / `preflight` / `provider` / `selfupdate`）；
 > - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；
 > - `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `errors` / `model`）。
-> **重构决策记录**：见 [`ADR-0004：轻量化 Modular Monolith 架构重构方案`](adr/0004-modular-architecture.md)（含 v1.1.2 重构前 As-Is 历史基线对照）。
-
----
 
 ## 1. 架构定位与边界
 

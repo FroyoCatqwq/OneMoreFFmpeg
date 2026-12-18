@@ -1,34 +1,24 @@
 # 更新日志总索引（CHANGELOG）
 
-本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)，格式基于 [Keep a Changelog](https://keepachangelog.com/)。
+> 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)，格式基于 [Keep a Changelog](https://keepachangelog.com/)。
+>
+> **当前稳定版**：`v1.3.4`（2026-12-18） · **分支策略**：`stable` 承载稳定发布版，`master` 承载最新开发与预览版。
 
-为便于维护与查阅，所有变更日志与发布说明按 **发布通道（正式版 `stable/` vs 预览版 `prerelease/`）** 与 **分支系列（`1.0` / `1.1` / `1.2` / `1.3`）** 拆分存放。
+所有版本记录按 **通道（`stable/` / `prerelease/`）** 与 **版本系列（`1.3` / `1.2` / `1.1` / `1.0`）** 分开存放；每个系列直接点开对应的 `CHANGELOG.md` 即可查看该系列全部版本（不再维护逐个小版本的独立 `release-v*.md` 文件，GitHub Release 正文由 CI 自动从对应系列 `CHANGELOG.md` 抽取）。
 
----
+## 正式版（`stable/`）
 
-## 当前稳定版
+| 版本系列 | 状态 | 变更日志（单一入口） | 系列主线摘要 |
+|---|---|---|---|
+| **1.3.x** | 当前稳定（`v1.3.0` – `v1.3.4`） | [`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md) | `hardware` / `preflight` 转正、四平台支持（含 `linux/arm64` 与 macOS Apple Silicon）、`martin-riedl` 渠道、`daily`/`stable` 轨道互斥、WDDM GPU 去重、Windows 原生 NTFS 硬链接别名与安全加固 |
+| **1.2.x** | 历史稳定（`v1.2.0` – `v1.2.14`） | [`stable/1.2/CHANGELOG.md`](stable/1.2/CHANGELOG.md) | Go 1.27 模块化重构、`one-install`/`one-uninstall`、代理与镜像回退、19 项能力与 `inspect`/`batch`、5-Shell 动态补全、`upgrade`、GoReleaser v2 + Syft SBOM |
+| **1.1.x** | 历史稳定（`v1.1.0` – `v1.1.2`） | [`stable/1.1/CHANGELOG.md`](stable/1.1/CHANGELOG.md) | `update` 自更新与进度条、默认 `official` 渠道、自定义 URL 目录模式 |
+| **1.0.x** | 历史稳定（`v1.0.0` – `v1.0.3`） | [`stable/1.0/CHANGELOG.md`](stable/1.0/CHANGELOG.md) | 首个稳定版与早期契约/安全修复 |
 
-- **最新版本**：**[`v1.3.4`](stable/1.3/release-v1.3.4.md)**（2026-12-18）
-- **1.3.x 正式版变更日志**：[`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md)
-- **分支策略**：`stable` 分支为默认分支，承载经过充分测试与验证的稳定特性与正式版；`master` 分支承载最新功能、预览版与开发中改动（不再额外创建特性/版本分支）。
+## 预览版（`prerelease/`）
 
----
-
-## 正式版（Stable）
-
-| 系列 | 变更日志 | 发布说明（Release Notes） |
+| 版本系列 | 覆盖范围 | 变更日志（单一入口） |
 |---|---|---|
-| **1.3.x**（当前稳定） | [`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md) | [`release-v1.3.4.md`](stable/1.3/release-v1.3.4.md) · [`release-v1.3.3.md`](stable/1.3/release-v1.3.3.md) · [`release-v1.3.2.md`](stable/1.3/release-v1.3.2.md) · [`release-v1.3.1.md`](stable/1.3/release-v1.3.1.md) · [`release-v1.3.0.md`](stable/1.3/release-v1.3.0.md) |
-| **1.2.x**（历史稳定） | [`stable/1.2/CHANGELOG.md`](stable/1.2/CHANGELOG.md) | [`release-v1.2.14.md`](stable/1.2/release-v1.2.14.md) · [`release-v1.2.13.md`](stable/1.2/release-v1.2.13.md) |
-| **1.1.x**（历史稳定） | [`stable/1.1/CHANGELOG.md`](stable/1.1/CHANGELOG.md) | 详见系列 CHANGELOG（`v1.1.0` – `v1.1.2`） |
-| **1.0.x**（历史稳定） | [`stable/1.0/CHANGELOG.md`](stable/1.0/CHANGELOG.md) | 详见系列 CHANGELOG（`v1.0.1` – `v1.0.3`） |
-
----
-
-## 预览版（Prerelease）
-
-| 系列 | 变更日志 | 发布说明（Release Notes） |
-|---|---|---|
-| **1.3.x** | [`prerelease/1.3/CHANGELOG.md`](prerelease/1.3/CHANGELOG.md) | [`v1.3.1-pre2`](prerelease/1.3/release-v1.3.1-pre2.md) · [`v1.3.1-pre1`](prerelease/1.3/release-v1.3.1-pre1.md) · [`pre11`](prerelease/1.3/release-v1.3.0-pre11.md) · [`pre10`](prerelease/1.3/release-v1.3.0-pre10.md) · [`pre9`](prerelease/1.3/release-v1.3.0-pre9.md) · [`pre8`](prerelease/1.3/release-v1.3.0-pre8.md) · [`pre7`](prerelease/1.3/release-v1.3.0-pre7.md) · [`pre6`](prerelease/1.3/release-v1.3.0-pre6.md) · [`pre5`](prerelease/1.3/release-v1.3.0-pre5.md) · [`pre4`](prerelease/1.3/release-v1.3.0-pre4.md) · [`pre3`](prerelease/1.3/release-v1.3.0-pre3.md) · [`pre2`](prerelease/1.3/release-v1.3.0-pre2.md) · [`pre1`](prerelease/1.3/release-v1.3.0-pre1.md) |
-| **1.2.x** | [`prerelease/1.2/CHANGELOG.md`](prerelease/1.2/CHANGELOG.md) | [`pre2`](prerelease/1.2/release-v1.2.14-pre2.md) · [`pre1`](prerelease/1.2/release-v1.2.14-pre1.md) |
-| **1.1.x** | [`prerelease/1.1/CHANGELOG.md`](prerelease/1.1/CHANGELOG.md) | 详见系列 CHANGELOG（`v1.1.2-pre1` – `v1.1.2-pre4`） |
+| **1.3.x** | `v1.3.0-pre1` – `v1.3.1-pre2` | [`prerelease/1.3/CHANGELOG.md`](prerelease/1.3/CHANGELOG.md) |
+| **1.2.x** | `v1.2.14-pre1` – `v1.2.14-pre2` | [`prerelease/1.2/CHANGELOG.md`](prerelease/1.2/CHANGELOG.md) |
+| **1.1.x** | `v1.1.2-pre1` – `v1.1.2-pre4` | [`prerelease/1.1/CHANGELOG.md`](prerelease/1.1/CHANGELOG.md) |

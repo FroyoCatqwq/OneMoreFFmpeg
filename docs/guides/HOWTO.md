@@ -1,9 +1,8 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg（`v1.3.4` 正式版）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
-> 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
-
----
+> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.3.4` · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
+>
+> 照着「最短正确流程」走一遍即可用上 `ffmpeg`；如果遇到「装完了却 `ffmpeg: command not found`」，请直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ## 1. 先搞清楚：这个工具是什么
 
@@ -20,7 +19,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
 > - **裸二进制**（`one-more-ffmpeg-v1.3.4-windows-amd64.exe` / `one-more-ffmpeg-v1.3.4-linux-amd64` / `one-more-ffmpeg-v1.3.4-linux-arm64` / `one-more-ffmpeg-v1.3.4-darwin-arm64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
-> - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`release-<tag>.md`）与 `man/one-more-ffmpeg.1`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
+> - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`SERIES_CHANGELOG.md`）与 `man/one-more-ffmpeg.1`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
 
 ### 必须先懂的 5 个词
 

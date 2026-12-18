@@ -1,12 +1,8 @@
 # FFmpeg 能力检查契约
 
-> 状态：v1.3.4 现行（`inspect` / `batch` / `check-args` 均为正式子命令；`common-args` 同时支持 `|` 与 `,` 多参数分隔及 `-s`/`-i` 等隐藏 CLI 参数内置兜底）
-> 范围：全量模式支持 19 个 FFmpeg 能力入口（含 `-formats` / `-hwaccels` / `-protocols` / `-bsfs` / `-codecs` / `-buildconf`；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`），支持单列表、常用参数清单（`options` / `basic` / `long` / `full`）、常用参数单/多表达式查询（`common-args <-arg | [-args1|-args2] | [-args1,-args2]>`）、单 `-h <topic>` 快速查询（含 `formats` / `format=<name>` / `topic -s`），以及复合参数/滤镜链解析（`inspect`）、全能力并发批量查询（`batch`）与并发命令实测纠错（`check-args`）；所有能力列表与帮助选项（含缩进枚举/标志可选值 `values` 与滤镜无 `-` AVOptions）均使用**完整可读标志**取代单字母代码，附带带锚点的 FFmpeg 官方文档页链接（参照 `https://ffmpeg.org/documentation.html` 与 `https://ffmpeg.org/ffmpeg-all.html`）；调用的 `ffmpeg` 命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr，JSON 可选字段 `command_line` 始终可供下游读取；默认不输出 `raw`，指定 `--raw` 时附带 `raw`
-> 原则：原样调用 FFmpeg、结构化解析、可读标志展开、保留原文哈希
-> 实现入口：`internal/feature/capabilities/`；CLI：`capabilities` 及子命令（`all` / `list` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` / `encoders` / `decoders` / `codecs` / `filters` / `formats` / `muxers` / `demuxers` / `devices` / `hwaccels` / `protocols` / `bsfs` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）
-> 输出契约：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)、[`schemas/examples/capabilities.example.json`](schemas/examples/capabilities.example.json)、[`schemas/examples/capability-list.example.json`](schemas/examples/capability-list.example.json)、[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)、[`schemas/examples/capabilities-inspect.example.json`](schemas/examples/capabilities-inspect.example.json)、[`schemas/examples/capabilities-batch.example.json`](schemas/examples/capabilities-batch.example.json)、[`schemas/examples/capabilities-check-args.example.json`](schemas/examples/capabilities-check-args.example.json)
-
----
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.3.4` · **实现入口**：`internal/feature/capabilities/`
+>
+> **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；默认不输出 `raw`（`--raw` 开启），命令行默认隐藏并在 `--log-level info|debug|trace` 时写 stderr（JSON 始终提供 `command_line`）。输出契约见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`schemas/README.md`](schemas/README.md)。
 
 ## 1. v1 公开能力命令（19 项）
 

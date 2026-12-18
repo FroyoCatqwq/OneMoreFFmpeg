@@ -1,10 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.3.4 现行（含 23 个冻结一级命令 / 24 个 `/v1` schema；`hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 均已正式转正）
-> 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
-> 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
-
----
+> **文档定位**：CLI stdout JSON 权威契约规范 · **适用版本**：`v1.3.4`（23 个冻结命令 / 24 个 `/v1` schema） · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 
 ## 1. 原则
 

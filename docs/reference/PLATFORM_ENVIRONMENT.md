@@ -1,10 +1,6 @@
 # 平台环境变量与 current 指针细则
 
-> 状态：v1.3.4 现行，CLI 外部契约已冻结
-> 日期：2026-12-18
-> 配套：[`ENVIRONMENT.md`](ENVIRONMENT.md)、[`ERROR_CODES.md`](ERROR_CODES.md)、[`CLI_SCHEMA.md`](CLI_SCHEMA.md)
-
----
+> **文档定位**：Windows / Linux / macOS 环境变量写入与 `current` 指针实现细则 · **适用版本**：`v1.3.4` · **配套文档**：[`ENVIRONMENT.md`](ENVIRONMENT.md) · [`ERROR_CODES.md`](ERROR_CODES.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
 ## 1. 目标
 

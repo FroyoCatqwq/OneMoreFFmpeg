@@ -62,14 +62,41 @@ jobs:
             echo "version=$version"
             echo "series=$series"
             echo "channel=$channel"
-            echo "notes_path=docs/releases/${channel}/${series}/release-${ref}.md"
+            echo "changelog_path=docs/releases/${channel}/${series}/CHANGELOG.md"
+            echo "notes_path=/tmp/release-notes-${ref}.md"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Verify release notes exist
+      - name: Extract release notes from series CHANGELOG
         shell: bash
         run: |
+          set -euo pipefail
+          changelog="${{ steps.version.outputs.changelog_path }}"
+          version="${{ steps.version.outputs.version }}"
+          series="${{ steps.version.outputs.series }}"
+          channel="${{ steps.version.outputs.channel }}"
           notes="${{ steps.version.outputs.notes_path }}"
-          [ -f "$notes" ] || { echo "missing $notes; add release notes before tagging" >&2; exit 1; }
+          base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/stable"
+          [ -f "$changelog" ] || { echo "missing $changelog" >&2; exit 1; }
+          awk -v ver="$version" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; print; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' "$changelog" > "$notes"
+          if [ ! -s "$notes" ]; then
+            echo "missing section ## [$version] in $changelog" >&2
+            exit 1
+          fi
+          cat >> "$notes" <<EOF
+
+---
+
+### 文档与变更日志
+
+- 变更日志（${series}.x ${channel}）：${base}/${changelog}
+- 全版本变更总索引：${base}/docs/releases/CHANGELOG.md
+- 安装与上手指南：${base}/docs/guides/INSTALL.md
+- 完整使用手册：${base}/docs/guides/USAGE.md
+EOF
 
       - name: Pre-release quality gate
         shell: bash
@@ -148,14 +175,14 @@ jobs:
             grep -q 'docs/USAGE.md' /tmp/tar_list.txt
             grep -q 'docs/HOWTO.md' /tmp/tar_list.txt
             grep -q 'docs/CHANGELOG.md' /tmp/tar_list.txt
-            grep -q "docs/release-v${VERSION}.md" /tmp/tar_list.txt
+            grep -q 'docs/SERIES_CHANGELOG.md' /tmp/tar_list.txt
             grep -q 'man/one-more-ffmpeg.1' /tmp/tar_list.txt
           done
           unzip -l "dist/one-more-ffmpeg-v${VERSION}-windows-amd64.zip" > /tmp/zip_list.txt
           grep -q 'docs/USAGE.md' /tmp/zip_list.txt
           grep -q 'docs/HOWTO.md' /tmp/zip_list.txt
           grep -q 'docs/CHANGELOG.md' /tmp/zip_list.txt
-          grep -q "docs/release-v${VERSION}.md" /tmp/zip_list.txt
+          grep -q 'docs/SERIES_CHANGELOG.md' /tmp/zip_list.txt
           grep -q 'man/one-more-ffmpeg.1' /tmp/zip_list.txt
           ls -la dist/*.spdx.json
           cat dist/SHA256SUMS.txt
