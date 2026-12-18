@@ -46,7 +46,7 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	// Hard-reject unsupported CPU microarchitectures (< x86-64-v2), i386,
 	// Linux glibc < 2.28 / musl, and Windows builds older than 10 1809 / Server 2019.
 	if err := platform.CheckRuntimeBaseline(); err != nil {
-		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
+		writeRunFailure(opts.Stdout, opts.Stderr, opts.Args, err)
 		return apperrors.ExitCode(err)
 	}
 	generatingCompletion := hasGenerateShellCompletion(opts.Args)
@@ -63,13 +63,13 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	// dump on stdout.
 	plainTextRequest := !generatingCompletion && (hasInDetailUsage(opts.Args) || hasHelpFlag(opts.Args) || hasHelpSubcommand(opts.Args))
 	if plainTextRequest {
-		if wantsJSON(opts.Args) {
-			// stdout is JSON-only by contract. Help/usage text has no JSON
+		if _, hasV2 := wantsV2OutputFormat(opts.Args); hasV2 || wantsJSON(opts.Args) {
+			// stdout is structured-only by contract. Help/usage text has no
 			// envelope, so the combination is refused with a valid error
 			// envelope rather than dumping plain text onto stdout.
 			err := apperrors.New(apperrors.E1001,
-				"help/usage writes plain text; drop --json (stdout stays JSON-only)")
-			writeFailure(opts.Stdout, opts.Stderr, true, err)
+				"help/usage writes plain text; drop --json/--output-format")
+			writeRunFailure(opts.Stdout, opts.Stderr, opts.Args, err)
 			return apperrors.ExitCode(err)
 		}
 		if hasInDetailUsage(opts.Args) {
@@ -99,7 +99,7 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 			// stable code/message on the wire and put only a short, sanitized
 			// type hint in cause. Full detail belongs to controlled logs, never
 			// to the external JSON/error contract.
-			writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args),
+			writeRunFailure(opts.Stdout, opts.Stderr, opts.Args,
 				apperrors.New(apperrors.E9002, "panic recovered").WithCause(sanitizePanic(recovered)))
 			code = 1
 		}
@@ -107,7 +107,7 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 
 	cmd, err := New(opts)
 	if err != nil {
-		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
+		writeRunFailure(opts.Stdout, opts.Stderr, opts.Args, err)
 		return apperrors.ExitCode(err)
 	}
 	ctx = withStderr(ctx, opts.Stderr)
@@ -122,7 +122,7 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 		if pipeOut.Broken() || pipeClosed() || errors.Is(err, errBrokenPipe) || output.IsBrokenPipe(err) {
 			return 0
 		}
-		writeFailure(opts.Stdout, opts.Stderr, wantsJSON(opts.Args), err)
+		writeRunFailure(opts.Stdout, opts.Stderr, opts.Args, err)
 		return apperrors.ExitCode(err)
 	}
 	return 0
@@ -153,6 +153,13 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		Metadata:                        map[string]any{},
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "json", Usage: "write machine-readable JSON to stdout"},
+			&urfave.StringFlag{Name: "output-format", Usage: "v2 output format: text|json|ndjson|cbor|cbor-seq"},
+			&urfave.StringFlag{Name: "detail", Usage: "v2 projection detail level: compact|standard|full"},
+			&urfave.StringFlag{Name: "where", Usage: "v2 expr filter predicate for list/stream outputs"},
+			&urfave.IntFlag{Name: "limit", Usage: "v2 maximum items to return for list/stream outputs"},
+			&urfave.StringFlag{Name: "cursor", Usage: "v2 pagination cursor for list/stream outputs"},
+			&urfave.StringFlag{Name: "output", Usage: "write structured output atomically to file (recommended for binary cbor/cbor-seq)"},
+			&urfave.BoolFlag{Name: "no-cache", Usage: "bypass local probe and capability caches"},
 			&urfave.BoolFlag{Name: "compact", Usage: "emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
 			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "TOML config path"},

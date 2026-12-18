@@ -34,6 +34,8 @@ var takesValue = map[string]bool{
 	"--input": true, "--chunk-size-mib": true,
 	"--status": true, "--tag": true,
 	"--smb-max-rtt-ms": true, "--smb-max-jitter-ms": true, "--smb-min-mbps": true,
+	"--output-format": true, "--detail": true, "--where": true,
+	"--limit": true, "--cursor": true, "--output": true,
 }
 
 func isHelpToken(arg string) bool {

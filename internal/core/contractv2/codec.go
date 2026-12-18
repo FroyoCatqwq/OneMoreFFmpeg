@@ -18,6 +18,9 @@ const (
 	maxCBORNestedLevels  = 32
 	maxCBORArrayElements = 65536
 	maxCBORMapPairs      = 65536
+	// MaxCBORInputBytes caps a single CBOR document decoded by Decode to guard
+	// against unbounded allocation from untrusted files or IPC frames.
+	MaxCBORInputBytes = 16 * 1024 * 1024
 )
 
 var (
@@ -40,6 +43,7 @@ func deterministicCBOREncMode() (cbor.EncMode, error) {
 func boundedCBORDecMode() (cbor.DecMode, error) {
 	cborDecOnce.Do(func() {
 		opts := cbor.DecOptions{
+			DupMapKey:        cbor.DupMapKeyEnforcedAPF,
 			MaxNestedLevels:  maxCBORNestedLevels,
 			MaxArrayElements: maxCBORArrayElements,
 			MaxMapPairs:      maxCBORMapPairs,
@@ -86,6 +90,9 @@ func Decode(format WireFormat, data []byte, dst any) error {
 		}
 		return nil
 	case FormatCBOR:
+		if len(data) > MaxCBORInputBytes {
+			return fmt.Errorf("decode cbor: input size %d exceeds maximum %d bytes", len(data), MaxCBORInputBytes)
+		}
 		dm, err := boundedCBORDecMode()
 		if err != nil {
 			return fmt.Errorf("init cbor decoder: %w", err)

@@ -11,6 +11,7 @@ import (
 	urfave "github.com/urfave/cli/v3"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contracts"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
@@ -170,12 +171,69 @@ func writerFor(cmd *urfave.Command) io.Writer {
 	return os.Stdout
 }
 
+func stringFlagFromChain(cmd *urfave.Command, name string) (string, bool) {
+	if cmd == nil {
+		return "", false
+	}
+	if cmd.IsSet(name) {
+		return strings.TrimSpace(cmd.String(name)), true
+	}
+	if root := cmd.Root(); root != nil && root != cmd && root.IsSet(name) {
+		return strings.TrimSpace(root.String(name)), true
+	}
+	return "", false
+}
+
+func intFlagFromChain(cmd *urfave.Command, name string) int {
+	if cmd == nil {
+		return 0
+	}
+	if cmd.IsSet(name) {
+		return cmd.Int(name)
+	}
+	if root := cmd.Root(); root != nil && root != cmd && root.IsSet(name) {
+		return root.Int(name)
+	}
+	return 0
+}
+
+func v2OutputFormat(cmd *urfave.Command) (contractv2.WireFormat, bool, error) {
+	raw, ok := stringFlagFromChain(cmd, "output-format")
+	if !ok || raw == "" || strings.EqualFold(raw, "text") {
+		return "", false, nil
+	}
+	wf, err := contractv2.ParseWireFormat(raw)
+	if err != nil {
+		return "", false, apperrors.New(apperrors.E1001, err.Error())
+	}
+	return wf, true, nil
+}
+
+func v2FormatEnabled(cmd *urfave.Command) bool {
+	_, ok, err := v2OutputFormat(cmd)
+	return err == nil && ok
+}
+
+func v2OutputOptionsFrom(cmd *urfave.Command, format contractv2.WireFormat) v2OutputOptions {
+	detail, _ := stringFlagFromChain(cmd, "detail")
+	whereExpr, _ := stringFlagFromChain(cmd, "where")
+	cursor, _ := stringFlagFromChain(cmd, "cursor")
+	outputPath, _ := stringFlagFromChain(cmd, "output")
+	return v2OutputOptions{
+		Format:     format,
+		Detail:     detail,
+		Where:      whereExpr,
+		Limit:      intFlagFromChain(cmd, "limit"),
+		Cursor:     cursor,
+		OutputPath: outputPath,
+	}
+}
+
 // shouldEmitStderrProgress reports whether interactive/stage progress should be
-// emitted to stderr. Disabled under --json, --quiet, or when stdout is piped to
-// an external consumer (e.g. jq, head, less, more, rg, grep, awk, cut) unless
-// --log-level was explicitly passed.
+// emitted to stderr. Disabled under --json, --output-format, --quiet, or when
+// stdout is piped to an external consumer unless --log-level was explicitly passed.
 func shouldEmitStderrProgress(cmd *urfave.Command) bool {
-	if jsonEnabled(cmd) || quietEnabled(cmd) {
+	if jsonEnabled(cmd) || v2FormatEnabled(cmd) || quietEnabled(cmd) {
 		return false
 	}
 	if output.IsPipedOutput(writerFor(cmd)) && !isFlagSetInChain(cmd, "log-level") {
@@ -209,6 +267,11 @@ func writeResult(cmd *urfave.Command, command string, data any, human string) er
 	// never leak an unparseable/off-contract payload.
 	if err := contracts.ValidateResult(command, data); err != nil {
 		return err
+	}
+	if format, ok, err := v2OutputFormat(cmd); err != nil {
+		return err
+	} else if ok {
+		return writeResultV2(writerFor(cmd), command, data, v2OutputOptionsFrom(cmd, format))
 	}
 	if !jsonEnabled(cmd) {
 		rendered := human

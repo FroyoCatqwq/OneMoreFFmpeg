@@ -1,0 +1,418 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"iter"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
+)
+
+type v2OutputOptions struct {
+	Format     contractv2.WireFormat
+	Detail     string
+	Where      string
+	Limit      int
+	Cursor     string
+	OutputPath string
+}
+
+// wantsV2OutputFormat scans raw argv for `--output-format <fmt>` before `--`.
+// Returns ("", false) when not set or explicitly "text".
+func wantsV2OutputFormat(args []string) (contractv2.WireFormat, bool) {
+	var raw string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			break
+		}
+		name, val, hasEquals := strings.Cut(arg, "=")
+		if name == "--output-format" || name == "-output-format" {
+			if hasEquals {
+				raw = strings.TrimSpace(val)
+			} else if i+1 < len(args) {
+				raw = strings.TrimSpace(args[i+1])
+				i++
+			}
+			continue
+		}
+		if shouldSkipFlagValue(args, i, name, hasEquals) {
+			i++
+		}
+	}
+	if raw == "" || strings.EqualFold(raw, "text") {
+		return "", false
+	}
+	parsed, err := contractv2.ParseWireFormat(raw)
+	if err != nil {
+		return contractv2.FormatJSON, true
+	}
+	return parsed, true
+}
+
+func writeRunFailure(stdout, stderr io.Writer, args []string, err error) {
+	if format, hasV2 := wantsV2OutputFormat(args); hasV2 {
+		writeFailureV2(stdout, stderr, format, extractTopLevelCommand(args), err)
+		return
+	}
+	writeFailure(stdout, stderr, wantsJSON(args), err)
+}
+
+func isTerminalWriter(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return (info.Mode() & os.ModeCharDevice) != 0
+}
+
+func writeAtomicFile(path string, payload []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return apperrors.New(apperrors.E7006, "failed to create output directory").WithCause(err.Error())
+	}
+	tmp, err := os.CreateTemp(dir, ".omf-out-*.tmp")
+	if err != nil {
+		return apperrors.New(apperrors.E7006, "failed to create temp output file").WithCause(err.Error())
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := tmp.Write(payload); err != nil {
+		_ = tmp.Close()
+		return apperrors.New(apperrors.E7006, "failed to write output file").WithCause(err.Error())
+	}
+	if err := tmp.Close(); err != nil {
+		return apperrors.New(apperrors.E7006, "failed to close output file").WithCause(err.Error())
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return apperrors.New(apperrors.E7006, "failed to move output file into place").WithCause(err.Error())
+	}
+	cleanup = false
+	return nil
+}
+
+func writeResultV2(target io.Writer, command string, data any, opts v2OutputOptions) error {
+	detail, err := contractv2.ParseDetailLevel(opts.Detail)
+	if err != nil {
+		return apperrors.New(apperrors.E1001, err.Error())
+	}
+
+	var filter *contractv2.Filter
+	if opts.Where != "" {
+		filter, err = contractv2.CompileFilter(opts.Where)
+		if err != nil {
+			return apperrors.New(apperrors.E1001, err.Error())
+		}
+	}
+
+	if (opts.Format == contractv2.FormatCBOR || opts.Format == contractv2.FormatCBORSeq) && opts.OutputPath == "" && isTerminalWriter(target) {
+		return apperrors.New(apperrors.E1001,
+			"refusing to write raw binary CBOR to an interactive terminal; pass --output <file> or pipe stdout")
+	}
+
+	if opts.Format.IsStreaming() {
+		return writeStreamResultV2(target, opts.OutputPath, command, data, detail, opts.Format, filter, opts.Limit, opts.Cursor)
+	}
+	return writeSingleResultV2(target, opts.OutputPath, command, data, detail, opts.Format, filter, opts.Limit, opts.Cursor)
+}
+
+func writeSingleResultV2(
+	w io.Writer,
+	outputPath string,
+	command string,
+	data any,
+	detail contractv2.DetailLevel,
+	format contractv2.WireFormat,
+	filter *contractv2.Filter,
+	limit int,
+	cursor string,
+) error {
+	schema, projected, nextCursor, err := projectSingleDataV2(command, data, detail, filter, limit, cursor)
+	if err != nil {
+		return apperrors.New(apperrors.E1001, err.Error())
+	}
+	env, err := contractv2.NewOK(schema, command, detail, projected)
+	if err != nil {
+		return apperrors.New(apperrors.E9001, "v2 envelope build failed").WithCause(err.Error())
+	}
+	env.Cursor = nextCursor
+
+	payload, err := contractv2.Encode(format, env)
+	if err != nil {
+		return apperrors.New(apperrors.E7006, "v2 output serialization failed").WithCause(err.Error())
+	}
+	if outputPath != "" {
+		return writeAtomicFile(outputPath, payload)
+	}
+	if _, err := w.Write(payload); err != nil {
+		if output.IsBrokenPipe(err) {
+			return errBrokenPipe
+		}
+		return apperrors.New(apperrors.E7006, "stdout v2 write failed").WithCause(err.Error()).
+			WithDetails(map[string]any{"stdout_write_started": true})
+	}
+	return nil
+}
+
+func writeStreamResultV2(
+	w io.Writer,
+	outputPath string,
+	command string,
+	data any,
+	detail contractv2.DetailLevel,
+	format contractv2.WireFormat,
+	filter *contractv2.Filter,
+	limit int,
+	cursor string,
+) error {
+	schema, items, nextCursor, err := projectStreamItemsV2(command, data, detail, filter, limit, cursor)
+	if err != nil {
+		return apperrors.New(apperrors.E1001, err.Error())
+	}
+	frames := contractv2.BuildStreamFrames(schema, command, detail, sliceToSeq2(items), nextCursor)
+
+	if outputPath != "" {
+		var binBuf []byte
+		bw := &byteSliceWriter{buf: &binBuf}
+		if err := contractv2.EncodeStream(bw, format, frames); err != nil {
+			return apperrors.New(apperrors.E7006, "v2 stream serialization failed").WithCause(err.Error())
+		}
+		return writeAtomicFile(outputPath, binBuf)
+	}
+
+	if err := contractv2.EncodeStream(w, format, frames); err != nil {
+		if output.IsBrokenPipe(err) {
+			return errBrokenPipe
+		}
+		return apperrors.New(apperrors.E7006, "stdout v2 stream write failed").WithCause(err.Error()).
+			WithDetails(map[string]any{"stdout_write_started": true})
+	}
+	return nil
+}
+
+func writeFailureV2(stdout, stderr io.Writer, format contractv2.WireFormat, command string, err error) {
+	rawTyped := apperrors.From(err)
+	if rawTyped.Code == apperrors.E7006 && rawTyped.Details != nil && rawTyped.Details["stdout_write_started"] == true {
+		_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", rawTyped.Code, rawTyped.Message)
+		return
+	}
+	obj := errorObject(err)
+	if command == "" {
+		command = "unknown"
+	}
+	if format.IsStreaming() {
+		exitCode := apperrors.ExitCode(err)
+		frames := func(yield func(contractv2.StreamFrame, error) bool) {
+			yield(contractv2.StreamFrame{
+				Type:     contractv2.FrameError,
+				Seq:      1,
+				Schema:   contractv2.SchemaError,
+				Command:  command,
+				ExitCode: &exitCode,
+				Error: &contractv2.ErrorPayload{
+					Code:    obj.Code,
+					Message: obj.Message,
+					Details: obj.Details,
+					Cause:   obj.Cause,
+				},
+			}, nil)
+		}
+		if writeErr := contractv2.EncodeStream(stdout, format, frames); writeErr != nil {
+			if !errors.Is(writeErr, errBrokenPipe) && !output.IsBrokenPipe(writeErr) {
+				_, _ = fmt.Fprintln(stderr, "error: OMF-E7006: stdout v2 error stream write failed")
+			}
+		}
+		return
+	}
+	env := contractv2.NewError(command, obj.Code, obj.Message, obj.Details, obj.Cause)
+	payload, encErr := contractv2.Encode(format, env)
+	if encErr != nil {
+		_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", obj.Code, obj.Message)
+		return
+	}
+	if _, writeErr := stdout.Write(payload); writeErr != nil {
+		if !errors.Is(writeErr, errBrokenPipe) && !output.IsBrokenPipe(writeErr) {
+			_, _ = fmt.Fprintln(stderr, "error: OMF-E7006: stdout v2 error write failed")
+		}
+	}
+}
+
+func projectSingleDataV2(
+	command string,
+	data any,
+	detail contractv2.DetailLevel,
+	filter *contractv2.Filter,
+	limit int,
+	cursor string,
+) (string, any, string, error) {
+	switch typed := data.(type) {
+	case model.VersionData:
+		return contractv2.SchemaVersion, contractv2.ProjectVersion(typed, detail), "", nil
+	case model.DetectData:
+		view := contractv2.ProjectDetect(typed, detail)
+		if filter != nil || limit > 0 || cursor != "" {
+			items, nextCursor, _, err := contractv2.FilterAndPaginate(
+				typed.Installations, detail, contractv2.ProjectInstallation, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			view.Installations = items
+			view.Count = len(items)
+			view.Found = len(items) > 0
+			return contractv2.SchemaDetect, view, nextCursor, nil
+		}
+		return contractv2.SchemaDetect, view, "", nil
+	case model.HardwareData:
+		return contractv2.SchemaHardware, contractv2.ProjectHardware(typed, detail), "", nil
+	case model.CapabilityListData:
+		view, nextCursor, err := contractv2.ProjectCapabilityList(typed, detail, filter, limit, cursor)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaCapabilities, view, nextCursor, nil
+	case model.PreflightData:
+		return contractv2.SchemaPreflight, contractv2.ProjectPreflight(typed, detail), "", nil
+	case model.DoctorData:
+		return contractv2.SchemaDoctor, contractv2.ProjectDoctor(typed, detail), "", nil
+	default:
+		return schemaForCommandV2(command), data, "", nil
+	}
+}
+
+func projectStreamItemsV2(
+	command string,
+	data any,
+	detail contractv2.DetailLevel,
+	filter *contractv2.Filter,
+	limit int,
+	cursor string,
+) (string, []any, string, error) {
+	switch typed := data.(type) {
+	case model.CapabilityListData:
+		records := contractv2.ConvertCapabilityEntries(typed.Kind, typed.Entries)
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			records, detail, contractv2.ProjectCapability, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaCapabilities, toAnySlice(items), nextCursor, nil
+	case model.DetectData:
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Installations, detail, contractv2.ProjectInstallation, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaDetect, toAnySlice(items), nextCursor, nil
+	case model.HardwareData:
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.GPUs, detail, contractv2.ProjectGPU, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaHardware, toAnySlice(items), nextCursor, nil
+	case model.PreflightData:
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Checks, detail, contractv2.ProjectPreflightCheck, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaPreflight, toAnySlice(items), nextCursor, nil
+	default:
+		schema, projected, nextCursor, err := projectSingleDataV2(command, data, detail, filter, limit, cursor)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return schema, []any{projected}, nextCursor, nil
+	}
+}
+
+func schemaForCommandV2(command string) string {
+	fields := strings.Fields(strings.TrimSpace(command))
+	if len(fields) == 0 {
+		return contractv2.SchemaEnvelope
+	}
+	switch fields[0] {
+	case "version":
+		return contractv2.SchemaVersion
+	case "detect":
+		return contractv2.SchemaDetect
+	case "validate":
+		return contractv2.SchemaValidate
+	case "capabilities":
+		return contractv2.SchemaCapabilities
+	case "hardware":
+		return contractv2.SchemaHardware
+	case "preflight":
+		return contractv2.SchemaPreflight
+	case "doctor":
+		return contractv2.SchemaDoctor
+	case "provider":
+		return contractv2.SchemaProvider
+	case "resolve":
+		return contractv2.SchemaRelease
+	case "download":
+		return contractv2.SchemaArtifact
+	case "install", "one-key-install":
+		return contractv2.SchemaInstall
+	case "uninstall", "one-key-uninstall":
+		return contractv2.SchemaUninstall
+	case "upgrade":
+		return contractv2.SchemaUpgrade
+	case "env":
+		return contractv2.SchemaEnv
+	case "journal":
+		return contractv2.SchemaJournal
+	case "update":
+		return contractv2.SchemaUpdate
+	default:
+		return contractv2.SchemaEnvelope
+	}
+}
+
+func toAnySlice[T any](in []T) []any {
+	out := make([]any, len(in))
+	for i, item := range in {
+		out[i] = item
+	}
+	return out
+}
+
+func sliceToSeq2[T any](items []T) iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		for _, item := range items {
+			if !yield(item, nil) {
+				return
+			}
+		}
+	}
+}
+
+type byteSliceWriter struct {
+	buf *[]byte
+}
+
+func (b *byteSliceWriter) Write(p []byte) (int, error) {
+	*b.buf = append(*b.buf, p...)
+	return len(p), nil
+}
