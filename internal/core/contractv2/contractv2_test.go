@@ -98,8 +98,8 @@ func TestEnvelopeJSONAndCBORRoundTrip(t *testing.T) {
 		}
 	}
 
-	if !(sizes[contractv2.DetailCompact] < sizes[contractv2.DetailStandard] &&
-		sizes[contractv2.DetailStandard] < sizes[contractv2.DetailFull]) {
+	if sizes[contractv2.DetailCompact] >= sizes[contractv2.DetailStandard] ||
+		sizes[contractv2.DetailStandard] >= sizes[contractv2.DetailFull] {
 		t.Fatalf("expected compact < standard < full sizes, got %+v", sizes)
 	}
 }
