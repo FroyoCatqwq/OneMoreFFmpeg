@@ -86,17 +86,13 @@ jobs:
             echo "missing section ## [$version] in $changelog" >&2
             exit 1
           fi
-          cat >> "$notes" <<EOF
-
----
-
-### 文档与变更日志
-
-- 变更日志（${series}.x ${channel}）：${base}/${changelog}
-- 全版本变更总索引：${base}/docs/releases/CHANGELOG.md
-- 安装与上手指南：${base}/docs/guides/INSTALL.md
-- 完整使用手册：${base}/docs/guides/USAGE.md
-EOF
+          {
+            printf '\n---\n\n### 文档与变更日志\n\n'
+            printf -- '- 变更日志（%s.x %s）：%s/%s\n' "$series" "$channel" "$base" "$changelog"
+            printf -- '- 全版本变更总索引：%s/docs/releases/CHANGELOG.md\n' "$base"
+            printf -- '- 安装与上手指南：%s/docs/guides/INSTALL.md\n' "$base"
+            printf -- '- 完整使用手册：%s/docs/guides/USAGE.md\n' "$base"
+          } >> "$notes"
 
       - name: Pre-release quality gate
         shell: bash
