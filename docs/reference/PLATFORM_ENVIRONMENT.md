@@ -100,7 +100,7 @@ PATH 项处理：
 - 比较前规范化结尾反斜杠；
 - 使用 `filepath.Clean` 等价规范化；
 - PATH 顺序固定，CLI 不提供 `--prepend` 之类的调整参数；
-- 默认 append（同时追加 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd` 包装脚本）。
+- 默认 append（同时追加 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在 NTFS 卷上为带版本后缀的 exe 创建受管 `one-more-ffmpeg.exe` 硬链接且清理旧版受管 `.cmd`，非 NTFS 卷回退受管 `one-more-ffmpeg.cmd`）。
 
 ### 3.3 写入流程
 

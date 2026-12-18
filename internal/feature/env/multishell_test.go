@@ -72,13 +72,18 @@ func TestWindowsApplyAddsBothFFmpegAndSelfDirAndShim(t *testing.T) {
 	require.Contains(t, pathVal, filepath.Join(root, "current", "bin"))
 	require.Contains(t, pathVal, selfDir)
 
+	exeAlias := filepath.Join(selfDir, "one-more-ffmpeg.exe")
 	cmdShim := filepath.Join(selfDir, "one-more-ffmpeg.cmd")
-	shimRaw, err := os.ReadFile(cmdShim)
-	require.NoError(t, err)
-	require.Contains(t, string(shimRaw), winShimMarker)
-	require.Contains(t, string(shimRaw), selfExe)
+	// On NTFS, Apply creates a native hardlink alias `one-more-ffmpeg.exe` so
+	// PowerShell 5.1 / PowerShell 7 never pass arguments through cmd.exe.
+	exeInfo, statErr := os.Stat(exeAlias)
+	require.NoError(t, statErr)
+	selfInfo, selfStatErr := os.Stat(selfExe)
+	require.NoError(t, selfStatErr)
+	require.True(t, os.SameFile(exeInfo, selfInfo), "expected one-more-ffmpeg.exe to hardlink to versioned exe")
+	require.NoFileExists(t, cmdShim)
 
-	// Unset removes both PATH entries and the managed .cmd shim.
+	// Unset removes both PATH entries and the managed hardlink alias.
 	unsetRes, err := Unset(t.Context(), ApplyOptions{
 		DataRoot:       root,
 		SelfExecutable: selfExe,
@@ -88,14 +93,83 @@ func TestWindowsApplyAddsBothFFmpegAndSelfDirAndShim(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, unsetRes.Applied)
 	require.Equal(t, `C:\Windows\System32`, store.values["PATH"])
-	require.NoFileExists(t, cmdShim)
+	require.NoFileExists(t, exeAlias)
 
-	// Rollback of unset restores both PATH entries and the managed .cmd shim.
+	// Rollback of unset restores both PATH entries and the managed hardlink alias.
 	rbRes, err := RollbackWithStore(t.Context(), root, unsetRes.JournalID, store)
 	require.NoError(t, err)
 	require.True(t, rbRes.Applied)
 	require.Contains(t, store.values["PATH"], selfDir)
+	require.FileExists(t, exeAlias)
+	restoredInfo, err := os.Stat(exeAlias)
+	require.NoError(t, err)
+	require.True(t, os.SameFile(restoredInfo, selfInfo))
+}
+
+func TestWindowsApplyMigratesLegacyCmdShimAndPreservesStandaloneExe(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("windows-specific alias migration test")
+	}
+	root := t.TempDir()
+	selfDir := t.TempDir()
+	selfExe := filepath.Join(selfDir, "one-more-ffmpeg-v1.3.3-windows-amd64.exe")
+	require.NoError(t, os.WriteFile(selfExe, []byte("stub-v133"), 0o755))
+
+	// Pre-populate a legacy managed .cmd shim from v1.3.2.
+	cmdShim := filepath.Join(selfDir, "one-more-ffmpeg.cmd")
+	legacyBody, ok := formatWindowsShimBody(selfExe)
+	require.True(t, ok)
+	require.NoError(t, os.WriteFile(cmdShim, []byte(legacyBody), 0o755))
+
+	require.True(t, HasManagedWindowsSelfAliasOrShim(selfExe))
+
+	store := &memEnvStore{values: map[string]string{"PATH": `C:\Windows\System32`}}
+	res, err := Apply(t.Context(), ApplyOptions{
+		DataRoot:       root,
+		SelfExecutable: selfExe,
+		Apply:          true,
+		Store:          store,
+	})
+	require.NoError(t, err)
+	require.True(t, res.Applied)
+
+	exeAlias := filepath.Join(selfDir, "one-more-ffmpeg.exe")
+	require.FileExists(t, exeAlias)
+	require.NoFileExists(t, cmdShim)
+
+	// Rollback restores the legacy .cmd shim and removes the newly created .exe alias.
+	rbRes, err := RollbackWithStore(t.Context(), root, res.JournalID, store)
+	require.NoError(t, err)
+	require.True(t, rbRes.Applied)
+	require.NoFileExists(t, exeAlias)
 	require.FileExists(t, cmdShim)
+
+	// SyncWindowsSelfAlias also migrates legacy .cmd shim -> native .exe hardlink.
+	op, err := SyncWindowsSelfAlias(selfExe)
+	require.NoError(t, err)
+	require.Contains(t, op, "one-more-ffmpeg.exe")
+	require.FileExists(t, exeAlias)
+	require.NoFileExists(t, cmdShim)
+
+	// A standalone user-owned `one-more-ffmpeg.exe` (link count == 1) must never be overwritten or removed.
+	standaloneDir := t.TempDir()
+	standaloneVersioned := filepath.Join(standaloneDir, "one-more-ffmpeg-v1.3.3-windows-amd64.exe")
+	standaloneExe := filepath.Join(standaloneDir, "one-more-ffmpeg.exe")
+	require.NoError(t, os.WriteFile(standaloneVersioned, []byte("versioned"), 0o755))
+	require.NoError(t, os.WriteFile(standaloneExe, []byte("user-owned-standalone"), 0o755))
+	require.False(t, HasManagedWindowsSelfAliasOrShim(standaloneVersioned))
+
+	standaloneStore := &memEnvStore{values: map[string]string{"PATH": `C:\Windows\System32`}}
+	_, err = Apply(t.Context(), ApplyOptions{
+		DataRoot:       t.TempDir(),
+		SelfExecutable: standaloneVersioned,
+		Apply:          true,
+		Store:          standaloneStore,
+	})
+	require.NoError(t, err)
+	raw, err := os.ReadFile(standaloneExe)
+	require.NoError(t, err)
+	require.Equal(t, "user-owned-standalone", string(raw))
 }
 
 func TestPosixApplyUpdatesAllShellProfilesAndSelfShim(t *testing.T) {

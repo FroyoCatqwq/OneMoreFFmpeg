@@ -23,10 +23,15 @@ def test_hardware_json_and_human_modes(cli):
     assert isinstance(data["cpu"]["simd"], list)
     assert data["memory"]["total_mb"] > 0
     assert isinstance(data["gpus"], list)
+    seen_bus: set[str] = set()
     for gpu in data["gpus"]:
         assert gpu["kind"] in ("discrete", "integrated", "unknown")
         assert gpu["name"]
         assert gpu["vendor"]
+        bus = str(gpu.get("bus_info", "")).lower()
+        if bus.startswith(("pci:", "luid:")):
+            assert bus not in seen_bus, f"duplicate GPU bus_info detected: {bus}"
+            seen_bus.add(bus)
     assert isinstance(data["runtimes"], list)
     assert isinstance(data["candidate_backends"], list)
     assert isinstance(data["warnings"], list)

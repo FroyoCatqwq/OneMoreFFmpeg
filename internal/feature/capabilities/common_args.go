@@ -69,9 +69,9 @@ func ParseCommonArgQuery(raw string) (CommonArgQuery, error) {
 }
 
 // ParseCommonArgQueries parses either a single dashed FFmpeg argument
-// (`-bufsize`) or a pipe-delimited bracket list (`[-bufsize|-crf]`,
-// `[-args1|-args2]`). Each item must still be a valid single dashed argument
-// without embedded spaces (compound expressions like `-vf yadif` are rejected).
+// (`-bufsize`) or a bracket list (`[-bufsize|-crf]` or `[-bufsize,-crf]`).
+// Each item must still be a valid single dashed argument without embedded
+// spaces (compound expressions like `-vf yadif` are rejected).
 func ParseCommonArgQueries(raw string) ([]CommonArgQuery, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -90,7 +90,7 @@ func ParseCommonArgQueries(raw string) ([]CommonArgQuery, error) {
 				"invalid multi-argument syntax; use [-args1|-args2] with non-empty arguments starting with '-'").
 				WithDetails(map[string]any{"arg": raw})
 		}
-		parts := strings.Split(inner, "|")
+		parts := splitMultiArgList(inner)
 		queries := make([]CommonArgQuery, 0, len(parts))
 		seen := make(map[string]struct{}, len(parts))
 		for _, part := range parts {
@@ -118,6 +118,21 @@ func ParseCommonArgQueries(raw string) ([]CommonArgQuery, error) {
 		return nil, err
 	}
 	return []CommonArgQuery{q}, nil
+}
+
+// splitMultiArgList splits on '|' or ',' while preserving empty segments so
+// malformed lists like "[-bufsize|]" or "[-bufsize,]" are still rejected.
+func splitMultiArgList(inner string) []string {
+	var parts []string
+	start := 0
+	for i := 0; i < len(inner); i++ {
+		if inner[i] == '|' || inner[i] == ',' {
+			parts = append(parts, inner[start:i])
+			start = i + 1
+		}
+	}
+	parts = append(parts, inner[start:])
+	return parts
 }
 
 func firstStreamTypeToken(spec string) string {

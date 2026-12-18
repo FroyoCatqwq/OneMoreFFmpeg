@@ -293,6 +293,22 @@
 
 ---
 
+## v1.3.3 — DXGI 鬼影双显卡与 Windows `.cmd` 垫片吞管道符惨案
+
+### 遇到的艰难与问题
+1. **一台笔记本凭空长出两张 RTX 4060**：用户实测 `one-more-ffmpeg hardware` 与 `hardware --no-runtime-probe`，笔记本上明明只有 1 张 `RTX 4060 Laptop GPU` + 1 张 `AMD Radeon 610M`，结果输出 `gpus (3)`——同一张 `RTX 4060` 在 `[0]` 和 `[2]` 出现了两次！之前在另一台主机上也见过 `GTX 1660 Ti, GTX 1660 Ti` 重影。深挖 `D3DKMTQueryAdapterInfo` 才抓到真凶：装了间接显示驱动（IDDCX，例如 GameViewer 虚拟显示器）后，Windows DXGI 会为该虚拟显示器再吐出一个 `IDXGIAdapter1`，**原封不动抄来绑定渲染显卡的 `Description`、`VendorID`、`DeviceID` 和 `DedicatedVideoMemory`，既不打 `DXGI_ADAPTER_FLAG_SOFTWARE`，又给它分配一个全新 `AdapterLuid`**——仅靠 DXGI 肉眼完全分不出真假！
+2. **用户照着自己文档敲命令在 PowerShell 7 / 5.1 里炸了**：用户把 `USAGE.md` 里的 `one-more-ffmpeg capabilities batch list:encoders,formats topic:format=mp4 "common-args:[-bufsize|-crf]" "inspect:-vf yadif,crop=640:480"` 贴进 PowerShell，当场报错 `'-crf]' is not recognized as an internal or external command`！明明加了双引号，怎么还冒出 `cmd.exe` 的报错？一查 `Get-Command one-more-ffmpeg` 破案了：以前为了兼容带版本号的二进制名，在同目录生成了 `one-more-ffmpeg.cmd` 垫片；PowerShell 看到参数 `"common-args:[-bufsize|-crf]"` 里没空格，会自作聪明把双引号剥掉再丢给 `cmd.exe /c one-more-ffmpeg.cmd`，结果 `cmd.exe` 把 `|` 当成了管道符，试图去执行一个叫 `-crf]` 的程序！
+
+### 怎么修的
+- **Windows WDDM 内核级验明正身（`gdi32.dll` 零 CGO）**：在 `probe_windows.go` 对每个 DXGI 适配器额外调 `D3DKMTOpenAdapterFromLuid` + `D3DKMTQueryAdapterInfo`（`KMTQAITYPE_ADAPTERTYPE=15` 与 `KMTQAITYPE_ADAPTERADDRESS=6`），把 `IndirectDisplayDevice=true` 和纯显示适配器直接定性为 `virtual`（`wddm_indirect_display` / `wddm_display_only`，清零虚假显存并在 `--include-virtual` 中加 `(indirect display)` 后缀），同时采信 WDDM `HybridDiscrete`/`HybridIntegrated` 与真实 PCI BDF 地址（`pci:0000:BB:DD.F`）；修复 `mergeGPUsWithNVML` 不再往虚拟适配器贴驱动号，升级 `deduplicateGPUs` 按真实 PCI/LUID 去重并保留多插槽真双卡与 macOS `spdisplays_pci`。
+- **彻底告别 `.cmd` 垫片，换用原生 NTFS 硬链接 `one-more-ffmpeg.exe`**：`env set --apply` / `one-install` 在 NTFS 上直接给带版本号的二进制建原子硬链接 `one-more-ffmpeg.exe`（0 字节开销、不用管理员、不触发 PowerShell `ExecutionPolicy = Restricted`、更不会经过 `cmd.exe`），顺手清理旧版受管 `one-more-ffmpeg.cmd`；用 `NumberOfLinks >= 2` + `os.SameFile` 严格区分受管硬链接与用户独立重命名的 `one-more-ffmpeg.exe`，保留 FAT32/exFAT 的 `.cmd` 降级路径；同时接入 `update --apply` 同步刷新，并给 `common-args` 方括号列表补上逗号分隔兼容（`[-bufsize,-crf]`），顺手加上真实 `powershell.exe` + `pwsh.exe` 的 E2E 回归测试。
+
+### 想骂 / 看啥不爽
+- **微软 DXGI 的 `EnumAdapters1` 你把 IDDCX 虚拟显示器伪装成一张 8 GiB 显存、不带 `SOFTWARE` 标志的物理 RTX 4060 吐出来，到底坑了多少软件啊？！** `RenderSupported=false`、`BusNumber=0xFFFFFFFF`、`IndirectDisplayDevice=true` 全藏在 WDK 私有风的 `D3DKMTQueryAdapterInfo` 位掩码里，翻遍 `DXGI_ADAPTER_DESC1` 一个字都不提！
+- **Windows PowerShell 剥引号 + `.cmd` 垫片经过 `cmd.exe` 二次解析，堪称 Windows CLI 生态二十年经典联手背刺！** 用户老老实实写了 `"common-args:[-bufsize|-crf]"`，PowerShell 觉得“没空格我帮你把引号脱了吧”，`cmd.exe` 觉得“哟这儿有个裸管道符我帮你开个子进程吧”，最后报错信息里连 `one-more-ffmpeg` 的影子都没有。以后在 Windows 上能用原生 `.exe` 硬链接，就一秒都别碰 `.cmd`！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

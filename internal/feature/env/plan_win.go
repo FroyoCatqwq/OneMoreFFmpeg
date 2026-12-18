@@ -3,7 +3,6 @@ package env
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,10 +82,14 @@ func planWindowsPath(store platform.EnvStore, opts ApplyOptions, add bool, plan 
 	return nil
 }
 
-// planWindowsSelfShim creates or removes a managed `one-more-ffmpeg.cmd` beside
-// a version-suffixed executable (e.g. `one-more-ffmpeg-v1.2.3-windows-amd64.exe`)
-// so cmd, Windows PowerShell 5 and PowerShell 7 can invoke `one-more-ffmpeg`
-// directly once its directory is on PATH.
+// planWindowsSelfShim creates or removes a managed `one-more-ffmpeg.exe` NTFS
+// hardlink alias beside a version-suffixed executable (e.g.
+// `one-more-ffmpeg-v1.3.3-windows-amd64.exe`) so cmd, Windows PowerShell 5,
+// PowerShell 7, and Git Bash invoke the native binary directly without cmd.exe
+// metacharacter mangling (such as `|` inside quoted args). Legacy managed
+// `one-more-ffmpeg.cmd` shims are cleaned up automatically once the native
+// alias is created; on non-NTFS filesystems where hardlinks are unsupported,
+// it falls back gracefully to the managed `.cmd` shim.
 func planWindowsSelfShim(opts ApplyOptions, add bool, plan *envPlan) {
 	selfExe, selfDir := normalizedSelfExecutable(opts.SelfExecutable)
 	if selfExe == "" || selfDir == "" {
@@ -95,60 +98,135 @@ func planWindowsSelfShim(opts ApplyOptions, add bool, plan *envPlan) {
 	if strings.EqualFold(filepath.Base(selfExe), "one-more-ffmpeg.exe") {
 		return
 	}
-	if _, err := os.Stat(filepath.Join(selfDir, "one-more-ffmpeg.exe")); err == nil {
-		return
-	}
-	desiredBody, ok := formatWindowsShimBody(selfExe)
-	if !ok {
-		return
-	}
+
+	aliasPath := filepath.Join(selfDir, "one-more-ffmpeg.exe")
+	_, aliasLstatErr := os.Lstat(aliasPath)
+	aliasExists := !errors.Is(aliasLstatErr, os.ErrNotExist)
+	aliasTarget, aliasManaged := findManagedWindowsAliasTarget(aliasPath, selfDir, selfExe)
+
 	shimPath := filepath.Join(selfDir, "one-more-ffmpeg.cmd")
-	info, lstatErr := os.Lstat(shimPath)
-	exists := !errors.Is(lstatErr, os.ErrNotExist)
-	var body []byte
-	managed := false
-	if lstatErr == nil && !info.IsDir() && info.Mode()&os.ModeSymlink == 0 && info.Size() <= 4096 {
-		if f, openErr := os.Open(shimPath); openErr == nil {
-			raw, readErr := io.ReadAll(io.LimitReader(f, 4097))
-			_ = f.Close()
-			if readErr == nil && len(raw) <= 4096 && validManagedWindowsShimBody(string(raw)) {
-				body = raw
-				managed = true
-			}
-		}
+	_, shimLstatErr := os.Lstat(shimPath)
+	shimExists := !errors.Is(shimLstatErr, os.ErrNotExist)
+	shimBody, shimManaged := readManagedWindowsCmdShim(shimPath)
+
+	plan.details["win_self_alias_path"] = aliasPath
+	plan.details["win_self_alias_present"] = boolString(aliasExists)
+	plan.details["win_self_alias_managed"] = boolString(aliasManaged)
+	if aliasManaged && aliasTarget != "" {
+		plan.details["win_self_alias_target"] = aliasTarget
 	}
+
 	plan.details["win_self_shim_path"] = shimPath
-	plan.details["win_self_shim_present"] = boolString(exists)
-	plan.details["win_self_shim_managed"] = boolString(managed)
-	if managed {
-		plan.details["win_self_shim_body"] = string(body)
+	plan.details["win_self_shim_present"] = boolString(shimExists)
+	plan.details["win_self_shim_managed"] = boolString(shimManaged)
+	if shimManaged {
+		plan.details["win_self_shim_body"] = string(shimBody)
 	}
-	if exists && !managed {
-		plan.operations = append(plan.operations, "skip shim "+shimPath+" (non-managed)")
-		return
-	}
+
 	if add {
-		plan.operations = append(plan.operations, "shim "+shimPath+" -> "+selfExe)
+		if aliasExists && !aliasManaged {
+			// User placed a standalone `one-more-ffmpeg.exe` in selfDir; do not overwrite it.
+			plan.operations = append(plan.operations, "skip alias "+aliasPath+" (non-managed)")
+			if shimExists && shimManaged {
+				plan.operations = append(plan.operations, "remove legacy shim "+shimPath)
+				plan.actions = append(plan.actions, envAction{
+					description: "remove legacy windows self shim",
+					apply:       func() error { return os.Remove(shimPath) },
+					undo:        func() error { return writeFileAtomic(shimPath, shimBody, 0o755) },
+				})
+			}
+			return
+		}
+
+		desiredCmdBody, cmdValid := formatWindowsShimBody(selfExe)
+		plan.operations = append(plan.operations, "alias "+aliasPath+" -> "+selfExe)
+		if shimExists && shimManaged {
+			plan.operations = append(plan.operations, "remove legacy shim "+shimPath)
+		}
+
+		usedHardlink := false
+		wroteFallbackCmd := false
+		removedLegacyCmd := false
 		plan.actions = append(plan.actions, envAction{
-			description: "write windows self shim",
-			apply:       func() error { return writeFileAtomic(shimPath, []byte(desiredBody), 0o755) },
-			undo: func() error {
-				if exists {
-					return writeFileAtomic(shimPath, body, 0o755)
+			description: "write windows self alias",
+			apply: func() error {
+				if linkErr := linkWindowsExeAlias(selfExe, aliasPath); linkErr == nil {
+					usedHardlink = true
+					if shimExists && shimManaged {
+						if rmErr := os.Remove(shimPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+							return rmErr
+						}
+						removedLegacyCmd = true
+					}
+					return nil
 				}
-				if err := os.Remove(shimPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				// Fallback to managed .cmd shim on non-NTFS volumes (FAT32/exFAT).
+				if !cmdValid {
+					return nil
+				}
+				if shimExists && !shimManaged {
+					return nil
+				}
+				if err := writeFileAtomic(shimPath, []byte(desiredCmdBody), 0o755); err != nil {
 					return err
 				}
+				wroteFallbackCmd = true
 				return nil
 			},
+			undo: func() error {
+				var all error
+				if usedHardlink {
+					if aliasExists && aliasManaged && aliasTarget != "" {
+						all = errors.Join(all, linkWindowsExeAlias(aliasTarget, aliasPath))
+					} else if err := os.Remove(aliasPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+						all = errors.Join(all, err)
+					}
+					if removedLegacyCmd {
+						all = errors.Join(all, writeFileAtomic(shimPath, shimBody, 0o755))
+					}
+				}
+				if wroteFallbackCmd {
+					if shimExists && shimManaged {
+						all = errors.Join(all, writeFileAtomic(shimPath, shimBody, 0o755))
+					} else if err := os.Remove(shimPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+						all = errors.Join(all, err)
+					}
+				}
+				return all
+			},
 		})
-	} else if exists {
-		plan.operations = append(plan.operations, "remove shim "+shimPath)
-		plan.actions = append(plan.actions, envAction{
-			description: "remove windows self shim",
-			apply:       func() error { return os.Remove(shimPath) },
-			undo:        func() error { return writeFileAtomic(shimPath, body, 0o755) },
-		})
+		return
+	}
+
+	// Unset: remove managed alias and/or legacy managed .cmd shim.
+	if aliasExists {
+		if !aliasManaged {
+			plan.operations = append(plan.operations, "skip alias "+aliasPath+" (non-managed)")
+		} else {
+			plan.operations = append(plan.operations, "remove alias "+aliasPath)
+			plan.actions = append(plan.actions, envAction{
+				description: "remove windows self alias",
+				apply:       func() error { return os.Remove(aliasPath) },
+				undo: func() error {
+					if aliasTarget == "" {
+						return nil
+					}
+					return linkWindowsExeAlias(aliasTarget, aliasPath)
+				},
+			})
+		}
+	}
+	if shimExists {
+		if !shimManaged {
+			plan.operations = append(plan.operations, "skip shim "+shimPath+" (non-managed)")
+		} else {
+			plan.operations = append(plan.operations, "remove shim "+shimPath)
+			plan.actions = append(plan.actions, envAction{
+				description: "remove windows self shim",
+				apply:       func() error { return os.Remove(shimPath) },
+				undo:        func() error { return writeFileAtomic(shimPath, shimBody, 0o755) },
+			})
+		}
 	}
 }
 

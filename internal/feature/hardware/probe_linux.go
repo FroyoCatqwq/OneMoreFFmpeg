@@ -66,7 +66,7 @@ func probePlatform(ctx context.Context, _ Options) platformProbeResult {
 		}
 		vendor := ClassifyVendor(vendorNum, name)
 		vramMB := readUint64(filepath.Join(devDir, "mem_info_vram_total")) / (1024 * 1024)
-		kind := ClassifyGPUKind(vendor, name, vramMB, isVirtualVendorID(vendorNum))
+		kind, conf, ev := ClassifyGPUKindWithEvidence(vendor, name, vramMB, isVirtualVendorID(vendorNum))
 
 		renderNode := findRenderNode(devDir)
 		var accessible *bool
@@ -87,6 +87,9 @@ func probePlatform(ctx context.Context, _ Options) platformProbeResult {
 			VendorID:        strings.ToLower(vendorRaw),
 			DeviceID:        strings.ToLower(deviceRaw),
 			Kind:            kind,
+			Confidence:      conf,
+			Evidence:        ev,
+			Source:          "drm_sysfs",
 			DedicatedVRAMMB: vramMB,
 			DriverVersion:   pciDrivers[pciSlot],
 			RenderNode:      renderNode,

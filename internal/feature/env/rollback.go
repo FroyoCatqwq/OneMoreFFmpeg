@@ -204,6 +204,9 @@ func RollbackWithStore(ctx context.Context, dataRoot, journalID string, store pl
 }
 
 func rollbackWindowsSelfShim(details map[string]string, operations *[]string) error {
+	if err := rollbackWindowsSelfAlias(details, operations); err != nil {
+		return err
+	}
 	present, tracked := details["win_self_shim_present"]
 	if !tracked || (present == "1" && details["win_self_shim_managed"] == "0") {
 		return nil
@@ -228,5 +231,34 @@ func rollbackWindowsSelfShim(details map[string]string, operations *[]string) er
 		return err
 	}
 	*operations = append(*operations, "remove "+shimPath)
+	return nil
+}
+
+func rollbackWindowsSelfAlias(details map[string]string, operations *[]string) error {
+	present, tracked := details["win_self_alias_present"]
+	if !tracked || (present == "1" && details["win_self_alias_managed"] == "0") {
+		return nil
+	}
+	aliasPath := strings.TrimSpace(details["win_self_alias_path"])
+	if !safeWindowsSelfAliasPath(aliasPath) {
+		return apperrors.New(apperrors.E7001, "journal windows alias path is invalid").
+			WithDetails(map[string]any{"win_self_alias_path": aliasPath})
+	}
+	if present == "1" {
+		target := strings.TrimSpace(details["win_self_alias_target"])
+		if !safeWindowsSelfAliasTarget(aliasPath, target) {
+			return apperrors.New(apperrors.E7001, "journal windows alias target is invalid").
+				WithDetails(map[string]any{"win_self_alias_target": target})
+		}
+		if err := linkWindowsExeAlias(target, aliasPath); err != nil {
+			return err
+		}
+		*operations = append(*operations, "restore "+aliasPath)
+		return nil
+	}
+	if err := os.Remove(aliasPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	*operations = append(*operations, "remove "+aliasPath)
 	return nil
 }

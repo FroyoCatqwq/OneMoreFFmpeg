@@ -104,7 +104,7 @@ ONE_MORE_FFMPEG_DIR=<data-root>/current
 - 只修改当前用户 PATH；
 - 不修改 machine PATH，除非 `--system --apply` 且已提权；
 - 不删除 PATH 中已有项；
-- 不改变 PATH 顺序，固定追加 `current/bin`（同时将 `one-more-ffmpeg` 所在目录加入 PATH，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd` 包装脚本）；
+- 不改变 PATH 顺序，固定追加 `current/bin`（同时将 `one-more-ffmpeg` 所在目录加入 PATH，并在 NTFS 卷上为带版本后缀的 exe 创建受管 `one-more-ffmpeg.exe` 硬链接且清理旧版受管 `.cmd`，非 NTFS 卷回退受管 `one-more-ffmpeg.cmd`）；
 - 写入前保存旧值到 journal；
 - 写入后广播 `WM_SETTINGCHANGE`；
 - 新进程才生效，当前进程不假装已生效。

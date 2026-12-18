@@ -29,7 +29,7 @@ func ClassifyVendor(vendorID uint32, name string) string {
 		return "amd"
 	case strings.Contains(lower, "apple"):
 		return "apple"
-	case strings.Contains(lower, "microsoft") || strings.Contains(lower, "basic render"):
+	case strings.Contains(lower, "microsoft") || strings.Contains(lower, "basic render") || strings.Contains(lower, "basic display"):
 		return "microsoft"
 	default:
 		return "other"
@@ -111,9 +111,11 @@ func isVirtualVendorID(vendorID uint32) bool {
 
 func isVirtualGPUName(lower string) bool {
 	for _, marker := range []string{
-		"basic render", "llvmpipe", "lavapipe", "swiftshader", "softpipe",
+		"basic render", "basic display", "llvmpipe", "lavapipe", "swiftshader", "softpipe",
 		"vmware", "virtualbox", "vbox", "hyper-v", "qxl", "virtio", "bochs",
-		"cirrus", "qemu", "parsec virtual", "remote display", "iddcx",
+		"cirrus", "qemu", "parsec virtual", "remote display", "virtual display",
+		"iddcx", "gameviewer", "spacedesk", "todesk", "sunlogin", "rustdesk",
+		"oray", "sunshine", "dummy", "evdi", "vkms", "simple-framebuffer", "simpledrm",
 	} {
 		if strings.Contains(lower, marker) {
 			return true
@@ -124,7 +126,9 @@ func isVirtualGPUName(lower string) bool {
 
 func isAMDIntegratedName(lower string) bool {
 	for _, marker := range []string{
-		"radeon(tm) graphics", "radeon graphics", "610m", "660m", "680m", "740m", "760m", "780m", "880m", "890m",
+		"radeon(tm) graphics", "radeon graphics",
+		"610m", "660m", "680m", "740m", "760m", "780m",
+		"840m", "860m", "880m", "890m", "8040s", "8050s", "8060s",
 		"vega 3", "vega 6", "vega 7", "vega 8", "vega 10", "vega 11", "apu",
 	} {
 		if strings.Contains(lower, marker) {
@@ -138,7 +142,7 @@ func mergeGPUsWithNVML(gpus []model.GPUAdapter, nvmlDriver string, nvmlDevices [
 	out := slices.Clone(gpus)
 	if nvmlDriver != "" {
 		for i := range out {
-			if out[i].Vendor == "nvidia" && out[i].DriverVersion == "" {
+			if out[i].Vendor == "nvidia" && out[i].Kind != "virtual" && out[i].DriverVersion == "" {
 				out[i].DriverVersion = nvmlDriver
 			}
 		}
@@ -149,7 +153,7 @@ func mergeGPUsWithNVML(gpus []model.GPUAdapter, nvmlDriver string, nvmlDevices [
 
 	hasNVIDIA := false
 	for i := range out {
-		if out[i].Vendor == "nvidia" {
+		if out[i].Vendor == "nvidia" && out[i].Kind != "virtual" {
 			hasNVIDIA = true
 			if out[i].DedicatedVRAMMB == 0 && len(nvmlDevices) > 0 && nvmlDevices[0].VRAMMB > 0 {
 				out[i].DedicatedVRAMMB = nvmlDevices[0].VRAMMB
@@ -194,13 +198,25 @@ func filterVirtualGPUs(gpus []model.GPUAdapter) []model.GPUAdapter {
 	return out
 }
 
-// deduplicateIntegratedGPUs collapses duplicate integrated-GPU entries emitted
-// by Windows IDDCX indirect display drivers (e.g. GameViewer / remote display
-// mirroring an iGPU under a second LUID), while preserving multiple discrete GPUs.
-func deduplicateIntegratedGPUs(gpus []model.GPUAdapter) []model.GPUAdapter {
+// deduplicateGPUs collapses duplicate GPU entries that refer to the same
+// physical hardware bus address (PCI BDF or DXGI LUID) or duplicate integrated
+// adapters mirrored by indirect display drivers, while preserving genuinely
+// distinct multi-GPU discrete adapters (different PCI slots / render LUIDs).
+func deduplicateGPUs(gpus []model.GPUAdapter) []model.GPUAdapter {
 	out := make([]model.GPUAdapter, 0, len(gpus))
+	byBus := make(map[string]int, len(gpus))
 	seenIntegrated := make(map[string]struct{}, len(gpus))
+
 	for _, g := range gpus {
+		if busKey := canonicalBusDedupKey(g.BusInfo); busKey != "" {
+			if prevIdx, dup := byBus[busKey]; dup {
+				if gpuAdapterRank(g) > gpuAdapterRank(out[prevIdx]) {
+					out[prevIdx] = g
+				}
+				continue
+			}
+			byBus[busKey] = len(out)
+		}
 		if g.Kind == "integrated" {
 			key := strings.ToLower(g.Vendor + "|" + g.VendorID + "|" + g.DeviceID + "|" + g.Name)
 			if _, dup := seenIntegrated[key]; dup {
@@ -211,6 +227,68 @@ func deduplicateIntegratedGPUs(gpus []model.GPUAdapter) []model.GPUAdapter {
 		out = append(out, g)
 	}
 	return out
+}
+
+// deduplicateIntegratedGPUs is retained for existing unit tests and delegates
+// to deduplicateGPUs.
+func deduplicateIntegratedGPUs(gpus []model.GPUAdapter) []model.GPUAdapter {
+	return deduplicateGPUs(gpus)
+}
+
+func canonicalBusDedupKey(busInfo string) string {
+	lower := strings.ToLower(strings.TrimSpace(busInfo))
+	if lower == "" {
+		return ""
+	}
+	if strings.HasPrefix(lower, "pci:") || strings.HasPrefix(lower, "luid:") {
+		return lower
+	}
+	// Linux PCI slot format: DDDD:BB:DD.F (e.g. 0000:01:00.0)
+	if isPCIBDF(lower) {
+		return "pci:" + lower
+	}
+	return ""
+}
+
+func isPCIBDF(s string) bool {
+	// Expect at least two colons and a dot in the final segment (e.g. 0000:01:00.0).
+	parts := strings.Split(s, ":")
+	if len(parts) != 3 {
+		return false
+	}
+	devFn := strings.Split(parts[2], ".")
+	if len(devFn) != 2 {
+		return false
+	}
+	for _, seg := range []string{parts[0], parts[1], devFn[0], devFn[1]} {
+		if len(seg) == 0 {
+			return false
+		}
+		for i := 0; i < len(seg); i++ {
+			c := seg[i]
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func gpuAdapterRank(g model.GPUAdapter) int {
+	score := 0
+	if g.Kind != "virtual" && g.Kind != "unknown" {
+		score += 10
+	}
+	if g.DedicatedVRAMMB > 0 {
+		score += 4
+	}
+	if g.DriverVersion != "" {
+		score += 2
+	}
+	if g.RenderNode != "" {
+		score += 2
+	}
+	return score
 }
 
 func deriveCandidateBackends(goos string, gpus []model.GPUAdapter, runtimes []model.RuntimeProbe) []string {

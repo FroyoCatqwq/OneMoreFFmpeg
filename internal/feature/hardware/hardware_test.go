@@ -61,6 +61,101 @@ func TestMergeNVMLAndFilterVirtualGPUs(t *testing.T) {
 	require.Len(t, duped, 3)
 }
 
+func TestClassifyWindowsDXGIAdapterWDDMAndDeduplication(t *testing.T) {
+	// Reproduces a hybrid laptop with GameViewer IDDCX virtual display mirroring
+	// the RTX 4060 under a second DXGI LUID (RenderSupported=0, IndirectDisplayDevice=1).
+	rtxReal := classifyWindowsDXGIAdapter(
+		"NVIDIA GeForce RTX 4060 Laptop GPU",
+		0x10DE, 0x28E0, 7956, 15975, 0,
+		0, 0x000112b7,
+		parseWDDMAdapterFlags(0x0000231b), true,
+		wddmPCIAddress{BusNumber: 1, DeviceNumber: 0, FunctionNumber: 0}, true,
+	)
+	require.Equal(t, "nvidia", rtxReal.Vendor)
+	require.Equal(t, "discrete", rtxReal.Kind)
+	require.Equal(t, "wddm_hybrid_discrete", rtxReal.Evidence)
+	require.Equal(t, "pci:0000:01:00.0", rtxReal.BusInfo)
+	require.Equal(t, uint64(7956), rtxReal.DedicatedVRAMMB)
+
+	amdIGPU := classifyWindowsDXGIAdapter(
+		"AMD Radeon(TM) 610M",
+		0x1002, 0x164E, 485, 15975, 0,
+		0, 0x00014a34,
+		parseWDDMAdapterFlags(0x00002323), true,
+		wddmPCIAddress{BusNumber: 5, DeviceNumber: 0, FunctionNumber: 0}, true,
+	)
+	require.Equal(t, "amd", amdIGPU.Vendor)
+	require.Equal(t, "integrated", amdIGPU.Kind)
+	require.Equal(t, "wddm_hybrid_integrated", amdIGPU.Evidence)
+	require.Equal(t, "pci:0000:05:00.0", amdIGPU.BusInfo)
+
+	rtxIndirect := classifyWindowsDXGIAdapter(
+		"NVIDIA GeForce RTX 4060 Laptop GPU",
+		0x10DE, 0x28E0, 7956, 15975, 0,
+		0, 0x0001eed6,
+		parseWDDMAdapterFlags(0x00000342), true,
+		wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF}, true,
+	)
+	require.Equal(t, "virtual", rtxIndirect.Kind)
+	require.Equal(t, "wddm_indirect_display", rtxIndirect.Evidence)
+	require.Equal(t, uint64(0), rtxIndirect.DedicatedVRAMMB)
+	require.Contains(t, rtxIndirect.Name, "(indirect display)")
+	require.Equal(t, "luid:00000000:0001eed6", rtxIndirect.BusInfo)
+
+	warp := classifyWindowsDXGIAdapter(
+		"Microsoft Basic Render Driver",
+		0x1414, 0x008C, 0, 15975, dxgiAdapterFlagSoftwareBit,
+		0, 0x0001498a,
+		parseWDDMAdapterFlags(0x00000105), true,
+		wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF}, true,
+	)
+	require.Equal(t, "virtual", warp.Kind)
+
+	// Display-only adapter (RenderSupported=0, ComputeOnly=0, IndirectDisplay=0) is also virtual.
+	displayOnly := classifyWindowsDXGIAdapter(
+		"USB DisplayLink Adapter",
+		0x17E9, 0x4300, 0, 0, 0,
+		0, 0x00019999,
+		wddmAdapterFlags{DisplaySupported: true}, true,
+		wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF}, true,
+	)
+	require.Equal(t, "virtual", displayOnly.Kind)
+	require.Equal(t, "wddm_display_only", displayOnly.Evidence)
+
+	// Merge NVML: must enrich real RTX 4060, NOT the virtual indirect display mirror.
+	merged := mergeGPUsWithNVML(
+		[]model.GPUAdapter{rtxReal, amdIGPU, rtxIndirect, warp},
+		"621.47",
+		[]nvmlDeviceInfo{{Name: "NVIDIA GeForce RTX 4060 Laptop GPU", VRAMMB: 8188, DriverVersion: "621.47"}},
+		false,
+	)
+	require.Equal(t, "621.47", merged[0].DriverVersion)
+	require.Empty(t, merged[2].DriverVersion)
+
+	deduped := deduplicateGPUs(merged)
+	filtered := filterVirtualGPUs(deduped)
+	require.Len(t, filtered, 2)
+	require.Equal(t, "NVIDIA GeForce RTX 4060 Laptop GPU", filtered[0].Name)
+	require.Equal(t, "AMD Radeon(TM) 610M", filtered[1].Name)
+
+	// Identical PCI BDF entries collapse to one (keeping the richer non-virtual entry),
+	// while genuine dual discrete GPUs on distinct PCI slots are preserved.
+	busDedup := deduplicateGPUs([]model.GPUAdapter{
+		{Name: "NVIDIA RTX 4090", Vendor: "nvidia", Kind: "discrete", DedicatedVRAMMB: 24576, BusInfo: "0000:01:00.0"},
+		{Name: "NVIDIA RTX 4090", Vendor: "nvidia", Kind: "discrete", DedicatedVRAMMB: 24576, DriverVersion: "566.14", BusInfo: "pci:0000:01:00.0"},
+		{Name: "NVIDIA RTX 4090", Vendor: "nvidia", Kind: "discrete", DedicatedVRAMMB: 24576, BusInfo: "0000:02:00.0"},
+	})
+	require.Len(t, busDedup, 2)
+	require.Equal(t, "566.14", busDedup[0].DriverVersion)
+
+	// Generic macOS bus strings like "spdisplays_pci" must NOT collapse distinct discrete GPUs.
+	macDual := deduplicateGPUs([]model.GPUAdapter{
+		{Name: "AMD Radeon Pro W6800X", Vendor: "amd", Kind: "discrete", BusInfo: "spdisplays_pci"},
+		{Name: "AMD Radeon Pro W6800X", Vendor: "amd", Kind: "discrete", BusInfo: "spdisplays_pci"},
+	})
+	require.Len(t, macDual, 2)
+}
+
 func TestDeriveCandidateBackends(t *testing.T) {
 	winBackends := deriveCandidateBackends("windows", []model.GPUAdapter{
 		{Vendor: "nvidia", Kind: "discrete"},

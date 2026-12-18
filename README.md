@@ -2,7 +2,7 @@
 
 > 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
 
-- **当前稳定版**：[`v1.3.2`](docs/releases/stable/1.3/release-v1.3.2.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
+- **当前稳定版**：[`v1.3.3`](docs/releases/stable/1.3/release-v1.3.3.md)（历史变更与通道分目录索引见 [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · 配置参考见 [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md)）
 - **仓库与产物**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 - **支持平台**：Windows 10 1809 / Windows Server 2019+ (x64, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`) · **许可证**：`GPL-3.0-only`
 
@@ -17,15 +17,15 @@
 
 ```bash
 # Linux（amd64 / arm64）或 macOS 14+ Apple Silicon（darwin-arm64）
-chmod +x one-more-ffmpeg-v1.3.2-linux-amd64
-./one-more-ffmpeg-v1.3.2-linux-amd64 one-install
-./one-more-ffmpeg-v1.3.2-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
+chmod +x one-more-ffmpeg-v1.3.3-linux-amd64
+./one-more-ffmpeg-v1.3.3-linux-amd64 one-install
+./one-more-ffmpeg-v1.3.3-linux-amd64 completion install   # 自动识别 bash/zsh/fish/pwsh 并一键开启补全
 ```
 
 ```powershell
 # Windows (PowerShell)
-.\one-more-ffmpeg-v1.3.2-windows-amd64.exe one-install
-.\one-more-ffmpeg-v1.3.2-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
+.\one-more-ffmpeg-v1.3.3-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.3.3-windows-amd64.exe completion install   # 自动识别 PowerShell 5.1 / 7（不支持 cmd）
 ```
 
 > 也支持分步可控流程：`resolve` → `download` → `install --apply` → 打开新终端即可同时使用 `ffmpeg` 与 `one-more-ffmpeg`。后续升级 FFmpeg 直接运行 `one-more-ffmpeg upgrade`（自动更新并删除旧版本，加 `--save-old` 保留上一版本）；卸载指定受管版本可直接复制 `detect` 或 `install` 输出的 ID 运行 `one-more-ffmpeg uninstall --installation-id <id> --apply`（加 `--purge` 彻底删除）。如需代理或镜像加速，可搭配 `--proxy` 与 `--github-mirror`。
@@ -116,7 +116,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
   - 新增 `upgrade` 自更新 FFmpeg（默认自动继承当前安装来源与变体、先校验切换新版本再删除旧版本，传入 `--save-old` 保留上一版本，支持 `--dry-run`/`--check` 预览）；
   - 完善 `uninstall --installation-id`（同时识别 `detect` 与 `install` 报告的安装 ID、支持动态补全、支持 `--purge` 彻底删除、卸载非当前版本时自动保护激活环境、拒绝卸载非受管外部 FFmpeg）。
 - **跨 Shell 环境集成与动态自动补全（`env` / `completion` / `doctor` / `update`）**
-  - 自动配置 Windows（HKCU/HKLM `PATH` + 受管 `.cmd`，兼容 `cmd` / PowerShell 5 / PowerShell 7）与 Linux（`~/.local/bin` shims + `bash` / `zsh` / `fish` 配置，支持 `--system`）；
+  - 自动配置 Windows（HKCU/HKLM `PATH` + 原生 NTFS `one-more-ffmpeg.exe` 硬链接别名，非 NTFS 回退受管 `.cmd`，无损兼容 `cmd` / PowerShell 5.1 / PowerShell 7 含 `|` 等特殊字符参数）与 Linux/macOS（`~/.local/bin` shims + `bash` / `zsh` / `fish` 配置，支持 `--system`）；
   - 内置全命令树动态自动补全（`completion install` 自动识别当前 Shell 并一键安装，`completion update` 刷新全部已安装补全钩子，且 `update --apply` 自更新成功后自动同步刷新已安装的 Shell 补全；仅支持 `bash`、`zsh`、`fish`、`pwsh` PowerShell 7 与 `powershell` Windows PowerShell 5.1，明确拒绝 `cmd` 等未支持 Shell），按 Tab 实时补全全部子命令、叶子命令参数与枚举值；
   - 提供 `doctor`（支持 `--strict`）健康检查，以及按需手动触发的 `update` / `update --apply` / `update --recover` 自更新（支持 `--prerelease` / `--channel stable|prerelease` 切换预览版与正式版通道，并在 `--apply` 后自动刷新已安装的 Shell 补全，传 `--no-completion-refresh` 可跳过）。
 - **19 项 FFmpeg 能力与参数精细解析（`capabilities`）**

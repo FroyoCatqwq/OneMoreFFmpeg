@@ -101,6 +101,12 @@ func TestParseCommonArgQueriesMultiArg(t *testing.T) {
 	require.Len(t, spacedAndDedup, 3)
 	require.Equal(t, "-c:v", spacedAndDedup[2].Flag)
 
+	commaMulti, err := appcaps.ParseCommonArgQueries("[-bufsize,-crf]")
+	require.NoError(t, err)
+	require.Len(t, commaMulti, 2)
+	require.Equal(t, "-bufsize", commaMulti[0].Flag)
+	require.Equal(t, "-crf", commaMulti[1].Flag)
+
 	for _, bad := range []string{
 		"[]",
 		"[-bufsize|",
@@ -108,6 +114,8 @@ func TestParseCommonArgQueriesMultiArg(t *testing.T) {
 		"[bufsize|-crf]",
 		"[-bufsize|]",
 		"[|-crf]",
+		"[-bufsize,]",
+		"[,-crf]",
 		"[-vf yadif|-crf]",
 		"[[-bufsize]]",
 	} {

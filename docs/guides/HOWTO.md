@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> 面向第一次使用 OneMoreFFmpeg（`v1.3.2` 正式版）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
+> 面向第一次使用 OneMoreFFmpeg（`v1.3.3` 正式版）的你。照着「最短正确流程」走一遍即可用上 `ffmpeg`。TOML 配置文件全量说明见 [`CONFIGURATION.md`](../reference/CONFIGURATION.md) 与 [`config.example.toml`](../../config.example.toml)。
 > 如果你已经遇到「装完了却 `ffmpeg: command not found`」，直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
 ---
@@ -19,7 +19,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
-> - **裸二进制**（`one-more-ffmpeg-v1.3.2-windows-amd64.exe` / `one-more-ffmpeg-v1.3.2-linux-amd64` / `one-more-ffmpeg-v1.3.2-linux-arm64` / `one-more-ffmpeg-v1.3.2-darwin-arm64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
+> - **裸二进制**（`one-more-ffmpeg-v1.3.3-windows-amd64.exe` / `one-more-ffmpeg-v1.3.3-linux-amd64` / `one-more-ffmpeg-v1.3.3-linux-arm64` / `one-more-ffmpeg-v1.3.3-darwin-arm64`）：开箱即用，且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
 > - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`release-<tag>.md`）与 `man/one-more-ffmpeg.1`，并附带 `SHA256SUMS.txt` 与 SPDX 2.3 SBOM（`*.spdx.json`）。
 
 ### 必须先懂的 5 个词
@@ -28,7 +28,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 |---|---|
 | **data-root** | 所有下载/安装/记录的「家目录」。Linux：`~/.local/share/onemoreffmpeg`；Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`。 |
 | **current** | 一个指向「当前启用版本」的链接。`ffmpeg` 命令最终就是指向 `current/bin/ffmpeg`。**没有 current，ffmpeg 就用不了。** |
-| **PATH / shim** | 让终端能找到 `ffmpeg` 与 `one-more-ffmpeg` 的机制。Linux 在 `~/.local/bin` 放转发脚本（shim）并更新 `~/.profile`/`~/.bashrc`/`~/.zshrc`/fish 配置；Windows 改用户 PATH 并为带版本后缀的 exe 生成 `one-more-ffmpeg.cmd`。**`install --apply` 与 `one-install` 默认会自动完成这一步（传 `--no-env` 可跳过），也可单独执行 `env set --apply`。** |
+| **PATH / shim** | 让终端能找到 `ffmpeg` 与 `one-more-ffmpeg` 的机制。Linux/macOS 在 `~/.local/bin` 放转发脚本（shim）并更新 `~/.profile`/`~/.bashrc`/`~/.zshrc`/`~/.zprofile`/fish 配置；Windows 改用户 PATH 并为带版本后缀的 exe 创建原生 NTFS 硬链接 `one-more-ffmpeg.exe`（非 NTFS 回退 `one-more-ffmpeg.cmd`，避免 PowerShell 经 `cmd.exe` 解析 `|` 等特殊字符）。**`install --apply` 与 `one-install` 默认会自动完成这一步（传 `--no-env` 可跳过），也可单独执行 `env set --apply`。** |
 | **dry-run** | 常规写操作（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）**默认只预览、不改动**，必须加 `--apply` 才真正执行；`upgrade`、一键命令 `one-install` / `one-uninstall` 与 `completion install|uninstall` 默认直接生效，传 `--dry-run` 预览。 |
 | **journal** | 每次写操作的流水记录，出了问题可以 `journal rollback` 回滚。 |
 
@@ -39,12 +39,12 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ## 2. 最短正确流程（Linux）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.3.2-linux-amd64`（ARM64 或 macOS 14+ Apple Silicon 对应 `linux-arm64` / `darwin-arm64`）。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.3.3-linux-amd64`（ARM64 或 macOS 14+ Apple Silicon 对应 `linux-arm64` / `darwin-arm64`）。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.3.2-linux-amd64
-alias omf=./one-more-ffmpeg-v1.3.2-linux-amd64
+chmod +x one-more-ffmpeg-v1.3.3-linux-amd64
+alias omf=./one-more-ffmpeg-v1.3.3-linux-amd64
 
 # 1) 确认能跑
 omf version
@@ -90,11 +90,11 @@ one-more-ffmpeg doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.3.2-windows-amd64.exe`，在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.3.3-windows-amd64.exe`，在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.3.2-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.3.3-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -322,7 +322,7 @@ ffmpeg -version
 omf doctor                 # healthy: true
 ```
 
-> 实在不行可以删除 data-root 重来，但**先执行 `env unset --apply`**（如装过补全也先 `completion uninstall`）：Linux 的 `env set --apply` 写过 `~/.local/bin` shim 以及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，Windows 写过 HKCU 用户 `PATH` 与受管 `one-more-ffmpeg.cmd`，仅删目录会留下失效条目。清空 data-root 本身：
+> 实在不行可以删除 data-root 重来，但**先执行 `env unset --apply`**（如装过补全也先 `completion uninstall`）：Linux/macOS 的 `env set --apply` 写过 `~/.local/bin` shim 以及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，Windows 写过 HKCU 用户 `PATH` 与受管 `one-more-ffmpeg.exe` 硬链接（或旧版 `.cmd`），仅删目录会留下失效条目。清空 data-root 本身：
 > Linux `rm -rf ~/.local/share/onemoreffmpeg`，Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，然后从 §2 重新走一遍。
 
 ---

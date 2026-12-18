@@ -15,6 +15,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	appcomp "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/completion"
+	appenv "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/env"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/selfupdate"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
@@ -151,12 +152,21 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 				return err
 			}
 			opts.HTTPClient = &http.Client{Transport: applyTr}
+			hadWindowsAliasOrShim := appenv.HasManagedWindowsSelfAliasOrShim(exe)
 			if err := opts.Apply(ctx, update); err != nil {
 				return err
 			}
 			data.Applied = true
 			data.Operations = []string{"download", "verify sha256", "replace executable"}
 			human += fmt.Sprintf("applied update to %s\n", update.Version)
+			if hadWindowsAliasOrShim {
+				if op, syncErr := appenv.SyncWindowsSelfAlias(exe); syncErr == nil && op != "" {
+					data.Operations = append(data.Operations, op)
+					human += fmt.Sprintf("windows alias updated: %s\n", op)
+				} else if syncErr != nil {
+					warnToStderr(ctx)("windows self-alias refresh warning: " + syncErr.Error())
+				}
+			}
 			shouldRefreshCompletions := cfg.Update.ShouldRefreshCompletions()
 			if cmd.IsSet("no-completion-refresh") {
 				shouldRefreshCompletions = !cmd.Bool("no-completion-refresh")

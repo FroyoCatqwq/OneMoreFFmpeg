@@ -1,6 +1,6 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.3.2 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
+> 状态：v1.3.3 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
 > 默认 provider：Windows / Linux 默认 **official**（FFmpeg-Builds）；macOS 14+ Apple Silicon 默认 **martin-riedl**（`https://ffmpeg.martin-riedl.de/`）；可选：用户自定义 URL。
 > 解析细则：[`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md)；CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 

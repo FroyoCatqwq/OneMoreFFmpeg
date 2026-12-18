@@ -76,7 +76,7 @@ func Collect(ctx context.Context, opts Options) (model.HardwareData, error) {
 	}
 
 	gpus := mergeGPUsWithNVML(plat.GPUs, rt.NVMLDriver, rt.NVMLDevices, hostInfo.WSL)
-	gpus = deduplicateIntegratedGPUs(gpus)
+	gpus = deduplicateGPUs(gpus)
 	if !opts.IncludeVirtual {
 		gpus = filterVirtualGPUs(gpus)
 	}

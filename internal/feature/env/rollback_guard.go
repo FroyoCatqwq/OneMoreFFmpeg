@@ -109,3 +109,39 @@ func safeWindowsSelfShimPath(path string) bool {
 	}
 	return true
 }
+
+// safeWindowsSelfAliasPath allows rollback only of a managed `one-more-ffmpeg.exe`
+// hardlink alias at an absolute path with no symlink escape.
+func safeWindowsSelfAliasPath(path string) bool {
+	clean := filepath.Clean(strings.TrimSpace(path))
+	if clean == "" || !filepath.IsAbs(clean) {
+		return false
+	}
+	if !strings.EqualFold(filepath.Base(clean), "one-more-ffmpeg.exe") {
+		return false
+	}
+	if info, err := os.Lstat(clean); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return false
+	}
+	return true
+}
+
+// safeWindowsSelfAliasTarget verifies that a journaled hardlink target is a
+// sibling `.exe` file inside the same directory as aliasPath.
+func safeWindowsSelfAliasTarget(aliasPath, targetPath string) bool {
+	cleanAlias := filepath.Clean(strings.TrimSpace(aliasPath))
+	cleanTarget := filepath.Clean(strings.TrimSpace(targetPath))
+	if cleanTarget == "" || !filepath.IsAbs(cleanTarget) {
+		return false
+	}
+	if !strings.EqualFold(filepath.Dir(cleanAlias), filepath.Dir(cleanTarget)) {
+		return false
+	}
+	if !strings.HasSuffix(strings.ToLower(filepath.Base(cleanTarget)), ".exe") {
+		return false
+	}
+	if info, err := os.Lstat(cleanTarget); err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return false
+	}
+	return true
+}

@@ -4,7 +4,6 @@ package hardware
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -16,8 +15,9 @@ import (
 )
 
 const (
-	dxgiErrorNotFound       = uintptr(0x887A0002)
-	dxgiAdapterFlagSoftware = uint32(2)
+	dxgiErrorNotFound     = uintptr(0x887A0002)
+	kmtQAITypeAdapterAddr = uint32(6)
+	kmtQAITypeAdapterType = uint32(15)
 )
 
 // guid matches Win32 GUID layout.
@@ -65,6 +65,83 @@ type comVtbl struct {
 	slots [14]uintptr
 }
 
+type d3dkmtOpenAdapterFromLuid struct {
+	AdapterLuid luid
+	hAdapter    uint32
+}
+
+type d3dkmtCloseAdapter struct {
+	hAdapter uint32
+}
+
+type d3dkmtQueryAdapterInfo struct {
+	hAdapter              uint32
+	Type                  uint32
+	pPrivateDriverData    uintptr
+	PrivateDriverDataSize uint32
+}
+
+type d3dkmtProcs struct {
+	openFromLuid *windows.LazyProc
+	queryInfo    *windows.LazyProc
+	closeAdapter *windows.LazyProc
+	available    bool
+}
+
+func loadD3DKMTProcs() d3dkmtProcs {
+	gdi32 := windows.NewLazySystemDLL("gdi32.dll")
+	openFromLuid := gdi32.NewProc("D3DKMTOpenAdapterFromLuid")
+	queryInfo := gdi32.NewProc("D3DKMTQueryAdapterInfo")
+	closeAdapter := gdi32.NewProc("D3DKMTCloseAdapter")
+	avail := openFromLuid.Find() == nil && queryInfo.Find() == nil && closeAdapter.Find() == nil
+	return d3dkmtProcs{
+		openFromLuid: openFromLuid,
+		queryInfo:    queryInfo,
+		closeAdapter: closeAdapter,
+		available:    avail,
+	}
+}
+
+func (p d3dkmtProcs) query(adapterLuid luid) (flags wddmAdapterFlags, hasFlags bool, addr wddmPCIAddress, hasAddr bool) {
+	if !p.available {
+		return flags, false, addr, false
+	}
+	oa := d3dkmtOpenAdapterFromLuid{AdapterLuid: adapterLuid}
+	st, _, _ := p.openFromLuid.Call(uintptr(unsafe.Pointer(&oa)))
+	if st != 0 || oa.hAdapter == 0 {
+		return flags, false, addr, false
+	}
+	defer func() {
+		ca := d3dkmtCloseAdapter{hAdapter: oa.hAdapter}
+		_, _, _ = p.closeAdapter.Call(uintptr(unsafe.Pointer(&ca)))
+	}()
+
+	var rawType uint32
+	qiType := d3dkmtQueryAdapterInfo{
+		hAdapter:              oa.hAdapter,
+		Type:                  kmtQAITypeAdapterType,
+		pPrivateDriverData:    uintptr(unsafe.Pointer(&rawType)),
+		PrivateDriverDataSize: uint32(unsafe.Sizeof(rawType)),
+	}
+	if stType, _, _ := p.queryInfo.Call(uintptr(unsafe.Pointer(&qiType))); stType == 0 {
+		flags = parseWDDMAdapterFlags(rawType)
+		hasFlags = true
+	}
+
+	var rawAddr wddmPCIAddress
+	qiAddr := d3dkmtQueryAdapterInfo{
+		hAdapter:              oa.hAdapter,
+		Type:                  kmtQAITypeAdapterAddr,
+		pPrivateDriverData:    uintptr(unsafe.Pointer(&rawAddr)),
+		PrivateDriverDataSize: uint32(unsafe.Sizeof(rawAddr)),
+	}
+	if stAddr, _, _ := p.queryInfo.Call(uintptr(unsafe.Pointer(&qiAddr))); stAddr == 0 {
+		addr = rawAddr
+		hasAddr = true
+	}
+	return flags, hasFlags, addr, hasAddr
+}
+
 func probePlatform(ctx context.Context, _ Options) platformProbeResult {
 	gpus := enumerateDXGIAdapters()
 	logging.LogProbe(ctx, "hardware probe", "tool", "system", "phase", "hardware", "probe", "dxgi.dll:CreateDXGIFactory1/EnumAdapters1", "adapters", len(gpus))
@@ -91,6 +168,7 @@ func enumerateDXGIAdapters() []model.GPUAdapter {
 	}()
 
 	const mib = 1024 * 1024
+	kmt := loadD3DKMTProcs()
 	adapters := make([]model.GPUAdapter, 0, 4)
 	for i := range uintptr(32) {
 		var adapter *comObject
@@ -116,23 +194,26 @@ func enumerateDXGIAdapters() []model.GPUAdapter {
 		}
 
 		name := strings.TrimSpace(windows.UTF16ToString(desc.Description[:]))
-		vendor := ClassifyVendor(desc.VendorID, name)
 		dedMB := uint64(desc.DedicatedVideoMemory) / mib
 		sharedMB := uint64(desc.SharedSystemMemory) / mib
-		software := (desc.Flags&dxgiAdapterFlagSoftware) != 0 || isVirtualVendorID(desc.VendorID)
-		kind := ClassifyGPUKind(vendor, name, dedMB, software)
+		wddmFlags, hasFlags, pciAddr, hasAddr := kmt.query(desc.AdapterLuid)
 
-		adapters = append(adapters, model.GPUAdapter{
-			Index:           len(adapters),
-			Name:            name,
-			Vendor:          vendor,
-			VendorID:        fmt.Sprintf("0x%04x", desc.VendorID),
-			DeviceID:        fmt.Sprintf("0x%04x", desc.DeviceID),
-			Kind:            kind,
-			DedicatedVRAMMB: dedMB,
-			SharedMemMB:     sharedMB,
-			BusInfo:         fmt.Sprintf("luid:%08x:%08x", uint32(desc.AdapterLuid.HighPart), desc.AdapterLuid.LowPart),
-		})
+		gpu := classifyWindowsDXGIAdapter(
+			name,
+			desc.VendorID,
+			desc.DeviceID,
+			dedMB,
+			sharedMB,
+			desc.Flags,
+			uint32(desc.AdapterLuid.HighPart),
+			desc.AdapterLuid.LowPart,
+			wddmFlags,
+			hasFlags,
+			pciAddr,
+			hasAddr,
+		)
+		gpu.Index = len(adapters)
+		adapters = append(adapters, gpu)
 	}
 	return adapters
 }

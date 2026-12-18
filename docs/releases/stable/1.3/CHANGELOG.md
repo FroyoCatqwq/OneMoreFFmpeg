@@ -2,6 +2,14 @@
 
 > 所属通道：`stable` · 分支系列：`1.3.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.3.x 预览演进记录：[`prerelease/1.3/CHANGELOG.md`](../../prerelease/1.3/CHANGELOG.md)
 
+## [1.3.3] — 2026-12-18
+
+`v1.3.3` 正式版：修复 Windows 环境下间接显示驱动（IDDCX）导致的显卡重复识别与误识别，以及 Windows PowerShell 5.1 / PowerShell 7 通过受管 `.cmd` 垫片调用含 `|` 参数（如 `"common-args:[-bufsize|-crf]"`）时被 `cmd.exe` 截断报错的问题。详见正式发布说明 [`release-v1.3.3.md`](release-v1.3.3.md)。
+
+### Fixed
+- **修复显卡误识别与重复识别（Windows WDDM `D3DKMT` + 跨平台物理总线去重）**：在 Windows 探测链路中零 CGO 调用 `gdi32.dll` 的 `D3DKMTOpenAdapterFromLuid` / `D3DKMTQueryAdapterInfo`（`KMTQAITYPE_ADAPTERTYPE` 与 `KMTQAITYPE_ADAPTERADDRESS`），准确将 IDDCX 间接显示镜像（如 GameViewer/Parsec/Sunshine/远程虚拟显示器）与纯显示适配器识别为 `virtual`（`wddm_indirect_display` / `wddm_display_only`，清零虚假显存并在 `--include-virtual` 中标注 `(indirect display)`），默认模式及 `--no-runtime-probe` 均不再重复上报物理显卡；直接采信 WDDM `HybridDiscrete`/`HybridIntegrated` 与真实 PCI BDF 地址（`pci:0000:BB:DD.F`）；修复 `mergeGPUsWithNVML` 跳过虚拟适配器，升级 `deduplicateGPUs` 按物理 PCI/LUID 去重同时保留真实多独显与 macOS `spdisplays_pci`；扩充虚拟适配器与新一代 AMD 核显识别关键字。
+- **修复 PowerShell 5.1 / PowerShell 7 传参含 `|` 被 `.cmd` 垫片拆成管道报错**：Windows `env set` / `one-install` 在 NTFS 卷上改为为带版本后缀的二进制创建原子原生硬链接 `one-more-ffmpeg.exe`（零磁盘开销、免管理员权限、不受 PowerShell `ExecutionPolicy` 限制且完全绕过 `cmd.exe`），自动清理旧版受管 `one-more-ffmpeg.cmd`，完整支持 `env unset`、`env rollback` 与 `update --apply` 自更新同步，并在 FAT32/exFAT 等不支持硬链接的卷上优雅回退 `.cmd`；同时扩展 `capabilities common-args` / `batch` 方括号列表兼容逗号分隔（如 `[-bufsize,-crf]`）。
+
 ## [1.3.2] — 2026-12-17
 
 `v1.3.2` 正式版：修复 `v1.3.1` 实测中发现的两个高优先级边界问题——`one-install` / `install` 未在下载前拦截与当前受管安装对立的 `daily`/`stable` 轨道，以及 `install` / `one-install` / `upgrade` 允许指定异构宿主机 `--target` 并开始下载跨平台构建（例如在 Linux x64 上下载 `macos-arm64`）。详见正式发布说明 [`release-v1.3.2.md`](release-v1.3.2.md)。

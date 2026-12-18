@@ -1,6 +1,10 @@
 """Dedicated E2E tests for graduated `capabilities inspect` and `capabilities batch`."""
 from __future__ import annotations
 
+import json
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -132,6 +136,59 @@ def test_capabilities_batch_all_modes_and_errors(cli, fake_trio: Path):
     # Validation errors on empty or invalid batch queries
     assert_error(cli.run("capabilities", "batch", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
     assert_error(cli.run("capabilities", "batch", "--list", "not_a_kind", "--dir", str(fake_trio), "--json"), "OMF-E7005", 2)
+
+    # Comma-separated bracket syntax works equivalently to pipe-separated syntax.
+    comma_batch = assert_result(
+        cli.run("capabilities", "batch", "common-args:[-bufsize,-crf]", "--dir", str(fake_trio), "--json"),
+        "capabilities", "onemoreffmpeg.capability-batch/v1",
+    )
+    assert comma_batch["succeeded"] == 1
+    assert comma_batch["items"][0]["help"]["queries"] == ["-bufsize", "-crf"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell alias pipe-argument test")
+def test_windows_powershell_native_alias_preserves_pipe_in_batch_args(cli, fake_trio: Path, tmp_path: Path):
+    """Verify invoking a versioned binary via managed NTFS `one-more-ffmpeg.exe`
+    hardlink in Windows PowerShell 5.1 (and pwsh 7 if installed) preserves `|`
+    inside quoted arguments like `"common-args:[-bufsize|-crf]"` without cmd.exe
+    splitting on `|`."""
+    alias_dir = tmp_path / "omf-alias"
+    alias_dir.mkdir()
+    versioned = alias_dir / "one-more-ffmpeg-v1.3.3-windows-amd64.exe"
+    shutil.copy2(cli._binary, versioned)
+    alias_exe = alias_dir / "one-more-ffmpeg.exe"
+    os.link(versioned, alias_exe)
+
+    env = cli.env()
+    env["PATH"] = str(alias_dir) + os.pathsep + env.get("PATH", "")
+
+    shells = []
+    for candidate in ("powershell.exe", "pwsh.exe"):
+        resolved = shutil.which(candidate)
+        if resolved:
+            shells.append(resolved)
+    assert shells, "expected at least powershell.exe on Windows"
+
+    ps_cmd = (
+        f'one-more-ffmpeg capabilities batch list:encoders,formats topic:format=mp4 '
+        f'"common-args:[-bufsize|-crf]" "inspect:-vf yadif,crop=640:480" '
+        f'--dir "{fake_trio}" --json'
+    )
+    for shell_bin in shells:
+        proc = subprocess.run(
+            [shell_bin, "-NoProfile", "-Command", ps_cmd],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        assert proc.returncode == 0, f"{shell_bin} failed: stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        payload = json.loads(proc.stdout)
+        assert payload["ok"] is True
+        assert payload["data"]["total"] == 5
+        assert payload["data"]["succeeded"] == 5
+        assert payload["data"]["failed"] == 0
 
 
 def test_capabilities_check_args_concurrent_and_errors(cli, fake_trio: Path):

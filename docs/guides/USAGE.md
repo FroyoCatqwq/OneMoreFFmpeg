@@ -127,7 +127,7 @@ one-more-ffmpeg capabilities inspect "-vf yadif,crop=640:480 -c:v libopenh264 -f
 # 1. 位置速写（支持逗号批量展开，同时保留 demuxer=mov,mp4 等名称内逗号）
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3
 
-# 2. 显式前缀混排（支持 list: / topic: / options: / common-args: / inspect: / all）
+# 2. 显式前缀混排（支持 list: / topic: / options: / common-args: / inspect: / all；多参数方括号同时支持 `|` 与 `,` 分隔）
 one-more-ffmpeg capabilities batch list:encoders,formats topic:format=mp4 "common-args:[-bufsize|-crf]" "inspect:-vf yadif,crop=640:480"
 
 # 3. 可重复标志写法（适合脚本拼装，避免位置参数歧义）
@@ -147,7 +147,7 @@ one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --json
 
 ### 3.5 本机硬件配置探测（`hardware`）
 
-`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，直接采集本机 CPU/SIMD、内存、核显/独显（自动识别并默认过滤 QEMU/VirtIO、VMware、VirtualBox、Microsoft Basic Render 等虚拟适配器，且在无 NUMA 节点的虚拟机上保持零 stderr 噪音）、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan 运行时库：
+`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，直接采集本机 CPU/SIMD、内存、核显/独显（在 Windows 上通过 WDDM `D3DKMT` 内核级查询过滤 IDDCX 间接显示镜像与纯显示适配器并采信真实 PCI BDF / Hybrid 标志，同时过滤 QEMU/VirtIO、VMware、VirtualBox、Microsoft Basic Render 等虚拟适配器，在无 NUMA 节点的虚拟机上保持零 stderr 噪音）、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan 运行时库：
 
 ```bash
 one-more-ffmpeg hardware                        # 输出本机硬件画像（默认过滤虚拟渲染器）
@@ -278,7 +278,7 @@ one-more-ffmpeg doctor --json
 one-more-ffmpeg doctor --strict --json    # 不健康时返回 OMF-E6006 并退出 1
 ```
 
-Windows `env set` 写 `HKCU\Environment`（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在带版本后缀的 exe 旁生成受管 `one-more-ffmpeg.cmd`）并广播 `WM_SETTINGCHANGE`；Linux 写 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）并维护 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块（`--no-shell-rc`、`--no-path`、`--no-variables`、`--lae-compat` 可控制内容）。当前进程不会立即看到新的 PATH，请打开新终端。`doctor` 默认退出 0，即使 `healthy=false`，脚本必须读取 `data.healthy`；加 `--strict` 后不健康会返回 `OMF-E6006` 并退出 1（报告在 `details.report`）。
+Windows `env set` 写 `HKCU\Environment`（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在 NTFS 卷上为带版本后缀的 exe 创建原子受管 `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`；非 NTFS 卷优雅回退 `.cmd`）并广播 `WM_SETTINGCHANGE`；Linux/macOS 写 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）并维护 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块（`--no-shell-rc`、`--no-path`、`--no-variables`、`--lae-compat` 可控制内容）。当前进程不会立即看到新的 PATH，请打开新终端。`doctor` 默认退出 0，即使 `healthy=false`，脚本必须读取 `data.healthy`；加 `--strict` 后不健康会返回 `OMF-E6006` 并退出 1（报告在 `details.report`）。
 
 系统级（全局）环境：`env set --system --apply` 写 Windows HKLM 系统环境或 Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`（若存在 `/etc/zsh` 则含 `/etc/zsh/zshenv`）。授权——以 Administrator/root 直接运行可放行；未提权时 dry-run 可加 `--authorize-system` 预览，但 `--apply` 必须真正提权（`--authorize-system` 只记录同意、不能替代提权），否则 `OMF-E6003`。工具不会自动 sudo/提权；详见 [`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)。
 

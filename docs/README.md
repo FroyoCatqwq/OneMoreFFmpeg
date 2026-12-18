@@ -1,7 +1,7 @@
 # 文档索引
 
 > OneMoreFFmpeg — 统一管理 FFmpeg 的发现、校验、下载、安装、环境变量与能力检查的 Go CLI。
-> 当前版本 **v1.3.2**（唯一受支持稳定版）；CLI 外部契约（23 个命令 / 24 个 `/v1` schema）由契约测试守护。
+> 当前版本 **v1.3.3**（唯一受支持稳定版）；CLI 外部契约（23 个命令 / 24 个 `/v1` schema）由契约测试守护。
 > 仓库：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为五类（guides / reference / deployment / development / releases）；描述当前 `stable`（稳定发布）与 `master`（开发预览）分支的现行实现。
@@ -52,7 +52,8 @@
 ## 5. 发布记录（releases/）
 
 - [`releases/CHANGELOG.md`](releases/CHANGELOG.md) — 按通道（`stable/` / `prerelease/`）与分支系列（`1.0` / `1.1` / `1.2` / `1.3`）拆分的总索引；
-- [`releases/stable/1.3/release-v1.3.2.md`](releases/stable/1.3/release-v1.3.2.md) — 当前稳定版 `v1.3.2` 发布说明；
+- [`releases/stable/1.3/release-v1.3.3.md`](releases/stable/1.3/release-v1.3.3.md) — 当前稳定版 `v1.3.3` 发布说明；
+- [`releases/stable/1.3/release-v1.3.2.md`](releases/stable/1.3/release-v1.3.2.md) — 历史稳定版 `v1.3.2` 发布说明；
 - [`releases/stable/1.3/release-v1.3.1.md`](releases/stable/1.3/release-v1.3.1.md) — 历史稳定版 `v1.3.1` 发布说明；
 - [`releases/stable/1.3/release-v1.3.0.md`](releases/stable/1.3/release-v1.3.0.md) — 历史稳定版 `v1.3.0` 发布说明；
 - [`releases/stable/1.3/CHANGELOG.md`](releases/stable/1.3/CHANGELOG.md) — 1.3.x 正式版变更日志；
@@ -73,4 +74,4 @@
 | 明确不做 | 包管理器识别（第三方 FFmpeg）、GUI/TUI、FFmpeg 自构建、私有制品库、后台自动更新服务（支持用户主动 `update`） |
 | 许可证 | GPL-3.0-only；nonfree FFmpeg 元数据可公开，二进制不可随公开 Release 分发 |
 | 质量门禁 | 独立 `lint`（gofmt / vet / actionlint v1.7.12 / goreleaser check / golangci-lint v2.16.0 含 gosec）+ `quality`（`gotestsum v1.13.0` / `testscript` / govulncheck v1.11.0 / fuzz）+ 4 平台原生 e2e（`windows-latest`/`ubuntu-latest`/`ubuntu-24.04-arm`/`macos-15`；pytest + syrupy + pyfakefs + pytest-mock + Faker + Robot + Bats）+ Syft SPDX SBOM + Build Provenance |
-| 当前基线 | **v1.3.2**（唯一受支持稳定版） |
+| 当前基线 | **v1.3.3**（唯一受支持稳定版） |
