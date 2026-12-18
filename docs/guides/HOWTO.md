@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.3.4` · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
+> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre2`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
 >
 > 照着「最短正确流程」走一遍即可用上 `ffmpeg`；如果遇到「装完了却 `ffmpeg: command not found`」，请直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
@@ -18,7 +18,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
-> - **裸二进制**（`one-more-ffmpeg-v1.3.4-windows-amd64.exe` / `one-more-ffmpeg-v1.3.4-linux-amd64` / `one-more-ffmpeg-v1.3.4-linux-arm64` / `one-more-ffmpeg-v1.3.4-darwin-arm64`）：开箱即用，
+> - **裸二进制**（以 `v1.4.0-pre2` 为例：`one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe` / `linux-amd64` / `linux-arm64` / `darwin-arm64`；稳定版将版本号替换为 `v1.3.5`）：开箱即用，
 > 且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
 > - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，
 > 完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`SERIES_CHANGELOG.md`）与 `man/one-more-ffmpeg.1`，
@@ -42,17 +42,17 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ## 2. 最短正确流程（Linux / macOS）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.3.4-linux-amd64`、
-`one-more-ffmpeg-v1.3.4-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.3.4-darwin-arm64`。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.4.0-pre2-linux-amd64`、
+`one-more-ffmpeg-v1.4.0-pre2-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.4.0-pre2-darwin-arm64`（稳定版将版本号替换为 `v1.3.5`）。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.3.4-linux-amd64
-alias omf=./one-more-ffmpeg-v1.3.4-linux-amd64
+chmod +x one-more-ffmpeg-v1.4.0-pre2-linux-amd64
+alias omf=./one-more-ffmpeg-v1.4.0-pre2-linux-amd64
 
 # 1) 确认能跑
 omf version
-# 期望：OneMoreFFmpeg 1.3.4 (...) linux/amd64 ...
+# 期望：OneMoreFFmpeg 1.4.0-pre2 (...) linux/amd64 ...
 
 # 推荐捷径（一键安装）：一条命令完成解析、下载、安装并写 bash/zsh/fish PATH/shim
 omf one-install
@@ -97,11 +97,11 @@ one-more-ffmpeg doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.3.4-windows-amd64.exe`，在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe`（稳定版为 `v1.3.5`），在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.3.4-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -374,10 +374,33 @@ omf update --json                # 机器可读输出；外部程序据此决定
 
 ---
 
-## 12. 下一步
+## 12. v1.4 新特性速览：结构化输出 v2、过滤与分页
+
+从 `v1.4.0-pre1` / `pre2` 起，除了保留 `--json`（v1 兼容）外，新增了面向脚本与 Agent 的 **v2 输出管线**（`--output-format`、`--detail`、`--where`、`--limit`、`--cursor`、`--output`）：
+
+```bash
+# 1) 按精简/标准/完整三档输出 v2 JSON（剥离冗余内层 data.schema）
+omf version --output-format json --detail compact
+omf provider list --output-format json --detail standard
+
+# 2) 用 --where 表达式过滤编码器并分页
+omf capabilities encoders --output-format json --where "media_type == 'video'" --limit 10
+
+# 3) 流式 NDJSON 输出（每行一个 meta/item/end 帧）或二进制 CBOR 原子写入文件
+omf capabilities encoders --output-format ndjson --detail compact --limit 5
+omf hardware --output-format cbor --detail full --output ./hardware.cbor
+```
+
+> 提示：向交互式终端直接打印二进制 `cbor` / `cbor-seq` 会被自动拦截，请通过管道或 `--output <文件>` 导出。
+> 如需在终端配合 `jq` 或 `ripgrep`（`rg`）进一步筛选 JSON/NDJSON，请自行手动安装并加入环境变量 `PATH`。
+
+---
+
+## 13. 下一步
 
 - 内置完整教程：`omf --usage`（或 `omf --in-detail-usage`）；查看单个一级命令用法：`omf capabilities --usage`、`omf --help one-install`
 - 完整使用手册：[`USAGE.md`](USAGE.md)
+- 迁移与回滚指南（含 `v1.3 → v1.4` 升级必读）：[`MIGRATION.md`](MIGRATION.md)
 - 能力探测、`inspect` 与 `batch`：[`CAPABILITIES.md`](../reference/CAPABILITIES.md)
 - 系统要求与权限模型：[`SYSTEM_REQUIREMENTS.md`](../reference/SYSTEM_REQUIREMENTS.md)
 - 全部错误码：[`ERROR_CODES.md`](../reference/ERROR_CODES.md)

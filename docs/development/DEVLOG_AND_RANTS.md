@@ -22,6 +22,8 @@
 - [v1.3.2 — 轨道互斥没拦截，RHEL 8 竟能拉 macOS 包](#v132--轨道互斥没拦截rhel-8-竟能拉-macos-包)
 - [v1.3.3 — 虚拟显示器冒充第二张 RTX 4060 与 PowerShell `.cmd` 垫片管道符惨案](#v133--虚拟显示器冒充第二张-rtx-4060-与-powershell-cmd-垫片管道符惨案)
 - [v1.3.4 — 安全审计收口：防篡改回滚、非 NTFS 显式告警与 Go 值拷贝暗坑](#v134--安全审计收口防篡改回滚非-ntfs-显式告警与-go-值拷贝暗坑)
+- [v1.3.5 — 为 v1.4 铺路：依赖全量升级、大文件拆分与统一接口收敛](#v135--为-v14-铺路依赖全量升级大文件拆分与统一接口收敛)
+- [v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、单体 E2E 拆分与 JSON Schema 现场抓虫](#v140-pre1--pre2--契约-v2-全面落地单体-e2e-拆分与-json-schema-现场抓虫)
 - [后续版本追加模板](#后续版本追加模板)
 
 ---
@@ -457,6 +459,25 @@
 
 ### 想骂 / 看啥不爽
 - **`staticcheck QF1001` 德摩根律真是一秒钟都不放过人**：本地跑完单测忘了全量跑一遍 `golangci-lint`，推上 CI 立马被教育了一回——以后任何新包提交前必须先在本地过一遍 `golangci-lint`！
+
+---
+
+## v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、单体 E2E 拆分与 JSON Schema 现场抓虫
+
+### 遇到的艰难与问题
+1. **`schemaForCommandV2` 没按点号切分 + `completion` 漏拦 `--output-format`**：`v1.4.0-pre1` 跑全命令随机 E2E 时立刻抓出两个漏网之鱼——子命令名 `provider.list` 用空白切分认不出 `provider` 前缀，直接掉进了默认信封；`rejectPlainTextUnderJSON` 只检查了 `--json`，碰到 `completion bash --output-format cbor` 直接放行吐了一屏纯文本。
+2. **E2E 单体文件迅速膨胀**：全命令（19 个顶层命令 + 38 个子命令）动态随机测试加上 `check-args` 随机 FFmpeg 表达式后，单个 `test_contract_v2_e2e.py` 越写越长，维护和定位失败成本明显抬高。
+3. **刚写完 JSON Schema 校验器，第一刀先砍到自己**：`v1.4.0-pre2` 接入 `jsonschema/v6` 运行时校验器后，自己手写的 `vectors_v2.json` 黄金向量顺手塞了 `timestamp`/`has_more` 还把流帧的 `item` 写成了 `data`、`seq` 从 `0` 起算，一跑单测当场被自己的 Schema 全部拦红！另外 Go 的 `fxamacker/cbor/v2` 解码嵌套对象到 `any` 时默认返回 `map[any]any` 而非 `map[string]any`，测试断言也顺便踩了一脚。
+4. **本地 pytest 跑错二进制吓人一跳**：刚改完扩展投影器跑 Python E2E，结果满屏 42 个红叉全报 `flag provided but not defined: -output-format`——仔细一看原来 `conftest.py` 认的是 `OMF_BINARY`（我顺手设成了 `OMF_BIN`），pytest 默默跑到了 `dist/` 里尘封已久的 `v1.3.5` 旧二进制上！
+
+### 怎么修的
+- **契约 v2 与投影器全覆盖**：`schemaForCommandV2` 改为按空格与 `.` 双切分；`rejectPlainTextUnderJSON` 同步拦截 `--output-format`；`v1.4.0-pre2` 补齐 8 个扩展投影器（`validate`、`provider list/add`、`env status/set`、`journal list`、`capabilities check-args`、`update`），统一剥离冗余内层 `data.schema` 并接入流式帧输出。
+- **正式 Schema / CDDL + 跨语言黄金向量**：落地 Draft 2020-12 `envelope_v2.schema.json` / `stream_frame_v2.schema.json`、RFC 8610 `contract_v2.cddl` 与 `go:embed` 运行时校验器，对齐 `vectors_v2.json` 并由 Go 1.27 与 Python 3.15（`orjson` + `cbor2` + `msgspec`）双向验证。
+- **测试模块化拆分**：把单体 `test_contract_v2_e2e.py` 拆为 `v2_helpers.py` + `test_contract_v2_{core,capabilities,lifecycle,vectors}_e2e.py`（共 5 个聚焦模块，48 项动态随机 E2E 全绿），并把 `jq`/`ripgrep` 明确为可选手动安装外部工具，保持核心零外部依赖。
+
+### 想骂 / 看啥不爽
+- **正式 JSON Schema 校验器真是治“手写顺手拍脑袋”的神药！** 要不是直接用 `jsonschema/v6` 严格锁死 `additionalProperties: false`，测试向量里多塞的 `timestamp` 和写岔的 `data`/`item` 根本发现不了，早晚在跨语言消费端炸雷。
+- **环境变量名 `OMF_BIN` vs `OMF_BINARY` 差四个字母，直接让你怀疑人生 10 秒钟**——看到旧版本 `v1.3.5` 报 `flag provided but not defined: -output-format` 那一刻真是又气又好笑。
 
 ---
 
