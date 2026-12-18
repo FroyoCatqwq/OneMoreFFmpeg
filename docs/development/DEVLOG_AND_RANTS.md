@@ -444,6 +444,22 @@
 
 ---
 
+## v1.3.5 — 为 v1.4 铺路：依赖全量升级、大文件拆分与统一接口收敛
+
+### 遇到的艰难与问题
+1. **大版本开干前先还技术债**：进入 v1.4 前盘点了一遍依赖和代码体积，发现 `official.go`（595 行）、`flags_filter.go`（561 行）、`help.go`（531 行）都已经偏胖，而且只读查询（`detect`/`hardware`/`capabilities`/`preflight`/`doctor`）散落在 `internal/cli/` 直接调 `feature/*`，将来 v1.4 做 Local Server 和 MCP 会被迫复制粘贴业务逻辑。
+2. **新库首推即撞 `staticcheck QF1001` 与 `expr` 命名类型坑**：`contractv2_test.go` 里一句 `if !(a && b)` 被 CI 上的 `golangci-lint` 抓出德摩根律告警；`expr-lang/expr` 直接跑在含自定义 `type ProbeState string` 的结构体上时相等比较返回 `false`；Python 侧 `msgspec` 不直接带 `msgspec.cbor`，需组合 `cbor2 + msgspec.convert`。
+
+### 怎么修的
+- **全量依赖升级 + 许可证零漏项**：升级 Go / Syft / Python 3.15 全量依赖，引入 `fxamacker/cbor/v2`、`modelcontextprotocol/go-sdk`、`expr-lang/expr` 及 `polars`/`cbor2`/`mcp`/`msgspec`/`polyfactory`/`mimesis`/`pytest-randomly`，同步从 `GOMODCACHE` 补齐 10 份上游许可证文本。
+- **架构收敛与大文件拆分**：拆出 `official/upstream.go`、`capabilities/flags_filter_media.go`、`capabilities/help_formats.go`；新增 `app.QueryService` 统一只读查询入口并接入 `cli/detect.go`、`cli/hardware.go`；新增 `provider.ReleaseSource` + `SourceRegistry` 统一构建源接口。
+- **面向 v1.4 的 Go 1.27 / Python 3.15 基础包**：落地 `internal/core/contractv2`（实测 CBOR 编码比 JSON 快约 2.15×、内存少约 66%）与 `test/e2e/contract_v2.py`，通过 `FilterEnvProvider` 让 `--where` 表达式直接使用规范 JSON 字段名。
+
+### 想骂 / 看啥不爽
+- **`staticcheck QF1001` 德摩根律真是一秒钟都不放过人**：本地跑完单测忘了全量跑一遍 `golangci-lint`，推上 CI 立马被教育了一回——以后任何新包提交前必须先在本地过一遍 `golangci-lint`！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

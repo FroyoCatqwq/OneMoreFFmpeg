@@ -7,8 +7,8 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
-	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 )
 
 func detectCommand() *urfave.Command {
@@ -24,15 +24,9 @@ func detectCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			detector := appdetect.New()
-			result, err := detector.Detect(ctx, opts)
+			data, err := app.DefaultQueryService().Detect(ctx, opts)
 			if err != nil {
 				return err
-			}
-			data := model.DetectData{
-				Schema:        model.DetectSchema,
-				Installations: result.Installations,
-				Errors:        result.Errors,
 			}
 			return writeResult(cmd, "detect", data, formatDetectHuman(data))
 		},

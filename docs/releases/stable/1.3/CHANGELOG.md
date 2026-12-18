@@ -2,6 +2,25 @@
 
 > 所属通道：`stable` · 分支系列：`1.3.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.3.x 预览演进记录：[`prerelease/1.3/CHANGELOG.md`](../../prerelease/1.3/CHANGELOG.md)
 
+## [1.3.5] — 2026-12-18
+
+`v1.3.5` 正式版：作为 `v1.4` 破坏性大版本开发前的架构整理与依赖升级基线版，保持 `v1.3.x` 对外 CLI 与 `onemoreffmpeg.*/v1` 契约 100% 向后兼容；同时完成全量依赖更新、大文件模块化拆分、统一查询服务与构建源接口收敛，并引入 Go 1.27 / Python 3.15 面向 v1.4 的契约与测试基础设施。
+
+> **即将到来的 v1.4 升级预告**：下一大版本 `v1.4` 将是一次不兼容旧版的破坏性更新（引入 `omf.*/v2` 数据契约、CBOR/NDJSON 流式协议、Local Server/Client IPC 与 MCP stdio 适配）。届时所有运行在 `1.3.x` 的环境均需重新安装并更新。
+
+### Changed
+- **全量依赖与工具链升级**：
+  - Go 直接依赖 `github.com/gabriel-vasile/mimetype` 升级至 `v1.4.17`，CI/发版工具 `Syft` 升级至 `v1.58.0`，Python 3.15 测试依赖清单全部抬升至最新已验证版本；
+  - 引入并校验 v1.4 核心 Go 依赖（`fxamacker/cbor/v2 v2.10.0`、`modelcontextprotocol/go-sdk v1.9.1`、`expr-lang/expr v1.18.2`）与 Python 3.15 测试/数据分析依赖（`polars`、`numpy`、`cbor2`、`mcp`、`msgspec`、`orjson`、`polyfactory`、`mimesis`、`pytest-randomly`），同步补齐 `THIRD_PARTY_NOTICES.md` 与 `third_party/licenses/` 全部上游许可证文本。
+- **架构收敛与大文件拆分（零破坏向后兼容）**：
+  - 新增 `internal/app/query.go`（统一只读查询服务 `app.QueryService`），并将 `cli/detect.go`、`cli/hardware.go` 接入统一应用服务边界，为 v1.4 CLI / Local Server / MCP 共享同一入口铺路；
+  - 新增 `internal/feature/provider/resolver.go`（统一 `provider.ReleaseSource` 接口与 Go 1.27 `iter.Seq` 注册表 `SourceRegistry`）；
+  - 拆分仓库体积最大的三个核心文件：`internal/feature/provider/official/official.go`（拆出 `upstream.go`）、`internal/feature/capabilities/flags_filter.go`（拆出 `flags_filter_media.go`）与 `internal/feature/capabilities/help.go`（拆出 `help_formats.go`）。
+
+### Added
+- **v1.4 Data Contract v2 内部契约基础包（`internal/core/contractv2/`）**：基于 Go 1.27 `encoding/json/v2`、`iter.Seq2`、`omitzero` 与 `fxamacker/cbor/v2` / `expr-lang/expr` 实现 `omf.*/v2` 模型、三档投影（`compact`/`standard`/`full`）、四态 `ProbeState` 及四格式（JSON/NDJSON/CBOR/CBOR-Seq）编解码与基准测试。
+- **Python 3.15 契约与真随机数据分析测试基础（`test/e2e/contract_v2.py`、`test/e2e/test_contract_v2_unit.py`）**：基于 PEP 695 泛型、`msgspec`、`cbor2`、`polars`、`polyfactory` 与 `secrets` OS 熵源真随机种子完成 v2 契约往返与流分析单测。
+
 ## [1.3.4] — 2026-12-18
 
 `v1.3.4` 正式版：基于 `v1.3.3` 全量代码审计，对 Windows 受管别名（`.exe` 硬链接 / `.cmd` 垫片）的路径白名单与文件身份核验进行全面安全加固，补齐非 NTFS 卷回退 `.cmd` 时的显式 `OMF-W1005` 告警提示，并明确自定义 URL 校验边界。
