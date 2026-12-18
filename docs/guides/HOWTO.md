@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre2`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
+> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre3`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
 >
 > 照着「最短正确流程」走一遍即可用上 `ffmpeg`；如果遇到「装完了却 `ffmpeg: command not found`」，请直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 

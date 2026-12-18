@@ -47,6 +47,40 @@ type ProviderSummaryView struct {
 	Redistributable *bool    `json:"redistributable,omitzero" cbor:"redistributable,omitempty"`
 }
 
+// FilterEnv exposes canonical wire field names for --where filtering on provider entries.
+func (v ProviderSummaryView) FilterEnv() map[string]any {
+	redist := false
+	if v.Redistributable != nil {
+		redist = *v.Redistributable
+	}
+	return map[string]any{
+		"id":              v.ID,
+		"repository":      v.Repository,
+		"channels":        v.Channels,
+		"variants":        v.Variants,
+		"linkages":        v.Linkages,
+		"redistributable": redist,
+	}
+}
+
+// ProjectProviderSummary projects a single model.ProviderSummary according to DetailLevel.
+func ProjectProviderSummary(p model.ProviderSummary, level DetailLevel) ProviderSummaryView {
+	pv := ProviderSummaryView{
+		ID:         p.ID,
+		Repository: p.Repository,
+	}
+	if level != DetailCompact && level != "" {
+		pv.Channels = slices.Clone(p.Channels)
+		pv.Variants = slices.Clone(p.Variants)
+		pv.Linkages = slices.Clone(p.Linkages)
+	}
+	if level == DetailFull {
+		r := p.Redistributable
+		pv.Redistributable = &r
+	}
+	return pv
+}
+
 // ProviderListView is the v2 projected payload for `provider list`.
 type ProviderListView struct {
 	Count     int                   `json:"count" cbor:"count"`
@@ -57,24 +91,66 @@ type ProviderListView struct {
 func ProjectProviderList(src model.ProviderListData, level DetailLevel) ProviderListView {
 	items := make([]ProviderSummaryView, 0, len(src.Providers))
 	for _, p := range src.Providers {
-		pv := ProviderSummaryView{
-			ID:         p.ID,
-			Repository: p.Repository,
-		}
-		if level != DetailCompact && level != "" {
-			pv.Channels = slices.Clone(p.Channels)
-			pv.Variants = slices.Clone(p.Variants)
-			pv.Linkages = slices.Clone(p.Linkages)
-		}
-		if level == DetailFull {
-			r := p.Redistributable
-			pv.Redistributable = &r
-		}
-		items = append(items, pv)
+		items = append(items, ProjectProviderSummary(p, level))
 	}
 	return ProviderListView{
 		Count:     len(items),
 		Providers: items,
+	}
+}
+
+// CheckView wraps model.Check with FilterEnv for --where filtering on validate/doctor checks.
+type CheckView struct {
+	Name   string `json:"name" cbor:"name"`
+	OK     bool   `json:"ok" cbor:"ok"`
+	Detail string `json:"detail,omitzero" cbor:"detail,omitempty"`
+}
+
+// FilterEnv exposes canonical wire field names for --where filtering on checks.
+func (v CheckView) FilterEnv() map[string]any {
+	return map[string]any{
+		"name":   v.Name,
+		"ok":     v.OK,
+		"detail": v.Detail,
+	}
+}
+
+// ProjectCheck projects model.Check into CheckView.
+func ProjectCheck(c model.Check, _ DetailLevel) CheckView {
+	return CheckView{Name: c.Name, OK: c.OK, Detail: c.Detail}
+}
+
+// JournalEntryView wraps model.JournalEntry with FilterEnv for --where filtering.
+type JournalEntryView struct {
+	ID        string `json:"id" cbor:"id"`
+	Action    string `json:"action" cbor:"action"`
+	Status    string `json:"status" cbor:"status"`
+	Target    string `json:"target,omitzero" cbor:"target,omitempty"`
+	CreatedAt string `json:"created_at" cbor:"created_at"`
+	UpdatedAt string `json:"updated_at,omitzero" cbor:"updated_at,omitempty"`
+}
+
+// FilterEnv exposes canonical wire field names for --where filtering on journal records.
+func (v JournalEntryView) FilterEnv() map[string]any {
+	return map[string]any{
+		"id":         v.ID,
+		"action":     v.Action,
+		"status":     v.Status,
+		"target":     v.Target,
+		"created_at": v.CreatedAt,
+		"updated_at": v.UpdatedAt,
+	}
+}
+
+// ProjectJournalEntry projects model.JournalEntry into JournalEntryView.
+func ProjectJournalEntry(e model.JournalEntry, _ DetailLevel) JournalEntryView {
+	return JournalEntryView{
+		ID:        e.ID,
+		Action:    e.Action,
+		Status:    e.Status,
+		Target:    e.Target,
+		CreatedAt: e.CreatedAt,
+		UpdatedAt: e.UpdatedAt,
 	}
 }
 
@@ -197,6 +273,42 @@ type CheckArgsResultView struct {
 	RawProbeStderr   string                      `json:"raw_probe_stderr,omitzero" cbor:"raw_probe_stderr,omitempty"`
 }
 
+// FilterEnv exposes canonical wire field names for --where filtering on check-args results.
+func (v CheckArgsResultView) FilterEnv() map[string]any {
+	return map[string]any{
+		"index":             v.Index,
+		"command":           v.Command,
+		"valid":             v.Valid,
+		"static_valid":      v.StaticValid,
+		"probe_status":      v.ProbeStatus,
+		"mode":              v.Mode,
+		"probe_duration_ms": v.ProbeDurationMs,
+	}
+}
+
+// ProjectCheckArgsResult projects one CheckArgsCommandResult according to DetailLevel.
+func ProjectCheckArgsResult(r model.CheckArgsCommandResult, level DetailLevel) CheckArgsResultView {
+	rv := CheckArgsResultView{
+		Index:       r.Index,
+		Command:     r.Command,
+		Valid:       r.Valid,
+		StaticValid: r.StaticValid,
+		ProbeStatus: r.ProbeStatus,
+		Diagnostics: slices.Clone(r.Diagnostics),
+	}
+	if level != DetailCompact && level != "" {
+		rv.Mode = r.Mode
+		rv.SuggestedCommand = r.SuggestedCommand
+		rv.ProbeDurationMs = r.ProbeDurationMs
+		rv.ProbeStderr = r.ProbeStderr
+	}
+	if level == DetailFull {
+		rv.ProbeCommand = r.ProbeCommand
+		rv.RawProbeStderr = truncateString(r.RawProbeStderr, MaxFullRawStderrBytes)
+	}
+	return rv
+}
+
 // CapabilityCheckArgsView is the v2 projected payload for `capabilities check-args`.
 type CapabilityCheckArgsView struct {
 	Total          int                   `json:"total" cbor:"total"`
@@ -213,25 +325,7 @@ type CapabilityCheckArgsView struct {
 func ProjectCapabilityCheckArgs(src model.CapabilityCheckArgsData, level DetailLevel) CapabilityCheckArgsView {
 	results := make([]CheckArgsResultView, 0, len(src.Results))
 	for _, r := range src.Results {
-		rv := CheckArgsResultView{
-			Index:       r.Index,
-			Command:     r.Command,
-			Valid:       r.Valid,
-			StaticValid: r.StaticValid,
-			ProbeStatus: r.ProbeStatus,
-			Diagnostics: slices.Clone(r.Diagnostics),
-		}
-		if level != DetailCompact && level != "" {
-			rv.Mode = r.Mode
-			rv.SuggestedCommand = r.SuggestedCommand
-			rv.ProbeDurationMs = r.ProbeDurationMs
-			rv.ProbeStderr = r.ProbeStderr
-		}
-		if level == DetailFull {
-			rv.ProbeCommand = r.ProbeCommand
-			rv.RawProbeStderr = truncateString(r.RawProbeStderr, MaxFullRawStderrBytes)
-		}
-		results = append(results, rv)
+		results = append(results, ProjectCheckArgsResult(r, level))
 	}
 	view := CapabilityCheckArgsView{
 		Total:   src.Total,

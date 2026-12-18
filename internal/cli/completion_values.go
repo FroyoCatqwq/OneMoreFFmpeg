@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/martinriedl"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/official"
@@ -19,6 +20,45 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		cmdName = cmd.Name
 	}
 	switch flagName {
+	case "--output-format":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"text", "human-readable text output (default; supports --where/--limit/--detail)"},
+			{"json", "v2 single JSON envelope (omf.*/v2)"},
+			{"ndjson", "v2 streaming newline-delimited JSON frames"},
+			{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope"},
+			{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames"},
+		})
+		return true
+	case "--detail":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"compact", "minimal high-signal fields"},
+			{"standard", "balanced everyday fields"},
+			{"full", "all fields including extended diagnostics"},
+		})
+		return true
+	case "--limit":
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"5", "return up to 5 items"},
+			{"10", "return up to 10 items"},
+			{"20", "return up to 20 items"},
+			{"50", "return up to 50 items"},
+			{"100", "return up to 100 items"},
+		})
+		return true
+	case "--where":
+		cmdKey := completionCommandKey(cmd)
+		if guide, ok := contractv2.WhereFieldGuide(cmdKey); ok {
+			items := make([][2]string, 0, len(guide.Examples)+len(guide.Fields))
+			for _, ex := range guide.Examples {
+				items = append(items, [2]string{ex, "example expr filter for " + cmdKey})
+			}
+			for _, f := range guide.Fields {
+				items = append(items, [2]string{f, "filterable field for " + cmdKey})
+			}
+			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
+			return true
+		}
+		return false
 	case "--log-level":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"error", "only log errors"},
@@ -527,4 +567,25 @@ func printFlagsCompletions(cmd *urfave.Command, cmdName, inlinePrefix, prefix st
 		}
 	}
 	printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
+}
+
+func completionCommandKey(cmd *urfave.Command) string {
+	if cmd == nil {
+		return ""
+	}
+	lineage := cmd.Lineage()
+	parts := make([]string, 0, len(lineage))
+	for i := len(lineage) - 1; i >= 0; i-- {
+		node := lineage[i]
+		if node == nil || node == cmd.Root() {
+			continue
+		}
+		if node.Name != "" {
+			parts = append(parts, node.Name)
+		}
+	}
+	if len(parts) == 0 {
+		return cmd.Name
+	}
+	return strings.Join(parts, " ")
 }

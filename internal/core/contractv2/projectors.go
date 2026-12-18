@@ -70,7 +70,10 @@ func (v InstallationView) FilterEnv() map[string]any {
 		"version":     v.Version,
 		"status":      v.Status,
 		"ffmpeg":      v.FFmpeg,
+		"ffprobe":     v.FFprobe,
+		"ffplay":      v.FFplay,
 		"root_dir":    v.RootDir,
+		"sources":     v.Sources,
 		"fingerprint": v.Fingerprint,
 	}
 }
@@ -158,6 +161,10 @@ type GPUView struct {
 
 // FilterEnv exposes canonical wire field names for --where filtering on GPUs.
 func (v GPUView) FilterEnv() map[string]any {
+	var accessible any
+	if v.Accessible != nil {
+		accessible = *v.Accessible
+	}
 	return map[string]any{
 		"index":              v.Index,
 		"name":               v.Name,
@@ -165,6 +172,7 @@ func (v GPUView) FilterEnv() map[string]any {
 		"kind":               v.Kind,
 		"dedicated_vram_mib": v.DedicatedVRAMMiB,
 		"driver_version":     v.DriverVersion,
+		"accessible":         accessible,
 	}
 }
 
@@ -348,7 +356,7 @@ func ConvertCapabilityEntries(kind string, entries []model.CapabilityEntry) []Ca
 		out = append(out, CapabilityRecord{
 			Name:        e.Name,
 			Kind:        kind,
-			MediaType:   inferCapabilityMediaType(e.Flags),
+			MediaType:   inferCapabilityMediaType(kind, e.Flags, e.Description),
 			Hardware:    hw,
 			Description: e.Description,
 			Flags:       e.Flags,
@@ -579,6 +587,53 @@ func FilterAndPaginate[T any, V any](
 	return page, nextCursor, totalMatched, nil
 }
 
+// FilterSliceIndices returns the paginated original indices of items matching filter,
+// always evaluating predicates against DetailFull views so compact projection never hides fields.
+func FilterSliceIndices[T any, V any](
+	items []T,
+	projector Projector[T, V],
+	filter *Filter,
+	limit int,
+	cursor string,
+) ([]int, string, int, error) {
+	offset := 0
+	if strings.TrimSpace(cursor) != "" {
+		parsed, err := strconv.Atoi(strings.TrimSpace(cursor))
+		if err != nil || parsed < 0 {
+			return nil, "", 0, fmt.Errorf("invalid cursor %q: expected non-negative integer offset", cursor)
+		}
+		offset = parsed
+	}
+	if limit < 0 {
+		return nil, "", 0, fmt.Errorf("invalid limit %d: must be >= 0", limit)
+	}
+
+	matched := make([]int, 0, len(items))
+	for i, item := range items {
+		if filter != nil {
+			ok, err := filter.Match(projector(item, DetailFull))
+			if err != nil {
+				return nil, "", 0, err
+			}
+			if !ok {
+				continue
+			}
+		}
+		matched = append(matched, i)
+	}
+	totalMatched := len(matched)
+	if offset >= totalMatched {
+		return []int{}, "", totalMatched, nil
+	}
+	page := matched[offset:]
+	nextCursor := ""
+	if limit > 0 && len(page) > limit {
+		page = page[:limit]
+		nextCursor = strconv.Itoa(offset + limit)
+	}
+	return page, nextCursor, totalMatched, nil
+}
+
 func convertWarnings(src []model.Warning) []Warning {
 	if len(src) == 0 {
 		return nil
@@ -594,19 +649,46 @@ func convertWarnings(src []model.Warning) []Warning {
 	return out
 }
 
-func inferCapabilityMediaType(flags string) string {
-	if flags == "" {
+func inferCapabilityMediaType(kind, flags, description string) string {
+	lowerFlags := strings.ToLower(flags)
+	switch kind {
+	case "encoders", "decoders", "codecs":
+		switch {
+		case strings.Contains(lowerFlags, "video"):
+			return "video"
+		case strings.Contains(lowerFlags, "audio"):
+			return "audio"
+		case strings.Contains(lowerFlags, "subtitle"):
+			return "subtitle"
+		case strings.Contains(lowerFlags, "data codec"):
+			return "data"
+		}
+		if flags != "" && !strings.Contains(flags, " ") {
+			idx := 0
+			if kind == "codecs" && len(flags) >= 3 {
+				idx = 2
+			}
+			switch flags[idx] {
+			case 'V':
+				return "video"
+			case 'A':
+				return "audio"
+			case 'S':
+				return "subtitle"
+			case 'D':
+				return "data"
+			}
+		}
 		return ""
-	}
-	switch flags[0] {
-	case 'V':
-		return "video"
-	case 'A':
-		return "audio"
-	case 'S':
-		return "subtitle"
-	case 'D':
-		return "data"
+	case "filters":
+		lowerDesc := strings.ToLower(description)
+		switch {
+		case strings.Contains(lowerDesc, "video"):
+			return "video"
+		case strings.Contains(lowerDesc, "audio"):
+			return "audio"
+		}
+		return ""
 	default:
 		return ""
 	}

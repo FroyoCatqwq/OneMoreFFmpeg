@@ -236,7 +236,7 @@ func FuzzProjectCapabilityAndFilter(f *testing.F) {
 		rec := CapabilityRecord{
 			Name:        name,
 			Kind:        "encoders",
-			MediaType:   inferCapabilityMediaType(flags),
+			MediaType:   inferCapabilityMediaType("encoders", flags, desc),
 			Hardware:    inferCapabilityHardwareState("encoders", name, flags),
 			Description: desc,
 			Flags:       flags,

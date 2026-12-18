@@ -1,6 +1,6 @@
 # 迁移与回滚指南
 
-> **文档定位**：数据目录、跨版本升级注意事项与异常恢复速查 · **适用版本**：`v1.3.x` / `v1.4.0-pre2` · **版本规范**：[`VERSIONING.md`](../reference/VERSIONING.md)
+> **文档定位**：数据目录、跨版本升级注意事项与异常恢复速查 · **适用版本**：`v1.3.x` / `v1.4.0-pre3` · **版本规范**：[`VERSIONING.md`](../reference/VERSIONING.md)
 
 CLI 外部契约按主/次版本分阶段演进：在 `v1.4.0-pre2` 预览阶段，传统 `--json` 仍保留 `onemoreffmpeg.result/v1` 兼容，同时通过 `--output-format` 全面启用新版数据契约 v2（`omf.*/v2`）。
 

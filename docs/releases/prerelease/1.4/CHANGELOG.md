@@ -4,6 +4,23 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre3] - 2026-12-18
+
+### 修复（Fixed）
+- **人类可读文本视图全面接入 v2 过滤与分页管线（`internal/cli/v2_human.go`、`internal/cli/json.go`）**：修复 `--output-format text`（及默认文本输出）忽略 `--where`、`--limit`、`--cursor`、`--detail compact|standard|full` 与 `--output <path>` 的问题；现在 `capabilities`、`provider list`、`detect`、`hardware`、`preflight`、`validate`、`doctor`、`journal list`、`capabilities check-args` 在人类可读文本视图下均可正常过滤、分页（含 `cursor: <next>` 翻页提示）与原子写文件，并能与 `--match`、`--flags`、`--compact` 无缝组合。
+- **修复 `compact` 投影与 `--where` 顺序倒置 Bug（`internal/core/contractv2/projection.go`）**：修复 `ProjectSlice` 先按 `--detail compact` 裁剪字段再执行 `--where` 导致 `media_type` / `channels` / `description` / `flags` 为空而静默返回 0 条的缺陷；现在统一先基于完整记录（`DetailFull`）评估 `--where`，再按目标 `--detail` 级别投影输出。
+- **修复 `capabilities` 媒体类型推断错误（`internal/core/contractv2/projectors.go`）**：修复 `inferCapabilityMediaType` 仅凭首字母 `'D'` 将所有 `demuxers`（`"Demuxing supported"`）误判为 `media_type="data"`、以及 `codecs`（`"Decoding supported, ..., Video codec"`）无法识别 `video`/`audio`/`subtitle` 的问题。
+- **严格 `--where` 字段校验与可用字段提示（`internal/core/contractv2/filter_meta.go`、`codec.go`、`v2_output.go`）**：新增 `CompileFilterForCommand` 按命令白名单 Schema 严格校验 `--where` 表达式字段名，输入未知字段（如 `provider list --where "flag == 'x'"`）立即返回 `OMF-E1001` 并附带该命令全部可用字段与 `expr` 示例；对不支持列表过滤的命令（如 `version`、`provider add`、`env`、`update`）显式拒绝 `--where`（返回 `OMF-E1001`）。
+- **全命令补齐 v2 全局标志动态 Shell 补全（`internal/cli/completion_values.go`）**：为 `--output-format`（`text|json|ndjson|cbor|cbor-seq`）、`--detail`（`compact|standard|full`）、`--limit` 以及按当前子命令动态生成的 `--where` 字段与 `expr` 示例补齐动态自动补全（修复 `one-more-ffmpeg provider list --output-format` 等子命令无法 Tab 补全的问题）。
+
+### 测试（Tests）
+- 新增 Go 单元测试 `internal/cli/v2_human_and_completion_test.go`（覆盖文本视图过滤/分页/原子输出、`compact`+`--where`、未知字段提示与非过滤命令拦截、子命令动态补全）。
+- 新增模块化 Python 3.15 E2E 测试 `test/e2e/test_contract_v2_human_and_completion_e2e.py`（12 项新增用例，Contract v2 E2E 总计 64/64 通过）。
+
+### 升级说明（Upgrade Notes）
+- 本版本为 `v1.4.0` 第三个预览版（仅发布在 `master` 分支与 GitHub Pre-Release，`stable` 分支仍保持在 `v1.3.5`）。
+- 已有 `v1.3.x` 或 `v1.4.0-pre1/pre2` 用户可通过重新下载对应平台产物或执行 `one-more-ffmpeg update --prerelease --apply` 更新。
+
 ## [1.4.0-pre2] - 2026-12-18
 
 ### 新增（Added）

@@ -216,6 +216,20 @@ func CompileFilter(source string) (*Filter, error) {
 	return &Filter{source: source, program: program}, nil
 }
 
+// CompileFilterForCommand compiles a boolean --where expression with strict field
+// validation against the canonical wire schema for command (when known).
+func CompileFilterForCommand(command, source string) (*Filter, error) {
+	guide, ok := WhereFieldGuide(command)
+	if !ok || len(guide.Schema) == 0 {
+		return CompileFilter(source)
+	}
+	program, err := expr.Compile(source, expr.Env(guide.Schema), expr.AsBool())
+	if err != nil {
+		return nil, fmt.Errorf("compile filter %q: %w", source, err)
+	}
+	return &Filter{source: source, program: program}, nil
+}
+
 // FilterEnvProvider allows projected views to expose a JSON-keyed primitive
 // map for --where expression evaluation.
 type FilterEnvProvider interface {

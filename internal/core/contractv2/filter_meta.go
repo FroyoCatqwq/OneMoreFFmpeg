@@ -1,0 +1,174 @@
+package contractv2
+
+import "strings"
+
+// WhereGuide describes the canonical --where fields, typed schema, and example expr predicates for a command.
+type WhereGuide struct {
+	Fields   []string
+	Examples []string
+	Schema   map[string]any
+}
+
+// WhereFieldGuide returns available --where fields and example expressions for a CLI command.
+// The second return value is false when the command does not support list --where filtering.
+func WhereFieldGuide(command string) (WhereGuide, bool) {
+	fields := strings.FieldsFunc(strings.TrimSpace(strings.ToLower(command)), func(r rune) bool {
+		return r == ' ' || r == '.' || r == '\t'
+	})
+	if len(fields) == 0 {
+		return WhereGuide{}, false
+	}
+	if fields[0] == "capabilities" && len(fields) >= 2 && (fields[1] == "check-args" || fields[1] == "check_args") {
+		return WhereGuide{
+			Fields: []string{"index", "command", "valid", "static_valid", "probe_status", "mode", "probe_duration_ms"},
+			Examples: []string{
+				`valid == false`,
+				`probe_status == 'failed'`,
+				`command contains 'libx264'`,
+			},
+			Schema: map[string]any{
+				"index":             0,
+				"command":           "",
+				"valid":             false,
+				"static_valid":      false,
+				"probe_status":      "",
+				"mode":              "",
+				"probe_duration_ms": int64(0),
+			},
+		}, true
+	}
+	switch fields[0] {
+	case "capabilities", "encoders", "decoders", "codecs", "filters", "formats",
+		"muxers", "demuxers", "devices", "hwaccels", "protocols", "bsfs",
+		"pix-fmts", "layouts", "sample-fmts", "buildconf":
+		return WhereGuide{
+			Fields: []string{"name", "kind", "media_type", "hardware", "hwaccel", "description", "flags", "raw_line"},
+			Examples: []string{
+				`media_type == 'audio'`,
+				`media_type == 'video' && hwaccel == true`,
+				`name contains '264'`,
+			},
+			Schema: map[string]any{
+				"name":        "",
+				"kind":        "",
+				"media_type":  "",
+				"hardware":    "",
+				"hwaccel":     any(nil),
+				"description": "",
+				"flags":       "",
+				"raw_line":    "",
+			},
+		}, true
+	case "provider":
+		return WhereGuide{
+			Fields: []string{"id", "repository", "channels", "variants", "linkages", "redistributable"},
+			Examples: []string{
+				`id == 'official'`,
+				`'stable' in channels`,
+				`redistributable == true`,
+			},
+			Schema: map[string]any{
+				"id":              "",
+				"repository":      "",
+				"channels":        []string{},
+				"variants":        []string{},
+				"linkages":        []string{},
+				"redistributable": false,
+			},
+		}, true
+	case "detect":
+		return WhereGuide{
+			Fields: []string{"id", "version", "status", "ffmpeg", "ffprobe", "ffplay", "root_dir", "sources", "fingerprint"},
+			Examples: []string{
+				`status == 'ok'`,
+				`'path' in sources`,
+				`version contains '8.'`,
+			},
+			Schema: map[string]any{
+				"id":          "",
+				"version":     "",
+				"status":      "",
+				"ffmpeg":      "",
+				"ffprobe":     "",
+				"ffplay":      "",
+				"root_dir":    "",
+				"sources":     []string{},
+				"fingerprint": "",
+			},
+		}, true
+	case "hardware":
+		return WhereGuide{
+			Fields: []string{"index", "name", "vendor", "kind", "dedicated_vram_mib", "driver_version", "accessible"},
+			Examples: []string{
+				`vendor == 'nvidia'`,
+				`kind == 'discrete' && dedicated_vram_mib >= 4096`,
+			},
+			Schema: map[string]any{
+				"index":              0,
+				"name":               "",
+				"vendor":             "",
+				"kind":               "",
+				"dedicated_vram_mib": uint64(0),
+				"driver_version":     "",
+				"accessible":         any(nil),
+			},
+		}, true
+	case "preflight":
+		return WhereGuide{
+			Fields: []string{"kind", "name", "backend", "declared", "verified", "status", "failure_reason"},
+			Examples: []string{
+				`status == 'supported'`,
+				`verified == true && kind == 'encoder'`,
+			},
+			Schema: map[string]any{
+				"kind":           "",
+				"name":           "",
+				"backend":        "",
+				"declared":       false,
+				"verified":       false,
+				"status":         "",
+				"failure_reason": "",
+			},
+		}, true
+	case "validate", "doctor":
+		return WhereGuide{
+			Fields: []string{"name", "ok", "detail"},
+			Examples: []string{
+				`ok == false`,
+				`name contains 'ffmpeg'`,
+			},
+			Schema: map[string]any{
+				"name":   "",
+				"ok":     false,
+				"detail": "",
+			},
+		}, true
+	case "journal":
+		return WhereGuide{
+			Fields: []string{"id", "action", "status", "target", "created_at", "updated_at"},
+			Examples: []string{
+				`status == 'pending'`,
+				`action == 'install'`,
+			},
+			Schema: map[string]any{
+				"id":         "",
+				"action":     "",
+				"status":     "",
+				"target":     "",
+				"created_at": "",
+				"updated_at": "",
+			},
+		}, true
+	default:
+		return WhereGuide{}, false
+	}
+}
+
+// FormatWhereHint formats a concise human-readable hint listing available --where fields and examples.
+func FormatWhereHint(command string) string {
+	guide, ok := WhereFieldGuide(command)
+	if !ok {
+		return "supported commands for --where: capabilities, provider list, detect, hardware, preflight, validate, doctor, journal list"
+	}
+	return "available fields: " + strings.Join(guide.Fields, ", ") + " (e.g. " + strings.Join(guide.Examples, " | ") + ")"
+}

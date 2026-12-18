@@ -7,6 +7,9 @@ type Projector[T any, V any] func(src T, level DetailLevel) V
 
 // ProjectSlice projects all items in items using projector and optional filter,
 // yielding matching projected views lazily via Go 1.27 iter.Seq2.
+//
+// Filtering always evaluates against DetailFull so compact/standard output
+// projection never strips fields referenced by --where predicates.
 func ProjectSlice[T any, V any](
 	items []T,
 	level DetailLevel,
@@ -15,9 +18,9 @@ func ProjectSlice[T any, V any](
 ) iter.Seq2[V, error] {
 	return func(yield func(V, error) bool) {
 		for _, item := range items {
-			view := projector(item, level)
 			if filter != nil {
-				ok, err := filter.Match(view)
+				matchTarget := projector(item, DetailFull)
+				ok, err := filter.Match(matchTarget)
 				if err != nil {
 					var zero V
 					yield(zero, err)
@@ -27,6 +30,7 @@ func ProjectSlice[T any, V any](
 					continue
 				}
 			}
+			view := projector(item, level)
 			if !yield(view, nil) {
 				return
 			}

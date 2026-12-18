@@ -24,6 +24,7 @@
 - [v1.3.4 — 安全审计收口：防篡改回滚、非 NTFS 显式告警与 Go 值拷贝暗坑](#v134--安全审计收口防篡改回滚非-ntfs-显式告警与-go-值拷贝暗坑)
 - [v1.3.5 — 为 v1.4 铺路：依赖全量升级、大文件拆分与统一接口收敛](#v135--为-v14-铺路依赖全量升级大文件拆分与统一接口收敛)
 - [v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、单体 E2E 拆分与 JSON Schema 现场抓虫](#v140-pre1--pre2--契约-v2-全面落地单体-e2e-拆分与-json-schema-现场抓虫)
+- [v1.4.0-pre3 — 人类视图惨遭绕过、`compact` 先裁后滤与 `expr` 静默吃掉未知字段](#v140-pre3--人类视图惨遭绕过compact-先裁后滤与-expr-静默吃掉未知字段)
 - [后续版本追加模板](#后续版本追加模板)
 
 ---
@@ -478,6 +479,27 @@
 ### 想骂 / 看啥不爽
 - **正式 JSON Schema 校验器真是治“手写顺手拍脑袋”的神药！** 要不是直接用 `jsonschema/v6` 严格锁死 `additionalProperties: false`，测试向量里多塞的 `timestamp` 和写岔的 `data`/`item` 根本发现不了，早晚在跨语言消费端炸雷。
 - **环境变量名 `OMF_BIN` vs `OMF_BINARY` 差四个字母，直接让你怀疑人生 10 秒钟**——看到旧版本 `v1.3.5` 报 `flag provided but not defined: -output-format` 那一刻真是又气又好笑。
+
+---
+
+## v1.4.0-pre3 — 人类视图惨遭绕过、`compact` 先裁后滤与 `expr` 静默吃掉未知字段
+
+### 遇到的艰难与问题
+1. **`--output-format text` 直接跳过整条 v2 过滤分页管线**：用户真实手测敲出 `one-more-ffmpeg capabilities encoders --output-format text --detail full --where "media_type == 'audio'" --limit 5`，结果哗啦啦吐出 235 条含 `Video` 的编码器——因为 `v2OutputFormat` 遇到 `text` 直接返回 `false`，导致 `--where`/`--limit`/`--cursor`/`--detail`/`--output` 在人类视图下完全失效。
+2. **`ProjectSlice` 先投影再过滤，`compact` 直接把 `--where` 干成 0 条**：`ProjectSlice` 先执行 `projector(item, DetailCompact)` 把 `media_type`、`description`、`flags`、`channels` 全裁剪空，再喂给 `filter.Match`，用户在默认 `compact` 下写 `media_type == 'audio'` 永远匹配不到。
+3. **`demuxers` 被首字母 `'D'` 误判成 `data` 媒体类型**：`inferCapabilityMediaType` 看到 `flags[0] == 'D'` 就标成 `data`，结果 `"Demuxing supported"` 全员躺枪；同时 `codecs` 里 `"Video codec"` 也没识别出来。
+4. **`expr-lang/expr` 无 Schema 编译时静默把未知字段当 `nil`**：用户在 `provider list --where "flag == 'x'"` 填错字段名时，因为没给 `expr.Compile` 传 `expr.Env(schema)`，表达式悄悄求成 `nil == 'x'`（`false`）返回 0 条结果，完全不报错也不提示到底有哪些字段能用。
+5. **动态自动补全漏掉 v2 全局标志**：`provider list --output-format <Tab>`、`--detail <Tab>`、`--where <Tab>` 均未注册动态补全，用户根本猜不到有哪些可选值和可用 `expr` 字段。
+
+### 怎么修的
+- 新增 `internal/cli/v2_human.go`，把所有列表命令的人类可读 `text` 视图统一接入 `--where`/`--limit`/`--cursor`/`--detail`/`--output` 管线，并与 `--match`、`--flags`、`--compact` 无缝叠加。
+- 修正 `ProjectSlice` 为「先基于 `DetailFull` 求值 `--where`，再投影到目标 `DetailLevel`」；重写 `inferCapabilityMediaType` 按 `kind` + 描述文本精确区分 `encoders`/`codecs`/`filters`/`demuxers`。
+- 新增 `internal/core/contractv2/filter_meta.go` 作为单一事实源，提供 `WhereFieldGuide`、`FormatWhereHint` 与 `CompileFilterForCommand`（严格 `expr.Env(schema)` 字段校验），未知字段直接报 `OMF-E1001` 并附带全部可用字段与示例；非过滤命令（`version`/`env`/`update` 等）直接拒绝 `--where`。
+- 在 `internal/cli/completion_values.go` 注册 `--output-format`、`--detail`、`--limit` 与按子命令自适应的 `--where` 动态补全；新增 Go 单测与 `test/e2e/test_contract_v2_human_and_completion_e2e.py`（64/64 E2E 全绿）。
+
+### 想骂 / 看啥不爽
+- **永远不要只测 JSON/CBOR 忘了测默认 `text` 人类视图！** 机器接口写得天花乱坠，人类一敲 `--output-format text --where ... --limit 5` 直接给你吐 235 行，当场社死。
+- **`expr.Compile(src, expr.AsBool())` 不给 `expr.Env` 居然对未定义变量默默求成 `nil` 而不报错**——用户打错一个字段名直接 0 结果还没任何提示，简直是 UX 杀手，必须用命令级 Schema 锁死！
 
 ---
 

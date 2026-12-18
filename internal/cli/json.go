@@ -215,13 +215,14 @@ func v2FormatEnabled(cmd *urfave.Command) bool {
 }
 
 func v2OutputOptionsFrom(cmd *urfave.Command, format contractv2.WireFormat) v2OutputOptions {
-	detail, _ := stringFlagFromChain(cmd, "detail")
+	detail, detailSet := stringFlagFromChain(cmd, "detail")
 	whereExpr, _ := stringFlagFromChain(cmd, "where")
 	cursor, _ := stringFlagFromChain(cmd, "cursor")
 	outputPath, _ := stringFlagFromChain(cmd, "output")
 	return v2OutputOptions{
 		Format:     format,
 		Detail:     detail,
+		DetailSet:  detailSet,
 		Where:      whereExpr,
 		Limit:      intFlagFromChain(cmd, "limit"),
 		Cursor:     cursor,
@@ -274,6 +275,10 @@ func writeResult(cmd *urfave.Command, command string, data any, human string) er
 		return writeResultV2(writerFor(cmd), command, data, v2OutputOptionsFrom(cmd, format))
 	}
 	if !jsonEnabled(cmd) {
+		opts := v2OutputOptionsFrom(cmd, "")
+		if hasV2HumanTransforms(opts) {
+			return writeHumanResultV2(writerFor(cmd), command, data, human, opts, compactEnabled(cmd))
+		}
 		rendered := human
 		if compactEnabled(cmd) {
 			rendered = output.CompactHumanOutput(human)

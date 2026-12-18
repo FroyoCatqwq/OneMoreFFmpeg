@@ -1,6 +1,6 @@
 # 安装 OneMoreFFmpeg
 
-> **文档定位**：下载、校验与自更新快速入口 · **当前稳定版**：[`v1.3.5`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.3.5) · **最新预览版**：[`v1.4.0-pre2`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.4.0-pre2) · **全部版本与变更**：[`CHANGELOG.md`](../releases/CHANGELOG.md) / [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
+> **文档定位**：下载、校验与自更新快速入口 · **当前稳定版**：[`v1.3.5`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.3.5) · **最新预览版**：[`v1.4.0-pre3`](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/tag/v1.4.0-pre3) · **全部版本与变更**：[`CHANGELOG.md`](../releases/CHANGELOG.md) / [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 
 所有产物由 GitHub Actions 从源码以 `CGO_ENABLED=0`（`GOAMD64=v2` / `GOARM64=v8.0`）构建，附带 `SHA256SUMS.txt`、Syft SPDX SBOM（`*.spdx.json`）与 GitHub Build Provenance。
 

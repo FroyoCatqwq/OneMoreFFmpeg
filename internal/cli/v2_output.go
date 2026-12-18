@@ -18,6 +18,7 @@ import (
 type v2OutputOptions struct {
 	Format     contractv2.WireFormat
 	Detail     string
+	DetailSet  bool
 	Where      string
 	Limit      int
 	Cursor     string
@@ -115,9 +116,10 @@ func writeResultV2(target io.Writer, command string, data any, opts v2OutputOpti
 
 	var filter *contractv2.Filter
 	if opts.Where != "" {
-		filter, err = contractv2.CompileFilter(opts.Where)
+		filter, err = contractv2.CompileFilterForCommand(command, opts.Where)
 		if err != nil {
-			return apperrors.New(apperrors.E1001, err.Error())
+			return apperrors.New(apperrors.E1001, err.Error()).
+				WithCause(contractv2.FormatWhereHint(command))
 		}
 	}
 
@@ -145,7 +147,8 @@ func writeSingleResultV2(
 ) error {
 	schema, projected, nextCursor, err := projectSingleDataV2(command, data, detail, filter, limit, cursor)
 	if err != nil {
-		return apperrors.New(apperrors.E1001, err.Error())
+		return apperrors.New(apperrors.E1001, err.Error()).
+			WithCause(contractv2.FormatWhereHint(command))
 	}
 	env, err := contractv2.NewOK(schema, command, detail, projected)
 	if err != nil {
@@ -183,7 +186,8 @@ func writeStreamResultV2(
 ) error {
 	schema, items, nextCursor, err := projectStreamItemsV2(command, data, detail, filter, limit, cursor)
 	if err != nil {
-		return apperrors.New(apperrors.E1001, err.Error())
+		return apperrors.New(apperrors.E1001, err.Error()).
+			WithCause(contractv2.FormatWhereHint(command))
 	}
 	frames := contractv2.BuildStreamFrames(schema, command, detail, sliceToSeq2(items), nextCursor)
 
@@ -263,6 +267,9 @@ func projectSingleDataV2(
 ) (string, any, string, error) {
 	switch typed := data.(type) {
 	case model.VersionData:
+		if filter != nil {
+			return "", nil, "", fmt.Errorf("--where is not supported for command %q", command)
+		}
 		return contractv2.SchemaVersion, contractv2.ProjectVersion(typed, detail), "", nil
 	case model.DetectData:
 		view := contractv2.ProjectDetect(typed, detail)
@@ -280,7 +287,18 @@ func projectSingleDataV2(
 		}
 		return contractv2.SchemaDetect, view, "", nil
 	case model.HardwareData:
-		return contractv2.SchemaHardware, contractv2.ProjectHardware(typed, detail), "", nil
+		view := contractv2.ProjectHardware(typed, detail)
+		if filter != nil || limit > 0 || cursor != "" {
+			items, nextCursor, _, err := contractv2.FilterAndPaginate(
+				typed.GPUs, detail, contractv2.ProjectGPU, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			view.GPUs = items
+			return contractv2.SchemaHardware, view, nextCursor, nil
+		}
+		return contractv2.SchemaHardware, view, "", nil
 	case model.CapabilityListData:
 		view, nextCursor, err := contractv2.ProjectCapabilityList(typed, detail, filter, limit, cursor)
 		if err != nil {
@@ -288,26 +306,118 @@ func projectSingleDataV2(
 		}
 		return contractv2.SchemaCapabilities, view, nextCursor, nil
 	case model.PreflightData:
-		return contractv2.SchemaPreflight, contractv2.ProjectPreflight(typed, detail), "", nil
+		view := contractv2.ProjectPreflight(typed, detail)
+		if filter != nil || limit > 0 || cursor != "" {
+			items, nextCursor, _, err := contractv2.FilterAndPaginate(
+				typed.Checks, detail, contractv2.ProjectPreflightCheck, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			view.Checks = items
+			return contractv2.SchemaPreflight, view, nextCursor, nil
+		}
+		return contractv2.SchemaPreflight, view, "", nil
 	case model.DoctorData:
-		return contractv2.SchemaDoctor, contractv2.ProjectDoctor(typed, detail), "", nil
+		view := contractv2.ProjectDoctor(typed, detail)
+		if filter != nil || limit > 0 || cursor != "" {
+			indices, nextCursor, _, err := contractv2.FilterSliceIndices(
+				typed.Checks, contractv2.ProjectCheck, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			checks := make([]model.Check, 0, len(indices))
+			for _, idx := range indices {
+				checks = append(checks, typed.Checks[idx])
+			}
+			view.Checks = checks
+			view.CheckCount = len(checks)
+			return contractv2.SchemaDoctor, view, nextCursor, nil
+		}
+		return contractv2.SchemaDoctor, view, "", nil
 	case model.ValidateData:
-		return contractv2.SchemaValidate, contractv2.ProjectValidate(typed, detail), "", nil
+		view := contractv2.ProjectValidate(typed, detail)
+		if filter != nil || limit > 0 || cursor != "" {
+			indices, nextCursor, _, err := contractv2.FilterSliceIndices(
+				typed.Checks, contractv2.ProjectCheck, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			checks := make([]model.Check, 0, len(indices))
+			for _, idx := range indices {
+				checks = append(checks, typed.Checks[idx])
+			}
+			view.Checks = checks
+			view.CheckCount = len(checks)
+			return contractv2.SchemaValidate, view, nextCursor, nil
+		}
+		return contractv2.SchemaValidate, view, "", nil
 	case model.ProviderListData:
-		return contractv2.SchemaProvider, contractv2.ProjectProviderList(typed, detail), "", nil
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Providers, detail, contractv2.ProjectProviderSummary, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaProvider, contractv2.ProviderListView{Count: len(items), Providers: items}, nextCursor, nil
 	case model.ProviderAddData:
+		if filter != nil {
+			return "", nil, "", fmt.Errorf("--where is not supported for command %q", command)
+		}
 		return contractv2.SchemaProvider, contractv2.ProjectProviderAdd(typed, detail), "", nil
 	case model.EnvStatusData:
+		if filter != nil {
+			return "", nil, "", fmt.Errorf("--where is not supported for command %q", command)
+		}
 		return contractv2.SchemaEnv, contractv2.ProjectEnvStatus(typed, detail), "", nil
 	case model.EnvSetData:
+		if filter != nil {
+			return "", nil, "", fmt.Errorf("--where is not supported for command %q", command)
+		}
 		return contractv2.SchemaEnv, contractv2.ProjectEnvSet(typed, detail), "", nil
 	case model.JournalListData:
-		return contractv2.SchemaJournal, contractv2.ProjectJournalList(typed, detail), "", nil
+		view := contractv2.ProjectJournalList(typed, detail)
+		if filter != nil || limit > 0 || cursor != "" {
+			indices, nextCursor, _, err := contractv2.FilterSliceIndices(
+				typed.Records, contractv2.ProjectJournalEntry, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			records := make([]model.JournalEntry, 0, len(indices))
+			for _, idx := range indices {
+				records = append(records, typed.Records[idx])
+			}
+			view.Records = records
+			view.Count = len(records)
+			return contractv2.SchemaJournal, view, nextCursor, nil
+		}
+		return contractv2.SchemaJournal, view, "", nil
 	case model.CapabilityCheckArgsData:
-		return contractv2.SchemaCapabilities, contractv2.ProjectCapabilityCheckArgs(typed, detail), "", nil
+		view := contractv2.ProjectCapabilityCheckArgs(typed, detail)
+		if filter != nil || limit > 0 || cursor != "" {
+			items, nextCursor, _, err := contractv2.FilterAndPaginate(
+				typed.Results, detail, contractv2.ProjectCheckArgsResult, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			view.Results = items
+			view.Total = len(items)
+			return contractv2.SchemaCapabilities, view, nextCursor, nil
+		}
+		return contractv2.SchemaCapabilities, view, "", nil
 	case model.UpdateData:
+		if filter != nil {
+			return "", nil, "", fmt.Errorf("--where is not supported for command %q", command)
+		}
 		return contractv2.SchemaUpdate, contractv2.ProjectUpdate(typed, detail), "", nil
 	default:
+		if filter != nil {
+			return "", nil, "", fmt.Errorf("--where is not supported for command %q", command)
+		}
 		return schemaForCommandV2(command), data, "", nil
 	}
 }
@@ -355,17 +465,45 @@ func projectStreamItemsV2(
 		}
 		return contractv2.SchemaPreflight, toAnySlice(items), nextCursor, nil
 	case model.ProviderListData:
-		view := contractv2.ProjectProviderList(typed, detail)
-		return contractv2.SchemaProvider, toAnySlice(view.Providers), "", nil
-	case model.JournalListData:
-		view := contractv2.ProjectJournalList(typed, detail)
-		if len(view.Records) > 0 {
-			return contractv2.SchemaJournal, toAnySlice(view.Records), "", nil
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Providers, detail, contractv2.ProjectProviderSummary, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
 		}
-		return contractv2.SchemaJournal, []any{view}, "", nil
+		return contractv2.SchemaProvider, toAnySlice(items), nextCursor, nil
+	case model.JournalListData:
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Records, detail, contractv2.ProjectJournalEntry, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaJournal, toAnySlice(items), nextCursor, nil
 	case model.CapabilityCheckArgsData:
-		view := contractv2.ProjectCapabilityCheckArgs(typed, detail)
-		return contractv2.SchemaCapabilities, toAnySlice(view.Results), "", nil
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Results, detail, contractv2.ProjectCheckArgsResult, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaCapabilities, toAnySlice(items), nextCursor, nil
+	case model.DoctorData:
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Checks, detail, contractv2.ProjectCheck, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaDoctor, toAnySlice(items), nextCursor, nil
+	case model.ValidateData:
+		items, nextCursor, _, err := contractv2.FilterAndPaginate(
+			typed.Checks, detail, contractv2.ProjectCheck, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		return contractv2.SchemaValidate, toAnySlice(items), nextCursor, nil
 	default:
 		schema, projected, nextCursor, err := projectSingleDataV2(command, data, detail, filter, limit, cursor)
 		if err != nil {
