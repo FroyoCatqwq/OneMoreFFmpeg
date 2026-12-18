@@ -291,6 +291,22 @@ func projectSingleDataV2(
 		return contractv2.SchemaPreflight, contractv2.ProjectPreflight(typed, detail), "", nil
 	case model.DoctorData:
 		return contractv2.SchemaDoctor, contractv2.ProjectDoctor(typed, detail), "", nil
+	case model.ValidateData:
+		return contractv2.SchemaValidate, contractv2.ProjectValidate(typed, detail), "", nil
+	case model.ProviderListData:
+		return contractv2.SchemaProvider, contractv2.ProjectProviderList(typed, detail), "", nil
+	case model.ProviderAddData:
+		return contractv2.SchemaProvider, contractv2.ProjectProviderAdd(typed, detail), "", nil
+	case model.EnvStatusData:
+		return contractv2.SchemaEnv, contractv2.ProjectEnvStatus(typed, detail), "", nil
+	case model.EnvSetData:
+		return contractv2.SchemaEnv, contractv2.ProjectEnvSet(typed, detail), "", nil
+	case model.JournalListData:
+		return contractv2.SchemaJournal, contractv2.ProjectJournalList(typed, detail), "", nil
+	case model.CapabilityCheckArgsData:
+		return contractv2.SchemaCapabilities, contractv2.ProjectCapabilityCheckArgs(typed, detail), "", nil
+	case model.UpdateData:
+		return contractv2.SchemaUpdate, contractv2.ProjectUpdate(typed, detail), "", nil
 	default:
 		return schemaForCommandV2(command), data, "", nil
 	}
@@ -338,6 +354,18 @@ func projectStreamItemsV2(
 			return "", nil, "", err
 		}
 		return contractv2.SchemaPreflight, toAnySlice(items), nextCursor, nil
+	case model.ProviderListData:
+		view := contractv2.ProjectProviderList(typed, detail)
+		return contractv2.SchemaProvider, toAnySlice(view.Providers), "", nil
+	case model.JournalListData:
+		view := contractv2.ProjectJournalList(typed, detail)
+		if len(view.Records) > 0 {
+			return contractv2.SchemaJournal, toAnySlice(view.Records), "", nil
+		}
+		return contractv2.SchemaJournal, []any{view}, "", nil
+	case model.CapabilityCheckArgsData:
+		view := contractv2.ProjectCapabilityCheckArgs(typed, detail)
+		return contractv2.SchemaCapabilities, toAnySlice(view.Results), "", nil
 	default:
 		schema, projected, nextCursor, err := projectSingleDataV2(command, data, detail, filter, limit, cursor)
 		if err != nil {

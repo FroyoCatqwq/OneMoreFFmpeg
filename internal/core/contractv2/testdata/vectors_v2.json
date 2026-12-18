@@ -1,0 +1,98 @@
+{
+  "envelopes": [
+    {
+      "name": "version_compact_ok",
+      "payload": {
+        "schema": "omf.version/v2",
+        "ok": true,
+        "command": "version",
+        "detail": "compact",
+        "data": {
+          "version": "1.4.0-pre2",
+          "go_version": "go1.27.5"
+        }
+      }
+    },
+    {
+      "name": "provider_list_standard_ok",
+      "payload": {
+        "schema": "omf.provider/v2",
+        "ok": true,
+        "command": "provider.list",
+        "detail": "standard",
+        "data": {
+          "count": 1,
+          "providers": [
+            {
+              "id": "btbn",
+              "repository": "BtbN/FFmpeg-Builds",
+              "channels": ["stable", "daily"],
+              "variants": ["gpl", "lgpl"],
+              "linkages": ["static", "shared"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "error_invalid_flag",
+      "payload": {
+        "schema": "omf.error/v2",
+        "ok": false,
+        "command": "capabilities.list",
+        "error": {
+          "code": "OMF-E1001",
+          "message": "invalid --detail value",
+          "cause": "expected compact|standard|full"
+        }
+      }
+    }
+  ],
+  "stream_frames": [
+    {
+      "name": "meta_frame",
+      "payload": {
+        "type": "meta",
+        "seq": 1,
+        "schema": "omf.capabilities/v2",
+        "command": "capabilities.encoders",
+        "detail": "compact"
+      }
+    },
+    {
+      "name": "item_frame",
+      "payload": {
+        "type": "item",
+        "seq": 2,
+        "item": {
+          "name": "libx264",
+          "kind": "encoder",
+          "media_type": "video"
+        }
+      }
+    },
+    {
+      "name": "end_frame",
+      "payload": {
+        "type": "end",
+        "seq": 3,
+        "count": 1,
+        "exit_code": 0
+      }
+    },
+    {
+      "name": "error_frame",
+      "payload": {
+        "type": "error",
+        "seq": 1,
+        "schema": "omf.error/v2",
+        "command": "capabilities.encoders",
+        "exit_code": 2,
+        "error": {
+          "code": "OMF-E1001",
+          "message": "invalid filter expression"
+        }
+      }
+    }
+  ]
+}
