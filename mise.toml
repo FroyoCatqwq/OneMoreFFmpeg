@@ -10,7 +10,7 @@ GOTESTSUM_VERSION = "v1.13.0"
 GOVULNCHECK_VERSION = "v1.11.0"
 ACTIONLINT_VERSION = "v1.7.12"
 GORELEASER_VERSION = "v2.20.6"
-SYFT_VERSION = "v1.57.2"
+SYFT_VERSION = "v1.58.0"
 
 [tasks.test]
 description = "Run all Go unit, testscript, and contract tests"

@@ -1,16 +1,30 @@
-pytest>=9.2
-pytest-asyncio>=1.5
-pytest-xdist>=3.9
-pytest-timeout>=2.4
+# Core E2E & test orchestration (updated 2026-12-18)
+pytest>=9.2.0
+pytest-asyncio>=1.5.0
+pytest-xdist>=3.9.0
+pytest-timeout>=2.4.0
 pytest-rerunfailures>=16.7
-pytest-mock>=3.17
-syrupy>=7.0
-pyfakefs>=6.3
-pytest-benchmark>=5.3
-nox>=2026.10
-Faker>=40.69
-anyio>=4.16
-hypothesis>=6.173
-pydantic>=2.14
-robotframework>=7.5
-paramiko>=5.1
+pytest-mock>=3.17.0
+pytest-randomly>=5.1.0
+syrupy>=7.0.4
+pyfakefs>=6.3.2
+pytest-benchmark>=5.3.1
+nox>=2026.10.20
+anyio>=4.16.0
+robotframework>=7.5.1
+paramiko>=5.1.0
+
+# v1.4 Data Contract v2, CBOR/NDJSON streaming & MCP E2E verification
+cbor2>=6.3.0
+mcp>=2.3.0
+msgspec>=0.23.0
+orjson>=3.13.0
+pydantic>=2.14.4
+
+# Randomized test data generation & data analysis (paired with stdlib secrets/random.SystemRandom)
+Faker>=40.83.0
+hypothesis>=6.177.1
+mimesis>=23.0.0
+polyfactory>=3.5.0
+polars>=2.2.0
+numpy>=2.5.5
