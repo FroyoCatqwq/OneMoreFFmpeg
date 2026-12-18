@@ -213,9 +213,9 @@ func hasHelpSubcommand(args []string) bool {
 // rejectPlainTextUnderJSON guards parent commands whose action only prints
 // human-readable help. Under --json such output has no envelope.
 func rejectPlainTextUnderJSON(cmd *urfave.Command) error {
-	if jsonEnabled(cmd) {
+	if jsonEnabled(cmd) || v2FormatEnabled(cmd) {
 		return apperrors.New(apperrors.E1001,
-			"help/usage writes plain text; drop --json (stdout stays JSON-only)")
+			"help/usage writes plain text; drop --json/--output-format")
 	}
 	return nil
 }

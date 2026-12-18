@@ -348,7 +348,9 @@ func projectStreamItemsV2(
 }
 
 func schemaForCommandV2(command string) string {
-	fields := strings.Fields(strings.TrimSpace(command))
+	fields := strings.FieldsFunc(strings.TrimSpace(command), func(r rune) bool {
+		return r == ' ' || r == '.' || r == '\t'
+	})
 	if len(fields) == 0 {
 		return contractv2.SchemaEnvelope
 	}
