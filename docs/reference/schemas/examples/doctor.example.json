@@ -7,6 +7,11 @@
     "healthy": true,
     "checks": [
       {
+        "name": "platform_baseline",
+        "ok": true,
+        "detail": "windows/amd64 build=22631 isa=x86-64-v3"
+      },
+      {
         "name": "data_root",
         "ok": true,
         "detail": "D:/OneMoreFFmpeg"

@@ -1,6 +1,6 @@
 # 自定义 URL 产物规范（OneMoreFFmpeg 实现版）
 
-> 适用 v1.1.2+ / v1.2+（当前对齐 v1.2.14）。基于《自定义 URL 与软件产物规范 v2.0（简化版）》实现。
+> 适用 v1.1.2+ / v1.3+（当前对齐 v1.3.3）。基于《自定义 URL 与软件产物规范 v2.0（简化版）》实现。
 > 目标：普通静态文件服务器即可托管 FFmpeg 产物，**不锁死版本**——通过 `latest.txt` + 命名规则解析最新构建。
 
 ## 1. 两种 provider 模式
@@ -32,7 +32,7 @@ ffmpeg-8.1.0-gpl-stable-windows-amd64-static.zip
 | `license` | `gpl` / `lgpl` / `nonfree` / `custom`（**不使用 bsd**） |
 | `release_type` | `stable` / `snapshot` |
 | `os` | windows / linux / darwin / freebsd / openbsd / netbsd / android |
-| `arch` | amd64 / arm64 / arm / ppc64le / riscv64 / s390x（**已移除 `386`；本工具当前仅解析 `amd64` (`x86-64-v2+`)，未来 ARM 仅规划 `arm64`**） |
+| `arch` | amd64 / arm64 / arm / ppc64le / riscv64 / s390x（**已移除 `386`；本工具当前支持解析 `amd64` (`win64`/`linux64`) 与 `arm64` (`linuxarm64`/`macos-arm64`)**） |
 | `linkage` | static / shared |
 | `archive_format` | `zip` / `tar.gz` / `tar.xz` / `tar.zst`（**不支持 7z**：Go 标准库无原生 7z，且无稳定依赖） |
 

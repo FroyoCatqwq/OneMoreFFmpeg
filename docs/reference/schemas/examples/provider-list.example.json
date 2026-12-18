@@ -8,9 +8,17 @@
       {
         "id": "official",
         "repository": "FFmpeg-Builds/FFmpeg-Builds",
-        "channels": ["daily"],
+        "channels": ["daily", "stable"],
         "variants": ["gpl", "lgpl", "nonfree"],
         "linkages": ["static", "shared"],
+        "redistributable": true
+      },
+      {
+        "id": "martin-riedl",
+        "repository": "https://ffmpeg.martin-riedl.de/",
+        "channels": ["daily", "stable"],
+        "variants": ["gpl", "nonfree"],
+        "linkages": ["static"],
         "redistributable": true
       },
       {

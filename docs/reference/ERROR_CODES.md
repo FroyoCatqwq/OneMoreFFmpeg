@@ -1,7 +1,7 @@
 # 错误码注册表 v1
 
-> 状态：v1.2.14 现行，CLI 外部契约已冻结
-> 日期：2026-12-14
+> 状态：v1.3.3 现行，CLI 外部契约已冻结
+> 日期：2026-12-18
 > 适用：CLI stdout JSON、日志 `code` 字段、未来 JSON-RPC `error.code`
 > 原则：稳定、不可复用、不可静默改语义
 
@@ -125,7 +125,7 @@ OMF-Wxxxx  警告码（不导致命令失败）
 |---|---|---|---:|
 | `OMF-E3001` | `PROVIDER_UNKNOWN` | provider id 未注册 | 2 |
 | `OMF-E3002` | `RELEASE_NOT_FOUND` | 指定 release/tag 不存在 | 1 |
-| `OMF-E3003` | `ASSET_NOT_FOUND` | 当前 target/variant/linkage 无匹配资产 | 1 |
+| `OMF-E3003` | `ASSET_NOT_FOUND` | 当前 target/variant/linkage 无匹配资产，或 `install`/`one-install`/`upgrade` 指定的 `--target`/内置 provider 与宿主机平台不匹配 | 1 |
 | `OMF-E3004` | `CHANNEL_UNSUPPORTED` | provider 不支持请求的 channel | 2 |
 | `OMF-E3005` | `CHECKSUMS_FILE_MISSING` | 缺少可信 checksums 文件 | 1 |
 | `OMF-E3006` | `GITHUB_RATE_LIMITED` | GitHub API 限流或 429/403 | 1 |

@@ -58,11 +58,13 @@ one-more-ffmpeg capabilities topic format=mkv
 one-more-ffmpeg capabilities topic encoder=libopenh264
 one-more-ffmpeg capabilities topic filter=scale --match matrix
 
-# FFmpeg 常用 CLI 参数分区查询与单/多参数精确查询（带 `-` 传入，多参数用 `[-a|-b]`）
+# FFmpeg 常用 CLI 参数分区查询与单/多参数精确查询（带 `-` 传入，多参数支持 `[-a|-b]` 与 `[-a,-b]`；内置 `-s`/`-i` 等隐藏参数兜底）
 one-more-ffmpeg capabilities options
 one-more-ffmpeg capabilities options basic --match pix_fmt
 one-more-ffmpeg capabilities common-args -bufsize
 one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"
+one-more-ffmpeg capabilities common-args "[-bufsize,-crf]"
+one-more-ffmpeg capabilities common-args -s
 one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264
 one-more-ffmpeg capabilities common-args -c:v
 one-more-ffmpeg capabilities --help-topic common-args=-bufsize
@@ -122,9 +124,12 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 - **19 项 FFmpeg 能力与参数精细解析（`capabilities`）**
   - 支持全量 19 项探测（含 `-hide_banner -formats`）、单列表快捷子命令（`formats` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix-fmts` / `layouts` / `sample-fmts` / `buildconf`）与 `--match` / `--flags` 过滤；除 `-buildconf` 外所有 FFmpeg 调用统一附加 `-hide_banner`；
   - 全列表与 AVOptions 使用**完整可读标志**取代单字母缩写（含滤镜流拓扑展开），`pix-fmts` / `sample-fmts` / `layouts` 默认直接输出完整解释表格（加 `--raw` 输出原生表）；
-  - `topic` / `--help-topic`（现已支持 `formats` 与 `format=<name>` 自动合并 muxer+demuxer）、`options` 与 `common-args`（单参数与 `[-a|-b]` 多参数精确查询）支持常用 CLI 参数、滤镜无 `-` AVOptions、缩进枚举/位掩码可选值 `values` 解析，并附带含 `#<name>` 锚点的 FFmpeg 官方文档链接；
-  - 新增正式版 `capabilities inspect`（复合 FFmpeg 参数与滤镜链拆解，自动参数槽位匹配、枚举值解析；遇到滤镜不支持的参数如 `crop=640:480:round=down` 或误用 `,` 分隔时，严格标记 `found=false`、发出 `OMF-W1002` 并动态反查所属滤镜如 `fps.round=down` 给出修正示例）与 `capabilities batch`（全能力并发批量查询，支持逗号速写、显式前缀与可重复标志，基于 `errgroup` + `singleflight` 并发去重）；
+  - `topic` / `--help-topic`（支持 `formats`、`format=<name>` 自动合并 muxer+demuxer 及 `topic -s` 直转常用参数）、`options` 与 `common-args`（单参数与 `[-a|-b]` / `[-a,-b]` 多参数精确查询，含 `-s`/`-i`/`-aq`/`-vsync`/`-no<bool>` 隐藏参数内置兜底）支持常用 CLI 参数、滤镜无 `-` AVOptions、缩进枚举/位掩码可选值 `values` 解析，并附带含 `#<name>` 锚点的 FFmpeg 官方文档链接；
+  - 新增正式版 `capabilities inspect`（复合 FFmpeg 参数与滤镜链拆解，自动参数槽位匹配、枚举值解析；遇到滤镜不支持的参数如 `crop=640:480:round=down` 或误用 `,` 分隔时，严格标记 `found=false`、发出 `OMF-W1002` 并动态反查所属滤镜如 `fps.round=down` 给出修正示例）、`capabilities batch`（全能力并发批量查询，基于 `errgroup` + `singleflight` 并发去重）与 `capabilities check-args`（并发静态分析 + 短链实测 FFmpeg 完整/部分命令并输出 `suggested_command`）；
   - 默认输出精简整洁；传入 `--json` 输出冻结 v1 结构化数据（`raw` 默认省略，仅 `--raw` 输出；附可选 `command_line`）；开启 `--log-level info|debug|trace` 时在 stderr 输出实际执行的 FFmpeg 命令。
+- **本机硬件画像与短链实测预检（`hardware` / `preflight`）**
+  - `hardware` 零 CGO 探测 CPU/SIMD、平台基线（`x86-64-v*` / `glibc` / Windows build / macOS 版本）、内存、核显/独显与运行时库（NVML / CUDA / VAAPI / Vulkan / VideoToolbox）；Windows 经 WDDM `D3DKMT` 内核查询识别并过滤 IDDCX 间接显示与纯显示适配器并按物理 PCI BDF / LUID 去重；
+  - `preflight` 基于 10 帧高噪 YUY2 视频 / 0.4s 高音音频短链（或 `--input` 本地/认证 SMB2-3 共享含 Windows UNC 与网络质量门禁）执行真画/真声/封面图/多格式软硬字幕与可选 `--verify-play` 无头 `ffplay` 实测，支持 `--status` / `--tag` 双过滤与分级内容指纹缓存。
 
 ### 操作与安全约束
 
@@ -148,7 +153,7 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 | **冻结契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | CLI JSON v1（23 个命令 / 24 个 `/v1` schema / 退出码 0·1·2·130） |
 | **能力规范** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) | 19 项能力入口、可读标志表、原生表格、文档锚点与 `inspect`/`batch` |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`adr/`](docs/development/adr/) | 分层架构约束、质量门禁、模块化 E2E 测试与架构决策记录 |
-| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.3.0.md`](docs/releases/stable/1.3/release-v1.3.0.md) · [`1.3 预览演进`](docs/releases/prerelease/1.3/CHANGELOG.md) | 按 `stable/` 与 `prerelease/` 及 `1.0`–`1.3` 分支系列拆分的变更历史与发布说明（便携 `.zip`/`.tar.gz` 内置 `docs/` 与 `man/` 手册，附 Syft SPDX SBOM） |
+| **版本与发布** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`release-v1.3.3.md`](docs/releases/stable/1.3/release-v1.3.3.md) · [`1.3 预览演进`](docs/releases/prerelease/1.3/CHANGELOG.md) | 按 `stable/` 与 `prerelease/` 及 `1.0`–`1.3` 分支系列拆分的变更历史与发布说明（便携 `.zip`/`.tar.gz` 内置 `docs/` 与 `man/` 手册，附 Syft SPDX SBOM） |
 
 ---
 
@@ -156,11 +161,11 @@ OneMoreFFmpeg 专注解决 **“FFmpeg 从哪里来、装到哪里、怎么验�
 
 | 项 | 决策 |
 |---|---|
-| 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27.5`，CI 采用 `1.27.x` 最新补丁版本，`CGO_ENABLED=0` + `GOAMD64=v2` 交叉编译 |
-| 目标平台 | Windows 10 1809 / Server 2019+ (x64, `x86-64-v2`) + Linux x86_64 (`x86-64-v2`, `glibc >= 2.28`)；放弃 `i386` 与 `x86-64-v1`；未来 ARM 仅规划 `arm64`（暂不构建） |
+| 语言 / 工具链 | Go only；`go.mod` 声明 `go 1.27.5`，CI 采用 `1.27.x` 最新补丁版本，`CGO_ENABLED=0` + `GOAMD64=v2` / `GOARM64=v8.0` 交叉编译 |
+| 目标平台 | Windows 10 1809 / Server 2019+ (`amd64`, `x86-64-v2`) · Linux `amd64` (`x86-64-v2`) & `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`)；放弃 `i386`、`x86-64-v1` 与 Intel Mac |
 | CLI 命名 | `one-more-ffmpeg`（一键命令内置别名 `one-install` / `one-uninstall`；文档中的 `omf` 为用户自定义 alias） |
-| 核心依赖 | `urfave/cli/v3`、`vbauerster/mpb/v8`、`go-pretty/v6/table`、`pelletier/go-toml/v2`、`asticode/go-astisub`、`gabriel-vasile/mimetype`、`ebitengine/purego`、`klauspost/cpuid/v2`、`log/slog` + `tint`、标准库 `encoding/json/v2` |
-| 安装来源 | 默认 `official`（FFmpeg-Builds `latest`，gpl/static/x86_64）+ 可选自定义 URL（`http`/`https`）；`nonfree` 仅限本地使用 |
+| 核心依赖 | `urfave/cli/v3`、`vbauerster/mpb/v8`、`go-pretty/v6/table`、`pelletier/go-toml/v2`、`hashicorp/go-retryablehttp`、`quic-go`、`alitto/pond/v2`、`PuerkitoBio/goquery`、`antchfx/htmlquery`、`asticode/go-astisub`、`gabriel-vasile/mimetype`、`ebitengine/purego`、`klauspost/cpuid/v2`、`log/slog` + `tint`、标准库 `encoding/json/v2` |
+| 安装来源 | Windows/Linux 默认 `official`（FFmpeg-Builds `daily` 快照与实验性 `stable` `nX.Y`，`win64`/`linux64`/`linuxarm64`）；macOS 默认 `martin-riedl`（`macos-arm64` GPLv3 静态构建，Linux 可选 `--provider martin-riedl --allow-nonfree`）+ 可选自定义 URL（`http`/`https`）；`nonfree` 仅限本地使用 |
 | 外部集成 | 仅调用 CLI 可执行文件，由 [`freeze_test.go`](internal/core/contracts/freeze_test.go) 守护契约冻结 |
 | 版本规范 | SemVer；schema / 错误码 / 目录布局显式版本化，见 [`VERSIONING.md`](docs/reference/VERSIONING.md) |
 
@@ -179,7 +184,7 @@ go run ./cmd/one-more-ffmpeg capabilities --dir C:/Tools/FFmpeg/bin --json --no-
 
 - **质量门禁与全量 E2E**：`mise run quality`、`mise run e2e-all`
 - **Docker 全新环境验证**：`docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh`
-- **双平台交叉编译**：`CGO_ENABLED=0 GOAMD64=v2 GOOS=windows GOARCH=amd64 go build ./cmd/one-more-ffmpeg`（Linux 同理设为 `GOOS=linux`）
+- **四平台交叉编译**：`CGO_ENABLED=0 GOAMD64=v2 GOOS=windows GOARCH=amd64 go build ./cmd/one-more-ffmpeg`（Linux `amd64` 设为 `GOOS=linux`；ARM64 设为 `GOARM64=v8.0 GOARCH=arm64` 并指定 `GOOS=linux` 或 `GOOS=darwin`）
 
 ---
 

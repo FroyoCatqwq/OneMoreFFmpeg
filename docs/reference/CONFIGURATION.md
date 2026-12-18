@@ -1,6 +1,6 @@
 # OneMoreFFmpeg TOML 配置参考（`onemoreffmpeg.config/v1`）
 
-> 适用版本：`v1.3.0-pre9` 及以上（完全向后兼容 `v1.0`–`v1.2` 仅含 `[log]`/`[network]`/`[download]` 的旧配置）
+> 适用版本：`v1.3.0+`（当前对齐 `v1.3.3`，完全向后兼容 `v1.0`–`v1.2` 仅含 `[log]`/`[network]`/`[download]` 的旧配置）
 > 模板文件：[`config.example.toml`](../../config.example.toml)
 
 ---
@@ -66,7 +66,7 @@ OneMoreFFmpeg 采用**零配置启动**原则：找不到默认配置文件时�
 
 | 键名 | 类型 | 默认值 | 允许范围 / 说明 |
 |---|---|---|---|
-| `dir` | string | `""` | 留空使用 OS 缓存目录；非空须为绝对路径（CLI `--cache-dir` 优先） |
+| `dir` | string | `""` | 留空使用 `<data-root>/cache`；非空须为绝对路径（CLI `--cache-dir` 优先） |
 | `enabled` | bool | `true` | `false` 时默认关闭能力与预检缓存（等同 `--no-cache`） |
 
 ### `[capabilities]` — 能力探测与并发参数校验

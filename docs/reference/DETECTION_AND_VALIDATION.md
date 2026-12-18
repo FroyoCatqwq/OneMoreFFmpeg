@@ -1,6 +1,6 @@
 # FFmpeg 发现与可用性校验
 
-> 状态：v1.2.14 现行，契约已冻结
+> 状态：v1.3.3 现行，契约已冻结
 > 原则：先只读、显式扫描、结果可审计、不误删
 > 当前不做包管理器识别
 > 实现入口：`internal/feature/detect/`；CLI：`detect` / `validate`
@@ -110,9 +110,9 @@ C:\Program Files\ffmpeg\bin
 
 ---
 
-## 5. 常见目录：Linux
+## 5. 常见目录：Linux / macOS
 
-当前检查 OneMoreFFmpeg 受管目录（`<data-root>/current/bin`、`<data-root>/apps/<provider>/<tag>/<sha>/bin`）与常见系统目录，不专门解析包管理器：
+当前检查 OneMoreFFmpeg 受管目录（`<data-root>/current/bin`、`<data-root>/apps/<provider>/<tag>/<sha>/bin`）与常见 POSIX 目录（macOS 与 Linux 共用此目录集合，不专门解析 Homebrew/apt/dnf）：
 
 ```text
 /usr/bin

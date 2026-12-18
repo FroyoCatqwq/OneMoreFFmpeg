@@ -57,7 +57,7 @@ dir = ""
 min_speed_kib = 512
 
 [cache]
-# Empty: OS cache dir (<cache-root>/onemoreffmpeg); otherwise an absolute directory path
+# Empty: <data-root>/cache; otherwise an absolute directory path
 dir = ""
 # true: enable capability & preflight disk caching; false: behaves like --no-cache
 enabled = true

@@ -12,7 +12,7 @@
 |---|---|
 | [`guides/INSTALL.md`](guides/INSTALL.md) | 安装：手动二进制下载与 SHA-256 校验（无包管理器） |
 | [`guides/HOWTO.md`](guides/HOWTO.md) | 新手上手：一键安装（`one-install`）、下载代理与镜像加速、开新终端、`ffmpeg` 可用与排错 |
-| [`guides/USAGE.md`](guides/USAGE.md) | 详细教程：provider、resolve、download、install、upgrade、uninstall、one-install/one-uninstall、capabilities、env、completion、journal、update 的完整流程 |
+| [`guides/USAGE.md`](guides/USAGE.md) | 详细教程：provider、resolve、download、install、upgrade、uninstall、one-install/one-uninstall、capabilities、hardware、preflight、env、completion、journal、update 的完整流程 |
 | [`guides/INTEGRATION.md`](guides/INTEGRATION.md) | 外部项目如何调用 CLI（Python / PowerShell 示例） |
 | [`guides/MIGRATION.md`](guides/MIGRATION.md) | 版本间数据目录 / journal / 配置的迁移与回滚说明 |
 
@@ -26,7 +26,7 @@
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码 / 警告码 / 退出码映射 |
 | [`reference/CAPABILITIES.md`](reference/CAPABILITIES.md) | 19 项能力检查、完整可读标志、格式别名、`--flags`、`inspect`/`batch`/`check-args` 与官方文档映射 |
 | [`reference/CONFIGURATION.md`](reference/CONFIGURATION.md) | `onemoreffmpeg.config/v1` TOML 全量配置项与优先级 |
-| [`reference/PROVIDERS.md`](reference/PROVIDERS.md) / [`PROVIDER_RESOLVER.md`](reference/PROVIDER_RESOLVER.md) | 来源、channel、release pin、GitHub 解析与校验 |
+| [`reference/PROVIDERS.md`](reference/PROVIDERS.md) | 来源、channel/track、release pin、解析细则与安全校验 |
 | [`reference/CUSTOM_URL_SPEC.md`](reference/CUSTOM_URL_SPEC.md) | 自定义 URL 直链模式与目录模式规范 |
 | [`reference/DETECTION_AND_VALIDATION.md`](reference/DETECTION_AND_VALIDATION.md) | 发现（含受管目录与 POSIX shim 去重）与校验规则 |
 | [`reference/ENVIRONMENT.md`](reference/ENVIRONMENT.md) / [`PLATFORM_ENVIRONMENT.md`](reference/PLATFORM_ENVIRONMENT.md) | 多 Shell PATH / 环境变量 / current / journal 的跨平台细则 |

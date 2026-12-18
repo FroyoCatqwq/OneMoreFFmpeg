@@ -1,7 +1,7 @@
 # 系统要求与权限模型
 
-> 状态：v1.3.1 现行
-> 日期：2026-12-17
+> 状态：v1.3.3 现行
+> 日期：2026-12-18
 > 适用：OneMoreFFmpeg CLI（Go 1.27.5 / `1.27.x`，`CGO_ENABLED=0`；`amd64` 使用 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0` 静态二进制）
 
 ---
@@ -75,7 +75,7 @@ current 指针优先使用目录 **junction**（普通用户通常无需特权�
 
 OneMoreFFmpeg **绝不自动提权**（不会静默调用 `sudo` / `runas`）。
 
-- 默认所有写入都在用户级 data root 与用户环境（Windows `HKCU\Environment`、Linux `~/.local/bin` + `~/.profile`/`~/.bashrc`/`~/.zshrc`/`~/.config/fish/conf.d/onemoreffmpeg.fish`），普通用户即可完成。
+- 默认所有写入都在用户级 data root 与用户环境（Windows `HKCU\Environment` + 原生 NTFS `one-more-ffmpeg.exe` 硬链接，Linux/macOS `~/.local/bin` + `~/.profile`/`~/.bashrc`/`~/.zshrc`/`~/.zprofile`/`~/.config/fish/conf.d/onemoreffmpeg.fish`），普通用户即可完成。
 - 系统级操作（`env set/unset --system`：Windows `HKLM` 系统环境、Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）需要授权：
   - 进程**已提权**（Linux `root` / euid 0；Windows Administrator 提升令牌）→ 视为已授权，可直接操作；
   - **未提权 + dry-run**：传 `--authorize-system` 可预览将发生的改动；未传则 `OMF-E6003`（退出 2）；
@@ -91,7 +91,7 @@ OneMoreFFmpeg **绝不自动提权**（不会静默调用 `sudo` / `runas`）。
 
 ## 4. 回滚路径白名单与只读不写盘
 
-- `env rollback` 从 journal 读取 shim 目录与 shell profile 路径时会做白名单校验（`internal/feature/env/rollback_guard.go`）：shim 目录仅接受 `~/.local/bin`（用户级）与 `/usr/local/bin`（系统级）——两者都在 data root **之外**，故不能用 data-root 包含判断；shell profile 仅接受受管白名单路径（用户级 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；系统级 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`、`/etc/zsh/zshenv`）；其余/相对/空白一律 `OMF-E7001`。这防止有人篡改 journal 文件后让回滚往任意目录写文件。
+- `env rollback` 从 journal 读取路径时会做严格白名单校验（`internal/feature/env/rollback_guard.go`）：POSIX shim 目录仅接受 `~/.local/bin`（用户级）与 `/usr/local/bin`（系统级）；shell profile 仅接受受管白名单路径（用户级 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；系统级 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`、`/etc/zsh/zshenv`）；Windows 自别名/垫片路径经 `safeWindowsSelfAlias*` / `safeWindowsSelfShimPath` 校验仅限 `one-more-ffmpeg.exe` 硬链接或 `one-more-ffmpeg.cmd` 且拒绝重解析点与越界路径；其余/相对/空白一律 `OMF-E7001`。这防止有人篡改 journal 文件后让回滚往任意目录写文件。
 - 程序启动**不打印任何提示**，也不写任何标记文件（`.first-use` 已移除）。只读命令（`version` / `detect` / `validate` / `provider list` / `resolve` / `doctor` / `env status` / `journal list` / 默认 `update` 等）以及各写命令的 dry-run 预览完全不写盘；只有带 `--apply` 的写命令、默认直接生效的写命令（`upgrade`、`one-key-install-ffmpeg`、`one-key-uninstall-ffmpeg`、`completion install|uninstall`，均支持 `--dry-run`）、`download` 与 `capabilities`（写缓存，`--no-cache` 除外）才会落文件。
 
 ## 5. 网络传输与 SMB 共享素材要求（`v1.3.0-pre7+` / `v1.3.0-pre8`）

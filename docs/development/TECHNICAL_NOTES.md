@@ -1,8 +1,8 @@
 # 技术点与注意点
 
-> 状态：v1.3.0 现行，CLI 外部契约已冻结（23 个命令 / 24 个 `/v1` schema）
+> 状态：v1.3.3 现行，CLI 外部契约已冻结（23 个命令 / 24 个 `/v1` schema）
 > Go：`go.mod` 声明 `go 1.27.5`；CI 采用 `1.27.x`（`check-latest: true`）最新补丁版本
-> 平台：Windows 10 1809 / Server 2019+ x64 + Linux x86_64（`x86-64-v2`、`glibc >= 2.28`）
+> 平台：Windows 10 1809 / Server 2019+ (`amd64`, `x86-64-v2`) · Linux `amd64`/`arm64`（`glibc >= 2.28`）· macOS 14 Sonoma+ Apple Silicon（`darwin/arm64`）
 > 当前范围：CLI-first；不做包管理器识别；不做 Go API / 插件
 
 ---
@@ -73,19 +73,14 @@ Windows/Linux 可用
 
 | 类别 | 库 |
 |---|---|
-| CLI | `github.com/urfave/cli/v3` |
+| CLI / Shell 分词 | `github.com/urfave/cli/v3`、`github.com/mattn/go-shellwords`、`mvdan.cc/sh/v3` |
 | TOML 1.1 | `github.com/pelletier/go-toml/v2` |
-| GitHub API | `github.com/google/go-github/v93` |
-| 日志 | `log/slog` + `github.com/lmittmann/tint` |
-| 文件锁 | `github.com/gofrs/flock` |
-| 并发 | `golang.org/x/sync` |
-| 系统 API | `golang.org/x/sys` |
-| TTY | `github.com/mattn/go-isatty` |
-| 压缩 | `github.com/klauspost/compress` |
-| xz | `github.com/ulikunitz/xz` |
-| 表格 / 进度条 / 缓存 / 美化 | `github.com/jedib0t/go-pretty/v6`、`github.com/vbauerster/mpb/v8`、`github.com/maypok86/otter/v2`、`github.com/tidwall/pretty` |
-| HTTP retry | `net/http` 自带指数退避与 `Retry-After` 解析（`internal/feature/provider/github`、`internal/feature/selfupdate`） |
-| 可读大小 | `github.com/dustin/go-humanize` |
+| HTTP 重试 / HTTP/3 / GitHub API / DOM 解析 | `github.com/hashicorp/go-retryablehttp`、`github.com/quic-go/quic-go`、`github.com/google/go-github/v93`、`github.com/PuerkitoBio/goquery`、`github.com/antchfx/htmlquery`、`golang.org/x/net` |
+| 日志 / TTY | `log/slog` + `github.com/lmittmann/tint`、`github.com/mattn/go-isatty` |
+| 文件锁 / 并发池 / 同步 | `github.com/gofrs/flock`、`golang.org/x/sync`、`github.com/alitto/pond/v2` |
+| 系统 API / 硬件画像 / 平台基线 | `golang.org/x/sys`、`golang.org/x/mod`、`github.com/ebitengine/purego`、`github.com/klauspost/cpuid/v2`、`github.com/shirou/gopsutil/v4`、`github.com/jaypipes/ghw`、`github.com/Microsoft/go-winio`、`github.com/moby/sys/{mountinfo,sequential,symlink,user}` |
+| 压缩 / 媒体与字幕 | `github.com/klauspost/compress`、`github.com/ulikunitz/xz`、`github.com/asticode/go-astisub`、`github.com/gabriel-vasile/mimetype` |
+| 表格 / 进度条 / 缓存 / 美化 / 大小 | `github.com/jedib0t/go-pretty/v6`、`github.com/vbauerster/mpb/v8`、`github.com/maypok86/otter/v2`、`github.com/tidwall/pretty`、`github.com/dustin/go-humanize` |
 | 测试 / Schema | `github.com/stretchr/testify`、`github.com/rogpeppe/go-internal`、`github.com/santhosh-tekuri/jsonschema/v6` |
 
 > 注：早期规划中曾评估过的 `golang.org/x/term`、`golang.org/x/time/rate`、`sethvargo/go-retry` 当前均**不在** `go.mod` 中。
@@ -138,7 +133,7 @@ Windows/Linux 可用
 - 下载完成前不执行、不解压；
 - token 不写日志；
 - 不执行下载包里的 `.ps1` / `.sh` / installer；
-- `net/http` 自带指数退避与 `Retry-After` 解析（`internal/feature/provider/github`、`internal/feature/selfupdate`）。
+- 幂等 `GET`/`HEAD` 指数退避与 `Retry-After` 解析由 `hashicorp/go-retryablehttp` 统一封装在 `internal/infra/netpolicy/retry.go`（直连 HTTPS 默认经 `quic-go` 优先尝试 HTTP/3 并自动回退 HTTP/2 / HTTP/1.1）。
 
 ---
 
@@ -279,7 +274,7 @@ Windows/Linux 可用
 - zip slip / tar escape 测试；
 - PATH rollback 测试；
 - 真机集成：官方 `official`（FFmpeg-Builds）与自定义 URL（direct / directory）各至少一次；
-- CI 双平台 + Go 1.27.x；发布前必须按 [`VERSIONING.md`](../reference/VERSIONING.md) §2.1 执行全量文档对齐核查。
+- CI 4 平台矩阵（`windows-latest` / `ubuntu-latest` / `ubuntu-24.04-arm` / `macos-15`）+ Go 1.27.x；发布前必须按 [`VERSIONING.md`](../reference/VERSIONING.md) §2.1 执行全量文档对齐核查。
 
 当前不做：
 
@@ -301,7 +296,7 @@ Windows/Linux 可用
 - 日志节流；
 - 下载不做无上限并发；
 - 所有长操作支持 context 取消；
-- worker pool 库仅作为未来候选，M0 不引入。
+- 有界并发池采用 `github.com/alitto/pond/v2`（用于 `capabilities check-args` 并发校验与 SMB2/3 分片读取）。
 
 ---
 

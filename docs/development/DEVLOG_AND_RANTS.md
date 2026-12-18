@@ -19,6 +19,8 @@
 - [v1.3.0-pre5 ~ pre7 — `rm` 封装器世纪骗局、`ghw` 刷屏与 `lavapipe` 甩锅](#v130-pre5--pre7--rm-封装器世纪骗局ghw-刷屏与-lavapipe-甩锅)
 - [v1.3.0-pre8 ~ pre11 & v1.3.0 正式版 — 吞 `--usage`、10-bit AVS2、`quic-go` 骂街与断管炼狱](#v130-pre8--pre11--v130-正式版--吞---usage10-bit-avs2quic-go-骂街与断管炼狱)
 - [v1.3.1 — FFmpeg 藏起 `-s`、Martin Riedl 404 捉迷藏与 macOS `poll(2)` 终极坑王](#v131--ffmpeg-藏起--smartin-riedl-404-捉迷藏与-macos-poll2-终极坑王)
+- [v1.3.2 — 轨道互斥没拦截，RHEL 8 竟能拉 macOS 包](#v132--轨道互斥没拦截rhel-8-竟能拉-macos-包)
+- [v1.3.3 — 虚拟显示器冒充第二张 RTX 4060 与 PowerShell `.cmd` 垫片管道符惨案](#v133--虚拟显示器冒充第二张-rtx-4060-与-powershell-cmd-垫片管道符惨案)
 - [后续版本追加模板](#后续版本追加模板)
 
 ---

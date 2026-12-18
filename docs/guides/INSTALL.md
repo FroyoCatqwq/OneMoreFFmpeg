@@ -105,7 +105,7 @@ one-more-ffmpeg update --apply            # 下载校验后原子替换自身并
 one-more-ffmpeg update --recover          # 崩溃中断后的恢复与遗留 .old 清理
 ```
 
-`--apply` 会校验新版本的 SHA-256 digest 并原子替换，失败自动回滚，并在更新完成后自动刷新已安装的 Shell 自动补全（传 `--no-completion-refresh` 可跳过）；Windows 上旧版本改名为 `.old` 并在下次 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读）。`--json` 下 stdout 只输出 JSON 信封，进度与日志走 stderr。
+`--apply` 会校验新版本的 SHA-256 digest 并原子替换，失败自动回滚，并在更新完成后自动刷新已安装的 Shell 自动补全（传 `--no-completion-refresh` 可跳过）；Windows 上旧版本改名为 `.old` 并在下次 `update --apply` 或 `update --recover` 时自动清理（默认 `update` 保持严格只读），且会自动同步同目录的受管原生 NTFS `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`。`--json` 下 stdout 只输出 JSON 信封，进度与日志走 stderr。
 
 ## 下一步
 

@@ -53,7 +53,7 @@ No configuration file means built-in defaults. The program prints nothing on
 start-up and writes no marker files. The data root
 is controlled by
 .B ONE_MORE_FFMPEG_HOME
-and defaults to ~/.local/share/onemoreffmpeg on Linux. --usage / --in-detail-usage prints
+and defaults to ~/.local/share/onemoreffmpeg on Linux and macOS (and %LOCALAPPDATA%\\OneMoreFFmpeg on Windows). --usage / --in-detail-usage prints
 the built-in guide (scoped to COMMAND when specified, or full overview when omitted).
 --help COMMAND and COMMAND --help likewise show help scoped to that command.
 .SH COMMANDS
@@ -67,7 +67,7 @@ Discover FFmpeg installations.
 .B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--json]
 Validate one installation (auto-discovers when omitted); always returns a report in data.status.
 .TP
-.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2]> | topic TOPIC | inspect EXPR... | batch QUERY... | check-args CMD...] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
+.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2] | [-args1,-args2]> | topic TOPIC | inspect EXPR... | batch QUERY... | check-args CMD...] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
 Run all 19 capability probes, one list with
 .B KIND
 (formats, encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
@@ -75,9 +75,9 @@ Run all 19 capability probes, one list with
 .RB ( "basic" , " long" , " full" ),
 one or a bracketed list of dashed FFmpeg arguments via
 .B common-args
-.RB ( "-bufsize" , " [-bufsize|-crf]" , " -c:v" , " -b:v" , " -ac" , " -vf" , " ..." ),
+.RB ( "-bufsize" , " -s" , " [-bufsize|-crf]" , " [-bufsize,-crf]" , " -c:v" , " -b:v" , " -ac" , " -vf" , " ..." ),
 one help topic
-.RB ( "basic" , " common" , " long" , " full" , " formats" , " format=mp4" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " common-args=[-bufsize|-crf]" , " ..." ),
+.RB ( "basic" , " common" , " long" , " full" , " formats" , " format=mp4" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " common-args=[-bufsize|-crf]" , " common-args=[-bufsize,-crf]" , " ..." ),
 or the
 .B inspect
 (compound FFmpeg arguments and filter chains such as
@@ -131,8 +131,9 @@ Download and verify the pinned asset (and any companion archives for multi-archi
 Extract into a versioned directory, validate the trio, switch current, and
 configure PATH/env (pass
 .B --no-env
-to skip environment setup; dry-run by default). Switching between daily and stable
-tracks automatically removes the opposing track after verification and env setup succeed.
+to skip environment setup; dry-run by default). Validates host OS/arch target compatibility (OMF-E3003) and rejects opposing daily/stable tracks before download (OMF-E7001; use
+.B upgrade --track
+to switch tracks).
 .TP
 .B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--purge] [--apply] --json
 Move a managed installation into quarantine (or permanently delete with
@@ -200,7 +201,7 @@ exits 0 with a report; scripts must read healthy.
 exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .TP
 .B hardware [--include-virtual] [--no-runtime-probe] [--json]
-Probe host CPU/SIMD, memory, GPUs (discrete vs integrated vs virtual, with confidence/evidence/source metadata), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan runtimes.
+Probe host CPU/SIMD, platform baseline, memory, GPUs (discrete vs integrated vs virtual, with confidence/evidence/source metadata; Windows uses WDDM D3DKMT to classify IDDCX indirect/display-only adapters and deduplicates by physical PCI BDF/LUID), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan/VideoToolbox runtimes.
 .TP
 .B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--status STATUSES] [--tag TAGS] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
 Run 10-frame noisy YUY2 video / 0.4s 1760Hz audio short-chain FFmpeg probes (or optional
@@ -229,7 +230,7 @@ atomically replace the current executable with
 .B --apply
 (automatically refreshing any already-installed shell completion hooks unless
 .B --no-completion-refresh
-is set),
+is set, and syncing the managed Windows NTFS one-more-ffmpeg.exe hardlink alias while cleaning legacy .cmd shims),
 or recover from an interrupted update with
 .B --recover
 under its per-executable update lock.
@@ -263,8 +264,8 @@ uninstall never removes unmanaged directories and quarantines managed ones.
 Windows uses a directory junction for current, falling back to a directory
 symlink (developer mode / sudo / gsudo) then a pointer file; Linux uses a
 symlink. env writes are journaled with pending state and can be rolled back.
-env set writes HKCU environment on Windows and shims plus ~/.profile, ~/.bashrc,
-~/.zshrc and ~/.config/fish/conf.d/onemoreffmpeg.fish on Linux;
+env set writes HKCU environment and a managed native NTFS one-more-ffmpeg.exe hardlink alias (falling back to .cmd on non-NTFS) on Windows, and shims plus ~/.profile, ~/.bashrc,
+~/.zshrc, ~/.zprofile and ~/.config/fish/conf.d/onemoreffmpeg.fish on Linux and macOS;
 new terminals are required to see the new PATH.
 provider add uses a cross-process lock around read-modify-write. install,
 uninstall, upgrade, one-key commands, env writes and journal rollback hold a

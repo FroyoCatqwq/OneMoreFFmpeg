@@ -1,6 +1,6 @@
 # Go 依赖库评估
 
-> 决策日期：2026-11-10；最近更新：2026-12-15（v1.3.0-pre3，精简 `preflight` 推荐引擎并延后 `expr-lang/expr` 至 `v1.4.0-pre1` `--where` 过滤，完成 `hardware` 与 `preflight` 模块化拆分）
+> 决策日期：2026-11-10；最近更新：2026-12-18（v1.3.3，§8 权威依赖表已对齐 38 个直接依赖 + 28 个间接依赖 = 66 个模块）
 > 状态：已接受。§1–§7 是 2026-11-10 的**历史评估快照**（版本表为当时数据，不再更新）；
 > **当前实际依赖以 §8 与 `go.mod` / `THIRD_PARTY_NOTICES.md` 为准**。
 > 适用：OneMoreFFmpeg CLI-first 范围
@@ -417,11 +417,11 @@ github.com/sethvargo/go-retry
 
 ---
 
-## 8. 当前实际依赖（v1.3.0-pre2，权威）
+## 8. 当前实际依赖（v1.3.3，权威）
 
-以 `go.mod` 与 `THIRD_PARTY_NOTICES.md` 为准；许可证全文见 `third_party/licenses/`。
+以 `go.mod` 与 [`THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md) 为准（共 **38 个直接依赖 + 28 个间接依赖 = 66 个非主模块**）；许可证全文见 `third_party/licenses/`。
 
-### 8.1 直接依赖（30 个 + 标准库 `encoding/json/v2`）
+### 8.1 直接依赖（38 个 + 标准库 `encoding/json/v2`）
 
 | 库 | 版本 | 用途 |
 |---|---|---|
@@ -460,27 +460,33 @@ github.com/sethvargo/go-retry
 | `mvdan.cc/sh/v3` | v3.15.0 | **v1.3.0-pre7 引入**：`capabilities check-args` Shell 级 FFmpeg 命令分词（禁用变量展开，兼容 Windows 路径，BSD-3-Clause） |
 | `github.com/alitto/pond/v2` | v2.7.3 | **v1.3.0-pre7 引入**：有界并发池，用于 `capabilities check-args` 并发校验与 SMB2/3 分片读取（MIT） |
 | `github.com/quic-go/quic-go` | v0.66.0 | **v1.3.0-pre7 引入**：`netpolicy` HTTP/3（QUIC）传输，直连 HTTPS 自动回退 HTTP/2 / HTTP/1.1（MIT） |
+| `github.com/PuerkitoBio/goquery` | v1.14.0 | **v1.3.1-pre2 引入**：`martinriedl/parser` CSS 选择器 HTML DOM 解析（BSD-3-Clause） |
+| `github.com/antchfx/htmlquery` | v1.4.0 | **v1.3.1-pre2 引入**：`martinriedl/parser` XPath HTML DOM 解析（MIT） |
+| `golang.org/x/net` | v0.65.0 | **v1.3.1-pre2 升级为直接依赖**：`martinriedl/parser` 底层 `html` tokenizer/DOM 树解析（BSD-3-Clause） |
 | 标准库 `encoding/json/v2` | Go 1.27 内置 | **v1.1 引入**：JSON 编解码（封装在 `internal/infra/output`） |
 
 - **关于 `github.com/bytedance/sonic`**：经评估当前**暂缓引入**；CLI 主链路继续使用 Go 1.27 标准库 `encoding/json/v2` 以避免不必要的可选 JIT/汇编约束并保持纯 Go 跨平台一致性。
 - `gofrs/flock` 继续作为文件并发锁（v1.0.1 引入）。
 
-### 8.2 间接依赖（`go.mod`）
+### 8.2 间接依赖（`go.mod`，28 个）
 
 - `github.com/hashicorp/go-cleanhttp` v0.5.2（`go-retryablehttp` 依赖，MPL-2.0）
 - `github.com/vbauerster/cupwriter` v0.0.5、`github.com/acarl005/stripansi` v0.0.0-20180116102854-5a71ef0e047d、`github.com/VividCortex/ewma` v1.2.0（`mpb/v8` 依赖）
 - `github.com/mattn/go-runewidth` v0.0.33、`github.com/rivo/uniseg` v0.4.7、`github.com/clipperhouse/uax29/v2` v2.7.0（`go-pretty` / `mpb` 终端宽度与 Unicode 宽度依赖）
-- `go.yaml.in/yaml/v3` v3.0.6、`golang.org/x/text` v0.45.0、`golang.org/x/tools` v0.54.0
+- `github.com/andybalholm/cascadia` v1.3.5、`github.com/antchfx/xpath` v1.4.0、`github.com/golang/groupcache` v0.0.0-20210331224755-41bb18bfe9da（`goquery` / `htmlquery` 依赖）
+- `github.com/jaypipes/pcidb` v1.1.1、`github.com/go-ole/go-ole` v1.3.0、`github.com/yusufpapurcu/wmi` v1.2.4、`github.com/lufia/plan9stats` v0.0.0-20261101121723-be84dd9509a0、`github.com/power-devops/perfstat` v0.0.0-20260916203055-22a1a467d9f0、`github.com/tklauser/go-sysconf` v0.4.0、`github.com/tklauser/numcpus` v0.12.0、`howett.net/plist` v1.0.2-0.20250314012144-ee69052608d9（`ghw` / `gopsutil` 依赖）
+- `github.com/quic-go/qpack` v0.6.0、`golang.org/x/crypto` v0.61.0（`quic-go` 依赖）
+- `go.yaml.in/yaml/v3` v3.0.6、`gopkg.in/yaml.v3` v3.0.1、`golang.org/x/text` v0.45.0、`golang.org/x/tools` v0.54.0
 - `github.com/google/go-querystring` v1.2.0、`github.com/dlclark/regexp2` v1.12.0
 - `github.com/asticode/go-astikit` v0.20.0、`github.com/asticode/go-astits` v1.8.0（`go-astisub` 依赖，MIT）
-- `golang.org/x/net` v0.65.0（`mimetype` 依赖，BSD-3-Clause）
 
 ### 8.3 开发工具链（不在 go.mod）
 
 - `golangci-lint` v2.16.0（含 `gosec` linter）—— CI 与本地质量门禁使用，见 `.golangci.yml`；
+- `gotestsum` v1.13.0 —— Go 单元测试汇总与 JUnit XML 报告输出；
 - `govulncheck` v1.11.0 —— 依赖漏洞扫描（含每周定时 CI 巡检）；
 - `actionlint` v1.7.12 —— GitHub Actions 工作流静态检查；
-- `GoReleaser` v2.20.6 + `Anchore Syft` v1.57.2 —— 跨平台发布构建（裸二进制 + `.zip`/`.tar.gz` + `SHA256SUMS.txt` + SPDX SBOM），见 `.goreleaser.yaml` 与 `.github/workflows/release.yml`；
+- `GoReleaser` v2.20.6 + `Anchore Syft` v1.57.2 —— 4 平台发布构建（裸二进制 + `.zip`/`.tar.gz` + `SHA256SUMS.txt` + SPDX SBOM），见 `.goreleaser.yaml` 与 `.github/workflows/release.yml`；
 - Bats-core v1.14.0、Python 3.15、Go 1.27.5 —— 见 `mise.toml` 与 CI。
 
 ### 8.4 变更记录
@@ -499,3 +505,7 @@ github.com/sethvargo/go-retry
 | v1.3.0-pre2 | 新增 `github.com/expr-lang/expr v1.18.2`（MIT）；支撑实验性 `preflight` 声明式硬件加速决策规则引擎 |
 | v1.3.0-pre3 | 精简 `preflight`（移除 `--prefer` 与推荐引擎，聚焦短链实测与 `--format` 兼容性），`github.com/expr-lang/expr` 暂移出 `go.mod` 并延后至 `v1.4.0-pre1` `--where` 引入；完成 `hardware` / `preflight` 模块化拆分 |
 | v1.3.0-pre6 | 引入 `asticode/go-astisub v0.45.0`（MIT）、`gabriel-vasile/mimetype v1.4.16`（MIT）与 `golang.org/x/mod v0.44.0`（BSD-3-Clause），支撑多格式字幕合成/解析、MIME 识别与 `glibc >= 2.28` 启动门禁；升级 `go-ole v1.3.0`、`plan9stats` 及全部 Python E2E 依赖至最新版本 |
+| v1.3.0-pre7 | 引入 `mvdan.cc/sh/v3 v3.15.0`、`alitto/pond/v2 v2.7.3` 与 `quic-go/quic-go v0.66.0`，支撑 `capabilities check-args`、SMB2/3 并发分片读取与 HTTP/3 自动回退 |
+| v1.3.0 | 正式版转正，引入独立按需子模块 `test/containers/`（`testcontainers-go`）与 `gotestsum v1.13.0` / `syrupy` / `pyfakefs` / `pytest-mock` / `pytest-benchmark` / `Faker` / `nox` 全链路测试体系 |
+| v1.3.1 | 引入 `PuerkitoBio/goquery v1.14.0`、`antchfx/htmlquery v1.4.0` 并将 `golang.org/x/net v0.65.0` 提升为直接依赖，支撑独立子包 `martinriedl/parser` 解析 `ffmpeg.martin-riedl.de` |
+| v1.3.2–v1.3.3 | 无新增第三方依赖；v1.3.3 通过 `golang.org/x/sys/windows` 直接调用 `gdi32.dll` WDDM `D3DKMT` 与 NTFS `MoveFileEx` / `GetFileInformationByHandle`（零 CGO） |

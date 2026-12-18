@@ -1,8 +1,8 @@
 # Provider、来源与 Release Pin
 
-> 状态：v1.3.3 现行；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
+> 状态：v1.3.3 现行（已合并原 `PROVIDER_RESOLVER.md` 解析与校验细则）；CLI 外部契约冻结（23 个冻结命令 / 24 个 `/v1` schema）
 > 默认 provider：Windows / Linux 默认 **official**（FFmpeg-Builds）；macOS 14+ Apple Silicon 默认 **martin-riedl**（`https://ffmpeg.martin-riedl.de/`）；可选：用户自定义 URL。
-> 解析细则：[`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md)；CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
+> CLI 输出见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)；错误码见 [`ERROR_CODES.md`](ERROR_CODES.md)
 
 ---
 
@@ -76,23 +76,31 @@ one-more-ffmpeg resolve --provider my-ffmpeg --json > release.json
 
 - 归档格式支持 `zip` / `tar.xz` / `tar.gz` / `tgz` / `tar.zst`；
 - 直链模式下 SHA-256 必填，下载时强制校验，可选 `--checksums-url` 提供第二信源；目录模式从 `checksum.sha256` 自动拉取并校验；
-- `provider list` 显示内置 official + 用户自定义。
+- `provider list` 显示内置 `official` 与 `martin-riedl` + 用户自定义（按 `providers.toml` 顺序）。
 
-## 5. 共享流程
+## 5. 共享流程、校验来源与安全约束
 
 ```bash
 one-more-ffmpeg resolve --json > release.json                  # 默认 official（macOS 默认 martin-riedl）
 one-more-ffmpeg resolve --track stable --json > release.json   # 实验性稳定版
 one-more-ffmpeg download --release release.json                # 强制 SHA-256 校验（含 companion_assets）
-one-more-ffmpeg install --release release.json --apply         # 自动完成 env set 与对立轨道清理
+one-more-ffmpeg install --release release.json --apply         # 校验宿主机平台与轨道无冲突后安装并自动配置 env（切换对立轨道请用 upgrade --track）
 ```
 
-`resolve` 只产出 `onemoreffmpeg.release/v1` pin，不下载；download/install 消费同一 pin，与来源无关。
+`resolve` 只产出 `onemoreffmpeg.release/v1` pin，不下载；`download` / `install` 消费同一 pin，与来源无关。
+
+### 校验来源与安全上限
+
+- **`official`**：从 GitHub Releases API 目标资产原生 `digest`（`sha256:...`）读取校验值；控制平面强制严格 HTTPS（仅 loopback 允许 HTTP 测试）；
+- **`martin-riedl`**：每个 zip 包（`ffmpeg.zip` / `ffprobe.zip` / `ffplay.zip`）附带独立 `.sha256` 校验并写入 `asset_sha256` 与 `companion_assets[]`；
+- **自定义 `direct` 模式**：登记的 `asset_sha256` 为必需 pin；若配置 `checksums_url` 则同时按最多 `max_redirects`（默认 5）与 4 MiB 上限拉取验证一致，不一致直接失败；
+- **自定义 `directory` 模式**：按 7 字段命名规则组装 URL 并从同目录 `checksum.sha256`（单文件上限 2 MiB）读取摘要；
+- **通用防护**：自定义来源允许 `http`/`https`，禁止 URL 内嵌 userinfo（`user:pass@host`），重定向链全程阻止 `https -> http` 降级；资产名经 `SafeAssetName` 校验（无路径分隔符、无 `..`）；写入路径受 OS 级跨进程锁保护。
 
 ## 6. 明确不做
 
-- 稳定版与每日构建版长期共存（两者支持互相切换，但不可共存）；
+- 稳定版与每日构建版长期共存（两者支持通过 `upgrade --track` 互相切换，但不可共存）；
 - 32 位架构（`i386` / 32 位 ARM）与 Intel Mac（`darwin/amd64`）；
 - Go API / 插件 / JSON-RPC / C ABI；私有制品库；后台自动更新（用户主动 `update` 已支持）。
 
-详见 [`PROVIDER_RESOLVER.md`](PROVIDER_RESOLVER.md) 与 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)。
+完整字段与退出码见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`ERROR_CODES.md`](ERROR_CODES.md)。

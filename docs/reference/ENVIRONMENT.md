@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> 状态：v1.2.14 现行，CLI 外部契约已冻结
+> 状态：v1.3.3 现行，CLI 外部契约已冻结
 > 原则：默认只读、显式写入、先备份后修改、可回滚
 > 当前不做包管理器识别与包管理器共存逻辑
 
@@ -14,9 +14,11 @@
 | `ONE_MORE_FFMPEG_DIR` | 本项目首选 trio 根目录 | 仅显式 `env set` |
 | `FFMPEG_DIR` | 通用 FFmpeg 根目录 | 可选写入，需显式 |
 | `LAE_FFMPEG_DIR` | 与 LAE / VideoDamage 兼容 | 默认不写，除非 `--lae-compat` |
-| `GITHUB_TOKEN` | GitHub API 可选 token | 只读，不持久化 |
+| `GITHUB_TOKEN` / `GH_TOKEN` | GitHub API 可选 token | 只读，不持久化 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 网络代理（含 HTTP/HTTPS/SOCKS5/SOCKS5H） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` | 覆盖 `config.toml` 的代理与 GitHub 镜像加速设置 | 只读，不持久化 |
+| `OMF_DISABLE_HTTP3` | 设为 `1`/`true` 时禁用直连 HTTP/3（QUIC）尝试 | 只读，不持久化 |
+| `OMF_SMB_MAX_RTT_MS` / `OMF_SMB_MAX_JITTER_MS` / `OMF_SMB_MIN_MBPS` | 覆盖 `preflight --input` 的 SMB2/SMB3 网络健康门禁阈值 | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_HOME` | data root 覆盖 | 只读，本项目不写 |
 
 覆盖本项目管理的三个变量（旧值写入 journal 供回滚），不触碰其它变量。
@@ -31,7 +33,7 @@ Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_
 
 1. `ONE_MORE_FFMPEG_HOME`：必须为绝对路径，相对路径直接 `OMF-E7007`，不做“相对当前目录”猜测；
 2. Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；
-3. Linux：`$XDG_DATA_HOME/onemoreffmpeg`（仅接受绝对路径），否则 `~/.local/share/onemoreffmpeg`。
+3. Linux / macOS：`$XDG_DATA_HOME/onemoreffmpeg`（仅接受绝对路径），否则 `~/.local/share/onemoreffmpeg`。
 
 目录布局：
 
@@ -136,13 +138,13 @@ Chocolatey
 
 ---
 
-## 4. Linux
+## 4. Linux / macOS
 
 ### 4.1 默认行为
 
 - 不改 `/etc/profile`；
 - 不改 `/etc/environment`；
-- 在 `~/.profile`、`~/.bashrc`、`~/.zshrc` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块（可用 `--no-shell-rc` 跳过），系统级写 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`（若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）；
+- 在 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块（可用 `--no-shell-rc` 跳过），系统级写 `/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`（若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）；
 - 不要求 root（用户级）；
 - 在 `~/.local/bin` 创建受管 shims（`ffmpeg` / `ffprobe` / `ffplay` / `one-more-ffmpeg`）；
 
@@ -207,7 +209,7 @@ one-more-ffmpeg doctor --json
 
 Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / pointer_file、Linux shim / shell rc 与 journal 细则见 [`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)。错误码见 [`ERROR_CODES.md`](ERROR_CODES.md)，`env status` / `doctor` 输出形状见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)。
 
-`doctor` 的检查项（`data_root` / `current_exists` / `trio_valid` / `path_contains_current` / `no_pending_journal`，及条件性的 `journals_readable`）以 [`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md) §9 为准。
+`doctor` 的检查项（`platform_baseline` / `data_root` / `current_exists` / `trio_valid` / `path_contains_current` / `no_pending_journal`，及条件性的 `journals_readable`）以 [`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md) §9 为准。
 
 ---
 
@@ -231,7 +233,7 @@ Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / poin
 }
 ```
 
-字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，具体键随 action 而定）。**没有** `operations[]` 或 `rollback_supported` 字段——命令输出形状见 `docs/reference/schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（它们是命令的 `data` 载荷，不是 journal 文件本身的样例）。
+字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，具体键随 action 而定，例如 `scope`、`*_previous`、`shell_rc_backup`、`shim_*` 以及 Windows 自别名/垫片键 `win_self_alias_{path,present,managed,target}` 与 `win_self_shim_{path,present,managed,body}`）。**没有** `operations[]` 或 `rollback_supported` 字段——命令输出形状见 `docs/reference/schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（它们是命令的 `data` 载荷，不是 journal 文件本身的样例）。
 
 规则：
 

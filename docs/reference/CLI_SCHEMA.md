@@ -1,6 +1,6 @@
 # CLI JSON 契约 v1
 
-> 状态：v1.3.0 正式版（含 23 个冻结一级命令 / 24 个 `/v1` schema；`hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 均已正式转正）
+> 状态：v1.3.3 现行（含 23 个冻结一级命令 / 24 个 `/v1` schema；`hardware` / `onemoreffmpeg.hardware/v1` 与 `preflight` / `onemoreffmpeg.preflight/v1` 均已正式转正）
 > 适用：当前唯一外部集成方式：调用 `one-more-ffmpeg` 可执行文件
 > 配套：[`ERROR_CODES.md`](ERROR_CODES.md)、[`schemas/`](schemas/README.md)
 
@@ -72,6 +72,7 @@
 |---|---|---|
 | `--json` | false | stdout 输出 v1 JSON；错误也输出错误对象（未指定时默认输出精简的人类可读文本） |
 | `--raw` | false | 包含 FFmpeg 原始输出字段（`raw`）；`pix-fmts`/`sample-fmts`/`layouts` 默认直接展示解释过的完整表格，加 `--raw` 输出 FFmpeg 原生未展开原始表 |
+| `--compact` | false | 紧凑无空行输出（便于管道对接 `rg`/`grep`/`awk`/`jq`；可由 `[output].compact` 配置，CLI `--compact=false` 可临时关闭） |
 | `--config <PATH>` / `-c` | `<data-root>/config.toml`（存在时） | 显式指定 TOML；显式路径不存在、或 `ONE_MORE_FFMPEG_HOME` 非绝对路径 → `OMF-E7007` |
 | `--proxy <URL>` | 环境变量或配置值 | HTTP/HTTPS/SOCKS5/SOCKS5H 代理（优先级：`--proxy` > `ONE_MORE_FFMPEG_PROXY` > `config.toml` > `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` + `NO_PROXY`） |
 | `--github-mirror <MODE>` | `auto` | GitHub 资产下载加速：`auto`（直连失败回退 `gh-proxy.com`/`gh-proxy.org`）、`gh-proxy`（镜像优先）、`off`（仅直连）或逗号分隔 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |
@@ -108,9 +109,9 @@
 | `upgrade` | 已实现（默认直接执行 FFmpeg 升级并在切换后删除上一版本，`--save-old` 保留上一版本，`--dry-run`/`--check` 预览，自动继承来源与变体） |
 | `journal list` / `journal rollback` | 已实现（rollback 默认 dry-run） |
 | `capabilities --only <kind>` / `capabilities <kind>` / `capabilities list <kind>` | 已实现（单命令、单列表输出，支持 `--match` / `--flags`） |
-| `capabilities --help-topic <topic>` / `capabilities topic <topic>` / `capabilities options [basic\|long\|full]` / `capabilities common-args <-arg \| [-args1\|-args2]>` | 已实现（单命令 `-hide_banner -h <topic>` 结构化输出，schema `capability-help/v1`，支持常用参数单/多参数查询） |
+| `capabilities --help-topic <topic>` / `capabilities topic <topic>` / `capabilities options [basic\|long\|full]` / `capabilities common-args <-arg \| [-args1\|-args2] \| [-args1,-args2]>` | 已实现（单命令 `-hide_banner -h <topic>` 结构化输出，schema `capability-help/v1`，支持常用参数单/多参数查询及 `-s`/`-i` 隐藏参数内置兜底） |
 | `capabilities inspect <expr...>` / `capabilities batch [query...]` / `capabilities check-args [cmd...]` | 已实现（独立子命令，不动原有单查契约；分别输出 `capability-inspect/v1`、`capability-batch/v1` 与 `capability-check-args/v1`） |
-| official provider（默认） | 已实现（FFmpeg-Builds latest 快照，gpl/static/x86_64；`resolve` 默认匹配主机平台） |
+| 内置 provider（`official` / `martin-riedl`） | 已实现（Win/Linux 默认 `official` FFmpeg-Builds，`win64`/`linux64`/`linuxarm64`；macOS 14+ 默认 `martin-riedl` GPLv3，`macos-arm64`，Linux 可选 `--allow-nonfree`；均支持 `daily` 与实验性 `stable` 互斥轨道） |
 | 自定义 provider | 已实现（direct 模式 URL + SHA-256 pin 与 directory 模式，可选） |
 | `update` | 已实现（默认 dry-run 检查，附更新日志链接；`--apply` 原子自更新，`--recover` 崩溃恢复，Windows 自动延迟清理 `.old` 备份） |
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 已实现（正式一键命令，别名 `one-install`/`one-key-install` 与 `one-uninstall`/`one-key-uninstall`，默认直接应用，可用 `--dry-run` 预览；一键卸载支持 `--purge`） |
@@ -130,8 +131,8 @@
 | `go_version` | string | 构建 Go 版本 |
 | `git_commit` | string | 提交 hash |
 | `build_time` | string | RFC 3339 UTC |
-| `os` | string | `windows` / `linux` |
-| `arch` | string | `amd64` |
+| `os` | string | `windows` / `linux` / `darwin` |
+| `arch` | string | `amd64` / `arm64` |
 
 > 开发构建允许 `git_commit` / `build_time` 为 `"unknown"`；发布构建应通过 `-ldflags` 注入真实提交与 RFC 3339 构建时间。
 
@@ -230,12 +231,13 @@ one-more-ffmpeg capabilities [all] [--dir PATH | --ffmpeg EXE | --installation-i
 one-more-ffmpeg capabilities <kind> [--match Q] [--flags F] [--raw] [--json]
 one-more-ffmpeg capabilities list <kind> [--match Q] [--flags F] [--raw] [--json]
 one-more-ffmpeg capabilities options [basic|long|full] [--scope basic|long|full] [--match Q] [--raw] [--json]
-one-more-ffmpeg capabilities common-args <-arg | [-args1|-args2]> [--help-topic <topic>] [--raw] [--json]
+one-more-ffmpeg capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]> [--help-topic <topic>] [--raw] [--json]
 one-more-ffmpeg capabilities topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --help-topic <topic> [--match Q] [--raw] [--json]
 one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--json]
 one-more-ffmpeg capabilities inspect <ffmpeg-expr...> [--raw] [--json]
 one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--match Q] [--flags F] [--fail-fast] [--raw] [--json]
+one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N] [--raw] [--json]
 ```
 
 快捷子命令 `<kind>` 包括：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
@@ -244,7 +246,7 @@ one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options 
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--help-topic` | 无 | 仅运行 `-hide_banner -h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `formats`（别名 `format`，提取 `AVFormatContext` 通用选项）/ `format=<n>`（别名 `formats=<n>`，自动合并 `muxer=<n>` + `demuxer=<n>`，支持 `mkv`/`jpg`/`jxl`/`ts`/`vtt` 等扩展名别名）/ `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>` / `common-args=[-<arg1>|-<arg2>]`（未带 `=<expr>` 时提示补充具体参数；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
+| `--help-topic` | 无 | 仅运行 `-hide_banner -h [topic]` 并返回 `onemoreffmpeg.capability-help/v1`；支持 `basic`（别名 `common`）/ `long` / `full` / `formats`（别名 `format`，提取 `AVFormatContext` 通用选项）/ `format=<n>`（别名 `formats=<n>`，自动合并 `muxer=<n>` + `demuxer=<n>`，支持 `mkv`/`jpg`/`jxl`/`ts`/`vtt` 等扩展名别名）/ `decoder=<n>` / `encoder=<n>` / `filter=<n>` / `muxer=<n>` / `demuxer=<n>` / `bsf=<n>` / `protocol=<n>` / `common-args=-<arg>` / `common-args=[-<arg1>|-<arg2>]` / `common-args=[-<arg1>,-<arg2>]`（未带 `=<expr>` 时提示补充具体参数；`topic -s` 等自动路由至 `common-args=-s`；`common-args` 子命令也可接 `--help-topic` 限定作用域） |
 | `--only` | 无 | 仅运行并输出单个能力列表（`onemoreffmpeg.capability-list/v1`） |
 | `--match` / `--flags` | 无 | `--match` 对单列表条目或 `options`/`topic`/`--help-topic` 解析出的选项（含分区/说明/枚举值）按不区分大小写子串过滤，对 `formats`/`muxers`/`demuxers` 额外展开常见容器/图像/媒体别名并输出 `match_hints[]`；`--flags` 仅用于单列表，支持逗号 AND 组合、单字母简写、滤镜 I/O 拓扑（`Video`/`Audio`/`V->V`）、像素位深/分量（`8-8-8`/`10bit`/`3ch`）及采样/声道属性；无标志列类别（`hwaccels`/`bsfs`/`buildconf`）返回 `OMF-E7001` |
 | `--raw`（全局） | false | 包含原始 FFmpeg 文本（`raw`）；默认不输出 `raw` |
@@ -274,7 +276,7 @@ one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options 
 | `help` | object | key 为 help topic；值为 `{topic, docs_url?, stdout_sha256, found, summary, capabilities, options}`（加 `--raw` 时含 `raw`） |
 | `warnings` | array | `OMF-W*` 列表 |
 
-当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg | [-args1|-args2]>` 时，返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 19 个命令全部失败时返回 `OMF-E2001`，不写缓存。
+当使用 `--help-topic <topic>`、`capabilities topic <topic>`、`capabilities options [basic|long|full]` 或 `capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]>` 时，返回冻结契约 `onemoreffmpeg.capability-help/v1`（含可选 `command_line`、带锚点的 `docs_url`、可选 `match`/`total_options`，`common-args` 模式另附可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases`，以及每个选项的 `section` 与缩进枚举/标志可选值 `values[]`，示例：[`schemas/examples/capability-help.example.json`](schemas/examples/capability-help.example.json)）。`found=false` 表示 FFmpeg 未识别该 topic（`warnings` 含 `OMF-W1002`）。全量模式下 19 个命令全部失败时返回 `OMF-E2001`，不写缓存。
 
 `CapabilityEntry`（默认不含 `raw`，传 `--raw` 时附带 `raw`）：
 
@@ -298,19 +300,29 @@ one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options 
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `providers` | array | 内置 `official` 在前，后接用户登记的自定义 provider（按 `providers.toml` 顺序） |
+| `providers` | array | 内置 `official` 与 `martin-riedl` 在前，后接用户登记的自定义 provider（按 `providers.toml` 顺序） |
 
 provider 摘要：
 
 ```json
-{
-  "id": "official",
-  "repository": "FFmpeg-Builds/FFmpeg-Builds",
-  "channels": ["daily"],
-  "variants": ["gpl", "lgpl", "nonfree"],
-  "linkages": ["static", "shared"],
-  "redistributable": true
-}
+[
+  {
+    "id": "official",
+    "repository": "FFmpeg-Builds/FFmpeg-Builds",
+    "channels": ["daily", "stable"],
+    "variants": ["gpl", "lgpl", "nonfree"],
+    "linkages": ["static", "shared"],
+    "redistributable": true
+  },
+  {
+    "id": "martin-riedl",
+    "repository": "https://ffmpeg.martin-riedl.de/",
+    "channels": ["daily", "stable"],
+    "variants": ["gpl", "nonfree"],
+    "linkages": ["static"],
+    "redistributable": true
+  }
+]
 ```
 
 示例：[`schemas/examples/provider-list.example.json`](schemas/examples/provider-list.example.json)
@@ -332,7 +344,7 @@ provider 摘要：
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--id` | 无 | 必填；`^[a-z0-9][a-z0-9-]{0,63}$`，不能是保留名 `custom` 或 `official` |
+| `--id` | 无 | 必填；`^[a-z0-9][a-z0-9-]{0,63}$`，不能是保留名 `custom`、`official` 或 `martin-riedl` |
 | `--url` | 无 | 必填；`http`/`https`（direct 模式格式必须与 `archive.FormatFor` 一致：`.zip` / `.tar.xz` / `.tar.gz` / `.tgz` / `.tar.zst`） |
 | `--sha256` | 无 | direct 模式必填；缺失或格式错误返回 `OMF-E3009` |
 | `--checksums-url` | 无 | 可选；`http`/`https` |
@@ -390,6 +402,7 @@ provider 摘要：
 | `--release <PATH>` | 无 | 读取 `resolve --json` 输出或裸 release 对象；给定时不再解析 |
 | `--dir <PATH>` | `[download] dir` 或 `<data-root>/downloads` | 必须为绝对路径 |
 | `--max-bytes <N>` | `[download] max_bytes`（512 MiB） | 覆盖单资产上限 |
+| `--min-speed <KiB/s>` | `[download] min_speed_kib`（512） | 持续低速切换镜像的速率阈值（KiB/s，0 关闭） |
 | provider 参数 | 同 `resolve` | 未给 `--release` 时先执行 resolve |
 
 落盘规则：
@@ -438,7 +451,7 @@ provider 摘要：
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--release <PATH>` | 无 | 离线 release JSON；未提供时按 provider 参数在线 resolve |
+| `--release <PATH>` | 无 | 离线 release JSON；未提供时按 provider / `--track` / `--target` 等参数在线 resolve（`install` / `one-install` 在下载前强制校验宿主机平台 `OMF-E3003` 与 `daily`/`stable` 轨道无冲突 `OMF-E7001`） |
 | `--artifact <PATH>` | 自动下载 | 已下载归档；必须绝对路径且 SHA-256 与 pin 一致（`E4002`） |
 | `--min-speed <KiB/s>` | `512` | 持续低速切换镜像的速率阈值（KiB/s，0 关闭；覆盖 `[download].min_speed_kib`） |
 | `--apply` | false | 实际安装并默认配置多 Shell PATH/env；不带该参数为 dry-run，不写任何文件 |
@@ -532,7 +545,7 @@ provider 摘要：
 | `warnings` | array | `OMF-W*` |
 | `journal_pending` | array | 未提交/未回滚 journal |
 
-检查项：`data_root`、`current_exists`、`trio_valid`、`path_contains_current`、`no_pending_journal`；
+检查项：`platform_baseline`、`data_root`、`current_exists`、`trio_valid`、`path_contains_current`、`no_pending_journal`；
 当 journal 目录中有损坏/不可读记录时额外出现 `journals_readable`（v0.9.0 起，值为 false）。默认报告整体仍退出 0，脚本必须读取 `healthy`；`journal_pending` 为未完成 journal 的 ID 列表。`--strict` 在 `healthy=false` 时改为返回 `OMF-E6006`（退出 1），完整报告置于错误对象 `details.report`；健康时仍输出正常结果并退出 0。
 
 示例：[`schemas/examples/doctor.example.json`](schemas/examples/doctor.example.json)
@@ -592,9 +605,9 @@ provider 摘要：
 - 支持 `--prerelease` 与 `--channel <stable|prerelease>`（接受别名 `pre`/`preview`）：稳定版默认仅检查正式版（`stable`），预览版默认自动跟踪更新预览版与正式版（`prerelease`），传 `--channel stable` 可强制只看正式版；按严格 SemVer 2.0.0 优先级比较（同号正式版 > 预览版）；
 - `--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与 `--apply`/`--check`/`--prerelease`/`--channel` 同用，冲突返回 `OMF-E1001`；非法 `--channel` 值返回 `OMF-E7005`；
 - 默认严格只读 dry-run：只检查不下载、不替换、不改磁盘（`applied=false`）；
-- `--apply` 时按平台选择二进制（下载仅约束连接阶段超时，支持 `--proxy`/`ca_path`/`--github-mirror`），SHA-256 校验通过后原子替换；Windows 因运行中的 exe 不能直接删除，新版本会先原子就位，并把已改名的 `.old` 备份留待下次执行 `update --apply` 或 `update --recover` 时静默自动清理（不污染当前进度条输出）；任一步提交前失败则自动回滚；
+- `--apply` 时按平台选择二进制（支持 `windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`；下载仅约束连接阶段超时，支持 `--proxy`/`ca_path`/`--github-mirror`），SHA-256 校验通过后原子替换，并自动刷新已安装的 Shell 自动补全（传 `--no-completion-refresh` 可跳过）；Windows 同步刷新同目录受管原生 NTFS `one-more-ffmpeg.exe` 硬链接（并清理旧版受管 `.cmd`），运行中的 exe 改名为 `.old` 并留待下次 `update --apply` / `update --recover` 时静默自动清理；任一步提交前失败则自动回滚；
 - 进度条走 stderr，`--json` 与 `--quiet` 时不渲染，stdout 仍是纯 JSON 信封；
-- 只支持 amd64（Windows/Linux）产物；其它平台返回 `OMF-E3007`。
+- 上述 4 个平台之外不支持自更新，返回 `OMF-E3007`。
 
 ### 4.17 `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg`（一键命令）
 
@@ -615,16 +628,20 @@ provider 摘要：
 | `previous_root_dir` | string | 升级前的受管安装根目录（绝对路径） |
 | `previous_release_tag` | string | 可选；升级前 release 标签 |
 | `previous_asset_sha256` | string | 可选；升级前资产 SHA-256 |
+| `previous_channel` | string | 可选；升级前安装轨道（`daily` / `stable`） |
 | `new_installation_id` | string | 可选；升级后的安装 ID |
 | `new_root_dir` | string | 目标/新安装根目录（绝对路径） |
 | `new_release_tag` | string | 目标 release 标签 |
+| `new_channel` | string | 可选；升级后目标轨道（`daily` / `stable`） |
 | `new_asset_name` | string | 可选；目标归档文件名 |
 | `new_asset_sha256` | string | 目标资产 SHA-256（64 位小写十六进制） |
 | `current_pointer` | string | 当前指针类型（`symlink`/`directory_junction`/`pointer_file`/`missing`） |
+| `track_switched` | bool | 可选；是否发生了 `daily` ↔ `stable` 跨轨道切换 |
 | `update_available` | bool | 远端资产是否与当前不同 |
 | `up_to_date` | bool | 当前是否已是最新（同 SHA-256 且未传 `--force`） |
-| `save_old` | bool | 是否启用 `--save-old` 保留上一版本 |
+| `save_old` | bool | 是否启用 `--save-old` 保留上一版本（跨轨道禁止） |
 | `old_removed` | bool | 本次是否已彻底删除上一版本目录 |
+| `removed_opposing_tracks` | array | 可选；跨轨道切换时已自动清理的对立轨道安装根目录列表 |
 | `dry_run` | bool | 是否为演练/检查模式（`--dry-run` 或 `--check`） |
 | `applied` | bool | 是否已实际执行升级 |
 | `journal_id` | string | 升级审计日志 ID（`applied=true` 时必有） |
@@ -639,7 +656,7 @@ provider 摘要：
 
 ---
 
-### 4.19 `hardware`（`v1.3.0-pre1` 实验性）
+### 4.19 `hardware`（v1.3.0 正式转正）
 
 - `result.command`：`hardware`
 - `data.schema`：`onemoreffmpeg.hardware/v1`
@@ -647,46 +664,49 @@ provider 摘要：
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `experimental` | boolean | 可选；`v1.3.0-pre*` 预览期为 `true`，转正后省略 |
+| `experimental` | boolean | 可选；历史 `v1.3.0-pre*` 兼容字段，正式版默认省略 |
 | `collected_at` | string | RFC3339 UTC 采集时间戳 |
-| `host` | object | `os` / `arch` / `platform` / `platform_version` / `kernel_version` / `wsl` / `container` / `mount_fs` / `mount_noexec` |
+| `host` | object | `os` / `arch` / `platform` / `platform_version` / `kernel_version` / `x64_level` / `glibc_version` / `windows_build` / `macos_version` / `wsl` / `container` / `mount_fs` / `mount_noexec` |
 | `cpu` | object | `vendor` / `brand` / `physical_cores` / `logical_cores` / `cache_l2_kb` / `cache_l3_kb` / `hybrid` / `simd[]` |
 | `memory` | object | `total_mb` / `available_mb`（MiB） |
-| `gpus[]` | array | `index` / `name` / `vendor` / `vendor_id` / `device_id` / `kind`（`discrete`\|`integrated`\|`virtual`\|`unknown`） / `dedicated_vram_mb` / `shared_mem_mb` / `driver_version` / `render_node` / `bus_info` / `accessible` / `access_note` |
-| `runtimes[]` | array | 零 CGO 动态库探查结果：`name`（`nvml`\|`cuda`\|`vaapi`\|`vulkan`） / `library` / `available` / `version` / `detail` |
-| `candidate_backends[]` | string[] | 基于 OS、活跃非虚拟 GPU 与运行库推导的候选加速后端（如 `cuda` / `nvenc` / `d3d11va` / `amf` / `qsv` / `vaapi` / `vulkan`） |
+| `gpus[]` | array | `index` / `name` / `vendor` / `vendor_id` / `device_id` / `kind`（`discrete`\|`integrated`\|`virtual`\|`unknown`） / `confidence` / `evidence[]` / `source` / `dedicated_vram_mb` / `shared_mem_mb` / `driver_version` / `render_node` / `bus_info` / `accessible` / `access_note`（Windows 经 WDDM `D3DKMT` 识别过滤 IDDCX 间接显示/纯显示适配器并按物理 PCI BDF / LUID 去重） |
+| `runtimes[]` | array | 零 CGO 动态库探查结果：`name`（`nvml`\|`cuda`\|`vaapi`\|`vulkan`\|`videotoolbox`） / `library` / `available` / `version` / `detail` |
+| `candidate_backends[]` | string[] | 基于 OS、活跃非虚拟 GPU 与运行库推导的候选加速后端（如 `cuda` / `nvenc` / `d3d11va` / `amf` / `qsv` / `vaapi` / `vulkan` / `videotoolbox`） |
 | `warnings[]` | array | 警告数组 |
 
 ---
 
-### 4.20 `preflight`（`v1.3.0-pre9` 实验性）
+### 4.20 `preflight`（v1.3.0 正式转正）
 
 - `result.command`：`preflight`
 - `data.schema`：`onemoreffmpeg.preflight/v1`
 - 示例：[`schemas/examples/preflight.example.json`](schemas/examples/preflight.example.json)
-- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；支持 `--media-type video,audio,image,subtitle` 过滤媒体类别、`--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub` 验证软字幕（SRT/ASS/VTT/mov_text/HDMV PGS/DVD `dvdsub`/DVB `dvbsub`）与硬字幕压制（`subtitles`/`ass`/`overlay` + `psnr`）、`--verify-play` 追加无头 `ffplay` 实播校验、高噪 YUY2 视频与 1760Hz 高音音频解码验证（`blackdetect` + `volumedetect`），以及码率/分辨率/帧率/像素格式/色彩空间/位图字幕自适应约束探测（即时删除单探针临时文件；耗时 >2s 自动向 `stderr` 输出等待提醒，不污染 `--json` `stdout`）。
+- 参数规则：禁止无参数调用或仅传 `--format <fmt>`（均返回 `OMF-E7001`）；须显式指定 `--all`、`--scope hardware`、`--codec`、`--codecs`（别名 `--encoder`）、`--decoder`、`--hwaccel`、`--filter` 或 `--format <fmt>` 搭配 `--codec`/`--codecs`/`--all`；支持 `--media-type video,audio,image,subtitle`、`--status` / `--tag` 过滤、`--input`（本地文件 / 已挂载认证 SMB2-3 / 已认证 Windows SMB2-3 UNC 含网络质量门禁与 1 帧解码体检）、`--subtitle-mode soft|burn|both|none` 与 `--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub`、`--verify-play` 追加无头 `ffplay` 实播校验，以及码率/分辨率/帧率/像素格式/色彩空间/位图字幕自适应约束探测。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `experimental` | boolean | 可选；`v1.3.0-pre*` 预览期为 `true`，转正后省略 |
+| `experimental` | boolean | 可选；历史 `v1.3.0-pre*` 兼容字段，正式版默认省略 |
 | `installation_id` | string | 执行短链实测的目标 FFmpeg 安装 ID |
-| `fingerprint` | string | 64 位小写 SHA-256（绑定安装指纹、主机 GPU/运行库、scope/all/media_types/format/subtitle_mode/subtitle_format/目标编码器与超时），用于缓存复用与失效 |
+| `fingerprint` | string | 64 位小写 SHA-256（绑定安装指纹、主机 GPU/运行库、scope/all/media_types/format/subtitle_mode/subtitle_format/输入内容指纹/目标编码器与超时），用于缓存复用与失效 |
+| `fingerprint_strength` | string | 可选；分级内容指纹强度标识（如 `full_sha256` / `sampled_sha256` / `synthetic`） |
 | `scope` | string | `hardware` \| `all` \| `targeted` \| `format`（历史兼容保留 `auto` 枚举值，不再由 CLI 默认生成） |
 | `subtitle_mode` | string | 可选；本次运行的字幕验证模式（`soft` \| `burn` \| `both` \| `none`） |
 | `subtitle_format` | string | 可选；本次运行的字幕夹具格式（`auto` \| `srt` \| `ass` \| `vtt` \| `pgs` \| `dvdsub` \| `dvbsub`） |
+| `input_source` | object | 可选；`--input` 指定素材时的来源类型、SMB 协议版本、认证状态、分片暂存方式、流探测与网络健康摘要 |
+| `status_filter` / `tag_filter` / `unfiltered_total` | array / int | 可选；传入 `--status` / `--tag` 过滤时记录生效过滤条件与过滤前总项数 |
 | `collected_at` | string | RFC3339 UTC 实测时间戳 |
 | `cache_hit` | boolean | 可选；命中预检缓存时为 `true`（未命中省略） |
 | `hardware_summary` | object | 可选；主机 OS/Arch/WSL/核数/SIMD/GPU 厂商与列表/`candidate_backends` 精简摘要 |
 | `summary` | object | 聚合计数：`total`、`supported`、`verified`（可选，通过完整验证/实播的真支持数）、`declared_but_failed`、`not_declared`、`skipped` |
-| `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`）、`name`、`media_type`（`video`\|`audio`\|`image`\|`subtitle`\|`hardware`）、`codec_family`、`backend`、`declared`、`status`、`verified`（可选）、`verify_stages[]`（可选，如 `["verify_encode","ffprobe","decode","ffplay"]`）、`verify_commands[]`（可选，记录 `{tool, phase, command_line}`）、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
-| `format_probes[]` | array | 输出格式 × 编码器短链实测：`format`、`encoders[]`、`media_types[]`、`encoder_details[]`（`{name, media_type, codec_family}`）、`codec_key`、`declared`、`status`、`verified`（可选）、`verify_stages[]`（可选，如 `["ffprobe","decode","ffplay"]`）、`verify_commands[]`（可选，记录 `{tool, phase, command_line}`）、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
+| `checks[]` | array | 单项实测：`kind`（`encoder`\|`decoder`\|`hwaccel`\|`filter`）、`name`、`media_type`（`video`\|`audio`\|`image`\|`subtitle`\|`hardware`）、`codec_family`、`backend`、`declared`、`status`、`verified`（可选）、`verification_stage`（可选）、`verify_stages[]`（可选，如 `["verify_encode","ffprobe","decode","ffplay"]`）、`verify_commands[]`（可选，记录 `{tool, phase, command_line}`）、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
+| `format_probes[]` | array | 输出格式 × 编码器短链实测：`format`、`encoders[]`、`media_types[]`、`encoder_details[]`（`{name, media_type, codec_family}`）、`codec_key`、`declared`、`status`、`verified`（可选）、`verification_stage`（可选）、`verify_stages[]`（可选，如 `["ffprobe","decode","ffplay"]`）、`verify_commands[]`（可选，记录 `{tool, phase, command_line}`）、`failure_reason`、`hint`、`command_line`、`exit_code`、`duration_ms`、`stderr_summary`、`raw_stderr`（仅 `--raw` 保留） |
 | `warnings[]` | array | 警告数组 |
 
 ---
 
 ## 5. 版本与兼容性
 
-> **契约冻结**：CLI 命令集（23 个 `result.command`，含 `v1.3.0-pre*` 实验性 `hardware` 与 `preflight`）、`data.schema` 集（23 个，全 `/v1`）与退出码映射已冻结，
+> **契约冻结**：CLI 命令集（23 个 `result.command`，`hardware` 与 `preflight` 已于 `v1.3.0` 正式转正）、`data.schema` 集（24 个，全 `/v1`）与退出码映射已冻结，
 > 由 `internal/core/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
 > 外部消费者见 [`../../examples/external-caller/`](../../examples/external-caller/README.md)。
 

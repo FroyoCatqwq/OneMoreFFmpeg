@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/FroyoCatqwq/OneMoreFFmpeg/blob/stable/docs/reference/schemas/contract.schema.json",
   "title": "OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)",
-  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and the 23 /v1 data schemas (including experimental hardware/v1 and preflight/v1 in v1.3.0-pre3). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
+  "description": "Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and all 24 /v1 data schemas (aligned with v1.3.3). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.",
   "oneOf": [
     {
       "$ref": "#/$defs/result"
@@ -908,6 +908,15 @@
               "description": {
                 "type": "string"
               },
+              "default": {
+                "type": "string"
+              },
+              "min": {
+                "type": "string"
+              },
+              "max": {
+                "type": "string"
+              },
               "values": {
                 "type": "array",
                 "items": {
@@ -936,6 +945,34 @@
         },
         "raw": {
           "type": "string"
+        },
+        "supported_pixel_formats": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "supported_framerates": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "supported_hw_devices": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "supported_sample_rates": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "supported_sample_formats": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "supported_channel_layouts": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "muxer_defaults": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
         },
         "cache_hit": {
           "type": "boolean"
@@ -2073,6 +2110,10 @@
             "platform": { "type": "string" },
             "platform_version": { "type": "string" },
             "kernel_version": { "type": "string" },
+            "x64_level": { "type": "string" },
+            "glibc_version": { "type": "string" },
+            "windows_build": { "type": "integer" },
+            "macos_version": { "type": "string" },
             "wsl": { "type": "boolean" },
             "container": { "type": "boolean" },
             "mount_fs": { "type": "string" },
@@ -2395,6 +2436,18 @@
               "media_types": {
                 "type": "array",
                 "items": { "type": "string" }
+              },
+              "encoder_details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "media_type": { "type": "string" },
+                    "codec_family": { "type": "string" }
+                  }
+                }
               },
               "codec_key": { "type": "string" },
               "declared": { "type": "boolean" },

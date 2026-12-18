@@ -1,7 +1,7 @@
 # 平台环境变量与 current 指针细则
 
-> 状态：v1.2.14 现行，CLI 外部契约已冻结
-> 日期：2026-12-14
+> 状态：v1.3.3 现行，CLI 外部契约已冻结
+> 日期：2026-12-18
 > 配套：[`ENVIRONMENT.md`](ENVIRONMENT.md)、[`ERROR_CODES.md`](ERROR_CODES.md)、[`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
 ---
@@ -180,7 +180,7 @@ LAE_FFMPEG_DIR
 
 - 写入带托管标记（`# OneMoreFFmpeg managed shim`）的 `#!/bin/sh` 脚本，`exec` 到 `<data-root>/current/bin/*`（`one-more-ffmpeg` shim 指向当前 CLI 可执行文件）；目标路径用单引号包裹并转义其中的单引号，含空格/特殊字符的路径也安全；
 - 若 `~/.local/bin` 不存在，可创建（`--system` 作用域使用 `/usr/local/bin/*`）；
-- 默认在 `~/.profile`、`~/.bashrc`、`~/.zshrc` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块以持久化 PATH 与变量（可用 `--no-shell-rc` 跳过）；
+- 默认在 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile` 与 `~/.config/fish/conf.d/onemoreffmpeg.fish` 维护托管块以持久化 PATH 与变量（可用 `--no-shell-rc` 跳过）；
 - 不写 `/etc/profile`；
 - 不写 `/etc/environment`；
 - 不调用 root；
@@ -198,7 +198,7 @@ LAE_FFMPEG_DIR
 限制：
 
 - 仅接受受管白名单路径：
-  - 用户级：`~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；
+  - 用户级：`~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish`；
   - 系统级：`/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish`，以及当 `/etc/zsh` 存在时的 `/etc/zsh/zshenv`（系统级需要真实提权；不校验 owner，而是通过临时文件 + 原子 rename 替换）；
 - 写入前备份到 `<data-root>/journal/profile-*.bak`；
 - 使用受控块（标记来自 `internal/feature/env` 的 `shellRCMarkerStart/End`）：
@@ -233,7 +233,7 @@ export PATH="..."
 }
 ```
 
-字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，含 `scope`、`*_previous`、`shell_rc_backup`、`shim_*` 等）。没有 `operations[]` / `rollback_supported`；命令输出形状见 `schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（命令 `data` 载荷，非 journal 文件样例）。
+字段：`schema` / `id` / `action` / `status`（`pending`｜`committed`｜`failed`｜`rolled-back`）/ `created_at` / `updated_at` / 可选 `target` / `temp_dir` / `previous` / `details`（字符串键值，含 `scope`、`*_previous`、`shell_rc_backup`、`shim_*` 以及 Windows 自别名/垫片键 `win_self_alias_{path,present,managed,target}`、`win_self_shim_{path,present,managed,body}` 等）。没有 `operations[]` / `rollback_supported`；命令输出形状见 `schemas/examples/journal-list.example.json` 与 `journal-action.example.json`（命令 `data` 载荷，非 journal 文件样例）。
 
 规则：
 
@@ -264,6 +264,7 @@ export PATH="..."
 
 `doctor --json` 的检查项（`data.checks`，每项 `{name, ok, detail}`）为：
 
+- `platform_baseline`：主机平台是否满足 `x86-64-v2` / `glibc >= 2.28` / Windows build `>= 17763` / macOS 14+ Apple Silicon 运行基线；
 - `data_root`：data root 目录是否存在；
 - `current_exists`：`current` 指针是否存在且不是 `missing`；
 - `trio_valid`：`current` 下 ffmpeg/ffprobe/ffplay 三件套是否可解析、带版本 banner、可启动；

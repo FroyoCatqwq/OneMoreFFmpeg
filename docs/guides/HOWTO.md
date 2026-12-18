@@ -9,7 +9,7 @@
 
 OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 + 能力探测引擎」。它帮你：
 
-1. 从 FFmpeg-Builds 官方 latest（或你自己的 URL）**下载** FFmpeg 压缩包并校验 SHA-256；
+1. 从内置官方源（Windows/Linux 默认 `official` FFmpeg-Builds、macOS 默认 `martin-riedl`，支持 `daily` 快照与实验性 `--track stable` 稳定版）或你自己的 URL **下载** FFmpeg 压缩包并校验 SHA-256；
 2. **安装**到一个带版本号的隔离目录；
 3. 把 `ffmpeg` / `ffprobe` / `ffplay` 与 `one-more-ffmpeg` **接进你的 PATH**；
 4. 随时**查询 FFmpeg 支持的编码器/滤镜/封装格式、诊断一条 FFmpeg 参数或滤镜链是否正确**；
@@ -26,7 +26,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 | 词 | 含义 |
 |---|---|
-| **data-root** | 所有下载/安装/记录的「家目录」。Linux：`~/.local/share/onemoreffmpeg`；Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`。 |
+| **data-root** | 所有下载/安装/记录的「家目录」。Linux / macOS：`~/.local/share/onemoreffmpeg`；Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`。 |
 | **current** | 一个指向「当前启用版本」的链接。`ffmpeg` 命令最终就是指向 `current/bin/ffmpeg`。**没有 current，ffmpeg 就用不了。** |
 | **PATH / shim** | 让终端能找到 `ffmpeg` 与 `one-more-ffmpeg` 的机制。Linux/macOS 在 `~/.local/bin` 放转发脚本（shim）并更新 `~/.profile`/`~/.bashrc`/`~/.zshrc`/`~/.zprofile`/fish 配置；Windows 改用户 PATH 并为带版本后缀的 exe 创建原生 NTFS 硬链接 `one-more-ffmpeg.exe`（非 NTFS 回退 `one-more-ffmpeg.cmd`，避免 PowerShell 经 `cmd.exe` 解析 `|` 等特殊字符）。**`install --apply` 与 `one-install` 默认会自动完成这一步（传 `--no-env` 可跳过），也可单独执行 `env set --apply`。** |
 | **dry-run** | 常规写操作（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）**默认只预览、不改动**，必须加 `--apply` 才真正执行；`upgrade`、一键命令 `one-install` / `one-uninstall` 与 `completion install|uninstall` 默认直接生效，传 `--dry-run` 预览。 |
@@ -37,9 +37,9 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ---
 
-## 2. 最短正确流程（Linux）
+## 2. 最短正确流程（Linux / macOS）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了 `one-more-ffmpeg-v1.3.3-linux-amd64`（ARM64 或 macOS 14+ Apple Silicon 对应 `linux-arm64` / `darwin-arm64`）。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.3.3-linux-amd64`、`one-more-ffmpeg-v1.3.3-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.3.3-darwin-arm64`。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
@@ -48,16 +48,17 @@ alias omf=./one-more-ffmpeg-v1.3.3-linux-amd64
 
 # 1) 确认能跑
 omf version
-# 期望：OneMoreFFmpeg 1.3.0 (...) linux/amd64 ...
+# 期望：OneMoreFFmpeg 1.3.3 (...) linux/amd64 ...
 
 # 推荐捷径（一键安装）：一条命令完成解析、下载、安装并写 bash/zsh/fish PATH/shim
 omf one-install
 # 如需走代理或优先使用 gh-proxy 加速：
 # omf --proxy socks5://127.0.0.1:1080 one-install
 # omf --github-mirror gh-proxy one-install
+# 如需拉取实验性上游稳定版（与 daily 互斥）：
+# omf one-install --track stable
 
-# 或标准分步流程：解析官方 FFmpeg-Builds 最新快照（默认 gpl/static/x86_64），然后下载安装。
-# 无需注册 provider：official 是内置默认来源，且会自动匹配当前平台 target。
+# 或标准分步流程：解析默认内置来源（Linux 默认 official，macOS 默认 martin-riedl），自动匹配当前平台 target。
 omf resolve --json > release.json
 omf download --release release.json
 omf install --release release.json --apply
@@ -84,7 +85,7 @@ one-more-ffmpeg doctor
 # healthy: true
 ```
 
-稳定版（`n*` 资产）目前**暂不支持**（`OMF-E3004`），请使用默认的 master 快照。
+> 实验性稳定版可通过 `--track stable`（或 `--release-line n9.1` 等）安装；`daily` 与 `stable` 轨道**严格互斥、不可共存**——已装对立轨道时 `one-install`/`install` 会在下载前报错 `OMF-E7001`，请改用 `omf upgrade --track stable`（或 `--track daily`）切换。
 
 ---
 
@@ -133,11 +134,11 @@ one-more-ffmpeg doctor                       # healthy: true
 | `one-key-install-ffmpeg` / `one-key-uninstall-ffmpeg` | 一键安装 / 一键卸载（别名 `one-install`/`one-key-install`、`one-uninstall`/`one-key-uninstall`，组合 download+install+env，默认直接生效，加 `--dry-run` 预览；一键卸载支持 `--purge`） | 是（默认 apply） |
 | `journal list` / `journal rollback --apply` | 看流水 / 回滚（支持 `install`、未 `--purge` 的 `uninstall`、`env-set`、`env-unset`） | rollback 是 |
 | `provider list` / `provider add --apply` | 看 / 添加自定义 provider（直链模式或目录模式） | add 是（默认 dry-run） |
-| `capabilities` / `capabilities <kind>` / `options` / `common-args` / `topic` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数与 `[-a|-b]` 多参数）与组件/格式选项（完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
+| `capabilities` / `capabilities <kind>` / `options` / `common-args` / `topic` | 检查 FFmpeg 19 项能力（含 `formats`）、常用参数（单参数、`[-a|-b]` 与 `[-a,-b]` 多参数，含 `-s`/`-i` 等隐藏参数内置兜底）与组件/格式选项（完整可读标志、`pix-fmts`/`sample-fmts`/`layouts` 默认输出解释表格且 `--raw` 输出原生表、枚举可选值与带锚点官方文档链接，默认走缓存） | 否（只读，写缓存文件） |
 | `capabilities inspect` | 解析一整段复合 FFmpeg 参数与滤镜链（如 `-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4`），自动校验滤镜选项并在写错参数时反查正确所属滤镜给出修正建议 | 否（只读，写缓存文件） |
 | `capabilities batch` | 并发批量查询多个能力（列表、主题、常用参数、复合表达式、全量），自动去重并按顺序返回结果（支持 `--fail-fast`） | 否（只读，写缓存文件） |
 | `capabilities check-args` | 并发校验一条或多条完整/部分 FFmpeg 命令（静态能力分析 + 默认安全短链实测，`--static-only` 跳过实测），指出错误并给出修正命令（别名 `check`，支持位置参数与可重复 `--cmd`/`--concurrency`） | 否（只读，写缓存文件） |
-| `hardware` | 探测本机 CPU/SIMD、`x86-64-v*` 与 `glibc`/Windows build 基线、内存、核显/独显（自动过滤虚拟 GPU 且输出分类置信度 `confidence` 与依据 `evidence`）与 NVML/CUDA/VAAPI/Vulkan 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
+| `hardware` | 探测本机 CPU/SIMD、平台基线（`x86-64-v*`/`glibc`/Windows build/macOS 版本）、内存、核显/独显（Windows 经 WDDM `D3DKMT` 识别过滤 IDDCX 间接显示并按物理 PCI BDF / LUID 去重，自动过滤虚拟 GPU 且输出 `confidence`/`evidence`）与 NVML/CUDA/VAAPI/Vulkan/VideoToolbox 运行库，自动推导候选加速后端（支持 `--include-virtual`/`--no-runtime-probe`） | 否 |
 | `preflight` | 10 帧高噪 YUY2 视频 / 0.4s 高音音频短链实测与可选 `--input` 本地/认证 SMB2-3（含 Windows UNC 与网络质量门禁、1 帧解码体检、分级内容指纹缓存）预检；支持 `--status`/`--tag` 过滤、`verified` 真支持标识、`verification_stage`、`verify_stages` 追踪、音频封面图、多格式软/硬字幕、可选 `--verify-play` 与即时清理 | 否（只读，写缓存文件） |
 | `update` / `update --apply` / `update --recover` | 检查新版（严格只读，支持 `--prerelease` / `--channel stable|prerelease`，附更新日志与 Release 链接） / 自更新本程序 / 崩溃恢复 | apply/recover 是（默认 dry-run） |
 
@@ -157,9 +158,10 @@ one-more-ffmpeg capabilities encoders --match h264          # 查看所有 H.264
 one-more-ffmpeg capabilities pix-fmts                       # 默认直接输出解释后的完整像素格式表
 one-more-ffmpeg capabilities pix-fmts --raw                 # 加 --raw 看 FFmpeg 原始表
 
-# 2) 查具体参数或组件选项（附带官方文档锚点链接）
+# 2) 查具体参数或组件选项（附带官方文档锚点链接；多参数同时支持 `|` 与 `,` 分隔）
 one-more-ffmpeg capabilities common-args -crf               # 查单个参数（必须带前导 '-'）
-one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"  # 一次对比多个参数
+one-more-ffmpeg capabilities common-args -s                 # 支持 -s/-i/-aq/-vsync 等隐藏 CLI 参数内置兜底
+one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"  # 一次对比多个参数（也支持 "[-bufsize,-crf]"）
 one-more-ffmpeg capabilities topic encoder=libx264          # 查 libx264 全部专属选项与枚举值
 one-more-ffmpeg capabilities topic format=mp4               # 自动合并查 mp4 的 muxer + demuxer 选项
 
@@ -186,7 +188,7 @@ one-more-ffmpeg completion uninstall  # 不想要时一键干净移除
 ```
 
 - 补全脚本是**动态的**：按 Tab 时直接向当前 `one-more-ffmpeg` 请求候选项，以后升级新版本不会过时；
-- 既能补全全部子命令与标志（如 `capabilities inspect`、`update --prerelease`），也能补全参数值（如 `--channel`、`--variant`、`--provider`、`--only`、`--help-topic`、以及本机受管的 `--installation-id`）；
+- 既能补全全部子命令与标志（如 `capabilities inspect`、`update --prerelease`），也能补全参数值（如 `--track`、`--channel`、`--variant`、`--provider`、`--only`、`--help-topic`、以及本机受管的 `--installation-id`）；
 - 安装或刷新补全后，**重新打开终端**即可按 Tab 体验。
 
 ---
@@ -241,10 +243,11 @@ omf install --release release.json --apply --force  # 再干净地装一次
 | 报错 / 警告 | 含义 | 怎么办 |
 |---|---|---|
 | `OMF-E3001: provider id is not registered` | 自定义 provider 未登记 | 默认用 official（无需登记）；若用自定义，先 `provider add --id ... --url ... --sha256 ... --apply`。 |
-| `OMF-E7001: unsupported variant` / 参数非法 | variant 不支持、标志互斥、或 `completion` 在 `cmd` 中运行 | variant 用 `gpl` / `lgpl` / `nonfree`（nonfree 需加 `--allow-nonfree`）；补全请改用 PowerShell / bash / zsh / fish。 |
+| `OMF-E7001` | 参数组合非法（variant 不支持、标志互斥、`daily`/`stable` 对立轨道冲突、`martin-riedl` Linux 缺 `--allow-nonfree`、或 `completion` 在 `cmd` 运行） | 切换轨道请用 `upgrade --track <daily\|stable>`；Linux 用 `martin-riedl` 加 `--allow-nonfree`；补全改用 PowerShell/bash/zsh/fish。 |
+| `OMF-E3003` | `install` / `one-install` / `upgrade` 指定的 `--target` 或内置 provider 不匹配当前宿主机平台 | 安装类命令必须匹配当前宿主机 OS/架构；如需跨平台拉取离线归档，请改用 `resolve` / `download`。 |
 | `OMF-E2005` | `topic` / `--help-topic` 不在合法主题列表中 | 使用如 `formats`、`format=mp4`、`encoder=libx264`、`filter=scale`、`common-args=-crf`。 |
 | `OMF-W1002` | `inspect` 检测到滤镜不支持的参数，或 help topic 未命中 | 查看终端里的 `hint` 提示（例如把 `crop=640:480:round=down` 改为 `crop=640:480,fps=15:round=down`）。 |
-| `OMF-E3007` | 非 amd64 架构不支持 `update` 自更新 | 仅 Windows/Linux amd64 支持 CLI 自更新。 |
+| `OMF-E3007` | 当前平台不在受支持的 4 个自更新平台内，或上游 Release 资产解析失败 | `update` 支持 `windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`；若网络受限可搭配 `--proxy` 或 `--github-mirror`。 |
 | `OMF-E6003: system scope requires elevation` | 用了 `--system` 但未提权 | 普通用户别用 `--system`；确需全局安装请用 sudo/管理员运行。`--authorize-system` 只能用于 dry-run 预览，不能替代提权。 |
 | `OMF-E6009: data root is locked` | 另一个 install/env 正在跑 | 等它结束再试。 |
 | `doctor healthy=false` | 有检查项没过 | 看具体哪行 false，对照 §7。 |
@@ -261,8 +264,9 @@ omf download --release release.json
 omf install --release release.json --apply
 ```
 
-- 稳定版（`n9.0` 等）暂不支持（`OMF-E3004`）；非 x86_64 架构不支持（`OMF-E3003`）；
-- 系统要求请查看上游 README（resolve 的 warning 会给出链接）。
+- `daily` 与 `stable` 轨道严格互斥：若已安装对立轨道，`install`/`one-install` 会在下载前直接报错 `OMF-E7001`，请改用 `omf upgrade --track stable`（或 `--track daily`）切换，或先 `omf one-uninstall`；
+- `install`/`one-install`/`upgrade` 严格要求 `--target` 与内置 provider 匹配当前宿主机平台（否则在下载前返回 `OMF-E3003`）；跨平台下载离线归档请使用 `resolve` + `download`；
+- 系统要求请查看上游 README / 页面（resolve 的 warning 会给出链接）。
 
 也可以用你自己的 URL（支持 http/https，适合自建服务器）：
 
@@ -282,6 +286,8 @@ omf install --release release.json --apply
 omf upgrade --check                        # 仅检查是否有新版 FFmpeg
 omf upgrade                                # 自更新 FFmpeg 并删除旧版本
 omf upgrade --save-old                     # 自更新 FFmpeg 并保留旧版本
+omf upgrade --track stable                 # 从 daily 切换到上游稳定版（自动清理旧 daily，跨轨道不可 --save-old）
+omf upgrade --track daily                  # 从 stable 切换回每日构建版
 
 # 或手动分步装新版本（也会自动把 current 切过去）
 omf resolve --json > release.json && omf download --release release.json && omf install --release release.json --apply
@@ -323,7 +329,7 @@ omf doctor                 # healthy: true
 ```
 
 > 实在不行可以删除 data-root 重来，但**先执行 `env unset --apply`**（如装过补全也先 `completion uninstall`）：Linux/macOS 的 `env set --apply` 写过 `~/.local/bin` shim 以及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，Windows 写过 HKCU 用户 `PATH` 与受管 `one-more-ffmpeg.exe` 硬链接（或旧版 `.cmd`），仅删目录会留下失效条目。清空 data-root 本身：
-> Linux `rm -rf ~/.local/share/onemoreffmpeg`，Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，然后从 §2 重新走一遍。
+> Linux / macOS `rm -rf ~/.local/share/onemoreffmpeg`，Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，然后从 §2 重新走一遍。
 
 ---
 

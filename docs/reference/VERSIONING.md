@@ -1,6 +1,6 @@
 # 版本与发布规范
 
-> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.3.0`。
+> 本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 使用 `v` 前缀，例如 `v1.3.3`。
 
 ## 1. 版本号含义（v1.0 起适用标准 SemVer）
 
@@ -14,14 +14,14 @@
 ## 2. 发布流程
 
 ```text
-1. 全量质量与测试：gofmt -w .、mise run quality（vet / golangci-lint 含 gosec / test / fuzz）、govulncheck、Windows+Linux e2e（pytest / Robot / Bats）、Docker 全新环境
+1. 全量质量与测试：gofmt -w .、mise run quality（vet / golangci-lint 含 gosec / test / fuzz）、govulncheck、4 平台原生 e2e（windows-latest / ubuntu-latest / ubuntu-24.04-arm / macos-15；pytest / Robot / Bats）、Docker 全新环境
 2. 发布前全量文档对齐核查（强制门禁，见下方 §2.1）：核对所有文档、man 页、JSON Schema、golden 示例与依赖清单是否已对齐当前版本
-3. 更新 docs/releases/CHANGELOG.md、docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md 与 release-vX.Y.Z*.md，以及本文件 §5 历史表
-4. 提交代码与文档；确认 GitHub Actions 质量门禁全绿
-5. 创建 annotated tag：git tag -a vX.Y.Z -m "vX.Y.Z"
-6. 推送 main 与 tag（按本机网络环境配置代理）
-7. 打 tag 触发 .github/workflows/release.yml：构建双平台二进制、SHA256SUMS、provenance
-8. 校验 release 资产与 checksum、确认无 nonfree 二进制
+3. 更新 docs/releases/CHANGELOG.md、docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md 与 release-vX.Y.Z*.md，以及本文件 §5 历史表与 docs/development/DEVLOG_AND_RANTS.md
+4. 提交至 master；确认 GitHub Actions 4 平台质量门禁全绿后 fast-forward 合并至 stable
+5. 在 stable 创建 annotated tag：git tag -a vX.Y.Z -m "vX.Y.Z"
+6. 推送 stable 与 tag
+7. 打 tag 触发 .github/workflows/release.yml：构建 4 平台二进制与便携压缩包、SHA256SUMS、Syft SBOM、provenance
+8. 校验 release 资产、checksum、文档外链 HTTP 200，确认无 nonfree 二进制
 ```
 
 ### 2.1 发布前文档对齐核查清单（每版本必检）
@@ -30,7 +30,7 @@
 
 - **入口与安全**：`README.md`、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`（与 `go.mod` / `go list -m all` 逐项核对）、`docs/README.md`；
 - **用户指南与示例**：`docs/guides/{HOWTO,INSTALL,USAGE,INTEGRATION,MIGRATION}.md`、`examples/external-caller/README.md`、`internal/cli/usage.go`（`--in-detail-usage`）；
-- **权威契约与参考**：`docs/reference/{CLI_SCHEMA,CAPABILITIES,ERROR_CODES,PROVIDERS,PROVIDER_RESOLVER,CUSTOM_URL_SPEC,DETECTION_AND_VALIDATION,ENVIRONMENT,PLATFORM_ENVIRONMENT,SYSTEM_REQUIREMENTS,VERSIONING}.md` 与 `docs/reference/man/one-more-ffmpeg.1`；
+- **权威契约与参考**：`docs/reference/{CLI_SCHEMA,CAPABILITIES,ERROR_CODES,PROVIDERS,CUSTOM_URL_SPEC,DETECTION_AND_VALIDATION,ENVIRONMENT,PLATFORM_ENVIRONMENT,SYSTEM_REQUIREMENTS,VERSIONING}.md` 与 `docs/reference/man/one-more-ffmpeg.1`；
 - **Schema 与黄金示例**：`docs/reference/schemas/contract.schema.json`、`docs/reference/schemas/README.md`、`docs/reference/schemas/examples/*.json`（并通过 `go test ./internal/core/contracts/...` 验证）；
 - **开发与测试文档**：`docs/development/{ARCHITECTURE,E2E_TESTING,TECHNICAL_NOTES}.md`、`docs/development/adr/0002-dependencies.md`（§8 权威依赖表）、`test/README.md`；
 - **发布说明与链接**：`docs/releases/CHANGELOG.md`、`docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md` 与 `docs/releases/{stable|prerelease}/<X.Y>/release-vX.Y.Z*.md`，确认无断链或指向已删除旧发布文档的引用。
@@ -42,8 +42,12 @@
 ```text
 one-more-ffmpeg-vX.Y.Z-windows-amd64.exe
 one-more-ffmpeg-vX.Y.Z-linux-amd64
+one-more-ffmpeg-vX.Y.Z-linux-arm64
+one-more-ffmpeg-vX.Y.Z-darwin-arm64
 one-more-ffmpeg-vX.Y.Z-windows-amd64.zip
 one-more-ffmpeg-vX.Y.Z-linux-amd64.tar.gz
+one-more-ffmpeg-vX.Y.Z-linux-arm64.tar.gz
+one-more-ffmpeg-vX.Y.Z-darwin-arm64.tar.gz
 SHA256SUMS.txt
 *.spdx.json
 ```
@@ -93,3 +97,6 @@ SHA256SUMS.txt
 | v1.2.14 | 2026-12-14 | PATCH：`capabilities inspect` 与 `batch` 转正并修复滤镜非法参数判定与跨滤镜反查（如 `crop=640:480:round=down` → `fps.round=down`）、5 种 Shell 动态自动补全全面扩展至全命令树与参数值、集成 `hashicorp/go-retryablehttp` 幂等重试、拆分模块化 E2E 测试、接入 GoReleaser v2 + Syft SPDX SBOM + `actionlint` 并升级全部 GitHub Actions 与 `mise.toml`。详见 [`release-v1.2.14.md`](../releases/stable/1.2/release-v1.2.14.md) |
 | v1.3.0-pre1–pre11 | 2026-12-15 – 2026-12-17 | PRERELEASE：11 个迭代预览版，陆续验证 `hardware`、`preflight`、`capabilities check-args`、格式别名与 `--flags`、SMB2/3 预检、HTTP/3 与断点续传、全量 TOML 配置与跨平台管道加固。详见 [`prerelease/1.3/CHANGELOG.md`](../releases/prerelease/1.3/CHANGELOG.md) |
 | v1.3.0 | 2026-12-17 | MINOR 正式版：`hardware` 与 `preflight` 正式转正（23 个冻结命令 / 24 个 `/v1` schema），升级 `x86-64-v2` + `glibc >= 2.28` + Win10 1809/Server 2019+ 基线，完成 Windows 管道查询容错、Preflight 分级内容指纹、`flags_filter` 严格校验、`format_aliases` 分层重构、GPU 分类置信度与验证阶段语义、全模块测试框架升级（`testscript`/`testcontainers-go`/`gotestsum`/`syrupy`/`pyfakefs`/`pytest-mock`/`pytest-benchmark`/`Faker`/`nox`/Robot）与发布文档分目录规范化。详见 [`release-v1.3.0.md`](../releases/stable/1.3/release-v1.3.0.md) |
+| v1.3.1 | 2026-12-17 | PATCH 正式版：修复 `capabilities` 对 `-s` 等隐藏 CLI 参数的识别并支持 `topic -s` 自动路由；新增 `linux/arm64` 与 macOS 14+ Apple Silicon（`darwin/arm64`）全链路构建与测试（含 VideoToolbox 与 `smbutil` SMB2/3 探测）；新增独立 DOM 解析包驱动的 `martin-riedl` provider 与多包合并安装；新增实验性 `--track stable` 上游稳定版与 `daily`/`stable` 互斥切换。详见 [`release-v1.3.1.md`](../releases/stable/1.3/release-v1.3.1.md) |
+| v1.3.2 | 2026-12-17 | PATCH 正式版：将 `daily`/`stable` 轨道互斥拦截前移至网络下载前（`install`/`one-install` 直接返回 `OMF-E7001`，仅 `upgrade --track` 可切换并在下载前明示）；强化 `install`/`one-install`/`upgrade` 宿主机 OS/架构与内置 provider 硬校验（跨平台目标在下载前直接返回 `OMF-E3003`）。详见 [`release-v1.3.2.md`](../releases/stable/1.3/release-v1.3.2.md) |
+| v1.3.3 | 2026-12-18 | PATCH 正式版：Windows `hardware` 接入 WDDM `D3DKMT` 内核级查询，精准识别并过滤 IDDCX 间接显示/纯显示适配器并按物理 PCI BDF / LUID 去重（消除 RTX 4060/GTX 1660 Ti 重复识别）；Windows 受管别名改用原生 NTFS `one-more-ffmpeg.exe` 硬链接替代 `.cmd`（非 NTFS 回退 `.cmd`，`update --apply` 自动同步），彻底解决 PowerShell 5.1/7 传 `|` 参数被 `cmd.exe` 截断报错；`capabilities common-args` 同步兼容逗号多参数写法 `[-bufsize,-crf]`。详见 [`release-v1.3.3.md`](../releases/stable/1.3/release-v1.3.3.md) |
