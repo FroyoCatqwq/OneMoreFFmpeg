@@ -258,6 +258,28 @@ func TestDynamicCLIUnknownFlagReturnsStructuredError(t *testing.T) {
 	}
 }
 
+// isVolatileDocumentField returns true for per-invocation timestamps, durations,
+// or volatile runtime telemetry that can change between two separate CLI runs
+// (e.g., `collected_at` crossing a 1-second boundary between `pred` and `!(pred)`).
+func isVolatileDocumentField(key string) bool {
+	k := strings.ToLower(key)
+	switch k {
+	case "timestamp", "time", "now", "uptime", "request_id", "trace_id", "pid":
+		return true
+	}
+	for _, suffix := range []string{"_at", "_timestamp", "_ms", "_ns", "_us", "_sec", "_secs", "_seconds"} {
+		if strings.HasSuffix(k, suffix) {
+			return true
+		}
+	}
+	for _, prefix := range []string{"duration", "elapsed", "latency", "uptime"} {
+		if strings.HasPrefix(k, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // TestDynamicCLIDocumentWhereComplementAndNDJSONEquivalence introspects real
 // composite document outputs (`version`, `hardware`, `preflight`) and verifies
 // that dynamically synthesized predicates satisfy complement gating (expr vs !(expr))
@@ -287,9 +309,14 @@ func TestDynamicCLIDocumentWhereComplementAndNDJSONEquivalence(t *testing.T) {
 			require.NoError(t, json.Unmarshal(stdout.Bytes(), &env))
 			require.NotEmpty(t, env.Data)
 
-			// Dynamically derive valid top-level predicates from the live JSON payload.
+			// Dynamically derive valid top-level predicates from the live JSON payload,
+			// skipping volatile per-invocation fields (such as `collected_at`) whose value
+			// can change between the `pred` and `!(pred)` CLI runs.
 			var preds []string
 			for k, v := range env.Data {
+				if isVolatileDocumentField(k) {
+					continue
+				}
 				switch val := v.(type) {
 				case string:
 					if !strings.Contains(val, "'") && !strings.Contains(val, "\\") && len(val) < 64 {
@@ -301,6 +328,9 @@ func TestDynamicCLIDocumentWhereComplementAndNDJSONEquivalence(t *testing.T) {
 					preds = append(preds, fmt.Sprintf("%s >= 0", k))
 				case map[string]any:
 					for nk, nv := range val {
+						if isVolatileDocumentField(nk) {
+							continue
+						}
 						switch nval := nv.(type) {
 						case string:
 							if !strings.Contains(nval, "'") && !strings.Contains(nval, "\\") && len(nval) < 64 {

@@ -77,6 +77,18 @@ def test_dynamic_cli_tree_help_and_usage(cli, live_cli_tree, fake_data: Faker):
     assert "config" not in root_flags, "removed --config flag still present in CLI tree"
 
 
+def _is_volatile_field(key: str) -> bool:
+    """Exclude per-invocation timestamps/durations that can change across separate CLI runs."""
+    k = key.lower()
+    if k in {"timestamp", "time", "now", "uptime", "request_id", "trace_id", "pid"}:
+        return True
+    if k.endswith(("_at", "_timestamp", "_ms", "_ns", "_us", "_sec", "_secs", "_seconds")):
+        return True
+    if k.startswith(("duration", "elapsed", "latency", "uptime")):
+        return True
+    return False
+
+
 def test_dynamic_hardware_and_version_document_where_with_faker(cli, fake_data: Faker):
     """Dynamically introspect live `hardware` and `version` JSON outputs and verify
     document-level --where complement gating and JSON == NDJSON equivalence."""
@@ -87,6 +99,8 @@ def test_dynamic_hardware_and_version_document_where_with_faker(cli, fake_data: 
 
         preds: list[str] = []
         for k, v in data.items():
+            if _is_volatile_field(k):
+                continue
             if isinstance(v, str) and "'" not in v and "\\" not in v and len(v) < 64:
                 preds.append(f"{k} == '{v}'")
                 preds.append(f"{k} != '{fake_data.slug()}'")
@@ -94,6 +108,8 @@ def test_dynamic_hardware_and_version_document_where_with_faker(cli, fake_data: 
                 preds.append(f"{k} == {str(v).lower()}")
             elif isinstance(v, dict):
                 for nk, nv in v.items():
+                    if _is_volatile_field(nk):
+                        continue
                     if isinstance(nv, str) and "'" not in nv and "\\" not in nv and len(nv) < 64:
                         preds.append(f"{k}.{nk} == '{nv}'")
                     elif isinstance(nv, (int, float)) and not isinstance(nv, bool):
