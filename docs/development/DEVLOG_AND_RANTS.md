@@ -512,6 +512,7 @@
 - **根治跨秒时间戳假阳性**：在 Go（`isVolatileDocumentField`）与 Python（`_is_volatile_field`）动态属性测试中过滤 `*_at`、时间戳与耗时等易变字段，避免跨进程补集律被系统时钟跳秒误伤。
 - **文档全量重整 + 网络通信专篇**：重排精简文档并多处分词分句，修复失效链接、统一 `master` 为文档站默认分支，并新增 `docs/reference/RPC_AND_NETWORKING.md` 专篇讲透网络通信与 RPC 细节（同时将 `serve`/`client` 标注为 `[EXPERIMENTAL]`）。
 - **CLI 参数分组面向对象重构 + `CLI_REFERENCE.md` 去重（`flag_groups.go` / `omf-docgen`）**：基于 Go 1.27 `iter.Seq` + `FlagGroup` 接口 / `FlagSet` 组合器重构全局与命令参数，移除子命令对全局 `--no-cache` 的 25 处重复声明，将 `--scan`/`--recursive`/`--max-depth` 等深度扫描参数收口为 `detect` 专属，并重写 `omf-docgen` 的 Markdown 渲染器自动折叠父子继承参数，将 `CLI_REFERENCE.md` 从 1,681 行压缩至约 613 行。
+- **`--where` 递归随机 AST 生成器 + 全命令/全参数 100% 覆盖测试**：在 Go（`rapid` + `where_pbt_gen_test.go` + `all_commands_flags_pbt_test.go`）和 Python E2E（`Hypothesis` `st.recursive` + `Faker`）两侧彻底移除写死的 `--where` 表达式与坏用例列表，改为实时自省 JSON 字段与类型并递归合成任意布尔 AST（校验 AND/OR/补集/双重否定/德摩根律、分页一致性及 `OMF-E1001` 容错），同时动态遍历整棵 CLI 命令树强制断言 100% 命令与 100% 全局/子命令参数覆盖。
 
 ### 想骂 / 看啥不爽
 - **动态属性测试最会挑时间搞心态：`collected_at` 跨秒边界！** 本地跑几轮全绿，推上 GitHub Actions 偏偏卡在整秒交替那一瞬间，把 `pred` 和 `!(pred)` 劈进两秒里——吐槽归吐槽，这种隐藏的时序假设早点被 CI 炸出来其实是好事。
