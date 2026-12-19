@@ -57,9 +57,9 @@ one-more-ffmpeg update --apply                           # 自更新 CLI
   Windows 使用 NTFS 硬链接别名与注册表 `PATH`；Linux / macOS 使用 `~/.local/bin` shim 与多 Shell 配置；支持 5 种 Shell 动态补全。
 - **能力探测与预检（`capabilities` / `hardware` / `preflight`）**
   提供 19 项能力查询、`inspect` / `batch` / `check-args`、零 CGO 硬件画像，以及编码器/容器/字幕/SMB2-3 短链实测。
-- **JSON-RPC 2.0 服务与客户端（`serve` / `client`）**
+- **JSON-RPC 2.0 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`）**
   Windows / Linux 支持本地 IPC（Named Pipe / UDS，跨用户可连）与明文 HTTP/1.1+h2c（支持 CORS，默认无鉴权，禁止直接暴露公网）。
-  macOS 仅作为 `client` 连接远端服务。
+  macOS 仅作为 `client` 连接远端服务。详见 [`docs/reference/RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md)。
 - **安全边界**
   常规写入命令默认 dry-run，需显式 `--apply`；全局事务锁串行化写入。
   不接管第三方包管理器（Scoop / winget / apt），不提供 Go SDK 或 GUI。

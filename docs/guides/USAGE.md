@@ -514,7 +514,9 @@ one-more-ffmpeg provider list --output-format json --detail full --where "id == 
 | `validate` / `doctor` / `version` / `env status` | 按对应命令实际 JSON 顶层或项字段动态绑定 | `ok == false`、`os == 'windows' && version startsWith '1.4'`、`path_contains_current` |
 | `journal list` | `id`, `action`, `status`, `target`, `created_at`, `updated_at` | `status == 'pending'`、`action == 'install'` |
 
-### 9.3 JSON-RPC 2.0 服务与客户端（`serve` / `client`，`v1.4.0-pre5+`）
+### 9.3 JSON-RPC 2.0 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`，`v1.4.0-pre5+`）
+
+> 实验性功能，完整协议与参数参考见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)。
 
 Windows 与 Linux 支持启动常驻 RPC 服务，供本机跨用户或跨机器客户端调用；macOS 仅作为 `client` 使用。
 
@@ -526,9 +528,9 @@ one-more-ffmpeg serve
 one-more-ffmpeg serve --listen http://127.0.0.1:18080 --insecure-http
 
 # 3) 通过 client 调用远端或本地服务
-one-more-ffmpeg client --endpoint http://127.0.0.1:18080 --ping
-one-more-ffmpeg client --endpoint http://127.0.0.1:18080 -- version --output-format json
-one-more-ffmpeg client --endpoint http://127.0.0.1:18080 --stream -- capabilities encoders --output-format ndjson --limit 5
+one-more-ffmpeg client --endpoint http://127.0.0.1:18080 ping
+one-more-ffmpeg client --endpoint http://127.0.0.1:18080 exec -- version
+one-more-ffmpeg --limit 5 client --endpoint http://127.0.0.1:18080 exec --stream -- capabilities encoders
 ```
 
 ---

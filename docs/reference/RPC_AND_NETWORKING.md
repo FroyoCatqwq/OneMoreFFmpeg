@@ -1,9 +1,9 @@
-# 网络通信与 JSON-RPC 2.0 参考
+# 网络通信与 JSON-RPC 2.0 参考（实验性）
 
-> 适用版本：`v1.4.0-pre5`（`master`）
-> 协议标识：`omf.rpc/v1`
+> **状态：`[EXPERIMENTAL]` 实验性功能**（自 `v1.4.0-pre5` 引入，协议标识 `omf.rpc/v1`）。
+> 当前阶段协议细节、端点行为与参数可能随后续预览版调整；TLS 1.3 / HTTP/3 与鉴权尚未落地，请仅在可信内网或本机环境测试。
 
-本文专门介绍 OneMoreFFmpeg 的网络通信模型、`one-more-ffmpeg serve` 服务端、`one-more-ffmpeg client` 客户端、JSON-RPC 2.0 方法契约、NDJSON 实时流以及安全边界。
+本文专门介绍 OneMoreFFmpeg 的实验性网络通信模型、`one-more-ffmpeg serve` 服务端、`one-more-ffmpeg client` 客户端、JSON-RPC 2.0 方法契约、NDJSON 实时流以及安全边界。
 
 ## 1. 设计目标与协议栈
 

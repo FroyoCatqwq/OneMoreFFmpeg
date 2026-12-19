@@ -7,10 +7,10 @@
 ## [1.4.0-pre5] - 2026-12-19
 
 ### 新增（Added）
-- **合并本地 IPC 与明文 HTTP/1.1+h2c JSON-RPC 2.0 服务及客户端（`internal/rpc/`、`one-more-ffmpeg serve`、`one-more-ffmpeg client`）**：
+- **`[EXPERIMENTAL]` 合并本地 IPC 与明文 HTTP/1.1+h2c JSON-RPC 2.0 服务及客户端（`internal/rpc/`、`one-more-ffmpeg serve`、`one-more-ffmpeg client`）**：
   - 本地 IPC：Windows Named Pipe（Authenticated Users 可读写）与 Linux Unix Domain Socket（`0o666`），支持本机跨用户连接。
   - 明文 HTTP/1.1+h2c：需显式传 `--insecure-http` 启用，自动输出 `OMF-W1008` 安全告警（无 TLS、无鉴权，禁止直接暴露公网）。
-  - 开放跨机与跨客户端访问：开启 CORS（`Access-Control-Allow-Origin: *`），提供 `/healthz`、`/rpc`（JSON-RPC 2.0 单次与 Batch：`omf.ping` / `omf.schema` / `omf.exec`）与 `/stream`（NDJSON 流式执行）。
+  - 开放跨机与跨客户端访问：开启 CORS（`Access-Control-Allow-Origin: *`），提供 `/healthz`、`/rpc`（JSON-RPC 2.0 单次与 Batch：`omf.ping` / `omf.methods` / `omf.exec` 及 6 个便捷查询方法）与 `/stream`（NDJSON 流式执行）。
   - 平台边界：macOS 仅作为客户端使用，运行 `serve` 返回 `OMF-E1001`。
   - 补全高并发背压限流、客户端中途断连取消、半关闭/畸形大包防御与优雅退出测试（Go + Python `httpx` + `hypothesis` + `Faker`）。
 - **动态 CLI 命令树自省与 `--where` AST 属性测试底座**：

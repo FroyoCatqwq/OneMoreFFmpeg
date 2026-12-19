@@ -19,7 +19,7 @@ import (
 func serveCommand(version buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
 		Name:  "serve",
-		Usage: "Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)",
+		Usage: "[EXPERIMENTAL] Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)",
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{
 				Name:  "listen",

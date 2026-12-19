@@ -29,7 +29,7 @@ func clientCommand() *urfave.Command {
 
 	return &urfave.Command{
 		Name:  "client",
-		Usage: "Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server",
+		Usage: "[EXPERIMENTAL] Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server",
 		Flags: commonFlags,
 		Commands: []*urfave.Command{
 			{

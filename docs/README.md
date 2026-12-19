@@ -29,7 +29,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 |---|---|
 | [`reference/CLI_REFERENCE.md`](reference/CLI_REFERENCE.md) | 全量 CLI 命令与参数参考（由 `omf-docgen` 自动生成） |
 | [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：25 个一级命令与契约 v2（`omf.*/v2`） |
-| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | 网络通信与 JSON-RPC 2.0 专篇（`serve`/`client`、IPC/HTTP、流式与安全边界） |
+| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 JSON-RPC 2.0 专篇（`serve`/`client`、IPC/HTTP、流式与安全边界） |
 | [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `[EXPERIMENTAL]` `--where` 全命令动态 JSON/NDJSON 过滤语法 |
 | [`reference/schemas/`](reference/schemas/README.md) | 契约 v2 JSON Schema / CDDL / 向量，及历史 v1 归档目录 |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码（`OMF-E*`）、警告码（`OMF-W*`）与退出码映射 |

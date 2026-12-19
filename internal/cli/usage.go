@@ -443,12 +443,12 @@ var commandUsageSections = map[string]string{
       v2 Schema: omf.update/v2`,
 	"serve": `  one-more-ffmpeg serve [--listen local|unix://...|pipe://...|http://host:port] [--insecure-http]
                         [--max-concurrent N] [--request-timeout 60s] [--idle-timeout DURATION] [--ready-file PATH]
-      Start the unified local IPC (Named Pipe / Unix socket) or plaintext HTTP/1.1+h2c JSON-RPC 2.0 server (Linux & Windows; macOS is client-only).
+      [EXPERIMENTAL] Start the unified local IPC (Named Pipe / Unix socket) or plaintext HTTP/1.1+h2c JSON-RPC 2.0 server (Linux & Windows; macOS is client-only).
       Plaintext TCP HTTP requires --insecure-http (or OMF_INSECURE_HTTP=1) and must NOT be exposed on the public internet.
       Endpoints: POST /rpc (JSON-RPC 2.0 single/batch), POST /stream (live NDJSON), GET /healthz (CORS enabled for external clients).
       Protocol: omf.rpc/v1`,
 	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|http://host:port] [--timeout 30s] <ping|methods|call|exec>
-      Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server (supported on Windows, Linux, and macOS).
+      [EXPERIMENTAL] Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server (supported on Windows, Linux, and macOS).
       client ping                             Check server health and metadata
       client methods                          List supported JSON-RPC 2.0 methods
       client call <method> [--params JSON]    Invoke any JSON-RPC 2.0 method

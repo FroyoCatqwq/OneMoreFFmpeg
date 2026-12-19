@@ -2346,7 +2346,7 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 .SH serve
 .PP
-Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)
+[EXPERIMENTAL] Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)
 
 .PP
 \fB--idle-timeout\fP="": optional auto-shutdown after inactivity (Go duration, e.g. 5m; disabled when empty)
@@ -2368,7 +2368,7 @@ Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (
 
 .SH client
 .PP
-Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server
+[EXPERIMENTAL] Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server
 
 .PP
 \fB--endpoint\fP="": server endpoint: local, unix:///path, pipe://name, or http://host:port (env: OMF_RPC_ENDPOINT) (default: local)

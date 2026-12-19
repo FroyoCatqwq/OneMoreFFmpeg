@@ -58,9 +58,9 @@ update --output-format json --detail full                                   # 5.
 - **落盘与终端保护**：`--output <path>` 原子写文件；向 TTY 直接输出 `cbor` / `cbor-seq` 会返回 `OMF-E1001`。
 - **强类型定义**：JSON Schema 位于 `internal/core/contractv2/schema/`，CDDL 位于 `internal/core/contractv2/cddl/contract_v2.cddl`。
 
-## 4. JSON-RPC 2.0 服务与客户端（`v1.4.0-pre5+`）
+## 4. JSON-RPC 2.0 服务与客户端（`[EXPERIMENTAL]`，`v1.4.0-pre5+`）
 
-`one-more-ffmpeg serve` 与 `one-more-ffmpeg client` 提供常驻 RPC 能力，适合外部程序、跨用户服务或跨机器客户端调用：
+`one-more-ffmpeg serve` 与 `one-more-ffmpeg client` 提供实验性常驻 RPC 能力，适合外部程序、跨用户服务或跨机器客户端调用（完整规范见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)）：
 
 - **传输方式**：
   - **本地 IPC（默认）**：Windows Named Pipe（跨用户可读写）/ Linux Unix Domain Socket（`0o666`）。
@@ -72,5 +72,5 @@ update --output-format json --detail full                                   # 5.
   - `serve` 仅支持 Windows 与 Linux；macOS 仅作为 `client` 使用（在 macOS 执行 `serve` 返回 `OMF-E1001`）。
 - **核心端点**：
   - `GET /healthz`：健康检查。
-  - `POST /rpc`：标准 JSON-RPC 2.0 请求与 Batch 调用（方法：`omf.ping`、`omf.schema`、`omf.exec`）。
+  - `POST /rpc`：标准 JSON-RPC 2.0 请求与 Batch 调用（方法：`omf.ping`、`omf.methods`、`omf.exec` 及 6 个便捷查询方法）。
   - `POST /stream`：NDJSON 流式执行结果。
