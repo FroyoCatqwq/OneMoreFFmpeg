@@ -15,11 +15,13 @@ pytestmark = pytest.mark.e2e
 
 
 def test_capabilities_inspect_graduated_and_wrong_filter_option(cli, fake_trio: Path):
-    # Help output no longer labels inspect/batch as experimental.
+    # Help output no longer labels inspect/batch itself as experimental
+    # (global options such as --where carry their own [EXPERIMENTAL] tag).
     for sub in ("inspect", "batch"):
         res = cli.run("capabilities", sub, "--help")
         assert res.returncode == 0, res.stderr
-        assert "experimental" not in res.stdout.lower()
+        cmd_help = res.stdout.split("GLOBAL OPTIONS:", 1)[0]
+        assert "experimental" not in cmd_help.lower()
 
     # Wrong option attached to crop (`crop=640:480:round=down`): strictly aligns
     # with real FFmpeg (found=false + OMF-W1002 + dynamic fps.round=down enum hint).
