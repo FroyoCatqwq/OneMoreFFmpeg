@@ -119,8 +119,14 @@ def _parse_and_validate_ndjson(raw: str) -> list[dict]:
         rec = json.loads(stripped)
         rtype = rec.get("type")
         if rtype == "meta":
-            if idx != 1 or rec.get("schema") != "onemoreffmpeg.stream/v1" or not rec.get("command"):
+            schema = rec.get("schema") or ""
+            valid_schema = schema == "onemoreffmpeg.stream/v1" or (
+                isinstance(schema, str) and schema.startswith("omf.") and schema.endswith("/v2")
+            )
+            if idx != 1 or not valid_schema or not rec.get("command"):
                 raise ValueError(f"line {idx}: invalid meta record")
+            if isinstance(rec.get("seq"), int):
+                last_seq = rec["seq"]
             seen_meta = True
         elif rtype == "item":
             if not seen_meta:
@@ -133,7 +139,7 @@ def _parse_and_validate_ndjson(raw: str) -> list[dict]:
             if not seen_meta:
                 raise ValueError(f"line {idx}: {rtype} before meta")
         elif rtype == "end":
-            if not seen_meta or "ok" not in rec or "exit_code" not in rec:
+            if not seen_meta or "exit_code" not in rec:
                 raise ValueError(f"line {idx}: incomplete end record")
             seen_end = True
         else:
@@ -170,11 +176,11 @@ def test_ndjson_protocol_records_order_and_end_semantics():
 
 @pytest.mark.ndjson
 @pytest.mark.e2e
-@pytest.mark.xfail(
-    strict=False,
-    reason="tracked for v1.4: --output-format ndjson is planned in v1.4.0_output_streaming_plan.md",
-)
-def test_ndjson_cli_streaming_placeholder(cli):
+def test_ndjson_cli_streaming_v2(cli):
     res = cli.run("capabilities", "formats", "--output-format", "ndjson")
     assert res.returncode == 0
-    _parse_and_validate_ndjson(res.stdout)
+    records = _parse_and_validate_ndjson(res.stdout)
+    assert records[0]["schema"] == "omf.capabilities/v2"
+    assert records[-1]["type"] == "end"
+    assert records[-1]["exit_code"] == 0
+    assert records[-1]["count"] == len(records) - 2

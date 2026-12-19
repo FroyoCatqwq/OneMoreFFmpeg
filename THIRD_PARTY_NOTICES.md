@@ -1,14 +1,14 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.4.0-pre1 prep (2026-12-18)
-> Date: 2026-12-18
+> Status: maintained; reviewed alongside v1.4.0-pre6 prep (2026-12-19)
+> Date: 2026-12-19
 > Project license: GPL-3.0-only (see root LICENSE)
 
 This file lists runtime and test Go modules recorded in `go.mod` / `go list -m all`.
 
 License texts are copied under `third_party/licenses/` where available.
 
-Keep this list in sync whenever `go.mod` changes.Automated license checking via CI is planned for v1.4.0.
+Keep this list in sync whenever `go.mod` changes. Automated license compliance verification runs in CI (`TestThirdPartyNoticesMatchesGoMod`).
 
 | Module | Version | Detected license | License text |
 |---|---|---|---|
@@ -24,9 +24,12 @@ Keep this list in sync whenever `go.mod` changes.Automated license checking via 
 | `github.com/expr-lang/expr` | `v1.18.2` | MIT | `third_party/licenses/github.com_expr-lang_expr.txt` |
 | `github.com/fxamacker/cbor/v2` | `v2.10.0` | MIT | `third_party/licenses/github.com_fxamacker_cbor_v2.txt` |
 | `github.com/gabriel-vasile/mimetype` | `v1.4.17` | MIT | `third_party/licenses/github.com_gabriel-vasile_mimetype.txt` |
+| `github.com/gkampitakis/go-snaps` | `v0.5.26` | MIT | `third_party/licenses/github.com_gkampitakis_go-snaps.txt` |
 | `github.com/gofrs/flock` | `v0.13.2` | BSD-3-Clause | `third_party/licenses/github.com_gofrs_flock.txt` |
+| `github.com/google/go-cmp` | `v0.7.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-cmp.txt` |
 | `github.com/google/go-github/v93` | `v93.0.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-github.txt` |
 | `github.com/hashicorp/go-retryablehttp` | `v0.7.8` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-retryablehttp.txt` |
+| `github.com/jarcoal/httpmock` | `v1.4.2` | MIT | `third_party/licenses/github.com_jarcoal_httpmock.txt` |
 | `github.com/jaypipes/ghw` | `v0.27.0` | Apache-2.0 | `third_party/licenses/github.com_jaypipes_ghw.txt` |
 | `github.com/jedib0t/go-pretty/v6` | `v6.9.6` | MIT | `third_party/licenses/github.com_jedib0t_go-pretty_v6.txt` |
 | `github.com/klauspost/compress` | `v1.21.0` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
@@ -48,12 +51,14 @@ Keep this list in sync whenever `go.mod` changes.Automated license checking via 
 | `github.com/stretchr/testify` | `v1.12.1` | MIT | `third_party/licenses/github.com_stretchr_testify.txt` |
 | `github.com/tidwall/pretty` | `v1.3.1` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
 | `github.com/ulikunitz/xz` | `v0.5.18` | BSD-3-Clause | `third_party/licenses/github.com_ulikunitz_xz.txt` |
-| `github.com/urfave/cli/v3` | `v3.15.2` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |
+| `github.com/urfave/cli-docs/v3` | `v3.2.0` | MIT | `third_party/licenses/github.com_urfave_cli-docs_v3.txt` |
+| `github.com/urfave/cli/v3` | `v3.16.0` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |
 | `github.com/vbauerster/mpb/v8` | `v8.17.0` | Unlicense | `third_party/licenses/github.com_vbauerster_mpb_v8.txt` |
 | `golang.org/x/mod` | `v0.44.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_mod.txt` |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sync.txt` |
 | `golang.org/x/sys` | `v0.51.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sys.txt` |
 | `mvdan.cc/sh/v3` | `v3.15.0` | BSD-3-Clause | `third_party/licenses/mvdan.cc_sh_v3.txt` |
+| `pgregory.net/rapid` | `v1.3.0` | MPL-2.0 | `third_party/licenses/pgregory.net_rapid.txt` |
 | `github.com/VividCortex/ewma` | `v1.2.0` | MIT | `third_party/licenses/github.com_VividCortex_ewma.txt` |
 | `github.com/acarl005/stripansi` | `v0.0.0-20180116102854-5a71ef0e047d` | MIT | `third_party/licenses/github.com_acarl005_stripansi.txt` |
 | `github.com/asticode/go-astikit` | `v0.20.0` | MIT | `third_party/licenses/github.com_asticode_go-astikit.txt` |
@@ -63,7 +68,7 @@ Keep this list in sync whenever `go.mod` changes.Automated license checking via 
 | `github.com/go-ole/go-ole` | `v1.3.0` | MIT | `third_party/licenses/github.com_go-ole_go-ole.txt` |
 | `github.com/golang/groupcache` | `v0.0.0-20210331224755-41bb18bfe9da` | Apache-2.0 | `third_party/licenses/github.com_golang_groupcache.txt` |
 | `github.com/google/go-querystring` | `v1.2.0` | BSD-3-Clause | `third_party/licenses/github.com_google_go-querystring.txt` |
-| `github.com/google/jsonschema-go` | `v0.4.3` | Apache-2.0 | `third_party/licenses/github.com_google_jsonschema-go.txt` |
+| `github.com/google/jsonschema-go` | `v0.4.4` | Apache-2.0 | `third_party/licenses/github.com_google_jsonschema-go.txt` |
 | `github.com/hashicorp/go-cleanhttp` | `v0.5.2` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-cleanhttp.txt` |
 | `github.com/jaypipes/pcidb` | `v1.1.1` | Apache-2.0 | `third_party/licenses/github.com_jaypipes_pcidb.txt` |
 | `github.com/lufia/plan9stats` | `v0.0.0-20261101121723-be84dd9509a0` | BSD-3-Clause | `third_party/licenses/github.com_lufia_plan9stats.txt` |

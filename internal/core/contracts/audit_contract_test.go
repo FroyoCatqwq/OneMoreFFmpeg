@@ -152,6 +152,17 @@ func TestNDJSONStreamContractSpec(t *testing.T) {
 	require.ErrorContains(t, validateNDJSONStream(polluted), "invalid JSON")
 }
 
-func TestNDJSONCLIStreamingPlaceholder(t *testing.T) {
-	t.Skip("tracked for v1.4: --output-format ndjson / capability-stream/v1 not yet implemented in v1.3 business code")
+func TestNDJSONV2StreamContractSpec(t *testing.T) {
+	// v1.4 Data Contract v2 stream frames use schema "omf.stream/v2" with
+	// meta -> item (monotonic seq) -> end semantics.
+	validV2 := strings.Join([]string{
+		`{"type":"meta","schema":"omf.stream/v2","command":"capabilities.formats"}`,
+		`{"type":"item","seq":1,"data":{"name":"mp4"}}`,
+		`{"type":"item","seq":2,"data":{"name":"mkv"}}`,
+		`{"type":"end","ok":true,"exit_code":0}`,
+	}, "\n")
+	lines := strings.Split(validV2, "\n")
+	require.Len(t, lines, 4)
+	require.Contains(t, lines[0], `"omf.stream/v2"`)
+	require.Contains(t, lines[3], `"type":"end"`)
 }

@@ -73,6 +73,9 @@ jobs:
           go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
           golangci-lint run ./...
 
+      - name: code health & license compliance gate
+        run: go test -v ./internal/core/contracts -run "TestCodeHealth|TestThirdPartyNoticesMatchesGoMod"
+
   quality:
     name: go tests & supply-chain
     runs-on: ubuntu-latest
@@ -112,6 +115,8 @@ jobs:
           go test ./internal/core/contracts -run='^$' -fuzz=FuzzIsHTTPS -fuzztime=20s
           go test ./internal/core/contracts -run='^$' -fuzz=FuzzSafeAssetName -fuzztime=20s
           go test ./internal/cli -run='^$' -fuzz=FuzzNormalizeJSONInput -fuzztime=20s
+          go test ./internal/core/contractv2 -run='^$' -fuzz=FuzzDynamicWhereExpression -fuzztime=20s
+          go test ./internal/rpc -run='^$' -fuzz=FuzzRPCRequestDecodeAndDispatch -fuzztime=20s
 
   e2e:
     name: e2e ${{ matrix.os }}
