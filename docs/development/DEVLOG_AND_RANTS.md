@@ -482,6 +482,24 @@
 
 ---
 
+## v1.4.0-pre3 — 实验性 `--where` 全命令全档位动态过滤、v1 弃用标注与专用测试套件
+
+### 遇到的艰难与问题
+1. **子字段与非布尔真值被 `expr.AsBool()` 误杀**：用户跑 `preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "verify_commands"` 时，`verify_commands` 是结构体切片，`expr.AsBool()` 直接报错 `expected bool, but got []interface {}`。
+2. **`--where` 强绑 `--detail full` 与 9 命令白名单太死板**：`version`、`env status`、`capabilities all` 等命令被硬编码白名单挡在门外，且用户无法在 `--detail compact` / `standard` 下直接过滤对应档位输出的字段。
+3. **动态错误提示在 30+ 字段载荷下触发 `OMF-E9001`**：`capabilities all` 顶层字段过多，把全量可用字段塞进 `error.cause` 后超过了 `contracts.ErrorObjectFieldsAreValid` 的长度上限，导致原本的 `OMF-E1001` 被错误降级为 `OMF-E9001`。
+4. **Python E2E 未把 `go` 加入 `PATH`**：`fake_trio` fixture 需要现场调用 `go build`，单独跑 `pytest` 而不把 `mise` 管理的 Go 目录放到 `PATH` 会直接 `FileNotFoundError`。
+
+### 怎么修的
+- **全面实验性 `--where` 重构**：在 CLI、`--usage`、补全、man 页与文档中统一标注 `--where` 为 **`[EXPERIMENTAL]`**；移除 `expr.AsBool()` 改用 `isTruthy` 支持任意真值与嵌套子字段（如 `verify_commands`、`verify_commands[0].tool`、`any(verify_commands, .phase == 'decode')`）；放开 `--detail compact|standard|full` 三档支持（默认 `compact`）并彻底移除 9 命令硬编码白名单，所有 v2 命令均按当前 `--detail` 实际投影 JSON 动态编译求值；`BuildDynamicWhereHint` 封顶 `<= 420` 字节，彻底杜绝 `OMF-E9001`。
+- **历史 v1 弃用标注**：将 `--json`（`onemoreffmpeg.result/v1`）与 `--lae-compat` 在 `--help`、`--usage`、文档中统一标注为 **`[DEPRECATED]`**（继续向后兼容，计划在 `v1.4.x` 逐步退场）。
+- **专用 `--where` 测试套件与权威依赖**：Go 侧引入 `pgregory.net/rapid` 与 `github.com/google/go-cmp/cmp` 新增 `filter_where_comprehensive_test.go`；Python 3.15 E2E 侧引入 `deepdiff` 与 `jsonschema` 新增 `test_where_experimental_e2e.py`，全面覆盖管道 `|`、`?.`、`??`、`let`、切片、集合函数与真实 FFmpeg `preflight --where "verify_commands"`。
+
+### 想骂 / 看啥不爽
+- **`expr-lang` 混用 `??` 和 `==` 必须加括号**（`(nested?.missing ?? 'fallback') == 'fallback'`），不然优先级会把右半边一起吞进 `??`，踩完立刻写进 `WHERE_EXPRESSIONS.md` 和属性测试。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

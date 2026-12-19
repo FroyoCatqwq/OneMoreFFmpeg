@@ -16,7 +16,7 @@
 | **Hardware** | `internal/feature/hardware/*_test.go` | `test_smoke_hardware_host_inventory`、`robot/modules.robot` | `test_hardware_e2e.py` |
 | **Preflight** | `internal/feature/preflight/*_test.go` + `testdata/software_encoder.txt` | `test_smoke_preflight_targeted_software_encoder` | `test_preflight_core_e2e.py`、`test_preflight_format_e2e.py` |
 | **JSON 契约** | `internal/core/contracts/*_test.go`、`syrupy`、`Faker` | `test_snapshot_version_contract` | `test_envelope_and_core_e2e.py` |
-| **契约 v2 / 流式帧（v1.4）** | `internal/core/contractv2/*_test.go`、`v2_where_dynamic_test.go`、`vectors_v2.json` | `test_contract_v2_unit.py`、`test_contract_v2_vectors.py` | `test_contract_v2_{core,capabilities,lifecycle,human_and_completion}_e2e.py` |
+| **契约 v2 / 流式帧（v1.4）** | `internal/core/contractv2/*_test.go`（含 `filter_where_comprehensive_test.go`）、`v2_where_dynamic_test.go`、`vectors_v2.json` | `test_contract_v2_unit.py`、`test_contract_v2_vectors.py` | `test_where_experimental_e2e.py`、`test_contract_v2_{core,capabilities,lifecycle,human,completion}_e2e.py` |
 | **Shell Completion** | `internal/feature/completion/*_test.go`、`syrupy` | `test_smoke_shell_completion_generation`、`robot/modules.robot` | `test_completion_e2e.py` |
 
 ## 2. 常用运行命令
@@ -31,6 +31,6 @@
 | Robot Framework / Bats | `mise run e2e-robot` / `mise run e2e-bats` | `nox -s robot` |
 | 容器故障注入（需 Docker） | `mise run test-containers` | `nox -s containers` |
 
-Go 侧工具链：`testing` + `testify`、`testscript`、`gotestsum`、`golangci-lint v2` 与独立子模块 `testcontainers-go`；
+Go 侧工具链：`testing` + `testify`、`pgregory.net/rapid`（属性测试）、`google/go-cmp`、`testscript`、`gotestsum`、`golangci-lint v2` 与独立子模块 `testcontainers-go`；
 
-Python 侧工具链：`pytest`、`pytest-xdist`、`pytest-mock`、`syrupy`、`pyfakefs`、`pytest-benchmark`、`Faker`、`nox`、`hypothesis`、`pydantic` 与 `robotframework`。
+Python 侧工具链：`pytest`、`pytest-xdist`、`pytest-mock`、`syrupy`、`pyfakefs`、`pytest-benchmark`、`Faker`、`nox`、`hypothesis`、`deepdiff`、`jsonschema`、`orjson`、`pydantic` 与 `robotframework`。

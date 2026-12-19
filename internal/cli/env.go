@@ -121,7 +121,7 @@ func envWriteCommand(name, usage string) *urfave.Command {
 			&urfave.BoolFlag{Name: "apply", Usage: "actually write (default is dry-run)"},
 			&urfave.BoolFlag{Name: "no-path", Usage: "do not touch PATH"},
 			&urfave.BoolFlag{Name: "no-variables", Usage: "do not touch FFmpeg variables"},
-			&urfave.BoolFlag{Name: "lae-compat", Usage: "also set LAE_FFMPEG_DIR"},
+			&urfave.BoolFlag{Name: "lae-compat", Usage: "[DEPRECATED] also set legacy LAE_FFMPEG_DIR (scheduled for removal in v1.4.x)"},
 			&urfave.BoolFlag{Name: "no-shell-rc", Usage: "do not touch ~/.profile (Linux)"},
 			&urfave.BoolFlag{Name: "system", Usage: "write system scope (HKLM / /usr/local/bin + /etc/profile.d); requires elevation"},
 			&urfave.BoolFlag{Name: "authorize-system", Usage: "explicit user consent for system scope when not already elevated"},

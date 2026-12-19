@@ -17,19 +17,16 @@ func TestValidateWhereFormatAndDetail(t *testing.T) {
 		t.Fatalf("expected compact without --where, got (%q, %v)", got, err)
 	}
 
-	// With --where and omitted --detail on json/ndjson -> defaults to DetailFull.
+	// With --where on json/ndjson: omitted --detail defaults to compact, and compact/standard/full are all supported.
 	for _, fmtKind := range []contractv2.WireFormat{contractv2.FormatJSON, contractv2.FormatNDJSON} {
 		got, err := contractv2.ValidateWhereFormatAndDetail(fmtKind, "", false, "vendor == 'nvidia'")
-		if err != nil || got != contractv2.DetailFull {
-			t.Fatalf("format %s: expected DetailFull default with --where, got (%q, %v)", fmtKind, got, err)
+		if err != nil || got != contractv2.DetailCompact {
+			t.Fatalf("format %s: expected DetailCompact default with --where, got (%q, %v)", fmtKind, got, err)
 		}
-		got, err = contractv2.ValidateWhereFormatAndDetail(fmtKind, "full", true, "vendor == 'nvidia'")
-		if err != nil || got != contractv2.DetailFull {
-			t.Fatalf("format %s: expected DetailFull with explicit full, got (%q, %v)", fmtKind, got, err)
-		}
-		for _, badDetail := range []string{"compact", "standard"} {
-			if _, err := contractv2.ValidateWhereFormatAndDetail(fmtKind, badDetail, true, "vendor == 'nvidia'"); err == nil || !strings.Contains(err.Error(), "requires --detail full") {
-				t.Fatalf("format %s detail %s: expected requires --detail full error, got %v", fmtKind, badDetail, err)
+		for _, want := range []contractv2.DetailLevel{contractv2.DetailCompact, contractv2.DetailStandard, contractv2.DetailFull} {
+			got, err = contractv2.ValidateWhereFormatAndDetail(fmtKind, string(want), true, "vendor == 'nvidia'")
+			if err != nil || got != want {
+				t.Fatalf("format %s detail %s: expected (%q, nil), got (%q, %v)", fmtKind, want, want, got, err)
 			}
 		}
 	}
@@ -76,7 +73,7 @@ func TestDynamicWhereHardwareCompositeAndGPUItemShorthand(t *testing.T) {
 
 	fullView := contractv2.ProjectHardware(sample, contractv2.DetailFull)
 
-	// 1) Composite document expression querying nested gpus + candidate_backends + cpu + runtimes.
+	// 1) Composite document expression querying nested gpus + candidate_backends + cpu + runtimes + truthy selectors.
 	docCases := []struct {
 		expr string
 		want bool
@@ -87,10 +84,12 @@ func TestDynamicWhereHardwareCompositeAndGPUItemShorthand(t *testing.T) {
 		{`any(runtimes, .name == 'cuda' && .state == 'supported') && memory.total_mib > 16000`, true},
 		{`any(gpus, .dedicated_vram_mib == 400)`, false},
 		{`any(gpus, .dedicated_vram_mib == 485)`, true},
+		{`gpus`, true},
+		{`cpu.simd`, true},
 	}
 	for _, tc := range docCases {
 		dw := contractv2.NewDynamicWhere("hardware", tc.expr)
-		matched, compiled, err := dw.EvalDocument(fullView)
+		matched, compiled, _, err := dw.EvalDocument(fullView)
 		if err != nil || !compiled {
 			t.Fatalf("EvalDocument(%q) failed: compiled=%v err=%v", tc.expr, compiled, err)
 		}
@@ -99,12 +98,14 @@ func TestDynamicWhereHardwareCompositeAndGPUItemShorthand(t *testing.T) {
 		}
 	}
 
-	// 2) GPU item-level shorthand expression filters GPUs dynamically.
+	// 2) GPU item-level shorthand expression filters GPUs dynamically across all detail levels.
 	guide, _ := contractv2.WhereFieldGuide("hardware")
-	dwGPU := contractv2.NewDynamicWhere("hardware", "dedicated_vram_mib == 485")
-	gpus, _, total, compiled, err := contractv2.FilterDynamicSlice(sample.GPUs, contractv2.ProjectGPU, guide.Schema, dwGPU, 0, "")
-	if err != nil || !compiled || total != 1 || len(gpus) != 1 || gpus[0].Vendor != "amd" {
-		t.Fatalf("FilterDynamicSlice GPU shorthand failed: compiled=%v total=%d gpus=%+v err=%v", compiled, total, gpus, err)
+	for _, detail := range []contractv2.DetailLevel{contractv2.DetailCompact, contractv2.DetailStandard, contractv2.DetailFull} {
+		dwGPU := contractv2.NewDynamicWhere("hardware", "dedicated_vram_mib == 485")
+		gpus, _, total, compiled, _, err := contractv2.FilterDynamicSlice(sample.GPUs, detail, contractv2.ProjectGPU, guide.Schema, dwGPU, 0, "")
+		if err != nil || !compiled || total != 1 || len(gpus) != 1 || gpus[0].Vendor != "amd" {
+			t.Fatalf("detail=%s FilterDynamicSlice GPU shorthand failed: compiled=%v total=%d gpus=%+v err=%v", detail, compiled, total, gpus, err)
+		}
 	}
 
 	// 3) NullJSONData marshals as explicit `"data":null` and passes v2 envelope JSON Schema validation.

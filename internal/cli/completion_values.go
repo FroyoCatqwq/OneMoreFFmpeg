@@ -23,17 +23,17 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 	case "--output-format":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"text", "human-readable text output (default; use --match/--flags/--status, supports --detail/--limit/--cursor/--output)"},
-			{"json", "v2 single JSON envelope (omf.*/v2; supports --where with --detail full)"},
-			{"ndjson", "v2 streaming newline-delimited JSON frames (supports --where with --detail full)"},
+			{"json", "v2 single JSON envelope (omf.*/v2; supports experimental --where across compact|standard|full)"},
+			{"ndjson", "v2 streaming newline-delimited JSON frames (supports experimental --where across compact|standard|full)"},
 			{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope (pipe or --output; --where not supported)"},
 			{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames (pipe or --output; --where not supported)"},
 		})
 		return true
 	case "--detail":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"compact", "minimal high-signal fields (use --match/--flags or jq/rg; no --where)"},
-			{"standard", "balanced everyday fields (use --match/--flags or jq/rg; no --where)"},
-			{"full", "all fields including extended diagnostics (default and required for --where)"},
+			{"compact", "minimal high-signal fields (default; supports experimental --where on json|ndjson)"},
+			{"standard", "balanced everyday fields (supports experimental --where on json|ndjson)"},
+			{"full", "all fields including extended diagnostics & subfields (supports experimental --where on json|ndjson)"},
 		})
 		return true
 	case "--limit":

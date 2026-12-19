@@ -1,15 +1,15 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre2" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre3" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
 .B one-more-ffmpeg
-.RI [ --json ]
 .RI [ --output-format " text|json|ndjson|cbor|cbor-seq" ]
 .RI [ --detail " compact|standard|full" ]
-.RI [ --where " EXPR" ]
+.RI [ --where " EXPR (EXPERIMENTAL)" ]
 .RI [ --limit " N" ]
 .RI [ --cursor " C" ]
 .RI [ --output " PATH" ]
+.RI [ --json " (DEPRECATED)" ]
 .RI [ --compact ]
 .RI [ --raw ]
 .RI [ --config " PATH" | -c " PATH" ]
@@ -27,9 +27,22 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .B --in-detail-usage
 .SH DESCRIPTION
 OneMoreFFmpeg is a CLI-first FFmpeg manager. Human-readable output is the
-default; stdout contains a single JSON envelope when
+default; stdout contains a v2 JSON/NDJSON/CBOR payload when
+.B --output-format
+is used (or a legacy
+.B [DEPRECATED]
+v1 JSON envelope when
 .B --json
-is used, and diagnostics go to stderr. Executed
+is used), and diagnostics go to stderr.
+.B --where
+is
+.B [EXPERIMENTAL]
+and dynamically filters the actual serialized JSON/NDJSON payload across
+.BR compact ,
+.BR standard ,
+and
+.B full
+detail levels (including nested subfields, truthy expressions, and extended expr-lang syntax). Executed
 .BR ffmpeg ,
 .B ffprobe
 and

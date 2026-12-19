@@ -1,6 +1,8 @@
-# CLI JSON 契约 v1
+# CLI JSON 契约 v1（`[DEPRECATED]`）
 
-> **文档定位**：CLI stdout JSON 权威契约规范 · **适用版本**：`v1.3.4`（23 个冻结命令 / 24 个 `/v1` schema） · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **弃用提示（`v1.4.0-pre3` 起）**：本文档描述的 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` 已标记为 **`[DEPRECATED]`**，当前仍保留向后兼容，计划在 `v1.4.x` 周期内逐步移除。新集成与自动化脚本请迁移至契约 v2（`--output-format json|ndjson|cbor|cbor-seq`，规范见 `internal/core/contractv2/schema/` 与 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)）。
+>
+> **文档定位**：CLI stdout JSON v1 历史契约规范 · **适用版本**：`v1.3.x`（`v1.4.0-pre3` 过渡兼容） · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 
 ## 1. 原则
 
@@ -68,7 +70,7 @@
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--json` | false | stdout 输出 v1 JSON；错误也输出错误对象（未指定时默认输出精简的人类可读文本） |
+| `--json` | false | `[DEPRECATED]` stdout 输出历史 v1 JSON（计划在 `v1.4.x` 逐步移除，请迁移至 `--output-format json\|ndjson\|cbor\|cbor-seq`） |
 | `--raw` | false | 包含 FFmpeg 原始输出字段（`raw`）；`pix-fmts`/`sample-fmts`/`layouts` 默认直接展示解释过的完整表格，加 `--raw` 输出 FFmpeg 原生未展开原始表 |
 | `--compact` | false | 紧凑无空行输出（便于管道对接 `rg`/`grep`/`awk`/`jq`；可由 `[output].compact` 配置，CLI `--compact=false` 可临时关闭） |
 | `--config <PATH>` / `-c` | `<data-root>/config.toml`（存在时） | 显式指定 TOML；显式路径不存在、或 `ONE_MORE_FFMPEG_HOME` 非绝对路径 → `OMF-E7007` |

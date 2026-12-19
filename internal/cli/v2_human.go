@@ -36,8 +36,8 @@ func writeHumanResultV2(
 
 	if opts.Where != "" {
 		return apperrors.New(apperrors.E1001,
-			"--where requires --output-format json or ndjson with --detail full").
-			WithCause("in human text mode (or compact/standard), use --match, --flags, --status, or external jq/rg instead")
+			"experimental --where requires --output-format json or ndjson (not text mode)").
+			WithCause("in human text mode, use --match, --flags, --status, or external jq/rg instead; for --where pass --output-format json or ndjson")
 	}
 
 	rendered, err := renderHumanV2(command, data, fallbackHuman, detail, nil, opts.Limit, opts.Cursor, opts.DetailSet)

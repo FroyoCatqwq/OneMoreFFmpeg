@@ -152,6 +152,8 @@ def test_capabilities_encoders_where_and_cursor_pagination(binary: Path, cli, fa
             "--no-cache",
             "--output-format",
             "json",
+            "--detail",
+            "full",
             "--where",
             "media_type == 'video'",
             "--limit",

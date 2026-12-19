@@ -199,28 +199,28 @@ func TestWhereErrorsIncludeAvailableFieldsHint(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("expected non-zero exit code for invalid --where field")
 	}
-	if !strings.Contains(stdout.String(), "available fields:") || !strings.Contains(stdout.String(), "channels") {
-		t.Fatalf("expected available fields hint in json error envelope, got:\n%s", stdout.String())
+	if !strings.Contains(stdout.String(), "available item fields (detail=compact)") || !strings.Contains(stdout.String(), "--detail full") {
+		t.Fatalf("expected dynamic available fields hint in json error envelope, got:\n%s", stdout.String())
 	}
 
-	// Non-filterable command must reject --where with OMF-E1001.
+	// v1.4.0-pre3: experimental --where works dynamically on ALL JSON/NDJSON commands including version.
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(t.Context(), RunOptions{
 		Args: []string{
 			"one-more-ffmpeg", "version",
 			"--output-format", "json",
-			"--where", "version != ''",
+			"--where", "version startsWith '1.4'",
 		},
 		Stdout:  &stdout,
 		Stderr:  &stderr,
-		Version: buildinfo.New("1.4.0-pre2", "test", "2026-12-19T00:00:00Z"),
+		Version: buildinfo.New("1.4.0-pre3", "test", "2026-12-19T00:00:00Z"),
 	})
-	if code == 0 {
-		t.Fatalf("expected non-zero exit code for --where on version")
+	if code != 0 {
+		t.Fatalf("expected exit code 0 for --where on version, got %d: stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "OMF-E1001") {
-		t.Fatalf("expected OMF-E1001 in json error envelope, got:\n%s", stdout.String())
+	if !strings.Contains(stdout.String(), "1.4.0-pre3") {
+		t.Fatalf("expected version payload in json envelope, got:\n%s", stdout.String())
 	}
 }
 
@@ -342,7 +342,6 @@ func TestWhereCommandAllowlistStrictness(t *testing.T) {
 		"journal",
 		"journal rollback",
 		"journal.rollback",
-		"version",
 		"resolve",
 		"download",
 		"install",
@@ -357,14 +356,14 @@ func TestWhereCommandAllowlistStrictness(t *testing.T) {
 		}
 	}
 
-	// Verify capabilities non-list payloads are rejected by writeResultV2 when --where is passed.
+	// Verify capabilities all supports dynamic document-level --where on its actual JSON fields.
 	var buf bytes.Buffer
-	err := writeResultV2(&buf, "capabilities", model.CapabilitySet{}, v2OutputOptions{
+	err := writeResultV2(&buf, "capabilities", model.CapabilitySet{InstallationID: "inst-1"}, v2OutputOptions{
 		Format: contractv2.FormatJSON,
-		Where:  "name == 'aac'",
+		Where:  "installation_id == 'inst-1'",
 	})
-	if err == nil || !strings.Contains(err.Error(), "OMF-E1001") {
-		t.Fatalf("expected OMF-E1001 for --where on capabilities all, got: %v", err)
+	if err != nil || !strings.Contains(buf.String(), "inst-1") {
+		t.Fatalf("expected dynamic --where on capabilities all to succeed, got err=%v out=%s", err, buf.String())
 	}
 
 	// PipeSafeWriter wrapping a non-TTY buffer must not report as TTY.
@@ -459,7 +458,7 @@ func TestFormatWhereHintIncludesListFieldGuidance(t *testing.T) {
 	t.Parallel()
 
 	preflightHint := contractv2.FormatWhereHint("preflight")
-	if !strings.Contains(preflightHint, "list fields (encoders, media_types) use `'val' in field`") {
+	if !strings.Contains(preflightHint, "list fields (encoders, media_types, verify_commands) support") {
 		t.Fatalf("expected list fields hint for preflight, got: %s", preflightHint)
 	}
 	if !strings.Contains(preflightHint, "format == 'avi' && 'libx264' in encoders") {
@@ -467,7 +466,7 @@ func TestFormatWhereHintIncludesListFieldGuidance(t *testing.T) {
 	}
 
 	providerHint := contractv2.FormatWhereHint("provider list")
-	if !strings.Contains(providerHint, "list fields (channels, variants, linkages) use `'val' in field`") {
+	if !strings.Contains(providerHint, "list fields (channels, variants, linkages) support") {
 		t.Fatalf("expected list fields hint for provider list, got: %s", providerHint)
 	}
 }

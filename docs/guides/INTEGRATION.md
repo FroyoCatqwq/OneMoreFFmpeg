@@ -41,9 +41,9 @@ update --json                                                 # 5. 可选：检�
 
 ## 3. v1.4 契约 v2（推荐新集成与 AI/Agent 使用）
 
-在 `v1.4.0-pre2` 及后续 `v1.4.x` 版本中，新增面向自动化脚本、管道与 Agent 的 **契约 v2 输出管线**（同时保留 `--json` 的 `/v1` 兼容）：
+在 `v1.4.0-pre3` 及后续 `v1.4.x` 版本中，新增面向自动化脚本、管道与 Agent 的 **契约 v2 输出管线**（传统 `--json` 对应的 `/v1` 与 `--lae-compat` 已标记为 **`[DEPRECATED]`**，计划在 `v1.4.x` 逐步移除）：
 
 - **编码格式**：`--output-format json|ndjson|cbor|cbor-seq`；单包信封顶层为 `omf.<domain>/v2`（错误为 `omf.error/v2`），内层移除冗余 `data.schema`；流式帧按 `meta` / `item` / `end` / `error`（`seq >= 1`）输出。
-- **投影、过滤与分页**：配合 `--detail compact|standard|full` 控制字段密度，`--limit` + `--cursor` 分页；`--where "<expr>"` 仅限 `--output-format json|ndjson`（默认且要求 `--detail full`），按真实完整 JSON 字段树动态匹配（例如 `hardware --output-format json --where "any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends"` 或 `preflight --format avi --codecs libx264+aac --output-format ndjson --where "format == 'avi' && 'libx264' in encoders"`；完整语法见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)）。
+- **投影、实验性过滤与分页**：配合 `--detail compact|standard|full` 控制字段密度，`--limit` + `--cursor` 分页；**`[EXPERIMENTAL]` `--where "<expr>"`** 适用于所有 v2 命令的 `--output-format json|ndjson` 与全部三档 `--detail`（默认 `compact`），按实际输出的 JSON 字段树动态匹配，支持嵌套子字段、非布尔真值与 `expr-lang` 扩展语法（例如 `preflight --format avi --codecs h263p+libmp3lame --output-format json --detail full --where "verify_commands"`、`hardware --output-format json --detail full --where "any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends"`；完整语法见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)）。
 - **原子落盘与二进制防护**：使用 `--output <path>` 原子写入文件；直接向交互式终端（TTY）输出 `cbor` / `cbor-seq` 会返回 `OMF-E1001`。
 - **强类型规范**：JSON Schema Draft 2020-12 位于 `internal/core/contractv2/schema/`，RFC 8610 CDDL 位于 `internal/core/contractv2/cddl/contract_v2.cddl`。

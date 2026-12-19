@@ -517,3 +517,4 @@ github.com/sethvargo/go-retry
 | v1.3.0 | 正式版转正，引入独立按需子模块 `test/containers/`（`testcontainers-go`）与 `gotestsum v1.13.0` / `syrupy` / `pyfakefs` / `pytest-mock` / `pytest-benchmark` / `Faker` / `nox` 全链路测试体系 |
 | v1.3.1 | 引入 `PuerkitoBio/goquery v1.14.0`、`antchfx/htmlquery v1.4.0` 并将 `golang.org/x/net v0.65.0` 提升为直接依赖，支撑独立子包 `martinriedl/parser` 解析 `ffmpeg.martin-riedl.de` |
 | v1.3.2–v1.3.4 | 无新增第三方依赖；v1.3.3 通过 `golang.org/x/sys/windows` 直接调用 `gdi32.dll` WDDM `D3DKMT` 与 NTFS `MoveFileEx` / `GetFileInformationByHandle`（零 CGO）；v1.3.4 加固 Windows 受管别名路径与身份校验 |
+| v1.4.0-pre1–pre3 | 引入 `fxamacker/cbor/v2`（Core Deterministic CBOR + RFC 8742 `cbor-seq`）与 `expr-lang/expr v1.18.2`（实验性 `--where` 动态过滤）；`v1.4.0-pre3` 在测试侧新增 `pgregory.net/rapid v1.3.0`（Go 属性测试）与 `github.com/google/go-cmp/cmp`（仅 `_test.go`），Python E2E 新增 `deepdiff` 与 `jsonschema` |

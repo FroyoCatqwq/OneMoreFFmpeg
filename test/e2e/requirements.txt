@@ -16,6 +16,8 @@ paramiko>=5.1.0
 
 # v1.4 Data Contract v2, CBOR/NDJSON streaming & MCP E2E verification
 cbor2>=6.3.0
+deepdiff>=9.2.0
+jsonschema>=4.23.0
 mcp>=2.3.0
 msgspec>=0.23.0
 orjson>=3.13.0

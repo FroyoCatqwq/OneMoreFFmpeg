@@ -9,14 +9,17 @@ const detailedUsage = `OneMoreFFmpeg - detailed usage
 
 BASICS
   one-more-ffmpeg <command>               concise human-readable output (default)
-  one-more-ffmpeg --json <command>        legacy v1 JSON output on stdout (onemoreffmpeg.result/v1)
+  one-more-ffmpeg --json <command>        [DEPRECATED] legacy v1 JSON output on stdout (onemoreffmpeg.result/v1;
+                                          scheduled for gradual removal in v1.4.x; migrate to --output-format json)
   one-more-ffmpeg --output-format FMT <cmd>
                                           v2 structured/human pipeline: text|json|ndjson|cbor|cbor-seq
                                           (omf.*/v2; --detail compact|standard|full; --limit N; --cursor C; --output FILE)
-  one-more-ffmpeg --output-format json --where EXPR <cmd>
-                                          dynamic expr-lang filter over full JSON fields (json|ndjson only;
-                                          defaults to and requires --detail full; compact/standard/text use
-                                          --match/--flags/--status or external jq/rg)
+  one-more-ffmpeg --output-format json|ndjson [--detail compact|standard|full] --where EXPR <cmd>
+                                          [EXPERIMENTAL] dynamic expr-lang filter over active JSON/NDJSON output fields
+                                          across compact, standard, and full detail levels (supports nested subfields,
+                                          truthy expressions like verify_commands, pipes |, optional chaining ?.,
+                                          nil coalescing ??, predicates any/all/filter/map; text/cbor/cbor-seq/--json
+                                          are not supported)
   one-more-ffmpeg --compact <command>     dense, line-oriented output for external tools (jq, head, less, more, rg, grep, awk, cut)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:

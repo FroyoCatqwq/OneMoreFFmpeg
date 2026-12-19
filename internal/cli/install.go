@@ -30,7 +30,7 @@ func installCommand() *urfave.Command {
 		&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during environment setup"},
 		&urfave.BoolFlag{Name: "no-variables", Usage: "do not set ONE_MORE_FFMPEG_* variables"},
 		&urfave.BoolFlag{Name: "no-shell-rc", Usage: "do not update shell profiles on POSIX"},
-		&urfave.BoolFlag{Name: "lae-compat", Usage: "also set legacy LiveArchiveEncoder FFmpeg variables"},
+		&urfave.BoolFlag{Name: "lae-compat", Usage: "[DEPRECATED] also set legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x)"},
 		&urfave.BoolFlag{Name: "system", Usage: "write system-level environment scope (requires Administrator/root)"},
 		&urfave.BoolFlag{Name: "authorize-system", Usage: "permit system-scope dry-run preview when not elevated"},
 	)

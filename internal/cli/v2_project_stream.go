@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json/jsontext"
 	"iter"
 	"strings"
 
@@ -8,21 +9,39 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
-func evalStreamDocumentFallback(fullDoc any, where *contractv2.DynamicWhere, itemCompileErr error) ([]any, error) {
-	matched, compiled, docErr := where.EvalDocument(fullDoc)
+func evalStreamDocumentFallback(
+	doc any,
+	detail contractv2.DetailLevel,
+	where *contractv2.DynamicWhere,
+	itemEnv map[string]any,
+	itemCompileErr error,
+) ([]any, error) {
+	matched, compiled, docEnv, docErr := where.EvalDocument(doc)
 	if !compiled {
+		baseErr := docErr
 		if itemCompileErr != nil {
-			return nil, itemCompileErr
+			baseErr = itemCompileErr
 		}
-		return nil, docErr
+		return nil, &contractv2.WhereError{
+			Err:  baseErr,
+			Hint: contractv2.BuildDynamicWhereHint(detail, itemEnv, docEnv),
+		}
 	}
 	if docErr != nil {
-		return nil, docErr
+		return nil, &contractv2.WhereError{
+			Err:  docErr,
+			Hint: contractv2.BuildDynamicWhereHint(detail, itemEnv, docEnv),
+		}
 	}
 	if !matched {
 		return []any{}, nil
 	}
-	return []any{fullDoc}, nil
+	return []any{doc}, nil
+}
+
+func isNullJSONData(v any) bool {
+	raw, ok := v.(jsontext.Value)
+	return ok && string(raw) == string(contractv2.NullJSONData)
 }
 
 func projectStreamItemsV2(
@@ -40,19 +59,19 @@ func projectStreamItemsV2(
 	case model.CapabilityListData:
 		records := contractv2.ConvertCapabilityEntries(typed.Kind, typed.Entries)
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				records, contractv2.ProjectCapability, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				records, detail, contractv2.ProjectCapability, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				fullView, _, viewErr := contractv2.ProjectCapabilityList(typed, contractv2.DetailFull, nil, 0, "")
+				baseView, _, viewErr := contractv2.ProjectCapabilityList(typed, detail, nil, 0, "")
 				if viewErr != nil {
 					return "", nil, "", viewErr
 				}
-				docItems, docErr := evalStreamDocumentFallback(fullView, where, err)
+				docItems, docErr := evalStreamDocumentFallback(baseView, detail, where, itemEnv, err)
 				return contractv2.SchemaCapabilities, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaCapabilities, toAnySlice(items), nextCursor, nil
 		}
@@ -66,15 +85,15 @@ func projectStreamItemsV2(
 
 	case model.DetectData:
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.Installations, contractv2.ProjectInstallation, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.Installations, detail, contractv2.ProjectInstallation, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectDetect(typed, contractv2.DetailFull), where, err)
+				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectDetect(typed, detail), detail, where, itemEnv, err)
 				return contractv2.SchemaDetect, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaDetect, toAnySlice(items), nextCursor, nil
 		}
@@ -88,15 +107,15 @@ func projectStreamItemsV2(
 
 	case model.HardwareData:
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.GPUs, contractv2.ProjectGPU, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.GPUs, detail, contractv2.ProjectGPU, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectHardware(typed, contractv2.DetailFull), where, err)
+				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectHardware(typed, detail), detail, where, itemEnv, err)
 				return contractv2.SchemaHardware, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaHardware, toAnySlice(items), nextCursor, nil
 		}
@@ -111,35 +130,35 @@ func projectStreamItemsV2(
 	case model.PreflightData:
 		if where != nil {
 			if len(typed.FormatProbes) > 0 && len(typed.Checks) == 0 {
-				probes, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-					typed.FormatProbes, contractv2.ProjectPreflightFormatProbe, itemDefaults, where, limit, cursor,
+				probes, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+					typed.FormatProbes, detail, contractv2.ProjectPreflightFormatProbe, itemDefaults, where, limit, cursor,
 				)
 				if !compiled {
-					docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectPreflight(typed, contractv2.DetailFull), where, err)
+					docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectPreflight(typed, detail), detail, where, itemEnv, err)
 					return contractv2.SchemaPreflight, docItems, "", docErr
 				}
 				if err != nil {
-					return "", nil, "", err
+					return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 				}
 				return contractv2.SchemaPreflight, toAnySlice(probes), nextCursor, nil
 			}
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.Checks, contractv2.ProjectPreflightCheck, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.Checks, detail, contractv2.ProjectPreflightCheck, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectPreflight(typed, contractv2.DetailFull), where, err)
+				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectPreflight(typed, detail), detail, where, itemEnv, err)
 				return contractv2.SchemaPreflight, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			out := toAnySlice(items)
 			if len(typed.FormatProbes) > 0 {
-				probes, _, _, probeCompiled, probeErr := contractv2.FilterDynamicSlice(
-					typed.FormatProbes, contractv2.ProjectPreflightFormatProbe, itemDefaults, where, 0, "",
+				probes, _, _, probeCompiled, probeEnv, probeErr := contractv2.FilterDynamicSlice(
+					typed.FormatProbes, detail, contractv2.ProjectPreflightFormatProbe, itemDefaults, where, 0, "",
 				)
 				if probeCompiled && probeErr != nil {
-					return "", nil, "", probeErr
+					return "", nil, "", wrapItemWhereErr(probeErr, detail, probeEnv)
 				}
 				if probeCompiled {
 					out = append(out, toAnySlice(probes)...)
@@ -176,17 +195,17 @@ func projectStreamItemsV2(
 
 	case model.ProviderListData:
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.Providers, contractv2.ProjectProviderSummary, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.Providers, detail, contractv2.ProjectProviderSummary, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				fullItems, _, _, _ := contractv2.FilterAndPaginate(typed.Providers, contractv2.DetailFull, contractv2.ProjectProviderSummary, nil, 0, "")
-				fullView := contractv2.ProviderListView{Count: len(fullItems), Providers: fullItems}
-				docItems, docErr := evalStreamDocumentFallback(fullView, where, err)
+				baseItems, _, _, _ := contractv2.FilterAndPaginate(typed.Providers, detail, contractv2.ProjectProviderSummary, nil, 0, "")
+				baseView := contractv2.ProviderListView{Count: len(baseItems), Providers: baseItems}
+				docItems, docErr := evalStreamDocumentFallback(baseView, detail, where, itemEnv, err)
 				return contractv2.SchemaProvider, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaProvider, toAnySlice(items), nextCursor, nil
 		}
@@ -200,15 +219,15 @@ func projectStreamItemsV2(
 
 	case model.JournalListData:
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.Records, contractv2.ProjectJournalEntry, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.Records, detail, contractv2.ProjectJournalEntry, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectJournalList(typed, contractv2.DetailFull), where, err)
+				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectJournalList(typed, detail), detail, where, itemEnv, err)
 				return contractv2.SchemaJournal, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaJournal, toAnySlice(items), nextCursor, nil
 		}
@@ -222,15 +241,15 @@ func projectStreamItemsV2(
 
 	case model.CapabilityCheckArgsData:
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.Results, contractv2.ProjectCheckArgsResult, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.Results, detail, contractv2.ProjectCheckArgsResult, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectCapabilityCheckArgs(typed, contractv2.DetailFull), where, err)
+				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectCapabilityCheckArgs(typed, detail), detail, where, itemEnv, err)
 				return contractv2.SchemaCapabilities, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaCapabilities, toAnySlice(items), nextCursor, nil
 		}
@@ -244,15 +263,15 @@ func projectStreamItemsV2(
 
 	case model.DoctorData:
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.Checks, contractv2.ProjectCheck, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.Checks, detail, contractv2.ProjectCheck, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectDoctor(typed, contractv2.DetailFull), where, err)
+				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectDoctor(typed, detail), detail, where, itemEnv, err)
 				return contractv2.SchemaDoctor, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaDoctor, toAnySlice(items), nextCursor, nil
 		}
@@ -266,15 +285,15 @@ func projectStreamItemsV2(
 
 	case model.ValidateData:
 		if where != nil {
-			items, nextCursor, _, compiled, err := contractv2.FilterDynamicSlice(
-				typed.Checks, contractv2.ProjectCheck, itemDefaults, where, limit, cursor,
+			items, nextCursor, _, compiled, itemEnv, err := contractv2.FilterDynamicSlice(
+				typed.Checks, detail, contractv2.ProjectCheck, itemDefaults, where, limit, cursor,
 			)
 			if !compiled {
-				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectValidate(typed, contractv2.DetailFull), where, err)
+				docItems, docErr := evalStreamDocumentFallback(contractv2.ProjectValidate(typed, detail), detail, where, itemEnv, err)
 				return contractv2.SchemaValidate, docItems, "", docErr
 			}
 			if err != nil {
-				return "", nil, "", err
+				return "", nil, "", wrapItemWhereErr(err, detail, itemEnv)
 			}
 			return contractv2.SchemaValidate, toAnySlice(items), nextCursor, nil
 		}
@@ -290,6 +309,9 @@ func projectStreamItemsV2(
 		schema, projected, nextCursor, err := projectSingleDataV2(command, whereKey, data, detail, where, limit, cursor)
 		if err != nil {
 			return "", nil, "", err
+		}
+		if isNullJSONData(projected) {
+			return schema, []any{}, nextCursor, nil
 		}
 		return schema, []any{projected}, nextCursor, nil
 	}

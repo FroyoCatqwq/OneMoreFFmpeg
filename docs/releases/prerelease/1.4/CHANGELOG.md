@@ -4,6 +4,27 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre3] - 2026-12-19
+
+### 新增（Added）
+- **实验性 `--where`（`expr-lang`）全面升级（`internal/core/contractv2/filter_dynamic.go`、`filter_meta.go`）**：
+  - **正式标记为 `[EXPERIMENTAL]`**：在 `--help`、`--usage` / `--in-detail-usage`、Shell 动态补全、man 手册与文档中统一标注为实验性功能，经过充分测试后再转正。
+  - **全面支持 `compact` / `standard` / `full` 三档 `--detail`**：`--where` 现可在 `--output-format json` 与 `--output-format ndjson` 下搭配全部三档 `--detail`（省略 `--detail` 时默认为 `compact`），并严格依据当前 `--detail` 实际投影出的 JSON 字段树动态匹配；在 `text` / `cbor` / `cbor-seq` / 已弃用 `--json` 下仍显式拒绝并返回 `OMF-E1001`。
+  - **彻底移除命令白名单（全命令动态过滤）**：所有支持 v2 `json`/`ndjson` 的命令（含 `version`、`detect`、`validate`、`hardware`、`preflight`、`doctor`、`capabilities` 及全部子命令、`provider list/add`、`env status/set/unset/rollback`、`journal list`、`update` 等）均可直接对输出 JSON/NDJSON 执行 `--where` 过滤，且报错提示由 `BuildDynamicWhereHint` 动态生成并做长度封顶（`<= 420` 字节）避免触发错误对象校验异常。
+  - **支持子字段与非布尔 Truthy 表达式**：移除强制 `expr.AsBool()` 限制，支持任意标量/数组/对象真值判断（如 `--where "verify_commands"`、`--where "verify_commands[0].tool == 'ffmpeg'"`、`--where "any(verify_commands, .phase == 'decode')"`、`--where "any(checks, .status == 'supported')"`）。
+  - **全面开放 `expr-lang` 扩展语法**：支持管道 `|`、可选链 `?.`、空值合并 `??`、`let` 局部绑定、三元 `?:`、负索引/切片（`[-1]`、`[0:2]`）、集合函数（`all`/`any`/`one`/`none`/`filter`/`map`/`find`/`count`/`first`/`last`/`uniq`/`sort`/`keys`/`values`/`len`/`sum`/`min`/`max`）及字符串内置函数（`lower`/`upper`/`trim`/`split`/`join`/`replace`/`contains`/`startsWith`/`endsWith`/`matches`）。
+- **专用 `--where` 测试套件与权威测试依赖**：
+  - Go 侧引入 `pgregory.net/rapid`（属性测试）与 `github.com/google/go-cmp/cmp`（结构化差异断言），新增 `internal/core/contractv2/filter_where_comprehensive_test.go`。
+  - Python 3.15 E2E 侧引入 `deepdiff` 与 `jsonschema`（配合既有 `hypothesis` / `orjson`），新增 `test/e2e/test_where_experimental_e2e.py`，端到端覆盖 `compact|standard|full`、`json|ndjson`、truthy 子字段、扩展 `expr-lang` 语法、动态报错提示与真实 FFmpeg `preflight --where "verify_commands"`。
+
+### 弃用（Deprecated）
+- **历史 v1 契约与遗留参数标记为 `[DEPRECATED]`**：
+  - `--json`（`onemoreffmpeg.result/v1` 单一信封）标记为 `[DEPRECATED]`，计划在 `v1.4.x` 演进周期中逐步移除；请迁移至 `--output-format json|ndjson|cbor|cbor-seq`（`omf.*/v2`）。
+  - `--lae-compat`（在 `install` / `one-install` / `upgrade` / `env set` 中）标记为 `[DEPRECATED]`，当前继续保留向后兼容，后续版本将逐步退场。
+
+### 文档（Docs）
+- 全面更新 [`docs/reference/WHERE_EXPRESSIONS.md`](../../../reference/WHERE_EXPRESSIONS.md) 及 `README.md`、`docs/README.md`、`USAGE.md`、`HOWTO.md`、`INSTALL.md`、`MIGRATION.md`、`INTEGRATION.md`、`CLI_SCHEMA.md`、`DEVLOG_AND_RANTS.md`、`one-more-ffmpeg.1`、`test/README.md`、`docs/development/adr/0002-dependencies.md`，对齐 `v1.4.0-pre3` 实验性 `--where` 能力、弃用清单与新增测试依赖。
+
 ## [1.4.0-pre2] - 2026-12-19
 
 ### 新增（Added）

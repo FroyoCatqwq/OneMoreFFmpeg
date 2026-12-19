@@ -32,14 +32,17 @@ func TestCapabilitiesInspectCLIHumanJSONAndDiagnostics(t *testing.T) {
 	setInspectBatchCapabilityEnv(t, fake)
 	cacheDir := t.TempDir()
 
-	// 1. Graduated: help text must not label inspect/batch as [experimental].
+	// 1. Graduated: command-specific help text (excluding global flags like experimental --where)
+	// must not label inspect/batch as [experimental].
 	helpOpts, helpOut, _ := testOptions("capabilities", "inspect", "--help")
 	require.Equal(t, 0, appcli.Run(t.Context(), helpOpts))
-	require.NotContains(t, strings.ToLower(helpOut.String()), "experimental")
+	inspectCmdHelp, _, _ := strings.Cut(helpOut.String(), "GLOBAL OPTIONS:")
+	require.NotContains(t, strings.ToLower(inspectCmdHelp), "experimental")
 
 	batchHelpOpts, batchHelpOut, _ := testOptions("capabilities", "batch", "--help")
 	require.Equal(t, 0, appcli.Run(t.Context(), batchHelpOpts))
-	require.NotContains(t, strings.ToLower(batchHelpOut.String()), "experimental")
+	batchCmdHelp, _, _ := strings.Cut(batchHelpOut.String(), "GLOBAL OPTIONS:")
+	require.NotContains(t, strings.ToLower(batchCmdHelp), "experimental")
 
 	// 2. Wrong filter option `crop=640:480:round=down` -> found=false, OMF-W1002,
 	//    dynamic fps.round=down enum hint, no `experimental` field.

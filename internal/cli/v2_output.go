@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -65,9 +66,8 @@ func writeRunFailure(stdout, stderr io.Writer, args []string, err error) {
 	writeFailure(stdout, stderr, wantsJSON(args), err)
 }
 
-// whereCommandKey resolves the canonical command key used for --where schema
-// lookup and eligibility checks, disambiguating `capabilities` subcommands
-// (which share the "capabilities" top-level command name) by payload type.
+// whereCommandKey resolves the canonical command key used for --where metadata
+// and completion hints, disambiguating `capabilities` subcommands by payload type.
 func whereCommandKey(command string, data any) string {
 	switch typed := data.(type) {
 	case model.CapabilityListData:
@@ -88,6 +88,14 @@ func whereCommandKey(command string, data any) string {
 	default:
 		return command
 	}
+}
+
+func whereErrorCause(err error, whereKey string) string {
+	var we *contractv2.WhereError
+	if errors.As(err, &we) && strings.TrimSpace(we.Hint) != "" {
+		return we.Hint
+	}
+	return contractv2.FormatWhereHint(whereKey)
 }
 
 func writeAtomicFile(path string, payload []byte) error {
@@ -134,11 +142,6 @@ func writeResultV2(target io.Writer, command string, data any, opts v2OutputOpti
 	whereKey := whereCommandKey(command, data)
 	var where *contractv2.DynamicWhere
 	if strings.TrimSpace(opts.Where) != "" {
-		if _, supported := contractv2.WhereFieldGuide(whereKey); !supported {
-			return apperrors.New(apperrors.E1001,
-				fmt.Sprintf("--where is not supported for command %q", whereKey)).
-				WithCause(contractv2.FormatWhereHint(whereKey))
-		}
 		where = contractv2.NewDynamicWhere(whereKey, opts.Where)
 	}
 
@@ -162,8 +165,8 @@ func writeSingleResultV2(
 ) error {
 	schema, projected, nextCursor, err := projectSingleDataV2(command, whereKey, data, detail, where, limit, cursor)
 	if err != nil {
-		return apperrors.New(apperrors.E1001, err.Error()).
-			WithCause(contractv2.FormatWhereHint(whereKey))
+		return apperrors.New(apperrors.E1001, compactWhereErrorMessage(err.Error())).
+			WithCause(whereErrorCause(err, whereKey))
 	}
 	env, err := contractv2.NewOK(schema, command, detail, projected)
 	if err != nil {
@@ -202,8 +205,8 @@ func writeStreamResultV2(
 ) error {
 	schema, items, nextCursor, err := projectStreamItemsV2(command, whereKey, data, detail, where, limit, cursor)
 	if err != nil {
-		return apperrors.New(apperrors.E1001, err.Error()).
-			WithCause(contractv2.FormatWhereHint(whereKey))
+		return apperrors.New(apperrors.E1001, compactWhereErrorMessage(err.Error())).
+			WithCause(whereErrorCause(err, whereKey))
 	}
 	frames := contractv2.BuildStreamFrames(schema, command, detail, sliceToSeq2(items), nextCursor)
 
@@ -279,4 +282,20 @@ func writeFailureV2(stdout, stderr io.Writer, format contractv2.WireFormat, comm
 			_, _ = fmt.Fprintln(stderr, "error: OMF-E7006: stdout v2 error write failed")
 		}
 	}
+}
+
+// compactWhereErrorMessage keeps expr-lang compile/eval diagnostics within the
+// published 200-rune error.message contract bound so long --where syntax errors
+// always return OMF-E1001 with hints instead of degrading to OMF-E9001.
+func compactWhereErrorMessage(raw string) string {
+	msg := strings.TrimSpace(raw)
+	if idx := strings.IndexByte(msg, '\n'); idx >= 0 {
+		msg = strings.TrimSpace(msg[:idx])
+	}
+	const maxRunes = 192
+	if utf8.RuneCountInString(msg) <= maxRunes {
+		return msg
+	}
+	runes := []rune(msg)
+	return strings.TrimSpace(string(runes[:maxRunes-3])) + "..."
 }

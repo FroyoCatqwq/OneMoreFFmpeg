@@ -1,0 +1,253 @@
+"""Modular Python 3.15+ E2E tests for v1.4.0-pre2 human text view, dynamic full-JSON --where policy, preflight format_probes, CBOR-SEQ, and dynamic completion."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from contract_v2 import WireFormat
+from v2_helpers import decode_single, decode_stream, new_rng, run_raw
+
+
+def test_human_text_capabilities_detail_limit_cursor_and_reject_where(
+    binary: Path,
+    cli,
+    fake_trio: Path,
+) -> None:
+    seed, rng = new_rng()
+    limit = int(rng.integers(1, 3))
+    env = cli.env()
+
+    # Human text mode MUST reject --where with OMF-E1001 and guide to --match/--flags/--status or --output-format json.
+    res_reject = run_raw(
+        binary,
+        [
+            "capabilities",
+            "encoders",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--output-format",
+            "text",
+            "--where",
+            "media_type == 'audio'",
+        ],
+        env=env,
+    )
+    assert res_reject.returncode != 0, f"seed={seed} expected text mode to reject --where"
+    err_txt = res_reject.stderr.decode()
+    assert "OMF-E1001" in err_txt and "--match" in err_txt and "--output-format json" in err_txt
+
+    # Full detail text view with --flags/--limit (human mode native filtering).
+    res = run_raw(
+        binary,
+        [
+            "capabilities",
+            "encoders",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--output-format",
+            "text",
+            "--detail",
+            "full",
+            "--flags",
+            "Audio",
+            "--limit",
+            str(limit),
+        ],
+        env=env,
+    )
+    assert res.returncode == 0, f"seed={seed} stderr={res.stderr.decode()}"
+    out = res.stdout.decode()
+    assert "[Video" not in out, f"seed={seed} leaked video entry in audio --flags filter:\n{out}"
+    assert "aac" in out, f"seed={seed} missing audio encoder:\n{out}"
+    assert "command:" in out, f"seed={seed} missing command line in full detail:\n{out}"
+
+    # Compact detail text view with --flags + --limit + cursor pagination.
+    res_compact = run_raw(
+        binary,
+        [
+            "capabilities",
+            "encoders",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--output-format",
+            "text",
+            "--detail",
+            "compact",
+            "--flags",
+            "Audio",
+            "--limit",
+            str(limit),
+        ],
+        env=env,
+    )
+    assert res_compact.returncode == 0, f"seed={seed} stderr={res_compact.stderr.decode()}"
+    compact_out = res_compact.stdout.decode()
+    assert "[audio]" in compact_out, f"seed={seed} compact view missed audio entries:\n{compact_out}"
+    assert "[video]" not in compact_out, f"seed={seed} compact view leaked video:\n{compact_out}"
+
+    m = re.search(r"cursor:\s*(\S+)", compact_out)
+    if m:
+        res_p2 = run_raw(
+            binary,
+            [
+                "capabilities",
+                "encoders",
+                "--dir",
+                str(fake_trio),
+                "--no-cache",
+                "--output-format",
+                "text",
+                "--detail",
+                "compact",
+                "--flags",
+                "Audio",
+                "--limit",
+                str(limit),
+                "--cursor",
+                m.group(1),
+            ],
+            env=env,
+        )
+        assert res_p2.returncode == 0, f"seed={seed} stderr={res_p2.stderr.decode()}"
+        assert "[video]" not in res_p2.stdout.decode()
+
+
+def test_match_flags_compact_and_where_compose_across_formats(
+    binary: Path,
+    cli,
+    fake_trio: Path,
+) -> None:
+    seed, rng = new_rng()
+    single_fmt = WireFormat.JSON
+    stream_fmt = WireFormat.NDJSON
+    env = cli.env()
+
+    # 1. Text + --compact + --flags + --match + --limit (human mode without --where)
+    res_txt = run_raw(
+        binary,
+        [
+            "capabilities",
+            "encoders",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--compact",
+            "--flags",
+            "Audio",
+            "--match",
+            "aac",
+            "--limit",
+            "2",
+        ],
+        env=env,
+    )
+    assert res_txt.returncode == 0, f"seed={seed} stderr={res_txt.stderr.decode()}"
+    assert "aac" in res_txt.stdout.decode()
+    assert "libx264" not in res_txt.stdout.decode()
+
+    # 2. Single structured format (json) + --flags + --match + --where (omitted --detail defaults to compact)
+    res_single = run_raw(
+        binary,
+        [
+            "capabilities",
+            "encoders",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--flags",
+            "Audio",
+            "--match",
+            "aac",
+            "--output-format",
+            single_fmt.value,
+            "--where",
+            "name contains 'aac'",
+            "--limit",
+            "2",
+        ],
+        env=env,
+    )
+    assert res_single.returncode == 0, f"seed={seed} stderr={res_single.stderr.decode()}"
+    env_payload = decode_single(single_fmt, res_single.stdout)
+    assert env_payload["detail"] == "compact"
+    entries = env_payload["data"]["items"]
+    assert len(entries) >= 1
+    assert all(e["name"] == "aac" or "aac" in e["name"] for e in entries)
+
+    # 3. Streaming format (ndjson) + --flags + --where + explicit --detail full
+    res_stream = run_raw(
+        binary,
+        [
+            "capabilities",
+            "encoders",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--flags",
+            "Video",
+            "--output-format",
+            stream_fmt.value,
+            "--detail",
+            "full",
+            "--where",
+            "media_type == 'video'",
+            "--limit",
+            "2",
+        ],
+        env=env,
+    )
+    assert res_stream.returncode == 0, f"seed={seed} stderr={res_stream.stderr.decode()}"
+    frames = decode_stream(stream_fmt, res_stream.stdout)
+    assert frames[0]["detail"] == "full"
+    items = [f for f in frames if f.get("type") == "item"]
+    assert len(items) >= 1
+    assert all(f["item"]["name"] != "aac" for f in items)
+
+    # 4. --where must reject cbor and cbor-seq with OMF-E1001 (compact/standard/full on json|ndjson are supported in pre3).
+    rejected_matrix = [
+        ["--output-format", "cbor", "--where", "media_type == 'audio'"],
+        ["--output-format", "cbor-seq", "--where", "media_type == 'audio'"],
+    ]
+    for extra in rejected_matrix:
+        res_bad = run_raw(
+            binary,
+            ["capabilities", "encoders", "--dir", str(fake_trio), "--no-cache", *extra],
+            env=env,
+        )
+        assert res_bad.returncode != 0, f"expected rejection for {extra}"
+        combined = res_bad.stdout + res_bad.stderr
+        assert b"OMF-E1001" in combined, f"expected OMF-E1001 for {extra}, got {combined!r}"
+
+
+def test_demuxers_not_misclassified_as_data_media_type(
+    binary: Path,
+    cli,
+    fake_trio: Path,
+) -> None:
+    env = cli.env()
+    res = run_raw(
+        binary,
+        [
+            "capabilities",
+            "demuxers",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--output-format",
+            "json",
+            "--detail",
+            "full",
+            "--where",
+            "media_type == 'data'",
+        ],
+        env=env,
+    )
+    assert res.returncode == 0, res.stderr.decode()
+    payload = decode_single(WireFormat.JSON, res.stdout)
+    assert payload["data"].get("items", []) == [], f"demuxers misclassified as data: {payload}"

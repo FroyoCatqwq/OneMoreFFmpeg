@@ -116,10 +116,12 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
 		require.Equal(t, string(apperrors.E7001), errObj.Code)
 
-		// --help exits 0 and no longer labels [experimental].
+		// --help exits 0 and no longer labels the command itself [experimental]
+		// (global flags such as --where may carry their own [EXPERIMENTAL] tag).
 		opts, outBuf, _ := testOptions(cmdName, "--help")
 		require.Equal(t, 0, appcli.Run(t.Context(), opts), cmdName)
-		require.NotContains(t, strings.ToLower(outBuf.String()), "[experimental]")
+		cmdHelp, _, _ := strings.Cut(outBuf.String(), "GLOBAL OPTIONS:")
+		require.NotContains(t, strings.ToLower(cmdHelp), "[experimental]")
 	}
 
 	// Conflicting --release + --provider -> E1001.

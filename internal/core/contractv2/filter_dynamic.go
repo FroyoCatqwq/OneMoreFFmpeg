@@ -4,8 +4,8 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"maps"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -18,31 +18,27 @@ import (
 // when a document-level --where predicate does not match.
 var NullJSONData = jsontext.Value("null")
 
-// ValidateWhereFormatAndDetail enforces the v1.4 --where contract:
-//   - --where is only allowed on json and ndjson (not text, legacy --json, cbor, or cbor-seq).
-//   - When --where is set, --detail defaults to full when omitted and rejects compact/standard.
+// ValidateWhereFormatAndDetail enforces the v1.4.0-pre3 experimental --where contract:
+//   - --where is supported on json and ndjson across compact, standard, and full detail levels.
+//   - text, legacy --json, cbor, and cbor-seq are rejected.
 func ValidateWhereFormatAndDetail(format WireFormat, detailRaw string, detailSet bool, where string) (DetailLevel, error) {
 	if strings.TrimSpace(where) == "" {
 		return ParseDetailLevel(detailRaw)
 	}
 	if format != FormatJSON && format != FormatNDJSON {
-		return "", fmt.Errorf("--where is only supported with --output-format json or ndjson (cbor and cbor-seq are not supported yet)")
+		return "", fmt.Errorf("--where is experimental and currently supported only with --output-format json or ndjson (text, legacy --json, cbor, and cbor-seq are not supported)")
 	}
 	if !detailSet || strings.TrimSpace(detailRaw) == "" {
-		return DetailFull, nil
+		return ParseDetailLevel(detailRaw)
 	}
-	parsed, err := ParseDetailLevel(detailRaw)
-	if err != nil {
-		return "", err
-	}
-	if parsed != DetailFull {
-		return "", fmt.Errorf("--where requires --detail full (or omit --detail to default to full); for %s output use --match/--flags or external jq/rg", parsed)
-	}
-	return DetailFull, nil
+	return ParseDetailLevel(detailRaw)
 }
 
-// DynamicWhere evaluates an expr-lang boolean predicate dynamically against
-// real DetailFull JSON structures (both composite documents and list items).
+// DynamicWhere evaluates an expr-lang expression dynamically against real
+// projected JSON/NDJSON structures (both composite documents and list items)
+// at any detail level (compact, standard, full). Both boolean predicates and
+// truthy value/subfield expressions (e.g. `verify_commands`, `gpus`, `cpu.brand`)
+// are supported.
 type DynamicWhere struct {
 	command string
 	source  string
@@ -60,7 +56,7 @@ func NewDynamicWhere(command, source string) *DynamicWhere {
 	}
 }
 
-// Source returns the raw expr-lang predicate string.
+// Source returns the raw expr-lang expression string.
 func (d *DynamicWhere) Source() string {
 	if d == nil {
 		return ""
@@ -122,17 +118,61 @@ func normalizeJSONNumbers(v any) any {
 	}
 }
 
-// MergeSchemaDefaults overlays actual JSON fields onto canonical zero-value defaults
-// so omitted optional JSON fields (omitzero) remain addressable in --where expressions.
-func MergeSchemaDefaults(env, defaults map[string]any) map[string]any {
-	out := make(map[string]any, len(defaults)+len(env))
-	maps.Copy(out, defaults)
-	maps.Copy(out, env)
-	return out
+// isTruthy converts any expr-lang evaluation result to a boolean match decision:
+//   - bool: its value
+//   - nil: false
+//   - string: non-empty
+//   - numeric: non-zero (and non-NaN)
+//   - slice / array / map: len > 0
+//   - other non-nil values: true
+func isTruthy(v any) bool {
+	if v == nil {
+		return false
+	}
+	switch val := v.(type) {
+	case bool:
+		return val
+	case string:
+		return val != ""
+	case int:
+		return val != 0
+	case int8:
+		return val != 0
+	case int16:
+		return val != 0
+	case int32:
+		return val != 0
+	case int64:
+		return val != 0
+	case uint:
+		return val != 0
+	case uint8:
+		return val != 0
+	case uint16:
+		return val != 0
+	case uint32:
+		return val != 0
+	case uint64:
+		return val != 0
+	case float32:
+		return val != 0 && !math.IsNaN(float64(val))
+	case float64:
+		return val != 0 && !math.IsNaN(val)
+	default:
+		rv := reflect.ValueOf(v)
+		switch rv.Kind() {
+		case reflect.Slice, reflect.Array, reflect.Map, reflect.String:
+			return rv.Len() > 0
+		case reflect.Pointer, reflect.Interface:
+			return !rv.IsNil()
+		default:
+			return true
+		}
+	}
 }
 
 func compileDynamicEnv(source string, env map[string]any) (*vm.Program, error) {
-	program, err := expr.Compile(source, expr.Env(env), expr.AsBool())
+	program, err := expr.Compile(source, expr.Env(env))
 	if err != nil {
 		return nil, fmt.Errorf("compile filter %q: %w", source, err)
 	}
@@ -144,77 +184,60 @@ func evalProgram(source string, program *vm.Program, env map[string]any) (bool, 
 	if err != nil {
 		return false, fmt.Errorf("eval filter %q: %w", source, err)
 	}
-	matched, ok := out.(bool)
-	if !ok {
-		return false, fmt.Errorf("filter %q returned non-bool %T", source, out)
-	}
-	return matched, nil
+	return isTruthy(out), nil
 }
 
-// EvalDocument compiles and evaluates the expression against the full JSON map of doc.
+// EvalDocument compiles and evaluates the expression against the projected JSON map of doc.
 // compiled is false when compilation fails (e.g. expression references item-level shorthand fields).
-func (d *DynamicWhere) EvalDocument(doc any) (matched bool, compiled bool, err error) {
+func (d *DynamicWhere) EvalDocument(doc any) (matched bool, compiled bool, docEnv map[string]any, err error) {
 	if d == nil {
-		return true, true, nil
+		return true, true, nil, nil
 	}
 	env, err := ToDynamicJSONMap(doc)
 	if err != nil {
-		return false, false, err
+		return false, false, nil, err
 	}
 	program, err := compileDynamicEnv(d.source, env)
 	if err != nil {
-		return false, false, err
+		return false, false, env, err
 	}
 	matched, err = evalProgram(d.source, program, env)
-	return matched, true, err
+	return matched, true, env, err
 }
 
-// FilterDynamicSlice filters items at DetailFull using dynamic JSON-field binding merged with
-// itemDefaults, then applies cursor/limit pagination.
+// FilterDynamicSlice filters items at the requested detail level using dynamic
+// JSON-field binding derived from the actual projected items, then applies
+// cursor/limit pagination.
 // compiled is false when the expression does not compile against item-level fields.
 func FilterDynamicSlice[T any, V any](
 	items []T,
+	detail DetailLevel,
 	projector Projector[T, V],
 	itemDefaults map[string]any,
 	where *DynamicWhere,
 	limit int,
 	cursor string,
-) (out []V, nextCursor string, total int, compiled bool, err error) {
+) (out []V, nextCursor string, total int, compiled bool, compileEnv map[string]any, err error) {
 	if where == nil {
-		views, next, count, pageErr := FilterAndPaginate(items, DetailFull, projector, nil, limit, cursor)
-		return views, next, count, true, pageErr
+		views, next, count, pageErr := FilterAndPaginate(items, detail, projector, nil, limit, cursor)
+		return views, next, count, true, nil, pageErr
 	}
 
-	// Build a representative item environment for strict one-time compilation:
-	// start with canonical item defaults, then overlay the first projected item's real JSON fields.
-	compileEnv := make(map[string]any, len(itemDefaults))
-	maps.Copy(compileEnv, itemDefaults)
-	itemEnvs := make([]map[string]any, len(items))
-	views := make([]V, len(items))
-	for i, raw := range items {
-		v := projector(raw, DetailFull)
-		views[i] = v
-		env, envErr := ToDynamicJSONMap(v)
-		if envErr != nil {
-			return nil, "", 0, false, envErr
-		}
-		merged := MergeSchemaDefaults(env, itemDefaults)
-		itemEnvs[i] = merged
-		if i == 0 {
-			maps.Copy(compileEnv, merged)
-		}
+	views, itemEnvs, compileEnv, envErr := buildSliceCompileEnv(items, detail, projector, itemDefaults)
+	if envErr != nil {
+		return nil, "", 0, false, nil, envErr
 	}
 
 	program, compileErr := compileDynamicEnv(where.source, compileEnv)
 	if compileErr != nil {
-		return nil, "", 0, false, compileErr
+		return nil, "", 0, false, compileEnv, compileErr
 	}
 
 	matched := make([]V, 0, len(items))
 	for i, env := range itemEnvs {
 		ok, evalErr := evalProgram(where.source, program, env)
 		if evalErr != nil {
-			return nil, "", 0, true, evalErr
+			return nil, "", 0, true, compileEnv, evalErr
 		}
 		if ok {
 			matched = append(matched, views[i])
@@ -223,52 +246,42 @@ func FilterDynamicSlice[T any, V any](
 
 	paged, next, pageErr := paginateSlice(matched, limit, cursor)
 	if pageErr != nil {
-		return nil, "", 0, true, pageErr
+		return nil, "", 0, true, compileEnv, pageErr
 	}
-	return paged, next, len(matched), true, nil
+	return paged, next, len(matched), true, compileEnv, nil
 }
 
 // FilterDynamicIndices returns the paginated original indices of items matching where
-// using dynamic DetailFull JSON-field binding.
+// using dynamic JSON-field binding at the requested detail level.
 func FilterDynamicIndices[T any, V any](
 	items []T,
+	detail DetailLevel,
 	projector Projector[T, V],
 	itemDefaults map[string]any,
 	where *DynamicWhere,
 	limit int,
 	cursor string,
-) (indices []int, nextCursor string, total int, compiled bool, err error) {
+) (indices []int, nextCursor string, total int, compiled bool, compileEnv map[string]any, err error) {
 	if where == nil {
 		idx, next, count, pageErr := FilterSliceIndices(items, projector, nil, limit, cursor)
-		return idx, next, count, true, pageErr
+		return idx, next, count, true, nil, pageErr
 	}
 
-	compileEnv := make(map[string]any, len(itemDefaults))
-	maps.Copy(compileEnv, itemDefaults)
-	itemEnvs := make([]map[string]any, len(items))
-	for i, raw := range items {
-		v := projector(raw, DetailFull)
-		env, envErr := ToDynamicJSONMap(v)
-		if envErr != nil {
-			return nil, "", 0, false, envErr
-		}
-		merged := MergeSchemaDefaults(env, itemDefaults)
-		itemEnvs[i] = merged
-		if i == 0 {
-			maps.Copy(compileEnv, merged)
-		}
+	_, itemEnvs, compileEnv, envErr := buildSliceCompileEnv(items, detail, projector, itemDefaults)
+	if envErr != nil {
+		return nil, "", 0, false, nil, envErr
 	}
 
 	program, compileErr := compileDynamicEnv(where.source, compileEnv)
 	if compileErr != nil {
-		return nil, "", 0, false, compileErr
+		return nil, "", 0, false, compileEnv, compileErr
 	}
 
 	matched := make([]int, 0, len(items))
 	for i, env := range itemEnvs {
 		ok, evalErr := evalProgram(where.source, program, env)
 		if evalErr != nil {
-			return nil, "", 0, true, evalErr
+			return nil, "", 0, true, compileEnv, evalErr
 		}
 		if ok {
 			matched = append(matched, i)
@@ -277,9 +290,9 @@ func FilterDynamicIndices[T any, V any](
 
 	paged, next, pageErr := paginateSlice(matched, limit, cursor)
 	if pageErr != nil {
-		return nil, "", 0, true, pageErr
+		return nil, "", 0, true, compileEnv, pageErr
 	}
-	return paged, next, len(matched), true, nil
+	return paged, next, len(matched), true, compileEnv, nil
 }
 
 func paginateSlice[T any](matched []T, limit int, cursor string) ([]T, string, error) {

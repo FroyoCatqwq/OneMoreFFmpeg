@@ -51,11 +51,13 @@ func TestDynamicWhereHardwareJSONAndNDJSON(t *testing.T) {
 
 	hw := sampleHardwareForDynamicWhere()
 
-	// 1. Omitted --detail with --where defaults to full and evaluates full JSON paths.
+	// 1. Explicit --detail full evaluates full JSON paths including cpu.simd and runtimes.
 	var buf bytes.Buffer
 	opts := v2OutputOptions{
-		Format: contractv2.FormatJSON,
-		Where:  "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends",
+		Format:    contractv2.FormatJSON,
+		Detail:    "full",
+		DetailSet: true,
+		Where:     "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends",
 	}
 	if err := writeResultV2(&buf, "hardware", hw, opts); err != nil {
 		t.Fatalf("writeResultV2 hardware composite failed: %v", err)
@@ -71,15 +73,21 @@ func TestDynamicWhereHardwareJSONAndNDJSON(t *testing.T) {
 		t.Fatalf("expected non-null data for matching composite expression")
 	}
 
-	// 2. GPU item shorthand filters data.gpus.
+	// 2. Omitted --detail defaults to compact and supports dynamic filtering on compact fields.
 	buf.Reset()
-	opts.Where = "dedicated_vram_mib == 485"
-	if err := writeResultV2(&buf, "hardware", hw, opts); err != nil {
-		t.Fatalf("writeResultV2 hardware gpu shorthand failed: %v", err)
+	compactOpts := v2OutputOptions{
+		Format: contractv2.FormatJSON,
+		Where:  "dedicated_vram_mib == 485",
+	}
+	if err := writeResultV2(&buf, "hardware", hw, compactOpts); err != nil {
+		t.Fatalf("writeResultV2 hardware compact gpu shorthand failed: %v", err)
 	}
 	env = nil
 	if err := json.Unmarshal(buf.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal gpu shorthand envelope: %v", err)
+	}
+	if env["detail"] != "compact" {
+		t.Fatalf("expected detail=compact when --detail omitted, got %v", env["detail"])
 	}
 	dataMap, ok := env["data"].(map[string]any)
 	if !ok {
@@ -93,7 +101,22 @@ func TestDynamicWhereHardwareJSONAndNDJSON(t *testing.T) {
 		t.Fatalf("expected amd GPU, got %#v", gpus[0])
 	}
 
-	// 3. Unmatched document-level expression returns explicit "data": null in JSON.
+	// 3. Standard detail level also works with --where on both JSON and NDJSON.
+	buf.Reset()
+	stdOpts := v2OutputOptions{
+		Format:    contractv2.FormatNDJSON,
+		Detail:    "standard",
+		DetailSet: true,
+		Where:     "vendor == 'nvidia'",
+	}
+	if err := writeResultV2(&buf, "hardware", hw, stdOpts); err != nil {
+		t.Fatalf("writeResultV2 hardware standard ndjson failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), `"detail":"standard"`) || !strings.Contains(buf.String(), `"nvidia"`) {
+		t.Fatalf("expected detail=standard and nvidia GPU in ndjson, got:\n%s", buf.String())
+	}
+
+	// 4. Unmatched document-level expression returns explicit "data": null in JSON.
 	buf.Reset()
 	opts.Where = "cpu.physical_cores > 128"
 	if err := writeResultV2(&buf, "hardware", hw, opts); err != nil {
@@ -103,11 +126,13 @@ func TestDynamicWhereHardwareJSONAndNDJSON(t *testing.T) {
 		t.Fatalf("expected explicit data:null in envelope, got:\n%s", buf.String())
 	}
 
-	// 4. Unmatched document-level expression in NDJSON emits 0 items and count=0.
+	// 5. Unmatched document-level expression in NDJSON emits 0 items and count=0.
 	buf.Reset()
 	ndOpts := v2OutputOptions{
-		Format: contractv2.FormatNDJSON,
-		Where:  "any(runtimes, .name == 'rocm')",
+		Format:    contractv2.FormatNDJSON,
+		Detail:    "full",
+		DetailSet: true,
+		Where:     "any(runtimes, .name == 'rocm')",
 	}
 	if err := writeResultV2(&buf, "hardware", hw, ndOpts); err != nil {
 		t.Fatalf("writeResultV2 ndjson unmatched failed: %v", err)
@@ -124,7 +149,57 @@ func TestDynamicWhereHardwareJSONAndNDJSON(t *testing.T) {
 	}
 }
 
-func TestDynamicWhereRejectsCBORAndNonFullDetail(t *testing.T) {
+func TestDynamicWherePreflightVerifyCommandsTruthyAndSubfields(t *testing.T) {
+	t.Parallel()
+
+	sample := model.PreflightData{
+		InstallationID: "inst-test",
+		Scope:          "format",
+		FormatProbes: []model.PreflightFormatProbe{
+			{
+				Format:     "avi",
+				Encoders:   []string{"h263p", "libmp3lame"},
+				MediaTypes: []string{"video", "audio"},
+				Declared:   true,
+				Verified:   true,
+				Status:     model.PreflightStatusSupported,
+				VerifyCommands: []model.PreflightVerifyStep{
+					{Phase: "probe", Tool: "ffprobe", CommandLine: "ffprobe out.avi"},
+					{Phase: "decode", Tool: "ffmpeg", CommandLine: "ffmpeg -i out.avi -f null -"},
+				},
+			},
+		},
+	}
+
+	// Truthy subfield selector `--where "verify_commands"` must succeed at detail=full!
+	var buf bytes.Buffer
+	err := writeResultV2(&buf, "preflight", sample, v2OutputOptions{
+		Format:    contractv2.FormatJSON,
+		Detail:    "full",
+		DetailSet: true,
+		Where:     "verify_commands",
+	})
+	if err != nil {
+		t.Fatalf("preflight --where verify_commands failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), `"format":"avi"`) || !strings.Contains(buf.String(), `"verify_commands"`) {
+		t.Fatalf("expected avi format probe with verify_commands, got:\n%s", buf.String())
+	}
+
+	// Same expression at detail=compact fails cleanly with dynamic hint recommending --detail full.
+	buf.Reset()
+	err = writeResultV2(&buf, "preflight", sample, v2OutputOptions{
+		Format:    contractv2.FormatJSON,
+		Detail:    "compact",
+		DetailSet: true,
+		Where:     "verify_commands",
+	})
+	if err == nil || !strings.Contains(err.Error(), "OMF-E1001") {
+		t.Fatalf("expected OMF-E1001 for verify_commands at detail=compact, got: %v", err)
+	}
+}
+
+func TestDynamicWhereRejectsCBORAndCBORSeq(t *testing.T) {
 	t.Parallel()
 
 	hw := sampleHardwareForDynamicWhere()
@@ -140,14 +215,6 @@ func TestDynamicWhereRejectsCBORAndNonFullDetail(t *testing.T) {
 			name: "cbor_seq_rejected",
 			opts: v2OutputOptions{Format: contractv2.FormatCBORSeq, Where: "cpu.physical_cores >= 8"},
 		},
-		{
-			name: "json_compact_rejected",
-			opts: v2OutputOptions{Format: contractv2.FormatJSON, Detail: "compact", DetailSet: true, Where: "cpu.physical_cores >= 8"},
-		},
-		{
-			name: "ndjson_standard_rejected",
-			opts: v2OutputOptions{Format: contractv2.FormatNDJSON, Detail: "standard", DetailSet: true, Where: "cpu.physical_cores >= 8"},
-		},
 	}
 
 	for _, tc := range cases {
@@ -161,5 +228,58 @@ func TestDynamicWhereRejectsCBORAndNonFullDetail(t *testing.T) {
 				t.Fatalf("expected OMF-E1001 for %s, got: %v", tc.name, err)
 			}
 		})
+	}
+}
+
+func TestDynamicWhereLongCompileErrorNeverDegradesToE9001(t *testing.T) {
+	t.Parallel()
+
+	sample := model.CapabilityListData{
+		Schema: model.CapabilityListSchema,
+		Kind:   "encoders",
+		Entries: []model.CapabilityEntry{
+			{Name: "aac", Description: "AAC (Advanced Audio Coding)", Flags: "A....D"},
+			{Name: "libx264", Description: "H.264", Flags: "V....D"},
+		},
+	}
+
+	// 1. Invalid pipe into infix operator `contains` must return OMF-E1001 (not OMF-E9001)
+	// even when expr-lang's raw multi-line caret diagnostic exceeds 200 runes.
+	var out bytes.Buffer
+	err := writeResultV2(&out, "capabilities", sample, v2OutputOptions{
+		Format:    contractv2.FormatJSON,
+		Detail:    "standard",
+		DetailSet: true,
+		Where:     "media_type == 'audio' && (name | lower() | contains('aac'))",
+		Limit:     5,
+	})
+	if err == nil {
+		t.Fatal("expected compile error for piped contains()")
+	}
+	var errOut bytes.Buffer
+	writeFailureV2(&errOut, &bytes.Buffer{}, contractv2.FormatJSON, "capabilities", err)
+	var env map[string]any
+	if decErr := json.Unmarshal(errOut.Bytes(), &env); decErr != nil {
+		t.Fatalf("unmarshal error envelope: %v", decErr)
+	}
+	errObj, _ := env["error"].(map[string]any)
+	if got := errObj["code"]; got != "OMF-E1001" {
+		t.Fatalf("expected OMF-E1001 (not OMF-E9001), got %v: %s", got, errOut.String())
+	}
+
+	// 2. Valid infix form `(name | lower()) contains 'aac'` succeeds.
+	out.Reset()
+	err = writeResultV2(&out, "capabilities", sample, v2OutputOptions{
+		Format:    contractv2.FormatJSON,
+		Detail:    "standard",
+		DetailSet: true,
+		Where:     "media_type == 'audio' && (name | lower()) contains 'aac'",
+		Limit:     5,
+	})
+	if err != nil {
+		t.Fatalf("expected valid infix contains after pipe to succeed, got: %v", err)
+	}
+	if !strings.Contains(out.String(), `"name":"aac"`) {
+		t.Fatalf("expected aac match in output: %s", out.String())
 	}
 }

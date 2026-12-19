@@ -10,8 +10,10 @@ type WhereGuide struct {
 	Schema    map[string]any
 }
 
-// WhereFieldGuide returns available --where fields and example expressions for a CLI command.
-// The second return value is false when the command does not support list --where filtering.
+// WhereFieldGuide returns available --where fields and example expressions for a CLI command
+// (used for shell completion suggestions and empty-collection fallbacks).
+// Note: In v1.4.0-pre3+, experimental --where works dynamically on ALL v2 JSON/NDJSON commands,
+// even those without a static guide entry here.
 func WhereFieldGuide(command string) (WhereGuide, bool) {
 	fields := strings.FieldsFunc(strings.TrimSpace(strings.ToLower(command)), func(r rune) bool {
 		return r == ' ' || r == '.' || r == '\t'
@@ -30,6 +32,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 					`valid == false`,
 					`probe_status == 'failed'`,
 					`command contains 'libx264'`,
+					`probe_duration_ms > 0`,
 				},
 				Schema: map[string]any{
 					"index":             0,
@@ -65,6 +68,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 			Examples: []string{
 				`id == 'official'`,
 				`'stable' in channels`,
+				`channels | len() >= 2`,
 				`redistributable == true`,
 			},
 			Schema: map[string]any{
@@ -83,7 +87,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 			Examples: []string{
 				`status == 'ok'`,
 				`'path' in sources`,
-				`found == true && count >= 1`,
+				`found && count >= 1`,
 			},
 			Schema: map[string]any{
 				"id":          "",
@@ -118,25 +122,28 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		}, true
 	case "preflight":
 		return WhereGuide{
-			Fields:    []string{"kind", "name", "backend", "declared", "verified", "status", "failure_reason", "format", "encoders", "media_types", "codec_key"},
+			Fields:    []string{"kind", "name", "backend", "declared", "verified", "status", "failure_reason", "format", "encoders", "media_types", "codec_key", "verify_commands"},
 			DocFields: []string{"installation_id", "scope", "summary", "checks", "format_probes"},
 			Examples: []string{
 				`status == 'supported'`,
 				`verified == true && kind == 'encoder'`,
 				`format == 'avi' && 'libx264' in encoders`,
+				`verify_commands`,
+				`any(verify_commands, .tool == 'ffprobe')`,
 			},
 			Schema: map[string]any{
-				"kind":           "",
-				"name":           "",
-				"backend":        "",
-				"declared":       false,
-				"verified":       false,
-				"status":         "",
-				"failure_reason": "",
-				"format":         "",
-				"encoders":       []string{},
-				"media_types":    []string{},
-				"codec_key":      "",
+				"kind":            "",
+				"name":            "",
+				"backend":         "",
+				"declared":        false,
+				"verified":        false,
+				"status":          "",
+				"failure_reason":  "",
+				"format":          "",
+				"encoders":        []string{},
+				"media_types":     []string{},
+				"codec_key":       "",
+				"verify_commands": []any{},
 			},
 		}, true
 	case "validate", "doctor":
@@ -144,7 +151,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 			Fields:    []string{"name", "ok", "detail"},
 			DocFields: []string{"healthy", "valid", "status", "check_count", "checks", "warnings"},
 			Examples: []string{
-				`ok == false`,
+				`!ok`,
 				`name contains 'ffmpeg'`,
 			},
 			Schema: map[string]any{
@@ -172,6 +179,14 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 				"updated_at": "",
 			},
 		}, true
+	case "version":
+		return WhereGuide{
+			DocFields: []string{"version", "commit", "build_date", "go_version", "os", "arch"},
+			Examples: []string{
+				`os == 'windows'`,
+				`version startsWith '1.4'`,
+			},
+		}, true
 	default:
 		return WhereGuide{}, false
 	}
@@ -184,6 +199,7 @@ func capabilityListWhereGuide() WhereGuide {
 			`media_type == 'audio'`,
 			`media_type == 'video' && hwaccel == true`,
 			`name contains '264'`,
+			`name | lower() startsWith 'lib'`,
 		},
 		Schema: map[string]any{
 			"name":        "",
@@ -202,20 +218,29 @@ func capabilityListWhereGuide() WhereGuide {
 func FormatWhereHint(command string) string {
 	guide, ok := WhereFieldGuide(command)
 	if !ok {
-		return "supported commands for --where (requires --output-format json|ndjson and --detail full): capabilities <kind>, capabilities check-args, preflight, detect, hardware, provider list, journal list, validate, doctor"
+		return "experimental --where evaluates expr-lang dynamically against the active JSON/NDJSON output fields (supported across compact, standard, and full detail levels)"
 	}
 	var listFields []string
 	for _, field := range guide.Fields {
 		if _, isSlice := guide.Schema[field].([]string); isSlice {
 			listFields = append(listFields, field)
+		} else if _, isAnySlice := guide.Schema[field].([]any); isAnySlice {
+			listFields = append(listFields, field)
 		}
 	}
-	hint := "available fields: " + strings.Join(guide.Fields, ", ")
+	var parts []string
+	if len(guide.Fields) > 0 {
+		parts = append(parts, "available fields: "+strings.Join(guide.Fields, ", "))
+	}
 	if len(guide.DocFields) > 0 {
-		hint += "; document fields: " + strings.Join(guide.DocFields, ", ")
+		parts = append(parts, "document fields: "+strings.Join(guide.DocFields, ", "))
 	}
 	if len(listFields) > 0 {
-		hint += "; list fields (" + strings.Join(listFields, ", ") + ") use `'val' in field`"
+		parts = append(parts, "list fields ("+strings.Join(listFields, ", ")+") support `'val' in field`, `any(field, .k == 'v')`, or truthy `field`")
 	}
-	return hint + " (e.g. " + strings.Join(guide.Examples, " | ") + ")"
+	hint := strings.Join(parts, "; ")
+	if len(guide.Examples) > 0 {
+		hint += " (e.g. " + strings.Join(guide.Examples, " | ") + ")"
+	}
+	return hint
 }

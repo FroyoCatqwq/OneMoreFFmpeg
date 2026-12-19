@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre2`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
+> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre3`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 >
 > 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；
 >
@@ -44,22 +44,22 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell, `amd64`)
 
 ```powershell
-# 以下以 v1.4.0-pre2 为例（稳定版请将版本号替换为 v1.3.5）
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe version
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
+# 以下以 v1.4.0-pre3 为例（稳定版请将版本号替换为 v1.3.5）
+.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe version
+.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
 ```
 
 ### Linux (`amd64` / `arm64`) 与 macOS 14+ Apple Silicon (`darwin/arm64`)
 
 ```bash
 # ARM64 Linux 请替换为 linux-arm64；macOS Apple Silicon 请替换为 darwin-arm64
-chmod +x ./one-more-ffmpeg-v1.4.0-pre2-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 version
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 detect
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
+chmod +x ./one-more-ffmpeg-v1.4.0-pre3-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 version
+./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 detect
+./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
@@ -449,13 +449,13 @@ TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA�
 
 ## 9. v1.4 数据契约 v2 输出、流式帧与过滤分页（`--output-format`）
 
-`v1.4.0-pre1` / `pre2` 引入了完整的数据契约 v2 输出管线，面向脚本、CI 管道与 AI/Agent 调用（同时保留 `--json` 兼容 `onemoreffmpeg.result/v1`）：
+`v1.4.0-pre1`–`pre3` 引入了完整的数据契约 v2 输出管线，面向脚本、CI 管道与 AI/Agent 调用（旧版 `--json` 对应的 `onemoreffmpeg.result/v1` 与 `--lae-compat` 已标记为 **`[DEPRECATED]`**，计划在 `v1.4.x` 逐步移除）：
 
 | 全局标志 | 说明与取值 |
 |---|---|
 | `--output-format` | 输出线协议格式：`text`（默认）、`json`（单包 `omf.*/v2`）、`ndjson`（逐行流式帧）、`cbor`（RFC 8949 Core Deterministic CBOR）、`cbor-seq`（RFC 8742 流式 CBOR 序列） |
 | `--detail` | 投影详细程度：`compact`（默认精简）、`standard`（标准字段）、`full`（完整字段；`preflight` 与 `capabilities check-args` 对 `raw_probe_stderr` 施加截断保护） |
-| `--where` | 基于 `expr-lang/expr` 的动态全量 JSON 过滤表达式（仅限 `--output-format json\|ndjson`，默认且要求 `--detail full`；例如 `media_type == 'video'`、`any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends`） |
+| `--where` | **`[EXPERIMENTAL]`** 基于 `expr-lang/expr` 的全命令动态 JSON/NDJSON 过滤表达式（支持 `--output-format json\|ndjson` 搭配全部三档 `--detail compact\|standard\|full`，支持子字段、非布尔真值与管道/可选链/集合函数，如 `verify_commands`、`media_type == 'video'`、`any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends`） |
 | `--limit` / `--cursor` | 列表类输出（如 `capabilities encoders`、`detect`、`hardware`、`preflight`）的分页条数与游标翻页 |
 | `--output <path>` | 将编码结果原子写入目标文件（临时文件 + rename）；交互式终端直接写二进制 `cbor` / `cbor-seq` 会返回 `OMF-E1001`，需改用管道或 `--output` |
 | `--no-cache` | 跳过本地能力/探测缓存，强制实时探测 |
@@ -469,8 +469,9 @@ one-more-ffmpeg provider list --output-format json --detail standard
 one-more-ffmpeg env status --output-format json --detail full
 one-more-ffmpeg journal list --output-format json --detail standard
 
-# 2) 条件过滤 + 游标分页
-one-more-ffmpeg capabilities encoders --output-format json --where "media_type == 'video'" --limit 10
+# 2) [EXPERIMENTAL] 条件过滤（支持 compact/standard/full 与子字段） + 游标分页
+one-more-ffmpeg capabilities encoders --output-format json --detail standard --where "media_type == 'video'" --limit 10
+one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "verify_commands"
 one-more-ffmpeg capabilities encoders --output-format json --limit 10 --cursor <next_cursor>
 
 # 3) 流式帧（meta -> item... -> end，异常为 error 帧，seq 从 1 递增）
@@ -490,19 +491,20 @@ one-more-ffmpeg provider list --output-format json --detail full --where "id == 
 - **正式契约规范与校验**：JSON Schema Draft 2020-12 位于 `internal/core/contractv2/schema/{envelope_v2,stream_frame_v2}.schema.json`，RFC 8610 CDDL 位于 `internal/core/contractv2/cddl/contract_v2.cddl`，跨语言黄金测试向量位于 `internal/core/contractv2/testdata/vectors_v2.json`。
 - **可选外部工具**：核心功能零外部依赖；若需在命令行用 `jq` 或 `ripgrep`（`rg`）二次检索输出，请自行手动安装并加入系统 `PATH`。
 
-### 9.2 `--where` 可过滤命令与 `expr` 字段速查表
+### 9.2 `[EXPERIMENTAL]` `--where` 动态过滤速查表
 
-`--where` **仅在 `--output-format json|ndjson` 下生效，且默认并要求 `--detail full`**（`cbor`/`cbor-seq`/人类 `text`/旧版 `--json` 以及 `--detail compact|standard` 下传入 `--where` 均返回 `OMF-E1001`；人类模式请用 `--match` / `--flags` / `--status`）。完整 `expr` 语法（含完整 JSON 路径、数组 `'元素' in 字段`、Shell 引号规则与排错）请见专门手册 **[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)**；填错字段名会直接返回 `OMF-E1001` 并附带可用字段与示例。
+`--where` 当前为 **实验性功能（`[EXPERIMENTAL]`）**，适用于 **所有 v2 命令** 的 `--output-format json|ndjson` 与 **全部三档 `--detail compact|standard|full`**（省略 `--detail` 时默认为 `compact`；`cbor`/`cbor-seq`/人类 `text`/已弃用 `--json` 下传入 `--where` 仍返回 `OMF-E1001`，人类模式请用 `--match` / `--flags` / `--status`）。
+表达式直接绑定到当前 `--detail` 实际输出的 JSON 字段树，支持子字段、非布尔真值与 `expr-lang` 扩展语法（管道 `|`、`?.`、`??`、`let`、切片、`any`/`all`/`map`/`filter` 等）；完整语法与排错请见专门手册 **[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)**。
 
-| 命令 | 可用字段（严格校验） | 常用 `expr` 示例 |
+| 命令（不限于下表，所有 v2 命令均支持） | 典型字段（随 `--detail` 实际 JSON 动态可见） | 常用 `expr` 示例 |
 |---|---|---|
-| `capabilities <kind>`（含 15 个子命令） | `name`, `kind`, `media_type`, `hardware`, `hwaccel`, `description`, `flags`, `raw_line` | `media_type == 'audio'`、`media_type == 'video' && hwaccel == true`、`name contains '264'` |
-| `capabilities check-args` | `index`, `command`, `valid`, `static_valid`, `probe_status`, `mode`, `probe_duration_ms` | `valid == false`、`probe_status == 'failed'`、`command contains 'libx264'` |
-| `provider list` | `id`, `repository`, `channels`, `variants`, `linkages`, `redistributable` | `id == 'official'`、`'stable' in channels`、`redistributable == true` |
+| `capabilities <kind>`（含 15 个子命令） | `compact`: `name, kind, hwaccel`；`standard`: +`media_type, hardware, description`；`full`: +`flags, raw_line` | `media_type == 'audio'`、`media_type == 'video' && hwaccel`、`name contains '264'` |
+| `capabilities check-args` | `index`, `command`, `valid`, `static_valid`, `probe_status`, `mode`, `probe_duration_ms` | `!valid`、`probe_status == 'failed'`、`command contains 'libx264'` |
+| `provider list` | `id`, `repository`, `channels`, `variants`, `linkages`, `redistributable` | `id == 'official'`、`'stable' in channels`、`(channels \| len() >= 2)` |
 | `detect` | `id`, `version`, `status`, `ffmpeg`, `ffprobe`, `ffplay`, `root_dir`, `sources`, `fingerprint` | `status == 'ok'`、`'path' in sources`、`version contains '8.'` |
 | `hardware`（完整文档路径 + GPU 简写） | 文档：`host`, `cpu`, `memory`, `gpus`, `candidate_backends`, `runtimes`, `collected_at`；GPU 简写：`index`, `name`, `vendor`, `kind`, `dedicated_vram_mib`, `driver_version`, `accessible` | `any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends`、`cpu.physical_cores >= 8 && 'AVX2' in cpu.simd`、`dedicated_vram_mib >= 4096` |
-| `preflight`（`checks` 与 `format_probes`） | `kind`, `name`, `backend`, `declared`, `verified`, `status`, `failure_reason`, `format`, `encoders`, `media_types`, `codec_key` | `status == 'supported'`、`verified == true && kind == 'encoder'`、`format == 'avi' && 'libx264' in encoders` |
-| `validate` / `doctor` | `name`, `ok`, `detail` | `ok == false`、`name contains 'ffmpeg'` |
+| `preflight`（`checks`、`format_probes` 与子字段） | `kind`, `name`, `backend`, `declared`, `verified`, `status`, `failure_reason`, `format`, `encoders`, `media_types`, `codec_key`, `verify_commands` | `verify_commands`、`any(verify_commands, .phase == 'decode')`、`format == 'avi' && 'libx264' in encoders` |
+| `validate` / `doctor` / `version` / `env status` | 按对应命令实际 JSON 顶层或项字段动态绑定 | `ok == false`、`os == 'windows' && version startsWith '1.4'`、`path_contains_current` |
 | `journal list` | `id`, `action`, `status`, `target`, `created_at`, `updated_at` | `status == 'pending'`、`action == 'install'` |
 
 ---

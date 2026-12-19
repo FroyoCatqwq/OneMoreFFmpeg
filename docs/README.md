@@ -2,7 +2,7 @@
 
 > OneMoreFFmpeg 文档总导航。
 >
-> **当前稳定版**：`v1.3.5` · **最新预览版（`master`）**：`v1.4.0-pre2` · **仓库**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
+> **当前稳定版**：`v1.3.5` · **最新预览版（`master`）**：`v1.4.0-pre3` · **仓库**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为五类：**使用指南（`guides/`）**、**权威参考（`reference/`）**、**部署样例（`deployment/`）**、**开发文档（`development/`）** 与 **版本变更（`releases/`）**。
 
@@ -23,7 +23,7 @@
 | 文档 | 权威范围 |
 |---|---|
 | [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：23 个一级命令 / `/v1` JSON Schema 字段说明（v2 契约见 `internal/core/contractv2/schema/`） |
-| [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `v1.4+` `--where`（`expr-lang`）动态全量 JSON 过滤（仅限 `json`/`ndjson` + `--detail full`）、数组 `in`/`any` 语法、9 个命令字段表与排错 |
+| [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `v1.4+` `[EXPERIMENTAL]` `--where`（`expr-lang`）全命令动态 JSON/NDJSON 过滤（支持 `compact`/`standard`/`full` 与子字段/Truthy/扩展语法）与排错 |
 | [`reference/schemas/`](reference/schemas/README.md) | 机器可读 `contract.schema.json` 与 29 份 golden 示例 |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码（`OMF-E*`）、警告码（`OMF-W*`）与退出码映射 |
 | [`reference/CAPABILITIES.md`](reference/CAPABILITIES.md) | 19 项能力探测、可读标志、`--flags`、格式别名与 `inspect`/`batch`/`check-args` |
