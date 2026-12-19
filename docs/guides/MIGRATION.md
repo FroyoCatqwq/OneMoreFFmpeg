@@ -1,8 +1,8 @@
 # 迁移与回滚指南
 
-> **文档定位**：数据目录、跨版本升级注意事项与异常恢复速查 · **适用版本**：`v1.3.x` / `v1.4.0-pre5` · **版本规范**：[`VERSIONING.md`](../reference/VERSIONING.md) · **`--where` 参考**：[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
+> **文档定位**：数据目录、跨版本升级注意事项与异常恢复速查 · **适用版本**：`v1.3.x` / `v1.4.0-pre2` · **版本规范**：[`VERSIONING.md`](../reference/VERSIONING.md) · **`--where` 参考**：[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
 
-CLI 外部契约按主/次版本分阶段演进：在 `v1.4.0-pre5` 预览阶段，传统 `--json` 仍保留 `onemoreffmpeg.result/v1` 兼容，同时通过 `--output-format` 全面启用新版数据契约 v2（`omf.*/v2`）。
+CLI 外部契约按主/次版本分阶段演进：在 `v1.4.0-pre2` 预览阶段，传统 `--json` 仍保留 `onemoreffmpeg.result/v1` 兼容，同时通过 `--output-format` 全面启用新版数据契约 v2（`omf.*/v2`）。
 
 ## 1. 数据目录布局
 
@@ -18,7 +18,7 @@ CLI 外部契约按主/次版本分阶段演进：在 `v1.4.0-pre5` 预览阶段
 └─ config.toml
 ```
 
-该布局在 `v0.6`–`v1.4.0-pre5` 保持兼容；
+该布局在 `v0.6`–`v1.4.0-pre2` 保持兼容；
 
 配置文件（TOML 1.1，`schema = "onemoreffmpeg.config/v1"`）按严格模式解析，未知字段会被拒绝，
 请对照 [`config.example.toml`](../../config.example.toml) 与 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
@@ -41,16 +41,16 @@ ffmpeg -version && omf doctor
 彻底清理 data-root 前，请先执行 `omf uninstall --unset-env --apply`（或 `omf one-uninstall`）与 `omf completion uninstall`，
 再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux/macOS）。
 
-## 3. `v1.3 → v1.4`（预览版 `v1.4.0-pre1` – `v1.4.0-pre5`）破坏性升级与迁移要点
+## 3. `v1.3 → v1.4`（预览版 `v1.4.0-pre1` – `v1.4.0-pre2`）破坏性升级与迁移要点
 
-> **重要提醒（所有 `v1.3.x` 用户必读）**：`v1.4` 是架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级或测试 `v1.4.0-pre5` 时，请重新安装/更新可执行文件，并在首次执行能力探测时使用 `--refresh` 刷新本地缓存**；稳定版 `stable` 分支仍停留在 `v1.3.5`。
+> **重要提醒（所有 `v1.3.x` 用户必读）**：`v1.4` 是架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级或测试 `v1.4.0-pre2` 时，请重新安装/更新可执行文件，并在首次执行能力探测时使用 `--refresh` 刷新本地缓存**；稳定版 `stable` 分支仍停留在 `v1.3.5`。
 
 | 主题 | 变更要点与迁移建议 |
 |---|---|
-| **重新安装与更新** | 从 GitHub Pre-Release 下载 `v1.4.0-pre5` 对应平台二进制覆盖原程序，或在已有 `v1.3.x` 上运行 `one-more-ffmpeg update --prerelease --apply` 完成原子升级与补全脚本刷新；升级后建议运行一次 `one-more-ffmpeg doctor` 与 `one-more-ffmpeg capabilities --refresh`。 |
+| **重新安装与更新** | 从 GitHub Pre-Release 下载 `v1.4.0-pre2` 对应平台二进制覆盖原程序，或在已有 `v1.3.x` 上运行 `one-more-ffmpeg update --prerelease --apply` 完成原子升级与补全脚本刷新；升级后建议运行一次 `one-more-ffmpeg doctor` 与 `one-more-ffmpeg capabilities --refresh`。 |
 | **数据契约 v2（`--output-format`）** | 新增 `--output-format json\|ndjson\|cbor\|cbor-seq`、`--detail compact\|standard\|full`、`--where`、`--limit`、`--cursor`、`--output`、`--no-cache`。v2 信封顶层 `schema` 统一为 `omf.<domain>/v2`（错误为 `omf.error/v2`），内层 `data` 彻底移除冗余 `data.schema` 字段；流式帧遵循 `meta` / `item` / `end` / `error` 序列（`seq >= 1`）。 |
-| **与旧版 `--json` 的并行过渡** | 在 `v1.4.0-pre5` 中，仅传 `--json` 仍输出 `onemoreffmpeg.result/v1` 以平滑过渡现有脚本；新集成脚本、自动化管道与 AI/Agent 调用请尽快迁移到 `--output-format json\|ndjson\|cbor\|cbor-seq`。 |
-| **`--where` 结构化边界与数组语法** | `--where` 仅在结构化输出（`--output-format json\|ndjson\|cbor\|cbor-seq`）下生效，默认人类 `text` 模式与传统 `--json` 传入会返回 `OMF-E1001`（人类模式请改用 `--match`/`--flags`/`--status`）；仅 9 个列表命令支持 `--where`，`preflight --format` 同时投影并过滤 `format_probes`；数组字段（如 `encoders`/`channels`/`flags`）请使用 `'val' in field`，完整语法见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)。 |
+| **与旧版 `--json` 的并行过渡** | 在 `v1.4.0-pre2` 中，仅传 `--json` 仍输出 `onemoreffmpeg.result/v1` 以平滑过渡现有脚本；新集成脚本、自动化管道与 AI/Agent 调用请尽快迁移到 `--output-format json\|ndjson\|cbor\|cbor-seq`。 |
+| **`--where` 动态全量 JSON 过滤** | `--where` 仅限 `--output-format json\|ndjson`（默认且要求 `--detail full`），按实际输出的完整 JSON 字段树动态匹配；`text`/`cbor`/`cbor-seq`/旧版 `--json` 及 `--detail compact\|standard` 下传入 `--where` 均返回 `OMF-E1001`（人类模式请用 `--match`/`--flags`/`--status`）。复合命令（如 `hardware`）支持完整文档路径（`any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends`）与 GPU 单条简写；数组字段使用 `'val' in field`，完整语法见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)。 |
 | **已接入 v2 投影器的命令** | `version`、`detect`、`validate`、`hardware`、`capabilities`（含 `list`/`encoders` 等 15 种快捷子命令与 `check-args`）、`preflight`、`doctor`、`provider list/add`、`env status/set/unset/rollback`、`journal list`、`update` 均已支持 `compact\|standard\|full` 三档投影；`preflight` 与 `capabilities check-args` 在 `full` 档位会对 `raw_probe_stderr` 施加截断上限。 |
 | **TTY 二进制保护与原子写入** | 向交互式终端直接输出 `cbor` / `cbor-seq` 会被拒绝（返回 `OMF-E1001`），必须重定向管道或传入 `--output <file>`（使用临时文件 + 原子重命名落盘）。 |
 | **正式 Schema / CDDL 校验** | v2 契约提供 Draft 2020-12 JSON Schema（`internal/core/contractv2/schema/*.schema.json`）、RFC 8610 CDDL（`internal/core/contractv2/cddl/contract_v2.cddl`）及跨语言黄金测试向量（`testdata/vectors_v2.json`），外部消费方可直接据此生成强类型解析器。 |

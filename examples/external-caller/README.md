@@ -1,6 +1,6 @@
 # 外部调用示例
 
-> **文档定位**：下游程序调用 OneMoreFFmpeg CLI 的最小可运行示例 · **契约版本**：`/v1`（23 命令 / 24 Schema） · **集成规范**：[`docs/guides/INTEGRATION.md`](../../docs/guides/INTEGRATION.md)
+> **文档定位**：下游程序调用 OneMoreFFmpeg CLI 的最小可运行示例 · **契约版本**：`/v1`（`--json` 过渡兼容）与 `v1.4` `/v2`（`--output-format json|ndjson|cbor|cbor-seq`） · **集成规范**：[`docs/guides/INTEGRATION.md`](../../docs/guides/INTEGRATION.md)
 
 下游项目应通过**调用 CLI 可执行文件 + `--json`** 集成 OneMoreFFmpeg，不直接 import Go 内部包。本目录提供两种零第三方依赖的参考脚本：
 

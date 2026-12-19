@@ -214,7 +214,7 @@ func TestWhereErrorsIncludeAvailableFieldsHint(t *testing.T) {
 		},
 		Stdout:  &stdout,
 		Stderr:  &stderr,
-		Version: buildinfo.New("1.4.0-pre4", "test", "2026-12-18T00:00:00Z"),
+		Version: buildinfo.New("1.4.0-pre2", "test", "2026-12-19T00:00:00Z"),
 	})
 	if code == 0 {
 		t.Fatalf("expected non-zero exit code for --where on version")

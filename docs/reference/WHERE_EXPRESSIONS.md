@@ -1,6 +1,6 @@
 # `--where` 过滤表达式参考手册（`expr-lang`，v1.4+）
 
-> **文档定位**：`--where` 过滤表达式完整语法、字段表与避坑指南 · **适用版本**：`v1.4.0-pre5`（v1.4 契约 v2） · **相关文档**：[`USAGE.md`](../guides/USAGE.md) · [`MIGRATION.md`](../guides/MIGRATION.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
+> **文档定位**：`--where` 过滤表达式完整语法、动态全量 JSON 字段表与避坑指南 · **适用版本**：`v1.4.0-pre2`（v1.4 契约 v2） · **相关文档**：[`USAGE.md`](../guides/USAGE.md) · [`MIGRATION.md`](../guides/MIGRATION.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
 
 `one-more-ffmpeg` 从 `v1.4` 起内置 [expr-lang/expr](https://expr-lang.org/) 表达式引擎，支持通过 `--where "<表达式>"` 在服务端直接过滤列表/流式输出。
 
@@ -8,18 +8,18 @@
 
 ## 1. 四条核心规则（必读）
 
-1. **仅限结构化输出（`--output-format`）**：`--where` **只能**与以下四种 v2 结构化格式搭配使用：
+1. **仅限 JSON / NDJSON 输出（`--output-format json|ndjson`）**：`--where` **只能**与以下两种 JSON 线协议搭配使用：
    - `--output-format json`（单包 `omf.*/v2` JSON 信封）
    - `--output-format ndjson`（流式逐帧 JSON：`meta` → `item` → `end`）
-   - `--output-format cbor`（RFC 8949 确定性二进制 CBOR；必须配合 `--output <文件>` 或管道重定向，直接输出到交互式终端会被 `OMF-E1001` 拦截）
-   - `--output-format cbor-seq`（RFC 8742 流式 CBOR 帧序列；同样必须配合 `--output <文件>` 或管道重定向）
+   - `--output-format cbor` / `cbor-seq` 不接入 `--where`（二进制序列面向高效传输，传入 `--where` 会返回 `OMF-E1001`；需要二进制落盘时请配合 `--output <文件>` 或管道重定向，直接输出到交互式终端同样会被 `OMF-E1001` 拦截）
+   - 如需对 JSON/NDJSON 做更复杂的二次裁剪或聚合，可配合手动安装的 `jq` 或 `ripgrep`（`rg`）处理。
 2. **人类 `text` 模式不接入 `--where`**：默认文本模式（或 `--output-format text`）传入 `--where` 会直接返回 `OMF-E1001`。人类阅读请使用原生过滤参数：
    - `--match <关键字>`（`capabilities` 列表按名称/描述匹配）
    - `--flags <标志>`（`capabilities` 列表按标志匹配，如 `--flags Audio`）
    - `--status <状态>`（`preflight` 按状态筛选，如 `--status verified`）
    - 注：`--detail compact|standard|full`、`--limit N`、`--cursor <游标>`、`--output <文件>` 在人类 `text` 模式下仍然可用。
 3. **旧版 `--json`（v1）不接入 `--where`**：`--json --where ...` 会明确返回 `OMF-E1001`（不会静默忽略），请改用 `--output-format json`。
-4. **先过滤、再裁剪、最后分页**：无论 `--detail` 设为 `compact`、`standard` 还是 `full`，`--where` 始终基于该命令完整的字段集合求值，然后再按 `--detail` 裁剪输出字段，最后执行 `--limit` / `--cursor` 分页。
+4. **强制全量动态绑定（`--detail full`）**：使用 `--where` 时，未显式传 `--detail` 会**自动默认提升为 `--detail full`**，使表达式与实际输出的完整 JSON 字段树一一对应；若显式传入 `--detail compact` 或 `--detail standard`，会直接返回 `OMF-E1001`（避免裁剪字段导致语义错位）。对于复合命令（如 `hardware`），`--where` 同时支持按完整 JSON 文档路径求值（例如 `any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends`、`cpu.physical_cores >= 8 && 'AVX2' in cpu.simd`，不匹配时 JSON 返回 `"data": null`、NDJSON 返回 0 条 item）以及单条 GPU 简写（例如 `dedicated_vram_mib == 485`）。
 
 ---
 
@@ -202,7 +202,10 @@ one-more-ffmpeg preflight --scope hardware --output-format json --where "verifie
 one-more-ffmpeg detect --output-format json --where "status == 'ok' && 'path' in sources"
 ```
 
-### 4.5 `hardware`
+### 4.5 `hardware`（支持完整 JSON 路径与 GPU 单条简写）
+
+- **完整文档路径字段**（与 `--output-format json --detail full` 输出的 `data.*` 树完全一致）：`host`（`os`, `arch`, `platform`, `x64_level`, `windows_build` 等）、`cpu`（`physical_cores`, `logical_cores`, `brand`, `vendor`, `simd`, `cache_l2_kb`, `cache_l3_kb`）、`memory`（`total_mib`, `available_mib`）、`gpus`、`candidate_backends`、`runtimes`（`name`, `state`, `version`, `library`）、`collected_at`。当文档级谓词不匹配时，JSON 信封返回 `"data": null`，NDJSON 返回 `0` 条 `item`。
+- **GPU 列表简写字段**（直接过滤 `data.gpus`）：`index`、`name`、`vendor`、`kind`、`dedicated_vram_mib`、`driver_version`、`accessible`。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -215,6 +218,9 @@ one-more-ffmpeg detect --output-format json --where "status == 'ok' && 'path' in
 | `accessible` | `*bool` | 运行时可访问性探测结果 |
 
 ```powershell
+one-more-ffmpeg hardware --output-format json --where "any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends"
+one-more-ffmpeg hardware --output-format json --where "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd"
+one-more-ffmpeg hardware --output-format json --where "any(runtimes, .name == 'cuda' && .state == 'supported')"
 one-more-ffmpeg hardware --output-format json --where "vendor == 'nvidia' && dedicated_vram_mib >= 4096"
 ```
 
@@ -279,7 +285,8 @@ one-more-ffmpeg validate --output-format json --where "name contains 'ffmpeg'"
 | 报错信息 | 原因 | 解决方法 |
 |---|---|---|
 | `OMF-E7001: unexpected positional arguments` | `--where` 表达式未加外层双引号，被 Shell 按空格/`&&` 拆散 | 用双引号包裹整个表达式：`--where "verified == true && kind == 'format'"` |
-| `OMF-E1001: --where requires structured --output-format` | 在人类 `text` 模式或旧版 `--json` 下使用了 `--where` | 加上 `--output-format json`（或 `ndjson`/`cbor`/`cbor-seq`）；人类模式请改用 `--match`/`--flags`/`--status` |
+| `OMF-E1001: --where is only supported with --output-format json or ndjson` | 在人类 `text`、`cbor`/`cbor-seq` 或旧版 `--json` 下使用了 `--where` | 改用 `--output-format json` 或 `--output-format ndjson`；人类模式请改用 `--match`/`--flags`/`--status` |
+| `OMF-E1001: --where requires --detail full` | 与 `--where` 同时显式传入了 `--detail compact` 或 `--detail standard` | 省略 `--detail`（自动默认 `full`）或显式传 `--detail full` |
 | `compile filter ... unknown name <x>` | 字段名拼错，或字符串值漏加单引号（如 `[libx264]`、`== ok`） | 字符串值加单引号 `'libx264'`；查看报错 `cause` 中的 `available fields` 或按 `--where <Tab>` 补全 |
 | `compile filter ... mismatched types bool and int/string` | 拿布尔字段与数字或字符串比较（如 `verified == 1`、`verified == 'ok'`） | 改为 `verified == true`、`verified == false` 或直接写 `verified` |
 | 数组条件写 `encoders == ['libx264']` 返回 0 条 | `==` 要求整个数组完全一致，而实际数组含多个元素（如 `["libx264","aac"]`） | 改为包含判断：`'libx264' in encoders` |

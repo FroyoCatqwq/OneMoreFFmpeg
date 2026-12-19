@@ -4,9 +4,10 @@ import "strings"
 
 // WhereGuide describes the canonical --where fields, typed schema, and example expr predicates for a command.
 type WhereGuide struct {
-	Fields   []string
-	Examples []string
-	Schema   map[string]any
+	Fields    []string
+	DocFields []string
+	Examples  []string
+	Schema    map[string]any
 }
 
 // WhereFieldGuide returns available --where fields and example expressions for a CLI command.
@@ -77,11 +78,12 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		}, true
 	case "detect":
 		return WhereGuide{
-			Fields: []string{"id", "version", "status", "ffmpeg", "ffprobe", "ffplay", "root_dir", "sources", "fingerprint"},
+			Fields:    []string{"id", "version", "status", "ffmpeg", "ffprobe", "ffplay", "root_dir", "sources", "fingerprint"},
+			DocFields: []string{"found", "count", "installations", "warnings"},
 			Examples: []string{
 				`status == 'ok'`,
 				`'path' in sources`,
-				`version contains '8.'`,
+				`found == true && count >= 1`,
 			},
 			Schema: map[string]any{
 				"id":          "",
@@ -97,10 +99,12 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		}, true
 	case "hardware":
 		return WhereGuide{
-			Fields: []string{"index", "name", "vendor", "kind", "dedicated_vram_mib", "driver_version", "accessible"},
+			Fields:    []string{"index", "name", "vendor", "kind", "dedicated_vram_mib", "driver_version", "accessible"},
+			DocFields: []string{"host", "cpu", "memory", "gpus", "candidate_backends", "runtimes", "collected_at"},
 			Examples: []string{
-				`vendor == 'nvidia'`,
-				`kind == 'discrete' && dedicated_vram_mib >= 4096`,
+				`any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends`,
+				`cpu.physical_cores >= 8 && 'AVX2' in cpu.simd`,
+				`vendor == 'nvidia' && dedicated_vram_mib >= 4096`,
 			},
 			Schema: map[string]any{
 				"index":              0,
@@ -114,7 +118,8 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		}, true
 	case "preflight":
 		return WhereGuide{
-			Fields: []string{"kind", "name", "backend", "declared", "verified", "status", "failure_reason", "format", "encoders", "media_types", "codec_key"},
+			Fields:    []string{"kind", "name", "backend", "declared", "verified", "status", "failure_reason", "format", "encoders", "media_types", "codec_key"},
+			DocFields: []string{"installation_id", "scope", "summary", "checks", "format_probes"},
 			Examples: []string{
 				`status == 'supported'`,
 				`verified == true && kind == 'encoder'`,
@@ -136,7 +141,8 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		}, true
 	case "validate", "doctor":
 		return WhereGuide{
-			Fields: []string{"name", "ok", "detail"},
+			Fields:    []string{"name", "ok", "detail"},
+			DocFields: []string{"healthy", "valid", "status", "check_count", "checks", "warnings"},
 			Examples: []string{
 				`ok == false`,
 				`name contains 'ffmpeg'`,
@@ -196,7 +202,7 @@ func capabilityListWhereGuide() WhereGuide {
 func FormatWhereHint(command string) string {
 	guide, ok := WhereFieldGuide(command)
 	if !ok {
-		return "supported commands for --where (requires --output-format json|ndjson|cbor|cbor-seq): capabilities <kind>, capabilities check-args, preflight, detect, hardware, provider list, journal list, validate, doctor"
+		return "supported commands for --where (requires --output-format json|ndjson and --detail full): capabilities <kind>, capabilities check-args, preflight, detect, hardware, provider list, journal list, validate, doctor"
 	}
 	var listFields []string
 	for _, field := range guide.Fields {
@@ -205,6 +211,9 @@ func FormatWhereHint(command string) string {
 		}
 	}
 	hint := "available fields: " + strings.Join(guide.Fields, ", ")
+	if len(guide.DocFields) > 0 {
+		hint += "; document fields: " + strings.Join(guide.DocFields, ", ")
+	}
 	if len(listFields) > 0 {
 		hint += "; list fields (" + strings.Join(listFields, ", ") + ") use `'val' in field`"
 	}

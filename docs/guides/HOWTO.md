@@ -1,6 +1,6 @@
 # 新手上手指南（HOWTO）
 
-> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre5`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
+> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre2`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
 >
 > 照着「最短正确流程」走一遍即可用上 `ffmpeg`；如果遇到「装完了却 `ffmpeg: command not found`」，请直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
 
@@ -18,7 +18,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
-> - **裸二进制**（以 `v1.4.0-pre5` 为例：`one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe` / `linux-amd64` / `linux-arm64` / `darwin-arm64`；稳定版将版本号替换为 `v1.3.5`）：开箱即用，
+> - **裸二进制**（以 `v1.4.0-pre2` 为例：`one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe` / `linux-amd64` / `linux-arm64` / `darwin-arm64`；稳定版将版本号替换为 `v1.3.5`）：开箱即用，
 > 且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
 > - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，
 > 完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`SERIES_CHANGELOG.md`）与 `man/one-more-ffmpeg.1`，
@@ -42,17 +42,17 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ## 2. 最短正确流程（Linux / macOS）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.4.0-pre5-linux-amd64`、
-`one-more-ffmpeg-v1.4.0-pre5-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.4.0-pre5-darwin-arm64`（稳定版将版本号替换为 `v1.3.5`）。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.4.0-pre2-linux-amd64`、
+`one-more-ffmpeg-v1.4.0-pre2-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.4.0-pre2-darwin-arm64`（稳定版将版本号替换为 `v1.3.5`）。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.4.0-pre5-linux-amd64
-alias omf=./one-more-ffmpeg-v1.4.0-pre5-linux-amd64
+chmod +x one-more-ffmpeg-v1.4.0-pre2-linux-amd64
+alias omf=./one-more-ffmpeg-v1.4.0-pre2-linux-amd64
 
 # 1) 确认能跑
 omf version
-# 期望：OneMoreFFmpeg 1.4.0-pre5 (...) linux/amd64 ...
+# 期望：OneMoreFFmpeg 1.4.0-pre2 (...) linux/amd64 ...
 
 # 推荐捷径（一键安装）：一条命令完成解析、下载、安装并写 bash/zsh/fish PATH/shim
 omf one-install
@@ -97,11 +97,11 @@ one-more-ffmpeg doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe`（稳定版为 `v1.3.5`），在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe`（稳定版为 `v1.3.5`），在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -376,7 +376,7 @@ omf update --json                # 机器可读输出；外部程序据此决定
 
 ## 12. v1.4 新特性速览：结构化输出 v2、过滤与分页
 
-从 `v1.4.0` 预览版起，除了保留 `--json`（v1 兼容）外，新增了面向脚本与 Agent 的 **v2 输出管线**（`--output-format`、`--detail`、`--where`、`--limit`、`--cursor`、`--output`）；`--where` 仅适用于结构化输出（人类 `text` 模式请用 `--match` / `--flags` / `--status`），完整语法与 9 命令字段表见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)：
+从 `v1.4.0` 预览版起，除了保留 `--json`（v1 兼容）外，新增了面向脚本与 Agent 的 **v2 输出管线**（`--output-format`、`--detail`、`--where`、`--limit`、`--cursor`、`--output`）；`--where` 仅适用于 `--output-format json|ndjson` 并默认以 `--detail full` 动态匹配完整 JSON 字段树（人类 `text` 模式请用 `--match` / `--flags` / `--status`），完整语法与 9 命令字段表见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)：
 
 ```bash
 # 1) 按精简/标准/完整三档输出 v2 JSON（剥离冗余内层 data.schema）

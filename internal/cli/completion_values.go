@@ -23,17 +23,17 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 	case "--output-format":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
 			{"text", "human-readable text output (default; use --match/--flags/--status, supports --detail/--limit/--cursor/--output)"},
-			{"json", "v2 single JSON envelope (omf.*/v2; supports --where)"},
-			{"ndjson", "v2 streaming newline-delimited JSON frames (supports --where)"},
-			{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope (pipe or --output; supports --where)"},
-			{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames (pipe or --output; supports --where)"},
+			{"json", "v2 single JSON envelope (omf.*/v2; supports --where with --detail full)"},
+			{"ndjson", "v2 streaming newline-delimited JSON frames (supports --where with --detail full)"},
+			{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope (pipe or --output; --where not supported)"},
+			{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames (pipe or --output; --where not supported)"},
 		})
 		return true
 	case "--detail":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"compact", "minimal high-signal fields"},
-			{"standard", "balanced everyday fields"},
-			{"full", "all fields including extended diagnostics"},
+			{"compact", "minimal high-signal fields (use --match/--flags or jq/rg; no --where)"},
+			{"standard", "balanced everyday fields (use --match/--flags or jq/rg; no --where)"},
+			{"full", "all fields including extended diagnostics (default and required for --where)"},
 		})
 		return true
 	case "--limit":
@@ -48,12 +48,15 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 	case "--where":
 		cmdKey := completionCommandKey(cmd)
 		if guide, ok := contractv2.WhereFieldGuide(cmdKey); ok {
-			items := make([][2]string, 0, len(guide.Examples)+len(guide.Fields))
+			items := make([][2]string, 0, len(guide.Examples)+len(guide.Fields)+len(guide.DocFields))
 			for _, ex := range guide.Examples {
 				items = append(items, [2]string{ex, "example expr filter for " + cmdKey})
 			}
 			for _, f := range guide.Fields {
-				items = append(items, [2]string{f, "filterable field for " + cmdKey})
+				items = append(items, [2]string{f, "item field for " + cmdKey})
+			}
+			for _, df := range guide.DocFields {
+				items = append(items, [2]string{df, "full JSON document field for " + cmdKey})
 			}
 			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
 			return true

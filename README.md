@@ -2,14 +2,14 @@
 
 > 统一管理 FFmpeg 发现、校验、下载、安装、环境变量、硬件画像与能力预检的跨平台 Go CLI。
 >
-> **当前稳定版**：`v1.3.5`（[`1.3.x CHANGELOG`](docs/releases/stable/1.3/CHANGELOG.md)） · **最新预览版（`master`）**：`v1.4.0-pre5`（[`1.4.x CHANGELOG`](docs/releases/prerelease/1.4/CHANGELOG.md)） · **全系列索引**：[`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md)
+> **当前稳定版**：`v1.3.5`（[`1.3.x CHANGELOG`](docs/releases/stable/1.3/CHANGELOG.md)） · **最新预览版（`master`）**：`v1.4.0-pre2`（[`1.4.x CHANGELOG`](docs/releases/prerelease/1.4/CHANGELOG.md)） · **全系列索引**：[`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md)
 
 | 项目 | 说明 |
 |---|---|
 | **仓库与产物** | <https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) |
 | **支持平台** | Windows 10 1809 / Server 2019+ (`amd64`, `x86-64-v2`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`) |
 | **默认来源** | Windows / Linux：`official`（FFmpeg-Builds `daily` 与实验性 `stable`）；macOS：`martin-riedl`（GPLv3 静态包）；均支持自定义 URL |
-| **外部契约** | 23 个一级命令 / `/v1`（`--json` 过渡兼容）与 `v1.4` `/v2`（`--output-format json\|ndjson\|cbor\|cbor-seq` + `--where`） / 退出码 `0`·`1`·`2`·`130` |
+| **外部契约** | 23 个一级命令 / `/v1`（`--json` 过渡兼容）与 `v1.4` `/v2`（`--output-format json\|ndjson\|cbor\|cbor-seq`，`--where` 动态全量 JSON 过滤限 `json\|ndjson` + `--detail full`） / 退出码 `0`·`1`·`2`·`130` |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)） |
 
 ## 快速开始

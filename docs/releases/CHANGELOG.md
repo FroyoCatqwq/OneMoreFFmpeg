@@ -21,7 +21,7 @@
 
 | 版本系列 | 覆盖范围 | 变更日志（单一入口） |
 |---|---|---|
-| **1.4.x** | `v1.4.0-pre1` – `v1.4.0-pre5` | [`prerelease/1.4/CHANGELOG.md`](prerelease/1.4/CHANGELOG.md) |
+| **1.4.x** | `v1.4.0-pre1` – `v1.4.0-pre2` | [`prerelease/1.4/CHANGELOG.md`](prerelease/1.4/CHANGELOG.md) |
 | **1.3.x** | `v1.3.0-pre1` – `v1.3.1-pre2` | [`prerelease/1.3/CHANGELOG.md`](prerelease/1.3/CHANGELOG.md) |
 | **1.2.x** | `v1.2.14-pre1` – `v1.2.14-pre2` | [`prerelease/1.2/CHANGELOG.md`](prerelease/1.2/CHANGELOG.md) |
 | **1.1.x** | `v1.1.2-pre1` – `v1.1.2-pre4` | [`prerelease/1.1/CHANGELOG.md`](prerelease/1.1/CHANGELOG.md) |

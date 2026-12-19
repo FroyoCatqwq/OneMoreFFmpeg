@@ -1,4 +1,4 @@
-"""Modular Python 3.15+ E2E tests for v1.4.0-pre4 human text view, --where structured policy, preflight format_probes, CBOR-SEQ, and dynamic completion."""
+"""Modular Python 3.15+ E2E tests for v1.4.0-pre2 human text view, dynamic full-JSON --where policy, preflight format_probes, CBOR-SEQ, and dynamic completion."""
 
 from __future__ import annotations
 
@@ -124,8 +124,8 @@ def test_match_flags_compact_and_where_compose_across_formats(
     fake_trio: Path,
 ) -> None:
     seed, rng = new_rng()
-    single_fmt = WireFormat(str(rng.choice(["json", "cbor"])))
-    stream_fmt = WireFormat(str(rng.choice(["ndjson", "cbor-seq"])))
+    single_fmt = WireFormat.JSON
+    stream_fmt = WireFormat.NDJSON
     env = cli.env()
 
     # 1. Text + --compact + --flags + --match + --limit (human mode without --where)
@@ -151,7 +151,7 @@ def test_match_flags_compact_and_where_compose_across_formats(
     assert "aac" in res_txt.stdout.decode()
     assert "libx264" not in res_txt.stdout.decode()
 
-    # 2. Single structured format (json/cbor) + --flags + --match + --where + --detail compact
+    # 2. Single structured format (json) + --flags + --match + --where (defaults to --detail full)
     res_single = run_raw(
         binary,
         [
@@ -166,8 +166,6 @@ def test_match_flags_compact_and_where_compose_across_formats(
             "aac",
             "--output-format",
             single_fmt.value,
-            "--detail",
-            "compact",
             "--where",
             "media_type == 'audio' && hwaccel != true",
             "--limit",
@@ -177,11 +175,12 @@ def test_match_flags_compact_and_where_compose_across_formats(
     )
     assert res_single.returncode == 0, f"seed={seed} stderr={res_single.stderr.decode()}"
     env_payload = decode_single(single_fmt, res_single.stdout)
+    assert env_payload["detail"] == "full"
     entries = env_payload["data"]["items"]
     assert len(entries) >= 1
     assert all(e["name"] == "aac" or "aac" in e["name"] for e in entries)
 
-    # 3. Streaming format (ndjson/cbor-seq) + --flags + --where
+    # 3. Streaming format (ndjson) + --flags + --where + explicit --detail full
     res_stream = run_raw(
         binary,
         [
@@ -195,7 +194,7 @@ def test_match_flags_compact_and_where_compose_across_formats(
             "--output-format",
             stream_fmt.value,
             "--detail",
-            "compact",
+            "full",
             "--where",
             "media_type == 'video'",
             "--limit",
@@ -205,9 +204,27 @@ def test_match_flags_compact_and_where_compose_across_formats(
     )
     assert res_stream.returncode == 0, f"seed={seed} stderr={res_stream.stderr.decode()}"
     frames = decode_stream(stream_fmt, res_stream.stdout)
+    assert frames[0]["detail"] == "full"
     items = [f for f in frames if f.get("type") == "item"]
     assert len(items) >= 1
     assert all(f["item"]["name"] != "aac" for f in items)
+
+    # 4. --where must reject cbor, cbor-seq, and --detail compact|standard with OMF-E1001.
+    rejected_matrix = [
+        ["--output-format", "cbor", "--where", "media_type == 'audio'"],
+        ["--output-format", "cbor-seq", "--where", "media_type == 'audio'"],
+        ["--output-format", "json", "--detail", "compact", "--where", "media_type == 'audio'"],
+        ["--output-format", "ndjson", "--detail", "standard", "--where", "media_type == 'audio'"],
+    ]
+    for extra in rejected_matrix:
+        res_bad = run_raw(
+            binary,
+            ["capabilities", "encoders", "--dir", str(fake_trio), "--no-cache", *extra],
+            env=env,
+        )
+        assert res_bad.returncode != 0, f"expected rejection for {extra}"
+        combined = res_bad.stdout + res_bad.stderr
+        assert b"OMF-E1001" in combined, f"expected OMF-E1001 for {extra}, got {combined!r}"
 
 
 def test_demuxers_not_misclassified_as_data_media_type(
@@ -294,7 +311,7 @@ def test_provider_hardware_structured_where_and_cbor_seq_atomic_output(
     assert frames[-1]["type"] == "end"
     assert any(f.get("type") == "item" and f["item"]["id"] == "official" for f in frames)
 
-    # Hardware structured JSON view with --where + --limit.
+    # Hardware structured JSON view with dynamic composite --where (omitted --detail defaults to full).
     res_hw = run_raw(
         binary,
         [
@@ -302,18 +319,35 @@ def test_provider_hardware_structured_where_and_cbor_seq_atomic_output(
             "--no-runtime-probe",
             "--output-format",
             "json",
-            "--detail",
-            "compact",
             "--where",
-            "vendor != ''",
-            "--limit",
-            "2",
+            "cpu.physical_cores >= 1 && host.os != ''",
         ],
         env=env,
     )
     assert res_hw.returncode == 0, res_hw.stderr.decode()
     hw_payload = decode_single(WireFormat.JSON, res_hw.stdout)
     assert hw_payload["ok"] is True
+    assert hw_payload["detail"] == "full"
+    assert hw_payload["data"]["cpu"]["physical_cores"] >= 1
+
+    # Unmatched hardware composite --where returns explicit data: null in JSON.
+    res_hw_none = run_raw(
+        binary,
+        [
+            "hardware",
+            "--no-runtime-probe",
+            "--output-format",
+            "json",
+            "--where",
+            "cpu.physical_cores > 999999",
+        ],
+        env=env,
+    )
+    assert res_hw_none.returncode == 0, res_hw_none.stderr.decode()
+    hw_none = decode_single(WireFormat.JSON, res_hw_none.stdout)
+    assert hw_none["ok"] is True
+    assert hw_none["detail"] == "full"
+    assert hw_none["data"] is None
 
 
 def test_where_unknown_field_hints_and_non_filterable_rejection(
@@ -442,7 +476,7 @@ def test_where_unknown_field_hints_and_non_filterable_rejection(
         ),
         (
             ["hardware", "--where", "", "--generate-shell-completion"],
-            ["dedicated_vram_mib:", "vendor == 'nvidia'"],
+            ["any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends", "candidate_backends:", "dedicated_vram_mib:"],
         ),
         (
             ["detect", "--where", "", "--generate-shell-completion"],

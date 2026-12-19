@@ -23,10 +23,7 @@
 - [v1.3.3 — 虚拟显示器冒充第二张 RTX 4060 与 PowerShell `.cmd` 垫片管道符惨案](#v133--虚拟显示器冒充第二张-rtx-4060-与-powershell-cmd-垫片管道符惨案)
 - [v1.3.4 — 安全审计收口：防篡改回滚、非 NTFS 显式告警与 Go 值拷贝暗坑](#v134--安全审计收口防篡改回滚非-ntfs-显式告警与-go-值拷贝暗坑)
 - [v1.3.5 — 为 v1.4 铺路：依赖全量升级、大文件拆分与统一接口收敛](#v135--为-v14-铺路依赖全量升级大文件拆分与统一接口收敛)
-- [v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、单体 E2E 拆分与 JSON Schema 现场抓虫](#v140-pre1--pre2--契约-v2-全面落地单体-e2e-拆分与-json-schema-现场抓虫)
-- [v1.4.0-pre3 — 人类视图惨遭绕过、`compact` 先裁后滤与 `expr` 静默吃掉未知字段](#v140-pre3--人类视图惨遭绕过compact-先裁后滤与-expr-静默吃掉未知字段)
-- [v1.4.0-pre4 — `PipeSafeWriter` 吞掉 TTY 检测导致 CBOR 刷屏、`preflight --format` 空结果与 `--where` 边界收口](#v140-pre4--pipesafewriter-吞掉-tty-检测导致-cbor-刷屏preflight---format-空结果与---where-边界收口)
-- [v1.4.0-pre5 — `encoders == ['libx264']` 数组误区、中文 `--where` 语法手册与全仓文档扫雷](#v140-pre5--encoders--libx264-数组误区中文---where-语法手册与全仓文档扫雷)
+- [v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、动态全量 JSON `--where` 重构与全平台验证](#v140-pre1--pre2--契约-v2-全面落地动态全量-json---where-重构与全平台验证)
 - [后续版本追加模板](#后续版本追加模板)
 
 ---
@@ -465,77 +462,23 @@
 
 ---
 
-## v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、单体 E2E 拆分与 JSON Schema 现场抓虫
+## v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、动态全量 JSON `--where` 重构与全平台验证
 
 ### 遇到的艰难与问题
 1. **`schemaForCommandV2` 没按点号切分 + `completion` 漏拦 `--output-format`**：`v1.4.0-pre1` 跑全命令随机 E2E 时立刻抓出两个漏网之鱼——子命令名 `provider.list` 用空白切分认不出 `provider` 前缀，直接掉进了默认信封；`rejectPlainTextUnderJSON` 只检查了 `--json`，碰到 `completion bash --output-format cbor` 直接放行吐了一屏纯文本。
-2. **E2E 单体文件迅速膨胀**：全命令（19 个顶层命令 + 38 个子命令）动态随机测试加上 `check-args` 随机 FFmpeg 表达式后，单个 `test_contract_v2_e2e.py` 越写越长，维护和定位失败成本明显抬高。
-3. **刚写完 JSON Schema 校验器，第一刀先砍到自己**：`v1.4.0-pre2` 接入 `jsonschema/v6` 运行时校验器后，自己手写的 `vectors_v2.json` 黄金向量顺手塞了 `timestamp`/`has_more` 还把流帧的 `item` 写成了 `data`、`seq` 从 `0` 起算，一跑单测当场被自己的 Schema 全部拦红！另外 Go 的 `fxamacker/cbor/v2` 解码嵌套对象到 `any` 时默认返回 `map[any]any` 而非 `map[string]any`，测试断言也顺便踩了一脚。
-4. **本地 pytest 跑错二进制吓人一跳**：刚改完扩展投影器跑 Python E2E，结果满屏 42 个红叉全报 `flag provided but not defined: -output-format`——仔细一看原来 `conftest.py` 认的是 `OMF_BINARY`（我顺手设成了 `OMF_BIN`），pytest 默默跑到了 `dist/` 里尘封已久的 `v1.3.5` 旧二进制上！
+2. **刚写完 JSON Schema 校验器，第一刀先砍到自己**：接入 `jsonschema/v6` 运行时校验器后，自己手写的 `vectors_v2.json` 黄金向量顺手塞了 `timestamp`/`has_more` 还把流帧的 `item` 写成了 `data`、`seq` 从 `0` 起算，一跑单测当场被自己的 Schema 全部拦红。
+3. **`PipeSafeWriter` 吞掉 TTY 检测导致 CBOR 直接刷屏**：`root.go` 把 `opts.Stdout` 包进 `*output.PipeSafeWriter`，结果 `v2_output.go` 裸写 `w.(*os.File)` 永远返回 `false`，导致在交互式终端里敲 `--output-format cbor-seq` 直接往终端吐二进制乱码。
+4. **`--where` 旧版静态投影字段与真实输出 JSON 脱节**：此前为 `--where` 单独维护的扁平过滤环境与 `hardware` 等复合命令实际输出的 JSON 结构不一致（例如用户想查 `any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends` 或 `cpu.physical_cores >= 8`，却被迫只能写 GPU 子项字段）；`preflight --format` 也曾漏投影 `format_probes`，且数组字段写成 `encoders == ['libx264']` 悄悄返回 0 条。
+5. **大文件与 E2E 单体迅速膨胀**：`contractv2/projectors.go`（823 行）、`cli/v2_output.go`（653 行）与早期单体 `test_contract_v2_e2e.py` 越写越长，维护与定位失败成本明显抬高。
 
 ### 怎么修的
-- **契约 v2 与投影器全覆盖**：`schemaForCommandV2` 改为按空格与 `.` 双切分；`rejectPlainTextUnderJSON` 同步拦截 `--output-format`；`v1.4.0-pre2` 补齐 8 个扩展投影器（`validate`、`provider list/add`、`env status/set`、`journal list`、`capabilities check-args`、`update`），统一剥离冗余内层 `data.schema` 并接入流式帧输出。
-- **正式 Schema / CDDL + 跨语言黄金向量**：落地 Draft 2020-12 `envelope_v2.schema.json` / `stream_frame_v2.schema.json`、RFC 8610 `contract_v2.cddl` 与 `go:embed` 运行时校验器，对齐 `vectors_v2.json` 并由 Go 1.27 与 Python 3.15（`orjson` + `cbor2` + `msgspec`）双向验证。
-- **测试模块化拆分**：把单体 `test_contract_v2_e2e.py` 拆为 `v2_helpers.py` + `test_contract_v2_{core,capabilities,lifecycle,vectors}_e2e.py`（共 5 个聚焦模块，48 项动态随机 E2E 全绿），并把 `jq`/`ripgrep` 明确为可选手动安装外部工具，保持核心零外部依赖。
+- **动态全量 JSON `--where` 引擎（方案 A）**：新增 `internal/core/contractv2/filter_dynamic.go`，将 `--where` 直接绑定到命令实际序列化的完整 JSON（`--detail full`）字段树（带 `int64` 数字归一化）；明确 `--where` **仅限 `--output-format json|ndjson`**，未传 `--detail` 自动默认 `full`，显式传 `compact|standard` 或在 `text`/`cbor`/`cbor-seq`/旧版 `--json` 使用均返回 `OMF-E1001`（人类模式专注 `--match`/`--flags`/`--status`）。`hardware` 等复合命令同时支持完整文档路径（不匹配时 JSON 返回显式 `"data": null`，NDJSON 返回 0 条 `item`）与 GPU 单条简写；`FormatWhereHint` 自动提示数组字段使用 `'val' in field`。
+- **契约 v2 全覆盖与 TTY 防护**：补齐 8 个扩展投影器与 `preflight` `format_probes` 投影，新增 Draft 2020-12 JSON Schema、RFC 8610 CDDL 与跨语言黄金向量；新增 `output.IsTerminalOutput` 穿透 `PipeSafeWriter` 在成功/失败双路径拦截 TTY 二进制 CBOR；修复 `demuxers` 媒体类型误判；为 `--output-format`/`--detail`/`--limit`/`--where` 补齐 5-Shell 动态补全。
+- **模块化拆分与双环境验证**：将 `projectors.go` 拆分为 `projectors_{core,capabilities,preflight}.go`，将 `v2_output.go` 拆分为 `v2_output.go` + `v2_project_{single,stream}.go`，将 E2E 拆为 6 个聚焦 Python 3.15 模块（65/65 全绿），并在 Windows 与 WSL2 Arch Linux（`bash` + `fish`）完成交叉编译实测；全仓文档（`--usage`、`--help`、man 页、`WHERE_EXPRESSIONS.md` 及所有指南）统一对齐 `v1.4.0-pre2`。
 
 ### 想骂 / 看啥不爽
-- **正式 JSON Schema 校验器真是治“手写顺手拍脑袋”的神药！** 要不是直接用 `jsonschema/v6` 严格锁死 `additionalProperties: false`，测试向量里多塞的 `timestamp` 和写岔的 `data`/`item` 根本发现不了，早晚在跨语言消费端炸雷。
-- **环境变量名 `OMF_BIN` vs `OMF_BINARY` 差四个字母，直接让你怀疑人生 10 秒钟**——看到旧版本 `v1.3.5` 报 `flag provided but not defined: -output-format` 那一刻真是又气又好笑。
-
----
-
-## v1.4.0-pre3 — 人类视图惨遭绕过、`compact` 先裁后滤与 `expr` 静默吃掉未知字段
-
-### 遇到的艰难与问题
-1. **`--output-format text` 直接跳过整条 v2 过滤分页管线**：用户真实手测敲出 `one-more-ffmpeg capabilities encoders --output-format text --detail full --where "media_type == 'audio'" --limit 5`，结果哗啦啦吐出 235 条含 `Video` 的编码器——因为 `v2OutputFormat` 遇到 `text` 直接返回 `false`，导致 `--where`/`--limit`/`--cursor`/`--detail`/`--output` 在人类视图下完全失效。
-2. **`ProjectSlice` 先投影再过滤，`compact` 直接把 `--where` 干成 0 条**：`ProjectSlice` 先执行 `projector(item, DetailCompact)` 把 `media_type`、`description`、`flags`、`channels` 全裁剪空，再喂给 `filter.Match`，用户在默认 `compact` 下写 `media_type == 'audio'` 永远匹配不到。
-3. **`demuxers` 被首字母 `'D'` 误判成 `data` 媒体类型**：`inferCapabilityMediaType` 看到 `flags[0] == 'D'` 就标成 `data`，结果 `"Demuxing supported"` 全员躺枪；同时 `codecs` 里 `"Video codec"` 也没识别出来。
-4. **`expr-lang/expr` 无 Schema 编译时静默把未知字段当 `nil`**：用户在 `provider list --where "flag == 'x'"` 填错字段名时，因为没给 `expr.Compile` 传 `expr.Env(schema)`，表达式悄悄求成 `nil == 'x'`（`false`）返回 0 条结果，完全不报错也不提示到底有哪些字段能用。
-5. **动态自动补全漏掉 v2 全局标志**：`provider list --output-format <Tab>`、`--detail <Tab>`、`--where <Tab>` 均未注册动态补全，用户根本猜不到有哪些可选值和可用 `expr` 字段。
-
-### 怎么修的
-- 新增 `internal/cli/v2_human.go`，把所有列表命令的人类可读 `text` 视图统一接入 `--where`/`--limit`/`--cursor`/`--detail`/`--output` 管线，并与 `--match`、`--flags`、`--compact` 无缝叠加。
-- 修正 `ProjectSlice` 为「先基于 `DetailFull` 求值 `--where`，再投影到目标 `DetailLevel`」；重写 `inferCapabilityMediaType` 按 `kind` + 描述文本精确区分 `encoders`/`codecs`/`filters`/`demuxers`。
-- 新增 `internal/core/contractv2/filter_meta.go` 作为单一事实源，提供 `WhereFieldGuide`、`FormatWhereHint` 与 `CompileFilterForCommand`（严格 `expr.Env(schema)` 字段校验），未知字段直接报 `OMF-E1001` 并附带全部可用字段与示例；非过滤命令（`version`/`env`/`update` 等）直接拒绝 `--where`。
-- 在 `internal/cli/completion_values.go` 注册 `--output-format`、`--detail`、`--limit` 与按子命令自适应的 `--where` 动态补全；新增 Go 单测与 `test/e2e/test_contract_v2_human_and_completion_e2e.py`（64/64 E2E 全绿）。
-
-### 想骂 / 看啥不爽
-- **永远不要只测 JSON/CBOR 忘了测默认 `text` 人类视图！** 机器接口写得天花乱坠，人类一敲 `--output-format text --where ... --limit 5` 直接给你吐 235 行，当场社死。
-- **`expr.Compile(src, expr.AsBool())` 不给 `expr.Env` 居然对未定义变量默默求成 `nil` 而不报错**——用户打错一个字段名直接 0 结果还没任何提示，简直是 UX 杀手，必须用命令级 Schema 锁死！
-
----
-
-## v1.4.0-pre4 — `PipeSafeWriter` 吞掉 TTY 检测导致 CBOR 刷屏、`preflight --format` 空结果与 `--where` 边界收口
-
-### 遇到的艰难与问题
-- **交互式终端直接吐 CBOR 二进制乱码**：`root.go` 把 `opts.Stdout` 统一包进 `*output.PipeSafeWriter`，结果 `v2_output.go` 里的 `isTerminalWriter` 直接写 `w.(*os.File)` 永远返回 `false`，导致在 PowerShell 里敲 `one-more-ffmpeg provider list --output-format cbor-seq` 直接往终端倒二进制；而且即便拦住了，如果 `writeFailureV2` 没做 TTY 防护，错误信封又会被编成二进制 CBOR 倒回终端。
-- **`preflight --format` 在 `--where` 下返回空 `checks: []`**：`PreflightView` 只投影了 `Checks`，把 `FormatProbes` 漏了，结果 `preflight --codecs h263p+libmp3lame --format avi --output-format json --where "verified == true"` 明明 `summary.verified=1`，正文却只剩一个空 `checks: []`。
-- **`--where` 与人类视图职责混杂**：人类模式下直接传 `--where` 容易踩 Shell 引号坑（`OMF-E7001: unexpected positional arguments`），而且 `capabilities all/topic/inspect/batch` 等非列表子命令此前也被 `case "capabilities"` 误放行。
-
-### 怎么修的
-- 新增 `output.IsTerminalOutput(w)` 穿透 `PipeSafeWriter.Unwrap()` 并使用 `go-isatty` 检测真实终端；在 `writeResultV2` 与 `writeFailureV2` 双路径拦截 TTY 二进制 CBOR 输出，安全改写人类可读 `OMF-E1001` 到 stderr。
-- 为 `PreflightView` 新增 `PreflightFormatProbeView` 与 `format_probes` 投影及完整 `FilterEnv()`（同时支持 `verified`/`status`/`kind` 与 `format`/`encoders`/`media_types`/`codec_key`），单包 JSON/CBOR、流式 NDJSON/CBOR-SEQ 与人类视图全部对齐。
-- 明确 `--where` 仅在结构化 `--output-format json|ndjson|cbor|cbor-seq` 下生效（人类 `text` 模式与传统 `--json` 显式报错并引导至 `--match`/`--flags`/`--status` 或 `--output-format json`），并将 `--where` 白名单严格收紧至 9 个列表命令。
-- 新增专门的 [`docs/reference/WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) 文档，系统写清 Shell 引号、严格类型、9 个命令全部字段表与排错指南；Go 单测与 Python 3.15 E2E 扩充至 65/65 全绿。
-
-### 想骂 / 看啥不爽
-- **包装 `io.Writer` 之后千万别再裸写 `w.(*os.File)`！** 自己辛辛苦苦写了 `unwrapWriter` 给 `IsPipedOutput` 用，隔壁 `v2_output.go` 居然另起炉灶写了个不解包的 `isTerminalWriter`，亲手把 TTY 防护架空了。
-
----
-
-## v1.4.0-pre5 — `encoders == ['libx264']` 数组误区、中文 `--where` 语法手册与全仓文档扫雷
-
-### 遇到的艰难与问题
-- **数组字段语法门槛高且提示不足**：用户实测 `preflight --codecs libx264+aac --format avi --where "format == 'avi' && encoders == ['libx264']"` 时，由于 `encoders` 实际是 `["libx264","aac"]`，整数组相等悄悄返回 0 条；写成 `[libx264]` 或 `encoders == libx264` 又撞上 `unknown name libx264`，旧版 `cause` 提示里既没标出哪些字段是数组，也没给出 `'libx264' in encoders` 示例。
-- **全仓文档存在多处版本漂移与过时示例**：`README.md` / `docs/README.md` 仍停留在 `v1.3.4`，`USAGE.md` 残留已被 pre4 废弃的 `--output-format text --where` 写法，`INSTALL.md` / `HOWTO.md` / `MIGRATION.md` 版本号参差不齐，`WHERE_EXPRESSIONS.md` 初版还是英文。
-
-### 怎么修的
-- 升级 `internal/core/contractv2/filter_meta.go`：`FormatWhereHint` 自动从命令 Schema 提取 `[]string` 字段并追加 `; list fields (<fields>) use 'val' in field`，`preflight` 补全与报错示例改为 `format == 'avi' && 'libx264' in encoders`。
-- 用简体中文彻底重写 [`docs/reference/WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)，把数组 `'x' in field` vs `== ['x']`、字符串函数、可空字段、9 命令完整字段表和 8 类常见报错排坑一次写透。
-- 对 `README.md`、`docs/README.md`、`USAGE.md`、`HOWTO.md`、`INSTALL.md`、`MIGRATION.md`、`INTEGRATION.md`、`CHANGELOG.md` 进行全仓扫雷对齐至 `v1.4.0-pre5`，并补齐 Go 单测与 Python 3.15 E2E 断言。
-
-### 想骂 / 看啥不爽
-- **别指望用户自己猜 `expr-lang` 的数组成员写法是 `'libx264' in encoders`！** 字段类型是 `[]string` 就应该在文档和 CLI 报错 `cause` 里明明白白贴脸提示，而不是等用户试三次报错才悟出来。
+- **正式 JSON Schema 校验器真是治“手写顺手拍脑袋”的神药！** 加上 `additionalProperties: false` 后连 `Envelope[T].Data` 的 `omitzero` 吞掉 `"data": null` 都第一时间抓了出来（改用 `contractv2.NullJSONData` 彻底解决）。
+- **包装 `io.Writer` 之后千万别再裸写 `w.(*os.File)`！** 还有 **`--where` 必须直接面向用户眼前看到的真实 JSON 字段树**，另起一套扁平字段表只会让用户一边对着 `jq` 输出一边怀疑人生。
 
 ---
 

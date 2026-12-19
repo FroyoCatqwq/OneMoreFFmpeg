@@ -9,7 +9,14 @@ const detailedUsage = `OneMoreFFmpeg - detailed usage
 
 BASICS
   one-more-ffmpeg <command>               concise human-readable output (default)
-  one-more-ffmpeg --json <command>        machine-readable JSON output on stdout (jq-friendly)
+  one-more-ffmpeg --json <command>        legacy v1 JSON output on stdout (onemoreffmpeg.result/v1)
+  one-more-ffmpeg --output-format FMT <cmd>
+                                          v2 structured/human pipeline: text|json|ndjson|cbor|cbor-seq
+                                          (omf.*/v2; --detail compact|standard|full; --limit N; --cursor C; --output FILE)
+  one-more-ffmpeg --output-format json --where EXPR <cmd>
+                                          dynamic expr-lang filter over full JSON fields (json|ndjson only;
+                                          defaults to and requires --detail full; compact/standard/text use
+                                          --match/--flags/--status or external jq/rg)
   one-more-ffmpeg --compact <command>     dense, line-oriented output for external tools (jq, head, less, more, rg, grep, awk, cut)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:
@@ -196,6 +203,7 @@ FULL DOCUMENTATION
   docs/guides/HOWTO.md                    beginner guide (start here)
   docs/guides/USAGE.md                    tutorial
   docs/reference/CAPABILITIES.md          capability probes, readable flags & docs links
+  docs/reference/WHERE_EXPRESSIONS.md     dynamic --where (expr-lang) syntax & field reference
   docs/reference/CLI_SCHEMA.md            frozen JSON contract & schema reference
   docs/reference/man/one-more-ffmpeg.1    man page: man ./docs/reference/man/one-more-ffmpeg.1
   docs/development/E2E_TESTING.md         Windows/Linux e2e and CI

@@ -153,9 +153,9 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		Metadata:                        map[string]any{},
 		Flags: []urfave.Flag{
 			&urfave.BoolFlag{Name: "json", Usage: "write machine-readable JSON to stdout"},
-			&urfave.StringFlag{Name: "output-format", Usage: "output format: text|json|ndjson|cbor|cbor-seq (text supports --detail/--limit/--cursor/--output; use --match/--flags/--status in text mode)"},
-			&urfave.StringFlag{Name: "detail", Usage: "projection detail level: compact|standard|full"},
-			&urfave.StringFlag{Name: "where", Usage: "expr filter predicate for structured --output-format (json|ndjson|cbor|cbor-seq) on list commands (e.g. \"media_type == 'audio'\")"},
+			&urfave.StringFlag{Name: "output-format", Usage: "output format: text|json|ndjson|cbor|cbor-seq (--where supports json|ndjson only; text/compact/standard use --match/--flags/--status or jq/rg)"},
+			&urfave.StringFlag{Name: "detail", Usage: "projection detail level: compact|standard|full (--where defaults to and requires full)"},
+			&urfave.StringFlag{Name: "where", Usage: "dynamic expr filter against full JSON fields (json|ndjson only; defaults to --detail full; e.g. \"any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends\")"},
 			&urfave.IntFlag{Name: "limit", Usage: "maximum items to return for list/stream outputs"},
 			&urfave.StringFlag{Name: "cursor", Usage: "pagination cursor for list/stream outputs"},
 			&urfave.StringFlag{Name: "output", Usage: "write output atomically to file (recommended for binary cbor/cbor-seq)"},

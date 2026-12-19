@@ -1,9 +1,15 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-18" "OneMoreFFmpeg v1.3.4" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre2" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
 .B one-more-ffmpeg
 .RI [ --json ]
+.RI [ --output-format " text|json|ndjson|cbor|cbor-seq" ]
+.RI [ --detail " compact|standard|full" ]
+.RI [ --where " EXPR" ]
+.RI [ --limit " N" ]
+.RI [ --cursor " C" ]
+.RI [ --output " PATH" ]
 .RI [ --compact ]
 .RI [ --raw ]
 .RI [ --config " PATH" | -c " PATH" ]
@@ -298,4 +304,4 @@ Cached capability inspection entries.
 .SH SEE ALSO
 .BR ffmpeg (1),
 .BR ffprobe (1),
-docs/guides/USAGE.md, docs/development/E2E_TESTING.md.
+docs/guides/USAGE.md, docs/reference/WHERE_EXPRESSIONS.md, docs/development/E2E_TESTING.md.

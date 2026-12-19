@@ -152,8 +152,6 @@ def test_capabilities_encoders_where_and_cursor_pagination(binary: Path, cli, fa
             "--no-cache",
             "--output-format",
             "json",
-            "--detail",
-            "standard",
             "--where",
             "media_type == 'video'",
             "--limit",
@@ -164,6 +162,7 @@ def test_capabilities_encoders_where_and_cursor_pagination(binary: Path, cli, fa
     assert res1.returncode == 0, res1.stderr.decode("utf-8", errors="replace")
     obj1 = decode_single(WireFormat.JSON, res1.stdout)
     assert_valid_v2_envelope(obj1, expect_ok=True)
+    assert obj1["detail"] == "full"
     assert obj1["data"]["count"] <= 1
     for item in obj1["data"]["items"]:
         assert item["media_type"] == "video"
