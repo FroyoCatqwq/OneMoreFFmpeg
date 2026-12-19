@@ -42,6 +42,7 @@ nav = [
   ] },
   { "开发与架构" = [
     { "系统架构" = "development/ARCHITECTURE.md" },
+    { "v1.4 技术栈、痛点与工程决策" = "development/V14_TECH_DEEP_DIVE.md" },
     { "工程与安全笔记" = "development/TECHNICAL_NOTES.md" },
     { "E2E 测试说明" = "development/E2E_TESTING.md" },
     { "开发日志与踩坑实录" = "development/DEVLOG_AND_RANTS.md" },

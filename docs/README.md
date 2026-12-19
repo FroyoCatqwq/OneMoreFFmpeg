@@ -52,6 +52,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | 文档 | 用途 |
 |---|---|
 | [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块分层、41 个 Go Package 依赖边界与目录结构 |
+| [`development/V14_TECH_DEEP_DIVE.md`](development/V14_TECH_DEEP_DIVE.md) | `v1.4` 新版技术栈、工程痛点、测试方法与架构决策复盘 |
 | [`development/TECHNICAL_NOTES.md`](development/TECHNICAL_NOTES.md) | 并发模型、安全防护与工程取舍 |
 | [`development/E2E_TESTING.md`](development/E2E_TESTING.md) | 本地、WSL2、Docker 与 CI 四平台测试指南 |
 | [`development/DEVLOG_AND_RANTS.md`](development/DEVLOG_AND_RANTS.md) | `v1.2.0` 起各版本踩坑实录 |
