@@ -36,15 +36,7 @@ func main() {
 	var rendered string
 	switch *mode {
 	case "markdown":
-		md, err := docs.ToMarkdown(cmd)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "omf-docgen: ToMarkdown: %v\n", err)
-			os.Exit(1)
-		}
-		header := "<!-- 本文件由 cmd/omf-docgen（基于 urfave/cli-docs/v3）自动生成，请勿手工修改。 -->\n\n" +
-			"# CLI 全量命令与参数参考（自动生成）\n\n" +
-			"> 本文档直接从 Go 源码中的 `internal/cli` 命令树自动提取，涵盖全部全局选项、子命令、别名与实验性/废弃标注。\n\n"
-		rendered = header + md
+		rendered = NewMarkdownDocRenderer(cmd).Render()
 	case "tabular":
 		md, err := docs.ToTabularMarkdown(cmd, "one-more-ffmpeg")
 		if err != nil {

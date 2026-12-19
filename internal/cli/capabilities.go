@@ -10,75 +10,62 @@ import (
 )
 
 func capabilitiesBaseFlags() []urfave.Flag {
-	flags := make([]urfave.Flag, 0, len(detectionFlags())+6)
-	for _, flag := range detectionFlags() {
-		// capabilities always validates, so advertising --no-validate would
-		// only lead users into an E7001 error.
-		if flagName(flag) == "no-validate" {
-			continue
-		}
-		flags = append(flags, flag)
-	}
-	return append(flags,
-		&urfave.StringFlag{Name: "ffmpeg", Usage: "explicit ffmpeg executable path (alternative to --dir)"},
-		&urfave.StringFlag{Name: "installation-id", Usage: "capabilities target installation id"},
-		&urfave.StringFlag{Name: "cache-dir", Usage: "capability cache directory"},
-		&urfave.BoolFlag{Name: "refresh", Usage: "ignore existing capability cache"},
-		&urfave.BoolFlag{Name: "no-cache", Usage: "do not read or write capability cache"},
-	)
+	return NewFlagSet(
+		TargetSelectFlags("capabilities target installation id"),
+		DiscoverySourceFlags(),
+		CacheControlFlags(),
+	).Build()
 }
 
 func capabilitiesRootFlags() []urfave.Flag {
-	flags := capabilitiesBaseFlags()
-	return append(flags,
-		&urfave.StringFlag{Name: "help-topic", Usage: "query only one FFmpeg help topic: basic|common|long|full|formats|format=<name>|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
-		&urfave.StringFlag{Name: "only", Usage: "run and output only one list: " + strings.Join(appcaps.CapabilityKinds(), "|")},
-		&urfave.StringFlag{Name: "match", Usage: "filter list entries or help options by case-insensitive substring"},
-		&urfave.StringFlag{Name: "flags", Usage: "filter list entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)"},
-	)
+	return NewFlagSet(
+		TargetSelectFlags("capabilities target installation id"),
+		DiscoverySourceFlags(),
+		CacheControlFlags(),
+		CapabilityRootExtraFlags(),
+		CapabilityFilterFlags("filter list entries or help options by case-insensitive substring"),
+	).Build()
 }
 
 func capabilitiesListFlags() []urfave.Flag {
-	flags := capabilitiesBaseFlags()
-	return append(flags,
-		&urfave.StringFlag{Name: "match", Usage: "filter entries by case-insensitive substring (name or description)"},
-		&urfave.StringFlag{Name: "flags", Usage: "filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)"},
-	)
+	return NewFlagSet(
+		TargetSelectFlags("capabilities target installation id"),
+		DiscoverySourceFlags(),
+		CacheControlFlags(),
+		CapabilityFilterFlags("filter entries by case-insensitive substring (name or description)"),
+	).Build()
 }
 
 func capabilitiesTopicFlags() []urfave.Flag {
-	flags := capabilitiesBaseFlags()
-	return append(flags,
+	return NewFlagSet(
+		TargetSelectFlags("capabilities target installation id"),
+		DiscoverySourceFlags(),
+		CacheControlFlags(),
+	).WithCategory("Filtering",
 		&urfave.StringFlag{Name: "topic", Usage: "help topic: basic|common|long|full|formats|format=<name>|decoder=<name>|encoder=<name>|filter=<name>|muxer=<name>|demuxer=<name>|bsf=<name>|protocol=<name>|common-args=-<arg>|common-args=[-<arg1>|-<arg2>]"},
 		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
-	)
+	).Build()
 }
 
 func capabilitiesOptionsFlags() []urfave.Flag {
-	flags := capabilitiesBaseFlags()
-	return append(flags,
+	return NewFlagSet(
+		TargetSelectFlags("capabilities target installation id"),
+		DiscoverySourceFlags(),
+		CacheControlFlags(),
+	).WithCategory("Filtering",
 		&urfave.StringFlag{Name: "scope", Usage: "common option scope: basic|long|full (default: long)"},
 		&urfave.StringFlag{Name: "match", Usage: "filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)"},
-	)
+	).Build()
 }
 
 func capabilitiesCommonArgsFlags() []urfave.Flag {
-	flags := capabilitiesBaseFlags()
-	return append(flags,
+	return NewFlagSet(
+		TargetSelectFlags("capabilities target installation id"),
+		DiscoverySourceFlags(),
+		CacheControlFlags(),
+	).WithCategory("Filtering",
 		&urfave.StringFlag{Name: "help-topic", Aliases: []string{"topic"}, Usage: "limit parameter lookup to a specific FFmpeg help topic (e.g. encoder=libx264, format=mp4, formats, long, full)"},
-	)
-}
-
-func flagName(flag urfave.Flag) string {
-	switch typed := flag.(type) {
-	case *urfave.StringFlag:
-		return typed.Name
-	case *urfave.BoolFlag:
-		return typed.Name
-	case *urfave.IntFlag:
-		return typed.Name
-	}
-	return ""
+	).Build()
 }
 
 func capabilitiesCommand() *urfave.Command {

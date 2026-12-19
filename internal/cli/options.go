@@ -12,22 +12,11 @@ import (
 )
 
 func detectionFlags() []urfave.Flag {
-	return []urfave.Flag{
-		&urfave.StringFlag{Name: "dir", Usage: "explicit FFmpeg trio directory or executable path"},
-		&urfave.BoolFlag{Name: "recursive", Usage: "recursively scan --dir for ffmpeg-like binaries"},
-		&urfave.BoolFlag{Name: "scan", Usage: "explicitly scan configured/default roots"},
-		&urfave.StringFlag{Name: "roots", Usage: "comma-separated scan roots; requires --scan"},
-		&urfave.StringFlag{Name: "max-depth", Value: "8", Usage: "maximum scan depth"},
-		&urfave.StringFlag{Name: "max-files", Value: "200000", Usage: "maximum files visited per scan"},
-		&urfave.StringFlag{Name: "timeout", Value: "10", Usage: "discovery/scan budget in seconds (detect only requires >= --probe-timeout)"},
-		&urfave.StringFlag{Name: "probe-timeout", Value: "5", Usage: "per-process probe timeout in seconds"},
-		&urfave.BoolFlag{Name: "include-removable", Usage: "include removable Windows drives in default roots (requires --scan)"},
-		&urfave.BoolFlag{Name: "include-network", Usage: "include network Windows drives in default roots (requires --scan)"},
-		&urfave.BoolFlag{Name: "no-path", Usage: "skip PATH discovery"},
-		&urfave.BoolFlag{Name: "no-env", Usage: "skip environment variable discovery"},
-		&urfave.BoolFlag{Name: "no-common", Usage: "skip common directory discovery"},
-		&urfave.BoolFlag{Name: "no-validate", Usage: "skip running ffmpeg validation commands"},
-	}
+	return NewFlagSet(
+		TargetSelectFlags(""),
+		DiscoverySourceFlags(),
+		DeepScanFlags(),
+	).Exclude("ffmpeg", "installation-id").Build()
 }
 
 // stringFlagInChain returns the flag value from the deepest command in cmd's
@@ -79,26 +68,38 @@ func parseDetectOptionsInChain(cmd *urfave.Command, enforceTimeoutBudget bool) (
 	opts.NoCommon = boolFlagInChain(cmd, "no-common")
 	opts.NoValidate = boolFlagInChain(cmd, "no-validate")
 
-	maxDepth, err := parseNonNegativeInt(stringFlagInChain(cmd, "max-depth"), "max-depth")
-	if err != nil {
-		return opts, err
+	if raw := strings.TrimSpace(stringFlagInChain(cmd, "max-depth")); raw != "" {
+		maxDepth, err := parseNonNegativeInt(raw, "max-depth")
+		if err != nil {
+			return opts, err
+		}
+		opts.MaxDepth = maxDepth
 	}
-	opts.MaxDepth = maxDepth
-	maxFiles, err := parsePositiveInt(stringFlagInChain(cmd, "max-files"), "max-files")
-	if err != nil {
-		return opts, err
+	if raw := strings.TrimSpace(stringFlagInChain(cmd, "max-files")); raw != "" {
+		maxFiles, err := parsePositiveInt(raw, "max-files")
+		if err != nil {
+			return opts, err
+		}
+		opts.MaxFiles = maxFiles
 	}
-	opts.MaxFiles = maxFiles
-	timeoutSeconds, err := parseSeconds(stringFlagInChain(cmd, "timeout"), "timeout")
-	if err != nil {
-		return opts, err
+	timeoutSeconds := int(opts.Timeout / time.Second)
+	if raw := strings.TrimSpace(stringFlagInChain(cmd, "timeout")); raw != "" {
+		parsed, err := parseSeconds(raw, "timeout")
+		if err != nil {
+			return opts, err
+		}
+		timeoutSeconds = parsed
+		opts.Timeout = time.Duration(parsed) * time.Second
 	}
-	opts.Timeout = time.Duration(timeoutSeconds) * time.Second
-	probeSeconds, err := parseSeconds(stringFlagInChain(cmd, "probe-timeout"), "probe-timeout")
-	if err != nil {
-		return opts, err
+	probeSeconds := int(opts.ProbeTimeout / time.Second)
+	if raw := strings.TrimSpace(stringFlagInChain(cmd, "probe-timeout")); raw != "" {
+		parsed, err := parseSeconds(raw, "probe-timeout")
+		if err != nil {
+			return opts, err
+		}
+		probeSeconds = parsed
+		opts.ProbeTimeout = time.Duration(parsed) * time.Second
 	}
-	opts.ProbeTimeout = time.Duration(probeSeconds) * time.Second
 	if enforceTimeoutBudget && opts.ProbeTimeout > opts.Timeout {
 		return opts, apperrors.New(apperrors.E7005, "--probe-timeout must not exceed --timeout").WithDetails(map[string]any{
 			"probe_timeout_seconds": probeSeconds,

@@ -12,16 +12,10 @@ import (
 )
 
 func validateCommand() *urfave.Command {
-	flags := append(detectionFlags(),
-		&urfave.StringFlag{
-			Name:  "ffmpeg",
-			Usage: "explicit ffmpeg executable path (alternative to --dir)",
-		},
-		&urfave.StringFlag{
-			Name:  "installation-id",
-			Usage: "validate a previously detected installation id",
-		},
-	)
+	flags := NewFlagSet(
+		TargetSelectFlags("validate a previously detected installation id"),
+		DiscoverySourceFlags(),
+	).Build()
 	return &urfave.Command{
 		Name:  "validate",
 		Usage: "validate one FFmpeg installation (read-only)",
@@ -30,9 +24,6 @@ func validateCommand() *urfave.Command {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
 			}
-			if cmd.Bool("no-validate") {
-				return apperrors.New(apperrors.E7001, "validate cannot skip validation; remove --no-validate")
-			}
 			opts, err := parseDetectOptions(cmd, false)
 			if err != nil {
 				return err
@@ -40,12 +31,6 @@ func validateCommand() *urfave.Command {
 			dir := strings.TrimSpace(cmd.String("dir"))
 			ffmpegPath := strings.TrimSpace(cmd.String("ffmpeg"))
 			id := strings.TrimSpace(cmd.String("installation-id"))
-			if err := rejectPathDiscoveryConflictInChain(cmd, dir, ffmpegPath); err != nil {
-				return err
-			}
-			if id != "" && (cmd.Bool("scan") || cmd.Bool("recursive") || len(parseRoots(cmd.String("roots"))) > 0) {
-				return apperrors.New(apperrors.E7001, "--installation-id cannot be combined with --scan, --recursive or --roots")
-			}
 
 			selected, reports, err := selectTargetInstallation(ctx, cmd, opts, "validate", dir, ffmpegPath, id, false)
 			if err != nil {

@@ -19,8 +19,11 @@ import (
 )
 
 func preflightFlags() []urfave.Flag {
-	flags := capabilitiesBaseFlags()
-	return append(flags,
+	return NewFlagSet(
+		TargetSelectFlags("preflight target installation id"),
+		DiscoverySourceFlags(),
+		CacheControlFlags(),
+	).WithCategory("Probe Targets",
 		&urfave.BoolFlag{Name: "all", Usage: "probe all declared non-experimental encoders (video, audio, image, subtitle) + hwaccels; with --format, probes all matching-media encoders"},
 		&urfave.StringFlag{Name: "scope", Usage: "optional preset scope: hardware (all declared hwaccels & HW encoders) | all (same as --all)"},
 		&urfave.StringSliceFlag{Name: "media-type", Usage: "filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle"},
@@ -29,19 +32,22 @@ func preflightFlags() []urfave.Flag {
 		&urfave.StringSliceFlag{Name: "decoder", Usage: "targeted decoder name(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringSliceFlag{Name: "hwaccel", Usage: "targeted hwaccel backend(s) to probe (repeatable or comma-separated)"},
 		&urfave.StringSliceFlag{Name: "filter", Usage: "targeted filter name(s) to probe (repeatable or comma-separated)"},
+	).WithCategory("Format & Subtitles",
 		&urfave.StringFlag{Name: "format", Usage: "output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all"},
 		&urfave.StringFlag{Name: "subtitle-mode", Usage: "subtitle verification mode for format probes: soft (default) | burn | both | none"},
 		&urfave.StringFlag{Name: "subtitle-format", Usage: "synthetic subtitle fixture format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub"},
+		&urfave.BoolFlag{Name: "verify-play", Usage: "additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary)"},
+		&urfave.BoolFlag{Name: "no-hardware", Usage: "skip host hardware probing before running short-chain FFmpeg checks"},
+	).WithCategory("Input & SMB",
 		&urfave.StringFlag{Name: "input", Usage: "optional local or authenticated SMB2/SMB3 media file (mapped drive or Windows UNC; SMB1 and unmounted smb:// are rejected)"},
 		&urfave.IntFlag{Name: "chunk-size-mib", Value: 4, Usage: "chunk size in MiB for SMB/large input staged reads (default: 4)"},
-		&urfave.StringSliceFlag{Name: "status", Usage: "filter results by status (comma-separated or repeatable): supported, verified, declared_but_failed, not_declared, skipped"},
-		&urfave.StringSliceFlag{Name: "tag", Usage: "filter results by tag (comma-separated or repeatable): hwaccel, video, audio, image, subtitle, decoder, filter, encoder, format"},
 		&urfave.Float64Flag{Name: "smb-max-rtt-ms", Usage: "maximum allowed SMB P95 probe latency in ms before forbidding SMB reads (default: 150, env: OMF_SMB_MAX_RTT_MS)"},
 		&urfave.Float64Flag{Name: "smb-max-jitter-ms", Usage: "maximum allowed SMB probe jitter in ms before forbidding SMB reads (default: 80, env: OMF_SMB_MAX_JITTER_MS)"},
 		&urfave.Float64Flag{Name: "smb-min-mbps", Usage: "minimum required SMB probe read throughput in MiB/s (default: 5, env: OMF_SMB_MIN_MBPS)"},
-		&urfave.BoolFlag{Name: "verify-play", Usage: "additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary)"},
-		&urfave.BoolFlag{Name: "no-hardware", Usage: "skip host hardware probing before running short-chain FFmpeg checks"},
-	)
+	).WithCategory("Filtering",
+		&urfave.StringSliceFlag{Name: "status", Usage: "filter results by status (comma-separated or repeatable): supported, verified, declared_but_failed, not_declared, skipped"},
+		&urfave.StringSliceFlag{Name: "tag", Usage: "filter results by tag (comma-separated or repeatable): hwaccel, video, audio, image, subtitle, decoder, filter, encoder, format"},
+	).Build()
 }
 
 func preflightCommand() *urfave.Command {

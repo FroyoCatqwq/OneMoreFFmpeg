@@ -510,7 +510,8 @@
 - **移除废弃 TOML + 动态命令树与 AST 属性测试**：彻底清理旧 TOML 配置链路与未使用的旧代码（`golangci-lint` 保持 `0 issues`）；落地 Go `rapid` + Python `Hypothesis` + `Faker` 动态属性测试，运行时从命令树和真实 JSON 输出动态生成 `--where` 表达式并验证补集律、交集律与 JSON/NDJSON 等价性。
 - **统一 IPC / 明文 HTTP JSON-RPC 2.0（`serve` / `client`）**：优先复用成熟库（`modelcontextprotocol/go-sdk/jsonrpc`、`Microsoft/go-winio`），落地 `internal/rpc` 与 `serve`/`client` 命令，提供 `/healthz`、`/rpc`（支持单请求、Batch 批处理与 Notification）、`/stream`（实时 NDJSON 推流）及 CORS；明文 HTTP 强制 `--insecure-http` 并输出 `OMF-W1008` 安全警告，macOS 明确收口为仅客户端，并补齐高并发与中途断连测试。
 - **根治跨秒时间戳假阳性**：在 Go（`isVolatileDocumentField`）与 Python（`_is_volatile_field`）动态属性测试中过滤 `*_at`、时间戳与耗时等易变字段，避免跨进程补集律被系统时钟跳秒误伤。
-- **文档全量重整 + 网络通信专篇**：重排精简文档并多处分词分句，修复失效链接、统一 `master` 为文档站默认分支，并新增 `docs/reference/RPC_AND_NETWORKING.md` 专篇讲透网络通信与 RPC 细节。
+- **文档全量重整 + 网络通信专篇**：重排精简文档并多处分词分句，修复失效链接、统一 `master` 为文档站默认分支，并新增 `docs/reference/RPC_AND_NETWORKING.md` 专篇讲透网络通信与 RPC 细节（同时将 `serve`/`client` 标注为 `[EXPERIMENTAL]`）。
+- **CLI 参数分组面向对象重构 + `CLI_REFERENCE.md` 去重（`flag_groups.go` / `omf-docgen`）**：基于 Go 1.27 `iter.Seq` + `FlagGroup` 接口 / `FlagSet` 组合器重构全局与命令参数，移除子命令对全局 `--no-cache` 的 25 处重复声明，将 `--scan`/`--recursive`/`--max-depth` 等深度扫描参数收口为 `detect` 专属，并重写 `omf-docgen` 的 Markdown 渲染器自动折叠父子继承参数，将 `CLI_REFERENCE.md` 从 1,681 行压缩至约 613 行。
 
 ### 想骂 / 看啥不爽
 - **动态属性测试最会挑时间搞心态：`collected_at` 跨秒边界！** 本地跑几轮全绿，推上 GitHub Actions 偏偏卡在整秒交替那一瞬间，把 `pred` 和 `!(pred)` 劈进两秒里——吐槽归吐槽，这种隐藏的时序假设早点被 CI 炸出来其实是好事。

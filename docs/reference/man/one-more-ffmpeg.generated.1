@@ -68,7 +68,7 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 \fB--log-level\fP="": error|warn|info|debug|trace
 
 .PP
-\fB--no-cache\fP: bypass local probe and capability caches (default: false)
+\fB--no-cache\fP: bypass local probe and capability caches (do not read or write cache) (default: false)
 
 .PP
 \fB--output\fP="": write output atomically to file (recommended for binary cbor/cbor-seq)
@@ -151,19 +151,7 @@ validate one FFmpeg installation (read-only)
 \fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": validate a previously detected installation id
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -175,22 +163,7 @@ validate one FFmpeg installation (read-only)
 \fB--no-path\fP: skip PATH discovery (default: false)
 
 .PP
-\fB--no-validate\fP: skip running ffmpeg validation commands (default: false)
-
-.PP
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
-
-.PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SH capabilities
 .PP
@@ -206,31 +179,16 @@ query FFmpeg capabilities from a detected or specified installation
 \fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
 
 .PP
-\fB--flags\fP="": filter list entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
 \fB--help-topic\fP="": query only one FFmpeg help topic: basic|common|long|full|formats|format=|decoder=|encoder=|filter=|muxer=|demuxer=|bsf=|protocol=|common-args=-|common-args=[-|-]
-
-.PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
 
 .PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter list entries or help options by case-insensitive substring
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -248,19 +206,7 @@ query FFmpeg capabilities from a detected or specified installation
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS all
 .PP
@@ -276,22 +222,7 @@ run all FFmpeg capability probes
 \fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -306,19 +237,7 @@ run all FFmpeg capability probes
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS list
 .PP
@@ -337,25 +256,10 @@ query one capability list: formats|muxers|demuxers|devices|decoders|encoders|cod
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -370,19 +274,7 @@ query one capability list: formats|muxers|demuxers|devices|decoders|encoders|cod
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS topic, help-topic
 .PP
@@ -398,25 +290,10 @@ query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, en
 \fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -431,19 +308,7 @@ query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, en
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .PP
 \fB--topic\fP="": help topic: basic|common|long|full|formats|format=|decoder=|encoder=|filter=|muxer=|demuxer=|bsf=|protocol=|common-args=-|common-args=[-|-]
@@ -462,25 +327,10 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 \fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -495,22 +345,10 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
 \fB--scope\fP="": common option scope: basic|long|full (default: long)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS common-args
 .PP
@@ -529,22 +367,7 @@ query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
 \fB--help-topic, --topic\fP="": limit parameter lookup to a specific FFmpeg help topic (e.g. encoder=libx264, format=mp4, formats, long, full)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -559,19 +382,7 @@ query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS inspect, expr
 .PP
@@ -587,22 +398,7 @@ inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480
 \fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -617,19 +413,7 @@ inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS batch
 .PP
@@ -657,12 +441,6 @@ run multiple capability queries in one command (lists, topics, options, common-a
 \fB--flags\fP="": filter list entries in the batch by readable flag text or FFmpeg flag code
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--inspect\fP="": compound FFmpeg argument/filter expression to inspect (repeatable, e.g. "-vf yadif,crop=640:480")
 
 .PP
@@ -673,15 +451,6 @@ run multiple capability queries in one command (lists, topics, options, common-a
 
 .PP
 \fB--match\fP="": filter list/topic/options entries in the batch by case-insensitive substring
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -699,19 +468,7 @@ run multiple capability queries in one command (lists, topics, options, common-a
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .PP
 \fB--topic\fP="": comma-separated help topic(s) (repeatable, e.g. encoder=libx264,decoder=wmv3)
@@ -736,22 +493,7 @@ validate full or partial FFmpeg command(s) via capabilities + live dry-run probe
 \fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -766,22 +508,10 @@ validate full or partial FFmpeg command(s) via capabilities + live dry-run probe
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
 \fB--static-only\fP: skip live FFmpeg dry-run probe and run static capability analysis only (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS encoders
 .PP
@@ -800,25 +530,10 @@ list supported encoders
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -833,19 +548,7 @@ list supported encoders
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS decoders
 .PP
@@ -864,25 +567,10 @@ list supported decoders
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -897,19 +585,7 @@ list supported decoders
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS codecs
 .PP
@@ -928,25 +604,10 @@ list supported codecs
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -961,19 +622,7 @@ list supported codecs
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS filters
 .PP
@@ -992,25 +641,10 @@ list supported filters
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1025,19 +659,7 @@ list supported filters
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS formats
 .PP
@@ -1056,25 +678,10 @@ list supported file formats (muxers and demuxers)
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1089,19 +696,7 @@ list supported file formats (muxers and demuxers)
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS muxers
 .PP
@@ -1120,25 +715,10 @@ list supported muxers
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1153,19 +733,7 @@ list supported muxers
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS demuxers
 .PP
@@ -1184,25 +752,10 @@ list supported demuxers
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1217,19 +770,7 @@ list supported demuxers
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS devices
 .PP
@@ -1248,25 +789,10 @@ list supported devices
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1281,19 +807,7 @@ list supported devices
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS hwaccels
 .PP
@@ -1312,25 +826,10 @@ list supported hardware acceleration methods
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1345,19 +844,7 @@ list supported hardware acceleration methods
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS protocols
 .PP
@@ -1376,25 +863,10 @@ list supported protocols
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1409,19 +881,7 @@ list supported protocols
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS bsfs
 .PP
@@ -1440,25 +900,10 @@ list supported bitstream filters
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1473,19 +918,7 @@ list supported bitstream filters
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS pix-fmts, pixel-formats, pixel_formats
 .PP
@@ -1504,25 +937,10 @@ list supported pixel formats
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1537,19 +955,7 @@ list supported pixel formats
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS layouts, channel-layouts, channel_layouts
 .PP
@@ -1568,25 +974,10 @@ list supported channel layouts
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1601,19 +992,7 @@ list supported channel layouts
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS sample-fmts, sample-formats, sample_formats
 .PP
@@ -1632,25 +1011,10 @@ list supported sample formats
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1665,19 +1029,7 @@ list supported sample formats
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SS buildconf
 .PP
@@ -1696,25 +1048,10 @@ list FFmpeg build configuration flags
 \fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1729,19 +1066,7 @@ list FFmpeg build configuration flags
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SH hardware
 .PP
@@ -1791,28 +1116,13 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 \fB--hwaccel\fP="": targeted hwaccel backend(s) to probe (repeatable or comma-separated)
 
 .PP
-\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
-
-.PP
-\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
-
-.PP
 \fB--input\fP="": optional local or authenticated SMB2/SMB3 media file (mapped drive or Windows UNC; SMB1 and unmounted smb:// are rejected)
 
 .PP
-\fB--installation-id\fP="": capabilities target installation id
-
-.PP
-\fB--max-depth\fP="": maximum scan depth (default: 8)
-
-.PP
-\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+\fB--installation-id\fP="": preflight target installation id
 
 .PP
 \fB--media-type\fP="": filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle
-
-.PP
-\fB--no-cache\fP: do not read or write capability cache (default: false)
 
 .PP
 \fB--no-common\fP: skip common directory discovery (default: false)
@@ -1830,16 +1140,7 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .PP
-\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
-
-.PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
-
-.PP
-\fB--roots\fP="": comma-separated scan roots; requires --scan
-
-.PP
-\fB--scan\fP: explicitly scan configured/default roots (default: false)
 
 .PP
 \fB--scope\fP="": optional preset scope: hardware (all declared hwaccels & HW encoders) | all (same as --all)
@@ -1864,9 +1165,6 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 
 .PP
 \fB--tag\fP="": filter results by tag (comma-separated or repeatable): hwaccel, video, audio, image, subtitle, decoder, filter, encoder, format
-
-.PP
-\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .PP
 \fB--verify-play\fP: additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary) (default: false)
