@@ -47,7 +47,7 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 - **`.github/workflows/e2e.yml`（`quality-e2e`）**
   - `lint`：`gofmt`、`go vet`、`actionlint`、`goreleaser check`、`golangci-lint`（含 `gosec`）。
   - `quality`：`gotestsum` 运行全量 `go test -count=1 ./...`（含 `testscript`）、`govulncheck`、fuzz 短跑。
-  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 17 个 pytest 模块与 Robot Framework。
+  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 28 个 pytest 模块与 Robot Framework。
   - Windows 额外执行真实 HKCU 注册表测试（`OMF_E2E_REAL_ENV=1`）与硬链接管道字符实测。
   - Linux 与 macOS 额外执行 Bats 测试。
 - **`.github/workflows/release.yml`**
@@ -62,27 +62,120 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 
 `Dockerfile` 基于 `golang:1.27-bookworm` 从零安装 `uv` 与 Python 3.15，不挂载任何宿主数据目录。
 
-容器内完整运行 `go test`、全部 17 个 pytest 模块、Robot 与 Bats。
+容器内完整运行 `go test`、全部 28 个 pytest 模块、Robot 与 Bats。
 
 注意：不要在 compose 中将 `/tmp` 挂载为 `noexec` 的 tmpfs，否则会导致 `go test` 失败。
 
 ## 5. 测试覆盖范围
 
-### Python E2E（`test/e2e/`，共 17 个 `test_*.py`）
+### Python E2E（`test/e2e/`，共 28 个 `test_*.py`）
 
 - **契约与核心命令**：`version`、错误信封、契约 v2（`omf.*/v2`）、`detect`、`validate`、`doctor`、`env`、`journal`、`provider`、`update`、`completion`。
 - **能力探测与预检**：19 项能力、`inspect` / `batch` / `check-args`、`hardware`（含 WDDM GPU 去重）、`preflight`（格式/编码器/字幕/封面图/缓存）。
-- **动态属性测试（`test_dynamic_pbt_faker_e2e.py`）**：结合 `omf-docgen -mode cli-tree`、`hypothesis` 与 `Faker`，随机生成命令参数与 `--where` AST，验证集合代数、`json == ndjson` 等价性、分页与防 panic。
+- **动态属性测试与全量参数覆盖（`test_dynamic_pbt_faker_e2e.py`）**：实时读取 `omf-docgen -mode cli-tree`，用 `Hypothesis` + `Faker` 递归生成随机 `--where` AST 与全量命令/参数组合，覆盖全部 **55 个可见命令** 与 **476 个参数槽位**（14 个根级全局参数 + 462 个子命令参数槽位）。
 - **JSON-RPC 2.0 服务与客户端（`test_rpc_server_client_e2e.py`）**：覆盖本地 IPC（Named Pipe / UDS）与明文 HTTP/1.1+h2c、`--insecure-http` 与 `OMF-W1008`、CORS、batch/notification、NDJSON 流式执行、24 并发混合背压、半关闭断连与 macOS 客户端限制。
-- **平台与管道回归**：Windows NTFS 硬链接 `|` 参数直传、`jq` / `ripgrep` 断管处理、`syrupy` 快照与 `pyfakefs` 回归。
+- **平台、文档与管道回归**：Windows NTFS 硬链接 `|` 参数直传、`jq` / `ripgrep` 断管处理、`syrupy` 快照、`pyfakefs` 回归与 `sybil` 文档代码块测试（`test_docs_sybil_e2e.py`）。
 
 ### Go 单元与集成测试
 
+- `internal/cli/flag_groups_test.go`：校验 Go 1.27 `iter.Seq` 参数分组、禁止子命令遮蔽根级全局参数、以及 `--deep-scan` 等探测参数仅属于 `detect`。
+- `internal/cli/where_pbt_gen_test.go` & `internal/cli/all_commands_flags_pbt_test.go` & `internal/cli/dynamic_cli_pbt_test.go`：基于 `rapid` 的零硬编码递归 `--where` AST 生成器、全量命令/参数 100% 覆盖与集合代数属性测试。
+- `internal/core/contractv2/filter_dynamic_pbt_test.go`：底层过滤引擎的 `rapid` 属性测试。
 - `internal/rpc/server_client_test.go`：并发限流、背压、客户端中途断连取消、畸形大包与优雅退出。
-- `internal/core/contractv2/filter_dynamic_pbt_test.go` & `internal/cli/dynamic_cli_pbt_test.go`：基于 `rapid` 的命令树与 `--where` 属性测试。
 - `cmd/one-more-ffmpeg/testdata/*.txtar`：`testscript` 端到端脚本测试。
 
-## 6. 隔离规则
+## 6. 动态属性测试：输入、输出与实测效果
+
+从 `v1.4` 起，`--where` 过滤与 CLI 参数测试不再手写固定样例，而是由生成器在运行时按真实命令树和真实返回数据动态构造。
+
+### 覆盖规模（实时审计）
+
+| 维度 | 实测数量 | 覆盖方式 |
+|---|---|---|
+| 根级全局参数 | 14 个 | 每次随机组合校验，且强制禁止子命令重复定义 |
+| 可见命令 / 子命令 | 55 个 | Go 遍历 Cobra 命令树；Python 实时解析 `omf-docgen -mode cli-tree` |
+| 子命令参数槽位 | 462 个 | 按类型自动生成合法值 + 边界/混沌值 |
+| 总参数槽位覆盖率 | **476 / 476（100%）** | 新增任何命令或参数会自动纳入测试 |
+
+### 输入示例
+
+#### 1. 递归随机 `--where` AST 表达式
+
+生成器先从当前命令的真实 JSON 输出中采样字段名与值，再按递归语法树拼装合法表达式（支持比较、正则、包含、`&&`、`||`、`!` 与括号嵌套），同时生成畸形语法做混沌测试：
+
+```text
+# 合法随机 AST（从真实输出字段动态构造，非硬编码）
+!(codec == "libx264") && (media_type == "video" || name ~= "h26")
+(available == true) && !(priority < 2)
+(category == "encoder" && name ^= "lib") || (category == "decoder")
+
+# 畸形语法混沌输入（验证返回规范错误信封，绝不 panic 或返回 E9001）
+name == "h264" && (
+((codec ~= "[unclosed") || )
+! && == 123
+```
+
+#### 2. 全量命令与参数隔离输入
+
+针对每个命令与参数，按参数类型（`bool` / `int` / `string` / `stringSlice` / `duration` / 枚举）生成安全输入，并将可能写盘或联网的命令自动隔离在临时 `ONE_MORE_FFMPEG_HOME` 或 `--dry-run` / `--help` 模式下执行：
+
+```text
+# 自动生成的合法参数组合样例
+one-more-ffmpeg --format json --no-color capabilities encoders --where '(name ^= "lib")' --limit 10
+one-more-ffmpeg --format ndjson hardware --where '!(vendor == "unknown")'
+one-more-ffmpeg --format json env status --where '(managed == true) || (managed == false)'
+one-more-ffmpeg --format json preflight --encoder libx264 --format-name mp4
+```
+
+### 真实测试输出
+
+#### Go 侧（`go test -v`）
+
+```powershell
+go test -v -run "TestDynamic|TestFlagSet|TestNoSubcommandShadowsGlobalFlags|TestDeepScanFlagsExclusiveToDetect" ./internal/cli/...
+```
+
+实测输出摘要（Go 1.27.5 / Windows x64）：
+
+```text
+=== RUN   TestDynamicAllCommandsAndAllFlagsCoverage
+    [rapid] OK, passed 100 tests (211.68ms)
+    [rapid] OK, passed 100 tests (1.32s)
+--- PASS: TestDynamicAllCommandsAndAllFlagsCoverage (2.75s)
+=== RUN   TestDynamicCLIWhereJSONEqualsNDJSONAndSetAlgebra
+    [rapid] OK, passed 100 tests (16.76s)
+    [rapid] OK, passed 100 tests (176.38ms)
+--- PASS: TestDynamicCLIWhereJSONEqualsNDJSONAndSetAlgebra (18.81s)
+=== RUN   TestDynamicCLIDocumentWhereComplementAndNDJSONEquivalence
+    [rapid] OK, passed 100 tests (5.60s)
+--- PASS: TestDynamicCLIDocumentWhereComplementAndNDJSONEquivalence (6.77s)
+PASS
+ok  github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli  26.612s
+```
+
+#### Python E2E 侧（`pytest -v`）
+
+```powershell
+uv run --project test/e2e pytest -c test/e2e/pytest.ini -v test/e2e/test_dynamic_pbt_faker_e2e.py
+```
+
+实测输出摘要（Python 3.15.3 / pytest 9.2.0 / Hypothesis 6.177.1 / Faker 40.83.0）：
+
+```text
+test/e2e/test_dynamic_pbt_faker_e2e.py::test_dynamic_all_commands_and_all_flags_coverage PASSED
+test/e2e/test_dynamic_pbt_faker_e2e.py::test_dynamic_faker_chaos_never_panics_or_returns_e9001 PASSED
+test/e2e/test_dynamic_pbt_faker_e2e.py::test_dynamic_where_ast_json_ndjson_and_set_algebra_with_faker PASSED
+test/e2e/test_dynamic_pbt_faker_e2e.py::test_dynamic_hardware_and_version_document_where_with_faker PASSED
+============================== 4 passed in 17.72s ==============================
+```
+
+### 实际测试效果
+
+- **数学不变量校验**：对 5 个列表命令（`capabilities encoders/decoders/formats/filters`、`provider list`）与 7 个文档命令（`version`、`hardware`、`preflight`、`validate`、`env status`、`doctor`、`journal list`）持续验证补集定律（`where(P) ∪ where(!P) == 全集` 且交集为空）、交换律与幂等性。
+- **双格式强等价**：同一随机 `--where` 表达式分别以 `--format json` 和 `--format ndjson` 执行，忽略跨秒时间戳等易变字段后，数据内容必须完全一致。
+- **反脆弱与防回归**：任何随机/畸形输入都不得触发进程 panic 或 `E9001` 未知内部错误；同时在 CI 中拦截“子命令误重定义全局参数”和“探测参数泄漏到其他命令”两类架构回归。
+
+## 7. 隔离规则
 
 - 所有测试均使用独立临时 `ONE_MORE_FFMPEG_HOME`，不污染宿主环境。
 - 常规用例中的 `env` 仅测 dry-run；真实写入由 `test_env_real_e2e.py` 单独隔离并在 `finally` 中恢复。
