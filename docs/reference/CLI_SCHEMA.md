@@ -148,7 +148,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 - **`--detail compact`（默认）**：低 token、高信号摘要字段，适合高频脚本与 AI/自动化代理；
 - **`--detail standard`**：平衡视图，保留常用诊断与元数据；
 - **`--detail full`**：完整结构化载荷（包含历史 v1 对等的全部业务字段）；
-- **`--where <EXPR>` `[EXPERIMENTAL]`**：基于 `expr-lang` 直接绑定当前 `--detail` 投影后的真实 JSON/NDJSON 字段树，支持嵌套子字段、非布尔真值、`?.`、`??`、管道 `|` 与集合函数；**仅支持 `--output-format json|ndjson`**，在 `text`/`cbor`/`cbor-seq` 下返回 `OMF-E1001`。完整语法与示例见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)。
+- **`--where <EXPR>` `[EXPERIMENTAL]`**：基于 `expr-lang` 的**条件过滤器**（只负责筛选列表项或判定整份文档是否匹配，不裁剪字段；精确提取字段请配合 `jq`）。直接绑定当前 `--detail` 投影后的真实 JSON/NDJSON 字段树（复合命令写元素字段裁剪主数组，写顶层字段判定整份文档），支持嵌套子字段、非布尔真值、`?.`、`??`、管道 `|` 与集合函数；**仅支持 `--output-format json|ndjson`**，在 `text`/`cbor`/`cbor-seq` 下返回 `OMF-E1001`。完整语法与示例见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)。
 
 ---
 

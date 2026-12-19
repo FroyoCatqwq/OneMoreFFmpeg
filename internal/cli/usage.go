@@ -13,10 +13,10 @@ BASICS & STRUCTURED OUTPUT (v2)
                                           v2 structured output pipeline: text|json|ndjson|cbor|cbor-seq
                                           (omf.*/v2; --detail compact|standard|full; --limit N; --cursor C; --output FILE)
   one-more-ffmpeg --output-format json|ndjson [--detail compact|standard|full] --where EXPR <cmd>
-                                          [EXPERIMENTAL] dynamic expr-lang filter over active JSON/NDJSON output fields
-                                          across compact, standard, and full detail levels (supports nested subfields,
-                                          truthy expressions like verify_commands, pipes |, optional chaining ?.,
-                                          nil coalescing ??, predicates any/all/filter/map)
+                                          [EXPERIMENTAL] expr-lang predicate filter over active JSON/NDJSON output
+                                          (filters matching items or gates the whole document; does NOT extract fields —
+                                          use --detail or pipe to jq for field projection; supports truthy checks like
+                                          verify_commands, pipes |, ?., ??, and any/all/filter/map)
   one-more-ffmpeg --compact <command>     dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:

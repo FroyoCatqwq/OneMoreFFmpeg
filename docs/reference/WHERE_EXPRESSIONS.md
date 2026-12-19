@@ -3,10 +3,35 @@
 > **[EXPERIMENTAL / 实验性功能]**
 > `--where`（基于 `expr-lang/expr`）当前标记为**实验性功能**，在经过充分真实场景测试并稳定后才会转正。
 >
+> - **核心定位**：`--where` 是**条件过滤器（类似 SQL `WHERE`）**，只决定**保留哪些数组项或整份文档是否匹配**，**不会裁剪/提取单个字段**；字段详细度用 `--detail`，精确提取字段请配合管道交给 `jq`。
 > - **支持的输出格式**：仅 `--output-format json` 与 `--output-format ndjson`。
 > - **支持的 Detail 级别**：全面支持 `--detail compact`、`--detail standard`、`--detail full`（省略 `--detail` 时按标准行为默认为 `compact`）。
 > - **支持范围**：动态绑定**所有** v2 JSON/NDJSON 命令的实际输出字段，不再受硬编码命令白名单限制。
-> - **不支持的格式**：`text`（人类视图请使用 `--match` / `--flags` / `--status` 或外部 `jq`/`rg`）、已弃用的 legacy `--output-format json`（v1）、`cbor`、`cbor-seq` 均会返回 `OMF-E1001`。
+> - **不支持的格式**：`text`（人类视图请使用 `--match` / `--flags` / `--status` 或外部 `jq`/`rg`）、`cbor`、`cbor-seq` 均会返回 `OMF-E1001`。
+
+---
+
+## 0. 定位与边界：过滤（`--where`） vs 档位（`--detail`） vs 提取（`jq`）
+
+| 工具 / 参数 | 职责 | 典型示例 |
+| --- | --- | --- |
+| **`--where`** | **条件过滤（Filter）**：筛掉不满足条件的列表项或整份文档，**保留完整结构** | `--where "media_type == 'video' && hwaccel == true"` |
+| **`--detail`** | **粗粒度字段档位**：选择 `compact` / `standard` / `full` 输出层 | `--detail full` |
+| **`jq`** | **精确字段提取与重组（Projection）**：只输出指定字段或重新格式化 | `\| jq '.data.format_probes[].verify_commands'` |
+
+### 三个最容易混淆的场景
+
+1. **裸写字段名（如 `--where "verify_commands"`）不是“只提取该字段”**
+   - 这是**真值（Truthy）过滤简写**，等价于 `len(verify_commands) > 0`，含义是“只保留 `verify_commands` 非空的探测项”，匹配后会输出该项的**完整 JSON**。
+   - 若只想看 `verify_commands` 数组本身，请接管道提取：
+     ```powershell
+     one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "verify_commands" | jq '.data.format_probes[].verify_commands'
+     ```
+2. **复合命令中“项级过滤”与“文档级判定”的区别（以 `hardware` 为例）**
+   - 写 **GPU 项级字段**（如 `--where "vendor == 'amd'"`）：直接**裁剪 `gpus` 数组**，只保留 AMD 显卡。
+   - 写 **顶层文档字段**（如 `--where "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'amd')"`）：判定**整台机器的 `hardware` 文档是否满足条件**——命中时**原样返回整份文档（含全部 GPU）**，不命中时返回 `"data": null`。
+3. **条件互斥导致 0 条结果属于正常过滤，不是报错**
+   - 例如 `capabilities encoders --where "media_type == 'video' && name contains 'lib' && hwaccel == true"` 返回 0 条，因为 FFmpeg 中 `lib*`（`libx264`、`libx265`、`libsvtav1`、`libaom-av1` 等）均为纯软件编码器（`hwaccel: false`）；筛选硬件编码器应写 `--where "media_type == 'video' && hwaccel == true"`（匹配 `_nvenc`、`_amf`、`_qsv`、`_d3d12va`、`_vulkan` 等）。
 
 ---
 
@@ -82,16 +107,18 @@
 ## 3. 实战示例（JSON & NDJSON，全 Detail 级别）
 
 ```powershell
-# 1. preflight：直接按真值子字段 verify_commands 筛选，或检查嵌套 tool/phase
+# 1. preflight：过滤包含 verify_commands 的探测项（--where 保留整项；只提取字段请管道接 jq）
 one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "verify_commands"
+one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "verify_commands" | jq '.data.format_probes[].verify_commands'
 one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format ndjson --detail full --where "any(verify_commands, .phase == 'decode' && .tool == 'ffmpeg')"
 one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "let tools = map(verify_commands, .tool); 'ffprobe' in tools && (verify_commands[0]?.phase ?? '') == 'ffprobe'"
 
-# 2. capabilities：支持 compact / standard / full
+# 2. capabilities：支持 compact / standard / full（lib* 为软件编码器 hwaccel=false，硬件编码器直接筛 hwaccel == true）
 one-more-ffmpeg capabilities encoders --output-format json --detail compact --where "name | lower() startsWith 'libx26'"
+one-more-ffmpeg capabilities encoders --output-format ndjson --detail standard --where "media_type == 'video' && hwaccel == true" --limit 5
 one-more-ffmpeg capabilities encoders --output-format ndjson --detail standard --where "media_type == 'audio' && name contains 'aac'" --limit 5
 
-# 3. hardware：同时支持 GPU 项级简写与整份文档嵌套查询
+# 3. hardware：项级简写裁剪 gpus 数组 vs 顶层字段对整份文档做真假判定
 one-more-ffmpeg hardware --output-format json --detail compact --where "vendor == 'nvidia' && dedicated_vram_mib >= 4096"
 one-more-ffmpeg hardware --output-format json --detail full --where "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'nvidia')"
 

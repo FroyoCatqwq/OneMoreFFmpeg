@@ -66,7 +66,7 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 
 **--raw**: include raw FFmpeg output fields (omitted by default) (default: false)
 
-**--where**="": [EXPERIMENTAL] dynamic expr-lang filter against active JSON/NDJSON output fields (compact|standard|full; supports nested subfields, truthy selectors, pipes, optional chaining)
+**--where**="": [EXPERIMENTAL] expr-lang predicate filter (not field projection; pipe to jq to select fields) over active JSON/NDJSON output (compact|standard|full; item fields filter arrays, top-level fields gate the whole document)
 
 
 # COMMANDS

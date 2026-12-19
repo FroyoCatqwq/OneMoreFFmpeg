@@ -152,7 +152,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{Name: "output-format", Usage: "output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson across compact|standard|full)"},
 			&urfave.StringFlag{Name: "detail", Usage: "projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)"},
-			&urfave.StringFlag{Name: "where", Usage: "[EXPERIMENTAL] dynamic expr-lang filter against active JSON/NDJSON output fields (compact|standard|full; supports nested subfields, truthy selectors, pipes, optional chaining)"},
+			&urfave.StringFlag{Name: "where", Usage: "[EXPERIMENTAL] expr-lang predicate filter (not field projection; pipe to jq to select fields) over active JSON/NDJSON output (compact|standard|full; item fields filter arrays, top-level fields gate the whole document)"},
 			&urfave.IntFlag{Name: "limit", Usage: "maximum items to return for list/stream outputs"},
 			&urfave.StringFlag{Name: "cursor", Usage: "pagination cursor for list/stream outputs"},
 			&urfave.StringFlag{Name: "output", Usage: "write output atomically to file (recommended for binary cbor/cbor-seq)"},

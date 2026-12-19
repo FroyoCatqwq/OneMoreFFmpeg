@@ -493,8 +493,8 @@ one-more-ffmpeg provider list --output-format json --detail full --where "id == 
 
 ### 9.2 `[EXPERIMENTAL]` `--where` 动态过滤速查表
 
-`--where` 当前为 **实验性功能（`[EXPERIMENTAL]`）**，适用于 **所有 v2 命令** 的 `--output-format json|ndjson` 与 **全部三档 `--detail compact|standard|full`**（省略 `--detail` 时默认为 `compact`；`cbor`/`cbor-seq`/人类 `text`/已弃用 `--output-format json` 下传入 `--where` 仍返回 `OMF-E1001`，人类模式请用 `--match` / `--flags` / `--status`）。
-表达式直接绑定到当前 `--detail` 实际输出的 JSON 字段树，支持子字段、非布尔真值与 `expr-lang` 扩展语法（管道 `|`、`?.`、`??`、`let`、切片、`any`/`all`/`map`/`filter` 等）；完整语法与排错请见专门手册 **[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)**。
+`--where` 当前为 **实验性功能（`[EXPERIMENTAL]`）**，定位是**条件过滤器（类似 SQL `WHERE`）**：只决定保留哪些数组项或整份文档是否匹配，**不会裁剪字段结构**（需要只提取单个字段如 `verify_commands` 时请用管道接 `jq`）。它适用于 **所有 v2 命令** 的 `--output-format json|ndjson` 与 **全部三档 `--detail compact|standard|full`**（省略 `--detail` 时默认为 `compact`；`cbor`/`cbor-seq`/人类 `text` 下传入 `--where` 返回 `OMF-E1001`，人类模式请用 `--match` / `--flags` / `--status`）。
+表达式直接绑定到当前 `--detail` 实际输出的 JSON 字段树：对 `hardware`、`preflight` 等复合对象，写元素字段（如 `vendor == 'nvidia'`）会裁剪主数组，写顶层字段（如 `cpu.physical_cores >= 8 && any(gpus, .vendor == 'nvidia')`）则对整份文档做真假判定（命中返回完整文档，不命中返回 `"data": null`）。支持非布尔真值与 `expr-lang` 扩展语法（管道 `|`、`?.`、`??`、`let`、切片、`any`/`all`/`map`/`filter` 等）；完整语法、边界说明与排错请见专门手册 **[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)**。
 
 | 命令（不限于下表，所有 v2 命令均支持） | 典型字段（随 `--detail` 实际 JSON 动态可见） | 常用 `expr` 示例 |
 |---|---|---|
