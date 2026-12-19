@@ -40,7 +40,7 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 
 **--compact**: emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut) (default: false)
 
-**--config, -c**="": TOML config path
+**--config, -c**="": [DEPRECATED: scheduled for removal in the next prerelease] TOML config path
 
 **--cursor**="": pagination cursor for list/stream outputs
 

@@ -159,7 +159,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			&urfave.BoolFlag{Name: "no-cache", Usage: "bypass local probe and capability caches"},
 			&urfave.BoolFlag{Name: "compact", Usage: "emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
-			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "TOML config path"},
+			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "[DEPRECATED: scheduled for removal in the next prerelease] TOML config path"},
 			&urfave.StringFlag{Name: "proxy", Usage: "HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)"},
 			&urfave.StringFlag{Name: "github-mirror", Usage: "GitHub download acceleration: auto (default: direct + dynamic mirror pool), fast (probe mirror pool first), off, or https:// mirror URL(s)"},
 			&urfave.StringFlag{Name: "log-level", Usage: "error|warn|info|debug|trace"},

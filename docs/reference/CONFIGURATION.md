@@ -1,6 +1,8 @@
-# OneMoreFFmpeg TOML 配置参考（`onemoreffmpeg.config/v1`）
+# OneMoreFFmpeg TOML 配置参考（已废弃 / `onemoreffmpeg.config/v1`）
 
-> **文档定位**：TOML 1.1 全量配置项参考 · **适用版本**：`v1.3.0+`（当前对齐 `v1.3.4`，完全向后兼容 `v1.0`–`v1.2`） · **配置模板**：[`config.example.toml`](../../config.example.toml)
+> **废弃公告（`v1.4.0-pre4` 起）**：TOML 配置文件功能（`--config` / `-c` 与 `<data-root>/config.toml`）现已标记为 **`[DEPRECATED]`**，**计划在下一个预览版中正式移除**，并在未来版本中以全新设计重新引入。过渡期间请优先使用 CLI 参数与环境变量（`ONE_MORE_FFMPEG_PROXY`、`ONE_MORE_FFMPEG_GITHUB_MIRROR`、`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`、`OMF_DISABLE_HTTP3`、`OMF_SMB_*`）。
+>
+> **文档定位**：TOML 1.1 配置项参考（已废弃，将于下一预览版移除） · **适用版本**：`v1.3.x`（`v1.4.0-pre4` 过渡保留） · **配置模板**：仓库根目录 `config.example.toml`
 
 ## 1. 配置文件发现与覆盖优先级
 
@@ -46,7 +48,7 @@ OneMoreFFmpeg 采用**零配置启动**原则：找不到默认配置文件时�
 | `max_attempts` | int | `3` | 幂等 `GET`/`HEAD` 总尝试次数（含首次，`1..10`） |
 | `github_api` | string | `"https://api.github.com"` | 须为 `https://`（仅允许 `localhost`/`127.0.0.1`/`::1` 回环 `http://` 用于本地测试） |
 | `proxy` | string | `""` | `http://`/`https://`/`socks5://`/`socks5h://`；留空时继承系统代理环境变量 |
-| `github_mirror` | string | `"auto"` | `auto`（直连失败自动回退 `gh-proxy`）\| `gh-proxy` \| `off` \| 逗号分隔的 `https://` 镜像前缀 |
+| `github_mirror` | string | `"auto"` | `auto`（直连失败自动回退动态镜像测速池）\| `fast`（优先动态测速最快节点）\| `off` \| 逗号分隔的 `https://` 镜像前缀 |
 | `ca_path` | string | `""` | 私密 CA PEM 证书包路径（透传至 `resolve`/`download`/`install`/`upgrade`/`update`） |
 | `http3` | bool | `true` | 直连 HTTPS 优先尝试 HTTP/3（QUIC）并在失败时自动回退 HTTP/2 / HTTP/1.1；环境变量 `OMF_DISABLE_HTTP3=1` 始终优先生效 |
 

@@ -1,4 +1,7 @@
-# OneMoreFFmpeg configuration example (TOML 1.1)
+# [DEPRECATED] OneMoreFFmpeg TOML configuration example (TOML 1.1)
+# Notice: TOML configuration (`--config` / `config.toml`) is DEPRECATED as of v1.4.0-pre4
+# and scheduled for removal in the next prerelease; it will be redesigned and reintroduced
+# in a future release. Prefer CLI flags and environment variables in the meantime.
 # Schema: onemoreffmpeg.config/v1 (aligned with v1.3.x; backward-compatible with v1.0-v1.2)
 #
 # Discovery & precedence:

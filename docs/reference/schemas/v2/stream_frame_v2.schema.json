@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "omf.stream/v2",
+  "title": "OneMoreFFmpeg Data Contract v2 Stream Frame",
+  "type": "object",
+  "required": ["type", "seq"],
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["meta", "item", "end", "error"]
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "schema": {
+      "type": "string",
+      "pattern": "^omf\\.[a-z]+/v2$"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "detail": {
+      "type": "string",
+      "enum": ["compact", "standard", "full"]
+    },
+    "item": {},
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cursor": {
+      "type": "string"
+    },
+    "exit_code": {
+      "type": "integer"
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^OMF-E[0-9]{4}$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "details": {
+          "type": "object"
+        },
+        "cause": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "meta" } } },
+      "then": { "required": ["schema", "command"] }
+    },
+    {
+      "if": { "properties": { "type": { "const": "item" } } },
+      "then": { "required": ["item"] }
+    },
+    {
+      "if": { "properties": { "type": { "const": "end" } } },
+      "then": { "required": ["exit_code"] }
+    },
+    {
+      "if": { "properties": { "type": { "const": "error" } } },
+      "then": { "required": ["error", "exit_code"] }
+    }
+  ]
+}

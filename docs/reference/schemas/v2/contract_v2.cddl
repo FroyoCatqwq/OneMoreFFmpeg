@@ -1,0 +1,89 @@
+; OneMoreFFmpeg v1.4 Data Contract v2 CDDL (RFC 8610)
+; Canonical wire representation for CBOR (RFC 8949 Core Deterministic Encoding)
+; and CBOR Sequence (RFC 8742). Kept in lockstep with JSON Schema v2 via
+; shared cross-language test vectors in testdata/vectors_v2.json.
+
+detail-level = "compact" / "standard" / "full"
+
+probe-state = "supported" / "unsupported" / "unknown" / "untested"
+
+schema-id = tstr .regexp "^omf\\.[a-z]+/v2$"
+
+error-code = tstr .regexp "^OMF-E[0-9]{4}$"
+
+error-payload = {
+  "code": error-code,
+  "message": tstr,
+  ? "details": { * tstr => any },
+  ? "cause": tstr,
+}
+
+warning = {
+  "code": tstr,
+  "message": tstr,
+  ? "details": { * tstr => any },
+}
+
+envelope-ok = {
+  "schema": schema-id,
+  "ok": true,
+  "command": tstr,
+  ? "detail": detail-level,
+  "data": any,
+  ? "warnings": [* warning],
+  ? "cursor": tstr,
+}
+
+envelope-err = {
+  "schema": "omf.error/v2",
+  "ok": false,
+  "command": tstr,
+  "error": error-payload,
+  ? "warnings": [* warning],
+}
+
+envelope-v2 = envelope-ok / envelope-err
+
+stream-meta-frame = {
+  "type": "meta",
+  "seq": uint .ge 1,
+  "schema": schema-id,
+  "command": tstr,
+  ? "detail": detail-level,
+}
+
+stream-item-frame = {
+  "type": "item",
+  "seq": uint .ge 1,
+  "item": any,
+}
+
+stream-end-frame = {
+  "type": "end",
+  "seq": uint .ge 1,
+  ? "count": uint,
+  ? "cursor": tstr,
+  "exit_code": int,
+}
+
+stream-error-frame = {
+  "type": "error",
+  "seq": uint .ge 1,
+  ? "schema": "omf.error/v2",
+  ? "command": tstr,
+  "exit_code": int,
+  "error": error-payload,
+}
+
+stream-frame-v2 = stream-meta-frame / stream-item-frame / stream-end-frame / stream-error-frame
+
+capability-view = {
+  "name": tstr,
+  "kind": tstr,
+  "hwaccel": bool / null,
+  ? "media_type": tstr,
+  ? "hardware": probe-state,
+  ? "description": tstr,
+  ? "flags": tstr,
+  ? "raw_line": tstr,
+}

@@ -11,7 +11,7 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .RI [ --output " PATH" ]
 .RI [ --compact ]
 .RI [ --raw ]
-.RI [ --config " PATH" | -c " PATH" ]
+.RI [ --config " PATH (DEPRECATED)" | -c " PATH (DEPRECATED)" ]
 .RI [ --proxy " URL" ]
 .RI [ --github-mirror " MODE" ]
 .RI [ --log-level " LEVEL" ]
@@ -63,6 +63,10 @@ for
 .BR upgrade );
 download and capability cache writes are immediate.
 .SH CONFIGURATION
+.B [DEPRECATED]
+TOML configuration file support
+.RB ( --config / -c " and " config.toml )
+is deprecated as of v1.4 and scheduled for removal in the next prerelease (to be redesigned and reintroduced in a future version). Use CLI flags and environment variables instead.
 No configuration file means built-in defaults. The program prints nothing on
 start-up and writes no marker files. The data root
 is controlled by

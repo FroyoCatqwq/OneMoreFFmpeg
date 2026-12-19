@@ -1,23 +1,26 @@
-# 错误码注册表 v1
+# 错误码注册表（v1.4 / 契约 v2）
 
-> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.3.4`（冻结契约） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)
+> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.0-pre4`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
 >
-> **原则**：错误码稳定、不可复用、不可静默改语义，统一用于 CLI stdout JSON 与日志 `code` 字段。
+> **原则**：错误码稳定、不可复用、不可静默改语义，统一用于 CLI 结构化输出（`json`/`ndjson`/`cbor`/`cbor-seq`）与日志 `code` 字段。
 
-## 1. 错误对象
+## 1. 错误对象（v2 现行 / v1 归档）
 
-所有 CLI 失败输出统一为：
+在 `v1.4` 契约 v2 中，所有单对象结构化失败输出（`--output-format json|cbor`）统一返回 **`omf.error/v2`** 信封：
 
 ```json
 {
-  "schema": "onemoreffmpeg.error/v1",
+  "schema": "omf.error/v2",
   "ok": false,
-  "code": "OMF-E1001",
-  "message": "directory does not exist",
-  "details": {
-    "path": "C:/Tools/FFmpeg"
-  },
-  "cause": "optional upstream diagnostic"
+  "command": "detect",
+  "error": {
+    "code": "OMF-E1001",
+    "message": "directory does not exist",
+    "details": {
+      "path": "C:/Tools/FFmpeg"
+    },
+    "cause": "optional upstream diagnostic"
+  }
 }
 ```
 
@@ -25,14 +28,19 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `schema` | string | 是 | 固定为 `onemoreffmpeg.error/v1` |
+| `schema` | string | 是 | 固定为 `omf.error/v2` |
 | `ok` | boolean | 是 | 固定为 `false` |
-| `code` | string | 是 | 稳定错误码，来自本文档 |
-| `message` | string | 是 | 短文本，不超过 200 字符 |
-| `details` | object | 是 | 机器可读上下文，可为空对象 |
-| `cause` | string | 否 | 上游诊断摘要，不作为稳定机器接口 |
+| `command` | string | 是 | 触发错误的命令名（未知命令时可为 `"root"`） |
+| `error.code` | string | 是 | 稳定错误码（`OMF-E[0-9]{4}`），来自本文档 |
+| `error.message` | string | 是 | 短文本，不超过 200 字符 |
+| `error.details` | object | 否 | 机器可读上下文 |
+| `error.cause` | string | 否 | 上游诊断摘要，不作为稳定机器接口 |
 
-日志、stderr、未来插件协议中的 `code` 必须使用同一注册表。
+流式输出（`--output-format ndjson|cbor-seq`）失败时，在流尾输出 `type = "error"` 帧（包含 `seq`、`exit_code` 与同样的 `error` 对象，详见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`schemas/v2/stream_frame_v2.schema.json`](schemas/v2/stream_frame_v2.schema.json)）。
+
+> **历史 v1 归档（`v1.3.x`，已在 `v1.4.0-pre4` 移除）**：旧版 `--json` 曾返回扁平信封 `{"schema":"onemoreffmpeg.error/v1","ok":false,"code":"...","message":"...","details":{}}`，归档规范见 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/examples/error.example.json`](schemas/examples/error.example.json)。
+
+日志、stderr、未来插件/MCP 协议中的 `code` 必须使用同一注册表。
 
 ---
 
@@ -70,7 +78,7 @@ OMF-Wxxxx  警告码（不导致命令失败）
 
 | 编号 | 名称 | 说明 | 退出 |
 |---|---|---|---:|
-| `OMF-E1001` | `DIR_MISSING` | 显式目录不存在；也用于参数互斥：`--in-detail-usage`/`--help`/`help`/`completion` 与 `--output-format json`、`capabilities --only` 与 `--help-topic`、`update --check` 与 `--apply`、`update --prerelease` 与 `--channel stable`、`--recover` 与其它 update flag、`--release` 与 provider resolve flag（stdout 只留 JSON） | 1 |
+| `OMF-E1001` | `DIR_MISSING` | 显式目录不存在；也用于参数互斥与输出约束：`--in-detail-usage`/`--usage`/`--help`/`help`/`completion` 与 `--output-format json\|ndjson\|cbor\|cbor-seq`、`--where` 与 `text`/`cbor`/`cbor-seq`、交互式 TTY 直接输出 `cbor`/`cbor-seq` 未指定 `--output`、`capabilities --only` 与 `--help-topic`、`update --check` 与 `--apply`、`update --prerelease` 与 `--channel stable`、`--recover` 与其它 update flag、`--release` 与 provider resolve flag | 1 |
 | `OMF-E1002` | `BINARY_MISSING` | ffmpeg/ffprobe/ffplay 缺失 | 1 |
 | `OMF-E1003` | `VERSION_MISMATCH` | 三件套版本核心不一致 | 1 |
 | `OMF-E1004` | `INSTALLATION_UNUSABLE` | 安装不可用（缺二进制或校验失败） | 1 |
@@ -207,12 +215,12 @@ OMF-Wxxxx  警告码（不导致命令失败）
 | 编号 | 名称 | 说明 | 退出 |
 |---|---|---|---:|
 | `OMF-E7001` | `CLI_USAGE` | 子命令/参数组合非法 | 2 |
-| `OMF-E7002` | `TOML_PARSE_FAILED` | TOML 1.1 语法错误 | 2 |
-| `OMF-E7003` | `SCHEMA_MISMATCH` | config/CLI JSON schema 不匹配 | 2 |
+| `OMF-E7002` | `TOML_PARSE_FAILED` | TOML 1.1 语法错误（注：`config.toml` 已在 `v1.4.0-pre4` 标记废弃） | 2 |
+| `OMF-E7003` | `SCHEMA_MISMATCH` | config/CLI 结构化契约 schema 不匹配 | 2 |
 | `OMF-E7004` | `UNKNOWN_KEY` | strict mode 拒绝未知字段 | 2 |
-| `OMF-E7005` | `INVALID_VALUE` | 类型/范围/枚举非法 | 2 |
-| `OMF-E7006` | `JSON_OUTPUT_FAILED` | stdout JSON 序列化或写入失败；失败后不再向 stdout 追加第二个对象，只写 stderr | 1 |
-| `OMF-E7007` | `CONFIG_PATH_INVALID` | config / release / providers 文件路径不存在或不可读；`ONE_MORE_FFMPEG_HOME` 非绝对路径 | 2 |
+| `OMF-E7005` | `INVALID_VALUE` | 类型/范围/枚举非法（含 `--output-format` / `--detail` / `--proxy` / `--github-mirror`） | 2 |
+| `OMF-E7006` | `JSON_OUTPUT_FAILED` | stdout 结构化输出序列化或写入失败；失败后不再向 stdout 追加第二个对象，只写 stderr | 1 |
+| `OMF-E7007` | `CONFIG_PATH_INVALID` | config（已废弃）/ release / providers 文件路径不存在或不可读；`ONE_MORE_FFMPEG_HOME` 非绝对路径 | 2 |
 
 ---
 

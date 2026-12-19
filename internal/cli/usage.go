@@ -21,6 +21,8 @@ BASICS & STRUCTURED OUTPUT (v2)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:
                                           explained by default, or FFmpeg native raw table with --raw)
+  one-more-ffmpeg --config PATH <cmd>     [DEPRECATED] TOML config path (scheduled for removal in the next prerelease;
+                                          to be redesigned and reintroduced in a future version)
   one-more-ffmpeg --proxy URL <cmd>       use http(s):// or socks5(h):// proxy (auto-detects Windows/macOS OS system
                                           proxy and Linux HTTP_PROXY/HTTPS_PROXY/ALL_PROXY/NO_PROXY; set
                                           OMF_NO_SYSTEM_PROXY=1 to bypass OS proxy lookup)

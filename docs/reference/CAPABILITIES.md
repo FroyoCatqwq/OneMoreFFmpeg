@@ -1,20 +1,20 @@
-# FFmpeg 能力检查契约
+# FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.3.4` · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.0-pre4`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
-> 默认不输出 `raw`（`--raw` 开启），命令行默认隐藏并在 `--log-level info|debug|trace` 时写 stderr（JSON 始终提供 `command_line`）。
+> 默认不输出 `raw`（`--raw` 开启），命令行默认隐藏并在 `--log-level info|debug|trace` 时写 stderr（结构化输出支持 `--output-format json|ndjson|cbor|cbor-seq`、`--detail compact|standard|full` 与实验性 `--where`）。
 >
-> 输出契约见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`schemas/README.md`](schemas/README.md)。
+> 输出契约见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`schemas/README.md`](schemas/README.md)；历史 v1 契约见 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)。
 
-## 1. v1 公开能力命令（19 项）
+## 1. 公开能力命令（19 项）
 
 | 参数 | 输出主题 | 结构化字段 | 对应 FFmpeg 官方文档 |
 |---|---|---|---|
 | `-hide_banner -L` | license | `license` | `https://ffmpeg.org/documentation.html` |
 | `-hide_banner -license` | license | `license` | `https://ffmpeg.org/documentation.html` |
-| `-hide_banner -h <topic>` | help topic | `help[topic]` / `capability-help/v1` | 按 topic 映射（见 §3） |
+| `-hide_banner -h <topic>` | help topic | `help[topic]`（v2 `omf.capabilities/v2`） | 按 topic 映射（见 §3） |
 | `-hide_banner -version` | version | `version.*` | `https://ffmpeg.org/documentation.html` |
 | `-hide_banner -formats` | formats | `formats[]` | `https://ffmpeg.org/ffmpeg-formats.html` |
 | `-hide_banner -muxers` | muxers | `muxers[]` | `https://ffmpeg.org/ffmpeg-formats.html` |
@@ -38,7 +38,7 @@
 人类模式下**默认无需 `--raw`** 即直接输出包含图例、列头、分隔线与解释说明的完整表格（`pix-fmts` 展开可读 `FLAGS`、`sample-fmts` 附带采样布局说明、`layouts` 展开声道数与声道名组合），
 传入 `--raw` 则切换为 FFmpeg 原生未展开原始表（两者均完整支持 `--match`/`--flags` 过滤且保留图例与表头）；
 
-JSON v1 契约保持不变，不暴露内部 `raw_stdout`。
+v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--detail compact`，按需 `--detail standard|full`）不暴露内部 `raw_stdout`；历史 v1 契约已归档至 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)。
 
 ---
 
@@ -106,23 +106,23 @@ JSON v1 契约保持不变，不暴露内部 `raw_stdout`。
      对新版 FFmpeg `-h` 输出中省略的高频隐藏参数（如 `-s`、`-i`、`-aq`、`-vq`、`-vsync`、`-no<bool>` 等）由 `common_args_builtin.go` 自动兜底提供权威说明与文档锚点；
   3. 可选 `--help-topic <topic>` 将检索收窄至单一上下文（如 `capabilities common-args -crf --help-topic encoder=libx264`）；
 
-     JSON 输出继续沿用冻结的 `capability-help/v1` 契约，附带可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases` 字段。
+     v2 结构化输出（`omf.capabilities/v2`，`--detail full`）附带可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases` 字段（历史 v1 对应 `capability-help/v1`）。
 - `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）、`capabilities topic <topic>` 与 `capabilities --help-topic <topic>` 仅执行单条 `ffmpeg -hide_banner -h [topic]` 命令，
   支持 `--match <子串>` 按分组/名称/类型/标志/说明/枚举值过滤，
   并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
 - `parseHelpTopic` 同时解析：
   1. 通用 CLI 常用参数分区（如 `Global options`、`Per-file options`、`Per-stream options`、`Video options`、`Audio options`、`Subtitle options` 等）及其选项；
   2. 带 `-` 的组件 AVOptions（编码器/解码器/封装器/解封装器/协议/BSF/`AVCodecContext` 等）与不带 `-` 的滤镜 AVOptions（如 `filter=scale`），并自动从说明中提取结构化 `default`、`min`、`max` 字段（保持原 `description` 完整不变）；
-  3. 选项下缩进的枚举常量与位掩码可选值（`values[]`：名称 `name`、数值 `value`、完整可读标志 `flags`、说明 `description`），人类模式下缩进展示，JSON 模式下以可选字段兼容冻结 v1 契约；
+  3. 选项下缩进的枚举常量与位掩码可选值（`values[]`：名称 `name`、数值 `value`、完整可读标志 `flags`、说明 `description`），人类模式下缩进展示，v2 JSON `--detail full` 完整保留；
   4. 组件头部的结构化音视频约束与封装默认值（`supported_pixel_formats`、`supported_framerates`、`supported_hw_devices`、`supported_sample_rates`、`supported_sample_formats`、`supported_channel_layouts`、`muxer_defaults`）。
 
 ---
 
-## 3.1 复合参数解析（`capabilities inspect`）与批量查询（`capabilities batch`）
+## 3.1 复合参数解析（`capabilities inspect`）、命令校验（`capabilities check-args`）与批量查询（`capabilities batch`）
 
-自 `v1.2.14` 起正式提供两个独立能力子命令（不改动原有单条查询命令与已有 `/v1` 契约）：
+以下三个独立能力子命令在 `v1.4` 中统一通过 `omf.capabilities/v2` 输出（支持 `--detail compact|standard|full` 与 `--where`；历史 v1 schema 名称保留在括号内供归档对照）：
 
-- **`capabilities inspect <ffmpeg-expr...>`**（别名 `expr`，JSON schema `onemoreffmpeg.capability-inspect/v1`）：
+- **`capabilities inspect <ffmpeg-expr...>`**（别名 `expr`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-inspect/v1`）：
   - 支持直接传入不带 `--` 的复合 FFmpeg 参数片段或单个带引号字符串（内部通过 `github.com/mattn/go-shellwords` 安全分词，禁用环境变量展开与反引号执行），
     例如 `-vf yadif`、`-vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p -b:v 512k`；
   - **滤镜链拆解与严格参数校验**：
@@ -133,11 +133,11 @@ JSON v1 契约保持不变，不暴露内部 `raw_stdout`。
     - 当误用 `,` 分隔滤镜选项（如 `yadif,crop=640:480,round=down` 或 `fps=15,round=down`）时同样自动联动反查并提示改用 `:`；
   - **组件与列表联动**：自动将 `-c:v`/`-vcodec` 路由至 `encoder=<v>`（未命中回退 `decoder=<v>`，特殊识别 `copy`）、`-f` 路由至 `format=<v>`、`-bsf:*` 路由至 `bsf=<v>`、`-pix_fmt`/`-hwaccel`/`-sample_fmt`/`-ch_layout` 路由至对应能力列表查询，
     其余通用参数回落 `common-args` 并校验枚举值。
-- **`capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N]`**（别名 `check`，JSON schema `onemoreffmpeg.capability-check-args/v1`，自 `v1.3.0-pre7` 新增，`v1.3.0-pre8` 出于安全考虑移除 `--file`）：
+- **`capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N]`**（别名 `check`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-check-args/v1`，自 `v1.3.0-pre7` 新增，`v1.3.0-pre8` 出于安全考虑移除 `--file`）：
   - 基于 `mvdan.cc/sh/v3`（禁用环境变量展开并兼容 Windows 路径）与 `alitto/pond/v2` 有界并发池，
     对完整或部分 FFmpeg 命令执行静态能力检查（未知参数模糊候选、输入/输出参数位置错放、滤镜链选项错误、编码器专属参数不兼容）+ 默认零副作用临时目录短链实测预检（`--static-only` 仅跑静态校验），
     并自动生成修正后的 `suggested_command`。
-- **`capabilities batch [query...]`**（JSON schema `onemoreffmpeg.capability-batch/v1`）：
+- **`capabilities batch [query...]`**（v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-batch/v1`）：
   - 覆盖全部能力查询种类，
     支持位置速写（`encoders,decoders`、`encoder=libx264,decoder=wmv3`、`[-bufsize|-crf]`、`"-vf yadif"`）、显式前缀（`list:`、`topic:`、`options:`、`common-args:`、`inspect:`、`all`）及可重复参数（`--list`、`--topic`、`--options`、`--common-args`、`--inspect`、`--all`），
     并保留 `demuxer=mov,mp4` 等名称内逗号；
@@ -169,7 +169,7 @@ JSON v1 契约保持不变，不暴露内部 `raw_stdout`。
 
 缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
 
-- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help-v2:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 JSON v1 契约完全透明；旧缓存自动刷新）；
+- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help-v2:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 v2 契约完全透明；旧缓存自动刷新）；
 - `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
 - 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。
