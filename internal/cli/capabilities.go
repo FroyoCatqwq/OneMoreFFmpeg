@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -170,17 +169,18 @@ func capabilitiesListCommand() *urfave.Command {
 		ArgsUsage: "<kind>",
 		Flags:     capabilitiesListFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
+			state, _ := completionStateFrom(ctx)
 			_, last := completionLastArgsCtx(ctx, cmd)
-			if strings.HasPrefix(last, "-") {
-				state, _ := completionStateFrom(ctx)
+			if strings.HasPrefix(last, "-") || cmd.NArg() > 0 {
 				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
-			for _, kind := range appcaps.CapabilityKinds() {
-				if last == "" || strings.HasPrefix(kind, last) {
-					_, _ = fmt.Fprintln(writerFor(cmd), kind)
-				}
+			kinds := appcaps.CapabilityKinds()
+			items := make([][2]string, 0, len(kinds))
+			for _, kind := range kinds {
+				items = append(items, [2]string{kind, "capability list: " + kind})
 			}
+			printCompletionItems(cmd, last, items)
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if cmd.NArg() != 1 {
@@ -207,9 +207,9 @@ func capabilitiesTopicCommand() *urfave.Command {
 		ArgsUsage: "<topic>",
 		Flags:     capabilitiesTopicFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
+			state, _ := completionStateFrom(ctx)
 			_, last := completionLastArgsCtx(ctx, cmd)
-			if strings.HasPrefix(last, "-") {
-				state, _ := completionStateFrom(ctx)
+			if strings.HasPrefix(last, "-") || cmd.NArg() > 0 || state.usedFlags["--topic"] {
 				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}
@@ -262,9 +262,9 @@ func capabilitiesOptionsCommand() *urfave.Command {
 		ArgsUsage: "[basic|long|full]",
 		Flags:     capabilitiesOptionsFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
+			state, _ := completionStateFrom(ctx)
 			_, last := completionLastArgsCtx(ctx, cmd)
-			if strings.HasPrefix(last, "-") {
-				state, _ := completionStateFrom(ctx)
+			if strings.HasPrefix(last, "-") || cmd.NArg() > 0 || state.usedFlags["--scope"] {
 				printCommandFlagsCompletion(cmd, last, state.usedFlags)
 				return
 			}

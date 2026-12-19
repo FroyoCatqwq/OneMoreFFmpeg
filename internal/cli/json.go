@@ -22,32 +22,6 @@ import (
 // `| head`) closed stdout early; Run exits 0 cleanly without polluting stderr.
 var errBrokenPipe = errors.New("broken pipe")
 
-func wantsJSON(args []string) bool {
-	value := false
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" {
-			break
-		}
-		name, _, hasEquals := strings.Cut(arg, "=")
-		if shouldSkipFlagValue(args, i, name, hasEquals) {
-			i++
-			continue
-		}
-		switch {
-		case arg == "--json" || arg == "-json":
-			value = true
-		case strings.HasPrefix(arg, "--json=") || strings.HasPrefix(arg, "-json="):
-			_, raw, _ := strings.Cut(arg, "=")
-			parsed, err := strconv.ParseBool(raw)
-			if err == nil {
-				value = parsed
-			}
-		}
-	}
-	return value
-}
-
 func wantsCompact(args []string) bool {
 	value := false
 	for i := 0; i < len(args); i++ {
@@ -89,20 +63,6 @@ func compactEnabled(cmd *urfave.Command) bool {
 		if cfg, ok := root.Metadata["config"].(config.Config); ok {
 			return cfg.Output.Compact
 		}
-	}
-	return false
-}
-
-func jsonEnabled(cmd *urfave.Command) bool {
-	if cmd == nil {
-		return false
-	}
-	if cmd.Bool("json") {
-		return true
-	}
-	root := cmd.Root()
-	if root != nil && root != cmd && root.Bool("json") {
-		return true
 	}
 	return false
 }
@@ -231,35 +191,16 @@ func v2OutputOptionsFrom(cmd *urfave.Command, format contractv2.WireFormat) v2Ou
 }
 
 // shouldEmitStderrProgress reports whether interactive/stage progress should be
-// emitted to stderr. Disabled under --json, --output-format, --quiet, or when
+// emitted to stderr. Disabled under --output-format, --quiet, or when
 // stdout is piped to an external consumer unless --log-level was explicitly passed.
 func shouldEmitStderrProgress(cmd *urfave.Command) bool {
-	if jsonEnabled(cmd) || v2FormatEnabled(cmd) || quietEnabled(cmd) {
+	if v2FormatEnabled(cmd) || quietEnabled(cmd) {
 		return false
 	}
 	if output.IsPipedOutput(writerFor(cmd)) && !isFlagSetInChain(cmd, "log-level") {
 		return false
 	}
 	return true
-}
-
-func encodeJSON(w io.Writer, value any) error {
-	// JSON encoding is owned by internal/output; the CLI never depends on a
-	// serialization library directly.
-	payload, err := output.EncodeJSON(value)
-	if err != nil {
-		return apperrors.New(apperrors.E7006, "stdout JSON serialization failed").WithCause(err.Error())
-	}
-	if _, err := w.Write(payload); err != nil {
-		if output.IsBrokenPipe(err) {
-			return errBrokenPipe
-		}
-		// Mark this specific error so writeFailure does not attempt a second
-		// stdout write (which would mix a partial object with an error object).
-		return apperrors.New(apperrors.E7006, "stdout JSON write failed").WithCause(err.Error()).
-			WithDetails(map[string]any{"stdout_write_started": true})
-	}
-	return nil
 }
 
 func writeResult(cmd *urfave.Command, command string, data any, human string) error {
@@ -274,34 +215,21 @@ func writeResult(cmd *urfave.Command, command string, data any, human string) er
 	} else if ok {
 		return writeResultV2(writerFor(cmd), command, data, v2OutputOptionsFrom(cmd, format))
 	}
-	if !jsonEnabled(cmd) {
-		opts := v2OutputOptionsFrom(cmd, "")
-		if hasV2HumanTransforms(opts) {
-			return writeHumanResultV2(writerFor(cmd), command, data, human, opts, compactEnabled(cmd))
-		}
-		rendered := human
-		if compactEnabled(cmd) {
-			rendered = output.CompactHumanOutput(human)
-		}
-		if _, err := fmt.Fprint(writerFor(cmd), rendered); err != nil {
-			if output.IsBrokenPipe(err) {
-				return errBrokenPipe
-			}
-			return apperrors.New(apperrors.E7006, "stdout write failed").WithCause(err.Error())
-		}
-		return nil
+	opts := v2OutputOptionsFrom(cmd, "")
+	if hasV2HumanTransforms(opts) {
+		return writeHumanResultV2(writerFor(cmd), command, data, human, opts, compactEnabled(cmd))
 	}
-	if v2OutputOptionsFrom(cmd, "").Where != "" {
-		return apperrors.New(apperrors.E1001,
-			"experimental --where requires --output-format json or ndjson (not deprecated legacy --json)").
-			WithCause("replace --json with --output-format json or --output-format ndjson (supports --detail compact|standard|full) when using --where")
+	rendered := human
+	if compactEnabled(cmd) {
+		rendered = output.CompactHumanOutput(human)
 	}
-	return encodeJSON(writerFor(cmd), model.Result{
-		Schema:  model.ResultSchema,
-		OK:      true,
-		Command: command,
-		Data:    data,
-	})
+	if _, err := fmt.Fprint(writerFor(cmd), rendered); err != nil {
+		if output.IsBrokenPipe(err) {
+			return errBrokenPipe
+		}
+		return apperrors.New(apperrors.E7006, "stdout write failed").WithCause(err.Error())
+	}
+	return nil
 }
 
 func errorObject(err error) model.ErrorObject {
@@ -329,25 +257,13 @@ func errorObject(err error) model.ErrorObject {
 	return obj
 }
 
-func writeFailure(stdout, stderr io.Writer, asJSON bool, err error) {
-	// Check the raw error BEFORE errorObject(err) contract validation: if an
-	// E7006 occurred after writing partial JSON to stdout, errorObject(err)
-	// degrading an oversized/credential-bearing cause into E9001 must NOT
-	// strip stdout_write_started and trigger a second stdout JSON write.
+func writeFailure(stderr io.Writer, err error) {
 	rawTyped := apperrors.From(err)
 	if rawTyped.Code == apperrors.E7006 && rawTyped.Details != nil && rawTyped.Details["stdout_write_started"] == true {
 		_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", rawTyped.Code, rawTyped.Message)
 		return
 	}
 	obj := errorObject(err)
-	if asJSON {
-		if writeErr := encodeJSON(stdout, obj); writeErr != nil {
-			if !errors.Is(writeErr, errBrokenPipe) && !output.IsBrokenPipe(writeErr) {
-				_, _ = fmt.Fprintln(stderr, "error: OMF-E7006: stdout JSON write failed")
-			}
-		}
-		return
-	}
 	if obj.Cause != "" {
 		_, _ = fmt.Fprintf(stderr, "error: %s: %s (cause: %s)\n", obj.Code, obj.Message, obj.Cause)
 	} else {

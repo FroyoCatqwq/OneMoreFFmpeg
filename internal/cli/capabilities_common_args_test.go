@@ -48,7 +48,7 @@ func TestCapabilitiesCommonArgsCLIAndHelpTopic(t *testing.T) {
 	require.Contains(t, outBuf.String(), "https://ffmpeg.org/ffmpeg-codecs.html#Codec-Options")
 
 	// 2. Stream-specifier `-c:v` in JSON validates against frozen capability-help/v1 contract.
-	optsCV, outCV, errCV := testOptions("capabilities", "common-args", "-c:v", "--dir", fake.Dir, "--no-cache", "--json")
+	optsCV, outCV, errCV := testOptions("capabilities", "common-args", "-c:v", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsCV), errCV.String())
 	var cvRes struct {
 		OK      bool                     `json:"ok"`
@@ -67,7 +67,7 @@ func TestCapabilitiesCommonArgsCLIAndHelpTopic(t *testing.T) {
 	require.True(t, cvRes.Data.Found)
 
 	// 3. `-c` after `common-args` queries FFmpeg's -c option instead of being eaten as --config.
-	optsC, outC, errC := testOptions("capabilities", "common-args", "-c", "--dir", fake.Dir, "--no-cache", "--json")
+	optsC, outC, errC := testOptions("capabilities", "common-args", "-c", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsC), errC.String())
 	var cRes struct {
 		Data model.CapabilityHelpData `json:"data"`
@@ -77,7 +77,7 @@ func TestCapabilitiesCommonArgsCLIAndHelpTopic(t *testing.T) {
 	require.True(t, cRes.Data.Found)
 
 	// 4. `common-args -crf --help-topic encoder=libx264` scopes query to libx264.
-	optsScoped, outScoped, errScoped := testOptions("capabilities", "common-args", "-crf", "--help-topic", "encoder=libx264", "--dir", fake.Dir, "--no-cache", "--json")
+	optsScoped, outScoped, errScoped := testOptions("capabilities", "common-args", "-crf", "--help-topic", "encoder=libx264", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsScoped), errScoped.String())
 	var scopedRes struct {
 		Data model.CapabilityHelpData `json:"data"`
@@ -88,7 +88,7 @@ func TestCapabilitiesCommonArgsCLIAndHelpTopic(t *testing.T) {
 	require.Len(t, scopedRes.Data.Options, 1)
 
 	// 5. Root `--help-topic common-args=-bufsize` works and preserves capability-help/v1 contract.
-	optsTopic, outTopic, errTopic := testOptions("capabilities", "--help-topic", "common-args=-bufsize", "--dir", fake.Dir, "--no-cache", "--json")
+	optsTopic, outTopic, errTopic := testOptions("capabilities", "--help-topic", "common-args=-bufsize", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsTopic), errTopic.String())
 	var topicRes struct {
 		Data model.CapabilityHelpData `json:"data"`
@@ -99,7 +99,7 @@ func TestCapabilitiesCommonArgsCLIAndHelpTopic(t *testing.T) {
 	require.True(t, topicRes.Data.Found)
 
 	// 6. Bracket multi-arg `[-bufsize|-probesize]` works via `common-args` and `--help-topic`.
-	optsMulti, outMulti, errMulti := testOptions("capabilities", "common-args", "[-bufsize|-probesize]", "--dir", fake.Dir, "--no-cache", "--json")
+	optsMulti, outMulti, errMulti := testOptions("capabilities", "common-args", "[-bufsize|-probesize]", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsMulti), errMulti.String())
 	var multiRes struct {
 		Data model.CapabilityHelpData `json:"data"`
@@ -131,49 +131,49 @@ func TestCapabilitiesCommonArgsValidationErrors(t *testing.T) {
 	}{
 		{
 			name:     "missing argument prompts for -arg",
-			args:     []string{"capabilities", "common-args", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "common-args", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E7001",
 			wantText: "-bufsize",
 		},
 		{
 			name:     "missing leading dash is rejected",
-			args:     []string{"capabilities", "common-args", "bufsize", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "common-args", "bufsize", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E7001",
 			wantText: "start with '-'",
 		},
 		{
 			name:     "multiple arguments are rejected",
-			args:     []string{"capabilities", "common-args", "-vf", "yadif", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "common-args", "-vf", "yadif", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E7001",
 			wantText: "common-args expects one expression",
 		},
 		{
 			name:     "embedded spaces in one argument are rejected",
-			args:     []string{"capabilities", "common-args", "-vf yadif", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "common-args", "-vf yadif", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E7001",
 			wantText: "single FFmpeg argument",
 		},
 		{
 			name:     "bare --help-topic common-args prompts for =-arg",
-			args:     []string{"capabilities", "--help-topic", "common-args", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "--help-topic", "common-args", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E2005",
 			wantText: "common-args=-bufsize",
 		},
 		{
 			name:     "empty bracket list is rejected",
-			args:     []string{"capabilities", "common-args", "[]", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "common-args", "[]", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E7001",
 			wantText: "[-args1|-args2]",
 		},
 		{
 			name:     "bracket list containing -vf yadif is rejected",
-			args:     []string{"capabilities", "common-args", "[-vf yadif|-crf]", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "common-args", "[-vf yadif|-crf]", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E7001",
 			wantText: "single FFmpeg argument",
 		},
 		{
 			name:     "bracket list entry missing dash is rejected",
-			args:     []string{"capabilities", "common-args", "[bufsize|-crf]", "--dir", fake.Dir, "--json"},
+			args:     []string{"capabilities", "common-args", "[bufsize|-crf]", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 			wantCode: "OMF-E7001",
 			wantText: "start with '-'",
 		},
@@ -184,11 +184,10 @@ func TestCapabilitiesCommonArgsValidationErrors(t *testing.T) {
 			opts, stdout, _ := testOptions(tc.args...)
 			code := appcli.Run(t.Context(), opts)
 			require.Equal(t, 2, code, stdout.String())
-			var errEnv model.ErrorObject
-			require.NoError(t, json.Unmarshal(stdout.Bytes(), &errEnv))
+			errEnv := parseV2Error(t, stdout.Bytes())
 			require.False(t, errEnv.OK)
-			require.Equal(t, tc.wantCode, errEnv.Code)
-			require.Contains(t, errEnv.Message, tc.wantText)
+			require.Equal(t, tc.wantCode, errEnv.Error.Code)
+			require.Contains(t, errEnv.Error.Message, tc.wantText)
 		})
 	}
 }

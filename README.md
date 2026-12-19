@@ -2,14 +2,14 @@
 
 > 统一管理 FFmpeg 发现、校验、下载、安装、环境变量、硬件画像与能力预检的跨平台 Go CLI。
 >
-> **当前稳定版**：`v1.3.5`（[`1.3.x CHANGELOG`](docs/releases/stable/1.3/CHANGELOG.md)） · **最新预览版（`master`）**：`v1.4.0-pre3`（[`1.4.x CHANGELOG`](docs/releases/prerelease/1.4/CHANGELOG.md)） · **全系列索引**：[`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md)
+> **当前稳定版**：`v1.3.5`（[`1.3.x CHANGELOG`](docs/releases/stable/1.3/CHANGELOG.md)） · **最新预览版（`master`）**：`v1.4.0-pre4`（[`1.4.x CHANGELOG`](docs/releases/prerelease/1.4/CHANGELOG.md)） · **全系列索引**：[`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md)
 
 | 项目 | 说明 |
 |---|---|
-| **仓库与产物** | <https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) |
+| **仓库与文档站** | <https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [在线文档站](https://froyocatqwq.github.io/OneMoreFFmpeg/) · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) |
 | **支持平台** | Windows 10 1809 / Server 2019+ (`amd64`, `x86-64-v2`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`) |
 | **默认来源** | Windows / Linux：`official`（FFmpeg-Builds `daily` 与实验性 `stable`）；macOS：`martin-riedl`（GPLv3 静态包）；均支持自定义 URL |
-| **外部契约** | 23 个一级命令 / `v1.4` `/v2`（`--output-format json\|ndjson\|cbor\|cbor-seq`，`[EXPERIMENTAL]` `--where` 动态过滤覆盖全命令与 `compact\|standard\|full`） / `/v1`（`--json` `[DEPRECATED]`） / 退出码 `0`·`1`·`2`·`130` |
+| **外部契约** | 23 个一级命令 / `v1.4` `/v2`（`--output-format json\|ndjson\|cbor\|cbor-seq`，`[EXPERIMENTAL]` `--where` 动态过滤覆盖全命令与 `compact\|standard\|full`）（已正式移除历史 `--json` v1 与 `--lae-compat`） / 退出码 `0`·`1`·`2`·`130` |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)） |
 
 ## 快速开始
@@ -47,7 +47,7 @@ one-more-ffmpeg update --apply                           # 自更新 OneMoreFFmp
 ## 核心能力概览
 
 - **发现与校验（`detect` / `validate`）**：自动扫描 `PATH`、环境变量、受管目录与常见路径，校验 `ffmpeg` / `ffprobe` / `ffplay` 三件套指纹。
-- **安装、升级与回滚（`resolve` / `download` / `install` / `upgrade` / `uninstall` / `one-install` / `one-uninstall` / `journal`）**：全程强制 SHA-256 校验，支持代理、镜像回退、HTTP/3、断点续传、版本化目录与事务回滚。
+- **安装、升级与回滚（`resolve` / `download` / `install` / `upgrade` / `uninstall` / `one-install` / `one-uninstall` / `journal`）**：全程强制 SHA-256 校验，支持自动识别系统代理（Windows/macOS）与标准代理环境变量（Linux）、动态测速镜像池（`--github-mirror fast`）、HTTP/3、断点续传、版本化目录与事务回滚。
 - **环境集成与补全（`env` / `completion` / `doctor` / `update`）**：Windows 原生 NTFS 硬链接别名 + HKCU/HKLM `PATH`，
   Linux/macOS `~/.local/bin` shims + 多 Shell 配置，支持 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 动态补全。
 - **19 项能力与参数诊断（`capabilities`）**：完整可读标志表、原生表格解释、官方文档锚点、`topic` / `options` / `common-args` / `inspect` / `batch` / `check-args`。

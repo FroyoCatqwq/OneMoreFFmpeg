@@ -419,7 +419,7 @@ github.com/sethvargo/go-retry
 
 ## 8. 当前实际依赖（v1.3.4，权威）
 
-以 `go.mod` 与 [`THIRD_PARTY_NOTICES.md`](../../../THIRD_PARTY_NOTICES.md) 为准（共 **38 个直接依赖 + 28 个间接依赖 = 66 个非主模块**）；
+以 `go.mod` 与 `THIRD_PARTY_NOTICES.md` 为准（共 **38 个直接依赖 + 28 个间接依赖 = 66 个非主模块**）；
 
 许可证全文见 `third_party/licenses/`。
 

@@ -44,7 +44,7 @@ func TestInstallDryRunJSON(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.json")
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 
-	code, object, out := runJSON(t, "install", "--release", path, "--json")
+	code, object, out := runJSON(t, "install", "--release", path, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
 	require.Equal(t, model.InstallSchema, data["schema"])
@@ -57,23 +57,23 @@ func TestInstallDryRunJSON(t *testing.T) {
 func TestEnvStatusAndDoctorJSON(t *testing.T) {
 	phase4Home(t)
 
-	code, object, out := runJSON(t, "env", "status", "--json")
+	code, object, out := runJSON(t, "env", "status", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
-	require.Equal(t, model.EnvStatusSchema, data["schema"])
+	require.Equal(t, "omf.env/v2", object["schema"])
 	require.Equal(t, "missing", data["current_type"])
 
-	code, object, out = runJSON(t, "doctor", "--json")
+	code, object, out = runJSON(t, "doctor", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	report := object["data"].(map[string]any)
-	require.Equal(t, model.DoctorSchema, report["schema"])
+	require.Equal(t, "omf.doctor/v2", object["schema"])
 	require.Equal(t, false, report["healthy"])
 	require.Len(t, report["checks"], 6)
 }
 
 func TestEnvSetDryRunAndUninstallDryRun(t *testing.T) {
 	home := phase4Home(t)
-	code, object, out := runJSON(t, "env", "set", "--json")
+	code, object, out := runJSON(t, "env", "set", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
 	require.Equal(t, true, data["dry_run"])
@@ -83,7 +83,7 @@ func TestEnvSetDryRunAndUninstallDryRun(t *testing.T) {
 	root := filepath.Join(home, "apps", "btbn", "tag", strings.Repeat("a", 16))
 	require.NoError(t, os.MkdirAll(root, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "install.json"), []byte(`{"schema":"onemoreffmpeg.install-record/v1"}`), 0o644))
-	code, object, out = runJSON(t, "uninstall", "--root", root, "--json")
+	code, object, out = runJSON(t, "uninstall", "--root", root, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	require.Equal(t, true, object["data"].(map[string]any)["dry_run"])
 	require.DirExists(t, root)
@@ -113,9 +113,9 @@ func TestInstallRejectsNonfreeWithoutConsent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.json")
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 
-	code, object, _ := runJSON(t, "install", "--release", path, "--json")
+	code, object, _ := runJSON(t, "install", "--release", path, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7001", object["code"])
+	require.Equal(t, "OMF-E7001", v2ErrCode(object))
 }
 
 func TestInstallSystemApplyRequiresElevation(t *testing.T) {
@@ -142,9 +142,9 @@ func TestInstallSystemApplyRequiresElevation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.json")
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 
-	code, object, _ := runJSON(t, "install", "--release", path, "--system", "--apply", "--json")
+	code, object, _ := runJSON(t, "install", "--release", path, "--system", "--apply", "--output-format", "json", "--detail", "full")
 	if code != 0 {
 		require.Equal(t, 2, code)
-		require.Equal(t, "OMF-E6003", object["code"])
+		require.Equal(t, "OMF-E6003", v2ErrCode(object))
 	}
 }

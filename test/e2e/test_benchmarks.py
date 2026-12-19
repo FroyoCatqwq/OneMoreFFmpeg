@@ -9,7 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_result
 
 pytestmark = [pytest.mark.benchmark, pytest.mark.e2e]
@@ -17,7 +16,7 @@ pytestmark = [pytest.mark.benchmark, pytest.mark.e2e]
 
 def test_bench_cli_version_json(benchmark, cli):
     def _run():
-        res = cli.run("version", "--json")
+        res = cli.run("version", "--output-format", "json", "--detail", "full")
         assert_result(res, "version", "onemoreffmpeg.version/v1")
         return res
 
@@ -26,7 +25,7 @@ def test_bench_cli_version_json(benchmark, cli):
 
 def test_bench_provider_list_json(benchmark, cli):
     def _run():
-        res = cli.run("provider", "list", "--json")
+        res = cli.run("provider", "list", "--output-format", "json", "--detail", "full")
         assert_result(res, "provider.list", "onemoreffmpeg.provider-list/v1")
         return res
 
@@ -44,13 +43,13 @@ def test_bench_capabilities_formats_warm_cache(benchmark, cli, fake_trio: Path):
     )
     # Prime cache before measuring warm path.
     assert_result(
-        cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", "mkv", "--json", env=env),
+        cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", "mkv", "--output-format", "json", "--detail", "full", env=env),
         "capabilities",
         "onemoreffmpeg.capability-list/v1",
     )
 
     def _run():
-        res = cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", "mkv", "--json", env=env)
+        res = cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", "mkv", "--output-format", "json", "--detail", "full", env=env)
         assert_result(res, "capabilities", "onemoreffmpeg.capability-list/v1")
         return res
 

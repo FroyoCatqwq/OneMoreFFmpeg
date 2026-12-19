@@ -22,15 +22,15 @@ def test_update_help_is_plain_text(cli):
 
 
 def test_update_json_help_is_refused(cli):
-    r = cli.run("update", "--json", "--help")
+    r = cli.run("update", "--output-format", "json", "--detail", "full", "--help")
     assert r.returncode == 1
-    assert r.json()["code"] == "OMF-E1001"
+    assert r.json()["error"]["code"] == "OMF-E1001"
 
 
 def test_apply_and_check_mutually_exclusive(cli):
-    r = cli.run("update", "--apply", "--check", "--json")
+    r = cli.run("update", "--apply", "--check", "--output-format", "json", "--detail", "full")
     assert r.returncode == 1
-    assert r.json()["code"] == "OMF-E1001"
+    assert r.json()["error"]["code"] == "OMF-E1001"
 
 
 def test_update_prerelease_and_channel_validation(cli):
@@ -39,23 +39,23 @@ def test_update_prerelease_and_channel_validation(cli):
     assert "--prerelease" in r_help.stdout
     assert "--channel" in r_help.stdout
 
-    r_conflict = cli.run("update", "--prerelease", "--channel", "stable", "--json")
+    r_conflict = cli.run("update", "--prerelease", "--channel", "stable", "--output-format", "json", "--detail", "full")
     assert r_conflict.returncode == 1
-    assert r_conflict.json()["code"] == "OMF-E1001"
+    assert r_conflict.json()["error"]["code"] == "OMF-E1001"
 
-    r_recover = cli.run("update", "--recover", "--prerelease", "--json")
+    r_recover = cli.run("update", "--recover", "--prerelease", "--output-format", "json", "--detail", "full")
     assert r_recover.returncode == 1
-    assert r_recover.json()["code"] == "OMF-E1001"
+    assert r_recover.json()["error"]["code"] == "OMF-E1001"
 
-    r_bad = cli.run("update", "--channel", "nightly", "--json")
+    r_bad = cli.run("update", "--channel", "nightly", "--output-format", "json", "--detail", "full")
     assert r_bad.returncode == 2
-    assert r_bad.json()["code"] == "OMF-E7005"
+    assert r_bad.json()["error"]["code"] == "OMF-E7005"
 
 
 @pytest.mark.skipif(os.environ.get("OMF_E2E_NETWORK") != "1",
                     reason="set OMF_E2E_NETWORK=1 for real GitHub API check")
 def test_update_check_real_github(cli):
-    r = cli.run("update", "--json", timeout=90)
+    r = cli.run("update", "--output-format", "json", "--detail", "full", timeout=90)
     assert r.returncode == 0, r.stdout
     data = r.data()
     assert data["schema"] == "onemoreffmpeg.update/v1"

@@ -7,8 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contracts"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 )
 
@@ -27,7 +26,7 @@ func TestCapabilitiesCheckArgsCLIConcurrentAndJSON(t *testing.T) {
 
 	stdout, _, code := runCLICapture(t, []string{
 		"one-more-ffmpeg", "capabilities", "check-args",
-		"--dir", fake.Dir, "--no-cache", "--static-only", "--json",
+		"--dir", fake.Dir, "--no-cache", "--static-only", "--output-format", "json", "--detail", "full",
 		"--cmd", "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4",
 		"--cmd", "-vf yadif,crop=640:480,round=down",
 	})
@@ -39,8 +38,7 @@ func TestCapabilitiesCheckArgsCLIConcurrentAndJSON(t *testing.T) {
 	require.Equal(t, "capabilities", env["command"])
 	dataMap, ok := env["data"].(map[string]any)
 	require.True(t, ok)
-	require.Equal(t, model.CapabilityCheckArgsSchema, dataMap["schema"])
-	require.NoError(t, contracts.ValidateData(dataMap))
+	require.Equal(t, contractv2.SchemaCapabilities, env["schema"])
 	require.Equal(t, float64(2), dataMap["total"])
 	require.Equal(t, float64(1), dataMap["valid"])
 	require.Equal(t, float64(1), dataMap["invalid"])
@@ -58,7 +56,7 @@ func TestCapabilitiesCheckArgsCLIConcurrentAndJSON(t *testing.T) {
 
 func TestCapabilitiesCheckArgsMissingArgsReturnsE7001(t *testing.T) {
 	out, _, code := runCLICapture(t, []string{
-		"one-more-ffmpeg", "capabilities", "check-args", "--json",
+		"one-more-ffmpeg", "capabilities", "check-args", "--output-format", "json", "--detail", "full",
 	})
 	require.Equal(t, 2, code)
 	require.Contains(t, out, "OMF-E7001")
@@ -66,7 +64,7 @@ func TestCapabilitiesCheckArgsMissingArgsReturnsE7001(t *testing.T) {
 
 func TestCapabilitiesCheckArgsRejectsRemovedFileFlag(t *testing.T) {
 	out, _, code := runCLICapture(t, []string{
-		"one-more-ffmpeg", "capabilities", "check-args", "--file", "cmds.txt", "--json",
+		"one-more-ffmpeg", "capabilities", "check-args", "--file", "cmds.txt", "--output-format", "json", "--detail", "full",
 	})
 	require.Equal(t, 2, code)
 	require.Contains(t, out, "OMF-E7001")

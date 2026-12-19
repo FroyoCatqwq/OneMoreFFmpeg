@@ -252,7 +252,7 @@ func planWindowsSelfShim(opts ApplyOptions, add bool, plan *envPlan) {
 }
 
 func planWindowsVars(store platform.EnvStore, opts ApplyOptions, add bool, plan *envPlan) error {
-	for _, name := range managedVariables(opts.LAECompat) {
+	for _, name := range managedVariables() {
 		previous, exists, err := store.Get(name)
 		if err != nil {
 			return err

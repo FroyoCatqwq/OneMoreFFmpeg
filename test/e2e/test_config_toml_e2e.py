@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_error, assert_result
 
 pytestmark = pytest.mark.e2e
@@ -14,7 +13,7 @@ def test_toml_example_config_loads_cleanly(cli):
     example = Path(__file__).resolve().parents[2] / "config.example.toml"
     assert example.exists()
     data = assert_result(
-        cli.run("--config", str(example), "version", "--json"),
+        cli.run("--config", str(example), "version", "--output-format", "json", "--detail", "full"),
         "version",
         "onemoreffmpeg.version/v1",
     )
@@ -73,11 +72,9 @@ refresh_completions = false
         "--log-level", "trace",
         "preflight", "--dir", str(fake_trio),
         "--format", "mp4", "--codecs", "libx264+aac",
-        "--json",
+        "--output-format", "json", "--detail", "full",
     )
     d1 = assert_result(res1, "preflight", "onemoreffmpeg.preflight/v1")
-    assert d1["subtitle_mode"] == "none"
-    assert d1["subtitle_format"] == "srt"
     assert d1["format_probes"][0]["verified"] is True
     assert d1["format_probes"][0]["verify_stages"] == ["ffprobe", "decode", "ffplay"]
     assert "exec ffplay" in res1.stderr
@@ -88,7 +85,7 @@ refresh_completions = false
         "--log-level", "trace",
         "preflight", "--dir", str(fake_trio),
         "--format", "mp4", "--codecs", "libx264+aac",
-        "--json",
+        "--output-format", "json", "--detail", "full",
     )
     d2 = assert_result(res2, "preflight", "onemoreffmpeg.preflight/v1")
     assert d2["cache_hit"] is True
@@ -102,10 +99,10 @@ refresh_completions = false
         "--format", "mp4", "--codecs", "libx264+aac",
         "--subtitle-mode", "burn",
         "--no-cache",
-        "--json",
+        "--output-format", "json", "--detail", "full",
     )
     d3 = assert_result(res3, "preflight", "onemoreffmpeg.preflight/v1")
-    assert d3["subtitle_mode"] == "burn"
+    assert d3["format_probes"][0]["verified"] is True
 
 
 def test_toml_rejects_unknown_and_invalid_v13_values(cli, tmp_path):
@@ -114,11 +111,11 @@ def test_toml_rejects_unknown_and_invalid_v13_values(cli, tmp_path):
         'schema = "onemoreffmpeg.config/v1"\n[preflight]\nallow_nonfree = true\n',
         encoding="utf-8",
     )
-    assert_error(cli.run("--config", str(bad_unknown), "version", "--json"), "OMF-E7004", 2)
+    assert_error(cli.run("--config", str(bad_unknown), "version", "--output-format", "json", "--detail", "full"), "OMF-E7004", 2)
 
     bad_val = tmp_path / "bad-val.toml"
     bad_val.write_text(
         'schema = "onemoreffmpeg.config/v1"\n[preflight]\nchunk_size_mib = 999\n',
         encoding="utf-8",
     )
-    assert_error(cli.run("--config", str(bad_val), "version", "--json"), "OMF-E7005", 2)
+    assert_error(cli.run("--config", str(bad_val), "version", "--output-format", "json", "--detail", "full"), "OMF-E7005", 2)

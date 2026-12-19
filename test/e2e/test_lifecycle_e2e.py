@@ -4,11 +4,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
 import zipfile
+from pathlib import Path
 
 import pytest
-
 from helpers import ERROR_SCHEMA, assert_error, assert_result, host_target
 
 pytestmark = pytest.mark.e2e
@@ -17,12 +16,12 @@ pytestmark = pytest.mark.e2e
 def test_provider_add_apply(cli):
     data = assert_result(
         cli.run("provider", "add", "--id", "e2e-applied", "--url", "https://example.invalid/x.zip",
-                "--sha256", "a" * 64, "--apply", "--json"),
+                "--sha256", "a" * 64, "--apply", "--output-format", "json", "--detail", "full"),
         "provider.add", "onemoreffmpeg.provider-add/v1",
     )
     assert data["status"] == "added"
     assert (cli.data_root / "providers.toml").exists()
-    listed = assert_result(cli.run("provider", "list", "--json"),
+    listed = assert_result(cli.run("provider", "list", "--output-format", "json", "--detail", "full"),
                            "provider.list", "onemoreffmpeg.provider-list/v1")
     assert "e2e-applied" in {p["id"] for p in listed["providers"]}
 
@@ -37,7 +36,7 @@ def test_download_rejects_offline_release_with_provider_flag(cli, tmp_path: Path
         "asset_sha256": "a" * 64, "variant": "gpl", "linkage": "static",
         "target": "win64", "license_hint": "gpl", "redistributable": True,
     }), encoding="utf-8")
-    result = cli.run("download", "--release", str(release), "--provider", "custom", "--json")
+    result = cli.run("download", "--release", str(release), "--provider", "custom", "--output-format", "json", "--detail", "full")
     assert_error(result, "OMF-E1001", 1)
 
 
@@ -51,7 +50,7 @@ def test_install_rejects_short_sha(cli, tmp_path: Path):
         "asset_sha256": "abcd", "variant": "gpl", "linkage": "static",
         "target": "win64", "license_hint": "gpl", "redistributable": True,
     }), encoding="utf-8")
-    result = cli.run("install", "--release", str(release), "--json")
+    result = cli.run("install", "--release", str(release), "--output-format", "json", "--detail", "full")
     assert result.returncode == 2
     assert result.json()["schema"] == ERROR_SCHEMA
 
@@ -90,7 +89,7 @@ def test_upgrade_save_old_delete_old_and_uninstall_by_detect_id(cli, fake_trio: 
     rel3, arch3 = make_release("v3")
 
     inst1 = assert_result(
-        cli.run("one-key-install-ffmpeg", "--no-env", "--release", str(rel1), "--artifact", str(arch1), "--json"),
+        cli.run("one-key-install-ffmpeg", "--no-env", "--release", str(rel1), "--artifact", str(arch1), "--output-format", "json", "--detail", "full"),
         "one-key-install-ffmpeg",
         "onemoreffmpeg.install/v1",
     )
@@ -98,7 +97,7 @@ def test_upgrade_save_old_delete_old_and_uninstall_by_detect_id(cli, fake_trio: 
     assert root1.is_dir()
 
     up2 = assert_result(
-        cli.run("upgrade", "--save-old", "--no-env", "--release", str(rel2), "--artifact", str(arch2), "--json"),
+        cli.run("upgrade", "--save-old", "--no-env", "--release", str(rel2), "--artifact", str(arch2), "--output-format", "json", "--detail", "full"),
         "upgrade",
         "onemoreffmpeg.upgrade/v1",
     )
@@ -109,7 +108,7 @@ def test_upgrade_save_old_delete_old_and_uninstall_by_detect_id(cli, fake_trio: 
     assert root1.is_dir()
     assert root2.is_dir()
 
-    det = assert_result(cli.run("detect", "--no-path", "--no-env", "--json"), "detect", "onemoreffmpeg.detect/v1")
+    det = assert_result(cli.run("detect", "--no-path", "--no-env", "--output-format", "json", "--detail", "full"), "detect", "onemoreffmpeg.detect/v1")
     v1_detect_id = None
     for item in det["installations"]:
         if Path(item["root_dir"]).parent.resolve() == root1.resolve():
@@ -118,7 +117,7 @@ def test_upgrade_save_old_delete_old_and_uninstall_by_detect_id(cli, fake_trio: 
     assert v1_detect_id, f"expected detect to find v1 at {root1}, got {det['installations']}"
 
     un1 = assert_result(
-        cli.run("uninstall", "--installation-id", v1_detect_id, "--purge", "--apply", "--json"),
+        cli.run("uninstall", "--installation-id", v1_detect_id, "--purge", "--apply", "--output-format", "json", "--detail", "full"),
         "uninstall",
         "onemoreffmpeg.uninstall/v1",
     )
@@ -128,7 +127,7 @@ def test_upgrade_save_old_delete_old_and_uninstall_by_detect_id(cli, fake_trio: 
     assert root2.is_dir()
 
     up3 = assert_result(
-        cli.run("upgrade", "--no-env", "--release", str(rel3), "--artifact", str(arch3), "--json"),
+        cli.run("upgrade", "--no-env", "--release", str(rel3), "--artifact", str(arch3), "--output-format", "json", "--detail", "full"),
         "upgrade",
         "onemoreffmpeg.upgrade/v1",
     )
@@ -140,7 +139,7 @@ def test_upgrade_save_old_delete_old_and_uninstall_by_detect_id(cli, fake_trio: 
     assert root3.is_dir()
 
     up_same = assert_result(
-        cli.run("upgrade", "--no-env", "--release", str(rel3), "--artifact", str(arch3), "--json"),
+        cli.run("upgrade", "--no-env", "--release", str(rel3), "--artifact", str(arch3), "--output-format", "json", "--detail", "full"),
         "upgrade",
         "onemoreffmpeg.upgrade/v1",
     )

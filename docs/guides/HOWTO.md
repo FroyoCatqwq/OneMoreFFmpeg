@@ -1,8 +1,8 @@
 # 新手上手指南（HOWTO）
 
-> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre3`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
+> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre4`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md)
 >
-> 照着「最短正确流程」走一遍即可用上 `ffmpeg`；如果遇到「装完了却 `ffmpeg: command not found`」，请直接跳到 [§7 排错](#7-为什么装完了-ffmpeg-还是找不到)。
+> 照着「最短正确流程」走一遍即可用上 `ffmpeg`；如果遇到「装完了却 `ffmpeg: command not found`」，请直接跳到下文 **§7 为什么装完了 ffmpeg 还是找不到**。
 
 ## 1. 先搞清楚：这个工具是什么
 
@@ -18,7 +18,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
-> - **裸二进制**（以 `v1.4.0-pre3` 为例：`one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe` / `linux-amd64` / `linux-arm64` / `darwin-arm64`；稳定版将版本号替换为 `v1.3.5`）：开箱即用，
+> - **裸二进制**（以 `v1.4.0-pre4` 为例：`one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe` / `linux-amd64` / `linux-arm64` / `darwin-arm64`；稳定版将版本号替换为 `v1.3.5`）：开箱即用，
 > 且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
 > - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md`、`config.example.toml` 外，
 > 完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CONFIGURATION.md`、`CHANGELOG.md`、`SERIES_CHANGELOG.md`）与 `man/one-more-ffmpeg.1`，
@@ -42,13 +42,13 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ## 2. 最短正确流程（Linux / macOS）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.4.0-pre3-linux-amd64`、
-`one-more-ffmpeg-v1.4.0-pre3-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.4.0-pre3-darwin-arm64`（稳定版将版本号替换为 `v1.3.5`）。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.4.0-pre4-linux-amd64`、
+`one-more-ffmpeg-v1.4.0-pre4-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.4.0-pre4-darwin-arm64`（稳定版将版本号替换为 `v1.3.5`）。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.4.0-pre3-linux-amd64
-alias omf=./one-more-ffmpeg-v1.4.0-pre3-linux-amd64
+chmod +x one-more-ffmpeg-v1.4.0-pre4-linux-amd64
+alias omf=./one-more-ffmpeg-v1.4.0-pre4-linux-amd64
 
 # 1) 确认能跑
 omf version
@@ -63,7 +63,7 @@ omf one-install
 # omf one-install --track stable
 
 # 或标准分步流程：解析默认内置来源（Linux 默认 official，macOS 默认 martin-riedl），自动匹配当前平台 target。
-omf resolve --json > release.json
+omf resolve --output-format json > release.json
 omf download --release release.json
 omf install --release release.json --apply
 # 期望最后几行：
@@ -97,11 +97,11 @@ one-more-ffmpeg doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe`（稳定版为 `v1.3.5`），在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe`（稳定版为 `v1.3.5`），在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -110,7 +110,7 @@ Rename-Item .\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe omf.exe
 .\omf.exe completion install
 
 # 或分步执行：
-# .\omf.exe resolve --json | Out-File -Encoding utf8 release.json
+# .\omf.exe resolve --output-format json | Out-File -Encoding utf8 release.json
 # .\omf.exe download --release release.json
 # .\omf.exe install --release release.json --apply
 
@@ -227,7 +227,7 @@ one-more-ffmpeg completion uninstall  # 不想要时一键干净移除
 **解决**：
 ```bash
 omf doctor                 # 若 current_exists: false，说明没装好
-omf resolve --json > release.json && omf download --release release.json && omf install --release release.json --apply  # 重新装
+omf resolve --output-format json > release.json && omf download --release release.json && omf install --release release.json --apply  # 重新装
 omf env set --apply        # 确保 PATH 接好
 # 开新终端再试
 ```
@@ -267,9 +267,9 @@ omf install --release release.json --apply --force  # 再干净地装一次
 在 macOS 14+ Apple Silicon 使用内置 **martin-riedl** provider（GPLv3 静态构建；Linux 亦可选 `--provider martin-riedl --allow-nonfree`），无需注册：
 
 ```bash
-omf resolve --json > release.json                      # 默认 daily 快照
-omf resolve --track stable --json > release-stable.json # 实验性：上游最新稳定版（与 daily 互斥；已装对立轨道时需用 upgrade --track 切换或先 one-uninstall）
-omf resolve --target linuxarm64 --json > release.json  # 明确平台（win64/linux64/linuxarm64/macos-arm64）
+omf resolve --output-format json > release.json                      # 默认 daily 快照
+omf resolve --track stable --output-format json > release-stable.json # 实验性：上游最新稳定版（与 daily 互斥；已装对立轨道时需用 upgrade --track 切换或先 one-uninstall）
+omf resolve --target linuxarm64 --output-format json > release.json  # 明确平台（win64/linux64/linuxarm64/macos-arm64）
 omf download --release release.json
 omf install --release release.json --apply
 ```
@@ -284,7 +284,7 @@ omf install --release release.json --apply
 
 ```bash
 omf provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply
-omf resolve --provider my-ffmpeg --json > release.json
+omf resolve --provider my-ffmpeg --output-format json > release.json
 omf download --release release.json
 omf install --release release.json --apply
 ```
@@ -302,7 +302,7 @@ omf upgrade --track stable                 # 从 daily 切换到上游稳定版�
 omf upgrade --track daily                  # 从 stable 切换回每日构建版
 
 # 或手动分步装新版本（也会自动把 current 切过去）
-omf resolve --json > release.json && omf download --release release.json && omf install --release release.json --apply
+omf resolve --output-format json > release.json && omf download --release release.json && omf install --release release.json --apply
 
 # 卸载当前或指定版本（默认移入 quarantine，可恢复；加 --purge 彻底删除）
 omf uninstall --apply                                       # 自动定位 active current 或唯一托管安装
@@ -357,7 +357,7 @@ omf update --prerelease          # 同时检查预览版（Prerelease）与正�
 omf update --apply               # 下载新版、校验 SHA-256、原子替换当前程序
 omf update --prerelease --apply  # 升级到最新预览版或正式版（已是预览版时默认自动跟踪）
 omf update --recover             # 崩溃中断后的恢复与遗留 .old 清理
-omf update --json                # 机器可读输出；外部程序据此决定是否提示用户（含 channel / prerelease / changelog_url / release_url）
+omf update --output-format json                # 机器可读输出；外部程序据此决定是否提示用户（含 channel / prerelease / changelog_url / release_url）
 ```
 
 - 替换程序时若失败会自动回滚到旧版，不会把工具弄坏；
@@ -370,13 +370,13 @@ omf update --json                # 机器可读输出；外部程序据此决定
 
 > 下载 FFmpeg 或 CLI 更新包时，如果终端是交互式的会使用 `vbauerster/mpb/v8` 渲染动画进度条（含百分比、速率与 ETA）；
 >
-> 在 CI、`--json`、`--quiet` 或输出被重定向（pipe）时改为纯文本阶段日志或不输出，stdout 始终只有 JSON。
+> 在 CI、结构化输出（`--output-format json|ndjson|cbor|cbor-seq`）、`--quiet` 或输出被重定向（pipe）时改为纯文本阶段日志或不输出，stdout 始终只有 JSON。
 
 ---
 
 ## 12. v1.4 新特性速览：结构化输出 v2、实验性过滤与分页
 
-从 `v1.4.0` 预览版起，旧版 `--json`（v1 契约）已标记为 **`[DEPRECATED]`**，推荐使用面向脚本与 Agent 的 **v2 输出管线**（`--output-format`、`--detail`、`--where`、`--limit`、`--cursor`、`--output`）。
+从 `v1.4.0-pre4` 起，历史 `--json`（v1 契约）与 `--lae-compat` 已正式移除，全面使用面向脚本与 Agent 的 **v2 输出管线**（`--output-format`、`--detail`、`--where`、`--limit`、`--cursor`、`--output`）。
 其中 **`--where` 当前为 `[EXPERIMENTAL]` 实验性功能**，支持在 `--output-format json|ndjson` 下搭配全部三档 `--detail compact|standard|full`（默认 `compact`），对任意 v2 命令的实际输出 JSON/NDJSON 动态过滤（含嵌套子字段与真值表达式；人类 `text` 模式请用 `--match` / `--flags` / `--status`），完整语法见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)：
 
 ```bash

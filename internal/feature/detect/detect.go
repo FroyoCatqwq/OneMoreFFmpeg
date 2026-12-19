@@ -218,7 +218,7 @@ func (d *Detector) Detect(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	if !opts.NoEnv {
-		for _, name := range []string{"ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR", "LAE_FFMPEG_DIR"} {
+		for _, name := range []string{"ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR"} {
 			if value := strings.TrimSpace(os.Getenv(name)); value != "" {
 				_ = s.addPath(value, sourceEnv, false, map[string]any{"env_var": name})
 			}

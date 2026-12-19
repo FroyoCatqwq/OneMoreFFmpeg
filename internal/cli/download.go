@@ -153,12 +153,12 @@ func loadReleaseFile(path string) (model.Release, error) {
 		return model.Release{}, apperrors.New(apperrors.E7007, "release file cannot be read").WithCause(err.Error())
 	}
 	raw = normalizeJSONInput(raw)
-	// Accept either a raw release object or a `resolve --json` result wrapper.
+	// Accept either a raw release object or a `resolve --output-format json` v2 envelope.
 	var envelope struct {
 		Schema string          `json:"schema"`
 		Data   json.RawMessage `json:"data"`
 	}
-	if err := json.Unmarshal(raw, &envelope); err == nil && envelope.Schema == model.ResultSchema && len(envelope.Data) > 0 {
+	if err := json.Unmarshal(raw, &envelope); err == nil && strings.HasPrefix(envelope.Schema, "omf.") && len(envelope.Data) > 0 {
 		raw = envelope.Data
 	}
 	var release model.Release

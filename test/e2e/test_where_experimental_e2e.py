@@ -20,11 +20,10 @@ from typing import Any
 import jsonschema
 import orjson
 import pytest
-from deepdiff import DeepDiff
-from hypothesis import HealthCheck, given, settings, strategies as st
-
 from conftest import CLIRunner
-
+from deepdiff import DeepDiff
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 V2_ENVELOPE_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -195,7 +194,6 @@ def test_where_unmatched_document_null_and_empty_ndjson(cli: CLIRunner) -> None:
     "extra_args",
     [
         ("--output-format", "text"),
-        ("--json",),
         ("--output-format", "cbor"),
         ("--output-format", "cbor-seq"),
     ],
@@ -279,13 +277,13 @@ def test_hypothesis_capabilities_where_matches_python_reference(
 
 
 def test_help_and_usage_mark_experimental_and_deprecated(cli: CLIRunner) -> None:
-    """Verify --help and --usage clearly mark --where as [EXPERIMENTAL] and --json as [DEPRECATED]."""
+    """Verify --help and --usage mark --where as [EXPERIMENTAL] and no longer expose removed --json."""
     help_res = cli.run("--help")
     assert help_res.returncode == 0
     assert "[EXPERIMENTAL]" in help_res.stdout
-    assert "[DEPRECATED]" in help_res.stdout
+    assert "--json" not in help_res.stdout
 
     usage_res = cli.run("--usage")
     assert usage_res.returncode == 0
     assert "[EXPERIMENTAL]" in usage_res.stdout
-    assert "[DEPRECATED]" in usage_res.stdout
+    assert "--json" not in usage_res.stdout

@@ -44,11 +44,11 @@
 
 ```bash
 # macOS Apple Silicon（自动默认 martin-riedl，GPLv3）
-one-more-ffmpeg resolve --json > release.json
+one-more-ffmpeg resolve --output-format json > release.json
 one-more-ffmpeg one-install --track stable
 
 # Linux 可选使用 martin-riedl（含 nonfree 组件，需显式授权）
-one-more-ffmpeg resolve --provider martin-riedl --track stable --allow-nonfree --json
+one-more-ffmpeg resolve --provider martin-riedl --track stable --allow-nonfree --output-format json
 ```
 
 ## 3. 每日构建版（daily）与稳定版（stable）互斥切换规则与宿主机平台校验
@@ -76,8 +76,8 @@ one-more-ffmpeg resolve --provider martin-riedl --track stable --allow-nonfree -
 one-more-ffmpeg provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply
 # 目录模式
 one-more-ffmpeg provider add --id my-mirror --mode directory --name ffmpeg --url https://example.invalid/ffmpeg/ --apply
-one-more-ffmpeg provider list --json
-one-more-ffmpeg resolve --provider my-ffmpeg --json > release.json
+one-more-ffmpeg provider list --output-format json
+one-more-ffmpeg resolve --provider my-ffmpeg --output-format json > release.json
 ```
 
 - 归档格式支持 `zip` / `tar.xz` / `tar.gz` / `tgz` / `tar.zst`；
@@ -87,8 +87,8 @@ one-more-ffmpeg resolve --provider my-ffmpeg --json > release.json
 ## 5. 共享流程、校验来源与安全约束
 
 ```bash
-one-more-ffmpeg resolve --json > release.json                  # 默认 official（macOS 默认 martin-riedl）
-one-more-ffmpeg resolve --track stable --json > release.json   # 实验性稳定版
+one-more-ffmpeg resolve --output-format json > release.json                  # 默认 official（macOS 默认 martin-riedl）
+one-more-ffmpeg resolve --track stable --output-format json > release.json   # 实验性稳定版
 one-more-ffmpeg download --release release.json                # 强制 SHA-256 校验（含 companion_assets）
 one-more-ffmpeg install --release release.json --apply         # 校验宿主机平台与轨道无冲突后安装并自动配置 env（切换对立轨道请用 upgrade --track）
 ```

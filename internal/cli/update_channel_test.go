@@ -54,18 +54,18 @@ func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {
 	), 0o600))
 
 	// 1) Stable build default check ignores prerelease.
-	opts, out, _ := testOptions("--config", cfgPath, "update", "--json")
+	opts, out, _ := testOptions("--config", cfgPath, "update", "--output-format", "json", "--detail", "full")
 	opts.Version = buildinfo.Info{Version: "1.2.13"}
 	require.Equal(t, 0, appcli.Run(t.Context(), opts))
 	var env map[string]any
 	require.NoError(t, json.Unmarshal(out.Bytes(), &env))
 	data := env["data"].(map[string]any)
-	require.Equal(t, model.UpdateSchema, data["schema"])
+	require.Equal(t, "omf.update/v2", env["schema"])
 	require.Equal(t, "stable", data["channel"])
 	require.Equal(t, false, data["update_available"])
 
 	// 2) Stable build with --prerelease discovers v1.2.14-pre2.
-	optsPre, outPre, _ := testOptions("--config", cfgPath, "update", "--prerelease", "--json")
+	optsPre, outPre, _ := testOptions("--config", cfgPath, "update", "--prerelease", "--output-format", "json", "--detail", "full")
 	optsPre.Version = buildinfo.Info{Version: "1.2.13"}
 	require.Equal(t, 0, appcli.Run(t.Context(), optsPre))
 	env = nil
@@ -77,7 +77,7 @@ func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {
 	require.Equal(t, "1.2.14-pre2", data["latest_version"])
 
 	// 3) Prerelease build (1.2.14-pre1) automatically follows prerelease channel without flags.
-	optsAutoPre, outAutoPre, _ := testOptions("--config", cfgPath, "update", "--json")
+	optsAutoPre, outAutoPre, _ := testOptions("--config", cfgPath, "update", "--output-format", "json", "--detail", "full")
 	optsAutoPre.Version = buildinfo.Info{Version: "1.2.14-pre1"}
 	require.Equal(t, 0, appcli.Run(t.Context(), optsAutoPre))
 	env = nil
@@ -100,17 +100,17 @@ func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {
 		code string
 		exit int
 	}{
-		{[]string{"update", "--prerelease", "--channel", "stable", "--json"}, "OMF-E1001", 1},
-		{[]string{"update", "--recover", "--prerelease", "--json"}, "OMF-E1001", 1},
-		{[]string{"update", "--recover", "--channel", "prerelease", "--json"}, "OMF-E1001", 1},
-		{[]string{"update", "--channel", "nightly", "--json"}, "OMF-E7005", 2},
+		{[]string{"update", "--prerelease", "--channel", "stable", "--output-format", "json", "--detail", "full"}, "OMF-E1001", 1},
+		{[]string{"update", "--recover", "--prerelease", "--output-format", "json", "--detail", "full"}, "OMF-E1001", 1},
+		{[]string{"update", "--recover", "--channel", "prerelease", "--output-format", "json", "--detail", "full"}, "OMF-E1001", 1},
+		{[]string{"update", "--channel", "nightly", "--output-format", "json", "--detail", "full"}, "OMF-E7005", 2},
 	}
 	for _, tc := range conflictCases {
 		o, b, _ := testOptions(tc.args...)
 		require.Equal(t, tc.exit, appcli.Run(t.Context(), o), tc.args)
 		var errEnv map[string]any
 		require.NoError(t, json.Unmarshal(b.Bytes(), &errEnv))
-		require.Equal(t, tc.code, errEnv["code"], tc.args)
+		require.Equal(t, tc.code, v2ErrCode(errEnv), tc.args)
 	}
 }
 
@@ -123,7 +123,7 @@ func TestCapabilitiesTopicFormatsAndFormatName(t *testing.T) {
 	t.Setenv("OMF_FAKE_STDOUT_HELP_DEMUXER_MP4", "Demuxer mov,mp4 [QuickTime / MOV]:\n    Common extensions: mov,mp4.\nmov,mp4 AVOptions:\n  -ignore_editlist   <boolean>    .D.V....... Ignore edit list\n")
 
 	// 1) `capabilities topic formats --json`
-	opts1, out1, _ := testOptions("capabilities", "topic", "formats", "--dir", fake.Dir, "--no-cache", "--json")
+	opts1, out1, _ := testOptions("capabilities", "topic", "formats", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts1))
 	var env1 map[string]any
 	require.NoError(t, json.Unmarshal(out1.Bytes(), &env1))
@@ -135,7 +135,7 @@ func TestCapabilitiesTopicFormatsAndFormatName(t *testing.T) {
 	require.Len(t, data1["options"].([]any), 1)
 
 	// 2) `capabilities --help-topic format=mp4 --json`
-	opts2, out2, _ := testOptions("capabilities", "--help-topic", "format=mp4", "--dir", fake.Dir, "--no-cache", "--json")
+	opts2, out2, _ := testOptions("capabilities", "--help-topic", "format=mp4", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts2))
 	var env2 map[string]any
 	require.NoError(t, json.Unmarshal(out2.Bytes(), &env2))

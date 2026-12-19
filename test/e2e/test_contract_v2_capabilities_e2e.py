@@ -6,7 +6,6 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-
 from contract_v2 import WireFormat
 from v2_helpers import (
     ALL_CAPABILITY_KINDS,

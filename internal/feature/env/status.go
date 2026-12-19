@@ -47,7 +47,7 @@ func Status(opts Options) model.EnvStatusData {
 }
 
 func variables(environment []string) map[string]*string {
-	names := []string{"ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR", "LAE_FFMPEG_DIR"}
+	names := []string{"ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR"}
 	values := map[string]*string{}
 	canonical := map[string]string{}
 	for _, name := range names {

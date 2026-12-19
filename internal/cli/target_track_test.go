@@ -34,15 +34,15 @@ func TestCLIInstallAndUpgradeRejectForeignTargetBeforeNetwork(t *testing.T) {
 	_, foreignTarget := foreignTargetForHost(t)
 
 	for _, args := range [][]string{
-		{"one-install", "--track", "stable", "--provider", "martin-riedl", "--target", foreignTarget, "--allow-nonfree", "--json"},
-		{"install", "--target", foreignTarget, "--json"},
-		{"upgrade", "--target", foreignTarget, "--json"},
+		{"one-install", "--track", "stable", "--provider", "martin-riedl", "--target", foreignTarget, "--allow-nonfree", "--output-format", "json", "--detail", "full"},
+		{"install", "--target", foreignTarget, "--output-format", "json", "--detail", "full"},
+		{"upgrade", "--target", foreignTarget, "--output-format", "json", "--detail", "full"},
 	} {
 		t.Run(strings.Join(args[:2], " "), func(t *testing.T) {
 			code, obj, out := runJSON(t, args...)
 			require.Equal(t, 1, code, out)
-			require.Equal(t, "OMF-E3003", obj["code"], out)
-			require.Contains(t, obj["message"], foreignTarget)
+			require.Equal(t, "OMF-E3003", v2ErrCode(obj), out)
+			require.Contains(t, obj["error"].(map[string]any)["message"], foreignTarget)
 		})
 	}
 
@@ -70,9 +70,9 @@ func TestCLIInstallAndUpgradeRejectForeignTargetBeforeNetwork(t *testing.T) {
 	require.NoError(t, os.WriteFile(relPath, raw, 0o644))
 
 	for _, cmd := range []string{"one-install", "install"} {
-		code, obj, out := runJSON(t, cmd, "--release", relPath, "--json")
+		code, obj, out := runJSON(t, cmd, "--release", relPath, "--output-format", "json", "--detail", "full")
 		require.Equal(t, 1, code, out)
-		require.Equal(t, "OMF-E3003", obj["code"], out)
+		require.Equal(t, "OMF-E3003", v2ErrCode(obj), out)
 	}
 }
 
@@ -84,7 +84,7 @@ func TestCLITrackExclusivityBlocksOneInstallAndNotifiesOnUpgrade(t *testing.T) {
 	dailyRelPath, dailyArchive := buildCLIReleaseAndArchive(t, fake)
 
 	// Install daily build first.
-	code, obj, out := runJSON(t, "one-install", "--release", dailyRelPath, "--artifact", dailyArchive, "--no-env", "--json")
+	code, obj, out := runJSON(t, "one-install", "--release", dailyRelPath, "--artifact", dailyArchive, "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	dailyRoot := obj["data"].(map[string]any)["root_dir"].(string)
 	require.DirExists(t, dailyRoot)
@@ -92,16 +92,16 @@ func TestCLITrackExclusivityBlocksOneInstallAndNotifiesOnUpgrade(t *testing.T) {
 	// Online one-install --track stable and install --track stable must fail fast
 	// BEFORE any network call because daily is already installed.
 	for _, args := range [][]string{
-		{"one-install", "--track", "stable", "--json"},
-		{"one-install", "--track", "stable", "--dry-run", "--json"},
-		{"install", "--track", "stable", "--json"},
-		{"install", "--release-line", "n9.1", "--json"},
+		{"one-install", "--track", "stable", "--output-format", "json", "--detail", "full"},
+		{"one-install", "--track", "stable", "--dry-run", "--output-format", "json", "--detail", "full"},
+		{"install", "--track", "stable", "--output-format", "json", "--detail", "full"},
+		{"install", "--release-line", "n9.1", "--output-format", "json", "--detail", "full"},
 	} {
 		t.Run("block_"+strings.Join(args[:3], "_"), func(t *testing.T) {
 			code, errObj, errOut := runJSON(t, args...)
 			require.Equal(t, 2, code, errOut)
-			require.Equal(t, "OMF-E7001", errObj["code"], errOut)
-			require.Contains(t, errObj["message"], "upgrade --track stable")
+			require.Equal(t, "OMF-E7001", v2ErrCode(errObj), errOut)
+			require.Contains(t, errObj["error"].(map[string]any)["message"], "upgrade --track stable")
 			require.DirExists(t, dailyRoot)
 		})
 	}
@@ -154,9 +154,9 @@ func TestCLITrackExclusivityBlocksOneInstallAndNotifiesOnUpgrade(t *testing.T) {
 	require.NoError(t, os.WriteFile(stableRelPath, updatedRaw, 0o644))
 
 	// Offline one-install with stable release must also be rejected.
-	code, errObj, errOut := runJSON(t, "one-install", "--release", stableRelPath, "--artifact", stableArchive, "--no-env", "--json")
+	code, errObj, errOut := runJSON(t, "one-install", "--release", stableRelPath, "--artifact", stableArchive, "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code, errOut)
-	require.Equal(t, "OMF-E7001", errObj["code"], errOut)
+	require.Equal(t, "OMF-E7001", v2ErrCode(errObj), errOut)
 
 	// Human-mode upgrade switches daily -> stable and prints upfront switch notice on stderr.
 	opts, stdout, stderr := testOptions("upgrade", "--release", stableRelPath, "--artifact", stableArchive, "--no-env")

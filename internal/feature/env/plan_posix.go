@@ -220,9 +220,6 @@ func posixRCBlock(opts ApplyOptions) string {
 		current := shellQuote(filepath.Join(opts.DataRoot, "current"))
 		lines = append(lines, `export ONE_MORE_FFMPEG_DIR=`+current)
 		lines = append(lines, `export FFMPEG_DIR=`+current)
-		if opts.LAECompat {
-			lines = append(lines, `export LAE_FFMPEG_DIR=`+current)
-		}
 	}
 	if len(lines) == 1 {
 		return ""
@@ -243,9 +240,6 @@ func fishRCBlock(opts ApplyOptions) string {
 		current := fishQuote(filepath.Join(opts.DataRoot, "current"))
 		lines = append(lines, `set -gx ONE_MORE_FFMPEG_DIR `+current)
 		lines = append(lines, `set -gx FFMPEG_DIR `+current)
-		if opts.LAECompat {
-			lines = append(lines, `set -gx LAE_FFMPEG_DIR `+current)
-		}
 	}
 	if len(lines) == 1 {
 		return ""

@@ -25,7 +25,6 @@ type OneKeyInstallRequest struct {
 	NoPath          bool
 	NoVariables     bool
 	NoShellRC       bool
-	LAECompat       bool
 	System          bool
 	AuthorizeSystem bool
 	EnvStore        platform.EnvStore
@@ -70,7 +69,7 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 		}
 		return res, nil
 	}
-	if installed.AlreadyInstalled && req.Install.Apply && !req.System && !req.LAECompat && req.EnvStore == nil {
+	if installed.AlreadyInstalled && req.Install.Apply && !req.System && req.EnvStore == nil {
 		status := appenv.Status(appenv.Options{DataRoot: req.Install.DataRoot})
 		if status.PathContainsCurrent && status.ResolvedFFmpeg != "" {
 			res.EnvSkipped = true
@@ -89,7 +88,6 @@ func OneKeyInstall(ctx context.Context, req OneKeyInstallRequest) (OneKeyInstall
 		NoPath:          req.NoPath,
 		NoVariables:     req.NoVariables,
 		NoShellRC:       req.NoShellRC,
-		LAECompat:       req.LAECompat,
 		System:          req.System,
 		AuthorizeSystem: req.AuthorizeSystem,
 		Store:           req.EnvStore,
@@ -129,7 +127,6 @@ type OneKeyUninstallRequest struct {
 	NoPath          bool
 	NoVariables     bool
 	NoShellRC       bool
-	LAECompat       bool
 	System          bool
 	AuthorizeSystem bool
 	EnvStore        platform.EnvStore
@@ -241,7 +238,6 @@ func OneKeyUninstall(ctx context.Context, req OneKeyUninstallRequest) (OneKeyUni
 			NoPath:          req.NoPath,
 			NoVariables:     req.NoVariables,
 			NoShellRC:       req.NoShellRC,
-			LAECompat:       req.LAECompat,
 			System:          req.System,
 			AuthorizeSystem: req.AuthorizeSystem,
 			Store:           req.EnvStore,

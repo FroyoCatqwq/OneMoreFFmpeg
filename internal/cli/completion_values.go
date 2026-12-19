@@ -73,23 +73,16 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		return true
 	case "--github-mirror":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"auto", "try direct GitHub first, then gh-proxy fallback (default)"},
-			{"gh-proxy", "route GitHub downloads via gh-proxy"},
-			{"off", "disable GitHub mirror fallback"},
+			{"auto", "direct GitHub first, then fastest dynamically-probed mirror pool node (default)"},
+			{"fast", "probe dynamic GitHub mirror pool first, then fallback to direct GitHub"},
+			{"off", "disable GitHub mirror acceleration (direct GitHub only)"},
 		})
 		return true
 	case "--channel":
-		if cmdName == "update" {
-			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-				{"stable", "follow stable releases only"},
-				{"prerelease", "include preview/prerelease builds alongside stable releases"},
-			})
-		} else {
-			printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-				{"daily", "daily/latest build channel"},
-				{"stable", "stable release channel"},
-			})
-		}
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"stable", "follow stable CLI releases only"},
+			{"prerelease", "include preview/prerelease CLI builds alongside stable releases"},
+		})
 		return true
 	case "--provider":
 		hostScoped := isHostScopedInstallCmd(cmdName)

@@ -24,7 +24,7 @@ func TestOneKeyInstallAndUninstallCommands(t *testing.T) {
 	releaseFile, archivePath := buildCLIReleaseAndArchive(t, fake)
 
 	// Dry-run one-key install does not create files.
-	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--json")
+	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	var installEnv struct {
 		OK      bool              `json:"ok"`
@@ -38,7 +38,7 @@ func TestOneKeyInstallAndUninstallCommands(t *testing.T) {
 	require.ErrorIs(t, statErr, os.ErrNotExist)
 
 	// Real one-key install (applies by default).
-	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath, "--json")
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &installEnv))
 	require.True(t, installEnv.OK)
@@ -46,7 +46,7 @@ func TestOneKeyInstallAndUninstallCommands(t *testing.T) {
 	require.FileExists(t, filepath.Join(installEnv.Data.RootDir, "install.json"))
 
 	// Dry-run one-key uninstall finds installed root automatically.
-	opts, stdout, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--dry-run", "--json")
+	opts, stdout, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--dry-run", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	var uninstallEnv struct {
 		OK      bool                `json:"ok"`
@@ -60,7 +60,7 @@ func TestOneKeyInstallAndUninstallCommands(t *testing.T) {
 	require.Equal(t, installEnv.Data.RootDir, uninstallEnv.Data.RootDir)
 
 	// Real one-key uninstall removes it.
-	opts, stdout, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &uninstallEnv))
 	require.True(t, uninstallEnv.OK)
@@ -70,12 +70,11 @@ func TestOneKeyInstallAndUninstallCommands(t *testing.T) {
 	require.ErrorIs(t, statErr, os.ErrNotExist)
 
 	// Running one-key-uninstall-ffmpeg again fails cleanly with E1002.
-	opts, stdout, _ = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--json")
+	opts, stdout, _ = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, appcli.Run(t.Context(), opts))
-	var errObj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
+	errObj := parseV2Error(t, stdout.Bytes())
 	require.False(t, errObj.OK)
-	require.Equal(t, string(apperrors.E1002), errObj.Code)
+	require.Equal(t, string(apperrors.E1002), errObj.Error.Code)
 }
 
 func TestOneKeyInstallAndUninstallWithUnixEnv(t *testing.T) {
@@ -89,12 +88,12 @@ func TestOneKeyInstallAndUninstallWithUnixEnv(t *testing.T) {
 	setVersionEnv(t, fake)
 	releaseFile, archivePath := buildCLIReleaseAndArchive(t, fake)
 
-	opts, _, stderr := testOptions("one-key-install-ffmpeg", "--release", releaseFile, "--artifact", archivePath, "--no-shell-rc", "--json")
+	opts, _, stderr := testOptions("one-key-install-ffmpeg", "--release", releaseFile, "--artifact", archivePath, "--no-shell-rc", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	shim := filepath.Join(os.Getenv("HOME"), ".local", "bin", "ffmpeg")
 	require.FileExists(t, shim)
 
-	opts, _, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-shell-rc", "--json")
+	opts, _, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-shell-rc", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	_, err := os.Stat(shim)
 	require.ErrorIs(t, err, os.ErrNotExist)
@@ -110,11 +109,10 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 
 	// Extra positional arguments rejected on both one-key commands.
 	for _, cmdName := range []string{"one-key-install-ffmpeg", "one-key-uninstall-ffmpeg"} {
-		opts, stdout, _ := testOptions(cmdName, "unexpected-arg", "--json")
+		opts, stdout, _ := testOptions(cmdName, "unexpected-arg", "--output-format", "json", "--detail", "full")
 		require.Equal(t, 2, appcli.Run(t.Context(), opts), cmdName)
-		var errObj model.ErrorObject
-		require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-		require.Equal(t, string(apperrors.E7001), errObj.Code)
+		errObj := parseV2Error(t, stdout.Bytes())
+		require.Equal(t, string(apperrors.E7001), errObj.Error.Code)
 
 		// --help exits 0 and no longer labels the command itself [experimental]
 		// (global flags such as --where may carry their own [EXPERIMENTAL] tag).
@@ -125,34 +123,33 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 	}
 
 	// Conflicting --release + --provider -> E1001.
-	opts, stdout, _ := testOptions("one-key-install-ffmpeg", "--release", releaseFile, "--provider", "official", "--json")
+	opts, stdout, _ := testOptions("one-key-install-ffmpeg", "--release", releaseFile, "--provider", "official", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, appcli.Run(t.Context(), opts))
-	var errObj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-	require.Equal(t, string(apperrors.E1001), errObj.Code)
+	errObj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, string(apperrors.E1001), errObj.Error.Code)
 
 	// Invalid --proxy and --github-mirror rejected with E7005.
-	opts, stdout, _ = testOptions("one-install", "--proxy", "ftp://127.0.0.1:21", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--json")
+	opts, stdout, _ = testOptions("one-install", "--proxy", "ftp://127.0.0.1:21", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), opts))
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-	require.Equal(t, string(apperrors.E7005), errObj.Code)
+	require.Equal(t, string(apperrors.E7005), errObj.Error.Code)
 
-	opts, stdout, _ = testOptions("one-install", "--github-mirror", "http://bad.example", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--json")
+	opts, stdout, _ = testOptions("one-install", "--github-mirror", "http://bad.example", "--release", releaseFile, "--artifact", archivePath, "--dry-run", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), opts))
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-	require.Equal(t, string(apperrors.E7005), errObj.Code)
+	require.Equal(t, string(apperrors.E7005), errObj.Error.Code)
 
 	// Conflicting --root + --installation-id on one-key-uninstall-ffmpeg -> E7001.
-	opts, stdout, _ = testOptions("one-uninstall", "--root", dataRoot, "--installation-id", "inst-0000000000000000", "--no-env", "--json")
+	opts, stdout, _ = testOptions("one-uninstall", "--root", dataRoot, "--installation-id", "inst-0000000000000000", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), opts))
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-	require.Equal(t, string(apperrors.E7001), errObj.Code)
+	require.Equal(t, string(apperrors.E7001), errObj.Error.Code)
 
 	// Conflicting uninstall locators -> E7001.
-	opts, stdout, _ = testOptions("uninstall", "--current", "--root", dataRoot, "--json")
+	opts, stdout, _ = testOptions("uninstall", "--current", "--root", dataRoot, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), opts))
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-	require.Equal(t, string(apperrors.E7001), errObj.Code)
+	require.Equal(t, string(apperrors.E7001), errObj.Error.Code)
 
 	// Human-mode output check (no --json) for one-key install & uninstall, including --emit-trio-lock.
 	opts, humanOut, humanErr := testOptions("one-key-install-ffmpeg", "--no-env", "--emit-trio-lock", "--release", releaseFile, "--artifact", archivePath)
@@ -167,7 +164,7 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 	require.Contains(t, humanOut.String(), "quarantined ")
 
 	// Aliases `one-install` and `one-uninstall` work and emit canonical JSON command names.
-	opts, aliasOut, aliasErr := testOptions("one-install", "--no-env", "--emit-trio-lock", "--release", releaseFile, "--artifact", archivePath, "--json")
+	opts, aliasOut, aliasErr := testOptions("one-install", "--no-env", "--emit-trio-lock", "--release", releaseFile, "--artifact", archivePath, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), aliasErr.String())
 	var installEnv struct {
 		OK      bool              `json:"ok"`
@@ -180,7 +177,7 @@ func TestOneKeyFlagValidationAndHumanOutput(t *testing.T) {
 	require.NotEmpty(t, installEnv.Data.LockPath)
 	require.FileExists(t, installEnv.Data.LockPath)
 
-	opts, aliasOut, aliasErr = testOptions("one-uninstall", "--installation-id", installEnv.Data.InstallationID, "--no-env", "--json")
+	opts, aliasOut, aliasErr = testOptions("one-uninstall", "--installation-id", installEnv.Data.InstallationID, "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), aliasErr.String())
 	var uninstallEnv struct {
 		OK      bool                `json:"ok"`
@@ -200,7 +197,7 @@ func TestUninstallUnsetEnvAndDryRun(t *testing.T) {
 	setVersionEnv(t, fake)
 	releaseFile, archivePath := buildCLIReleaseAndArchive(t, fake)
 
-	opts, _, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath, "--json")
+	opts, _, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--release", releaseFile, "--artifact", archivePath, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 
 	// Cross-platform dry-run preview with --unset-env in human mode and JSON mode.
@@ -208,7 +205,7 @@ func TestUninstallUnsetEnvAndDryRun(t *testing.T) {
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), humanErr.String())
 	require.Contains(t, humanOut.String(), "env: will also unset managed entries (--unset-env)")
 
-	opts, jsonOut, jsonErr := testOptions("uninstall", "--unset-env", "--json")
+	opts, jsonOut, jsonErr := testOptions("uninstall", "--unset-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), jsonErr.String())
 	var dryEnv struct {
 		OK   bool                `json:"ok"`
@@ -224,7 +221,7 @@ func TestUninstallUnsetEnvAndDryRun(t *testing.T) {
 		homeDir := t.TempDir()
 		t.Setenv("HOME", homeDir)
 		t.Setenv("SHELL", "/bin/bash")
-		opts, _, errBuf := testOptions("env", "set", "--apply", "--json")
+		opts, _, errBuf := testOptions("env", "set", "--apply", "--output-format", "json", "--detail", "full")
 		require.Equal(t, 0, appcli.Run(t.Context(), opts), errBuf.String())
 
 		opts, outBuf, errBuf := testOptions("uninstall", "--unset-env", "--apply")

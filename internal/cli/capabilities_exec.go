@@ -221,7 +221,6 @@ func isCommonArgsCLIFlag(arg, name string) bool {
 		return true
 	}
 	return matchesBoolFlag(arg,
-		"--json", "-json",
 		"--raw", "-raw",
 		"--quiet", "-quiet",
 		"--in-detail-usage", "-in-detail-usage", "--usage", "-usage",

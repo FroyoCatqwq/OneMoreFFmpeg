@@ -8,7 +8,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_error, assert_result
 
 pytestmark = pytest.mark.e2e
@@ -27,7 +26,7 @@ def test_capabilities_inspect_graduated_and_wrong_filter_option(cli, fake_trio: 
     # with real FFmpeg (found=false + OMF-W1002 + dynamic fps.round=down enum hint).
     wrong = assert_result(
         cli.run("capabilities", "inspect", "-vf", "yadif,crop=640:480:round=down",
-                "--dir", str(fake_trio), "--no-cache", "--json"),
+                "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-inspect/v1",
     )
     assert "experimental" not in wrong
@@ -52,7 +51,7 @@ def test_capabilities_inspect_graduated_and_wrong_filter_option(cli, fake_trio: 
     # Comma-separated `,round=down` dynamically resolves fps.round=down too.
     comma = assert_result(
         cli.run("capabilities", "inspect", "-vf", "yadif,crop=640:480,round=down",
-                "--dir", str(fake_trio), "--no-cache", "--json"),
+                "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-inspect/v1",
     )
     assert comma["found"] is False
@@ -70,7 +69,7 @@ def test_capabilities_inspect_compound_pipeline_and_raw(cli, fake_trio: Path):
                 "-vf", "yadif,crop=640:480,fps=15:round=down",
                 "-c:v", "libx264", "-c:a", "copy", "-f", "mp4",
                 "-bsf:v", "h264_mp4toannexb", "-pix_fmt", "yuv420p", "-hwaccel", "cuda", "-y",
-                "--dir", str(fake_trio), "--json"),
+                "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-inspect/v1",
     )
     assert "experimental" not in full
@@ -91,14 +90,14 @@ def test_capabilities_inspect_compound_pipeline_and_raw(cli, fake_trio: Path):
 
     # Alias `expr` + --raw preserves nested FFmpeg raw output.
     raw_res = assert_result(
-        cli.run("capabilities", "expr", "-vf", "yadif", "--dir", str(fake_trio), "--raw", "--json"),
+        cli.run("capabilities", "expr", "-vf", "yadif", "--dir", str(fake_trio), "--raw", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-inspect/v1",
     )
     assert raw_res["found"] is True
     assert raw_res["items"][0]["filters"][0]["help"].get("raw")
 
     # Empty expression returns OMF-E7001.
-    assert_error(cli.run("capabilities", "inspect", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
+    assert_error(cli.run("capabilities", "inspect", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001", 2)
 
 
 def test_capabilities_batch_all_modes_and_errors(cli, fake_trio: Path):
@@ -113,7 +112,7 @@ def test_capabilities_batch_all_modes_and_errors(cli, fake_trio: Path):
                 "--inspect", "-vf yadif,crop=640:480,fps=15:round=down",
                 "--list", "encoders",
                 "--all",
-                "--dir", str(fake_trio), "--json"),
+                "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-batch/v1",
     )
     assert "experimental" not in batch
@@ -136,12 +135,12 @@ def test_capabilities_batch_all_modes_and_errors(cli, fake_trio: Path):
     assert "=== [4/4] topic:decoder=wmv3" in human.stdout
 
     # Validation errors on empty or invalid batch queries
-    assert_error(cli.run("capabilities", "batch", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
-    assert_error(cli.run("capabilities", "batch", "--list", "not_a_kind", "--dir", str(fake_trio), "--json"), "OMF-E7005", 2)
+    assert_error(cli.run("capabilities", "batch", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001", 2)
+    assert_error(cli.run("capabilities", "batch", "--list", "not_a_kind", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7005", 2)
 
     # Comma-separated bracket syntax works equivalently to pipe-separated syntax.
     comma_batch = assert_result(
-        cli.run("capabilities", "batch", "common-args:[-bufsize,-crf]", "--dir", str(fake_trio), "--json"),
+        cli.run("capabilities", "batch", "common-args:[-bufsize,-crf]", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-batch/v1",
     )
     assert comma_batch["succeeded"] == 1
@@ -174,7 +173,7 @@ def test_windows_powershell_native_alias_preserves_pipe_in_batch_args(cli, fake_
     ps_cmd = (
         f'one-more-ffmpeg capabilities batch list:encoders,formats topic:format=mp4 '
         f'"common-args:[-bufsize|-crf]" "inspect:-vf yadif,crop=640:480" '
-        f'--dir "{fake_trio}" --json'
+        f'--dir "{fake_trio}" --output-format json --detail full'
     )
     for shell_bin in shells:
         proc = subprocess.run(
@@ -210,7 +209,7 @@ def test_capabilities_check_args_concurrent_and_errors(cli, fake_trio: Path):
             "--cmd", "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4",
             "--cmd", "-vf yadif,crop=640:480,round=down",
             "--cmd", "ffmpeg -i in.mp4 -hwaccel cuda -c:v libx264 out.mp4",
-            "--json",
+            "--output-format", "json", "--detail", "full",
             env=env,
         ),
         "capabilities",
@@ -225,4 +224,4 @@ def test_capabilities_check_args_concurrent_and_errors(cli, fake_trio: Path):
     assert checked["results"][2]["diagnostics"][0]["code"] == "flag_placement"
 
     # Empty check-args returns OMF-E7001.
-    assert_error(cli.run("capabilities", "check-args", "--dir", str(fake_trio), "--json"), "OMF-E7001", 2)
+    assert_error(cli.run("capabilities", "check-args", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001", 2)

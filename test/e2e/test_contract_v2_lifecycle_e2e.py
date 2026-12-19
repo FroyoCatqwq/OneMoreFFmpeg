@@ -6,7 +6,6 @@ import secrets
 from pathlib import Path
 
 import pytest
-
 from contract_v2 import WireFormat
 from v2_helpers import (
     ALL_COMPLETION_SUBCOMMANDS,

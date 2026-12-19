@@ -1,6 +1,6 @@
 # 端到端测试
 
-> **文档定位**：多平台与多框架 E2E 测试执行指南 · **测试入口矩阵**：[`test/README.md`](../../test/README.md) · **容器测试**：[`test/containers/README.md`](../../test/containers/README.md)
+> **文档定位**：多平台与多框架 E2E 测试执行指南 · **测试入口矩阵**：`test/README.md` · **容器测试**：`test/containers/README.md`
 >
 > **覆盖平台**：Windows x64 本机 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon · Docker 全新环境 · GitHub Actions 4 平台 matrix（`mise` + `uv` Python 3.15 + `pytest` / `nox` / Robot Framework / Bats / Go `testscript`）。
 

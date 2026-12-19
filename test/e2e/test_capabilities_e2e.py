@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_error, assert_result
 
 pytestmark = pytest.mark.e2e
@@ -25,7 +24,7 @@ EXPECTED_ENTRIES = {
 
 def test_capabilities_full_fields_and_topics(cli, fake_trio: Path):
     data = assert_result(
-        cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capabilities/v1",
     )
     assert len(data["commands"]) == 19
@@ -54,14 +53,14 @@ def test_capabilities_full_fields_and_topics(cli, fake_trio: Path):
     assert isinstance(data["warnings"], list)
 
     raw_data = assert_result(
-        cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--raw", "--json"),
+        cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--raw", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capabilities/v1",
     )
     assert raw_data["version"].get("raw")
     assert all("raw" in entry for entry in raw_data["decoders"])
 
     help_data = assert_result(
-        cli.run("capabilities", "--dir", str(fake_trio), "--help-topic", "encoder=libx264", "--no-cache", "--json"),
+        cli.run("capabilities", "--dir", str(fake_trio), "--help-topic", "encoder=libx264", "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert help_data["topic"] == "encoder=libx264"
@@ -72,7 +71,7 @@ def test_capabilities_full_fields_and_topics(cli, fake_trio: Path):
 
     # `topic formats` extracts AVFormatContext common format options from -h full.
     fmt_overview = assert_result(
-        cli.run("capabilities", "topic", "formats", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "topic", "formats", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert fmt_overview["topic"] == "formats"
@@ -82,7 +81,7 @@ def test_capabilities_full_fields_and_topics(cli, fake_trio: Path):
 
     # `--help-topic format=mp4` merges muxer=mp4 + demuxer=mp4.
     fmt_mp4 = assert_result(
-        cli.run("capabilities", "--dir", str(fake_trio), "--help-topic", "format=mp4", "--no-cache", "--json"),
+        cli.run("capabilities", "--dir", str(fake_trio), "--help-topic", "format=mp4", "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert fmt_mp4["topic"] == "format=mp4"
@@ -93,7 +92,7 @@ def test_capabilities_full_fields_and_topics(cli, fake_trio: Path):
 
     # Missing format returns found=False without failing.
     fmt_missing = assert_result(
-        cli.run("capabilities", "topic", "formats=missing", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "topic", "formats=missing", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert fmt_missing["topic"] == "format=missing"
@@ -103,19 +102,19 @@ def test_capabilities_full_fields_and_topics(cli, fake_trio: Path):
 @pytest.mark.parametrize("kind", ALL_KINDS)
 def test_capabilities_only_each_kind(cli, fake_trio: Path, kind: str):
     data = assert_result(
-        cli.run("capabilities", "--dir", str(fake_trio), "--only", kind, "--no-cache", "--json"),
+        cli.run("capabilities", "--dir", str(fake_trio), "--only", kind, "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-list/v1",
     )
     assert data["kind"] == kind
-    assert data["entries"]
+    assert data["items"]
     assert "commands" not in data
-    for entry in data["entries"]:
+    for entry in data["items"]:
         assert entry["name"]
     if kind in EXPECTED_ENTRIES:
-        assert EXPECTED_ENTRIES[kind] in [entry["name"] for entry in data["entries"]]
+        assert EXPECTED_ENTRIES[kind] in [entry["name"] for entry in data["items"]]
     if kind == "buildconf":
         assert "-hide_banner" not in data["command_line"]
-        by_name = {entry["name"]: entry for entry in data["entries"]}
+        by_name = {entry["name"]: entry for entry in data["items"]}
         assert "-ldl'" not in by_name
         assert by_name["--extra-libs"]["description"] == "-lgomp -ldl"
         assert by_name["--cross-prefix"]["description"] == "x86_64-ffbuild-linux-gnu-"
@@ -130,34 +129,34 @@ def test_capabilities_only_each_kind(cli, fake_trio: Path, kind: str):
 
 def test_capabilities_only_rejects_help_topic(cli, fake_trio: Path):
     result = cli.run("capabilities", "--dir", str(fake_trio), "--only", "encoders",
-                     "--help-topic", "full", "--json")
+                     "--help-topic", "full", "--output-format", "json", "--detail", "full")
     assert_error(result, "OMF-E1001", 1)
 
 
 def test_capabilities_cache_then_refresh(cli, fake_trio: Path):
-    first = cli.run("capabilities", "--dir", str(fake_trio), "--json")
+    first = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
     data = assert_result(first, "capabilities", "onemoreffmpeg.capabilities/v1")
     assert data.get("cache_hit", False) is False
     cache_files = list((cli.data_root / "cache").rglob("*.json"))
     assert cache_files, "capabilities run must write a cache entry"
 
-    second = cli.run("capabilities", "--dir", str(fake_trio), "--json")
+    second = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
     cached = assert_result(second, "capabilities", "onemoreffmpeg.capabilities/v1")
     assert cached["cache_hit"] is True
 
-    refreshed = cli.run("capabilities", "--dir", str(fake_trio), "--refresh", "--json")
+    refreshed = cli.run("capabilities", "--dir", str(fake_trio), "--refresh", "--output-format", "json", "--detail", "full")
     assert assert_result(refreshed, "capabilities", "onemoreffmpeg.capabilities/v1").get("cache_hit", False) is False
 
 
 def test_capabilities_no_cache_writes_nothing(cli, fake_trio: Path):
-    cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--json")
+    cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full")
     cache_dir = cli.data_root / "cache"
     assert not cache_dir.exists() or not list(cache_dir.rglob("*.json"))
 
 
 def test_capabilities_common_args_queries(cli, fake_trio: Path):
     buf = assert_result(
-        cli.run("capabilities", "common-args", "-bufsize", "--dir", str(fake_trio), "--json"),
+        cli.run("capabilities", "common-args", "-bufsize", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert buf["found"] is True
@@ -173,14 +172,14 @@ def test_capabilities_common_args_queries(cli, fake_trio: Path):
     assert "cache=true" in buf_human.stdout
 
     crf = assert_result(
-        cli.run("capabilities", "common-args", "-crf", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "common-args", "-crf", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert crf["found"] is True
     assert any(opt["section"] == "libx264 AVOptions" and opt["name"] == "-crf" for opt in crf["options"])
 
     cv = assert_result(
-        cli.run("capabilities", "common-args", "-c:v", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "common-args", "-c:v", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert cv["found"] is True
@@ -191,21 +190,21 @@ def test_capabilities_common_args_queries(cli, fake_trio: Path):
     assert "-vcodec" in cv["aliases"]
 
     bv = assert_result(
-        cli.run("capabilities", "common-args", "-b:v", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "common-args", "-b:v", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert bv["found"] is True
     assert all(opt.get("section") != "bandpass AVOptions" for opt in bv["options"])
 
     ac = assert_result(
-        cli.run("capabilities", "common-args", "-ac", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "common-args", "-ac", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert ac["found"] is True
     assert all(opt.get("section") != "avectorscope AVOptions" for opt in ac["options"])
 
     c_only = assert_result(
-        cli.run("capabilities", "common-args", "-c", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "common-args", "-c", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert c_only["found"] is True
@@ -213,7 +212,7 @@ def test_capabilities_common_args_queries(cli, fake_trio: Path):
 
     scoped = assert_result(
         cli.run("capabilities", "common-args", "-crf", "--help-topic", "encoder=libx264",
-                "--dir", str(fake_trio), "--no-cache", "--json"),
+                "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert scoped["found"] is True
@@ -221,14 +220,14 @@ def test_capabilities_common_args_queries(cli, fake_trio: Path):
     assert len(scoped["options"]) == 1
 
     via_root = assert_result(
-        cli.run("capabilities", "--help-topic", "common-args=-bufsize", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "--help-topic", "common-args=-bufsize", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert via_root["found"] is True
     assert via_root["topic"] == "common-args=-bufsize"
 
     multi = assert_result(
-        cli.run("capabilities", "common-args", "[-bufsize|-crf]", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "common-args", "[-bufsize|-crf]", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert multi["found"] is True
@@ -239,7 +238,7 @@ def test_capabilities_common_args_queries(cli, fake_trio: Path):
     assert {"-bufsize", "-crf"} <= opt_names
 
     via_root_multi = assert_result(
-        cli.run("capabilities", "--help-topic", "common-args=[-bufsize|-crf]", "--dir", str(fake_trio), "--no-cache", "--json"),
+        cli.run("capabilities", "--help-topic", "common-args=[-bufsize|-crf]", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
         "capabilities", "onemoreffmpeg.capability-help/v1",
     )
     assert via_root_multi["found"] is True
@@ -248,13 +247,13 @@ def test_capabilities_common_args_queries(cli, fake_trio: Path):
 
 def test_capabilities_common_args_validation_errors(cli, fake_trio: Path):
     for bad_args, code in (
-        (("capabilities", "common-args", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
-        (("capabilities", "common-args", "bufsize", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
-        (("capabilities", "common-args", "-vf", "yadif", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
-        (("capabilities", "common-args", "-vf yadif", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
-        (("capabilities", "common-args", "[]", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
-        (("capabilities", "common-args", "[-vf yadif|-crf]", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
-        (("capabilities", "common-args", "[bufsize|-crf]", "--dir", str(fake_trio), "--json"), "OMF-E7001"),
-        (("capabilities", "--help-topic", "common-args", "--dir", str(fake_trio), "--json"), "OMF-E2005"),
+        (("capabilities", "common-args", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001"),
+        (("capabilities", "common-args", "bufsize", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001"),
+        (("capabilities", "common-args", "-vf", "yadif", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001"),
+        (("capabilities", "common-args", "-vf yadif", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001"),
+        (("capabilities", "common-args", "[]", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001"),
+        (("capabilities", "common-args", "[-vf yadif|-crf]", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001"),
+        (("capabilities", "common-args", "[bufsize|-crf]", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001"),
+        (("capabilities", "--help-topic", "common-args", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E2005"),
     ):
         assert_error(cli.run(*bad_args), code, 2)

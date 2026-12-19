@@ -6,11 +6,10 @@ import platform as py_platform
 import sys
 from pathlib import Path
 
-from faker import Faker
 import pytest
-
 from fake_ffmpeg import build_fake_trio
-from runner import CLIRunner, CLIResult
+from faker import Faker
+from runner import CLIResult, CLIRunner
 
 ROOT = Path(__file__).resolve().parents[2]
 

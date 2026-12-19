@@ -33,10 +33,10 @@ async def run_async(binary: Path, args: tuple[str, ...], env: dict[str, str], ti
     )
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         process.kill()
         await process.communicate()
-        raise AssertionError(f"CLI timed out: {args}")
+        raise AssertionError(f"CLI timed out: {args}") from None
     return CLIResult(process.returncode, stdout.decode("utf-8", "replace"), stderr.decode("utf-8", "replace"))
 
 

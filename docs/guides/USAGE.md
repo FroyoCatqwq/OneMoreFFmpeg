@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre3`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
+> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre4`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 >
 > 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；
 >
@@ -13,7 +13,7 @@
    - `upgrade`（支持 `--check`/`--dry-run`/`--save-old`）、
      一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）与 `completion install|uninstall` 默认直接应用（均可加 `--dry-run` 预览）；
    - `download` 与能力缓存会立即写文件。
-2. **输出分离原则与 v2 契约**：所有命令默认输出精简人类可读文本；传入 `--json` 时 stdout 输出传统 `onemoreffmpeg.result/v1` 单行 JSON 信封（过渡兼容），传入 `--output-format json|ndjson|cbor|cbor-seq` 时启用 `v1.4` 数据契约 v2（`omf.*/v2`），配合 `--detail`、`--where`、`--limit`、`--cursor`、`--output` 使用；诊断与进度始终只写 stderr。如需配合 `jq` 或 `ripgrep`（`rg`）处理输出，请自行手动安装并加入环境变量 `PATH`。
+2. **输出分离原则与 v2 契约**：所有命令默认输出精简人类可读文本；传入 `--output-format json|ndjson|cbor|cbor-seq` 时启用 `v1.4` 数据契约 v2（`omf.*/v2`；历史 `--output-format json` v1 与 `--lae-compat` 已在 `v1.4.0-pre4` 移除），配合 `--detail`、`--where`、`--limit`、`--cursor`、`--output` 使用；诊断与进度始终只写 stderr。如需配合 `jq` 或 `ripgrep`（`rg`）处理输出，请自行手动安装并加入环境变量 `PATH`。
 3. **按需查看可复现 FFmpeg 命令**：
    - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；
    - 开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；
@@ -23,15 +23,15 @@
    - 由 `ONE_MORE_FFMPEG_HOME` 决定；
    - 未设置时 Windows 为 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux / macOS 为 `$XDG_DATA_HOME/onemoreffmpeg` 或 `~/.local/share/onemoreffmpeg`。
 6. **许可证边界**：`nonfree` 构建必须显式 `--allow-nonfree`，且只在本机使用；不会随公开产物分发。
-7. **事务日志与回滚**：写操作会写 journal；出问题先用 `journal list --json` 找 ID，再 `journal rollback --journal <id> --apply --json`。
+7. **事务日志与回滚**：写操作会写 journal；出问题先用 `journal list --output-format json` 找 ID，再 `journal rollback --journal <id> --apply --output-format json`。
 8. **自更新与能力缓存**：
    - `update` 用于自更新 CLI 本身（默认严格只读检查，`--apply` 才替换，`--recover` 崩溃恢复，支持 `--prerelease` / `--channel stable|prerelease`）；
    - 能力缓存按 FFmpeg 二进制内容指纹失效，替换二进制后下次采集自动重建。
 9. **网络、代理与自动重试**：
    - 网络下载支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H 或 `ONE_MORE_FFMPEG_PROXY`/`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）、
-     `[network].ca_path` 私密 CA 与 `--github-mirror`（默认 `auto` 直连失败自动回退 `gh-proxy.com` / `gh-proxy.org` 加速）；
+     `[network].ca_path` 私密 CA 与 `--github-mirror`（默认 `auto` 直连失败自动回退动态测速镜像池，传 `fast` 实时探测公开镜像池并优选最快节点；同时支持 Windows/macOS 自动识别系统代理、Linux 读取 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）；
    - 内置基于 `hashicorp/go-retryablehttp` 的幂等 `GET`/`HEAD` 指数退避重试（绝不重试非幂等请求或安全拦截错误，多镜像回退保持即时切换）。
-10. **自适应进度条与日志**：TTY 显示动画进度条（`vbauerster/mpb/v8`，含百分比、速率与 ETA），CI / 输出重定向显示纯文本阶段日志，`--json` 与 `--quiet` 不渲染；进度与日志始终只走 stderr。
+10. **自适应进度条与日志**：TTY 显示动画进度条（`vbauerster/mpb/v8`，含百分比、速率与 ETA），CI / 输出重定向显示纯文本阶段日志，结构化输出与 `--quiet` 不渲染；进度与日志始终只走 stderr。
 11. **5 种 Shell 动态自动补全**：内置 `completion install` 自动识别并配置 `bash`、`zsh`、`fish`、`pwsh`（PowerShell 7+）与 `powershell`（Windows PowerShell 5.1）全命令树动态补全，明确拒绝 `cmd`。
 
 ---
@@ -44,22 +44,22 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell, `amd64`)
 
 ```powershell
-# 以下以 v1.4.0-pre3 为例（稳定版请将版本号替换为 v1.3.5）
-.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe version
-.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.4.0-pre3-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
+# 以下以 v1.4.0-pre4 为例（稳定版请将版本号替换为 v1.3.5）
+.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe version
+.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
 ```
 
 ### Linux (`amd64` / `arm64`) 与 macOS 14+ Apple Silicon (`darwin/arm64`)
 
 ```bash
 # ARM64 Linux 请替换为 linux-arm64；macOS Apple Silicon 请替换为 darwin-arm64
-chmod +x ./one-more-ffmpeg-v1.4.0-pre3-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 version
-./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 detect
-./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.4.0-pre3-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
+chmod +x ./one-more-ffmpeg-v1.4.0-pre4-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 version
+./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 detect
+./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
@@ -69,7 +69,7 @@ chmod +x ./one-more-ffmpeg-v1.4.0-pre3-linux-amd64
 ## 3. 能力探测、参数诊断（`inspect`）与批量查询（`batch`）
 
 所有 `capabilities` 子命令均支持 `--dir` / `--ffmpeg` / `--installation-id` 显式指定目标（未传时自动发现已验证安装），
-并统一支持 `--cache-dir`、`--no-cache`、`--refresh`、`--probe-timeout <秒>`、`--raw` 与 `--json`。
+并统一支持 `--cache-dir`、`--no-cache`、`--refresh`、`--probe-timeout <秒>`、`--raw` 与 `--output-format`。
 
 完整契约与字段说明见 [`CAPABILITIES.md`](../reference/CAPABILITIES.md)。
 
@@ -88,7 +88,7 @@ one-more-ffmpeg capabilities encoders --match h264 --flags video   # 完整可�
 one-more-ffmpeg capabilities filters --flags Video,Timeline        # 滤镜支持 I/O 拓扑（Video/Audio/Source/Sink/Dynamic/V->V）+ TSC 组合过滤
 one-more-ffmpeg capabilities pix-fmts --flags I,O,8-8-8            # 像素格式支持位深（8-8-8 / 10bit / 12bpp / 3ch）与单字母（I/O/H/P/B）过滤
 one-more-ffmpeg capabilities sample-fmts --flags planar,32bit      # 采样格式支持 planar/interleaved/float/signed/unsigned/位宽过滤
-one-more-ffmpeg capabilities --only encoders --json                # 单列表 JSON（capability-list/v1）
+one-more-ffmpeg capabilities --only encoders --output-format json                # 单列表 JSON（omf.capabilities/v2）
 
 # 带原生列头的 3 类列表（pix-fmts / sample-fmts / layouts）：
 one-more-ffmpeg capabilities pix-fmts                              # 默认直接输出含图例、列头与可读标志解释的完整表格
@@ -143,7 +143,7 @@ one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,round=down
 # -> 误用 ',' 分隔滤镜选项时同样自动提示改为 ':' 或补上所属滤镜 fps=15:round=down
 
 # 4. 机器可读 JSON 输出（供下游 Agent / LLM / 脚本消费）
-one-more-ffmpeg capabilities inspect "-vf yadif,crop=640:480 -c:v libopenh264 -f mp4" --json
+one-more-ffmpeg capabilities inspect "-vf yadif,crop=640:480 -c:v libopenh264 -f mp4" --output-format json
 ```
 
 ### 3.4 全能力并发批量查询（`capabilities batch`）
@@ -165,23 +165,23 @@ one-more-ffmpeg capabilities batch \
   --common-args "[-bufsize|-crf]" \
   --inspect "-vf yadif,crop=640:480,fps=15:round=down" \
   --match h264 \
-  --json
+  --output-format json
 
 # 4. 错误策略：默认容忍局部失败并在 items[].error 返回；传入 --fail-fast 遇首个失败即中止
-one-more-ffmpeg capabilities batch encoders,invalid-kind --json
-one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --json
+one-more-ffmpeg capabilities batch encoders,invalid-kind --output-format json
+one-more-ffmpeg capabilities batch encoders,invalid-kind --fail-fast --output-format json
 ```
 
 ### 3.5 本机硬件配置探测（`hardware`）
 
-`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.hardware/v1`）无需 CGO、无需依赖外部 CLI，
+`one-more-ffmpeg hardware`（JSON 契约 `onemoreffmpeg.omf.hardware/v2`）无需 CGO、无需依赖外部 CLI，
 直接采集本机 CPU/SIMD、内存、核显/独显（在 Windows 上通过 WDDM `D3DKMT` 内核级查询过滤 IDDCX 间接显示镜像与纯显示适配器并采信真实 PCI BDF / Hybrid 标志，在 macOS Apple Silicon 上通过 `system_profiler` 与 `VideoToolbox.framework` 识别 GPU 与硬件编码能力，同时过滤 QEMU/VirtIO、VMware、VirtualBox、Microsoft Basic Render 等虚拟适配器，在无 NUMA 节点的虚拟机上保持零 stderr 噪音）、Linux DRM 权限与 NVML/CUDA/VAAPI/Vulkan/VideoToolbox 运行时库：
 
 ```bash
 one-more-ffmpeg hardware                        # 输出本机硬件画像（默认过滤虚拟渲染器）
 one-more-ffmpeg hardware --include-virtual      # 包含软件/虚拟渲染适配器
 one-more-ffmpeg hardware --no-runtime-probe     # 跳过动态库探测（仅硬件与系统信息）
-one-more-ffmpeg hardware --json                 # 输出结构化 hardware/v1 JSON
+one-more-ffmpeg hardware --output-format json                 # 输出结构化 omf.hardware/v2 JSON
 one-more-ffmpeg --log-level info hardware       # 在 stderr 查看全部系统调用/sysfs/dlopen/DXGI 探测日志
 ```
 
@@ -200,7 +200,7 @@ one-more-ffmpeg capabilities check-args --concurrency 4 \
   --cmd "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4" \
   --cmd "ffmpeg -i in.mp4 -hwaccel cuda -c:v libx264 out.mp4" \
   --cmd "ffmpeg -i in.mp4 -c:v libopenh264 -preset fast out.mp4"
-one-more-ffmpeg capabilities check-args --static-only --json \
+one-more-ffmpeg capabilities check-args --static-only --output-format json \
   --cmd "ffmpeg -i in.mp4 -c:v libx264 out.mp4" \
   --cmd "-vf yadif,crop=640:480,round=down" | jq '.data.results[] | {valid, suggested_command}'
 ```
@@ -223,7 +223,7 @@ one-more-ffmpeg capabilities check-args --static-only --json \
 >
 > 可选 `--verify-play` 追加无头 `ffplay` 实播校验。
 >
-> 单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，`--json` 下 `stdout` 保持纯净）。
+> 单探针验证后立即删除临时文件并自动清扫超过 1 小时的残留目录；耗时超过 **2 秒** 时自动向 `stderr` 输出等待提示（`--quiet` 可静默，结构化输出下 `stdout` 保持纯净）。
 >
 > 每项结果输出 `verification_stage` 与分级内容缓存指纹 `fingerprint_strength`。
 
@@ -250,7 +250,7 @@ one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format dvdsub # 验证 DVD dvdsub 软字幕 + 位图压制
 one-more-ffmpeg preflight --format matroska --codec libx264 --subtitle-mode both --subtitle-format srt    # 验证 SRT 软字幕抽取 + 压制硬字幕
 one-more-ffmpeg preflight --format rm --all                     # 仅保留真实可解码播放的 RealMedia 编码器（rv10/rv20/ac3/aac/real_144）
-one-more-ffmpeg preflight --format webp --all                   # 终端默认只展示 supported，折叠不兼容计数（--raw/--json 保留全量）
+one-more-ffmpeg preflight --format webp --all                   # 终端默认只展示 supported，折叠不兼容计数（`--raw` / `--output-format json` 保留全量）
 one-more-ffmpeg preflight --format jpg --all                    # 自动通过 image2 (.jpg) 校验 mjpeg 编码族
 one-more-ffmpeg preflight --format png --codec png
 one-more-ffmpeg preflight --format mp3 --all                    # 探测音频编码器 + 内嵌封面图（attached_pic）图像编码器
@@ -280,16 +280,16 @@ one-more-ffmpeg --log-level info preflight --format mp4 --codec libx264 --verify
 系统要求请查看上游 README / 页面（warning 会给出链接）。
 
 ```powershell
-one-more-ffmpeg resolve --json | Out-File -Encoding utf8 .\release.json
-one-more-ffmpeg resolve --track stable --json | Out-File -Encoding utf8 .\release-stable.json
+one-more-ffmpeg resolve --output-format json | Out-File -Encoding utf8 .\release.json
+one-more-ffmpeg resolve --track stable --output-format json | Out-File -Encoding utf8 .\release-stable.json
 ```
 
 也可以注册自己的 URL + SHA-256（直链模式）或自建索引目录（目录模式，支持 http/https，`official`、`martin-riedl` 与 `custom` ID 保留不可用）：
 
 ```powershell
-one-more-ffmpeg provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --json
-one-more-ffmpeg provider add --id my-mirror --mode directory --name ffmpeg --url https://example.invalid/ffmpeg/ --apply --json
-one-more-ffmpeg provider list --json
+one-more-ffmpeg provider add --id my-ffmpeg --url https://example.invalid/ffmpeg.zip --sha256 <64位SHA256> --apply --output-format json
+one-more-ffmpeg provider add --id my-mirror --mode directory --name ffmpeg --url https://example.invalid/ffmpeg/ --apply --output-format json
+one-more-ffmpeg provider list --output-format json
 ```
 
 自定义来源的版本与资产完全由你提供的 URL 决定。`nonfree` 变体需 `--allow-nonfree`，且只能本地使用、不可再分发。
@@ -299,11 +299,11 @@ one-more-ffmpeg provider list --json
 ## 5. 解析、下载、安装（与一键命令）
 
 ```powershell
-one-more-ffmpeg resolve --provider my-ffmpeg --target win64 --json |
+one-more-ffmpeg resolve --provider my-ffmpeg --target win64 --output-format json |
   Out-File -Encoding utf8 .\release.json
-one-more-ffmpeg download --release .\release.json --json
-one-more-ffmpeg install --release .\release.json --json
-one-more-ffmpeg install --release .\release.json --apply --emit-trio-lock --json
+one-more-ffmpeg download --release .\release.json --output-format json
+one-more-ffmpeg install --release .\release.json --output-format json
+one-more-ffmpeg install --release .\release.json --apply --emit-trio-lock --output-format json
 
 # 或一条命令完成默认安装与 PATH 配置（别名 one-install；若托管目录已为最新版则跳过重装）：
 one-more-ffmpeg one-install
@@ -325,11 +325,11 @@ PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 U
 ### 6.1 环境集成与体检
 
 ```powershell
-one-more-ffmpeg env status --json
-one-more-ffmpeg env set --json            # dry-run 预览
-one-more-ffmpeg env set --apply --json
-one-more-ffmpeg doctor --json
-one-more-ffmpeg doctor --strict --json    # 不健康时返回 OMF-E6006 并退出 1
+one-more-ffmpeg env status --output-format json
+one-more-ffmpeg env set --output-format json            # dry-run 预览
+one-more-ffmpeg env set --apply --output-format json
+one-more-ffmpeg doctor --output-format json
+one-more-ffmpeg doctor --strict --output-format json    # 不健康时返回 OMF-E6006 并退出 1
 ```
 
 Windows `env set` 写 `HKCU\Environment`（包含 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录，并在 NTFS 卷上为带版本后缀的 exe 创建原子受管 `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`；非 NTFS 卷优雅回退 `.cmd`）并广播 `WM_SETTINGCHANGE`；
@@ -379,13 +379,13 @@ one-more-ffmpeg upgrade                               # 自动升级 FFmpeg 并�
 one-more-ffmpeg upgrade --save-old                    # 自动升级 FFmpeg 并保留上一版本
 one-more-ffmpeg upgrade --track stable                # 从 daily 切换到上游稳定版（自动移除旧 daily；跨轨道禁止 --save-old）
 one-more-ffmpeg upgrade --track daily                 # 从 stable 切换回每日构建版
-one-more-ffmpeg uninstall --apply --json              # 自动选中 current 或唯一托管安装
+one-more-ffmpeg uninstall --apply --output-format json              # 自动选中 current 或唯一托管安装
 one-more-ffmpeg uninstall --current --unset-env --apply
 one-more-ffmpeg uninstall --installation-id inst-... --apply       # 同时识别 detect 与 install 输出的 ID
 one-more-ffmpeg uninstall --installation-id inst-... --purge --apply # 彻底删除，不进 quarantine
-one-more-ffmpeg one-uninstall --json                  # 一键卸载 + env unset（one-key-uninstall-ffmpeg 别名）
-one-more-ffmpeg journal list --json
-one-more-ffmpeg journal rollback --journal journal-... --apply --json
+one-more-ffmpeg one-uninstall --output-format json                  # 一键卸载 + env unset（one-key-uninstall-ffmpeg 别名）
+one-more-ffmpeg journal list --output-format json
+one-more-ffmpeg journal rollback --journal journal-... --apply --output-format json
 ```
 
 `upgrade` 默认自动继承当前受管安装的来源、轨道与变体（`provider`/`track`/`variant`/`linkage`/`target`，可显式传参覆盖），
@@ -409,12 +409,12 @@ one-more-ffmpeg journal rollback --journal journal-... --apply --json
 ## 8. 自更新、日志与进度条
 
 ```powershell
-one-more-ffmpeg update --json                    # 检查正式版（默认通道），严格只读
-one-more-ffmpeg update --prerelease --json       # 检查预览版与正式版（或 --channel prerelease）
-one-more-ffmpeg update --apply --json            # 下载+校验+替换
+one-more-ffmpeg update --output-format json                    # 检查正式版（默认通道），严格只读
+one-more-ffmpeg update --prerelease --output-format json       # 检查预览版与正式版（或 --channel prerelease）
+one-more-ffmpeg update --apply --output-format json            # 下载+校验+替换
 one-more-ffmpeg update --prerelease --apply      # 升级到最新预览版或正式版
-one-more-ffmpeg update --recover --json          # 崩溃恢复
-one-more-ffmpeg download --release .\release.json --log-level debug --json
+one-more-ffmpeg update --recover --output-format json          # 崩溃恢复
+one-more-ffmpeg download --release .\release.json --log-level debug --output-format json
 ```
 
 `update` 默认严格只读 dry-run（人类输出与 `update --help` 同时附带更新日志与 Releases 链接，JSON 返回 `channel` / `prerelease` / `changelog_url` / `release_url`）；
@@ -431,7 +431,7 @@ one-more-ffmpeg download --release .\release.json --log-level debug --json
 日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg`/`ffprobe`/`ffplay` 命令行，预检缓存命中也会完整打印各 cached 校验阶段；`trace` 比 `debug` 更详细）、
 `--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。
 
-日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--json` 模式下 stdout 仍只有结果信封。
+日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--output-format json` 模式下 stdout 仍只有结果信封。
 
 配置文件：支持通过 `--config <PATH>` 或 `<data-root>/config.toml`（schema `onemoreffmpeg.config/v1`，向后兼容）持久化 `[log]`、`[output]`（`compact`）、`[network]`（含 `http3`、`proxy`、`github_mirror`、`ca_path`）、`[download]`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]` 网络阈值）与 `[update]` 默认项，
 优先级为 **CLI 标志 > 环境变量 > `config.toml` > 内置默认值**，
@@ -443,13 +443,13 @@ TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA�
 
 在 CI（`CI` / `GITHUB_ACTIONS` / `GITLAB_CI`）、`TERM=dumb`、`NO_COLOR` 或非 TTY 输出重定向时改为阶段日志（`label: 25%` / `50%` / `75%` 与 `label: completed 100% (<size>)`，无控制字符）；
 
-`--json` 与 `--quiet` 不渲染。进度只写 stderr。
+结构化输出与 `--quiet` 不渲染。进度只写 stderr。
 
 ---
 
 ## 9. v1.4 数据契约 v2 输出、流式帧与过滤分页（`--output-format`）
 
-`v1.4.0-pre1`–`pre3` 引入了完整的数据契约 v2 输出管线，面向脚本、CI 管道与 AI/Agent 调用（旧版 `--json` 对应的 `onemoreffmpeg.result/v1` 与 `--lae-compat` 已标记为 **`[DEPRECATED]`**，计划在 `v1.4.x` 逐步移除）：
+`v1.4.0-pre1`–`pre3` 引入了完整的数据契约 v2 输出管线，面向脚本、CI 管道与 AI/Agent 调用（旧版 `--output-format json` 对应的 `onemoreffmpeg.result/v1` 与 `--lae-compat` 已标记为 **`[DEPRECATED]`**，计划在 `v1.4.x` 逐步移除）：
 
 | 全局标志 | 说明与取值 |
 |---|---|
@@ -493,7 +493,7 @@ one-more-ffmpeg provider list --output-format json --detail full --where "id == 
 
 ### 9.2 `[EXPERIMENTAL]` `--where` 动态过滤速查表
 
-`--where` 当前为 **实验性功能（`[EXPERIMENTAL]`）**，适用于 **所有 v2 命令** 的 `--output-format json|ndjson` 与 **全部三档 `--detail compact|standard|full`**（省略 `--detail` 时默认为 `compact`；`cbor`/`cbor-seq`/人类 `text`/已弃用 `--json` 下传入 `--where` 仍返回 `OMF-E1001`，人类模式请用 `--match` / `--flags` / `--status`）。
+`--where` 当前为 **实验性功能（`[EXPERIMENTAL]`）**，适用于 **所有 v2 命令** 的 `--output-format json|ndjson` 与 **全部三档 `--detail compact|standard|full`**（省略 `--detail` 时默认为 `compact`；`cbor`/`cbor-seq`/人类 `text`/已弃用 `--output-format json` 下传入 `--where` 仍返回 `OMF-E1001`，人类模式请用 `--match` / `--flags` / `--status`）。
 表达式直接绑定到当前 `--detail` 实际输出的 JSON 字段树，支持子字段、非布尔真值与 `expr-lang` 扩展语法（管道 `|`、`?.`、`??`、`let`、切片、`any`/`all`/`map`/`filter` 等）；完整语法与排错请见专门手册 **[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)**。
 
 | 命令（不限于下表，所有 v2 命令均支持） | 典型字段（随 `--detail` 实际 JSON 动态可见） | 常用 `expr` 示例 |
@@ -540,4 +540,4 @@ man one-more-ffmpeg
 | `update` 显示无更新但版本确实落后 | 检查网络与 stderr 日志（`--log-level debug`）；如需跟踪预览版请加 `--prerelease` |
 | `doctor healthy=false` | 查看 `checks[]` 中失败的项 |
 | 能力检测结果疑似过时 | 确认是否替换过 FFmpeg 二进制；缓存按内容指纹自动失效，必要时加 `--refresh` |
-| `journal_pending` 非空 | `journal list --json` 后 `journal rollback --journal <id> --apply` 或人工确认 |
+| `journal_pending` 非空 | `journal list --output-format json` 后 `journal rollback --journal <id> --apply` 或人工确认 |

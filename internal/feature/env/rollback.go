@@ -117,7 +117,7 @@ func RollbackWithOptions(ctx context.Context, opts RollbackOptions) (model.EnvSe
 	_, expectedSelfDir := normalizedSelfExecutable(opts.SelfExecutable)
 	operations := []string{}
 	if runtime.GOOS == "windows" {
-		for _, name := range []string{"PATH", "ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR", "LAE_FFMPEG_DIR"} {
+		for _, name := range []string{"PATH", "ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR"} {
 			key := strings.ToLower(name)
 			previous, ok := record.Details[key+"_previous"]
 			if !ok {

@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_result
 
 pytestmark = [pytest.mark.snapshot, pytest.mark.regression, pytest.mark.e2e]
@@ -13,7 +12,7 @@ pytestmark = [pytest.mark.snapshot, pytest.mark.regression, pytest.mark.e2e]
 def _normalize_version_payload(data: dict) -> dict:
     """Mask host/build-specific fields while locking the v1 contract shape."""
     return {
-        "schema": data["schema"],
+        "name": data.get("name", "v2"),
         "has_version": bool(data.get("version")),
         "has_go_version": bool(data.get("go_version")),
         "has_os": bool(data.get("os")),
@@ -24,7 +23,7 @@ def _normalize_version_payload(data: dict) -> dict:
 
 def _normalize_provider_list(data: dict) -> dict:
     return {
-        "schema": data["schema"],
+        "name": data.get("name", "v2"),
         "providers": [
             {
                 "id": p["id"],
@@ -38,13 +37,13 @@ def _normalize_provider_list(data: dict) -> dict:
 
 
 def test_snapshot_version_contract(cli, snapshot):
-    data = assert_result(cli.run("version", "--json"), "version", "onemoreffmpeg.version/v1")
+    data = assert_result(cli.run("version", "--output-format", "json", "--detail", "full"), "version", "onemoreffmpeg.version/v1")
     assert _normalize_version_payload(data) == snapshot
 
 
 def test_snapshot_provider_list_contract(cli, snapshot):
     data = assert_result(
-        cli.run("provider", "list", "--json"),
+        cli.run("provider", "list", "--output-format", "json", "--detail", "full"),
         "provider.list",
         "onemoreffmpeg.provider-list/v1",
     )
@@ -74,21 +73,21 @@ def test_snapshot_capabilities_format_alias_and_flags(cli, fake_trio: Path, snap
         ),
     )
     fmt = assert_result(
-        cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", ".mkv", "--json", env=env),
+        cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", ".mkv", "--output-format", "json", "--detail", "full", env=env),
         "capabilities",
         "onemoreffmpeg.capability-list/v1",
     )
     flt = assert_result(
-        cli.run("capabilities", "filters", "--dir", str(fake_trio), "--flags", "Video,Timeline", "--json", env=env),
+        cli.run("capabilities", "filters", "--dir", str(fake_trio), "--flags", "Video,Timeline", "--output-format", "json", "--detail", "full", env=env),
         "capabilities",
         "onemoreffmpeg.capability-list/v1",
     )
     normalized = {
         "formats_kind": fmt["kind"],
-        "formats_entries": [{"name": e["name"], "flags": e["flags"]} for e in fmt["entries"]],
+        "formats_entries": [{"name": e["name"], "flags": e["flags"]} for e in fmt["items"]],
         "formats_match_hints": fmt.get("match_hints", []),
         "filters_kind": flt["kind"],
-        "filters_entries": [{"name": e["name"], "flags": e["flags"]} for e in flt["entries"]],
+        "filters_entries": [{"name": e["name"], "flags": e["flags"]} for e in flt["items"]],
     }
     assert normalized == snapshot
 

@@ -10,7 +10,7 @@ import (
 
 func TestDoctorDefaultUnhealthyExitsZero(t *testing.T) {
 	phase4Home(t)
-	code, object, out := runJSON(t, "doctor", "--json")
+	code, object, out := runJSON(t, "doctor", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
 	require.Equal(t, false, data["healthy"])
@@ -18,17 +18,17 @@ func TestDoctorDefaultUnhealthyExitsZero(t *testing.T) {
 
 func TestDoctorStrictUnhealthyExitsNonZero(t *testing.T) {
 	phase4Home(t)
-	code, object, out := runJSON(t, "doctor", "--strict", "--json")
+	code, object, out := runJSON(t, "doctor", "--strict", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, code, out)
-	require.Equal(t, "OMF-E6006", object["code"])
-	details := object["details"].(map[string]any)
+	require.Equal(t, "OMF-E6006", v2ErrCode(object))
+	details := object["error"].(map[string]any)["details"].(map[string]any)
 	report := details["report"].(map[string]any)
 	require.Equal(t, false, report["healthy"])
 }
 
 func TestEnvSystemDryRunWithConsent(t *testing.T) {
 	phase4Home(t)
-	code, object, out := runJSON(t, "env", "set", "--system", "--authorize-system", "--json")
+	code, object, out := runJSON(t, "env", "set", "--system", "--authorize-system", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
 	require.Equal(t, true, data["dry_run"])
@@ -40,7 +40,7 @@ func TestEnvSystemRefusedWithoutConsent(t *testing.T) {
 		t.Skip("process is elevated (root/Administrator); system scope is pre-authorized")
 	}
 	phase4Home(t)
-	code, object, out := runJSON(t, "env", "set", "--system", "--json")
+	code, object, out := runJSON(t, "env", "set", "--system", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code, out)
-	require.Equal(t, "OMF-E6003", object["code"])
+	require.Equal(t, "OMF-E6003", v2ErrCode(object))
 }

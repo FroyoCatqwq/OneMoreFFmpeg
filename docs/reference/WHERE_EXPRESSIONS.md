@@ -1,4 +1,4 @@
-# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0-pre3+）
+# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0-pre4+）
 
 > **[EXPERIMENTAL / 实验性功能]**
 > `--where`（基于 `expr-lang/expr`）当前标记为**实验性功能**，在经过充分真实场景测试并稳定后才会转正。
@@ -6,7 +6,7 @@
 > - **支持的输出格式**：仅 `--output-format json` 与 `--output-format ndjson`。
 > - **支持的 Detail 级别**：全面支持 `--detail compact`、`--detail standard`、`--detail full`（省略 `--detail` 时按标准行为默认为 `compact`）。
 > - **支持范围**：动态绑定**所有** v2 JSON/NDJSON 命令的实际输出字段，不再受硬编码命令白名单限制。
-> - **不支持的格式**：`text`（人类视图请使用 `--match` / `--flags` / `--status` 或外部 `jq`/`rg`）、已弃用的 legacy `--json`（v1）、`cbor`、`cbor-seq` 均会返回 `OMF-E1001`。
+> - **不支持的格式**：`text`（人类视图请使用 `--match` / `--flags` / `--status` 或外部 `jq`/`rg`）、已弃用的 legacy `--output-format json`（v1）、`cbor`、`cbor-seq` 均会返回 `OMF-E1001`。
 
 ---
 

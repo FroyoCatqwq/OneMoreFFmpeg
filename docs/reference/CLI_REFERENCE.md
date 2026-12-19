@@ -19,7 +19,6 @@ one-more-ffmpeg
 [--detail]=[value]
 [--github-mirror]=[value]
 [--in-detail-usage|--usage]
-[--json]
 [--limit]=[value]
 [--log-level]=[value]
 [--no-cache]
@@ -47,11 +46,9 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 
 **--detail**="": projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)
 
-**--github-mirror**="": GitHub download acceleration: auto (default), gh-proxy, off, or https:// mirror URL
+**--github-mirror**="": GitHub download acceleration: auto (default: direct + dynamic mirror pool), fast (probe mirror pool first), off, or https:// mirror URL(s)
 
 **--in-detail-usage, --usage**: print the detailed usage guide (global, or scoped to a top-level command) (default: false)
-
-**--json**: [DEPRECATED] write legacy v1 JSON to stdout (onemoreffmpeg.result/v1; scheduled for gradual removal in v1.4.x; prefer --output-format json) (default: false)
 
 **--limit**="": maximum items to return for list/stream outputs (default: 0)
 
@@ -63,7 +60,7 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 
 **--output-format**="": output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson across compact|standard|full)
 
-**--proxy**="": HTTP/HTTPS/SOCKS5 proxy URL (e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080)
+**--proxy**="": HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)
 
 **--quiet**: only log errors (default: false)
 
@@ -1390,8 +1387,6 @@ extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dr
 
 **--force**: replace an existing install directory (default: false)
 
-**--lae-compat**: [DEPRECATED] also set legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
-
 **--linkage**="": static|shared (default: static)
 
 **--min-speed**="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
@@ -1436,8 +1431,6 @@ add current/bin to user PATH and set FFmpeg variables
 
 **--authorize-system**: explicit user consent for system scope when not already elevated (default: false)
 
-**--lae-compat**: [DEPRECATED] also set legacy LAE_FFMPEG_DIR (scheduled for removal in v1.4.x) (default: false)
-
 **--no-path**: do not touch PATH (default: false)
 
 **--no-shell-rc**: do not touch ~/.profile (Linux) (default: false)
@@ -1453,8 +1446,6 @@ remove managed PATH entries and variables
 **--apply**: actually write (default is dry-run) (default: false)
 
 **--authorize-system**: explicit user consent for system scope when not already elevated (default: false)
-
-**--lae-compat**: [DEPRECATED] also set legacy LAE_FFMPEG_DIR (scheduled for removal in v1.4.x) (default: false)
 
 **--no-path**: do not touch PATH (default: false)
 
@@ -1520,8 +1511,6 @@ upgrade managed FFmpeg to the latest release (deletes old version unless --save-
 
 **--installation-id**="": installation_id (from detect or install) to upgrade from
 
-**--lae-compat**: [DEPRECATED] also update legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
-
 **--linkage**="": static|shared (default: static)
 
 **--min-speed**="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
@@ -1568,8 +1557,6 @@ resolve, download, install FFmpeg and configure environment in one command
 
 **--force**: replace an existing install directory (default: false)
 
-**--lae-compat**: [DEPRECATED] also set legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
-
 **--linkage**="": static|shared (default: static)
 
 **--min-speed**="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
@@ -1605,8 +1592,6 @@ unset environment and uninstall the active managed FFmpeg in one command
 **--dry-run**: preview environment cleanup and uninstall without modifying files (default: false)
 
 **--installation-id**="": installation_id reported by detect or install
-
-**--lae-compat**: [DEPRECATED] also unset legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
 
 **--no-env**: skip removing PATH, variables, shims and shell rc entries (default: false)
 

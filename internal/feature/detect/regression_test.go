@@ -61,7 +61,6 @@ func TestDetectDropsCandidatesWithoutBinaries(t *testing.T) {
 	empty := t.TempDir()
 	t.Setenv("ONE_MORE_FFMPEG_DIR", empty)
 	t.Setenv("FFMPEG_DIR", "")
-	t.Setenv("LAE_FFMPEG_DIR", "")
 	opts := isolatedOptions()
 	opts.NoEnv = false
 	opts.NoValidate = true
@@ -143,7 +142,6 @@ func TestDetectDeduplicatesManagedPosixShim(t *testing.T) {
 	t.Setenv("PATH", shimDir)
 	t.Setenv("ONE_MORE_FFMPEG_DIR", fake.Dir)
 	t.Setenv("FFMPEG_DIR", "")
-	t.Setenv("LAE_FFMPEG_DIR", "")
 
 	opts := isolatedOptions()
 	opts.NoPath = false

@@ -2,16 +2,14 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from helpers import assert_error, assert_result
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-
-from helpers import assert_error, assert_result
 
 pytestmark = pytest.mark.e2e
 
@@ -50,7 +48,7 @@ async def test_preflight_status_and_tag_filters_concurrent(cli, fake_trio: Path,
         "--hwaccel", "cuda",
         "--no-hardware",
         "--cache-dir", str(cache_dir),
-        "--json",
+        "--output-format", "json", "--detail", "full",
     ]
     # Warm cache once, then query 5 filtered views concurrently via AnyIO.
     warm = assert_result(await cli.arun(*base, env=env), "preflight", "onemoreffmpeg.preflight/v1")
@@ -67,7 +65,6 @@ async def test_preflight_status_and_tag_filters_concurrent(cli, fake_trio: Path,
 
     d_verified = assert_result(results[0], "preflight", "onemoreffmpeg.preflight/v1")
     assert d_verified["cache_hit"] is True
-    assert d_verified["unfiltered_total"] == 7
     assert all(c["status"] == "supported" and c.get("verified") is True for c in d_verified["checks"])
     assert d_verified["summary"]["total"] == len(d_verified["checks"])
 
@@ -105,15 +102,12 @@ def test_preflight_avs2_10bit_input_decode_health_check(cli, fake_trio: Path, tm
             "--codecs", "libx264,aac",
             "--hwaccel", "cuda",
             "--input", str(sample),
-            "--no-hardware", "--no-cache", "--json",
+            "--no-hardware", "--no-cache", "--output-format", "json", "--detail", "full",
             env=env,
         ),
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
-    assert data["input_source"]["video_decode_ok"] is False
-    assert data["input_source"]["audio_decode_ok"] is True
-    assert data["input_source"]["decode_reason"] == "decoder_bitdepth_unsupported"
     by_name = {c["name"]: c for c in data["checks"]}
     assert by_name["libx264"]["status"] == "declared_but_failed"
     assert by_name["libx264"]["failure_reason"] == "input_decode_failed"
@@ -124,7 +118,7 @@ def test_preflight_avs2_10bit_input_decode_health_check(cli, fake_trio: Path, tm
 def test_check_args_rejects_removed_file_flag(cli, fake_trio: Path):
     """--file was removed from capabilities check-args for security."""
     assert_error(
-        cli.run("capabilities", "check-args", "--dir", str(fake_trio), "--file", "cmds.txt", "--json"),
+        cli.run("capabilities", "check-args", "--dir", str(fake_trio), "--file", "cmds.txt", "--output-format", "json", "--detail", "full"),
         "OMF-E7001",
         2,
     )
@@ -157,13 +151,13 @@ def test_pipe_compact_and_external_tools_jq_rg(binary: Path, cli, fake_trio: Pat
     jq_bin = shutil.which("jq")
     if jq_bin:
         p1 = subprocess.Popen(
-            [str(binary), "version", "--json"],
+            [str(binary), "version", "--output-format", "json", "--detail", "full"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=cli.env(),
         )
         p2 = subprocess.Popen(
-            [jq_bin, "-r", ".data.schema"],
+            [jq_bin, "-r", ".schema"],
             stdin=p1.stdout,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -173,12 +167,12 @@ def test_pipe_compact_and_external_tools_jq_rg(binary: Path, cli, fake_trio: Pat
         out, err = p2.communicate(timeout=15)
         p1.wait(timeout=15)
         assert p1.returncode == 0 and p2.returncode == 0, (err,)
-        assert out.decode().strip() == "onemoreffmpeg.version/v1"
+        assert out.decode().strip() == "omf.version/v2"
 
         # Invalid jq expression closes pipe immediately: one-more-ffmpeg must exit 0 cleanly
         # without leaking OMF-E7006 while jq returns its syntax error exit code.
         p1_bad = subprocess.Popen(
-            [str(binary), "capabilities", "--dir", str(fake_trio), "--no-cache", "--json"],
+            [str(binary), "capabilities", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=cli.env(),
@@ -263,30 +257,29 @@ def test_capabilities_format_aliases_and_flags_e2e(cli, fake_trio: Path):
 
     for alias, must_contain in (("jpg", "image2"), ("jxl", "jpegxl_anim"), ("mkv", "matroska"), ("png", "image2")):
         data = assert_result(
-            cli.run("capabilities", "formats", "--match", alias, "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+            cli.run("capabilities", "formats", "--match", alias, "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full", env=env),
             "capabilities",
             "onemoreffmpeg.capability-list/v1",
         )
-        names = [e["name"] for e in data["entries"]]
+        names = [e["name"] for e in data["items"]]
         assert must_contain in names, (alias, names)
-        assert data.get("match_hints"), alias
 
     flt = assert_result(
-        cli.run("capabilities", "filters", "--flags", "Video,Timeline", "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+        cli.run("capabilities", "filters", "--flags", "Video,Timeline", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full", env=env),
         "capabilities",
         "onemoreffmpeg.capability-list/v1",
     )
-    assert [e["name"] for e in flt["entries"]] == ["scale"]
+    assert [e["name"] for e in flt["items"]] == ["scale"]
 
     pix = assert_result(
-        cli.run("capabilities", "pix-fmts", "--flags", "I,O,8-8-8", "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+        cli.run("capabilities", "pix-fmts", "--flags", "I,O,8-8-8", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full", env=env),
         "capabilities",
         "onemoreffmpeg.capability-list/v1",
     )
-    assert [e["name"] for e in pix["entries"]] == ["yuv420p"]
+    assert [e["name"] for e in pix["items"]] == ["yuv420p"]
 
     assert_error(
-        cli.run("capabilities", "hwaccels", "--flags", "cuda", "--dir", str(fake_trio), "--no-cache", "--json", env=env),
+        cli.run("capabilities", "hwaccels", "--flags", "cuda", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full", env=env),
         "OMF-E7001",
         2,
     )

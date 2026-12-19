@@ -52,7 +52,6 @@ func TestDetectEnvVar(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	t.Setenv("ONE_MORE_FFMPEG_DIR", fake.Dir)
 	t.Setenv("FFMPEG_DIR", "")
-	t.Setenv("LAE_FFMPEG_DIR", "")
 	opts := isolatedOptions()
 	opts.NoEnv = false
 	opts.NoValidate = true
@@ -149,7 +148,6 @@ func TestValidateID(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	t.Setenv("ONE_MORE_FFMPEG_DIR", fake.Dir)
 	t.Setenv("FFMPEG_DIR", "")
-	t.Setenv("LAE_FFMPEG_DIR", "")
 	opts := isolatedOptions()
 	opts.NoEnv = false
 

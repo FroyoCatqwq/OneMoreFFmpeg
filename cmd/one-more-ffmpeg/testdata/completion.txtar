@@ -37,13 +37,13 @@ stderr 'OMF-E7005'
 ! omf completion install --shell cmd
 stderr 'OMF-E7005'
 
-# --json is refused cleanly for completion scripts and install.
-! omf completion bash --json
-stdout 'onemoreffmpeg.error/v1'
+# --output-format json is refused cleanly for completion scripts and install.
+! omf completion bash --output-format json
+stdout 'omf.error/v2'
 stdout '"code":"OMF-E1001"'
 
-! omf completion install --shell bash --json
-stdout 'onemoreffmpeg.error/v1'
+! omf completion install --shell bash --output-format json
+stdout 'omf.error/v2'
 stdout '"code":"OMF-E1001"'
 
 # Dry-run install does not create target file; apply installs and uninstall cleans up.

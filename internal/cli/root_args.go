@@ -10,7 +10,7 @@ import (
 )
 
 // takesValue is the single source of truth for "which flag eats the next
-// argument". Both wantsJSON (json.go) and hasInDetailUsage must agree, or a
+// argument". Both wantsV2OutputFormat (v2_output.go) and hasInDetailUsage must agree, or a
 // flag value equal to --in-detail-usage is misread as the usage request.
 var takesValue = map[string]bool{
 	"--config": true, "-c": true, "--log-level": true,
@@ -97,13 +97,17 @@ func hasInDetailUsage(args []string) bool {
 	return false
 }
 
-// extractTopLevelCommand returns the first positional command token from args
-// (skipping global flag values and help/usage flags), or "" when none exists.
-func extractTopLevelCommand(args []string) string {
+// extractCommandPath extracts the top-level command and optional subcommand
+// tokens from args (skipping flags, flag values, and help/usage tokens).
+func extractCommandPath(args []string) []string {
+	var path []string
 	for index := 1; index < len(args); index++ {
 		arg := args[index]
 		if arg == "--" {
 			break
+		}
+		if isHelpOrUsageToken(arg) {
+			continue
 		}
 		if strings.HasPrefix(arg, "-") {
 			name, _, hasEquals := strings.Cut(arg, "=")
@@ -115,15 +119,32 @@ func extractTopLevelCommand(args []string) string {
 		if arg == "help" || arg == "h" {
 			continue
 		}
-		return arg
+		if len(path) == 0 {
+			path = append(path, arg)
+			continue
+		}
+		if len(path) == 1 && isKnownSubcommand(path[0], arg) {
+			path = append(path, arg)
+		}
+		break
 	}
-	return ""
+	return path
+}
+
+// extractTopLevelCommand returns the first positional command token from args
+// (skipping global flag values and help/usage flags), or "" when none exists.
+func extractTopLevelCommand(args []string) string {
+	path := extractCommandPath(args)
+	if len(path) == 0 {
+		return ""
+	}
+	return path[0]
 }
 
 // normalizeHelpArgs rewrites any help invocation—whether leading
 // (`one-more-ffmpeg --help <cmd> [subcmd]`) or trailing after an incomplete
 // value-taking flag (`one-more-ffmpeg preflight --scope hardware --input --help`)—
-// into `one-more-ffmpeg [cmd [subcmd...]] --help` so urfave/cli never swallows
+// into `one-more-ffmpeg [cmd [subcmd]] --help` so urfave/cli never swallows
 // `--help` as a flag value and always prints the targeted command's help.
 func normalizeHelpArgs(args []string) []string {
 	if len(args) <= 2 {
@@ -152,8 +173,7 @@ func normalizeHelpArgs(args []string) []string {
 			cmdTokens = append(cmdTokens, arg)
 			continue
 		}
-		// Keep subcommand tokens (e.g. `capabilities check-args`, `provider add`).
-		if len(cmdTokens) < 3 {
+		if len(cmdTokens) == 1 && isKnownSubcommand(cmdTokens[0], arg) {
 			cmdTokens = append(cmdTokens, arg)
 		}
 	}
@@ -210,12 +230,13 @@ func hasHelpSubcommand(args []string) bool {
 	return false
 }
 
-// rejectPlainTextUnderJSON guards parent commands whose action only prints
-// human-readable help. Under --json such output has no envelope.
+// rejectPlainTextUnderJSON guards parent/plain-text commands whose action
+// prints human-readable help or completion scripts. Under --output-format such
+// output has no structured envelope.
 func rejectPlainTextUnderJSON(cmd *urfave.Command) error {
-	if jsonEnabled(cmd) || v2FormatEnabled(cmd) {
+	if v2FormatEnabled(cmd) {
 		return apperrors.New(apperrors.E1001,
-			"help/usage writes plain text; drop --json/--output-format")
+			"help/usage writes plain text; drop --output-format")
 	}
 	return nil
 }

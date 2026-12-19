@@ -21,7 +21,6 @@ type EnvWriteRequest struct {
 	NoPath          bool
 	NoVariables     bool
 	NoShellRC       bool
-	LAECompat       bool
 	System          bool
 	AuthorizeSystem bool
 	Store           platform.EnvStore
@@ -42,7 +41,6 @@ func WriteEnv(ctx context.Context, req EnvWriteRequest) (model.EnvSetData, error
 		NoPath:         req.NoPath,
 		NoVariables:    req.NoVariables,
 		NoShellRC:      req.NoShellRC,
-		LAECompat:      req.LAECompat,
 		System:         req.System,
 		Store:          req.Store,
 	}

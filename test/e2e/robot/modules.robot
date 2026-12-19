@@ -22,34 +22,34 @@ Preflight Input Usage Flag Not Swallowed
     Should Not Contain    ${result.stderr}    OMF-E7005
 
 Json Help Is Refused With Error Envelope
-    ${result}=    Run Process    ${CLI}    --json    help
+    ${result}=    Run Process    ${CLI}    --output-format    json    help
     Should Be Equal As Integers    ${result.rc}    1
-    Should Contain    ${result.stdout}    "onemoreffmpeg.error/v1"
+    Should Contain    ${result.stdout}    "omf.error/v2"
     Should Contain    ${result.stdout}    OMF-E1001
 
 Hardware Profile Returns JSON Contract
-    ${result}=    Run Process    ${CLI}    hardware    --json
+    ${result}=    Run Process    ${CLI}    hardware    --output-format    json    --detail    full
     Should Be Equal As Integers    ${result.rc}    0
-    Should Contain    ${result.stdout}    "onemoreffmpeg.hardware/v1"
+    Should Contain    ${result.stdout}    "omf.hardware/v2"
     Should Contain    ${result.stdout}    "logical_cores"
 
 Preflight Without Installed FFmpeg Fails With Error Envelope
-    ${result}=    Run Process    ${CLI}    preflight    --no-path    --no-env    --no-common    --json
+    ${result}=    Run Process    ${CLI}    preflight    --no-path    --no-env    --no-common    --output-format    json    --detail    full
     Should Not Be Equal As Integers    ${result.rc}    0
-    Should Contain    ${result.stdout}    "onemoreffmpeg.error/v1"
+    Should Contain    ${result.stdout}    "omf.error/v2"
     Should Contain    ${result.stdout}    OMF-E
 
 Provider Add Dry Run Validates Contract
     ${sha}=    Evaluate    "a" * 64
-    ${result}=    Run Process    ${CLI}    provider    add    --id    robot-demo    --url    https://example.invalid/ffmpeg.zip    --sha256    ${sha}    --json
+    ${result}=    Run Process    ${CLI}    provider    add    --id    robot-demo    --url    https://example.invalid/ffmpeg.zip    --sha256    ${sha}    --output-format    json    --detail    full
     Should Be Equal As Integers    ${result.rc}    0
-    Should Contain    ${result.stdout}    "onemoreffmpeg.provider-add/v1"
+    Should Contain    ${result.stdout}    "omf.provider/v2"
     Should Contain    ${result.stdout}    "status":"dry-run"
 
 Journal List Offline Returns JSON
-    ${result}=    Run Process    ${CLI}    journal    list    --json
+    ${result}=    Run Process    ${CLI}    journal    list    --output-format    json    --detail    full
     Should Be Equal As Integers    ${result.rc}    0
-    Should Contain    ${result.stdout}    "onemoreffmpeg.journal-list/v1"
+    Should Contain    ${result.stdout}    "omf.journal/v2"
 
 Shell Completions Generate Scripts For Supported Shells
     FOR    ${shell}    IN    bash    zsh    fish    powershell

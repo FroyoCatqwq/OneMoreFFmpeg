@@ -10,7 +10,7 @@ import (
 
 func TestRunVersionJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"one-more-ffmpeg", "version", "--json"}, &stdout, &stderr)
+	code := run([]string{"one-more-ffmpeg", "version", "--output-format", "json", "--detail", "full"}, &stdout, &stderr)
 	require.Equal(t, 0, code)
 	require.Empty(t, stderr.String())
 
@@ -22,7 +22,7 @@ func TestRunVersionJSON(t *testing.T) {
 
 func TestRunUnknownCommandReturnsExit2(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"one-more-ffmpeg", "no-such-command", "--json"}, &stdout, &stderr)
+	code := run([]string{"one-more-ffmpeg", "no-such-command", "--output-format", "json", "--detail", "full"}, &stdout, &stderr)
 	require.Equal(t, 2, code)
 
 	var payload map[string]any

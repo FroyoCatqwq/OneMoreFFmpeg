@@ -10,6 +10,7 @@ import (
 
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
@@ -27,6 +28,16 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
+}
+
+func parseV2Error(t *testing.T, raw []byte) contractv2.Envelope[struct{}] {
+	t.Helper()
+	var env contractv2.Envelope[struct{}]
+	require.NoError(t, json.Unmarshal(raw, &env), string(raw))
+	require.Equal(t, contractv2.SchemaError, env.Schema, string(raw))
+	require.False(t, env.OK, string(raw))
+	require.NotNil(t, env.Error, string(raw))
+	return env
 }
 
 func testOptions(args ...string) (appcli.RunOptions, *bytes.Buffer, *bytes.Buffer) {
@@ -48,23 +59,23 @@ func testOptions(args ...string) (appcli.RunOptions, *bytes.Buffer, *bytes.Buffe
 }
 
 func TestVersionJSON(t *testing.T) {
-	opts, stdout, _ := testOptions("version", "--json")
+	opts, stdout, _ := testOptions("version", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
 	var result model.Result
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &result))
-	require.Equal(t, model.ResultSchema, result.Schema)
+	require.Equal(t, contractv2.SchemaVersion, result.Schema)
 	require.True(t, result.OK)
 	require.Equal(t, "version", result.Command)
 	data, ok := result.Data.(map[string]any)
 	require.True(t, ok)
-	require.Equal(t, model.VersionSchema, data["schema"])
+	require.Equal(t, "OneMoreFFmpeg", data["name"])
 	require.Equal(t, "0.1.0-test", data["version"])
 }
 
 func TestDetectJSONNoSources(t *testing.T) {
-	opts, stdout, _ := testOptions("detect", "--json", "--no-path", "--no-env", "--no-common", "--no-validate")
+	opts, stdout, _ := testOptions("detect", "--output-format", "json", "--detail", "full", "--no-path", "--no-env", "--no-common", "--no-validate")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
@@ -73,14 +84,14 @@ func TestDetectJSONNoSources(t *testing.T) {
 	require.Equal(t, "detect", result.Command)
 	data, ok := result.Data.(map[string]any)
 	require.True(t, ok)
-	require.Equal(t, model.DetectSchema, data["schema"])
+	require.Equal(t, false, data["found"])
 	require.NotContains(t, data, "placeholder")
 	require.Empty(t, data["installations"])
 	require.Empty(t, data["errors"])
 }
 
 func TestJSONFlagBeforeCommand(t *testing.T) {
-	opts, stdout, _ := testOptions("--json", "version")
+	opts, stdout, _ := testOptions("--output-format", "json", "--detail", "full", "version")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
@@ -92,18 +103,17 @@ func TestJSONFlagBeforeCommand(t *testing.T) {
 
 func TestJSONEqualsOneOnError(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.toml")
-	opts, stdout, _ := testOptions("--json=1", "--config", missing, "version")
+	opts, stdout, _ := testOptions("--output-format=json", "--config", missing, "version")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	obj := parseV2Error(t, stdout.Bytes())
 	require.False(t, obj.OK)
-	require.Equal(t, "OMF-E7007", obj.Code)
+	require.Equal(t, "OMF-E7007", obj.Error.Code)
 }
 
 func TestJSONFalseKeepsHumanOutput(t *testing.T) {
-	opts, stdout, _ := testOptions("--json=false", "version")
+	opts, stdout, _ := testOptions("--output-format=text", "version")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.NotContains(t, stdout.String(), `"schema"`)
@@ -111,58 +121,54 @@ func TestJSONFalseKeepsHumanOutput(t *testing.T) {
 }
 
 func TestUsageErrorJSON(t *testing.T) {
-	opts, stdout, _ := testOptions("version", "--bogus", "--json")
+	opts, stdout, _ := testOptions("version", "--bogus", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 	require.NotContains(t, stdout.String(), "Incorrect Usage")
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
+	obj := parseV2Error(t, stdout.Bytes())
 	require.False(t, obj.OK)
-	require.Equal(t, "OMF-E7001", obj.Code)
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
 func TestUnknownCommandIsUsageError(t *testing.T) {
-	opts, stdout, _ := testOptions("bogus", "--json")
+	opts, stdout, _ := testOptions("bogus", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
 func TestExtraPositionalArgumentsRejected(t *testing.T) {
 	for _, args := range [][]string{
-		{"version", "extra", "--json"},
-		{"detect", "--json", "--no-path", "--no-env", "--no-common", "--no-validate", "oops"},
-		{"capabilities", "--json", "oops"},
+		{"version", "extra", "--output-format", "json", "--detail", "full"},
+		{"detect", "--output-format", "json", "--detail", "full", "--no-path", "--no-env", "--no-common", "--no-validate", "oops"},
+		{"capabilities", "--output-format", "json", "--detail", "full", "oops"},
 	} {
 		opts, stdout, _ := testOptions(args...)
 		code := appcli.Run(t.Context(), opts)
 		require.Equal(t, 2, code, args)
 
-		var obj model.ErrorObject
-		require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj), args)
-		require.Equal(t, "OMF-E7001", obj.Code, args)
+		obj := parseV2Error(t, stdout.Bytes())
+		require.Equal(t, "OMF-E7001", obj.Error.Code, args)
 	}
 }
 
 func TestValidateRejectsNoValidateAndDiscoveryFlags(t *testing.T) {
 	cases := [][]string{
-		{"validate", "--dir", t.TempDir(), "--no-validate", "--json"},
-		{"validate", "--installation-id", "inst-x", "--scan", "--json"},
-		{"validate", "--installation-id", "inst-x", "--roots", t.TempDir(), "--json"},
-		{"validate", "--installation-id", "inst-x", "--recursive", "--json"},
+		{"validate", "--dir", t.TempDir(), "--no-validate", "--output-format", "json", "--detail", "full"},
+		{"validate", "--installation-id", "inst-x", "--scan", "--output-format", "json", "--detail", "full"},
+		{"validate", "--installation-id", "inst-x", "--roots", t.TempDir(), "--output-format", "json", "--detail", "full"},
+		{"validate", "--installation-id", "inst-x", "--recursive", "--output-format", "json", "--detail", "full"},
 	}
 	for _, args := range cases {
 		opts, stdout, _ := testOptions(args...)
 		code := appcli.Run(t.Context(), opts)
 		require.Equal(t, 2, code, args)
 
-		var obj model.ErrorObject
-		require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj), args)
-		require.Equal(t, "OMF-E7001", obj.Code, args)
+		obj := parseV2Error(t, stdout.Bytes())
+		require.Equal(t, "OMF-E7001", obj.Error.Code, args)
 	}
 }
 
@@ -174,33 +180,30 @@ func TestCapabilitiesHelpHidesNoValidate(t *testing.T) {
 }
 
 func TestProbeTimeoutMustNotExceedTimeout(t *testing.T) {
-	opts, stdout, _ := testOptions("detect", "--timeout", "10", "--probe-timeout", "20", "--json")
+	opts, stdout, _ := testOptions("detect", "--timeout", "10", "--probe-timeout", "20", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7005", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7005", obj.Error.Code)
 }
 
 func TestTimeoutOverflowRejected(t *testing.T) {
-	opts, stdout, _ := testOptions("detect", "--timeout", "10000000000", "--json")
+	opts, stdout, _ := testOptions("detect", "--timeout", "10000000000", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7005", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7005", obj.Error.Code)
 }
 
 func TestIncludeFlagsRequireScan(t *testing.T) {
-	opts, stdout, _ := testOptions("detect", "--include-network", "--json")
+	opts, stdout, _ := testOptions("detect", "--include-network", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
 func TestDefaultConfigAtDataRootIsLoaded(t *testing.T) {
@@ -209,18 +212,17 @@ func TestDefaultConfigAtDataRootIsLoaded(t *testing.T) {
 	body := "schema = \"onemoreffmpeg.config/v1\"\n[log]\nlevel = \"bogus\"\n"
 	require.NoError(t, os.WriteFile(filepath.Join(root, "config.toml"), []byte(body), 0o644))
 
-	opts, stdout, _ := testOptions("version", "--json")
+	opts, stdout, _ := testOptions("version", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7005", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7005", obj.Error.Code)
 }
 
 func TestMissingDefaultConfigIsIgnored(t *testing.T) {
 	t.Setenv(paths.HomeEnv, t.TempDir())
-	opts, stdout, _ := testOptions("version", "--json")
+	opts, stdout, _ := testOptions("version", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.True(t, json.Valid(stdout.Bytes()))
@@ -228,7 +230,7 @@ func TestMissingDefaultConfigIsIgnored(t *testing.T) {
 
 func TestExplicitEmptyConfigUsesDefaults(t *testing.T) {
 	t.Setenv(paths.HomeEnv, "relative-root")
-	opts, stdout, _ := testOptions("--config", "", "version", "--json")
+	opts, stdout, _ := testOptions("--config", "", "version", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 	require.True(t, json.Valid(stdout.Bytes()))
@@ -236,24 +238,22 @@ func TestExplicitEmptyConfigUsesDefaults(t *testing.T) {
 
 func TestRelativeDataRootOverrideIsReported(t *testing.T) {
 	t.Setenv(paths.HomeEnv, "relative-root")
-	opts, stdout, _ := testOptions("version", "--json")
+	opts, stdout, _ := testOptions("version", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7007", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7007", obj.Error.Code)
 }
 
 func TestCapabilitiesProbeTimeoutIsIndependentOfDetectBudget(t *testing.T) {
 	opts, stdout, _ := testOptions("capabilities", "--dir", filepath.Join(t.TempDir(), "missing"),
-		"--probe-timeout", "30", "--json")
+		"--probe-timeout", "30", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 1, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E1001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E1001", obj.Error.Code)
 }
 
 func TestEnvProxyOverridesConfigFile(t *testing.T) {
@@ -267,30 +267,28 @@ func TestEnvProxyOverridesConfigFile(t *testing.T) {
 	require.NoError(t, os.WriteFile(cfgPath, []byte(body), 0o644))
 	t.Setenv("ONE_MORE_FFMPEG_PROXY", "ftp://invalid.proxy:21")
 
-	opts, stdout, _ := testOptions("--config", cfgPath, "resolve", "--json")
+	opts, stdout, _ := testOptions("--config", cfgPath, "resolve", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7005", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7005", obj.Error.Code)
 }
 
 func TestCapabilitiesRejectsRelativeCacheDir(t *testing.T) {
 	fake := testutil.NewFakeFFmpeg(t)
 	setCapabilityEnv(t, fake)
 	opts, stdout, _ := testOptions("capabilities", "--dir", fake.Dir,
-		"--cache-dir", "relative-cache", "--json")
+		"--cache-dir", "relative-cache", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
 func TestProviderListJSON(t *testing.T) {
-	opts, stdout, _ := testOptions("provider", "list", "--json")
+	opts, stdout, _ := testOptions("provider", "list", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
 
@@ -299,7 +297,7 @@ func TestProviderListJSON(t *testing.T) {
 	require.Equal(t, "provider.list", result.Command)
 	data, ok := result.Data.(map[string]any)
 	require.True(t, ok)
-	require.Equal(t, model.ProviderListSchema, data["schema"])
+	require.Equal(t, contractv2.SchemaProvider, result.Schema)
 
 	providers, ok := data["providers"].([]any)
 	require.True(t, ok)
@@ -310,49 +308,45 @@ func TestProviderListJSON(t *testing.T) {
 }
 
 func TestProviderUnknownSubcommand(t *testing.T) {
-	opts, stdout, _ := testOptions("provider", "bogus", "--json")
+	opts, stdout, _ := testOptions("provider", "bogus", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
 func TestProviderListRejectsExtraArgs(t *testing.T) {
-	opts, stdout, _ := testOptions("provider", "list", "extra", "--json")
+	opts, stdout, _ := testOptions("provider", "list", "extra", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
 func TestRootsRequireScan(t *testing.T) {
-	opts, stdout, _ := testOptions("detect", "--roots", "/tmp", "--json")
+	opts, stdout, _ := testOptions("detect", "--roots", "/tmp", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
 func TestValidateRejectsMultipleTargetsAndNoFFmpegFound(t *testing.T) {
-	opts, stdout, _ := testOptions("validate", "--dir", t.TempDir(), "--installation-id", "inst-x", "--json")
+	opts, stdout, _ := testOptions("validate", "--dir", t.TempDir(), "--installation-id", "inst-x", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
-	var obj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E7001", obj.Code)
+	obj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, "OMF-E7001", obj.Error.Code)
 
-	opts, stdout, _ = testOptions("validate", "--no-path", "--no-env", "--no-common", "--json")
+	opts, stdout, _ = testOptions("validate", "--no-path", "--no-env", "--no-common", "--output-format", "json", "--detail", "full")
 	code = appcli.Run(t.Context(), opts)
 	require.Equal(t, 1, code)
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &obj))
-	require.Equal(t, "OMF-E1002", obj.Code)
+	require.Equal(t, "OMF-E1002", obj.Error.Code)
 }
 
 func setCapabilityEnv(t *testing.T, fake *testutil.FakeFFmpeg) {

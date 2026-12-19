@@ -146,14 +146,13 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 	t.Setenv(paths.HomeEnv, dataRoot)
 
 	// 0. Upgrade before anything is installed -> E1002.
-	opts, stdout, _ := testOptions("upgrade", "--no-env", "--json")
+	opts, stdout, _ := testOptions("upgrade", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, appcli.Run(t.Context(), opts))
-	var errObj model.ErrorObject
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-	require.Equal(t, string(apperrors.E1002), errObj.Code)
+	errObj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, string(apperrors.E1002), errObj.Error.Code)
 
 	// 1. Install v1 (gpl).
-	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	var inst1Env struct {
 		OK   bool              `json:"ok"`
@@ -163,7 +162,7 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 	require.DirExists(t, inst1Env.Data.RootDir)
 
 	// 2. Upgrade when upstream has not changed -> already up to date.
-	opts, stdout, stderr = testOptions("upgrade", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("upgrade", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	var upEnv struct {
 		OK      bool              `json:"ok"`
@@ -184,7 +183,7 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 	require.Contains(t, stdout.String(), "will be deleted after switch")
 
 	// 4. `upgrade --save-old` installs v2 and preserves v1.
-	opts, stdout, stderr = testOptions("upgrade", "--save-old", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("upgrade", "--save-old", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &upEnv))
 	require.True(t, upEnv.Data.Applied)
@@ -195,7 +194,7 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 	v2Root := upEnv.Data.NewRootDir
 
 	// 5. `detect` discovers both v1 and v2; `uninstall --installation-id <detect-id-of-v1>` works!
-	opts, stdout, stderr = testOptions("detect", "--no-path", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("detect", "--no-path", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	var detEnv struct {
 		OK   bool             `json:"ok"`
@@ -212,7 +211,7 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 	require.NotEmpty(t, v1DetectID, "detect must report v1 managed installation")
 
 	// Verify `validate --installation-id <install.json ID>` also resolves seamlessly.
-	opts, _, stderr = testOptions("validate", "--no-path", "--no-env", "--installation-id", upEnv.Data.NewInstallationID, "--json")
+	opts, _, stderr = testOptions("validate", "--no-path", "--no-env", "--installation-id", upEnv.Data.NewInstallationID, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 
 	// Dynamic completion for `uninstall --installation-id` returns managed IDs.
@@ -225,7 +224,7 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 	require.Contains(t, compOut.String(), v1DetectID)
 
 	// Uninstall v1 using its detect ID + --purge --apply!
-	opts, stdout, stderr = testOptions("uninstall", "--installation-id", v1DetectID, "--purge", "--apply", "--json")
+	opts, stdout, stderr = testOptions("uninstall", "--installation-id", v1DetectID, "--purge", "--apply", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	var unEnv struct {
 		OK   bool                `json:"ok"`
@@ -241,7 +240,7 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 
 	// 6. Upstream publishes v3. Direct `upgrade` (no --save-old) upgrades to v3 AND deletes v2!
 	activePhase.Store(3)
-	opts, stdout, stderr = testOptions("upgrade", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("upgrade", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &upEnv))
 	require.True(t, upEnv.Data.Applied)
@@ -253,13 +252,13 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 
 	// 7. Auto-inheritance test: switch to lgpl on phase 1, then upgrade on phase 2 without --variant.
 	activePhase.Store(1)
-	opts, stdout, stderr = testOptions("upgrade", "--variant", "lgpl", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("upgrade", "--variant", "lgpl", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &upEnv))
 	require.Equal(t, lgplAsset, upEnv.Data.NewAssetName)
 
 	activePhase.Store(2)
-	opts, stdout, stderr = testOptions("upgrade", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("upgrade", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &upEnv))
 	require.True(t, upEnv.Data.Applied)

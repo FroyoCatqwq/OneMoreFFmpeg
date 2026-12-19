@@ -10,7 +10,7 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 )
 
@@ -30,9 +30,9 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 
 	// 1. Bare preflight and bare --format must fail with OMF-E7001.
 	for _, missingArgs := range [][]string{
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--json"},
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--json"},
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "webp", "--json"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "webp", "--output-format", "json", "--detail", "full"},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := cli.Run(t.Context(), cli.RunOptions{
@@ -54,7 +54,7 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 			"--all",
 			"--no-hardware",
 			"--cache-dir", cacheDir,
-			"--json",
+			"--output-format", "json", "--detail", "full",
 		},
 		Stdout:  &stdout,
 		Stderr:  &stderr,
@@ -63,19 +63,17 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 	require.Equal(t, 0, code, stderr.String())
 
 	var env struct {
-		Schema  string              `json:"schema"`
-		OK      bool                `json:"ok"`
-		Command string              `json:"command"`
-		Data    model.PreflightData `json:"data"`
+		Schema  string                   `json:"schema"`
+		OK      bool                     `json:"ok"`
+		Command string                   `json:"command"`
+		Data    contractv2.PreflightView `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &env))
-	require.Equal(t, model.ResultSchema, env.Schema)
+	require.Equal(t, contractv2.SchemaPreflight, env.Schema)
 	require.True(t, env.OK)
 	require.Equal(t, "preflight", env.Command)
-	require.Equal(t, model.PreflightSchema, env.Data.Schema)
-	require.False(t, env.Data.Experimental)
 	require.Equal(t, "all", env.Data.Scope)
-	require.False(t, env.Data.CacheHit)
+	require.False(t, env.Data.CacheHit != nil && *env.Data.CacheHit)
 	require.GreaterOrEqual(t, env.Data.Summary.Total, 10)
 	for _, c := range env.Data.Checks {
 		require.Empty(t, c.RawStderr)
@@ -146,12 +144,12 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 
 	// 6. Validation errors: removed auto scope, invalid media-type, multi-value --codec, '+' without --format.
 	for _, badArgs := range [][]string{
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--scope", "auto", "--json"},
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--all", "--media-type", "bogus", "--json"},
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codec", "h264_nvenc,aac", "--json"},
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codecs", "flv+aac", "--json"},
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codec", "libx264", "--subtitle-mode", "invalid", "--json"},
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codec", "libx264", "--subtitle-format", "invalid", "--json"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--scope", "auto", "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--all", "--media-type", "bogus", "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codec", "h264_nvenc,aac", "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codecs", "flv+aac", "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codec", "libx264", "--subtitle-mode", "invalid", "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codec", "libx264", "--subtitle-format", "invalid", "--output-format", "json", "--detail", "full"},
 	} {
 		stdout.Reset()
 		stderr.Reset()
@@ -202,7 +200,7 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 			"--codec", "libx264",
 			"--verify-play",
 			"--no-cache",
-			"--json",
+			"--output-format", "json", "--detail", "full",
 		},
 		Stdout:  &stdout,
 		Stderr:  &stderr,

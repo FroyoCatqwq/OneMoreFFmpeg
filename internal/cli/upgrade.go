@@ -34,7 +34,6 @@ func upgradeCommand() *urfave.Command {
 		&urfave.BoolFlag{Name: "no-path", Usage: "do not modify PATH during environment refresh"},
 		&urfave.BoolFlag{Name: "no-variables", Usage: "do not update ONE_MORE_FFMPEG_* variables"},
 		&urfave.BoolFlag{Name: "no-shell-rc", Usage: "do not update shell profile on Unix"},
-		&urfave.BoolFlag{Name: "lae-compat", Usage: "[DEPRECATED] also update legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x)"},
 		&urfave.BoolFlag{Name: "system", Usage: "write system environment scope (requires elevation)"},
 		&urfave.BoolFlag{Name: "authorize-system", Usage: "permit system-scope dry-run preview when not elevated"},
 	)
@@ -106,7 +105,7 @@ func upgradeCommand() *urfave.Command {
 			var progress download.ProgressFactory
 			var stage func(string)
 			var notice func(string)
-			if !jsonEnabled(cmd) && !quietEnabled(cmd) {
+			if !v2FormatEnabled(cmd) && !quietEnabled(cmd) {
 				stderr := stderrFrom(ctx)
 				notice = func(msg string) {
 					_, _ = fmt.Fprintln(stderr, msg)
@@ -151,7 +150,6 @@ func upgradeCommand() *urfave.Command {
 				NoPath:              cmd.Bool("no-path"),
 				NoVariables:         cmd.Bool("no-variables"),
 				NoShellRC:           cmd.Bool("no-shell-rc"),
-				LAECompat:           cmd.Bool("lae-compat"),
 				System:              cmd.Bool("system"),
 				AuthorizeSystem:     cmd.Bool("authorize-system"),
 				Warn:                warnToStderr(ctx),

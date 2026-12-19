@@ -20,7 +20,6 @@ one-more-ffmpeg
 [--detail]=[value]
 [--github-mirror]=[value]
 [--in-detail-usage|--usage]
-[--json]
 [--limit]=[value]
 [--log-level]=[value]
 [--no-cache]
@@ -61,13 +60,10 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 \fB--detail\fP="": projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)
 
 .PP
-\fB--github-mirror\fP="": GitHub download acceleration: auto (default), gh-proxy, off, or https:// mirror URL
+\fB--github-mirror\fP="": GitHub download acceleration: auto (default: direct + dynamic mirror pool), fast (probe mirror pool first), off, or https:// mirror URL(s)
 
 .PP
 \fB--in-detail-usage, --usage\fP: print the detailed usage guide (global, or scoped to a top-level command) (default: false)
-
-.PP
-\fB--json\fP: [DEPRECATED] write legacy v1 JSON to stdout (onemoreffmpeg.result/v1; scheduled for gradual removal in v1.4.x; prefer --output-format json) (default: false)
 
 .PP
 \fB--limit\fP="": maximum items to return for list/stream outputs (default: 0)
@@ -85,7 +81,7 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 \fB--output-format\fP="": output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson across compact|standard|full)
 
 .PP
-\fB--proxy\fP="": HTTP/HTTPS/SOCKS5 proxy URL (e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080)
+\fB--proxy\fP="": HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)
 
 .PP
 \fB--quiet\fP: only log errors (default: false)
@@ -2003,9 +1999,6 @@ extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dr
 \fB--force\fP: replace an existing install directory (default: false)
 
 .PP
-\fB--lae-compat\fP: [DEPRECATED] also set legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
-
-.PP
 \fB--linkage\fP="": static|shared (default: static)
 
 .PP
@@ -2066,9 +2059,6 @@ add current/bin to user PATH and set FFmpeg variables
 \fB--authorize-system\fP: explicit user consent for system scope when not already elevated (default: false)
 
 .PP
-\fB--lae-compat\fP: [DEPRECATED] also set legacy LAE_FFMPEG_DIR (scheduled for removal in v1.4.x) (default: false)
-
-.PP
 \fB--no-path\fP: do not touch PATH (default: false)
 
 .PP
@@ -2089,9 +2079,6 @@ remove managed PATH entries and variables
 
 .PP
 \fB--authorize-system\fP: explicit user consent for system scope when not already elevated (default: false)
-
-.PP
-\fB--lae-compat\fP: [DEPRECATED] also set legacy LAE_FFMPEG_DIR (scheduled for removal in v1.4.x) (default: false)
 
 .PP
 \fB--no-path\fP: do not touch PATH (default: false)
@@ -2182,9 +2169,6 @@ upgrade managed FFmpeg to the latest release (deletes old version unless --save-
 \fB--installation-id\fP="": installation_id (from detect or install) to upgrade from
 
 .PP
-\fB--lae-compat\fP: [DEPRECATED] also update legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
-
-.PP
 \fB--linkage\fP="": static|shared (default: static)
 
 .PP
@@ -2252,9 +2236,6 @@ resolve, download, install FFmpeg and configure environment in one command
 \fB--force\fP: replace an existing install directory (default: false)
 
 .PP
-\fB--lae-compat\fP: [DEPRECATED] also set legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
-
-.PP
 \fB--linkage\fP="": static|shared (default: static)
 
 .PP
@@ -2305,9 +2286,6 @@ unset environment and uninstall the active managed FFmpeg in one command
 
 .PP
 \fB--installation-id\fP="": installation_id reported by detect or install
-
-.PP
-\fB--lae-compat\fP: [DEPRECATED] also unset legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
 
 .PP
 \fB--no-env\fP: skip removing PATH, variables, shims and shell rc entries (default: false)

@@ -203,8 +203,7 @@ func filterUnsetShellRCBlock(block string, opts ApplyOptions, syntax string) str
 				continue
 			}
 			if strings.HasPrefix(trimmed, "set -gx ONE_MORE_FFMPEG_DIR ") ||
-				strings.HasPrefix(trimmed, "set -gx FFMPEG_DIR ") ||
-				strings.HasPrefix(trimmed, "set -gx LAE_FFMPEG_DIR ") {
+				strings.HasPrefix(trimmed, "set -gx FFMPEG_DIR ") {
 				if opts.NoVariables {
 					kept = append(kept, line)
 				}
@@ -219,8 +218,7 @@ func filterUnsetShellRCBlock(block string, opts ApplyOptions, syntax string) str
 			continue
 		}
 		if strings.HasPrefix(trimmed, "export ONE_MORE_FFMPEG_DIR=") ||
-			strings.HasPrefix(trimmed, "export FFMPEG_DIR=") ||
-			strings.HasPrefix(trimmed, "export LAE_FFMPEG_DIR=") {
+			strings.HasPrefix(trimmed, "export FFMPEG_DIR=") {
 			if opts.NoVariables {
 				kept = append(kept, line)
 			}

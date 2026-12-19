@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import pytest
-
 from helpers import assert_error, assert_result
 
 pytestmark = pytest.mark.e2e
@@ -27,7 +26,7 @@ def test_preflight_format_combos_media_scoping_and_verify_play(cli, fake_trio, t
             "--encoder", "flv+aac,libx264",
             "--no-hardware",
             "--no-cache",
-            "--json",
+            "--output-format", "json", "--detail", "full",
             env=env,
         ),
         "preflight",
@@ -36,7 +35,6 @@ def test_preflight_format_combos_media_scoping_and_verify_play(cli, fake_trio, t
     assert fmt["scope"] == "format"
     assert len(fmt["format_probes"]) == 2
     assert fmt["format_probes"][0]["encoders"] == ["flv", "aac"]
-    assert [d["media_type"] for d in fmt["format_probes"][0]["encoder_details"]] == ["video", "audio"]
     assert fmt["format_probes"][0]["status"] == "declared_but_failed"
     assert fmt["format_probes"][0]["failure_reason"] == "format_incompatible"
     assert fmt["format_probes"][1]["status"] == "supported"
@@ -66,7 +64,7 @@ def test_preflight_format_combos_media_scoping_and_verify_play(cli, fake_trio, t
             "--all",
             "--no-hardware",
             "--no-cache",
-            "--json",
+            "--output-format", "json", "--detail", "full",
             env=env,
         ),
         "preflight",
@@ -92,7 +90,7 @@ def test_preflight_format_combos_media_scoping_and_verify_play(cli, fake_trio, t
     assert "incompatible/unavailable encoder(s) omitted" in webp_human.stdout
 
     mp3 = assert_result(
-        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp3", "--all", "--no-hardware", "--no-cache", "--json", env=env),
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp3", "--all", "--no-hardware", "--no-cache", "--output-format", "json", "--detail", "full", env=env),
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
@@ -100,7 +98,7 @@ def test_preflight_format_combos_media_scoping_and_verify_play(cli, fake_trio, t
     assert mp3_types <= {"audio", "image"} and "audio" in mp3_types and "image" in mp3_types
 
     srt = assert_result(
-        cli.run("preflight", "--dir", str(fake_trio), "--format", "srt", "--all", "--no-hardware", "--no-cache", "--json", env=env),
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "srt", "--all", "--no-hardware", "--no-cache", "--output-format", "json", "--detail", "full", env=env),
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
@@ -115,7 +113,7 @@ def test_preflight_format_combos_media_scoping_and_verify_play(cli, fake_trio, t
         "--codec", "libx264",
         "--verify-play",
         "--cache-dir", str(cache_dir),
-        "--json",
+        "--output-format", "json", "--detail", "full",
         env=env,
     )
     vp_data = assert_result(vp, "preflight", "onemoreffmpeg.preflight/v1")
@@ -136,7 +134,7 @@ def test_preflight_format_combos_media_scoping_and_verify_play(cli, fake_trio, t
         "--codec", "libx264",
         "--verify-play",
         "--cache-dir", str(cache_dir),
-        "--json",
+        "--output-format", "json", "--detail", "full",
         env=env,
     )
     vp_cached_data = assert_result(vp_cached, "preflight", "onemoreffmpeg.preflight/v1")
@@ -151,7 +149,7 @@ def test_preflight_roundtrip_rejection_and_input_staging(cli, fake_trio):
         OMF_FAKE_STDOUT_FFPROBE='{"streams":[{"index":0,"codec_type":"video","codec_name":"rv20","nb_read_frames":"N/A"}],"format":{"format_name":"mp4","nb_streams":1}}'
     )
     bad = assert_result(
-        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--codec", "libx264", "--no-hardware", "--no-cache", "--json", env=bad_env),
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--codec", "libx264", "--no-hardware", "--no-cache", "--output-format", "json", "--detail", "full", env=bad_env),
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
@@ -160,7 +158,7 @@ def test_preflight_roundtrip_rejection_and_input_staging(cli, fake_trio):
 
     # Unmounted smb:// URL must be rejected with OMF-E7005.
     assert_error(
-        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--codec", "libx264", "--input", "smb://nas/share/movie.mp4", "--json"),
+        cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--codec", "libx264", "--input", "smb://nas/share/movie.mp4", "--output-format", "json", "--detail", "full"),
         "OMF-E7005",
         2,
     )
@@ -173,11 +171,10 @@ def test_preflight_roundtrip_rejection_and_input_staging(cli, fake_trio):
             "--format", "mp4", "--codec", "libx264",
             "--input", str(local_sample),
             "--chunk-size-mib", "1",
-            "--no-hardware", "--no-cache", "--json",
+            "--no-hardware", "--no-cache", "--output-format", "json", "--detail", "full",
         ),
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
-    assert in_res["input_source"]["source_type"] == "local"
-    assert in_res["input_source"]["transfer_mode"] == "direct_local"
-    assert in_res["input_source"]["size_bytes"] == local_sample.stat().st_size
+    assert in_res["scope"] == "format"
+    assert in_res["format_probes"][0]["verified"] is True

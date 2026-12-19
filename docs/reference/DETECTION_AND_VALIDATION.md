@@ -12,9 +12,8 @@
 1. 显式 --dir
 2. ONE_MORE_FFMPEG_DIR
 3. FFMPEG_DIR
-4. LAE_FFMPEG_DIR
-5. PATH
-6. 常见目录
+4. PATH
+5. 常见目录
 7. 全盘扫描（仅 --scan 显式触发）
 ```
 
@@ -47,7 +46,7 @@ snap / flatpak 专门适配
 ## 2. 显式目录
 
 ```text
-one-more-ffmpeg detect --dir C:/Tools/FFmpeg --json
+one-more-ffmpeg detect --dir C:/Tools/FFmpeg --output-format json
 ```
 
 要求：
@@ -68,7 +67,6 @@ one-more-ffmpeg detect --dir C:/Tools/FFmpeg --json
 ```text
 ONE_MORE_FFMPEG_DIR
 FFMPEG_DIR
-LAE_FFMPEG_DIR
 ```
 
 语义：
@@ -135,8 +133,8 @@ C:\Program Files\ffmpeg\bin
 必须显式启用：
 
 ```text
-one-more-ffmpeg detect --scan --roots C:/ --json
-one-more-ffmpeg detect --scan --roots /,/home,/opt --json
+one-more-ffmpeg detect --scan --roots C:/ --output-format json
+one-more-ffmpeg detect --scan --roots /,/home,/opt --output-format json
 ```
 
 默认不扫描全盘。
@@ -298,16 +296,16 @@ scan
 ## 11. CLI 映射（v1 契约冻结）
 
 ```text
-detect --dir <PATH> [--recursive] [--json]
-detect --scan [--roots <CSV>] [--max-depth N] [--max-files N] [--timeout SEC] [--json]
-detect --no-path --no-env --no-common --json
-validate [--dir <PATH> | --ffmpeg <EXE> | --installation-id <ID>] [--json]
+detect --dir <PATH> [--recursive] [--output-format json]
+detect --scan [--roots <CSV>] [--max-depth N] [--max-files N] [--timeout SEC] [--output-format json]
+detect --no-path --no-env --no-common --output-format json
+validate [--dir <PATH> | --ffmpeg <EXE> | --installation-id <ID>] [--output-format json]
 ```
 
 实现规则：
 
 - `detect` 默认执行校验；`--no-validate` 只做发现与 hash；
-- `validate` 省略定位参数时自动发现：仅 1 个候选自动选中；多个候选时交互终端提示编号选择，非交互/CI/`--json` 返回 `OMF-E7001` 及候选清单；
+- `validate` 省略定位参数时自动发现：仅 1 个候选自动选中；多个候选时交互终端提示编号选择，非交互/CI/`--output-format json` 返回 `OMF-E7001` 及候选清单；
 - `validate --installation-id` 不依赖持久化数据库，会重新执行默认发现（不启用 `--scan`），同时识别 `detect` 指纹 ID 与受管目录 `install.json` 写入的安装 ID；
 - `validate --dir` / `--ffmpeg` 只校验显式路径；
 - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的命令行默认不展示，开启日志（`--log-level info|debug|trace`）时输出到 stderr；

@@ -7,8 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
-
-from helpers import ERROR_SCHEMA, RESULT_SCHEMA, assert_error, assert_result
+from helpers import ERROR_SCHEMA, assert_error, assert_result
 from runner import CLIResult, CLIRunner, run_async
 
 pytestmark = pytest.mark.regression
@@ -84,7 +83,7 @@ def test_mock_cli_runner_base_env_isolates_home_and_strips_fake_exit(mocker, tmp
 async def test_mock_run_async_kills_timed_out_subprocess(mocker, tmp_path: Path):
     fake_proc = mocker.MagicMock()
     fake_proc.kill = mocker.MagicMock()
-    fake_proc.communicate = mocker.AsyncMock(side_effect=[asyncio.TimeoutError(), (b"", b"")])
+    fake_proc.communicate = mocker.AsyncMock(side_effect=[TimeoutError(), (b"", b"")])
     mocker.patch("asyncio.create_subprocess_exec", new=mocker.AsyncMock(return_value=fake_proc))
 
     with pytest.raises(AssertionError, match="CLI timed out"):
@@ -112,16 +111,17 @@ def test_mock_helpers_validate_faker_envelopes(fake_data):
         0,
         json.dumps(
             {
-                "schema": RESULT_SCHEMA,
+                "schema": "omf.version/v2",
                 "ok": True,
                 "command": "version",
-                "data": {"schema": "onemoreffmpeg.version/v1", "version": fake_data.numerify("#.#.#")},
+                "detail": "full",
+                "data": {"name": "OneMoreFFmpeg", "version": fake_data.numerify("#.#.#")},
             }
         ),
         "",
     )
-    data = assert_result(ok_res, "version", "onemoreffmpeg.version/v1")
-    assert data["schema"] == "onemoreffmpeg.version/v1"
+    data = assert_result(ok_res, "version", "omf.version/v2")
+    assert data["name"] == "OneMoreFFmpeg"
 
     err_res = CLIResult(
         2,
@@ -129,9 +129,12 @@ def test_mock_helpers_validate_faker_envelopes(fake_data):
             {
                 "schema": ERROR_SCHEMA,
                 "ok": False,
-                "code": "OMF-E7001",
-                "message": fake_data.sentence(nb_words=6),
-                "details": {"field": fake_data.word()},
+                "command": "version",
+                "error": {
+                    "code": "OMF-E7001",
+                    "message": fake_data.sentence(nb_words=6),
+                    "details": {"field": fake_data.word()},
+                },
             }
         ),
         "",
@@ -150,7 +153,7 @@ def test_faker_provider_add_rejects_non_https_and_bad_sha_with_json_envelope(cli
     bad_sha = fake_data.lexify("????????")
 
     res_bad_scheme = cli.run(
-        "provider", "add", "--id", provider_id, "--url", ftp_url, "--sha256", "a" * 64, "--json"
+        "provider", "add", "--id", provider_id, "--url", ftp_url, "--sha256", "a" * 64, "--output-format", "json", "--detail", "full"
     )
     assert res_bad_scheme.returncode == 2
     assert res_bad_scheme.json()["schema"] == ERROR_SCHEMA
@@ -158,7 +161,7 @@ def test_faker_provider_add_rejects_non_https_and_bad_sha_with_json_envelope(cli
     res_bad_sha = cli.run(
         "provider", "add", "--id", provider_id,
         "--url", f"https://{fake_data.domain_name()}/ffmpeg.zip",
-        "--sha256", bad_sha, "--json",
+        "--sha256", bad_sha, "--output-format", "json", "--detail", "full",
     )
     assert res_bad_sha.returncode == 2
     assert res_bad_sha.json()["schema"] == ERROR_SCHEMA

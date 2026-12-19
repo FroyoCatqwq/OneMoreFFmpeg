@@ -30,25 +30,25 @@ stdout '--save-old'
 stdout '--dry-run'
 stdout '--check'
 
-# --json --help is refused with a JSON error envelope.
-! omf one-key-install-ffmpeg --json --help
-stdout 'onemoreffmpeg.error/v1'
+# --output-format json --detail full --help is refused with a JSON error envelope.
+! omf one-key-install-ffmpeg --output-format json --detail full --help
+stdout 'omf.error/v2'
 stdout '"code":"OMF-E1001"'
 
 # Empty data-root returns E1002 instead of panicking on uninstall and upgrade commands.
-! omf one-key-uninstall-ffmpeg --no-env --json
-stdout 'onemoreffmpeg.error/v1'
+! omf one-key-uninstall-ffmpeg --no-env --output-format json --detail full
+stdout 'omf.error/v2'
 stdout '"code":"OMF-E1002"'
 
-! omf uninstall --json
-stdout 'onemoreffmpeg.error/v1'
+! omf uninstall --output-format json --detail full
+stdout 'omf.error/v2'
 stdout '"code":"OMF-E1002"'
 
-! omf upgrade --no-env --json
-stdout 'onemoreffmpeg.error/v1'
+! omf upgrade --no-env --output-format json --detail full
+stdout 'omf.error/v2'
 stdout '"code":"OMF-E1002"'
 
 # update --recover on clean directory reports none cleanly.
-omf update --recover --json
-stdout 'onemoreffmpeg.update/v1'
-stdout '"recovered":"none"'
+omf update --recover --output-format json --detail full
+stdout 'omf.update/v2'
+stdout '"recover: none"'

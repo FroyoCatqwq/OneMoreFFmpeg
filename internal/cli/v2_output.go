@@ -63,7 +63,7 @@ func writeRunFailure(stdout, stderr io.Writer, args []string, err error) {
 		writeFailureV2(stdout, stderr, format, extractTopLevelCommand(args), err)
 		return
 	}
-	writeFailure(stdout, stderr, wantsJSON(args), err)
+	writeFailure(stderr, err)
 }
 
 // whereCommandKey resolves the canonical command key used for --where metadata

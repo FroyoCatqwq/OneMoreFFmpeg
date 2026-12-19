@@ -48,7 +48,6 @@ type UpgradeRequest struct {
 	NoPath              bool
 	NoVariables         bool
 	NoShellRC           bool
-	LAECompat           bool
 	System              bool
 	AuthorizeSystem     bool
 	EnvStore            platform.EnvStore
@@ -231,7 +230,6 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			NoPath:          req.NoPath,
 			NoVariables:     req.NoVariables,
 			NoShellRC:       req.NoShellRC,
-			LAECompat:       req.LAECompat,
 			System:          req.System,
 			AuthorizeSystem: req.AuthorizeSystem,
 			EnvStore:        req.EnvStore,
@@ -319,7 +317,6 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		NoPath:          req.NoPath,
 		NoVariables:     req.NoVariables,
 		NoShellRC:       req.NoShellRC,
-		LAECompat:       req.LAECompat,
 		System:          req.System,
 		AuthorizeSystem: req.AuthorizeSystem,
 		EnvStore:        req.EnvStore,

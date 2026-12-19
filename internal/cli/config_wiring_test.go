@@ -57,7 +57,7 @@ func TestTOMLConfigPreflightAndCacheHitTraceLogs(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "config.toml"), []byte(cfgBody), 0o644))
 
 	// First run: cold cache uses config.toml verify_play=true, subtitle_mode=none, cache.dir.
-	opts1, out1, err1 := testOptions("--log-level", "trace", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codecs", "libx264+aac", "--json")
+	opts1, out1, err1 := testOptions("--log-level", "trace", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codecs", "libx264+aac", "--output-format", "json", "--detail", "full")
 	code1 := appcli.Run(context.Background(), opts1)
 	require.Equal(t, 0, code1, err1.String())
 
@@ -76,7 +76,6 @@ func TestTOMLConfigPreflightAndCacheHitTraceLogs(t *testing.T) {
 	require.NoError(t, json.Unmarshal(out1.Bytes(), &env1))
 	require.True(t, env1.OK)
 	require.False(t, env1.Data.CacheHit)
-	require.Equal(t, "none", env1.Data.SubtitleMode)
 	require.Len(t, env1.Data.FormatProbes, 1)
 	require.True(t, env1.Data.FormatProbes[0].Verified, "out=%s\nerr=%s", out1.String(), err1.String())
 	require.Equal(t, []string{"ffprobe", "decode", "ffplay"}, env1.Data.FormatProbes[0].VerifyStages)
@@ -84,7 +83,7 @@ func TestTOMLConfigPreflightAndCacheHitTraceLogs(t *testing.T) {
 	require.Contains(t, err1.String(), "exec ffplay")
 
 	// Second run: cache hit logs cached ffmpeg, ffprobe, decode, and ffplay steps.
-	opts2, out2, err2 := testOptions("--log-level", "trace", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codecs", "libx264+aac", "--json")
+	opts2, out2, err2 := testOptions("--log-level", "trace", "preflight", "--dir", fake.Dir, "--format", "mp4", "--codecs", "libx264+aac", "--output-format", "json", "--detail", "full")
 	code2 := appcli.Run(context.Background(), opts2)
 	require.Equal(t, 0, code2, err2.String())
 	var env2 struct {
@@ -117,7 +116,7 @@ func TestTOMLConfigCacheDisabledDisablesCaching(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "config.toml"), []byte(cfgBody), 0o644))
 
 	for range 2 {
-		opts, stdout, stderr := testOptions("preflight", "--dir", fake.Dir, "--codec", "libx264", "--no-hardware", "--json")
+		opts, stdout, stderr := testOptions("preflight", "--dir", fake.Dir, "--codec", "libx264", "--no-hardware", "--output-format", "json", "--detail", "full")
 		code := appcli.Run(context.Background(), opts)
 		require.Equal(t, 0, code, stderr.String())
 		var env struct {

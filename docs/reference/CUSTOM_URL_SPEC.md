@@ -15,7 +15,7 @@
 # directory 模式
 one-more-ffmpeg provider add --id my-ffmpeg --mode directory --name ffmpeg \
   --url https://example.com/ffmpeg --license-hint gpl --apply
-one-more-ffmpeg resolve --provider my-ffmpeg --target linux64 --json > release.json
+one-more-ffmpeg resolve --provider my-ffmpeg --target linux64 --output-format json > release.json
 one-more-ffmpeg download --release release.json
 ```
 

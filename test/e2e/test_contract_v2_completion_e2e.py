@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
-
 from contract_v2 import WireFormat
-from v2_helpers import decode_single, decode_stream, new_rng, run_raw
+from v2_helpers import decode_single, decode_stream, run_raw
 
 
 def test_provider_hardware_structured_where_and_cbor_seq_atomic_output(
@@ -199,14 +197,14 @@ def test_where_unknown_field_hints_and_non_filterable_rejection(
         assert payload["ok"] is False
         assert payload["error"]["code"] == "OMF-E1001"
 
-    # Legacy --json with --where must also fail with OMF-E1001 (never silently ignore).
+    # Removed legacy --json flag must fail with exit code 2 (OMF-E7001).
     res_legacy = run_raw(
         binary,
-        ["provider", "list", "--json", "--where", "id == 'official'"],
+        ["provider", "list", "--json"],
         env=env,
     )
-    assert res_legacy.returncode != 0
-    assert "OMF-E1001" in res_legacy.stdout.decode()
+    assert res_legacy.returncode == 2
+    assert "OMF-E7001" in res_legacy.stderr.decode()
 
 
 @pytest.mark.parametrize(

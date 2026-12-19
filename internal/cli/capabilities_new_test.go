@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 	"github.com/stretchr/testify/require"
@@ -18,11 +19,10 @@ func TestCapabilitiesHelpTopicOnlyProbesRequestedTopic(t *testing.T) {
 	setCapabilityEnv(t, fake)
 	t.Setenv("ONE_MORE_FFMPEG_DIR", fake.Dir)
 	t.Setenv("FFMPEG_DIR", "")
-	t.Setenv("LAE_FFMPEG_DIR", "")
 	t.Setenv("PATH", "")
 
 	// Detect first to get the installation ID, matching the reported bug scenario.
-	detectOpts, detectOut, _ := testOptions("detect", "--no-path", "--no-common", "--json")
+	detectOpts, detectOut, _ := testOptions("detect", "--no-path", "--no-common", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), detectOpts))
 	var detectRes struct {
 		Data model.DetectData `json:"data"`
@@ -39,7 +39,7 @@ func TestCapabilitiesHelpTopicOnlyProbesRequestedTopic(t *testing.T) {
 		"--installation-id", instID,
 		"--help-topic", "encoder=libx264",
 		"--no-path", "--no-common", "--no-cache",
-		"--json",
+		"--output-format", "json", "--detail", "full",
 	)
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code)
@@ -64,20 +64,20 @@ func TestRawFlagControlsRawOutputAcrossCapabilitiesModes(t *testing.T) {
 	cacheDir := t.TempDir()
 
 	// 1. Default JSON omits raw; --raw includes raw (and hits cache cleanly).
-	optsNoRaw, outNoRaw, _ := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--cache-dir", cacheDir, "--json")
+	optsNoRaw, outNoRaw, _ := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--cache-dir", cacheDir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsNoRaw))
 	require.NotContains(t, outNoRaw.String(), `"raw"`)
 
-	optsWithRaw, outWithRaw, _ := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw", "--json")
+	optsWithRaw, outWithRaw, _ := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsWithRaw))
-	require.Contains(t, outWithRaw.String(), `"raw"`)
+	require.Contains(t, outWithRaw.String(), `"raw_line"`)
 
 	// 2. Help topic: default omits raw, --raw includes raw.
-	optsTopicNoRaw, outTopicNoRaw, _ := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--cache-dir", cacheDir, "--json")
+	optsTopicNoRaw, outTopicNoRaw, _ := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--cache-dir", cacheDir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsTopicNoRaw))
 	require.NotContains(t, outTopicNoRaw.String(), `"raw"`)
 
-	optsTopicRaw, outTopicRaw, _ := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw", "--json")
+	optsTopicRaw, outTopicRaw, _ := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--cache-dir", cacheDir, "--raw", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsTopicRaw))
 	require.Contains(t, outTopicRaw.String(), `"raw"`)
 
@@ -194,7 +194,7 @@ func TestNativeTableRawHumanOutput(t *testing.T) {
 	require.NotContains(t, outLayoutsFiltered.String(), "Individual channels:")
 
 	// 5. JSON v1 contract stays untouched (no raw_stdout field).
-	optsJSON, outJSON, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--no-cache", "--json", "--raw")
+	optsJSON, outJSON, _ := testOptions("capabilities", "pix-fmts", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full", "--raw")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsJSON))
 	require.NotContains(t, outJSON.String(), "raw_stdout")
 
@@ -226,13 +226,13 @@ func TestCapabilitiesSubcommandsAndFilters(t *testing.T) {
 		wantKind  string
 		wantEntry string
 	}{
-		{[]string{"capabilities", "hwaccels", "--dir", fake.Dir, "--match", "cuda", "--no-cache", "--json"}, "hwaccels", "cuda"},
-		{[]string{"capabilities", "protocols", "--dir", fake.Dir, "--flags", "IO", "--no-cache", "--json"}, "protocols", "file"},
-		{[]string{"capabilities", "bsfs", "--dir", fake.Dir, "--no-cache", "--json"}, "bsfs", "h264_mp4toannexb"},
-		{[]string{"capabilities", "codecs", "--dir", fake.Dir, "--no-cache", "--json"}, "codecs", "h264"},
-		{[]string{"capabilities", "buildconf", "--dir", fake.Dir, "--match", "cuda", "--no-cache", "--json"}, "buildconf", "--enable-cuda-nvcc"},
-		{[]string{"capabilities", "list", "pix-fmts", "--dir", fake.Dir, "--no-cache", "--json"}, "pixel_formats", "yuv420p"},
-		{[]string{"capabilities", "--ffmpeg", fake.FFmpegPath, "encoders", "--no-cache", "--json"}, "encoders", "libx264"},
+		{[]string{"capabilities", "hwaccels", "--dir", fake.Dir, "--match", "cuda", "--no-cache", "--output-format", "json", "--detail", "full"}, "hwaccels", "cuda"},
+		{[]string{"capabilities", "protocols", "--dir", fake.Dir, "--flags", "IO", "--no-cache", "--output-format", "json", "--detail", "full"}, "protocols", "file"},
+		{[]string{"capabilities", "bsfs", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full"}, "bsfs", "h264_mp4toannexb"},
+		{[]string{"capabilities", "codecs", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full"}, "codecs", "h264"},
+		{[]string{"capabilities", "buildconf", "--dir", fake.Dir, "--match", "cuda", "--no-cache", "--output-format", "json", "--detail", "full"}, "buildconf", "--enable-cuda-nvcc"},
+		{[]string{"capabilities", "list", "pix-fmts", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full"}, "pixel_formats", "yuv420p"},
+		{[]string{"capabilities", "--ffmpeg", fake.FFmpegPath, "encoders", "--no-cache", "--output-format", "json", "--detail", "full"}, "encoders", "libx264"},
 	}
 
 	for _, tc := range cases {
@@ -241,17 +241,16 @@ func TestCapabilitiesSubcommandsAndFilters(t *testing.T) {
 		require.Equal(t, 0, code, tc.args)
 
 		var env struct {
-			OK   bool                     `json:"ok"`
-			Data model.CapabilityListData `json:"data"`
+			OK   bool                          `json:"ok"`
+			Data contractv2.CapabilityListView `json:"data"`
 		}
 		require.NoError(t, json.Unmarshal(stdout.Bytes(), &env), tc.args)
 		require.True(t, env.OK)
-		require.Equal(t, model.CapabilityListSchema, env.Data.Schema)
 		require.Equal(t, tc.wantKind, env.Data.Kind)
-		require.NotEmpty(t, env.Data.Entries)
+		require.NotEmpty(t, env.Data.Items)
 		found := false
-		for _, e := range env.Data.Entries {
-			require.Empty(t, e.Raw, "raw must be omitted by default")
+		for _, e := range env.Data.Items {
+			require.Empty(t, e.RawLine, "raw must be omitted by default")
 			if e.Name == tc.wantEntry {
 				found = true
 			}
@@ -270,7 +269,6 @@ func TestAutoDiscoverySingleAndMultipleInstallations(t *testing.T) {
 	// Single installation auto-discovery: no --installation-id or --dir needed.
 	t.Setenv("ONE_MORE_FFMPEG_DIR", fake1.Dir)
 	t.Setenv("FFMPEG_DIR", "")
-	t.Setenv("LAE_FFMPEG_DIR", "")
 	t.Setenv("PATH", "")
 
 	optsSingle, outSingle, _ := testOptions("capabilities", "hwaccels", "--no-path", "--no-common", "--no-cache")
@@ -283,17 +281,16 @@ func TestAutoDiscoverySingleAndMultipleInstallations(t *testing.T) {
 	t.Setenv("PATH", fake1.Dir+string(os.PathListSeparator)+fake2.Dir)
 
 	// 1. Non-interactive JSON mode (Agent/CI): returns E7001 with installations list and guidance.
-	optsJSON, outJSON, _ := testOptions("capabilities", "hwaccels", "--no-env", "--no-common", "--no-cache", "--json")
+	optsJSON, outJSON, _ := testOptions("capabilities", "hwaccels", "--no-env", "--no-common", "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), optsJSON))
-	var errObj model.ErrorObject
-	require.NoError(t, json.Unmarshal(outJSON.Bytes(), &errObj))
-	require.Equal(t, "OMF-E7001", errObj.Code)
-	require.Equal(t, "json_mode", errObj.Details["non_interactive_reason"])
-	installs, ok := errObj.Details["installations"].([]any)
+	errObj := parseV2Error(t, outJSON.Bytes())
+	require.Equal(t, "OMF-E7001", errObj.Error.Code)
+	require.Equal(t, "structured_output", errObj.Error.Details["non_interactive_reason"])
+	installs, ok := errObj.Error.Details["installations"].([]any)
 	require.True(t, ok)
 	require.Len(t, installs, 2)
-	require.NotEmpty(t, errObj.Details["hint"])
-	require.NotEmpty(t, errObj.Details["examples"])
+	require.NotEmpty(t, errObj.Error.Details["hint"])
+	require.NotEmpty(t, errObj.Error.Details["examples"])
 
 	// 2. Non-interactive human mode (CI): prints candidate list and guidance on stderr without blocking.
 	t.Setenv("CI", "true")

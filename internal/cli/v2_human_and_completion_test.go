@@ -163,23 +163,22 @@ func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 		t.Fatalf("expected OMF-E1001 with --match hint in stderr, got:\n%s", stderr.String())
 	}
 
-	// Legacy --json rejects --where with OMF-E1001.
+	// Removed legacy --json flag is rejected as invalid usage (OMF-E7001).
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(t.Context(), RunOptions{
 		Args: []string{
 			"one-more-ffmpeg", "provider", "list",
 			"--json",
-			"--where", "id == 'official'",
 		},
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	if code == 0 {
-		t.Fatalf("expected non-zero exit code for --where under legacy --json")
+	if code != 2 {
+		t.Fatalf("expected exit code 2 for removed --json flag, got %d", code)
 	}
-	if !strings.Contains(stdout.String(), "OMF-E1001") {
-		t.Fatalf("expected OMF-E1001 in legacy --json error envelope, got:\n%s", stdout.String())
+	if !strings.Contains(stderr.String(), "OMF-E7001") {
+		t.Fatalf("expected OMF-E7001 for removed --json flag, got:\n%s", stderr.String())
 	}
 }
 

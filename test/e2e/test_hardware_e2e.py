@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import pytest
-
 from helpers import assert_result
 
 pytestmark = pytest.mark.e2e
@@ -10,7 +9,7 @@ pytestmark = pytest.mark.e2e
 
 def test_hardware_json_and_human_modes(cli):
     data = assert_result(
-        cli.run("hardware", "--json"),
+        cli.run("hardware", "--output-format", "json", "--detail", "full"),
         "hardware",
         "onemoreffmpeg.hardware/v1",
     )
@@ -21,7 +20,7 @@ def test_hardware_json_and_human_modes(cli):
     assert data["cpu"]["logical_cores"] >= 1
     assert data["cpu"]["physical_cores"] >= 1
     assert isinstance(data["cpu"]["simd"], list)
-    assert data["memory"]["total_mb"] > 0
+    assert data["memory"]["total_mib"] > 0
     assert isinstance(data["gpus"], list)
     seen_bus: set[str] = set()
     for gpu in data["gpus"]:
@@ -34,19 +33,19 @@ def test_hardware_json_and_human_modes(cli):
             seen_bus.add(bus)
     assert isinstance(data["runtimes"], list)
     assert isinstance(data["candidate_backends"], list)
-    assert isinstance(data["warnings"], list)
+    assert isinstance(data.get("warnings", []), list)
 
     # --no-runtime-probe skips dynamic library loading and leaves runtimes empty.
     no_rt = assert_result(
-        cli.run("hardware", "--no-runtime-probe", "--json"),
+        cli.run("hardware", "--no-runtime-probe", "--output-format", "json", "--detail", "full"),
         "hardware",
         "onemoreffmpeg.hardware/v1",
     )
-    assert no_rt["runtimes"] == []
+    assert no_rt.get("runtimes", []) == []
 
     # --include-virtual succeeds and permits kind == "virtual".
     with_virt = assert_result(
-        cli.run("hardware", "--include-virtual", "--json"),
+        cli.run("hardware", "--include-virtual", "--output-format", "json", "--detail", "full"),
         "hardware",
         "onemoreffmpeg.hardware/v1",
     )

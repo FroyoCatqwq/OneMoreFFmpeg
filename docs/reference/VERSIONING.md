@@ -54,7 +54,7 @@ SHA256SUMS.txt
 
 ## 4. 兼容性保证
 
-- CLI 人类输出可演进；`--json` 字段以 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 为准；
+- CLI 人类输出可演进；`--output-format json` 字段以 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 为准；
 - 错误码编号不复用、不改语义；新增错误码必须同步注册表与 [`ERROR_CODES.md`](ERROR_CODES.md)；
 - 数据目录布局与 journal schema 破坏性变更必须升 MAJOR，并在 [`MIGRATION.md`](../guides/MIGRATION.md) 提供迁移/回滚说明；
 - 外部集成只依赖 CLI 契约，见 [`INTEGRATION.md`](../guides/INTEGRATION.md)。

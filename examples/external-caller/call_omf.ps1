@@ -10,12 +10,12 @@ if (-not $Binary) { $Binary = "one-more-ffmpeg" }
 
 function Invoke-Omf {
     param([string[]]$Arguments)
-    $out = & $Binary @Arguments --json 2>$null
+    $out = & $Binary @Arguments --output-format json --detail full 2>$null
     $envelope = $out | ConvertFrom-Json
-    if ($envelope.schema -eq "onemoreffmpeg.error/v1" -or -not $envelope.ok) {
-        throw "$($envelope.code): $($envelope.message)"
+    if ($envelope.schema -eq "omf.error/v2" -or -not $envelope.ok) {
+        throw "$($envelope.error.code): $($envelope.error.message)"
     }
-    if ($envelope.schema -ne "onemoreffmpeg.result/v1") {
+    if (-not ($envelope.schema -like "omf.*/v2")) {
         throw "unexpected envelope schema: $($envelope.schema)"
     }
     return $envelope.data

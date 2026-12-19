@@ -11,7 +11,6 @@
 | `PATH` | 让 `ffmpeg` 在 shell 中可见 | 仅显式 `env set` |
 | `ONE_MORE_FFMPEG_DIR` | 本项目首选 trio 根目录 | 仅显式 `env set` |
 | `FFMPEG_DIR` | 通用 FFmpeg 根目录 | 可选写入，需显式 |
-| `LAE_FFMPEG_DIR` | 与 LAE / VideoDamage 兼容 | 默认不写，除非 `--lae-compat` |
 | `GITHUB_TOKEN` / `GH_TOKEN` | GitHub API 可选 token | 只读，不持久化 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 网络代理（含 HTTP/HTTPS/SOCKS5/SOCKS5H） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` | 覆盖 `config.toml` 的代理与 GitHub 镜像加速设置 | 只读，不持久化 |
@@ -19,9 +18,9 @@
 | `OMF_SMB_MAX_RTT_MS` / `OMF_SMB_MAX_JITTER_MS` / `OMF_SMB_MIN_MBPS` | 覆盖 `preflight --input` 的 SMB2/SMB3 网络健康门禁阈值 | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_HOME` | data root 覆盖 | 只读，本项目不写 |
 
-覆盖本项目管理的三个变量（旧值写入 journal 供回滚），不触碰其它变量。
+覆盖本项目管理的两个变量（旧值写入 journal 供回滚），不触碰其它变量。
 
-Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_DIR` / `ONE_MORE_FFMPEG_DIR` / `LAE_FFMPEG_DIR`）报告，进程环境中诸如 `ffmpeg_dir` 的小写写法也会被识别并归一到规范名。
+Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_DIR` / `ONE_MORE_FFMPEG_DIR`）报告，进程环境中诸如 `ffmpeg_dir` 的小写写法也会被识别并归一到规范名。
 
 默认作用域为用户级。`env set/unset --system` 切换到系统级（Windows HKLM 系统环境；Linux `/usr/local/bin` + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。
 
@@ -187,12 +186,12 @@ snap / flatpak
 ## 5. 命令设计
 
 ```text
-one-more-ffmpeg env status --json
-one-more-ffmpeg env set --json                    # 预览（默认 dry-run）
-one-more-ffmpeg env set --apply --json            # 实际写入
-one-more-ffmpeg env unset --apply --json
-one-more-ffmpeg env rollback --journal <id> --apply --json
-one-more-ffmpeg doctor --json
+one-more-ffmpeg env status --output-format json
+one-more-ffmpeg env set --output-format json                    # 预览（默认 dry-run）
+one-more-ffmpeg env set --apply --output-format json            # 实际写入
+one-more-ffmpeg env unset --apply --output-format json
+one-more-ffmpeg env rollback --journal <id> --apply --output-format json
+one-more-ffmpeg doctor --output-format json
 ```
 
 所有写操作**默认 dry-run**，只有 `--apply` 才落盘。`--apply` + `--system` 必须真正提权；
@@ -206,7 +205,6 @@ one-more-ffmpeg doctor --json
 | `--no-shell-rc` | 不改 Linux shell profile |
 | `--system` | 系统级作用域；`--apply` 时需要提权 |
 | `--authorize-system` | 记录系统级同意（dry-run 预览可只用这个） |
-| `--lae-compat` | 额外写入 `LAE_FFMPEG_DIR` |
 
 完整参数与 JSON 字段以 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) §4.11 为准。
 

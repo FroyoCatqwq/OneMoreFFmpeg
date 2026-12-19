@@ -53,38 +53,34 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	var compState completionState
 	if generatingCompletion {
 		opts.Args, compState = prepareCompletionArgs(opts.Args)
-	} else {
-		opts.Args = rewriteCapabilitiesCommonArgs(opts.Args)
 	}
-	// urfave registers a built-in `help` subcommand that writes plain text to
-	// root.Writer (stdout), bypassing the flag-based help checks and the
-	// per-command rejectPlainTextUnderJSON guard. Treat it as a plain-text
-	// request too, so `--json help [cmd]` cannot emit an envelope-less text
-	// dump on stdout.
+	// Detect plain-text help/usage requests BEFORE rewriteCapabilitiesCommonArgs
+	// so `capabilities common-args -bufsize --help` or `--usage` is never
+	// swallowed behind `--`.
 	plainTextRequest := !generatingCompletion && (hasInDetailUsage(opts.Args) || hasHelpFlag(opts.Args) || hasHelpSubcommand(opts.Args))
 	if plainTextRequest {
-		if _, hasV2 := wantsV2OutputFormat(opts.Args); hasV2 || wantsJSON(opts.Args) {
+		if _, hasV2 := wantsV2OutputFormat(opts.Args); hasV2 {
 			// stdout is structured-only by contract. Help/usage text has no
 			// envelope, so the combination is refused with a valid error
 			// envelope rather than dumping plain text onto stdout.
 			err := apperrors.New(apperrors.E1001,
-				"help/usage writes plain text; drop --json/--output-format")
+				"help/usage writes plain text; drop --output-format")
 			writeRunFailure(opts.Stdout, opts.Stderr, opts.Args, err)
 			return apperrors.ExitCode(err)
 		}
 		if hasInDetailUsage(opts.Args) {
-			target := extractTopLevelCommand(opts.Args)
-			text, ok := formatDetailedUsage(target)
+			cmdPath := extractCommandPath(opts.Args)
+			text, ok := formatDetailedUsagePath(cmdPath)
 			if !ok {
-				err := apperrors.New(apperrors.E7001, "unknown command").WithDetails(map[string]any{"command": target})
-				writeFailure(opts.Stdout, opts.Stderr, false, err)
+				err := apperrors.New(apperrors.E7001, "unknown command").WithDetails(map[string]any{"command": strings.Join(cmdPath, " ")})
+				writeFailure(opts.Stderr, err)
 				return apperrors.ExitCode(err)
 			}
 			if wantsCompact(opts.Args) {
 				text = output.CompactHumanOutput(text)
 			}
 			if _, err := fmt.Fprint(opts.Stdout, text); err != nil && !output.IsBrokenPipe(err) {
-				writeFailure(opts.Stdout, opts.Stderr, false, apperrors.New(apperrors.E7006, "stdout write failed").WithCause(err.Error()))
+				writeFailure(opts.Stderr, apperrors.New(apperrors.E7006, "stdout write failed").WithCause(err.Error()))
 				return 1
 			}
 			return 0
@@ -92,6 +88,8 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 		if hasHelpFlag(opts.Args) {
 			opts.Args = normalizeHelpArgs(opts.Args)
 		}
+	} else if !generatingCompletion {
+		opts.Args = rewriteCapabilitiesCommonArgs(opts.Args)
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -152,7 +150,6 @@ func New(opts RunOptions) (*urfave.Command, error) {
 		ErrWriter:                       opts.Stderr,
 		Metadata:                        map[string]any{},
 		Flags: []urfave.Flag{
-			&urfave.BoolFlag{Name: "json", Usage: "[DEPRECATED] write legacy v1 JSON to stdout (onemoreffmpeg.result/v1; scheduled for gradual removal in v1.4.x; prefer --output-format json)"},
 			&urfave.StringFlag{Name: "output-format", Usage: "output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson across compact|standard|full)"},
 			&urfave.StringFlag{Name: "detail", Usage: "projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)"},
 			&urfave.StringFlag{Name: "where", Usage: "[EXPERIMENTAL] dynamic expr-lang filter against active JSON/NDJSON output fields (compact|standard|full; supports nested subfields, truthy selectors, pipes, optional chaining)"},
@@ -163,8 +160,8 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			&urfave.BoolFlag{Name: "compact", Usage: "emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
 			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "TOML config path"},
-			&urfave.StringFlag{Name: "proxy", Usage: "HTTP/HTTPS/SOCKS5 proxy URL (e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080)"},
-			&urfave.StringFlag{Name: "github-mirror", Usage: "GitHub download acceleration: auto (default), gh-proxy, off, or https:// mirror URL"},
+			&urfave.StringFlag{Name: "proxy", Usage: "HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)"},
+			&urfave.StringFlag{Name: "github-mirror", Usage: "GitHub download acceleration: auto (default: direct + dynamic mirror pool), fast (probe mirror pool first), off, or https:// mirror URL(s)"},
 			&urfave.StringFlag{Name: "log-level", Usage: "error|warn|info|debug|trace"},
 			&urfave.BoolFlag{Name: "quiet", Usage: "only log errors"},
 			&urfave.BoolFlag{Name: "in-detail-usage", Aliases: []string{"usage"}, Usage: "print the detailed usage guide (global, or scoped to a top-level command)"},

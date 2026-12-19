@@ -1,4 +1,4 @@
 # --json help is refused with a JSON error envelope on stdout, never plain text.
-! omf --json help
-stdout 'onemoreffmpeg.error/v1'
+! omf --output-format json help
+stdout 'omf.error/v2'
 stdout '"code":"OMF-E1001"'

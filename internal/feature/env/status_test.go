@@ -29,7 +29,6 @@ func TestStatusReportsPointerFileAndVariables(t *testing.T) {
 	require.True(t, status.PathContainsCurrent)
 	require.NotNil(t, status.Variables["ONE_MORE_FFMPEG_DIR"])
 	require.Nil(t, status.Variables["FFMPEG_DIR"])
-	require.Nil(t, status.Variables["LAE_FFMPEG_DIR"])
 	require.Len(t, status.Warnings, 1)
 }
 

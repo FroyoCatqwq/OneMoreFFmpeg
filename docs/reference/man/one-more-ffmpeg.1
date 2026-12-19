@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre3" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre4" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -9,7 +9,6 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .RI [ --limit " N" ]
 .RI [ --cursor " C" ]
 .RI [ --output " PATH" ]
-.RI [ --json " (DEPRECATED)" ]
 .RI [ --compact ]
 .RI [ --raw ]
 .RI [ --config " PATH" | -c " PATH" ]
@@ -29,11 +28,7 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 OneMoreFFmpeg is a CLI-first FFmpeg manager. Human-readable output is the
 default; stdout contains a v2 JSON/NDJSON/CBOR payload when
 .B --output-format
-is used (or a legacy
-.B [DEPRECATED]
-v1 JSON envelope when
-.B --json
-is used), and diagnostics go to stderr.
+is used, and diagnostics go to stderr.
 .B --where
 is
 .B [EXPERIMENTAL]
@@ -77,16 +72,16 @@ the built-in guide (scoped to COMMAND when specified, or full overview when omit
 --help COMMAND and COMMAND --help likewise show help scoped to that command.
 .SH COMMANDS
 .TP
-.B version --json
+.B version --output-format json
 Show build and runtime information.
 .TP
-.B detect --json
+.B detect --output-format json
 Discover FFmpeg installations.
 .TP
-.B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--json]
+.B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--output-format json]
 Validate one installation (auto-discovers when omitted); always returns a report in data.status.
 .TP
-.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2] | [-args1,-args2]> | topic TOPIC | inspect EXPR... | batch QUERY... | check-args CMD...] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--json]
+.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2] | [-args1,-args2]> | topic TOPIC | inspect EXPR... | batch QUERY... | check-args CMD...] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--output-format json]
 Run all 19 capability probes, one list with
 .B KIND
 (formats, encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
@@ -130,7 +125,7 @@ register your own direct/directory provider with
 provider add is dry-run by default and needs
 .BR --apply .
 .TP
-.B resolve [--provider ID] [--track daily|stable] [--target T] [--variant V] [--linkage L] [--release-line LINE] [--allow-nonfree] --json
+.B resolve [--provider ID] [--track daily|stable] [--target T] [--variant V] [--linkage L] [--release-line LINE] [--allow-nonfree] --output-format json
 Resolve a provider release into a pinned release record. Defaults to
 .B official
 (FFmpeg-Builds, win64/linux64/linuxarm64) on Windows/Linux and
@@ -143,10 +138,10 @@ on macOS 14+ Apple Silicon.
 builds can be switched between but cannot coexist. Registered custom providers support
 direct URL pins or directory-mode resolution.
 .TP
-.B download --release FILE --json
+.B download --release FILE --output-format json
 Download and verify the pinned asset (and any companion archives for multi-archive releases). FILE may be UTF-8 or UTF-16 JSON.
 .TP
-.B install --release FILE [--track daily|stable] [--apply] [--no-env] [--emit-trio-lock] [--json]
+.B install --release FILE [--track daily|stable] [--apply] [--no-env] [--emit-trio-lock] [--output-format json]
 Extract into a versioned directory, validate the trio, switch current, and
 configure PATH/env (pass
 .B --no-env
@@ -154,7 +149,7 @@ to skip environment setup; dry-run by default). Validates host OS/arch target co
 .B upgrade --track
 to switch tracks).
 .TP
-.B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--purge] [--apply] --json
+.B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--purge] [--apply] --output-format json
 Move a managed installation into quarantine (or permanently delete with
 .BR --purge );
 defaults to the active
@@ -172,7 +167,7 @@ is used. Pass
 to also remove managed PATH/variables/shims (automatically skipped when removing
 a non-current installation while another active current remains).
 .TP
-.B upgrade [--track daily|stable] [--release-line LINE] [--save-old] [--dry-run | --check] [--force] [--no-env] [--json]
+.B upgrade [--track daily|stable] [--release-line LINE] [--save-old] [--dry-run | --check] [--force] [--no-env] [--output-format json]
 Upgrade the managed FFmpeg installation to the latest release (applies by
 default; inherits provider, track, variant, linkage, and target from the active
 installation unless overridden). Installs, validates, and switches
@@ -182,7 +177,7 @@ before permanently deleting the previous version directory; pass
 to retain the previous version side by side on the same track (forbidden when
 switching between opposing daily and stable tracks).
 .TP
-.B one-key-install-ffmpeg [--provider ID] [--track daily|stable] [--release-line LINE] [--dry-run] [--no-env] [--emit-trio-lock] [--json]
+.B one-key-install-ffmpeg [--provider ID] [--track daily|stable] [--release-line LINE] [--dry-run] [--no-env] [--emit-trio-lock] [--output-format json]
 Resolve, download, install FFmpeg and configure environment in a
 single command (aliases:
 .BR one-install ,
@@ -191,7 +186,7 @@ applies by default unless
 .B --dry-run
 is specified).
 .TP
-.B one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--purge] [--json]
+.B one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--purge] [--output-format json]
 Unset managed environment settings and quarantine (or permanently delete with
 .BR --purge )
 the active or
@@ -213,16 +208,16 @@ and requires elevation: root/Administrator proceeds directly. When not elevated,
 only permits a dry-run preview; --apply still requires a truly elevated process
 (OMF-E6003 otherwise). Consent cannot grant elevation. The tool never elevates itself.
 .TP
-.B doctor --json [--strict]
+.B doctor --output-format json [--strict]
 Check data root, current pointer, trio, PATH and pending journals. By default
 exits 0 with a report; scripts must read healthy.
 .B --strict
 exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .TP
-.B hardware [--include-virtual] [--no-runtime-probe] [--json]
+.B hardware [--include-virtual] [--no-runtime-probe] [--output-format json]
 Probe host CPU/SIMD, platform baseline, memory, GPUs (discrete vs integrated vs virtual, with confidence/evidence/source metadata; Windows uses WDDM D3DKMT to classify IDDCX indirect/display-only adapters and deduplicates by physical PCI BDF/LUID), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan/VideoToolbox runtimes.
 .TP
-.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--status STATUSES] [--tag TAGS] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--json]
+.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--status STATUSES] [--tag TAGS] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--output-format json]
 Run 10-frame noisy YUY2 video / 0.4s 1760Hz audio short-chain FFmpeg probes (or optional
 .B --input
 local / mounted authenticated SMB2-3 share media with adaptive chunked staging; SMB1, guest/anonymous, and unmounted smb:// URLs are forbidden) verifying declared vs runnable encoders (with inline [video]/[audio]/[image]/[subtitle] tags), decoders, hwaccels, filters, audio containers with embedded cover art (attached_pic such as flac+mjpeg, mp3+png), and truly playable output format compatibility via ffprobe + ffmpeg full decode round-trip (blackdetect video check, volumedetect audio check, soft/burn-in subtitle verification across SRT/ASS/VTT/mov_text/HDMV PGS/DVD dvdsub/DVB dvbsub, and optional headless ffplay playback with
@@ -237,7 +232,7 @@ or
 .B debug
 for full system/ffmpeg/ffprobe/ffplay command traces).
 .TP
-.B update [--check] [--apply] [--recover] [--prerelease] [--channel stable|prerelease] [--no-completion-refresh] [--json]
+.B update [--check] [--apply] [--recover] [--prerelease] [--channel stable|prerelease] [--no-completion-refresh] [--output-format json]
 Check for CLI self-update releases (strictly read-only dry-run by default; prints changelog and release-notes links; stable builds check stable releases by default while prerelease builds automatically follow prerelease and stable releases unless
 .B --channel stable
 is passed; pass
@@ -275,7 +270,7 @@ to preview install/uninstall changes, or
 /
 .B --path
 to override detection and target rc/profile path. Plain-text output only; refuses
-.BR --json .
+.BR --output-format json .
 .SH SAFETY
 nonfree builds require
 .BR --allow-nonfree .

@@ -4,6 +4,29 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre4] - 2026-12-19
+
+### 新增（Added）
+- **动态 GitHub 镜像测速池（`internal/infra/netpolicy/github_mirror.go`、`mirror_pool.go`、`scripts/probe_github_mirrors.py`）**：
+  - 彻底移除硬编码镜像列表，改为运行时从上游公开节点源动态发现并并发实测延迟，按当前网络最优节点自动排序回退。
+  - `--github-mirror` 支持 `auto`（默认，直连失败后自动回退动态测速最快节点）、`fast`（优先从测速最快镜像下载）、`off`（仅直连）或逗号分隔自定义 `https://` 前缀；新增 `mise run mirror-probe` 实时测速命令。
+- **跨平台系统代理自动识别（`internal/infra/netpolicy/sysproxy*.go`）**：
+  - Windows 自动读取 `Internet Settings` / WinHTTP 系统代理与例外列表，macOS 自动读取 `scutil --proxy`，Linux 严格遵循标准代理环境变量（`HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY`），优先级遵循 `--proxy` > `ONE_MORE_FFMPEG_PROXY` > `config.toml` > 标准环境变量 > OS 系统代理。
+- **在线中文文档站（GitHub Pages + Zensical）与全栈依赖更新监测**：
+  - 启用 Zensical 静态中文文档站（`https://froyocatqwq.github.io/OneMoreFFmpeg/`）与 `.github/workflows/docs-pages.yml` 自动发布流水线，修复全部 24 处文档链接与锚点告警实现零告警构建。
+  - 新增 `scripts/check_deps_updates.py`（`mise run deps-check`），自动检测 Go / PyPI / mise / GitHub Actions 依赖更新；全栈升级至 Go 1.27.5、Python 3.15.3 及各 Go/Python/GitHub Actions 最新版本。
+- **全面重构 `--help`、`--usage` / `--in-detail-usage` 与 Shell 自动补全（`internal/cli/completion*.go`、`usage.go`、`root_args.go`）**：
+  - 修复带值参数（如 `--dir <TAB>`、`--path <TAB>`）缺失处理导致的补全错误穿透问题；修复 `completion` 命令树不再暴露禁用全局参数（`--output-format`/`--where`/`--proxy`/`--github-mirror`）；修复单位置参数子命令重复提示位置参数；修复 `capabilities common-args -bufsize --help|--usage` 被误重写的问题。
+  - 重写 `--usage` / `--in-detail-usage` 为纯 v2 契约且支持按子命令路径精准展示；新增 `internal/cli/help_usage_completion_audit_test.go` 自动化审计全部 30+ 命令/子命令的帮助、用法与补全契约。
+
+### 移除（Removed）
+- **正式移除历史 v1 `--json` 契约与 `--lae-compat` / `LAE_FFMPEG_DIR`**：
+  - 全面清除已弃用的 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat`（及 `LAE_FFMPEG_DIR` 环境变量写入与扫描），显著精简代码量；误传旧参数将直接返回退出码 `2`（`OMF-E7001`）。
+  - 全量 Go 单测、testscript、Python 3.15 E2E、Robot Framework、BATS、Syrupy 快照、外部调用示例（`examples/external-caller/`）与全部文档均已迁移至契约 v2（`--output-format json|ndjson|cbor|cbor-seq`，`omf.*/v2`）。
+
+### 验证（Verification）
+- 在 Windows（Go 1.27.5 + Python 3.15.3）与 Arch Linux WSL2 双环境完成全量 `go test`、Python E2E、Robot Framework、Sybil 文档可执行示例校验、Cog 漂移检查与 Zensical 零告警构建验证。
+
 ## [1.4.0-pre3] - 2026-12-19
 
 ### 新增（Added）

@@ -125,7 +125,7 @@ internal/
 ```text
 调用方
   └─ one-more-ffmpeg <command> [flags]
-       ├─ stdout：JSON（--json）或命令约定的人类输出 / 文件路径
+       ├─ stdout：结构化输出（`--output-format json|ndjson|cbor|cbor-seq`）或命令约定的人类输出 / 文件路径
        ├─ stderr：日志、进度、警告和错误诊断
        ├─ exit code：成功 / 运行失败 / 用法或配置失败 / 中断
        └─ 文件产物：release / artifact / install / journal / 可选 ffmpeg-trio.lock
@@ -134,7 +134,7 @@ internal/
 - JSON 字段、schema 和命令映射以 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)、[`schemas/`](../reference/schemas/) 为准。
 - 错误码以 [`ERROR_CODES.md`](../reference/ERROR_CODES.md) 为准。
 - 参数、默认值和命令行为以 CLI 实现与对应 reference 为准；若文档冲突，以源码和冻结测试复核后修正文档，不能靠口头描述确定契约。
-- `--json` 下 stdout 只能输出 JSON envelope；日志和进度仍走 stderr。
+- 结构化输出模式下 stdout 只能输出契约 v2 信封或流帧；日志和进度仍走 stderr。
 - 内部 `model` struct 不是 SDK；修改 JSON tag 或 `omitempty` 必须经过 schema、golden 和契约测试。
 
 ### 5.1 Provider 与 URL 模式
@@ -254,7 +254,7 @@ write/update journal → optional env update
 
 当前仓库 `go.mod` 声明 `go 1.27.5`；截至 `v1.3.4` 实测记录 **38 个直接依赖、28 个间接依赖（共 66 个非主模块）**；
 
-完整版本与许可证清单以 `go.mod` / `go.sum` / [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) 与 [`ADR-0002`](adr/0002-dependencies.md) §8 为准。
+完整版本与许可证清单以 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES.md` 与 [`ADR-0002`](adr/0002-dependencies.md) §8 为准。
 
 主要落点：
 

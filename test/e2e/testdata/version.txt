@@ -4,13 +4,13 @@ stdout 'test'
 stdout 'go1\.27'
 ! stderr .
 
-exec one-more-ffmpeg version --json
-stdout '"schema":"onemoreffmpeg.result/v1"'
+exec one-more-ffmpeg version --output-format json --detail full
+stdout '"schema":"omf.version/v2"'
 stdout '"command":"version"'
-stdout '"schema":"onemoreffmpeg.version/v1"'
+stdout '"name":"OneMoreFFmpeg"'
 ! stderr .
 
-exec one-more-ffmpeg provider list --json
-stdout '"schema":"onemoreffmpeg.provider-list/v1"'
+exec one-more-ffmpeg provider list --output-format json --detail full
+stdout '"schema":"omf.provider/v2"'
 stdout '"id":"official"'
 ! stderr .

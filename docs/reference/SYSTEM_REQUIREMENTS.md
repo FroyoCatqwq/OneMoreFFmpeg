@@ -25,7 +25,7 @@
 
 自 `v1.3.0-pre6` 起，OneMoreFFmpeg 在**编译期（`GOAMD64=v2`）与进程启动期**双重强制以下最低平台基线；
 
-不满足条件时直接返回结构化错误 `OMF-E1004`（退出码 `1`，兼容 `--json` 信封）并拒绝继续执行，同时在 `hardware` 与 `doctor`（`platform_baseline`）中透明报告检测结果。
+不满足条件时直接返回结构化错误 `OMF-E1004`（退出码 `1`，兼容 `--output-format json` 信封）并拒绝继续执行，同时在 `hardware` 与 `doctor`（`platform_baseline`）中透明报告检测结果。
 
 ### 处理器架构
 

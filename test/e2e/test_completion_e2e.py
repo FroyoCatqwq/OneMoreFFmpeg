@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_error
 
 pytestmark = pytest.mark.e2e
@@ -83,5 +82,5 @@ def test_shell_completion_dynamic_and_install(cli, tmp_path: Path):
     assert "# >>> OneMoreFFmpeg completion >>>" not in target.read_text(encoding="utf-8")
 
     # --json is refused with OMF-E1001 on completion commands.
-    for args in (("completion", "--json"), ("completion", "bash", "--json"), ("completion", "install", "--shell", "bash", "--json")):
+    for args in (("completion", "--output-format", "json", "--detail", "full"), ("completion", "bash", "--output-format", "json", "--detail", "full"), ("completion", "install", "--shell", "bash", "--output-format", "json", "--detail", "full")):
         assert_error(cli.run(*args), "OMF-E1001", 1)

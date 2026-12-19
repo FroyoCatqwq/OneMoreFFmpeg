@@ -5,8 +5,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 from contract_v2 import WireFormat
 from v2_helpers import decode_single, decode_stream, new_rng, run_raw
 

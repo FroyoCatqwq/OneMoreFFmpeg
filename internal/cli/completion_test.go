@@ -36,10 +36,10 @@ func TestCompletionScriptsAndUnsupportedShellRejection(t *testing.T) {
 
 	// --json is refused on completion commands to keep stdout JSON-only.
 	for _, badJSON := range [][]string{
-		{"completion", "--json"},
-		{"completion", "bash", "--json"},
-		{"completion", "install", "--shell", "bash", "--json"},
-		{"completion", "detect", "--json"},
+		{"completion", "--output-format", "json"},
+		{"completion", "bash", "--output-format", "json"},
+		{"completion", "install", "--shell", "bash", "--output-format", "json"},
+		{"completion", "detect", "--output-format", "json"},
 	} {
 		opts, stdout, _ := testOptions(badJSON...)
 		code := appcli.Run(t.Context(), opts)
@@ -105,7 +105,7 @@ func TestDynamicShellCompletionGeneration(t *testing.T) {
 		contains []string
 	}{
 		{"root subcommands", []string{"", "--generate-shell-completion"}, []string{"capabilities:", "update:", "upgrade:", "provider:", "env:", "journal:", "doctor:", "completion:"}},
-		{"root global flags", []string{"--", "--generate-shell-completion"}, []string{"--json:", "--log-level:", "--github-mirror:", "--proxy:", "--raw:"}},
+		{"root global flags", []string{"--", "--generate-shell-completion"}, []string{"--output-format:", "--log-level:", "--github-mirror:", "--proxy:", "--raw:"}},
 		{"root log-level values", []string{"--log-level", "", "--generate-shell-completion"}, []string{"error:", "info:", "debug:", "trace:"}},
 		{"update leaf flags", []string{"update", "", "--generate-shell-completion"}, []string{"--apply:", "--check:", "--channel:", "--prerelease:", "--recover:"}},
 		{"update --channel values", []string{"update", "--channel", "", "--generate-shell-completion"}, []string{"stable:", "prerelease:"}},
@@ -120,13 +120,13 @@ func TestDynamicShellCompletionGeneration(t *testing.T) {
 		{"env set --scope values", []string{"env", "set", "--scope", "", "--generate-shell-completion"}, []string{"user:", "system:"}},
 		{"env set --shell values", []string{"env", "set", "--shell", "", "--generate-shell-completion"}, []string{"bash:", "zsh:", "fish:", "pwsh:", "powershell:"}},
 		{"journal subcommands", []string{"journal", "", "--generate-shell-completion"}, []string{"list:", "rollback:"}},
-		{"doctor leaf flags", []string{"doctor", "", "--generate-shell-completion"}, []string{"--strict:", "--json:"}},
+		{"doctor leaf flags", []string{"doctor", "", "--generate-shell-completion"}, []string{"--strict:", "--output-format:"}},
 		{"capabilities --only values", []string{"capabilities", "--only", "en", "--generate-shell-completion"}, []string{"encoders:"}},
 		{"capabilities --help-topic values", []string{"capabilities", "--help-topic", "f", "--generate-shell-completion"}, []string{"full:", "formats:", "format=:", "filter=:"}},
 		{"capabilities batch --list values", []string{"capabilities", "batch", "--list", "", "--generate-shell-completion"}, []string{"encoders:", "formats:", "encoders,decoders:"}},
 		{"capabilities batch --options values", []string{"capabilities", "batch", "--options", "", "--generate-shell-completion"}, []string{"basic:", "long:", "full:"}},
 		{"capabilities batch --inspect values", []string{"capabilities", "batch", "--inspect", "", "--generate-shell-completion"}, []string{"-vf yadif,crop=640\\:480:"}},
-		{"one-key-install --github-mirror", []string{"one-key-install-ffmpeg", "--github-mirror", "", "--generate-shell-completion"}, []string{"auto:", "gh-proxy:", "off:"}},
+		{"one-key-install --github-mirror", []string{"one-key-install-ffmpeg", "--github-mirror", "", "--generate-shell-completion"}, []string{"auto:", "fast:", "off:"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

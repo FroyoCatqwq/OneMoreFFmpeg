@@ -6,7 +6,6 @@ import cbor2
 import msgspec
 import orjson
 import pytest
-
 from contract_v2 import (
     CapabilityView,
     CapabilityViewFactory,
@@ -14,7 +13,6 @@ from contract_v2 import (
     Envelope,
     FrameType,
     ProbeState,
-    StreamFrame,
     WireFormat,
     analyze_stream_frames,
     decode_envelope,

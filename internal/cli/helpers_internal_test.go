@@ -25,7 +25,7 @@ func TestWarnToStderrUsesInjectedWriter(t *testing.T) {
 }
 
 func TestHasHelpFlag(t *testing.T) {
-	require.True(t, hasHelpFlag([]string{"--json", "--help"}))
+	require.True(t, hasHelpFlag([]string{"--output-format", "json", "--help"}))
 	require.True(t, hasHelpFlag([]string{"provider", "-h"}))
 	require.True(t, hasHelpFlag([]string{"--help-topic", "--help"}), "help flag after value flag must trigger help")
 	require.True(t, hasHelpFlag([]string{"preflight", "--scope", "hardware", "--input", "--help"}))
@@ -34,16 +34,16 @@ func TestHasHelpFlag(t *testing.T) {
 }
 
 func TestHasHelpSubcommand(t *testing.T) {
-	require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--json", "help"}))
-	require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--json", "help", "version"}))
+	require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--output-format", "json", "help"}))
+	require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--output-format", "json", "help", "version"}))
 	require.False(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--dir", "help", "detect"}), "flag value must not count")
 	require.False(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--", "help"}), "after -- is not a command")
 	require.False(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "version"}))
 	// Nested built-in help commands on parent commands must be detected too.
 	for _, parent := range []string{"provider", "env", "journal", "release"} {
-		require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--json", parent, "help"}), parent)
+		require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--output-format", "json", parent, "help"}), parent)
 	}
-	require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--json", "env", "set", "help"}))
+	require.True(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--output-format", "json", "env", "set", "help"}))
 	require.False(t, hasHelpSubcommand([]string{"one-more-ffmpeg", "--dir", "help", "detect"}), "flag value is not a command")
 }
 

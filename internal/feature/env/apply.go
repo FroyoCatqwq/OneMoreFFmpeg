@@ -21,7 +21,6 @@ type ApplyOptions struct {
 	NoPath         bool
 	NoVariables    bool
 	NoShellRC      bool
-	LAECompat      bool
 	System         bool
 	Store          platform.EnvStore
 	Now            func() time.Time
@@ -163,12 +162,8 @@ func normalizedSelfExecutable(raw string) (exe string, dir string) {
 	return clean, filepath.Dir(clean)
 }
 
-func managedVariables(lae bool) []string {
-	names := []string{"ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR"}
-	if lae {
-		names = append(names, "LAE_FFMPEG_DIR")
-	}
-	return names
+func managedVariables() []string {
+	return []string{"ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR"}
 }
 
 func journalDirFor(opts ApplyOptions) string { return filepath.Join(opts.DataRoot, "journal") }

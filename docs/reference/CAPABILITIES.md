@@ -149,7 +149,7 @@ JSON v1 契约保持不变，不暴露内部 `raw_stdout`。
 
 ## 4. 调用规则与解析原则
 
-- 未指定 `--installation-id`/`--dir`/`--ffmpeg` 时自动发现已验证的 `ffmpeg`；存在多个 FFmpeg 时交互终端提示选择，非交互/CI/`--json` 返回候选列表与可执行命令指引；
+- 未指定 `--installation-id`/`--dir`/`--ffmpeg` 时自动发现已验证的 `ffmpeg`；存在多个 FFmpeg 时交互终端提示选择，非交互/CI/`--output-format json` 返回候选列表与可执行命令指引；
 - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行**默认不展示**以保持输出整洁；
 
   仅在开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`，且未指定 `--quiet`）时通过结构化日志写入 stderr（缓存命中也会记录 `exec ffmpeg (cached)`）；

@@ -1,6 +1,6 @@
 [project]
 site_name = "OneMoreFFmpeg 文档中心"
-site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.3.5 稳定版 / v1.4.0-pre3 预览版）"
+site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.3.5 稳定版 / v1.4.0-pre4 预览版）"
 site_url = "https://froyocatqwq.github.io/OneMoreFFmpeg/"
 repo_url = "https://github.com/FroyoCatqwq/OneMoreFFmpeg"
 repo_name = "FroyoCatqwq/OneMoreFFmpeg"
@@ -33,7 +33,7 @@ nav = [
     { "系统运行基线" = "reference/SYSTEM_REQUIREMENTS.md" },
     { "版本与发布规范" = "reference/VERSIONING.md" },
     { "Schema 索引" = "reference/schemas/README.md" },
-    { "v1 契约 Schema（自动生成）" = "reference/schemas/CONTRACT_SCHEMA.md" },
+    { "历史 v1 契约 Schema（归档）" = "reference/schemas/CONTRACT_SCHEMA.md" },
   ] },
   { "镜像部署样例" = [
     { "静态文件服务器配置" = "deployment/README.md" },

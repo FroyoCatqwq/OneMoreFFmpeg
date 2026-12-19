@@ -9,7 +9,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_error, assert_result
 
 pytestmark = [pytest.mark.e2e, pytest.mark.regression]
@@ -42,7 +41,7 @@ def _write_trio_zip(dest: Path, fake_trio: Path, marker: str) -> str:
 
 def test_provider_list_and_completions_include_martin_riedl_and_track(cli):
     data = assert_result(
-        cli.run("provider", "list", "--json"),
+        cli.run("provider", "list", "--output-format", "json", "--detail", "full"),
         "provider.list",
         "onemoreffmpeg.provider-list/v1",
     )
@@ -124,7 +123,7 @@ def test_offline_multi_archive_martin_riedl_install(cli, fake_trio: Path, tmp_pa
             str(ffmpeg_zip),
             "--no-env",
             "--apply",
-            "--json",
+            "--output-format", "json", "--detail", "full",
         ),
         "install",
         "onemoreffmpeg.install/v1",
@@ -179,7 +178,7 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
 
     # 1. Install daily.
     d_inst = assert_result(
-        cli.run("one-install", "--release", str(daily_file), "--artifact", str(daily_zip), "--no-env", "--json"),
+        cli.run("one-install", "--release", str(daily_file), "--artifact", str(daily_zip), "--no-env", "--output-format", "json", "--detail", "full"),
         "one-key-install-ffmpeg",
         "onemoreffmpeg.install/v1",
     )
@@ -189,17 +188,17 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
     # 2. Attempting one-install or install with the opposing track fails fast
     # BEFORE downloading/installing (both offline --release and online --track).
     assert_error(
-        cli.run("one-install", "--track", "stable", "--json"),
+        cli.run("one-install", "--track", "stable", "--output-format", "json", "--detail", "full"),
         "OMF-E7001",
         2,
     )
     assert_error(
-        cli.run("one-install", "--release", str(stable_file), "--artifact", str(stable_zip), "--no-env", "--json"),
+        cli.run("one-install", "--release", str(stable_file), "--artifact", str(stable_zip), "--no-env", "--output-format", "json", "--detail", "full"),
         "OMF-E7001",
         2,
     )
     assert_error(
-        cli.run("install", "--release", str(stable_file), "--artifact", str(stable_zip), "--no-env", "--apply", "--json"),
+        cli.run("install", "--release", str(stable_file), "--artifact", str(stable_zip), "--no-env", "--apply", "--output-format", "json", "--detail", "full"),
         "OMF-E7001",
         2,
     )
@@ -215,7 +214,7 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
             str(stable_zip),
             "--save-old",
             "--no-env",
-            "--json",
+            "--output-format", "json", "--detail", "full",
         ),
         "OMF-E7001",
         2,
@@ -231,7 +230,7 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
             "--artifact",
             str(stable_zip),
             "--no-env",
-            "--json",
+            "--output-format", "json", "--detail", "full",
         ),
         "upgrade",
         "onemoreffmpeg.upgrade/v1",
@@ -245,12 +244,12 @@ def test_daily_and_stable_tracks_switch_mutually_exclusively(cli, fake_trio: Pat
 
     # 5. Attempting one-install with daily while stable is installed fails fast too.
     assert_error(
-        cli.run("one-install", "--track", "daily", "--json"),
+        cli.run("one-install", "--track", "daily", "--output-format", "json", "--detail", "full"),
         "OMF-E7001",
         2,
     )
     assert_error(
-        cli.run("one-install", "--release", str(daily_file), "--artifact", str(daily_zip), "--no-env", "--json"),
+        cli.run("one-install", "--release", str(daily_file), "--artifact", str(daily_zip), "--no-env", "--output-format", "json", "--detail", "full"),
         "OMF-E7001",
         2,
     )
@@ -277,9 +276,9 @@ def test_install_and_upgrade_reject_foreign_target_and_scope_completions(cli, tm
 
     # CLI flags reject foreign targets immediately before any network resolution.
     for args in (
-        ("one-install", "--track", "stable", "--provider", "martin-riedl", "--target", foreign, "--allow-nonfree", "--json"),
-        ("install", "--target", foreign, "--json"),
-        ("upgrade", "--target", foreign, "--json"),
+        ("one-install", "--track", "stable", "--provider", "martin-riedl", "--target", foreign, "--allow-nonfree", "--output-format", "json", "--detail", "full"),
+        ("install", "--target", foreign, "--output-format", "json", "--detail", "full"),
+        ("upgrade", "--target", foreign, "--output-format", "json", "--detail", "full"),
     ):
         assert_error(cli.run(*args), "OMF-E3003", 1)
 
@@ -303,8 +302,8 @@ def test_install_and_upgrade_reject_foreign_target_and_scope_completions(cli, tm
     }
     rel_file = tmp_path / "foreign.json"
     rel_file.write_text(json.dumps(foreign_rel), encoding="utf-8")
-    assert_error(cli.run("one-install", "--release", str(rel_file), "--json"), "OMF-E3003", 1)
-    assert_error(cli.run("install", "--release", str(rel_file), "--json"), "OMF-E3003", 1)
+    assert_error(cli.run("one-install", "--release", str(rel_file), "--output-format", "json", "--detail", "full"), "OMF-E3003", 1)
+    assert_error(cli.run("install", "--release", str(rel_file), "--output-format", "json", "--detail", "full"), "OMF-E3003", 1)
 
     # Host-scoped completion on install/one-install/upgrade suggests only current host target.
     for cmd in ("one-install", "install", "upgrade"):

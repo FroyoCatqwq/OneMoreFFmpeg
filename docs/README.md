@@ -2,7 +2,7 @@
 
 > OneMoreFFmpeg 文档总导航。
 >
-> **当前稳定版**：`v1.3.5` · **最新预览版（`master`）**：`v1.4.0-pre3` · **仓库**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
+> **当前稳定版**：`v1.3.5` · **最新预览版（`master`）**：`v1.4.0-pre4` · **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/> · **仓库**：<https://github.com/FroyoCatqwq/OneMoreFFmpeg>
 
 本目录按用途分为五类：**使用指南（`guides/`）**、**权威参考（`reference/`）**、**部署样例（`deployment/`）**、**开发文档（`development/`）** 与 **版本变更（`releases/`）**。
 
@@ -22,7 +22,7 @@
 
 | 文档 | 权威范围 |
 |---|---|
-| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：23 个一级命令 / `/v1` JSON Schema 字段说明（v2 契约见 `internal/core/contractv2/schema/`） |
+| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：23 个一级命令 / 契约 v2（`omf.*/v2`）与历史 v1 字段归档说明 |
 | [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `v1.4+` `[EXPERIMENTAL]` `--where`（`expr-lang`）全命令动态 JSON/NDJSON 过滤（支持 `compact`/`standard`/`full` 与子字段/Truthy/扩展语法）与排错 |
 | [`reference/schemas/`](reference/schemas/README.md) | 机器可读 `contract.schema.json` 与 29 份 golden 示例 |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码（`OMF-E*`）、警告码（`OMF-W*`）与退出码映射 |
@@ -53,7 +53,7 @@
 
 ## 5. 版本变更日志（`releases/`）
 
-所有版本变更按 **通道（`stable/` · `prerelease/`）** 与 **版本系列（`1.3` / `1.2` / `1.1` / `1.0`）** 分目录维护，每个系列只需查看对应的单个 `CHANGELOG.md`（总索引见 [`releases/CHANGELOG.md`](releases/CHANGELOG.md)）：
+所有版本变更按 **通道（`stable/` · `prerelease/`）** 与 **版本系列（`1.4` / `1.3` / `1.2` / `1.1` / `1.0`）** 分目录维护，每个系列只需查看对应的单个 `CHANGELOG.md`（总索引见 [`releases/CHANGELOG.md`](releases/CHANGELOG.md)）：
 
 | 系列 | 正式版（`stable`） | 预览版（`prerelease`） |
 |---|---|---|

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-
 from contract_v2 import DetailLevel, WireFormat
 from v2_helpers import (
     assert_valid_v2_envelope,

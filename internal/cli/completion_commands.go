@@ -277,8 +277,10 @@ func completionDetectCommand() *urfave.Command {
 }
 
 func completeShellFlagOrArg(ctx context.Context, cmd *urfave.Command) {
+	state, _ := completionStateFrom(ctx)
 	prev, last := completionLastArgsCtx(ctx, cmd)
-	if prev == "--shell" || !strings.HasPrefix(last, "-") {
+	alreadyHasShell := cmd.NArg() > 0 || state.usedFlags["--shell"]
+	if prev == "--shell" || (!alreadyHasShell && !strings.HasPrefix(last, "-")) {
 		prefix := last
 		if prev == "--shell" && strings.HasPrefix(last, "-") {
 			prefix = ""
@@ -292,6 +294,5 @@ func completeShellFlagOrArg(ctx context.Context, cmd *urfave.Command) {
 		})
 		return
 	}
-	state, _ := completionStateFrom(ctx)
 	printCommandFlagsCompletion(cmd, last, state.usedFlags)
 }

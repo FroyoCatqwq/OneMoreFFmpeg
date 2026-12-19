@@ -10,7 +10,6 @@ from pathlib import Path
 import cbor2
 import numpy as np
 import orjson
-
 from contract_v2 import WireFormat
 
 type WirePayload = dict[str, object]

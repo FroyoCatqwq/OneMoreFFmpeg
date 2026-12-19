@@ -47,7 +47,7 @@ func TestCapabilitiesInspectCLIHumanJSONAndDiagnostics(t *testing.T) {
 	// 2. Wrong filter option `crop=640:480:round=down` -> found=false, OMF-W1002,
 	//    dynamic fps.round=down enum hint, no `experimental` field.
 	optsWrong, outWrong, _ := testOptions("capabilities", "inspect", "-vf", "yadif,crop=640:480:round=down",
-		"--dir", fake.Dir, "--cache-dir", cacheDir, "--json")
+		"--dir", fake.Dir, "--cache-dir", cacheDir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsWrong))
 
 	var wrongEnv map[string]any
@@ -73,7 +73,7 @@ func TestCapabilitiesInspectCLIHumanJSONAndDiagnostics(t *testing.T) {
 
 	// 3. Valid chain `-vf yadif,crop=640:480,fps=15:round=down` -> found=true, enum resolved, raw stripped unless --raw.
 	optsValid, outValid, _ := testOptions("capabilities", "inspect", "-vf", "yadif,crop=640:480,fps=15:round=down",
-		"--dir", fake.Dir, "--cache-dir", cacheDir, "--json")
+		"--dir", fake.Dir, "--cache-dir", cacheDir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsValid))
 	var validEnv map[string]any
 	require.NoError(t, json.Unmarshal(outValid.Bytes(), &validEnv))
@@ -88,7 +88,7 @@ func TestCapabilitiesInspectCLIHumanJSONAndDiagnostics(t *testing.T) {
 
 	// With --raw, nested help objects preserve FFmpeg raw output.
 	optsRaw, outRaw, _ := testOptions("capabilities", "inspect", "-vf", "yadif",
-		"--dir", fake.Dir, "--cache-dir", cacheDir, "--raw", "--json")
+		"--dir", fake.Dir, "--cache-dir", cacheDir, "--raw", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsRaw))
 	var rawEnv map[string]any
 	require.NoError(t, json.Unmarshal(outRaw.Bytes(), &rawEnv))
@@ -106,7 +106,7 @@ func TestCapabilitiesInspectCLIHumanJSONAndDiagnostics(t *testing.T) {
 	require.Contains(t, outHuman.String(), "enum: down = 2")
 
 	// 5. Empty expression returns E7001
-	optsEmpty, outEmpty, _ := testOptions("capabilities", "inspect", "--dir", fake.Dir, "--json")
+	optsEmpty, outEmpty, _ := testOptions("capabilities", "inspect", "--dir", fake.Dir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), optsEmpty))
 	require.Contains(t, outEmpty.String(), "OMF-E7001")
 }
@@ -125,7 +125,7 @@ func TestCapabilitiesBatchCLIHumanJSONPartialFailureAndCompletion(t *testing.T) 
 		"--options", "basic",
 		"--inspect", "-vf yadif,crop=640:480,fps=15:round=down",
 		"--all",
-		"--dir", fake.Dir, "--cache-dir", cacheDir, "--json",
+		"--dir", fake.Dir, "--cache-dir", cacheDir, "--output-format", "json", "--detail", "full",
 	)
 	require.Equal(t, 0, appcli.Run(t.Context(), opts))
 
@@ -174,7 +174,7 @@ func TestCapabilitiesBatchCLIHumanJSONPartialFailureAndCompletion(t *testing.T) 
 	t.Setenv("OMF_FAKE_FAIL_ARGS", "-decoders")
 	optsPartial, outPartial, _ := testOptions(
 		"capabilities", "batch", "encoders,decoders",
-		"--dir", fake.Dir, "--no-cache", "--json",
+		"--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full",
 	)
 	require.Equal(t, 0, appcli.Run(t.Context(), optsPartial))
 	var partialEnv map[string]any
@@ -185,13 +185,13 @@ func TestCapabilitiesBatchCLIHumanJSONPartialFailureAndCompletion(t *testing.T) 
 
 	optsFailFast, outFailFast, _ := testOptions(
 		"capabilities", "batch", "encoders,decoders",
-		"--fail-fast", "--dir", fake.Dir, "--no-cache", "--json",
+		"--fail-fast", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full",
 	)
 	require.NotEqual(t, 0, appcli.Run(t.Context(), optsFailFast))
 	require.Contains(t, outFailFast.String(), "OMF-E2001")
 
 	// 4. Empty batch returns E7001
-	optsEmpty, outEmpty, _ := testOptions("capabilities", "batch", "--dir", fake.Dir, "--json")
+	optsEmpty, outEmpty, _ := testOptions("capabilities", "batch", "--dir", fake.Dir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), optsEmpty))
 	require.Contains(t, outEmpty.String(), "OMF-E7001")
 

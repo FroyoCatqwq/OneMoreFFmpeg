@@ -13,7 +13,7 @@ func loadPlatformSystemProxy() systemProxyConfig {
 	if err != nil {
 		return systemProxyConfig{}
 	}
-	defer key.Close()
+	defer func() { _ = key.Close() }()
 
 	enabled, _, err := key.GetIntegerValue("ProxyEnable")
 	if err != nil || enabled == 0 {

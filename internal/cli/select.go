@@ -221,8 +221,8 @@ func selectTargetInstallation(
 }
 
 func isInteractiveSession(ctx context.Context, cmd *urfave.Command) (bool, string) {
-	if jsonEnabled(cmd) {
-		return false, "json_mode"
+	if v2FormatEnabled(cmd) {
+		return false, "structured_output"
 	}
 	if override, ok := interactiveOverrideFrom(ctx); ok {
 		if override {

@@ -1,8 +1,8 @@
-# CLI JSON 契约 v1（`[DEPRECATED]`）
+# CLI 契约参考（v2 现行 / 历史 v1 归档）
 
-> **弃用提示（`v1.4.0-pre3` 起）**：本文档描述的 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` 已标记为 **`[DEPRECATED]`**，当前仍保留向后兼容，计划在 `v1.4.x` 周期内逐步移除。新集成与自动化脚本请迁移至契约 v2（`--output-format json|ndjson|cbor|cbor-seq`，规范见 `internal/core/contractv2/schema/` 与 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)）。
+> **弃用提示（`v1.4.0-pre4` 起）**：历史 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**。新集成与自动化脚本请迁移至契约 v2（`--output-format json|ndjson|cbor|cbor-seq`，规范见 `internal/core/contractv2/schema/` 与 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)）。
 >
-> **文档定位**：CLI stdout JSON v1 历史契约规范 · **适用版本**：`v1.3.x`（`v1.4.0-pre3` 过渡兼容） · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **文档定位**：CLI stdout JSON v1 历史契约规范 · **适用版本**：`v1.3.x`（`v1.4.0-pre4` 过渡兼容） · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 
 ## 1. 原则
 
@@ -70,12 +70,12 @@
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--json` | false | `[DEPRECATED]` stdout 输出历史 v1 JSON（计划在 `v1.4.x` 逐步移除，请迁移至 `--output-format json\|ndjson\|cbor\|cbor-seq`） |
+| `--output-format <FMT>` | `text` | 输出格式：`text\|json\|ndjson\|cbor\|cbor-seq`（`omf.*/v2`；历史 `--json` 已在 `v1.4.0-pre4` 移除） |
 | `--raw` | false | 包含 FFmpeg 原始输出字段（`raw`）；`pix-fmts`/`sample-fmts`/`layouts` 默认直接展示解释过的完整表格，加 `--raw` 输出 FFmpeg 原生未展开原始表 |
 | `--compact` | false | 紧凑无空行输出（便于管道对接 `rg`/`grep`/`awk`/`jq`；可由 `[output].compact` 配置，CLI `--compact=false` 可临时关闭） |
 | `--config <PATH>` / `-c` | `<data-root>/config.toml`（存在时） | 显式指定 TOML；显式路径不存在、或 `ONE_MORE_FFMPEG_HOME` 非绝对路径 → `OMF-E7007` |
 | `--proxy <URL>` | 环境变量或配置值 | HTTP/HTTPS/SOCKS5/SOCKS5H 代理（优先级：`--proxy` > `ONE_MORE_FFMPEG_PROXY` > `config.toml` > `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` + `NO_PROXY`） |
-| `--github-mirror <MODE>` | `auto` | GitHub 资产下载加速：`auto`（直连失败回退 `gh-proxy.com`/`gh-proxy.org`）、`gh-proxy`（镜像优先）、`off`（仅直连）或逗号分隔 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |
+| `--github-mirror <MODE>` | `auto` | GitHub 资产下载加速：`auto`（直连失败自动测速回退动态镜像池）、`fast`（实时测速并优选最快镜像）、`off`（仅直连）或逗号分隔 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |
 | `--log-level <LEVEL>` | 配置值或 `info` | 覆盖 `[log] level`；显式传入 `info`/`debug`/`trace`（或配置 `debug`/`trace`）时在 stderr 输出所执行的 `ffmpeg` 命令行；`trace` 比 `debug` 更详细 |
 | `--quiet` | false | 强制 `error` 级；与 `--log-level` 同时出现时 `--quiet` 优先，并抑制命令日志与进度条 |
 | `--in-detail-usage` / `--usage` | false | 打印内置使用指南并退出 0：不指定一级命令时输出完整总览；指定一级命令（如 `capabilities --usage`、`--usage download`、`one-install --in-detail-usage`）时仅输出该命令对应说明。与 `--json` 互斥（stdout 只留 JSON，冲突返回 `OMF-E1001`）；`--help <cmd>` 与 `<cmd> --help`、`help <cmd>` 同样按一级命令输出对应帮助 |
@@ -237,17 +237,17 @@ one-more-ffmpeg validate --installation-id <ID>
 支持省略目标参数自动查找（与 `validate` 相同的自动发现 / 多版本交互选择 / 非交互 CI 与 Agent 候选列表指引机制），或显式指定 `--dir <PATH>`、`--ffmpeg <EXE>`、`--installation-id <ID>` 之一：
 
 ```text
-one-more-ffmpeg capabilities [all] [--dir PATH | --ffmpeg EXE | --installation-id ID] [--raw] [--json]
-one-more-ffmpeg capabilities <kind> [--match Q] [--flags F] [--raw] [--json]
-one-more-ffmpeg capabilities list <kind> [--match Q] [--flags F] [--raw] [--json]
-one-more-ffmpeg capabilities options [basic|long|full] [--scope basic|long|full] [--match Q] [--raw] [--json]
-one-more-ffmpeg capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]> [--help-topic <topic>] [--raw] [--json]
-one-more-ffmpeg capabilities topic <topic> [--match Q] [--raw] [--json]
-one-more-ffmpeg capabilities --help-topic <topic> [--match Q] [--raw] [--json]
-one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--json]
-one-more-ffmpeg capabilities inspect <ffmpeg-expr...> [--raw] [--json]
-one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--match Q] [--flags F] [--fail-fast] [--raw] [--json]
-one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N] [--raw] [--json]
+one-more-ffmpeg capabilities [all] [--dir PATH | --ffmpeg EXE | --installation-id ID] [--raw] [--output-format json]
+one-more-ffmpeg capabilities <kind> [--match Q] [--flags F] [--raw] [--output-format json]
+one-more-ffmpeg capabilities list <kind> [--match Q] [--flags F] [--raw] [--output-format json]
+one-more-ffmpeg capabilities options [basic|long|full] [--scope basic|long|full] [--match Q] [--raw] [--output-format json]
+one-more-ffmpeg capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]> [--help-topic <topic>] [--raw] [--output-format json]
+one-more-ffmpeg capabilities topic <topic> [--match Q] [--raw] [--output-format json]
+one-more-ffmpeg capabilities --help-topic <topic> [--match Q] [--raw] [--output-format json]
+one-more-ffmpeg capabilities --only <kind> [--match Q] [--flags F] [--raw] [--output-format json]
+one-more-ffmpeg capabilities inspect <ffmpeg-expr...> [--raw] [--output-format json]
+one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--match Q] [--flags F] [--fail-fast] [--raw] [--output-format json]
+one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N] [--raw] [--output-format json]
 ```
 
 快捷子命令 `<kind>` 包括：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、
@@ -441,7 +441,7 @@ macOS 14+ Apple Silicon 默认 `martin-riedl` provider（`https://ffmpeg.martin-
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--release <PATH>` | 无 | 读取 `resolve --json` 输出或裸 release 对象；给定时不再解析 |
+| `--release <PATH>` | 无 | 读取 `resolve --output-format json` 输出或裸 release 对象；给定时不再解析 |
 | `--dir <PATH>` | `[download] dir` 或 `<data-root>/downloads` | 必须为绝对路径 |
 | `--max-bytes <N>` | `[download] max_bytes`（512 MiB） | 覆盖单资产上限 |
 | `--min-speed <KiB/s>` | `[download] min_speed_kib`（512） | 持续低速切换镜像的速率阈值（KiB/s，0 关闭） |
@@ -501,7 +501,7 @@ macOS 14+ Apple Silicon 默认 `martin-riedl` provider（`https://ffmpeg.martin-
 | `--no-current` | false | 不更新 `current` 指针（同时跳过环境变量写入） |
 | `--emit-trio-lock` | false | 在安装目录写 `ffmpeg-trio.lock` |
 | `--no-env` | false | 仅安装并切换 `current`，跳过 PATH / 变量 / shim / shell rc 写入 |
-| `--no-path` / `--no-variables` / `--no-shell-rc` / `--lae-compat` | false | 控制随安装执行的环境变量写入内容（同 `env set`） |
+| `--no-path` / `--no-variables` / `--no-shell-rc` | false | 控制随安装执行的环境变量写入内容（同 `env set`） |
 | `--system` / `--authorize-system` | false | 系统级环境作用域（`--apply` 时需 Administrator/root） |
 | `--allow-nonfree` | false | nonfree release 必填 |
 
@@ -567,14 +567,14 @@ macOS 14+ Apple Silicon 默认 `martin-riedl` provider（`https://ffmpeg.martin-
 | `rollback_supported` | boolean | 是否可回滚 |
 | `warnings` | array | 可选（`omitempty`），执行期产生的 `OMF-W*` 警告（例如 Windows 非 NTFS 卷回退 `.cmd` 时发出 `OMF-W1005`） |
 
-参数：`--apply`（默认 dry-run）、`--no-path`、`--no-variables`、`--lae-compat`、`--no-shell-rc`、`--system`、`--authorize-system`；
+参数：`--apply`（默认 dry-run）、`--no-path`、`--no-variables`、`--no-shell-rc`、`--system`、`--authorize-system`；
 
 `env rollback --journal <id> --apply` 恢复备份，默认 dry-run。
 
 Windows 写入后广播 `WM_SETTINGCHANGE`（同时将 `<data-root>\current\bin` 与 `one-more-ffmpeg` 所在目录加入 PATH，并在 NTFS 卷上为带版本后缀的 exe 创建受管 `one-more-ffmpeg.exe` 硬链接且清理旧版受管 `.cmd`，非 NTFS 卷回退 `.cmd` 并发出 `OMF-W1005` 警告；`apply`/`unset`/`rollback` 均将路径锚定到当前 `SelfExecutable` 目录并在删除/替换前实时核验文件身份，遇用户独立文件返回 `OMF-E6007`）；
 
 Linux/macOS 维护 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-ffmpeg`）及 `~/.profile`、`~/.bashrc`、`~/.zshrc`、`~/.zprofile`、`~/.config/fish/conf.d/onemoreffmpeg.fish` 托管块，
-并支持 `--no-path` / `--no-variables` / `--lae-compat` 控制内容。
+并支持 `--no-path` / `--no-variables` 控制内容。
 
 `--system` 切换到系统级作用域（Windows `HKLM` 系统环境；Linux `/usr/local/bin` shim + `/etc/profile.d/onemoreffmpeg.sh` + `/etc/fish/conf.d/onemoreffmpeg.fish`，若 `/etc/zsh` 存在则含 `/etc/zsh/zshenv`）。
 
@@ -809,7 +809,7 @@ Linux/macOS 维护 `~/.local/bin` shims（`ffmpeg`/`ffprobe`/`ffplay`/`one-more-
 
 > **契约冻结**：CLI 命令集（23 个 `result.command`，`hardware` 与 `preflight` 已于 `v1.3.0` 正式转正）、`data.schema` 集（24 个，全 `/v1`）与退出码映射已冻结，
 > 由 `internal/core/contracts/freeze_test.go` 在 CI 中守护——任何静默改动都会使测试失败。契约变更必须走主版本升级与 [`VERSIONING.md`](VERSIONING.md)。
-> 外部消费者见 [`../../examples/external-caller/`](../../examples/external-caller/README.md)。
+> 外部消费者见 `examples/external-caller/`。
 
 - 每个命令的 `data` 对象必须包含 `schema` 字段并带版本；顶层 `onemoreffmpeg.result/v1` 只表示信封；
 - 新增可选字段允许；

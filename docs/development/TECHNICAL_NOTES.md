@@ -226,7 +226,6 @@ Windows/Linux 可用
 - 不静默改 PATH 顺序；
 - Windows 与 Linux 用不同策略；
 - `ONE_MORE_FFMPEG_DIR` 是本项目首选；
-- `LAE_FFMPEG_DIR` 只在 `--lae-compat` 时写；
 - 环境变量变化对已启动进程不生效，要如实报告；
 - 当前不为包管理器写共存逻辑。
 
@@ -245,7 +244,7 @@ Windows/Linux 可用
 - 不把 Go 结构体字段名当协议；
 - 文件路径必须明确返回；
 - 退出码稳定；
-- `--json` 与人类可读输出不能混在 stdout；
+- 结构化输出（`--output-format`）与人类可读输出不能混在 stdout；
 - 版本不兼容直接报错，不静默迁移；
 - 当前不提供 Go API / 插件协议。
 

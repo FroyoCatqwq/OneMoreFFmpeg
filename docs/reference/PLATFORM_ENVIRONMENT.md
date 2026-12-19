@@ -156,7 +156,6 @@ Windows 不能可靠覆盖正在运行的 exe。
 ```text
 ONE_MORE_FFMPEG_DIR
 FFMPEG_DIR
-LAE_FFMPEG_DIR
 ```
 
 规则：
@@ -274,7 +273,7 @@ export PATH="..."
 
 ## 9. `doctor` 检查
 
-`doctor --json` 的检查项（`data.checks`，每项 `{name, ok, detail}`）为：
+`doctor --output-format json` 的检查项（`data.checks`，每项 `{name, ok, detail}`）为：
 
 - `platform_baseline`：主机平台是否满足 `x86-64-v2` / `glibc >= 2.28` / Windows build `>= 17763` / macOS 14+ Apple Silicon 运行基线；
 - `data_root`：data root 目录是否存在；

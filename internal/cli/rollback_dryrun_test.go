@@ -13,30 +13,30 @@ import (
 // previously it returned ok:true for unknown, traversal and non-rollbackable ids.
 func TestJournalRollbackDryRunRejectsUnknownID(t *testing.T) {
 	phase4Home(t)
-	code, object, out := runJSON(t, "journal", "rollback", "--journal", "does-not-exist", "--json")
+	code, object, out := runJSON(t, "journal", "rollback", "--journal", "does-not-exist", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, code, out)
-	require.Equal(t, "OMF-E6005", object["code"])
+	require.Equal(t, "OMF-E6005", v2ErrCode(object))
 }
 
 func TestJournalRollbackDryRunRejectsTraversalID(t *testing.T) {
 	phase4Home(t)
-	code, object, out := runJSON(t, "journal", "rollback", "--journal", "../evil", "--json")
+	code, object, out := runJSON(t, "journal", "rollback", "--journal", "../evil", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, code, out)
-	require.Equal(t, "OMF-E6005", object["code"])
+	require.Equal(t, "OMF-E6005", v2ErrCode(object))
 }
 
 func TestEnvRollbackDryRunRejectsUnknownID(t *testing.T) {
 	phase4Home(t)
-	code, object, out := runJSON(t, "env", "rollback", "--journal", "does-not-exist", "--json")
+	code, object, out := runJSON(t, "env", "rollback", "--journal", "does-not-exist", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, code, out)
-	require.Equal(t, "OMF-E6005", object["code"])
+	require.Equal(t, "OMF-E6005", v2ErrCode(object))
 }
 
 func TestEnvRollbackDryRunRejectsTraversalID(t *testing.T) {
 	phase4Home(t)
-	code, object, out := runJSON(t, "env", "rollback", "--journal", "../evil", "--json")
+	code, object, out := runJSON(t, "env", "rollback", "--journal", "../evil", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, code, out)
-	require.Equal(t, "OMF-E6005", object["code"])
+	require.Equal(t, "OMF-E6005", v2ErrCode(object))
 }
 
 func TestJournalRollbackDryRunPreviewsRecordAction(t *testing.T) {
@@ -44,7 +44,7 @@ func TestJournalRollbackDryRunPreviewsRecordAction(t *testing.T) {
 	require.NoError(t, journal.Write(filepath.Join(home, "journal"), journal.Record{
 		ID: "journal-preview", Action: "install", Status: journal.StatusCommitted, Target: filepath.Join(home, "apps", "x"),
 	}))
-	code, object, out := runJSON(t, "journal", "rollback", "--journal", "journal-preview", "--json")
+	code, object, out := runJSON(t, "journal", "rollback", "--journal", "journal-preview", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
 	require.Equal(t, "install", data["action"])
@@ -57,7 +57,7 @@ func TestEnvRollbackDryRunPreviewsEnvRecord(t *testing.T) {
 	require.NoError(t, journal.Write(filepath.Join(home, "journal"), journal.Record{
 		ID: "journal-env", Action: "env-set", Status: journal.StatusCommitted, Target: home,
 	}))
-	code, object, out := runJSON(t, "env", "rollback", "--journal", "journal-env", "--json")
+	code, object, out := runJSON(t, "env", "rollback", "--journal", "journal-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
 	require.Equal(t, true, data["dry_run"])
@@ -70,9 +70,9 @@ func TestJournalRollbackRejectsAlreadyRolledBack(t *testing.T) {
 	require.NoError(t, journal.Write(filepath.Join(home, "journal"), journal.Record{
 		ID: "journal-done", Action: "install", Status: journal.StatusRolledBack,
 	}))
-	code, object, out := runJSON(t, "journal", "rollback", "--journal", "journal-done", "--json")
+	code, object, out := runJSON(t, "journal", "rollback", "--journal", "journal-done", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code, out)
-	require.Equal(t, "OMF-E7001", object["code"])
+	require.Equal(t, "OMF-E7001", v2ErrCode(object))
 }
 
 func TestJournalRollbackRejectsUnsupportedAction(t *testing.T) {
@@ -80,9 +80,9 @@ func TestJournalRollbackRejectsUnsupportedAction(t *testing.T) {
 	require.NoError(t, journal.Write(filepath.Join(home, "journal"), journal.Record{
 		ID: "journal-bogus", Action: "bogus", Status: journal.StatusCommitted,
 	}))
-	code, object, out := runJSON(t, "journal", "rollback", "--journal", "journal-bogus", "--json")
+	code, object, out := runJSON(t, "journal", "rollback", "--journal", "journal-bogus", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code, out)
-	require.Equal(t, "OMF-E7001", object["code"])
+	require.Equal(t, "OMF-E7001", v2ErrCode(object))
 }
 
 func TestEnvRollbackRejectsNonEnvAction(t *testing.T) {
@@ -90,7 +90,7 @@ func TestEnvRollbackRejectsNonEnvAction(t *testing.T) {
 	require.NoError(t, journal.Write(filepath.Join(home, "journal"), journal.Record{
 		ID: "journal-install", Action: "install", Status: journal.StatusCommitted,
 	}))
-	code, object, out := runJSON(t, "env", "rollback", "--journal", "journal-install", "--json")
+	code, object, out := runJSON(t, "env", "rollback", "--journal", "journal-install", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code, out)
-	require.Equal(t, "OMF-E7001", object["code"])
+	require.Equal(t, "OMF-E7001", v2ErrCode(object))
 }

@@ -30,6 +30,14 @@ func phase4Home(t *testing.T) string {
 	return home
 }
 
+func v2ErrCode(object map[string]any) string {
+	if errMap, ok := object["error"].(map[string]any); ok {
+		code, _ := errMap["code"].(string)
+		return code
+	}
+	return ""
+}
+
 func runJSON(t *testing.T, args ...string) (int, map[string]any, string) {
 	t.Helper()
 	opts, stdout, _ := testOptions(args...)
@@ -44,14 +52,14 @@ func TestProviderAddAndList(t *testing.T) {
 	sha := strings.Repeat("c", 64)
 
 	code, object, raw := runJSON(t, "provider", "add", "--id", "my-ffmpeg",
-		"--url", "https://example.invalid/ffmpeg.zip", "--sha256", sha, "--apply", "--json")
+		"--url", "https://example.invalid/ffmpeg.zip", "--sha256", sha, "--apply", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, raw)
 	data := object["data"].(map[string]any)
 	require.Equal(t, "my-ffmpeg", data["id"])
 	require.Equal(t, "added", data["status"])
 	require.FileExists(t, filepath.Join(home, "providers.toml"))
 
-	code, object, raw = runJSON(t, "provider", "list", "--json")
+	code, object, raw = runJSON(t, "provider", "list", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, raw)
 	providers := object["data"].(map[string]any)["providers"].([]any)
 	require.Len(t, providers, 3)
@@ -60,12 +68,12 @@ func TestProviderAddAndList(t *testing.T) {
 	require.Equal(t, "my-ffmpeg", providers[2].(map[string]any)["id"])
 
 	code, object, _ = runJSON(t, "provider", "add", "--id", "my-ffmpeg",
-		"--url", "https://example.invalid/other.zip", "--sha256", sha, "--json")
+		"--url", "https://example.invalid/other.zip", "--sha256", sha, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7005", object["code"])
+	require.Equal(t, "OMF-E7005", v2ErrCode(object))
 
 	code, object, _ = runJSON(t, "provider", "add", "--id", "another",
-		"--url", "https://example.invalid/other.zip", "--sha256", sha, "--dry-run", "--json")
+		"--url", "https://example.invalid/other.zip", "--sha256", sha, "--dry-run", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code)
 	require.Equal(t, "dry-run", object["data"].(map[string]any)["status"])
 }
@@ -104,7 +112,7 @@ func TestDownloadOfflineRelease(t *testing.T) {
 		Redistributable: true,
 	}
 	raw, err := json.Marshal(map[string]any{
-		"schema":  model.ResultSchema,
+		"schema":  "omf.release/v2",
 		"ok":      true,
 		"command": "resolve",
 		"data":    release,
@@ -113,7 +121,7 @@ func TestDownloadOfflineRelease(t *testing.T) {
 	releasePath := filepath.Join(t.TempDir(), "release.json")
 	require.NoError(t, os.WriteFile(releasePath, raw, 0o644))
 
-	code, object, out := runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--json")
+	code, object, out := runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, out)
 	data := object["data"].(map[string]any)
 	require.Equal(t, true, data["verified"])
@@ -126,19 +134,19 @@ func TestDownloadOfflineRelease(t *testing.T) {
 	raw, err = json.Marshal(release)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(releasePath, raw, 0o644))
-	code, object, _ = runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--json")
+	code, object, _ = runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7001", object["code"])
+	require.Equal(t, "OMF-E7001", v2ErrCode(object))
 
-	code, object, rawOut := runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--allow-nonfree", "--json")
+	code, object, rawOut := runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--allow-nonfree", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, code, rawOut)
 	warnings := object["data"].(map[string]any)["warnings"].([]any)
 	require.Len(t, warnings, 1)
 	require.Equal(t, "OMF-W1006", warnings[0].(map[string]any)["code"])
 
-	code, object, _ = runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--max-bytes", "0", "--json")
+	code, object, _ = runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--max-bytes", "0", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7005", object["code"])
+	require.Equal(t, "OMF-E7005", v2ErrCode(object))
 
 	// A nonfree variant is enough even when license_hint claims otherwise.
 	release.LicenseHint = "gpl"
@@ -146,9 +154,9 @@ func TestDownloadOfflineRelease(t *testing.T) {
 	raw, err = json.Marshal(release)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(releasePath, raw, 0o644))
-	code, object, _ = runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--json")
+	code, object, _ = runJSON(t, "download", "--release", releasePath, "--dir", downloadDir, "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7001", object["code"])
+	require.Equal(t, "OMF-E7001", v2ErrCode(object))
 }
 
 func shaOfString(value string) string {
@@ -172,14 +180,14 @@ func TestDownloadRejectsMalformedReleaseFile(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 
 	// Missing repository/channel/published/variant/... is a contract error.
-	code, object, _ := runJSON(t, "download", "--release", path, "--dir", t.TempDir(), "--json")
+	code, object, _ := runJSON(t, "download", "--release", path, "--dir", t.TempDir(), "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7003", object["code"])
+	require.Equal(t, "OMF-E7003", v2ErrCode(object))
 
 	code, object, _ = runJSON(t, "download", "--release", filepath.Join(t.TempDir(), "missing.json"),
-		"--dir", t.TempDir(), "--json")
+		"--dir", t.TempDir(), "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7007", object["code"])
+	require.Equal(t, "OMF-E7007", v2ErrCode(object))
 
 	base.Repository = "FFmpeg-Builds/FFmpeg-Builds"
 	base.Channel = "nightly"
@@ -192,9 +200,9 @@ func TestDownloadRejectsMalformedReleaseFile(t *testing.T) {
 	raw, err = json.Marshal(base)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
-	code, object, _ = runJSON(t, "download", "--release", path, "--dir", "relative", "--json")
+	code, object, _ = runJSON(t, "download", "--release", path, "--dir", "relative", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, code)
-	require.Equal(t, "OMF-E7003", object["code"])
+	require.Equal(t, "OMF-E7003", v2ErrCode(object))
 }
 
 func TestDownloadRejectsUnpinnedReleaseFile(t *testing.T) {
@@ -212,7 +220,7 @@ func TestDownloadRejectsUnpinnedReleaseFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.json")
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 
-	code, object, _ := runJSON(t, "download", "--release", path, "--dir", t.TempDir(), "--json")
+	code, object, _ := runJSON(t, "download", "--release", path, "--dir", t.TempDir(), "--output-format", "json", "--detail", "full")
 	require.Equal(t, 1, code)
-	require.Equal(t, "OMF-E3010", object["code"])
+	require.Equal(t, "OMF-E3010", v2ErrCode(object))
 }

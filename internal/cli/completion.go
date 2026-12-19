@@ -191,9 +191,12 @@ func smartShellComplete(base urfave.ShellCompleteFunc) urfave.ShellCompleteFunc 
 	return func(ctx context.Context, cmd *urfave.Command) {
 		state, hasState := completionStateFrom(ctx)
 		if hasState && state.prevFlag != "" {
-			if completeKnownFlagValues(ctx, cmd, state.prevFlag, state.inlinePrefix, state.prefix) {
-				return
-			}
+			// When completing the value of a value-taking flag (e.g. `--dir <TAB>`
+			// or `--path <TAB>`), never fall through to subcommands or flags if
+			// the flag has no fixed enum choices; emit nothing so the shell falls
+			// back to file/path or free-text completion.
+			completeKnownFlagValues(ctx, cmd, state.prevFlag, state.inlinePrefix, state.prefix)
+			return
 		}
 		if base != nil {
 			base(ctx, cmd)
@@ -260,11 +263,45 @@ func printCommandFlagsCompletion(cmd *urfave.Command, prefix string, used map[st
 		}
 	}
 	appendFlags(cmd.Flags)
+	inCompletionTree := isCompletionCommand(cmd)
+	for _, anc := range cmd.Lineage() {
+		if anc == nil || anc == cmd || anc == cmd.Root() {
+			continue
+		}
+		appendFlags(anc.Flags)
+	}
 	if root := cmd.Root(); root != nil && root != cmd {
-		appendFlags(root.Flags)
+		if inCompletionTree {
+			var allowed []urfave.Flag
+			for _, f := range root.Flags {
+				names := f.Names()
+				if len(names) == 0 {
+					continue
+				}
+				switch names[0] {
+				case "config", "log-level", "quiet", "in-detail-usage":
+					allowed = append(allowed, f)
+				}
+			}
+			appendFlags(allowed)
+		} else {
+			appendFlags(root.Flags)
+		}
 	}
 	if !seen["--help"] {
 		items = append(items, [2]string{"--help", "show help"})
 	}
 	printCompletionItems(cmd, prefix, items)
+}
+
+func isCompletionCommand(cmd *urfave.Command) bool {
+	if cmd == nil {
+		return false
+	}
+	for _, node := range cmd.Lineage() {
+		if node != nil && node.Name == "completion" {
+			return true
+		}
+	}
+	return cmd.Name == "completion"
 }

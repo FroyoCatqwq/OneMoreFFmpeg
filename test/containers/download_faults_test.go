@@ -134,7 +134,7 @@ func runDownloadJSON(t *testing.T, bin, releasePath string) (int, map[string]any
 		"--release", releasePath,
 		"--dir", dlDir,
 		"--min-speed", "0",
-		"--json",
+		"--output-format", "json", "--detail", "full",
 	)
 	cmd.Env = append(os.Environ(),
 		"ONE_MORE_FFMPEG_HOME="+homeDir,

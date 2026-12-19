@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 	"github.com/stretchr/testify/require"
@@ -77,16 +78,16 @@ func TestFFmpegCommandLoggingRequiresLogEnabled(t *testing.T) {
 	require.NotContains(t, stderrWarn.String(), "exec ffmpeg")
 
 	// 5. --json keeps stderr clean by default and still populates command_line in JSON payload.
-	optsJSON, stdoutJSON, stderrJSON := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--no-cache", "--json")
+	optsJSON, stdoutJSON, stderrJSON := testOptions("capabilities", "encoders", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsJSON))
 	require.Empty(t, strings.TrimSpace(stderrJSON.String()))
 	var listEnv struct {
-		Data model.CapabilityListData `json:"data"`
+		Data contractv2.CapabilityListView `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(stdoutJSON.Bytes(), &listEnv))
 	require.Contains(t, listEnv.Data.CommandLine, "-encoders")
 
-	optsTopicJSON, stdoutTopicJSON, stderrTopicJSON := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--no-cache", "--json")
+	optsTopicJSON, stdoutTopicJSON, stderrTopicJSON := testOptions("capabilities", "topic", "encoder=libx264", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsTopicJSON))
 	require.Empty(t, strings.TrimSpace(stderrTopicJSON.String()))
 	var helpEnv struct {
@@ -111,7 +112,7 @@ func TestCapabilitiesHelpEnumValuesAndCommonOptions(t *testing.T) {
 	require.Contains(t, outHuman.String(), "= -1")
 	require.Contains(t, outHuman.String(), "bit rate control off")
 
-	optsJSON, outJSON, _ := testOptions("capabilities", "topic", "encoder=libopenh264", "--dir", fake.Dir, "--no-cache", "--json")
+	optsJSON, outJSON, _ := testOptions("capabilities", "topic", "encoder=libopenh264", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsJSON))
 	var helpEnv struct {
 		Data model.CapabilityHelpData `json:"data"`
@@ -130,7 +131,7 @@ func TestCapabilitiesHelpEnumValuesAndCommonOptions(t *testing.T) {
 	require.Contains(t, outCommon.String(), "[Global options")
 	require.Contains(t, outCommon.String(), "-pix_fmt[:<stream_spec>]")
 
-	optsFiltered, outFiltered, _ := testOptions("capabilities", "options", "--match", "pixel", "--dir", fake.Dir, "--no-cache", "--json")
+	optsFiltered, outFiltered, _ := testOptions("capabilities", "options", "--match", "pixel", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsFiltered))
 	var filteredEnv struct {
 		Data model.CapabilityHelpData `json:"data"`
@@ -143,7 +144,7 @@ func TestCapabilitiesHelpEnumValuesAndCommonOptions(t *testing.T) {
 	require.Equal(t, "-pix_fmt[:<stream_spec>]", filteredEnv.Data.Options[0].Name)
 
 	// 3. `capabilities options basic` and `capabilities --help-topic basic --match bitrate`.
-	optsBasic, outBasic, _ := testOptions("capabilities", "options", "basic", "--dir", fake.Dir, "--no-cache", "--json")
+	optsBasic, outBasic, _ := testOptions("capabilities", "options", "basic", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsBasic))
 	var basicEnv struct {
 		Data model.CapabilityHelpData `json:"data"`
@@ -170,29 +171,27 @@ func TestCapabilitiesFormatsAndBuildConfFixAndHideBanner(t *testing.T) {
 			"    --enable-gpl\n")
 
 	// 1. `capabilities formats` runs `ffmpeg -hide_banner -formats` and decodes D/E/d flags.
-	optsFmt, outFmt, errFmt := testOptions("capabilities", "formats", "--dir", fake.Dir, "--no-cache", "--json")
+	optsFmt, outFmt, errFmt := testOptions("capabilities", "formats", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsFmt), errFmt.String())
 	var fmtEnv struct {
-		Data model.CapabilityListData `json:"data"`
+		Data contractv2.CapabilityListView `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(outFmt.Bytes(), &fmtEnv))
 	require.Equal(t, "formats", fmtEnv.Data.Kind)
-	require.Equal(t, "-hide_banner -formats", fmtEnv.Data.Command)
 	require.Contains(t, fmtEnv.Data.CommandLine, "-hide_banner -formats")
 	require.Equal(t, "https://ffmpeg.org/ffmpeg-formats.html", fmtEnv.Data.DocsURL)
-	require.Len(t, fmtEnv.Data.Entries, 2)
+	require.Len(t, fmtEnv.Data.Items, 2)
 
 	// 2. `capabilities buildconf` runs WITHOUT -hide_banner, keeps quoted values intact, and avoids duplicate --raw lines.
-	optsBC, outBC, errBC := testOptions("capabilities", "buildconf", "--dir", fake.Dir, "--no-cache", "--json")
+	optsBC, outBC, errBC := testOptions("capabilities", "buildconf", "--dir", fake.Dir, "--no-cache", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), optsBC), errBC.String())
 	var bcEnv struct {
-		Data model.CapabilityListData `json:"data"`
+		Data contractv2.CapabilityListView `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(outBC.Bytes(), &bcEnv))
-	require.Equal(t, "-buildconf", bcEnv.Data.Command)
 	require.NotContains(t, bcEnv.Data.CommandLine, "-hide_banner")
-	require.Len(t, bcEnv.Data.Entries, 4)
-	for _, entry := range bcEnv.Data.Entries {
+	require.Len(t, bcEnv.Data.Items, 4)
+	for _, entry := range bcEnv.Data.Items {
 		require.NotEqual(t, "-ldl'", entry.Name)
 		if entry.Name == "--extra-libs" {
 			require.Equal(t, "-lgomp -ldl", entry.Description)

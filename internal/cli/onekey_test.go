@@ -122,7 +122,7 @@ func TestResolveWithoutTargetDefaultsPlatformAndSucceeds(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dataRoot, "config.toml"), []byte(cfgTOML), 0o644))
 	t.Setenv(paths.HomeEnv, dataRoot)
 
-	opts, stdout, stderr := testOptions("resolve", "--json")
+	opts, stdout, stderr := testOptions("resolve", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 0, code, "stderr: %s", stderr.String())
 
@@ -235,7 +235,7 @@ func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	t.Setenv(paths.HomeEnv, dataRoot)
 
 	// 1. Full online one-key-install-ffmpeg (resolve -> download -> extract -> install).
-	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 
 	var installEnv struct {
@@ -251,7 +251,7 @@ func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	_ = target
 
 	// 2. Re-installing without --force succeeds idempotently with a reuse journal.
-	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
 	var reuseEnv struct {
 		OK   bool              `json:"ok"`
@@ -264,7 +264,7 @@ func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	require.FileExists(t, filepath.Join(installEnv.Data.RootDir, "install.json"))
 
 	// 3. Re-installing with --force performs a fresh extract and new journal.
-	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--force", "--json")
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--force", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
 	var forceEnv struct {
 		OK   bool              `json:"ok"`
@@ -276,20 +276,19 @@ func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	require.NotEqual(t, reuseEnv.Data.JournalID, forceEnv.Data.JournalID)
 
 	// 4. --variant nonfree without --allow-nonfree fails with E7001.
-	var errObj model.ErrorObject
-	opts, stdout, _ = testOptions("one-key-install-ffmpeg", "--variant", "nonfree", "--no-env", "--json")
+	opts, stdout, _ = testOptions("one-key-install-ffmpeg", "--variant", "nonfree", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 2, appcli.Run(t.Context(), opts))
-	require.NoError(t, json.Unmarshal(stdout.Bytes(), &errObj))
-	require.Equal(t, string(apperrors.E7001), errObj.Code)
+	errObj := parseV2Error(t, stdout.Bytes())
+	require.Equal(t, string(apperrors.E7001), errObj.Error.Code)
 
 	// 5. --variant nonfree --allow-nonfree --force succeeds.
-	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--variant", "nonfree", "--allow-nonfree", "--force", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--variant", "nonfree", "--allow-nonfree", "--force", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &installEnv))
 	require.Equal(t, "nonfree", installEnv.Data.LicenseHint)
 
 	// 6. one-key-uninstall-ffmpeg removes active current; journal rollback restores it.
-	opts, stdout, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("one-key-uninstall-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	var uninstallEnv struct {
 		OK   bool                `json:"ok"`
@@ -299,15 +298,15 @@ func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	require.True(t, uninstallEnv.Data.Applied)
 	require.NotEmpty(t, uninstallEnv.Data.JournalID)
 
-	opts, _, stderr = testOptions("journal", "rollback", "--journal", uninstallEnv.Data.JournalID, "--apply", "--json")
+	opts, _, stderr = testOptions("journal", "rollback", "--journal", uninstallEnv.Data.JournalID, "--apply", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.DirExists(t, installEnv.Data.RootDir)
 
 	// 7. uninstall --current dry-run & uninstall --installation-id --apply work seamlessly.
-	opts, _, stderr = testOptions("uninstall", "--current", "--json")
+	opts, _, stderr = testOptions("uninstall", "--current", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 
-	opts, stdout, stderr = testOptions("uninstall", "--installation-id", installEnv.Data.InstallationID, "--apply", "--json")
+	opts, stdout, stderr = testOptions("uninstall", "--installation-id", installEnv.Data.InstallationID, "--apply", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String())
 	require.NoError(t, json.Unmarshal(stdout.Bytes(), &uninstallEnv))
 	require.True(t, uninstallEnv.Data.Applied)
@@ -358,7 +357,7 @@ func TestOneKeyAlreadyInstalledSkipsDownloadEvenWithoutCachedArchive(t *testing.
 	t.Setenv(paths.HomeEnv, dataRoot)
 
 	// 1. Initial install downloads archive once.
-	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	opts, stdout, stderr := testOptions("one-key-install-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
 	require.Equal(t, 1, assetDownloads)
 
@@ -366,7 +365,7 @@ func TestOneKeyAlreadyInstalledSkipsDownloadEvenWithoutCachedArchive(t *testing.
 	require.NoError(t, os.RemoveAll(filepath.Join(dataRoot, "downloads")))
 
 	// 2. Re-running one-install skips download & reinstall and reports already_installed=true.
-	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--json")
+	opts, stdout, stderr = testOptions("one-key-install-ffmpeg", "--no-env", "--output-format", "json", "--detail", "full")
 	require.Equal(t, 0, appcli.Run(t.Context(), opts), stderr.String()+" "+stdout.String())
 	require.Equal(t, 1, assetDownloads, "already-installed latest must not re-download the archive")
 

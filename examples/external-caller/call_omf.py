@@ -7,7 +7,7 @@ Python + the published `one-more-ffmpeg` binary:
 
   * no import of OneMoreFFmpeg Go packages,
   * no linking against the Go runtime,
-  * all machine-readable results arrive on stdout as a v1 JSON envelope.
+  * all machine-readable results arrive on stdout as a v2 JSON envelope (`omf.*/v2`).
 
 Usage:
   OMF_BINARY=/path/to/one-more-ffmpeg python call_omf.py
@@ -20,8 +20,7 @@ import os
 import subprocess
 import sys
 
-RESULT_SCHEMA = "onemoreffmpeg.result/v1"
-ERROR_SCHEMA = "onemoreffmpeg.error/v1"
+ERROR_SCHEMA = "omf.error/v2"
 
 
 class OmfError(RuntimeError):
@@ -39,7 +38,7 @@ def call(binary: str, *args: str) -> dict:
     cancelled), so callers can branch on `code` rather than parsing text.
     """
     proc = subprocess.run(
-        [binary, *args, "--json"],
+        [binary, *args, "--output-format", "json", "--detail", "full"],
         capture_output=True, text=True, timeout=120,
     )
     try:
@@ -48,10 +47,12 @@ def call(binary: str, *args: str) -> dict:
         raise RuntimeError(f"non-JSON stdout (exit {proc.returncode}): {proc.stderr}") from exc
 
     if envelope.get("schema") == ERROR_SCHEMA or not envelope.get("ok", False):
-        raise OmfError(envelope.get("code", "OMF-E9003"),
-                       envelope.get("message", "unknown error"), proc.returncode)
-    if envelope.get("schema") != RESULT_SCHEMA:
-        raise RuntimeError(f"unexpected envelope schema: {envelope.get('schema')}")
+        err = envelope.get("error", {})
+        raise OmfError(err.get("code", "OMF-E9003"),
+                       err.get("message", "unknown error"), proc.returncode)
+    schema = str(envelope.get("schema", ""))
+    if not (schema.startswith("omf.") and schema.endswith("/v2")):
+        raise RuntimeError(f"unexpected envelope schema: {schema}")
     return envelope["data"]
 
 

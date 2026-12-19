@@ -11,7 +11,6 @@ actually changed, then rolled back to their prior state. They are isolated:
 """
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
@@ -43,7 +42,7 @@ def test_env_apply_writes_and_rolls_back_shims_and_profile(cli, tmp_path: Path):
     assert not shim_dir.exists()
     assert not profile.exists()
 
-    applied = cli.run("env", "set", "--apply", "--json", env=env)
+    applied = cli.run("env", "set", "--apply", "--output-format", "json", "--detail", "full", env=env)
     assert applied.returncode == 0, applied.stdout
     data = applied.data()
     assert data["applied"] is True
@@ -67,11 +66,11 @@ def test_env_apply_writes_and_rolls_back_shims_and_profile(cli, tmp_path: Path):
         assert ".local/bin" in rc.read_text(encoding="utf-8")
 
     # env status reflects PATH/variables in THIS process view.
-    status = cli.run("env", "status", "--json", env=env)
+    status = cli.run("env", "status", "--output-format", "json", "--detail", "full", env=env)
     assert status.returncode == 0, status.stdout
 
     # Rollback removes the shims and restores the (absent) profile.
-    rolled = cli.run("env", "rollback", "--journal", jid, "--apply", "--json", env=env)
+    rolled = cli.run("env", "rollback", "--journal", jid, "--apply", "--output-format", "json", "--detail", "full", env=env)
     assert rolled.returncode == 0, rolled.stdout
     assert rolled.data()["applied"] is True
     for name in ("ffmpeg", "ffprobe", "ffplay", "one-more-ffmpeg"):
@@ -82,9 +81,9 @@ def test_env_apply_writes_and_rolls_back_shims_and_profile(cli, tmp_path: Path):
             assert rc.read_text(encoding="utf-8").strip() == ""
 
     # A second rollback is refused (already rolled back).
-    again = cli.run("env", "rollback", "--journal", jid, "--apply", "--json", env=env)
+    again = cli.run("env", "rollback", "--journal", jid, "--apply", "--output-format", "json", "--detail", "full", env=env)
     assert again.returncode != 0
-    assert again.json()["schema"] == "onemoreffmpeg.error/v1"
+    assert again.json()["schema"] == "omf.error/v2"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Linux shim flow")
@@ -98,12 +97,12 @@ def test_env_unset_removes_preexisting_managed_shim(cli, tmp_path: Path):
     managed = shim_dir / "ffmpeg"
     managed.write_text("#!/bin/sh\n# OneMoreFFmpeg managed shim\nexec '/old/ffmpeg' \"$@\"\n", encoding="utf-8")
 
-    applied = cli.run("env", "unset", "--apply", "--json", env=env)
+    applied = cli.run("env", "unset", "--apply", "--output-format", "json", "--detail", "full", env=env)
     assert applied.returncode == 0, applied.stdout
     assert not managed.exists(), "unset --apply must remove a managed shim"
 
     jid = applied.data()["journal_id"]
-    rolled = cli.run("env", "rollback", "--journal", jid, "--apply", "--json", env=env)
+    rolled = cli.run("env", "rollback", "--journal", jid, "--apply", "--output-format", "json", "--detail", "full", env=env)
     assert rolled.returncode == 0, rolled.stdout
     assert managed.exists(), "rollback must restore the shim"
     assert "'/old/ffmpeg'" in managed.read_text(encoding="utf-8")
@@ -120,7 +119,7 @@ def test_env_set_preserves_nonmanaged_shim(cli, tmp_path: Path):
     original = "#!/bin/sh\nexec /usr/bin/realffmpeg \"$@\"\n"
     foreign.write_text(original, encoding="utf-8")
 
-    applied = cli.run("env", "set", "--apply", "--json", env=env)
+    applied = cli.run("env", "set", "--apply", "--output-format", "json", "--detail", "full", env=env)
     assert applied.returncode == 0, applied.stdout
     assert foreign.read_text(encoding="utf-8") == original, "non-managed shim must not be overwritten"
     assert any("skip shim" in op for op in applied.data()["operations"])
@@ -150,7 +149,7 @@ def test_env_apply_writes_and_rolls_back_registry(cli, tmp_path: Path):
     existed_before, value_before = reg_get(name)
     jid = None
     try:
-        applied = cli.run("env", "set", "--apply", "--json")
+        applied = cli.run("env", "set", "--apply", "--output-format", "json", "--detail", "full")
         assert applied.returncode == 0, applied.stdout
         data = applied.data()
         assert data["applied"] is True
@@ -159,7 +158,7 @@ def test_env_apply_writes_and_rolls_back_registry(cli, tmp_path: Path):
         assert exists_now, "env set --apply must write the variable to HKCU"
     finally:
         if jid:
-            rolled = cli.run("env", "rollback", "--journal", jid, "--apply", "--json")
+            rolled = cli.run("env", "rollback", "--journal", jid, "--apply", "--output-format", "json", "--detail", "full")
             assert rolled.returncode == 0, rolled.stdout
         # Belt-and-braces: restore exact prior state if rollback judgment differs.
         if existed_before:

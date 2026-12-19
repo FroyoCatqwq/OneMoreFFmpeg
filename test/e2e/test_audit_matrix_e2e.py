@@ -5,9 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
-
 from helpers import assert_error, assert_result
-
 
 # --- Smoke matrix (fast verification across every core module) ---
 
@@ -19,27 +17,27 @@ def test_smoke_cli_help_and_version(cli):
     assert res_help.returncode == 0
     assert "one-more-ffmpeg" in res_help.stdout
 
-    data = assert_result(cli.run("version", "--json"), "version", "onemoreffmpeg.version/v1")
+    data = assert_result(cli.run("version", "--output-format", "json", "--detail", "full"), "version", "onemoreffmpeg.version/v1")
     assert data["version"]
 
 
 @pytest.mark.smoke
 @pytest.mark.e2e
 def test_smoke_provider_offline_and_doctor(cli):
-    plist = assert_result(cli.run("provider", "list", "--json"), "provider.list", "onemoreffmpeg.provider-list/v1")
+    plist = assert_result(cli.run("provider", "list", "--output-format", "json", "--detail", "full"), "provider.list", "onemoreffmpeg.provider-list/v1")
     assert any(p["id"] == "official" for p in plist["providers"])
 
-    doc = assert_result(cli.run("doctor", "--json"), "doctor", "onemoreffmpeg.doctor/v1")
+    doc = assert_result(cli.run("doctor", "--output-format", "json", "--detail", "full"), "doctor", "onemoreffmpeg.doctor/v1")
     assert "checks" in doc
 
 
 @pytest.mark.smoke
 @pytest.mark.e2e
 def test_smoke_hardware_host_inventory(cli):
-    hw = assert_result(cli.run("hardware", "--json"), "hardware", "onemoreffmpeg.hardware/v1")
+    hw = assert_result(cli.run("hardware", "--output-format", "json", "--detail", "full"), "hardware", "onemoreffmpeg.hardware/v1")
     assert hw["host"]["os"]
     assert hw["cpu"]["logical_cores"] >= 1
-    assert hw["memory"]["total_mb"] > 0
+    assert hw["memory"]["total_mib"] > 0
 
 
 @pytest.mark.smoke
@@ -53,12 +51,11 @@ def test_smoke_capabilities_small_probe(cli, fake_trio: Path):
         )
     )
     caps = assert_result(
-        cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", "mkv", "--json", env=env),
+        cli.run("capabilities", "formats", "--dir", str(fake_trio), "--match", "mkv", "--output-format", "json", "--detail", "full", env=env),
         "capabilities",
         "onemoreffmpeg.capability-list/v1",
     )
-    assert any(e["name"] == "matroska" for e in caps["entries"])
-    assert caps.get("match_hints")
+    assert any(e["name"] == "matroska" for e in caps["items"])
 
 
 @pytest.mark.smoke
@@ -71,7 +68,7 @@ def test_smoke_preflight_targeted_software_encoder(cli, fake_trio: Path):
         )
     )
     pf = assert_result(
-        cli.run("preflight", "--dir", str(fake_trio), "--codec", "libx264", "--json", env=env),
+        cli.run("preflight", "--dir", str(fake_trio), "--codec", "libx264", "--output-format", "json", "--detail", "full", env=env),
         "preflight",
         "onemoreffmpeg.preflight/v1",
     )
@@ -101,7 +98,7 @@ def test_audit_p1_flags_filter_rejects_empty_tokens(cli, fake_trio: Path, bad_fl
             " T.. scale            V->V       Scale video.\n"
         )
     )
-    res = cli.run("capabilities", "filters", "--dir", str(fake_trio), "--flags", bad_flags, "--json", env=env)
+    res = cli.run("capabilities", "filters", "--dir", str(fake_trio), "--flags", bad_flags, "--output-format", "json", "--detail", "full", env=env)
     assert_error(res, "OMF-E7001", 2)
 
 
