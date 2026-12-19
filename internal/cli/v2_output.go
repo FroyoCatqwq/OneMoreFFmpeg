@@ -66,16 +66,29 @@ func writeRunFailure(stdout, stderr io.Writer, args []string, err error) {
 	writeFailure(stdout, stderr, wantsJSON(args), err)
 }
 
-func isTerminalWriter(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	if !ok {
-		return false
+// whereCommandKey resolves the canonical command key used for --where schema
+// lookup and eligibility checks, disambiguating `capabilities` subcommands
+// (which share the "capabilities" top-level command name) by payload type.
+func whereCommandKey(command string, data any) string {
+	switch typed := data.(type) {
+	case model.CapabilityListData:
+		if typed.Kind != "" {
+			return "capabilities " + typed.Kind
+		}
+		return "capabilities list"
+	case model.CapabilityCheckArgsData:
+		return "capabilities check-args"
+	case model.CapabilitySet:
+		return "capabilities all"
+	case model.CapabilityHelpData:
+		return "capabilities topic"
+	case model.CapabilityInspectData:
+		return "capabilities inspect"
+	case model.CapabilityBatchData:
+		return "capabilities batch"
+	default:
+		return command
 	}
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	return (info.Mode() & os.ModeCharDevice) != 0
 }
 
 func writeAtomicFile(path string, payload []byte) error {
@@ -109,35 +122,42 @@ func writeAtomicFile(path string, payload []byte) error {
 }
 
 func writeResultV2(target io.Writer, command string, data any, opts v2OutputOptions) error {
+	if (opts.Format == contractv2.FormatCBOR || opts.Format == contractv2.FormatCBORSeq) && opts.OutputPath == "" && output.IsTerminalOutput(target) {
+		return apperrors.New(apperrors.E1001,
+			"refusing to write raw binary CBOR to an interactive terminal; pass --output <file> or pipe stdout")
+	}
+
 	detail, err := contractv2.ParseDetailLevel(opts.Detail)
 	if err != nil {
 		return apperrors.New(apperrors.E1001, err.Error())
 	}
 
+	whereKey := whereCommandKey(command, data)
 	var filter *contractv2.Filter
 	if opts.Where != "" {
-		filter, err = contractv2.CompileFilterForCommand(command, opts.Where)
+		if _, supported := contractv2.WhereFieldGuide(whereKey); !supported {
+			return apperrors.New(apperrors.E1001,
+				fmt.Sprintf("--where is not supported for command %q", whereKey)).
+				WithCause(contractv2.FormatWhereHint(whereKey))
+		}
+		filter, err = contractv2.CompileFilterForCommand(whereKey, opts.Where)
 		if err != nil {
 			return apperrors.New(apperrors.E1001, err.Error()).
-				WithCause(contractv2.FormatWhereHint(command))
+				WithCause(contractv2.FormatWhereHint(whereKey))
 		}
 	}
 
-	if (opts.Format == contractv2.FormatCBOR || opts.Format == contractv2.FormatCBORSeq) && opts.OutputPath == "" && isTerminalWriter(target) {
-		return apperrors.New(apperrors.E1001,
-			"refusing to write raw binary CBOR to an interactive terminal; pass --output <file> or pipe stdout")
-	}
-
 	if opts.Format.IsStreaming() {
-		return writeStreamResultV2(target, opts.OutputPath, command, data, detail, opts.Format, filter, opts.Limit, opts.Cursor)
+		return writeStreamResultV2(target, opts.OutputPath, command, whereKey, data, detail, opts.Format, filter, opts.Limit, opts.Cursor)
 	}
-	return writeSingleResultV2(target, opts.OutputPath, command, data, detail, opts.Format, filter, opts.Limit, opts.Cursor)
+	return writeSingleResultV2(target, opts.OutputPath, command, whereKey, data, detail, opts.Format, filter, opts.Limit, opts.Cursor)
 }
 
 func writeSingleResultV2(
 	w io.Writer,
 	outputPath string,
 	command string,
+	whereKey string,
 	data any,
 	detail contractv2.DetailLevel,
 	format contractv2.WireFormat,
@@ -148,7 +168,7 @@ func writeSingleResultV2(
 	schema, projected, nextCursor, err := projectSingleDataV2(command, data, detail, filter, limit, cursor)
 	if err != nil {
 		return apperrors.New(apperrors.E1001, err.Error()).
-			WithCause(contractv2.FormatWhereHint(command))
+			WithCause(contractv2.FormatWhereHint(whereKey))
 	}
 	env, err := contractv2.NewOK(schema, command, detail, projected)
 	if err != nil {
@@ -177,6 +197,7 @@ func writeStreamResultV2(
 	w io.Writer,
 	outputPath string,
 	command string,
+	whereKey string,
 	data any,
 	detail contractv2.DetailLevel,
 	format contractv2.WireFormat,
@@ -187,7 +208,7 @@ func writeStreamResultV2(
 	schema, items, nextCursor, err := projectStreamItemsV2(command, data, detail, filter, limit, cursor)
 	if err != nil {
 		return apperrors.New(apperrors.E1001, err.Error()).
-			WithCause(contractv2.FormatWhereHint(command))
+			WithCause(contractv2.FormatWhereHint(whereKey))
 	}
 	frames := contractv2.BuildStreamFrames(schema, command, detail, sliceToSeq2(items), nextCursor)
 
@@ -217,6 +238,14 @@ func writeFailureV2(stdout, stderr io.Writer, format contractv2.WireFormat, comm
 		return
 	}
 	obj := errorObject(err)
+	if (format == contractv2.FormatCBOR || format == contractv2.FormatCBORSeq) && output.IsTerminalOutput(stdout) {
+		if obj.Cause != "" {
+			_, _ = fmt.Fprintf(stderr, "error: %s: %s (%s)\n", obj.Code, obj.Message, obj.Cause)
+		} else {
+			_, _ = fmt.Fprintf(stderr, "error: %s: %s\n", obj.Code, obj.Message)
+		}
+		return
+	}
 	if command == "" {
 		command = "unknown"
 	}
@@ -308,6 +337,16 @@ func projectSingleDataV2(
 	case model.PreflightData:
 		view := contractv2.ProjectPreflight(typed, detail)
 		if filter != nil || limit > 0 || cursor != "" {
+			if len(typed.FormatProbes) > 0 && len(typed.Checks) == 0 {
+				probes, nextCursor, _, err := contractv2.FilterAndPaginate(
+					typed.FormatProbes, detail, contractv2.ProjectPreflightFormatProbe, filter, limit, cursor,
+				)
+				if err != nil {
+					return "", nil, "", err
+				}
+				view.FormatProbes = probes
+				return contractv2.SchemaPreflight, view, nextCursor, nil
+			}
 			items, nextCursor, _, err := contractv2.FilterAndPaginate(
 				typed.Checks, detail, contractv2.ProjectPreflightCheck, filter, limit, cursor,
 			)
@@ -315,6 +354,15 @@ func projectSingleDataV2(
 				return "", nil, "", err
 			}
 			view.Checks = items
+			if len(typed.FormatProbes) > 0 {
+				probes, _, _, err := contractv2.FilterAndPaginate(
+					typed.FormatProbes, detail, contractv2.ProjectPreflightFormatProbe, filter, limit, cursor,
+				)
+				if err != nil {
+					return "", nil, "", err
+				}
+				view.FormatProbes = probes
+			}
 			return contractv2.SchemaPreflight, view, nextCursor, nil
 		}
 		return contractv2.SchemaPreflight, view, "", nil
@@ -457,13 +505,32 @@ func projectStreamItemsV2(
 		}
 		return contractv2.SchemaHardware, toAnySlice(items), nextCursor, nil
 	case model.PreflightData:
+		if len(typed.FormatProbes) > 0 && len(typed.Checks) == 0 {
+			probes, nextCursor, _, err := contractv2.FilterAndPaginate(
+				typed.FormatProbes, detail, contractv2.ProjectPreflightFormatProbe, filter, limit, cursor,
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			return contractv2.SchemaPreflight, toAnySlice(probes), nextCursor, nil
+		}
 		items, nextCursor, _, err := contractv2.FilterAndPaginate(
 			typed.Checks, detail, contractv2.ProjectPreflightCheck, filter, limit, cursor,
 		)
 		if err != nil {
 			return "", nil, "", err
 		}
-		return contractv2.SchemaPreflight, toAnySlice(items), nextCursor, nil
+		out := toAnySlice(items)
+		if len(typed.FormatProbes) > 0 {
+			probes, _, _, err := contractv2.FilterAndPaginate(
+				typed.FormatProbes, detail, contractv2.ProjectPreflightFormatProbe, filter, 0, "",
+			)
+			if err != nil {
+				return "", nil, "", err
+			}
+			out = append(out, toAnySlice(probes)...)
+		}
+		return contractv2.SchemaPreflight, out, nextCursor, nil
 	case model.ProviderListData:
 		items, nextCursor, _, err := contractv2.FilterAndPaginate(
 			typed.Providers, detail, contractv2.ProjectProviderSummary, filter, limit, cursor,

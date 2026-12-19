@@ -1,4 +1,4 @@
-"""Modular Python 3.15+ E2E tests for v1.4.0-pre3 human text view, --match/--flags/--where composition, and dynamic completion."""
+"""Modular Python 3.15+ E2E tests for v1.4.0-pre4 human text view, --where structured policy, preflight format_probes, CBOR-SEQ, and dynamic completion."""
 
 from __future__ import annotations
 
@@ -11,17 +11,7 @@ from contract_v2 import WireFormat
 from v2_helpers import decode_single, decode_stream, new_rng, run_raw
 
 
-def _require_fake_or_system_ffmpeg(
-    binary: Path,
-    isolated_env: dict[str, str],
-    fake_ffmpeg_dir: Path | None = None,
-) -> list[str]:
-    if fake_ffmpeg_dir is not None:
-        return ["--dir", str(fake_ffmpeg_dir), "--no-cache"]
-    return []
-
-
-def test_human_text_capabilities_where_detail_limit_and_cursor(
+def test_human_text_capabilities_detail_limit_cursor_and_reject_where(
     binary: Path,
     cli,
     fake_trio: Path,
@@ -30,7 +20,27 @@ def test_human_text_capabilities_where_detail_limit_and_cursor(
     limit = int(rng.integers(1, 3))
     env = cli.env()
 
-    # Full detail text view with --where + --limit (user repro scenario).
+    # Human text mode MUST reject --where with OMF-E1001 and guide to --match/--flags/--status or --output-format json.
+    res_reject = run_raw(
+        binary,
+        [
+            "capabilities",
+            "encoders",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--output-format",
+            "text",
+            "--where",
+            "media_type == 'audio'",
+        ],
+        env=env,
+    )
+    assert res_reject.returncode != 0, f"seed={seed} expected text mode to reject --where"
+    err_txt = res_reject.stderr.decode()
+    assert "OMF-E1001" in err_txt and "--match" in err_txt and "--output-format json" in err_txt
+
+    # Full detail text view with --flags/--limit (human mode native filtering).
     res = run_raw(
         binary,
         [
@@ -43,8 +53,8 @@ def test_human_text_capabilities_where_detail_limit_and_cursor(
             "text",
             "--detail",
             "full",
-            "--where",
-            "media_type == 'audio'",
+            "--flags",
+            "Audio",
             "--limit",
             str(limit),
         ],
@@ -52,11 +62,11 @@ def test_human_text_capabilities_where_detail_limit_and_cursor(
     )
     assert res.returncode == 0, f"seed={seed} stderr={res.stderr.decode()}"
     out = res.stdout.decode()
-    assert "[Video" not in out, f"seed={seed} leaked video entry in audio filter:\n{out}"
+    assert "[Video" not in out, f"seed={seed} leaked video entry in audio --flags filter:\n{out}"
     assert "aac" in out, f"seed={seed} missing audio encoder:\n{out}"
     assert "command:" in out, f"seed={seed} missing command line in full detail:\n{out}"
 
-    # Compact detail text view must still evaluate --where against full fields before projecting.
+    # Compact detail text view with --flags + --limit + cursor pagination.
     res_compact = run_raw(
         binary,
         [
@@ -69,8 +79,8 @@ def test_human_text_capabilities_where_detail_limit_and_cursor(
             "text",
             "--detail",
             "compact",
-            "--where",
-            "media_type == 'audio'",
+            "--flags",
+            "Audio",
             "--limit",
             str(limit),
         ],
@@ -81,7 +91,6 @@ def test_human_text_capabilities_where_detail_limit_and_cursor(
     assert "[audio]" in compact_out, f"seed={seed} compact view missed audio entries:\n{compact_out}"
     assert "[video]" not in compact_out, f"seed={seed} compact view leaked video:\n{compact_out}"
 
-    # Cursor pagination in text view if a next cursor was emitted.
     m = re.search(r"cursor:\s*(\S+)", compact_out)
     if m:
         res_p2 = run_raw(
@@ -96,8 +105,8 @@ def test_human_text_capabilities_where_detail_limit_and_cursor(
                 "text",
                 "--detail",
                 "compact",
-                "--where",
-                "media_type == 'audio'",
+                "--flags",
+                "Audio",
                 "--limit",
                 str(limit),
                 "--cursor",
@@ -119,7 +128,7 @@ def test_match_flags_compact_and_where_compose_across_formats(
     stream_fmt = WireFormat(str(rng.choice(["ndjson", "cbor-seq"])))
     env = cli.env()
 
-    # 1. Text + --compact + --flags + --match + --where + --limit
+    # 1. Text + --compact + --flags + --match + --limit (human mode without --where)
     res_txt = run_raw(
         binary,
         [
@@ -133,8 +142,6 @@ def test_match_flags_compact_and_where_compose_across_formats(
             "Audio",
             "--match",
             "aac",
-            "--where",
-            "media_type == 'audio' && hwaccel != true",
             "--limit",
             "2",
         ],
@@ -162,7 +169,7 @@ def test_match_flags_compact_and_where_compose_across_formats(
             "--detail",
             "compact",
             "--where",
-            "media_type == 'audio'",
+            "media_type == 'audio' && hwaccel != true",
             "--limit",
             "2",
         ],
@@ -231,20 +238,20 @@ def test_demuxers_not_misclassified_as_data_media_type(
     assert payload["data"].get("items", []) == [], f"demuxers misclassified as data: {payload}"
 
 
-def test_provider_hardware_detect_text_where_and_atomic_output(
+def test_provider_hardware_structured_where_and_cbor_seq_atomic_output(
     binary: Path,
     cli,
     tmp_path: Path,
 ) -> None:
     env = cli.env()
-    out_file = tmp_path / "providers_filtered.txt"
+    out_json = tmp_path / "providers_filtered.json"
     res = run_raw(
         binary,
         [
             "provider",
             "list",
             "--output-format",
-            "text",
+            "json",
             "--detail",
             "full",
             "--where",
@@ -252,24 +259,49 @@ def test_provider_hardware_detect_text_where_and_atomic_output(
             "--limit",
             "1",
             "--output",
-            str(out_file),
+            str(out_json),
         ],
         env=env,
     )
     assert res.returncode == 0, res.stderr.decode()
-    assert out_file.exists()
-    content = out_file.read_text(encoding="utf-8")
-    assert "official" in content
-    assert "redistributable=true" in content
+    assert out_json.exists()
+    payload = decode_single(WireFormat.JSON, out_json.read_bytes())
+    assert payload["ok"] is True
+    assert len(payload["data"]["providers"]) == 1
+    assert payload["data"]["providers"][0]["id"] == "official"
+    assert payload["data"]["providers"][0]["redistributable"] is True
 
-    # Hardware text view with --where + --limit.
+    # CBOR-SEQ atomic file output (safe alternative to TTY).
+    out_cbor_seq = tmp_path / "providers.cborseq"
+    res_cbor = run_raw(
+        binary,
+        [
+            "provider",
+            "list",
+            "--output-format",
+            "cbor-seq",
+            "--detail",
+            "standard",
+            "--output",
+            str(out_cbor_seq),
+        ],
+        env=env,
+    )
+    assert res_cbor.returncode == 0, res_cbor.stderr.decode()
+    assert out_cbor_seq.exists()
+    frames = decode_stream(WireFormat.CBOR_SEQ, out_cbor_seq.read_bytes())
+    assert frames[0]["type"] == "meta"
+    assert frames[-1]["type"] == "end"
+    assert any(f.get("type") == "item" and f["item"]["id"] == "official" for f in frames)
+
+    # Hardware structured JSON view with --where + --limit.
     res_hw = run_raw(
         binary,
         [
             "hardware",
             "--no-runtime-probe",
             "--output-format",
-            "text",
+            "json",
             "--detail",
             "compact",
             "--where",
@@ -280,49 +312,77 @@ def test_provider_hardware_detect_text_where_and_atomic_output(
         env=env,
     )
     assert res_hw.returncode == 0, res_hw.stderr.decode()
-    assert "gpus=" in res_hw.stdout.decode()
+    hw_payload = decode_single(WireFormat.JSON, res_hw.stdout)
+    assert hw_payload["ok"] is True
 
 
 def test_where_unknown_field_hints_and_non_filterable_rejection(
     binary: Path,
     cli,
+    fake_trio: Path,
 ) -> None:
     env = cli.env()
-    # Unknown field in provider list --where must fail with OMF-E1001 + field guide.
+    # Unknown field in structured provider list --where must fail with OMF-E1001 + field guide.
     res = run_raw(
         binary,
         [
             "provider",
             "list",
             "--output-format",
-            "text",
+            "json",
             "--where",
             "flag == 'x'",
         ],
         env=env,
     )
     assert res.returncode != 0
-    err = res.stderr.decode()
-    assert "OMF-E1001" in err
-    assert "available fields:" in err
-    assert "channels" in err
+    err_payload = decode_single(WireFormat.JSON, res.stdout)
+    assert err_payload["ok"] is False
+    assert err_payload["error"]["code"] == "OMF-E1001"
+    assert "available fields:" in err_payload["error"]["cause"]
+    assert "channels" in err_payload["error"]["cause"]
 
-    # Non-filterable command (version) must reject --where with OMF-E1001.
-    res_ver = run_raw(
-        binary,
+    # Non-filterable commands (version, capabilities all, capabilities topic) must reject --where with OMF-E1001.
+    for cmd_args in [
+        ["version", "--output-format", "json", "--where", "version != ''"],
         [
-            "version",
+            "capabilities",
+            "all",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
             "--output-format",
             "json",
             "--where",
-            "version != ''",
+            "name == 'aac'",
         ],
+        [
+            "capabilities",
+            "topic",
+            "encoder=aac",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--output-format",
+            "json",
+            "--where",
+            "name == 'aac'",
+        ],
+    ]:
+        res_nf = run_raw(binary, cmd_args, env=env)
+        assert res_nf.returncode != 0, f"expected OMF-E1001 for {cmd_args}"
+        payload = decode_single(WireFormat.JSON, res_nf.stdout)
+        assert payload["ok"] is False
+        assert payload["error"]["code"] == "OMF-E1001"
+
+    # Legacy --json with --where must also fail with OMF-E1001 (never silently ignore).
+    res_legacy = run_raw(
+        binary,
+        ["provider", "list", "--json", "--where", "id == 'official'"],
         env=env,
     )
-    assert res_ver.returncode != 0
-    payload = decode_single(WireFormat.JSON, res_ver.stdout)
-    assert payload["ok"] is False
-    assert payload["error"]["code"] == "OMF-E1001"
+    assert res_legacy.returncode != 0
+    assert "OMF-E1001" in res_legacy.stdout.decode()
 
 
 @pytest.mark.parametrize(
@@ -347,6 +407,10 @@ def test_where_unknown_field_hints_and_non_filterable_rejection(
         (
             ["capabilities", "encoders", "--where", "", "--generate-shell-completion"],
             ["media_type == 'audio'", "hwaccel:", "flags:"],
+        ),
+        (
+            ["preflight", "--where", "", "--generate-shell-completion"],
+            ["verified == true && kind == 'encoder'", "format:", "encoders:"],
         ),
         (
             ["hardware", "--where", "", "--generate-shell-completion"],

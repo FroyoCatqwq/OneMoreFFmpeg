@@ -97,6 +97,17 @@ func (p *PipeSafeWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
+// IsTerminalOutput reports whether w is an *os.File connected to an interactive
+// terminal (TTY / Windows Console / Cygwin / Mintty). It unwraps PipeSafeWriter
+// and other Unwrap() io.Writer wrappers before inspecting the file descriptor.
+func IsTerminalOutput(w io.Writer) bool {
+	file, ok := unwrapWriter(w).(*os.File)
+	if !ok || file == nil {
+		return false
+	}
+	return isatty.IsTerminal(file.Fd()) || isatty.IsCygwinTerminal(file.Fd())
+}
+
 // IsPipedOutput reports whether w is an *os.File connected to a non-TTY
 // destination (such as a pipe to jq/head/less/more/rg/grep/awk/cut or file redirection).
 func IsPipedOutput(w io.Writer) bool {

@@ -503,6 +503,24 @@
 
 ---
 
+## v1.4.0-pre4 — `PipeSafeWriter` 吞掉 TTY 检测导致 CBOR 刷屏、`preflight --format` 空结果与 `--where` 边界收口
+
+### 遇到的艰难与问题
+- **交互式终端直接吐 CBOR 二进制乱码**：`root.go` 把 `opts.Stdout` 统一包进 `*output.PipeSafeWriter`，结果 `v2_output.go` 里的 `isTerminalWriter` 直接写 `w.(*os.File)` 永远返回 `false`，导致在 PowerShell 里敲 `one-more-ffmpeg provider list --output-format cbor-seq` 直接往终端倒二进制；而且即便拦住了，如果 `writeFailureV2` 没做 TTY 防护，错误信封又会被编成二进制 CBOR 倒回终端。
+- **`preflight --format` 在 `--where` 下返回空 `checks: []`**：`PreflightView` 只投影了 `Checks`，把 `FormatProbes` 漏了，结果 `preflight --codecs h263p+libmp3lame --format avi --output-format json --where "verified == true"` 明明 `summary.verified=1`，正文却只剩一个空 `checks: []`。
+- **`--where` 与人类视图职责混杂**：人类模式下直接传 `--where` 容易踩 Shell 引号坑（`OMF-E7001: unexpected positional arguments`），而且 `capabilities all/topic/inspect/batch` 等非列表子命令此前也被 `case "capabilities"` 误放行。
+
+### 怎么修的
+- 新增 `output.IsTerminalOutput(w)` 穿透 `PipeSafeWriter.Unwrap()` 并使用 `go-isatty` 检测真实终端；在 `writeResultV2` 与 `writeFailureV2` 双路径拦截 TTY 二进制 CBOR 输出，安全改写人类可读 `OMF-E1001` 到 stderr。
+- 为 `PreflightView` 新增 `PreflightFormatProbeView` 与 `format_probes` 投影及完整 `FilterEnv()`（同时支持 `verified`/`status`/`kind` 与 `format`/`encoders`/`media_types`/`codec_key`），单包 JSON/CBOR、流式 NDJSON/CBOR-SEQ 与人类视图全部对齐。
+- 明确 `--where` 仅在结构化 `--output-format json|ndjson|cbor|cbor-seq` 下生效（人类 `text` 模式与传统 `--json` 显式报错并引导至 `--match`/`--flags`/`--status` 或 `--output-format json`），并将 `--where` 白名单严格收紧至 9 个列表命令。
+- 新增专门的 [`docs/reference/WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) 文档，系统写清 Shell 引号、严格类型、9 个命令全部字段表与排错指南；Go 单测与 Python 3.15 E2E 扩充至 65/65 全绿。
+
+### 想骂 / 看啥不爽
+- **包装 `io.Writer` 之后千万别再裸写 `w.(*os.File)`！** 自己辛辛苦苦写了 `unwrapWriter` 给 `IsPipedOutput` 用，隔壁 `v2_output.go` 居然另起炉灶写了个不解包的 `isTerminalWriter`，亲手把 TTY 防护架空了。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

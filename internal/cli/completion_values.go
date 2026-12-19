@@ -22,11 +22,11 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 	switch flagName {
 	case "--output-format":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
-			{"text", "human-readable text output (default; supports --where/--limit/--detail)"},
-			{"json", "v2 single JSON envelope (omf.*/v2)"},
-			{"ndjson", "v2 streaming newline-delimited JSON frames"},
-			{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope"},
-			{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames"},
+			{"text", "human-readable text output (default; use --match/--flags/--status, supports --detail/--limit/--cursor/--output)"},
+			{"json", "v2 single JSON envelope (omf.*/v2; supports --where)"},
+			{"ndjson", "v2 streaming newline-delimited JSON frames (supports --where)"},
+			{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope (pipe or --output; supports --where)"},
+			{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames (pipe or --output; supports --where)"},
 		})
 		return true
 	case "--detail":

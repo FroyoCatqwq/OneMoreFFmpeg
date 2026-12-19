@@ -18,48 +18,47 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 	if len(fields) == 0 {
 		return WhereGuide{}, false
 	}
-	if fields[0] == "capabilities" && len(fields) >= 2 && (fields[1] == "check-args" || fields[1] == "check_args") {
-		return WhereGuide{
-			Fields: []string{"index", "command", "valid", "static_valid", "probe_status", "mode", "probe_duration_ms"},
-			Examples: []string{
-				`valid == false`,
-				`probe_status == 'failed'`,
-				`command contains 'libx264'`,
-			},
-			Schema: map[string]any{
-				"index":             0,
-				"command":           "",
-				"valid":             false,
-				"static_valid":      false,
-				"probe_status":      "",
-				"mode":              "",
-				"probe_duration_ms": int64(0),
-			},
-		}, true
+	if fields[0] == "capabilities" {
+		if len(fields) < 2 {
+			return WhereGuide{}, false
+		}
+		if fields[1] == "check-args" || fields[1] == "check_args" {
+			return WhereGuide{
+				Fields: []string{"index", "command", "valid", "static_valid", "probe_status", "mode", "probe_duration_ms"},
+				Examples: []string{
+					`valid == false`,
+					`probe_status == 'failed'`,
+					`command contains 'libx264'`,
+				},
+				Schema: map[string]any{
+					"index":             0,
+					"command":           "",
+					"valid":             false,
+					"static_valid":      false,
+					"probe_status":      "",
+					"mode":              "",
+					"probe_duration_ms": int64(0),
+				},
+			}, true
+		}
+		switch fields[1] {
+		case "list", "encoders", "decoders", "codecs", "filters", "formats",
+			"muxers", "demuxers", "devices", "hwaccels", "protocols", "bsfs",
+			"pix-fmts", "layouts", "sample-fmts", "buildconf":
+			return capabilityListWhereGuide(), true
+		default:
+			return WhereGuide{}, false
+		}
 	}
 	switch fields[0] {
-	case "capabilities", "encoders", "decoders", "codecs", "filters", "formats",
+	case "encoders", "decoders", "codecs", "filters", "formats",
 		"muxers", "demuxers", "devices", "hwaccels", "protocols", "bsfs",
 		"pix-fmts", "layouts", "sample-fmts", "buildconf":
-		return WhereGuide{
-			Fields: []string{"name", "kind", "media_type", "hardware", "hwaccel", "description", "flags", "raw_line"},
-			Examples: []string{
-				`media_type == 'audio'`,
-				`media_type == 'video' && hwaccel == true`,
-				`name contains '264'`,
-			},
-			Schema: map[string]any{
-				"name":        "",
-				"kind":        "",
-				"media_type":  "",
-				"hardware":    "",
-				"hwaccel":     any(nil),
-				"description": "",
-				"flags":       "",
-				"raw_line":    "",
-			},
-		}, true
+		return capabilityListWhereGuide(), true
 	case "provider":
+		if len(fields) < 2 || fields[1] != "list" {
+			return WhereGuide{}, false
+		}
 		return WhereGuide{
 			Fields: []string{"id", "repository", "channels", "variants", "linkages", "redistributable"},
 			Examples: []string{
@@ -115,10 +114,11 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		}, true
 	case "preflight":
 		return WhereGuide{
-			Fields: []string{"kind", "name", "backend", "declared", "verified", "status", "failure_reason"},
+			Fields: []string{"kind", "name", "backend", "declared", "verified", "status", "failure_reason", "format", "encoders", "media_types", "codec_key"},
 			Examples: []string{
 				`status == 'supported'`,
 				`verified == true && kind == 'encoder'`,
+				`format == 'avi' && verified == true`,
 			},
 			Schema: map[string]any{
 				"kind":           "",
@@ -128,6 +128,10 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 				"verified":       false,
 				"status":         "",
 				"failure_reason": "",
+				"format":         "",
+				"encoders":       []string{},
+				"media_types":    []string{},
+				"codec_key":      "",
 			},
 		}, true
 	case "validate", "doctor":
@@ -144,6 +148,9 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 			},
 		}, true
 	case "journal":
+		if len(fields) < 2 || fields[1] != "list" {
+			return WhereGuide{}, false
+		}
 		return WhereGuide{
 			Fields: []string{"id", "action", "status", "target", "created_at", "updated_at"},
 			Examples: []string{
@@ -164,11 +171,32 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 	}
 }
 
+func capabilityListWhereGuide() WhereGuide {
+	return WhereGuide{
+		Fields: []string{"name", "kind", "media_type", "hardware", "hwaccel", "description", "flags", "raw_line"},
+		Examples: []string{
+			`media_type == 'audio'`,
+			`media_type == 'video' && hwaccel == true`,
+			`name contains '264'`,
+		},
+		Schema: map[string]any{
+			"name":        "",
+			"kind":        "",
+			"media_type":  "",
+			"hardware":    "",
+			"hwaccel":     any(nil),
+			"description": "",
+			"flags":       "",
+			"raw_line":    "",
+		},
+	}
+}
+
 // FormatWhereHint formats a concise human-readable hint listing available --where fields and examples.
 func FormatWhereHint(command string) string {
 	guide, ok := WhereFieldGuide(command)
 	if !ok {
-		return "supported commands for --where: capabilities, provider list, detect, hardware, preflight, validate, doctor, journal list"
+		return "supported commands for --where (requires --output-format json|ndjson|cbor|cbor-seq): capabilities <kind>, capabilities check-args, preflight, detect, hardware, provider list, journal list, validate, doctor"
 	}
 	return "available fields: " + strings.Join(guide.Fields, ", ") + " (e.g. " + strings.Join(guide.Examples, " | ") + ")"
 }

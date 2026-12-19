@@ -34,17 +34,13 @@ func writeHumanResultV2(
 		detail = contractv2.DetailCompact
 	}
 
-	var filter *contractv2.Filter
 	if opts.Where != "" {
-		var err error
-		filter, err = contractv2.CompileFilterForCommand(command, opts.Where)
-		if err != nil {
-			return apperrors.New(apperrors.E1001, err.Error()).
-				WithCause(contractv2.FormatWhereHint(command))
-		}
+		return apperrors.New(apperrors.E1001,
+			"--where requires structured --output-format (json, ndjson, cbor, cbor-seq)").
+			WithCause("in human text mode, use --match, --flags, or --status instead, or pass --output-format json")
 	}
 
-	rendered, err := renderHumanV2(command, data, fallbackHuman, detail, filter, opts.Limit, opts.Cursor, opts.DetailSet)
+	rendered, err := renderHumanV2(command, data, fallbackHuman, detail, nil, opts.Limit, opts.Cursor, opts.DetailSet)
 	if err != nil {
 		return err
 	}
@@ -277,6 +273,27 @@ func renderPreflightHumanV2(
 	limit int,
 	cursor string,
 ) (string, error) {
+	if len(src.FormatProbes) > 0 && len(src.Checks) == 0 {
+		probes, nextCursor, totalMatched, err := contractv2.FilterAndPaginate(
+			src.FormatProbes, detail, contractv2.ProjectPreflightFormatProbe, filter, limit, cursor,
+		)
+		if err != nil {
+			return "", wrapWhereErr(command, err)
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "preflight (%s): %d/%d format probes\n", src.Scope, len(probes), totalMatched)
+		for _, p := range probes {
+			codecs := strings.Join(p.Encoders, "+")
+			if detail == contractv2.DetailCompact {
+				fmt.Fprintf(&b, "- format/%s [%s]: %s (verified=%t)\n", p.Format, codecs, p.Status, p.Verified)
+			} else {
+				fmt.Fprintf(&b, "- format/%s [%s]: %s (verified=%t, reason=%s)\n",
+					p.Format, codecs, p.Status, p.Verified, p.FailureReason)
+			}
+		}
+		appendCursorFooter(&b, nextCursor)
+		return b.String(), nil
+	}
 	items, nextCursor, totalMatched, err := contractv2.FilterAndPaginate(
 		src.Checks, detail, contractv2.ProjectPreflightCheck, filter, limit, cursor,
 	)

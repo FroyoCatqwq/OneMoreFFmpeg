@@ -4,6 +4,26 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre4] - 2026-12-18
+
+### 修复（Fixed）
+- **修复交互式终端（TTY）直接输出 `cbor` / `cbor-seq` 原始二进制乱码 Bug（`internal/infra/output/pipe.go`、`internal/cli/v2_output.go`）**：此前 `root.go` 将 stdout 包装为 `*output.PipeSafeWriter` 导致 `isTerminalWriter` 直接类型断言 `*os.File` 永远返回 `false`。现新增 `output.IsTerminalOutput` 穿透解包并用 `go-isatty` 检测真实 TTY；同时在 `writeResultV2` 与 `writeFailureV2` 双路径加护，交互式终端直接请求 `cbor` / `cbor-seq` 会安全地在 stderr 输出 `OMF-E1001` 提示（要求传 `--output <file>` 或管道重定向），绝不再向终端吐二进制乱码。
+- **修复 `preflight --format` 场景下 `--where` 返回空 `checks: []` 的缺陷（`internal/core/contractv2/projectors.go`、`filter_meta.go`、`v2_output.go`、`v2_human.go`）**：为 `PreflightView` 新增 `PreflightFormatProbeView` 与 `format_probes` 投影，并同时暴露共享字段（`kind`/`name`/`backend`/`declared`/`verified`/`status`/`failure_reason`）与格式探测字段（`format`/`encoders`/`media_types`/`codec_key`）；`one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --where "verified == true"` 等命令现在可正确返回匹配后的 `format_probes`，且同时支持 `ndjson` / `cbor-seq` 流式输出与人类视图 `--detail`/`--limit` 渲染。
+- **明确 `--where` 仅限结构化输出，人类文本模式专注 `--match` / `--flags` / `--status`（`internal/cli/v2_human.go`、`json.go`、`root.go`、`completion_values.go`）**：在默认人类 `text` 模式或传统 `--json` 模式下传入 `--where` 显式返回 `OMF-E1001` 并提示改用 `--match`/`--flags`/`--status` 或切换 `--output-format json|ndjson|cbor|cbor-seq`，消除静默忽略或行为歧义。
+- **收紧 `--where` 命令白名单至 9 个列表命令（`internal/core/contractv2/filter_meta.go`、`v2_output.go`）**：精确允许 `capabilities <15种列表>`、`capabilities check-args`、`preflight`、`detect`、`hardware`、`provider list`、`journal list`、`validate`、`doctor`；对 `capabilities all|topic|options|common-args|inspect|batch`、`provider add`、`journal rollback`、`version`、`resolve`、`download`、`install`、`uninstall`、`upgrade`、`update`、`env *` 等非列表命令统一返回 `OMF-E1001`。
+
+### 文档（Docs）
+- 新增专门的 `--where`（`expr-lang`）表达式参考文档 [`docs/reference/WHERE_EXPRESSIONS.md`](../../../reference/WHERE_EXPRESSIONS.md)，完整覆盖 Shell 引号规范、严格类型与运算符、9 个支持命令的全部字段表与示例、不支持命令清单以及常见报错排查。
+- 同步更新 `USAGE.md`、`HOWTO.md`、`MIGRATION.md`、`DEVLOG_AND_RANTS.md` 与 `CHANGELOG.md`。
+
+### 测试（Tests）
+- 扩充 Go 单元测试 `internal/cli/v2_human_and_completion_test.go`（覆盖文本模式拒收 `--where`、传统 `--json` 拒收 `--where`、`preflight --format` `format_probes` 单包与流式过滤、9 命令白名单与非列表 `capabilities` 拒绝、`PipeSafeWriter` TTY 检测）。
+- 扩充模块化 Python 3.15 E2E 测试 `test/e2e/test_contract_v2_human_and_completion_e2e.py`（Contract v2 E2E 65/65 全部通过）。
+
+### 升级说明（Upgrade Notes）
+- 本版本为 `v1.4.0` 第四个预览版（仅发布在 `master` 分支与 GitHub Pre-Release，`stable` 分支仍保持在 `v1.3.5`）。
+- 已有 `v1.3.x` 或 `v1.4.0-pre1/pre2/pre3` 用户可重新下载对应平台产物或执行 `one-more-ffmpeg update --prerelease --apply` 更新。
+
 ## [1.4.0-pre3] - 2026-12-18
 
 ### 修复（Fixed）

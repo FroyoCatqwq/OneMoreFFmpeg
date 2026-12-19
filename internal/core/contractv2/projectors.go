@@ -435,20 +435,114 @@ func (v PreflightCheckView) FilterEnv() map[string]any {
 		"verified":       v.Verified,
 		"status":         v.Status,
 		"failure_reason": v.FailureReason,
+		"format":         "",
+		"encoders":       []string{},
+		"media_types":    []string{},
+		"codec_key":      "",
+	}
+}
+
+// PreflightFormatProbeView is the v2 projected item for a single format probe.
+type PreflightFormatProbeView struct {
+	Format            string                      `json:"format" cbor:"format"`
+	Encoders          []string                    `json:"encoders" cbor:"encoders"`
+	MediaTypes        []string                    `json:"media_types,omitzero" cbor:"media_types,omitempty"`
+	CodecKey          string                      `json:"codec_key,omitzero" cbor:"codec_key,omitempty"`
+	Declared          bool                        `json:"declared" cbor:"declared"`
+	Verified          bool                        `json:"verified" cbor:"verified"`
+	Status            string                      `json:"status" cbor:"status"`
+	VerificationStage string                      `json:"verification_stage,omitzero" cbor:"verification_stage,omitempty"`
+	VerifyStages      []string                    `json:"verify_stages,omitzero" cbor:"verify_stages,omitempty"`
+	FailureReason     string                      `json:"failure_reason,omitzero" cbor:"failure_reason,omitempty"`
+	Hint              string                      `json:"hint,omitzero" cbor:"hint,omitempty"`
+	DurationMs        int64                       `json:"duration_ms,omitzero" cbor:"duration_ms,omitempty"`
+	ExitCode          *int                        `json:"exit_code,omitzero" cbor:"exit_code,omitempty"`
+	StderrSummary     string                      `json:"stderr_summary,omitzero" cbor:"stderr_summary,omitempty"`
+	CommandLine       string                      `json:"command_line,omitzero" cbor:"command_line,omitempty"`
+	VerifyCommands    []model.PreflightVerifyStep `json:"verify_commands,omitzero" cbor:"verify_commands,omitempty"`
+	RawStderr         string                      `json:"raw_stderr,omitzero" cbor:"raw_stderr,omitempty"`
+}
+
+// FilterEnv exposes canonical wire-named fields for --where evaluation on format probes.
+func (v PreflightFormatProbeView) FilterEnv() map[string]any {
+	encoders := v.Encoders
+	if encoders == nil {
+		encoders = []string{}
+	}
+	mediaTypes := v.MediaTypes
+	if mediaTypes == nil {
+		mediaTypes = []string{}
+	}
+	return map[string]any{
+		"kind":           "format",
+		"name":           v.Format,
+		"backend":        "",
+		"declared":       v.Declared,
+		"verified":       v.Verified,
+		"status":         v.Status,
+		"failure_reason": v.FailureReason,
+		"format":         v.Format,
+		"encoders":       encoders,
+		"media_types":    mediaTypes,
+		"codec_key":      v.CodecKey,
 	}
 }
 
 // PreflightView is the v2 projected payload for `preflight`.
 // Does NOT duplicate full hardware blobs; references installation_id / fingerprint instead.
 type PreflightView struct {
-	InstallationID string                 `json:"installation_id" cbor:"installation_id"`
-	Scope          string                 `json:"scope" cbor:"scope"`
-	Summary        model.PreflightSummary `json:"summary" cbor:"summary"`
-	Checks         []PreflightCheckView   `json:"checks" cbor:"checks"`
-	Fingerprint    string                 `json:"fingerprint,omitzero" cbor:"fingerprint,omitempty"`
-	CollectedAt    string                 `json:"collected_at,omitzero" cbor:"collected_at,omitempty"`
-	CacheHit       *bool                  `json:"cache_hit,omitzero" cbor:"cache_hit,omitempty"`
-	Warnings       []Warning              `json:"warnings,omitzero" cbor:"warnings,omitempty"`
+	InstallationID string                     `json:"installation_id" cbor:"installation_id"`
+	Scope          string                     `json:"scope" cbor:"scope"`
+	Summary        model.PreflightSummary     `json:"summary" cbor:"summary"`
+	Checks         []PreflightCheckView       `json:"checks" cbor:"checks"`
+	FormatProbes   []PreflightFormatProbeView `json:"format_probes,omitzero" cbor:"format_probes,omitempty"`
+	Fingerprint    string                     `json:"fingerprint,omitzero" cbor:"fingerprint,omitempty"`
+	CollectedAt    string                     `json:"collected_at,omitzero" cbor:"collected_at,omitempty"`
+	CacheHit       *bool                      `json:"cache_hit,omitzero" cbor:"cache_hit,omitempty"`
+	Warnings       []Warning                  `json:"warnings,omitzero" cbor:"warnings,omitempty"`
+}
+
+// ProjectPreflightFormatProbe projects a single PreflightFormatProbe according to DetailLevel.
+func ProjectPreflightFormatProbe(src model.PreflightFormatProbe, level DetailLevel) PreflightFormatProbeView {
+	failed := src.Status != model.PreflightStatusSupported
+	view := PreflightFormatProbeView{
+		Format:     src.Format,
+		Encoders:   slices.Clone(src.Encoders),
+		MediaTypes: slices.Clone(src.MediaTypes),
+		CodecKey:   src.CodecKey,
+		Declared:   src.Declared,
+		Verified:   src.Verified,
+		Status:     src.Status,
+	}
+	if view.Encoders == nil {
+		view.Encoders = []string{}
+	}
+	if failed {
+		view.FailureReason = src.FailureReason
+	}
+	if level == DetailCompact || level == "" {
+		return view
+	}
+	view.FailureReason = src.FailureReason
+	view.VerificationStage = src.VerificationStage
+	view.VerifyStages = slices.Clone(src.VerifyStages)
+	view.DurationMs = src.DurationMs
+	view.Hint = src.Hint
+	if failed || src.ExitCode != 0 {
+		code := src.ExitCode
+		view.ExitCode = &code
+		view.StderrSummary = src.StderrSummary
+	}
+	if level == DetailStandard {
+		return view
+	}
+	code := src.ExitCode
+	view.ExitCode = &code
+	view.StderrSummary = src.StderrSummary
+	view.CommandLine = src.CommandLine
+	view.VerifyCommands = slices.Clone(src.VerifyCommands)
+	view.RawStderr = truncateString(src.RawStderr, MaxFullRawStderrBytes)
+	return view
 }
 
 // ProjectPreflightCheck projects a single PreflightCheck according to DetailLevel.
@@ -496,11 +590,19 @@ func ProjectPreflight(src model.PreflightData, level DetailLevel) PreflightView 
 	for _, c := range src.Checks {
 		checks = append(checks, ProjectPreflightCheck(c, level))
 	}
+	var formatProbes []PreflightFormatProbeView
+	if len(src.FormatProbes) > 0 {
+		formatProbes = make([]PreflightFormatProbeView, 0, len(src.FormatProbes))
+		for _, p := range src.FormatProbes {
+			formatProbes = append(formatProbes, ProjectPreflightFormatProbe(p, level))
+		}
+	}
 	view := PreflightView{
 		InstallationID: src.InstallationID,
 		Scope:          src.Scope,
 		Summary:        src.Summary,
 		Checks:         checks,
+		FormatProbes:   formatProbes,
 	}
 	if level == DetailCompact || level == "" {
 		return view

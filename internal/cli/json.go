@@ -291,6 +291,11 @@ func writeResult(cmd *urfave.Command, command string, data any, human string) er
 		}
 		return nil
 	}
+	if v2OutputOptionsFrom(cmd, "").Where != "" {
+		return apperrors.New(apperrors.E1001,
+			"--where requires --output-format json|ndjson|cbor|cbor-seq (not legacy --json)").
+			WithCause("replace --json with --output-format json when using --where")
+	}
 	return encodeJSON(writerFor(cmd), model.Result{
 		Schema:  model.ResultSchema,
 		OK:      true,
