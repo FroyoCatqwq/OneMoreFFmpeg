@@ -94,12 +94,11 @@ func resolveRelease(ctx context.Context, cmd *urfave.Command) (model.Release, er
 }
 
 func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw provider.Request) (model.Release, error) {
-	cfg := configFrom(ctx)
 	netCfg, err := networkConfigFor(ctx, cmd)
 	if err != nil {
 		return model.Release{}, err
 	}
-	timeout, _ := time.ParseDuration(netCfg.Timeout)
+	timeout := netCfg.Timeout
 	hc, err := netpolicy.NewHTTPClientWithConfig(timeout, netCfg.Proxy, netCfg.CAPath, netCfg.HTTP3Enabled())
 	if err != nil {
 		return model.Release{}, err
@@ -156,7 +155,7 @@ func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw prov
 			return model.Release{}, err
 		}
 		return provider.ResolveDirectory(ctx, entry, request, entry.URL, provider.DirectoryOptions{
-			BaseClient: hc, MaxRedirects: cfg.Download.MaxRedirects, CAPath: netCfg.CAPath,
+			BaseClient: hc, MaxRedirects: defaultDownloadMaxRedirects, CAPath: netCfg.CAPath,
 			Timeout: timeout, Now: time.Now,
 		})
 	}
@@ -166,7 +165,7 @@ func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw prov
 	}
 	resolver := &provider.Resolver{HTTPClient: hc, Now: time.Now}
 	resolver.Timeout = timeout
-	resolver.MaxRedirects = cfg.Download.MaxRedirects
+	resolver.MaxRedirects = defaultDownloadMaxRedirects
 	return resolver.Resolve(ctx, nil, request, custom)
 }
 

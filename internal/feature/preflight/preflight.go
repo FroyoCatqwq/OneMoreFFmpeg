@@ -37,35 +37,34 @@ var (
 
 // Options configures a preflight run.
 type Options struct {
-	Installation      model.Installation
-	All               bool     // --all: probe all declared non-experimental encoders (+ hwaccels, or all matching encoders for --format)
-	Scope             string   // optional preset scope: hardware | all
-	MediaTypes        []string // --media-type: video | audio | image | subtitle (comma-separated or repeatable)
-	Codec             string   // single real FFmpeg encoder (--codec)
-	Codecs            []string // multiple real FFmpeg encoders / '+' combos / 'all' (--codecs or alias --encoder)
-	Decoders          []string // targeted decoders (--decoder)
-	HWAccels          []string // targeted hwaccels (--hwaccel)
-	Filters           []string // targeted filters (--filter)
-	Format            string   // output container/format or image extension for compatibility probes (--format)
-	SubtitleMode      string   // --subtitle-mode: soft (default) | burn | both | none
-	SubtitleFormat    string   // --subtitle-format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
-	Input             string   // --input: optional local or authenticated SMB2/SMB3 media file (mapped drive or UNC)
-	ChunkSizeBytes    int64    // optional chunk size for SMB/large input staging (default 4 MiB)
-	StatusFilters     []string // --status: filter output by supported|verified|declared_but_failed|not_declared|skipped
-	TagFilters        []string // --tag: filter output by hwaccel|video|audio|image|subtitle|decoder|filter|encoder|format
-	SMBHealthDefaults *SMBHealthConfig
-	SMBHealthConfig   *SMBHealthConfig
-	VerifyPlay        bool // --verify-play: additionally verify muxed outputs with headless ffplay playback
-	Timeout           time.Duration
-	MaxParallel       int
-	Refresh           bool
-	NoCache           bool
-	CacheDir          string
-	DataRoot          string
-	SkipHardware      bool
-	HardwareOverride  *model.HardwareData
-	ProgressWriter    io.Writer // optional stderr writer for >2s wait/progress notices (nil disables)
-	Now               func() time.Time
+	Installation     model.Installation
+	All              bool     // --all: probe all declared non-experimental encoders (+ hwaccels, or all matching encoders for --format)
+	Scope            string   // optional preset scope: hardware | all
+	MediaTypes       []string // --media-type: video | audio | image | subtitle (comma-separated or repeatable)
+	Codec            string   // single real FFmpeg encoder (--codec)
+	Codecs           []string // multiple real FFmpeg encoders / '+' combos / 'all' (--codecs or alias --encoder)
+	Decoders         []string // targeted decoders (--decoder)
+	HWAccels         []string // targeted hwaccels (--hwaccel)
+	Filters          []string // targeted filters (--filter)
+	Format           string   // output container/format or image extension for compatibility probes (--format)
+	SubtitleMode     string   // --subtitle-mode: soft (default) | burn | both | none
+	SubtitleFormat   string   // --subtitle-format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
+	Input            string   // --input: optional local or authenticated SMB2/SMB3 media file (mapped drive or UNC)
+	ChunkSizeBytes   int64    // optional chunk size for SMB/large input staging (default 4 MiB)
+	StatusFilters    []string // --status: filter output by supported|verified|declared_but_failed|not_declared|skipped
+	TagFilters       []string // --tag: filter output by hwaccel|video|audio|image|subtitle|decoder|filter|encoder|format
+	SMBHealthConfig  *SMBHealthConfig
+	VerifyPlay       bool // --verify-play: additionally verify muxed outputs with headless ffplay playback
+	Timeout          time.Duration
+	MaxParallel      int
+	Refresh          bool
+	NoCache          bool
+	CacheDir         string
+	DataRoot         string
+	SkipHardware     bool
+	HardwareOverride *model.HardwareData
+	ProgressWriter   io.Writer // optional stderr writer for >2s wait/progress notices (nil disables)
+	Now              func() time.Time
 }
 
 // Runner executes preflight probes against an FFmpeg installation.

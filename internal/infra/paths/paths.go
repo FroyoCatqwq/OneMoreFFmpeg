@@ -20,7 +20,6 @@ type Layout struct {
 	DataRoot      string
 	CacheDir      string
 	DownloadsDir  string
-	ConfigFile    string
 	ProvidersFile string
 }
 
@@ -58,15 +57,6 @@ func DownloadsDir() (string, error) {
 		return "", err
 	}
 	return layout.DownloadsDir, nil
-}
-
-// ConfigFile returns the default config.toml path.
-func ConfigFile() (string, error) {
-	layout, err := Resolve()
-	if err != nil {
-		return "", err
-	}
-	return layout.ConfigFile, nil
 }
 
 // ProvidersFile returns the user provider registry path.
@@ -108,7 +98,6 @@ func layoutFor(root string) Layout {
 		DataRoot:      root,
 		CacheDir:      filepath.Join(root, "cache"),
 		DownloadsDir:  filepath.Join(root, "downloads"),
-		ConfigFile:    filepath.Join(root, "config.toml"),
 		ProvidersFile: filepath.Join(root, "providers.toml"),
 	}
 }

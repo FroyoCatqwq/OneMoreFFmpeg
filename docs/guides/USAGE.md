@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre4`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
+> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre5`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 >
 > 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；
 >
@@ -13,10 +13,14 @@
    - `upgrade`（支持 `--check`/`--dry-run`/`--save-old`）、
      一键命令 `one-key-install-ffmpeg`（别名 `one-install`/`one-key-install`） / `one-key-uninstall-ffmpeg`（别名 `one-uninstall`/`one-key-uninstall`）与 `completion install|uninstall` 默认直接应用（均可加 `--dry-run` 预览）；
    - `download` 与能力缓存会立即写文件。
-2. **输出分离原则与 v2 契约**：所有命令默认输出精简人类可读文本；传入 `--output-format json|ndjson|cbor|cbor-seq` 时启用 `v1.4` 数据契约 v2（`omf.*/v2`；历史 `--output-format json` v1 与 `--lae-compat` 已在 `v1.4.0-pre4` 移除），配合 `--detail`、`--where`、`--limit`、`--cursor`、`--output` 使用；诊断与进度始终只写 stderr。如需配合 `jq` 或 `ripgrep`（`rg`）处理输出，请自行手动安装并加入环境变量 `PATH`。
+2. **输出分离原则与 v2 契约**：
+   - 默认输出人类可读文本；传入 `--output-format json|ndjson|cbor|cbor-seq` 启用契约 v2（`omf.*/v2`）。
+   - 历史 `--json`（v1）与 `--lae-compat` 已在 `v1.4.0-pre4` 移除。
+   - 配合 `--detail`、`--where`（实验性）、`--limit` / `--cursor` 与 `--output` 使用；日志与进度始终只写 stderr。
+   - 如需配合 `jq`、`jid` 或 `ripgrep`（`rg`）处理输出，请自行安装并加入系统 `PATH`。
 3. **按需查看可复现 FFmpeg 命令**：
    - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；
-   - 开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；
+   - 开启日志（`--log-level info|debug|trace`）时会在 stderr 以结构化日志打印完整可复现命令（能力缓存命中也会记录）；
    - JSON 结果通过可选 `command_line` 字段提供可复现命令。除 `-buildconf` 外，所有底层 FFmpeg 调用统一附加 `-hide_banner`。
 4. **零配置启动**：没有配置文件时使用内置默认值；启动时**不打印任何提示**，也不写标记文件。
 5. **data root 路径**：
@@ -44,22 +48,22 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell, `amd64`)
 
 ```powershell
-# 以下以 v1.4.0-pre4 为例（稳定版请将版本号替换为 v1.3.5）
-.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe version
-.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.4.0-pre4-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
+# 以下以 v1.4.0-pre5 为例（稳定版请将版本号替换为 v1.3.5）
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe version
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
 ```
 
 ### Linux (`amd64` / `arm64`) 与 macOS 14+ Apple Silicon (`darwin/arm64`)
 
 ```bash
 # ARM64 Linux 请替换为 linux-arm64；macOS Apple Silicon 请替换为 darwin-arm64
-chmod +x ./one-more-ffmpeg-v1.4.0-pre4-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 version
-./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 detect
-./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.4.0-pre4-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
+chmod +x ./one-more-ffmpeg-v1.4.0-pre5-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 version
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 detect
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
@@ -308,8 +312,8 @@ one-more-ffmpeg install --release .\release.json --apply --emit-trio-lock --outp
 # 或一条命令完成默认安装与 PATH 配置（别名 one-install；若托管目录已为最新版则跳过重装）：
 one-more-ffmpeg one-install
 
-# 如需走 SOCKS5 代理、优先走 gh-proxy 加速或调整慢速切源阈值（默认 512 KiB/s，0 关闭）：
-one-more-ffmpeg --proxy socks5://127.0.0.1:1080 --github-mirror gh-proxy one-install --min-speed 512
+# 如需走 SOCKS5 代理、优先走动态测速镜像池或调整慢速切源阈值（默认 512 KiB/s，0 关闭）：
+one-more-ffmpeg --proxy socks5://127.0.0.1:1080 --github-mirror fast one-install --min-speed 512
 ```
 
 PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 UTF-16LE，程序也能读取，但建议显式指定编码。
@@ -431,11 +435,9 @@ one-more-ffmpeg download --release .\release.json --log-level debug --output-for
 日志：全局 `--log-level error|warn|info|debug|trace`（显式传入 `info`/`debug`/`trace` 或配置 `debug`/`trace` 时输出所执行的 `ffmpeg`/`ffprobe`/`ffplay` 命令行，预检缓存命中也会完整打印各 cached 校验阶段；`trace` 比 `debug` 更详细）、
 `--quiet`（只留错误，优先于 `--log-level`，同时抑制命令日志与进度条）。
 
-日志走 stderr（默认 `tint` 文本格式；在 `config.toml` 中设置 `[log] json = true` 时切换为 `slog` JSON handler），`--output-format json` 模式下 stdout 仍只有结果信封。
+日志走 stderr（默认 `tint` 文本格式），`--output-format json` 模式下 stdout 仍只有结果信封。
 
-配置文件：支持通过 `--config <PATH>` 或 `<data-root>/config.toml`（schema `onemoreffmpeg.config/v1`，向后兼容）持久化 `[log]`、`[output]`（`compact`）、`[network]`（含 `http3`、`proxy`、`github_mirror`、`ca_path`）、`[download]`、`[cache]`、`[capabilities]`、`[preflight]`（含 `[preflight.smb]` 网络阈值）与 `[update]` 默认项，
-优先级为 **CLI 标志 > 环境变量 > `config.toml` > 内置默认值**，
-详见 [`config.example.toml`](../../config.example.toml) 与 [`CONFIGURATION.md`](../reference/CONFIGURATION.md)。
+配置优先级：**CLI 标志 > 环境变量 > 内置默认值**（`v1.4.0-pre5` 已移除旧版 `--config` / `config.toml`，详见 [`ENVIRONMENT.md`](../reference/ENVIRONMENT.md)）。
 
 进度条：`download`、`install`、`upgrade`、`one-install` 与 `update --apply` 输出进度。
 
@@ -449,7 +451,7 @@ TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA�
 
 ## 9. v1.4 数据契约 v2 输出、流式帧与过滤分页（`--output-format`）
 
-`v1.4.0-pre1`–`pre3` 引入了完整的数据契约 v2 输出管线，面向脚本、CI 管道与 AI/Agent 调用（旧版 `--output-format json` 对应的 `onemoreffmpeg.result/v1` 与 `--lae-compat` 已标记为 **`[DEPRECATED]`**，计划在 `v1.4.x` 逐步移除）：
+`v1.4` 引入了统一的数据契约 v2 输出管线，面向脚本、CI 管道与外部程序调用（历史 `--json` v1 与 `--lae-compat` 已于 `v1.4.0-pre4` 移除）：
 
 | 全局标志 | 说明与取值 |
 |---|---|
@@ -493,8 +495,13 @@ one-more-ffmpeg provider list --output-format json --detail full --where "id == 
 
 ### 9.2 `[EXPERIMENTAL]` `--where` 动态过滤速查表
 
-`--where` 当前为 **实验性功能（`[EXPERIMENTAL]`）**，定位是**条件过滤器（类似 SQL `WHERE`）**：只决定保留哪些数组项或整份文档是否匹配，**不会裁剪字段结构**（需要只提取单个字段如 `verify_commands` 时请用管道接 `jq`）。它适用于 **所有 v2 命令** 的 `--output-format json|ndjson` 与 **全部三档 `--detail compact|standard|full`**（省略 `--detail` 时默认为 `compact`；`cbor`/`cbor-seq`/人类 `text` 下传入 `--where` 返回 `OMF-E1001`，人类模式请用 `--match` / `--flags` / `--status`）。
-表达式直接绑定到当前 `--detail` 实际输出的 JSON 字段树：对 `hardware`、`preflight` 等复合对象，写元素字段（如 `vendor == 'nvidia'`）会裁剪主数组，写顶层字段（如 `cpu.physical_cores >= 8 && any(gpus, .vendor == 'nvidia')`）则对整份文档做真假判定（命中返回完整文档，不命中返回 `"data": null`）。支持非布尔真值与 `expr-lang` 扩展语法（管道 `|`、`?.`、`??`、`let`、切片、`any`/`all`/`map`/`filter` 等）；完整语法、边界说明与排错请见专门手册 **[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)**。
+`--where` 当前为实验性功能，定位是**条件过滤器（类似 SQL `WHERE`）**：
+
+- 只决定保留哪些数组项或整份文档是否匹配，**不会裁剪字段结构**（提取单个字段请用管道接 `jq`）。
+- 适用于所有 v2 命令的 `--output-format json|ndjson` 与全部三档 `--detail`（默认 `compact`）。
+- `text` / `cbor` / `cbor-seq` 下传入 `--where` 返回 `OMF-E1001`（人类模式请改用 `--match` / `--flags` / `--status`）。
+- 复合对象（如 `hardware`、`preflight`）支持元素级过滤与文档级判定；不命中时返回 `"data": null`。
+- 完整语法、边界说明与排错见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)。
 
 | 命令（不限于下表，所有 v2 命令均支持） | 典型字段（随 `--detail` 实际 JSON 动态可见） | 常用 `expr` 示例 |
 |---|---|---|
@@ -506,6 +513,23 @@ one-more-ffmpeg provider list --output-format json --detail full --where "id == 
 | `preflight`（`checks`、`format_probes` 与子字段） | `kind`, `name`, `backend`, `declared`, `verified`, `status`, `failure_reason`, `format`, `encoders`, `media_types`, `codec_key`, `verify_commands` | `verify_commands`、`any(verify_commands, .phase == 'decode')`、`format == 'avi' && 'libx264' in encoders` |
 | `validate` / `doctor` / `version` / `env status` | 按对应命令实际 JSON 顶层或项字段动态绑定 | `ok == false`、`os == 'windows' && version startsWith '1.4'`、`path_contains_current` |
 | `journal list` | `id`, `action`, `status`, `target`, `created_at`, `updated_at` | `status == 'pending'`、`action == 'install'` |
+
+### 9.3 JSON-RPC 2.0 服务与客户端（`serve` / `client`，`v1.4.0-pre5+`）
+
+Windows 与 Linux 支持启动常驻 RPC 服务，供本机跨用户或跨机器客户端调用；macOS 仅作为 `client` 使用。
+
+```bash
+# 1) 启动本地 IPC 服务（默认：Windows Named Pipe / Linux UDS，跨用户可连）
+one-more-ffmpeg serve
+
+# 2) 启动明文 HTTP/1.1+h2c 服务（无 TLS、无鉴权，仅限受信任内网，切勿暴露公网）
+one-more-ffmpeg serve --listen http://127.0.0.1:18080 --insecure-http
+
+# 3) 通过 client 调用远端或本地服务
+one-more-ffmpeg client --endpoint http://127.0.0.1:18080 --ping
+one-more-ffmpeg client --endpoint http://127.0.0.1:18080 -- version --output-format json
+one-more-ffmpeg client --endpoint http://127.0.0.1:18080 --stream -- capabilities encoders --output-format ndjson --limit 5
+```
 
 ---
 

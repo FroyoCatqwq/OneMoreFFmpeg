@@ -57,14 +57,10 @@ archives:
       - LICENSE
       - README.md
       - THIRD_PARTY_NOTICES.md
-      - config.example.toml
       - src: docs/guides/USAGE.md
         dst: docs
         strip_parent: true
       - src: docs/guides/HOWTO.md
-        dst: docs
-        strip_parent: true
-      - src: docs/reference/CONFIGURATION.md
         dst: docs
         strip_parent: true
       - src: docs/releases/CHANGELOG.md

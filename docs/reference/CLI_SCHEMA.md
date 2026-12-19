@@ -1,6 +1,6 @@
 # CLI 契约参考（v1.4 / 契约 v2 现行）
 
-> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0-pre4+` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0-pre5+` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 >
 > **历史 v1 归档**：旧版 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**；完整 `v1.3.x` 契约文档归档保留于 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/CONTRACT_SCHEMA.md`](schemas/CONTRACT_SCHEMA.md)。
 
@@ -137,6 +137,8 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `journal list` | `journal.list` | `omf.journal/v2` | 列出所有受管操作审计日志（只读） |
 | `journal rollback` | `journal.rollback` | `omf.journal/v2` | 按 journal ID 回滚安装/环境事务（默认 dry-run） |
 | `update` | `update` | `omf.update/v2` | 检查或应用 OneMoreFFmpeg 自身更新（默认 dry-run，`--apply` 原子替换，`--recover` 崩溃恢复） |
+| `serve` | `serve` | `omf.server/v2`（JSON-RPC 2.0 `omf.rpc/v1`） | 启动本地 IPC（Windows Named Pipe / Linux Unix Domain Socket，支持跨用户连接）或明文 HTTP/1.1+h2c JSON-RPC 2.0 服务端（开放 CORS 供任意客户端/主机连接；明文 TCP 须显式 `--insecure-http` 并输出 `OMF-W1008` 安全告警；macOS 仅作为客户端，不支持 `serve`；鉴权与 TLS 1.3 + HTTP/3 将在后续版本补齐） |
+| `client` (`ping` / `methods` / `call` / `exec`) | `client.*` | 透传远端 `omf.*/v2` 或 `omf.server/v2` | 通过本地 IPC 或明文 HTTP 连接任意运行中的 `serve` 实例（Windows / Linux / macOS 全平台支持） |
 | `completion` | — | 纯文本（不支持结构化输出） | 生成/安装 `bash`/`zsh`/`fish`/`pwsh`/`powershell` 动态补全（拒绝 `cmd`） |
 
 > 完整子命令参数表由代码自动生成，见 [`CLI_REFERENCE.md`](CLI_REFERENCE.md)。
@@ -165,7 +167,6 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `--no-cache` | `false` | 跳过本地能力与预检缓存 |
 | `--compact` | `false` | 人类模式紧凑无空行输出 |
 | `--raw` | `false` | 包含 FFmpeg 原始输出字段 / 原生未展开表 |
-| `--config <PATH>` / `-c` | 见说明 | **`[DEPRECATED]`** TOML 配置路径（计划于下一预览版移除，未来版本重新设计引入；详见 [`CONFIGURATION.md`](CONFIGURATION.md)） |
 | `--proxy <URL>` | 自动识别 | HTTP/HTTPS/SOCKS5/SOCKS5H 代理；Windows/macOS 自动识别 OS 系统代理，Linux 仅读取标准环境变量 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`（`OMF_NO_SYSTEM_PROXY=1` 禁用 OS 系统代理） |
 | `--github-mirror <MODE>` | `auto` | `auto`（直连失败回退动态镜像池）\| `fast`（优先动态测速最快节点）\| `off`（仅直连）\| 自定义 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |
 | `--log-level <LEVEL>` | `info` | `error\|warn\|info\|debug\|trace`（`info`/`debug`/`trace` 在 stderr 输出 FFmpeg 命令行） |

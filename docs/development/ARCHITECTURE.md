@@ -1,47 +1,57 @@
 # OneMoreFFmpeg 架构设计
 
-> **文档定位**：当前架构说明与分层边界约束 · **适用版本**：`v1.3.4` · **形态**：Go CLI / Modular Monolith（`internal/{core,infra,app,feature,cli,testutil}`，40 个包） · **重构决策**：[`ADR-0004`](adr/0004-modular-architecture.md)
->
-> - `cmd/one-more-ffmpeg`：薄进程入口；
-> - `internal/cli`：命令解析、参数校验、stdout JSON / 人类输出、跨平台管道保护与 `ffexec.WithCommandReporter` 按需日志；
-> - `internal/app`：跨模块写事务编排、宿主机平台校验与轨道互斥检查、唯一生产 `lock.DataRoot` 持有者；
-> - `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `hardware` / `install` / `journal` / `preflight` / `provider` / `selfupdate`）；
-> - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `config` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）；
-> - `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `errors` / `model`）。
+- **文档定位**：当前架构说明与分层边界约束
+- **适用版本**：`v1.4.0-pre5`
+- **架构形态**：Go CLI + RPC Server/Client / Modular Monolith（`internal/{core,infra,rpc,app,feature,cli,testutil}`，41 个包）
+- **重构决策**：[`ADR-0004`](adr/0004-modular-architecture.md)
+
+分层概览：
+
+- `cmd/one-more-ffmpeg`：薄进程入口。
+- `internal/cli`：命令解析、参数校验、契约 v2 输出与按需 FFmpeg 命令日志。
+- `internal/rpc`：本地 IPC（Windows Named Pipe / Linux UDS）与明文 HTTP/1.1+h2c JSON-RPC 2.0 服务及客户端（macOS 客户端专用）。
+- `internal/app`：跨模块写事务编排、宿主机平台与轨道门禁，唯一生产 `lock.DataRoot` 持有者。
+- `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `hardware` / `install` / `journal` / `preflight` / `provider` / `selfupdate`）。
+- `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）。
+- `internal/core/*`：契约、模型、错误码与构建信息（`buildinfo` / `contracts` / `contractv2` / `errors` / `model`）。
 
 ## 1. 架构定位与边界
 
-OneMoreFFmpeg 是一个以命令行为唯一稳定集成边界的 FFmpeg 管理工具，负责：
+OneMoreFFmpeg 是一个以 **CLI 可执行文件** 和 **JSON-RPC 2.0 服务接口** 为稳定集成边界的 FFmpeg 管理工具，负责：
 
 - 发现、识别和验证本机 FFmpeg / ffprobe / ffplay；
 - 查询官方 FFmpeg-Builds 发布信息，或解析用户注册的自定义来源；
 - 下载、校验、解压和版本化安装；
 - 管理 `current` 指针、环境变量和 PATH；
-- 读取安装状态、运行健康检查、查询 FFmpeg 能力；
+- 读取安装状态、运行健康检查、查询 FFmpeg 能力、硬件画像与短链预检；
 - 通过 journal 支持写操作回滚；
-- 检查并应用 CLI 自更新。
+- 检查并应用 CLI 自更新；
+- 通过 `serve` / `client` 提供跨用户、跨机器的 JSON-RPC 2.0 服务调用（macOS 仅作为客户端）。
 
-**当前唯一对外集成形态是 CLI 可执行文件。** 其他项目通过命令行参数、JSON 输出、退出码和文件产物集成；`internal/*` 是内部实现，不是公共 Go API。
+**`internal/*` 是内部实现，不是公共 Go API。**
 
-当前不提供承诺稳定的 Go SDK、插件协议、JSON-RPC/gRPC 或 C ABI。
+当前不提供承诺稳定的 Go SDK、插件协议、gRPC 或 C ABI。
 
 核心约束：
 
-1. CLI 外部契约优先于内部包结构。重构不得无意改变命令、参数、JSON schema、错误码、退出码和文件布局。
-2. 默认只读；会修改安装、环境或配置状态的命令使用 dry-run / `--apply` 明确区分。
+1. CLI 与 RPC 外部契约优先于内部包结构；重构不得无意改变命令、契约 v2 schema、错误码、退出码和文件布局。
+2. 默认只读；会修改安装或环境状态的命令使用 dry-run / `--apply` 明确区分。
 3. stdout 是机器接口；日志、进度和诊断信息写 stderr。
 4. 下载内容在校验前不执行、不解压；归档处理与安装目录写入分离。
 5. 跨平台行为必须基于 Windows / Linux / macOS 实际实现与测试，不以单个平台行为推定另一个平台。
 6. 先保留已正确的实现，再收敛重复与依赖方向；不为“分层”或“接口化”而改造。
 
-## 2. 当前总体结构（v1.3.4 现行，40 个 Go Package）
+## 2. 当前总体结构（v1.4.0-pre5 现行，41 个 Go Package）
 
-> 重构前（`v1.1.2`）扁平布局历史快照已归档至 [`ADR-0004`](adr/0004-modular-architecture.md) §1，本文直接描述现行六层 Modular Monolith 布局：
+> 重构前（`v1.1.2`）扁平布局历史快照已归档至 [`ADR-0004`](adr/0004-modular-architecture.md) §1，本文直接描述现行分层布局：
 
 ```text
-cmd/one-more-ffmpeg                     # 薄进程入口（signal.NotifyContext + buildinfo）
+cmd/
+├─ one-more-ffmpeg                      # 薄进程入口（signal.NotifyContext + buildinfo）
+└─ omf-docgen                           # 文档与动态 CLI 命令树生成器
 internal/
-├─ cli                                  # 命令树、参数解析、输出格式化、管道断管保护
+├─ cli                                  # 命令树、参数解析、契约 v2 输出、管道断管保护
+├─ rpc                                  # 本地 IPC（Named Pipe / UDS）+ HTTP/1.1+h2c JSON-RPC 2.0
 ├─ app                                  # 跨模块写事务编排、宿主机平台/轨道门禁、唯一 DataRoot 锁持有者
 ├─ feature/
 │  ├─ detect                            # FFmpeg 三件套发现、去重与校验
@@ -63,10 +73,10 @@ internal/
 │  ├─ doctor                            # 安装与运行基线健康检查
 │  └─ selfupdate                        # 4 平台 CLI 原子自更新与崩溃恢复
 ├─ infra/
-│  ├─ cache / checksum / config / ffexec / fsatomic
+│  ├─ cache / checksum / ffexec / fsatomic
 │  └─ lock / logging / netpolicy / output / paths / platform
 ├─ core/
-│  └─ buildinfo / contracts / errors / model
+│  └─ buildinfo / contracts / contractv2 / errors / model
 └─ testutil                             # 仅测试使用（fake FFmpeg 等）
 ```
 
@@ -109,7 +119,8 @@ internal/
 | `core/model` | CLI JSON DTO、结果载荷、schema 名称 | 零内部依赖；通过拷贝函数提供能力元数据而不依赖 `capabilities` |
 | `core/contracts` | 命令和数据 schema、错误码及样例校验 | 不依赖 CLI，不反向依赖 `feature/capabilities` |
 | `core/errors` | 稳定错误码、错误构造和错误映射 | 零内部依赖；已有错误码视为兼容数据，不随意删除 |
-| `infra/config` | TOML 配置解析、默认值与约束 | 不执行实际业务；复用 `infra/netpolicy` 校验 proxy |
+| `core/contractv2` | 契约 v2 信封/流式帧（JSON/NDJSON/CBOR）、三档投影器、动态 `--where` 引擎与 Schema/CDDL 校验 | 不依赖 CLI 或网络层 |
+| `rpc` | 本地 IPC（Windows Named Pipe / Linux UDS）与明文 HTTP/1.1+h2c JSON-RPC 2.0 服务端/客户端、CORS、并发限流与优雅退出 | macOS 仅支持客户端；复用 CLI 执行器，不绕过安全门禁 |
 | `infra/logging` | slog / tint 设置、context logger | 日志写 stderr；禁止敏感 token / header 泄露 |
 | `infra/output` | JSON（`encoding/json/v2`）、`go-pretty` 表格、`mpb/v8` TTY 进度输出实现 | 零内部依赖；进度接口由 `download` / `selfupdate` 各自定义 |
 | `core/buildinfo` | 编译注入的版本、commit、构建时间 | 零内部依赖 |
@@ -149,11 +160,9 @@ internal/
 
 ### 5.2 配置与持久化
 
-- TOML 严格解析，拒绝未知键；
-- data-root 由 `paths` 统一解析；
-- 下载、cache、安装、journal 和 provider 配置位于确定的数据根目录；
-- 文件写入有不同语义，详见第 8 节；
-- 配置文件、provider 存储和 journal 的文件级锁不能被粗略合并为一个“原子写”函数。
+- 旧版 `config.toml` 已在 `v1.4.0-pre5` 移除，运行参数统一由 CLI 标志与环境变量控制；`providers.toml` 继续采用 TOML 严格解析。
+- data-root 由 `paths` 统一解析；下载、cache、安装、journal 和 provider 配置均位于确定的数据根目录。
+- 文件写入有不同语义，详见第 8 节；provider 存储和 journal 的文件级锁不粗略合并为一个“原子写”函数。
 
 ## 6. 进程执行模型
 
@@ -180,7 +189,6 @@ Windows 与 Linux 的进程树终止实现不同。当前文档描述的是“�
 ├─ cache/capabilities/
 ├─ journal/
 ├─ tmp/
-├─ config.toml
 └─ providers.toml
 ```
 

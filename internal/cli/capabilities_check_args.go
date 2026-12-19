@@ -54,9 +54,6 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 				return err
 			}
 			concurrency := cmd.Int("concurrency")
-			if !cmd.IsSet("concurrency") {
-				concurrency = configFrom(ctx).Capabilities.Concurrency
-			}
 			if concurrency < 0 {
 				return apperrors.New(apperrors.E7005, "--concurrency must be >= 0").
 					WithDetails(map[string]any{"concurrency": concurrency})

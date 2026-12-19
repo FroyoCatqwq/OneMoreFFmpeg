@@ -116,7 +116,7 @@
 - **高可靠下载、纯 Go 解压提速与 Shell 补全同步**：HTTP/3（QUIC）自动回退、`official` 解析重试与每日构建窗口回退、已装最新托管版自动跳过重装、
   `.part` 断点续传与 `<512 KiB/s` 低速切镜像、`completion update` 及 `update --apply` 自动刷新已安装的 5-Shell 动态补全。
 - **完整 `onemoreffmpeg.config/v1` 配置节与全局管道友好化**：
-  - 新增 `[output]`、`[network].http3`、`[cache]`、`[capabilities]`、`[preflight]`、`[update]` 配置节及 [`CONFIGURATION.md`](../../../reference/CONFIGURATION.md)；
+  - 新增 `[output]`、`[network].http3`、`[cache]`、`[capabilities]`、`[preflight]`、`[update]` 配置节及 `CONFIGURATION.md`（历史配置项，已于 `v1.4.0-pre5` 移除）；
   - 全局 `--compact` 与跨平台只读管道监听优雅适配 `jq`/`head`/`more`/`less`/`rg`/`grep`/`awk`/`cut`/`time`。
 - **工程测试体系升级**：引入 `testscript` 全模块脚本测试、隔离 `test/containers`（`testcontainers-go`）、`gotestsum`、独立 `golangci-lint` CI Gate，
   以及 Python `pytest-mock`/`syrupy`/`pyfakefs`/`pytest-benchmark`/`Faker`/`nox` 与扩展 Robot Framework 套件。

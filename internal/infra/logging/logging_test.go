@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
 )
 
 func TestParseLevel(t *testing.T) {
@@ -28,7 +26,7 @@ func TestParseLevel(t *testing.T) {
 
 func TestNewTextLogger(t *testing.T) {
 	var buf bytes.Buffer
-	logger, err := New(&buf, config.LogConfig{Level: "debug", Color: "never"})
+	logger, err := New(&buf, Config{Level: "debug", Color: "never"})
 	require.NoError(t, err)
 	logger.Debug("hello", "key", "value")
 	require.Contains(t, buf.String(), "hello")
@@ -37,7 +35,7 @@ func TestNewTextLogger(t *testing.T) {
 
 func TestNewJSONLogger(t *testing.T) {
 	var buf bytes.Buffer
-	logger, err := New(&buf, config.LogConfig{Level: "debug", JSON: true})
+	logger, err := New(&buf, Config{Level: "debug", JSON: true})
 	require.NoError(t, err)
 	logger.Debug("hello", "key", "value")
 	require.Contains(t, buf.String(), `"msg":"hello"`)

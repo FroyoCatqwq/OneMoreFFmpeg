@@ -6,7 +6,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/dustin/go-humanize"
 	urfave "github.com/urfave/cli/v3"
@@ -66,23 +65,10 @@ func preflightCommand() *urfave.Command {
 			if !quietEnabled(cmd) && (!output.IsPipedOutput(writerFor(cmd)) || isFlagSetInChain(cmd, "log-level")) {
 				progressWriter = stderrFrom(ctx)
 			}
-			cfg := configFrom(ctx)
-			pfCfg := cfg.Preflight
 			chunkMiB := cmd.Int("chunk-size-mib")
-			if !cmd.IsSet("chunk-size-mib") && pfCfg.ChunkSizeMiB > 0 {
-				chunkMiB = pfCfg.ChunkSizeMiB
-			}
 			if chunkMiB < 1 || chunkMiB > 64 {
 				return apperrors.New(apperrors.E7005, "--chunk-size-mib must be between 1 and 64").
 					WithDetails(map[string]any{"chunk_size_mib": chunkMiB})
-			}
-			var smbHealthDefaults *apppreflight.SMBHealthConfig
-			if pfCfg.SMB.MaxRTTMs > 0 || pfCfg.SMB.MaxJitterMs > 0 || pfCfg.SMB.MinMBps > 0 {
-				smbHealthDefaults = &apppreflight.SMBHealthConfig{
-					MaxP95RTTMs:       pfCfg.SMB.MaxRTTMs,
-					MaxJitterMs:       pfCfg.SMB.MaxJitterMs,
-					MinThroughputMBps: pfCfg.SMB.MinMBps,
-				}
 			}
 			var smbHealthCfg *apppreflight.SMBHealthConfig
 			maxRTT := cmd.Float64("smb-max-rtt-ms")
@@ -101,56 +87,37 @@ func preflightCommand() *urfave.Command {
 			probeTimeout := capOpts.CommandTimeout
 			if !isFlagSetInChain(cmd, "probe-timeout") {
 				probeTimeout = 0
-				if raw := strings.TrimSpace(pfCfg.Timeout); raw != "" {
-					if parsed, pErr := time.ParseDuration(raw); pErr == nil && parsed > 0 {
-						probeTimeout = parsed
-					}
-				}
 			}
 			subtitleMode := strings.TrimSpace(cmd.String("subtitle-mode"))
-			if !cmd.IsSet("subtitle-mode") && subtitleMode == "" {
-				subtitleMode = strings.TrimSpace(pfCfg.SubtitleMode)
-			}
 			subtitleFormat := strings.TrimSpace(cmd.String("subtitle-format"))
-			if !cmd.IsSet("subtitle-format") && subtitleFormat == "" {
-				subtitleFormat = strings.TrimSpace(pfCfg.SubtitleFormat)
-			}
 			verifyPlay := cmd.Bool("verify-play")
-			if !cmd.IsSet("verify-play") {
-				verifyPlay = pfCfg.VerifyPlay
-			}
 			skipHardware := cmd.Bool("no-hardware")
-			if !cmd.IsSet("no-hardware") {
-				skipHardware = pfCfg.NoHardware
-			}
 			opts := apppreflight.Options{
-				Installation:      capOpts.Installation,
-				All:               cmd.Bool("all"),
-				Scope:             strings.TrimSpace(cmd.String("scope")),
-				MediaTypes:        splitCSVTokens(cmd.StringSlice("media-type")),
-				Codec:             strings.TrimSpace(cmd.String("codec")),
-				Codecs:            codecs,
-				Decoders:          splitCSVTokens(cmd.StringSlice("decoder")),
-				HWAccels:          splitCSVTokens(cmd.StringSlice("hwaccel")),
-				Filters:           splitCSVTokens(cmd.StringSlice("filter")),
-				Format:            strings.TrimSpace(cmd.String("format")),
-				SubtitleMode:      subtitleMode,
-				SubtitleFormat:    subtitleFormat,
-				Input:             strings.TrimSpace(cmd.String("input")),
-				ChunkSizeBytes:    int64(chunkMiB) << 20,
-				StatusFilters:     splitCSVTokens(cmd.StringSlice("status")),
-				TagFilters:        splitCSVTokens(cmd.StringSlice("tag")),
-				SMBHealthDefaults: smbHealthDefaults,
-				SMBHealthConfig:   smbHealthCfg,
-				VerifyPlay:        verifyPlay,
-				Timeout:           probeTimeout,
-				MaxParallel:       pfCfg.MaxParallel,
-				Refresh:           capOpts.Refresh,
-				NoCache:           capOpts.NoCache,
-				CacheDir:          capOpts.CacheDir,
-				DataRoot:          dataRoot,
-				SkipHardware:      skipHardware,
-				ProgressWriter:    progressWriter,
+				Installation:    capOpts.Installation,
+				All:             cmd.Bool("all"),
+				Scope:           strings.TrimSpace(cmd.String("scope")),
+				MediaTypes:      splitCSVTokens(cmd.StringSlice("media-type")),
+				Codec:           strings.TrimSpace(cmd.String("codec")),
+				Codecs:          codecs,
+				Decoders:        splitCSVTokens(cmd.StringSlice("decoder")),
+				HWAccels:        splitCSVTokens(cmd.StringSlice("hwaccel")),
+				Filters:         splitCSVTokens(cmd.StringSlice("filter")),
+				Format:          strings.TrimSpace(cmd.String("format")),
+				SubtitleMode:    subtitleMode,
+				SubtitleFormat:  subtitleFormat,
+				Input:           strings.TrimSpace(cmd.String("input")),
+				ChunkSizeBytes:  int64(chunkMiB) << 20,
+				StatusFilters:   splitCSVTokens(cmd.StringSlice("status")),
+				TagFilters:      splitCSVTokens(cmd.StringSlice("tag")),
+				SMBHealthConfig: smbHealthCfg,
+				VerifyPlay:      verifyPlay,
+				Timeout:         probeTimeout,
+				Refresh:         capOpts.Refresh,
+				NoCache:         capOpts.NoCache,
+				CacheDir:        capOpts.CacheDir,
+				DataRoot:        dataRoot,
+				SkipHardware:    skipHardware,
+				ProgressWriter:  progressWriter,
 			}
 
 			runner := apppreflight.New()

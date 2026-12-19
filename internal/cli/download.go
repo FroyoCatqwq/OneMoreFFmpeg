@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 	"unicode/utf16"
 
 	urfave "github.com/urfave/cli/v3"
@@ -52,12 +51,10 @@ func downloadCommand() *urfave.Command {
 			if err := rejectOfflineResolveFlags(cmd); err != nil {
 				return err
 			}
-			cfg := configFrom(ctx)
-			maxBytes := cfg.Download.MaxBytes
+			maxBytes := defaultDownloadMaxBytes
 			if cmd.IsSet("max-bytes") {
 				maxBytes = cmd.Int64("max-bytes")
-				// Mirror config.Load's hard cap so a CLI flag cannot bypass the
-				// 8 GiB download ceiling.
+				// Hard cap so a CLI flag cannot bypass the 8 GiB download ceiling.
 				if maxBytes <= 0 || maxBytes > 8<<30 {
 					return apperrors.New(apperrors.E7005, "--max-bytes must be between 1 and 8589934592 (8 GiB)")
 				}
@@ -91,9 +88,6 @@ func downloadCommand() *urfave.Command {
 
 			directory := strings.TrimSpace(cmd.String("dir"))
 			if directory == "" {
-				directory = strings.TrimSpace(cfg.Download.Dir)
-			}
-			if directory == "" {
 				directory, err = paths.DownloadsDir()
 				if err != nil {
 					return err
@@ -106,7 +100,7 @@ func downloadCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			timeout, _ := time.ParseDuration(netCfg.Timeout)
+			timeout := netCfg.Timeout
 			// A progress bar is human output only: it goes to stderr and is
 			// disabled under --json so stdout stays a pure JSON envelope.
 			var progress download.ProgressFactory
@@ -116,14 +110,14 @@ func downloadCommand() *urfave.Command {
 					return output.NewProgress(stderr, label, total)
 				}
 			}
-			minSpeedBps, err := resolveMinSpeedBytesPerSec(cmd, cfg.Download.MinSpeedBytesPerSec())
+			minSpeedBps, err := resolveMinSpeedBytesPerSec(cmd, defaultDownloadMinSpeedBps)
 			if err != nil {
 				return err
 			}
 			instance, err := download.New(download.Options{
 				Dir:                 directory,
 				MaxBytes:            maxBytes,
-				MaxRedirects:        cfg.Download.MaxRedirects,
+				MaxRedirects:        defaultDownloadMaxRedirects,
 				MinSpeedBytesPerSec: minSpeedBps,
 				Timeout:             timeout,
 				Proxy:               netCfg.Proxy,

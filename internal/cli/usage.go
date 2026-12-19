@@ -21,8 +21,6 @@ BASICS & STRUCTURED OUTPUT (v2)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:
                                           explained by default, or FFmpeg native raw table with --raw)
-  one-more-ffmpeg --config PATH <cmd>     [DEPRECATED] TOML config path (scheduled for removal in the next prerelease;
-                                          to be redesigned and reintroduced in a future version)
   one-more-ffmpeg --proxy URL <cmd>       use http(s):// or socks5(h):// proxy (auto-detects Windows/macOS OS system
                                           proxy and Linux HTTP_PROXY/HTTPS_PROXY/ALL_PROXY/NO_PROXY; set
                                           OMF_NO_SYSTEM_PROXY=1 to bypass OS proxy lookup)
@@ -37,7 +35,7 @@ BASICS & STRUCTURED OUTPUT (v2)
 
 FFMPEG COMMAND LOGGING
   - Executed ffmpeg/ffprobe/ffplay command lines are hidden by default to keep human output clean.
-  - Enable logging (--log-level info|debug|trace, or config log.level=debug|trace) to print every
+  - Enable logging (--log-level info|debug|trace) to print every
     executed (and cached capability) FFmpeg command to stderr for direct copy-paste reproduction.
   - Under --output-format json|ndjson|cbor|cbor-seq, stderr stays clean unless --log-level is enabled.
   - Pass --quiet to suppress all non-error logs and download progress bars.
@@ -216,6 +214,12 @@ var commandSubcommands = map[string]map[string]string{
 		"refresh":            "update",
 		"uninstall":          "uninstall",
 		"detect":             "detect",
+	},
+	"client": {
+		"ping":    "ping",
+		"methods": "methods",
+		"call":    "call",
+		"exec":    "exec",
 	},
 }
 
@@ -437,6 +441,18 @@ var commandUsageSections = map[string]string{
       --no-completion-refresh   skip automatic shell completion refresh after --apply
       --recover                 recover from an interrupted update
       v2 Schema: omf.update/v2`,
+	"serve": `  one-more-ffmpeg serve [--listen local|unix://...|pipe://...|http://host:port] [--insecure-http]
+                        [--max-concurrent N] [--request-timeout 60s] [--idle-timeout DURATION] [--ready-file PATH]
+      Start the unified local IPC (Named Pipe / Unix socket) or plaintext HTTP/1.1+h2c JSON-RPC 2.0 server (Linux & Windows; macOS is client-only).
+      Plaintext TCP HTTP requires --insecure-http (or OMF_INSECURE_HTTP=1) and must NOT be exposed on the public internet.
+      Endpoints: POST /rpc (JSON-RPC 2.0 single/batch), POST /stream (live NDJSON), GET /healthz (CORS enabled for external clients).
+      Protocol: omf.rpc/v1`,
+	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|http://host:port] [--timeout 30s] <ping|methods|call|exec>
+      Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server (supported on Windows, Linux, and macOS).
+      client ping                             Check server health and metadata
+      client methods                          List supported JSON-RPC 2.0 methods
+      client call <method> [--params JSON]    Invoke any JSON-RPC 2.0 method
+      client exec [--stream] -- <args...>     Execute a OneMoreFFmpeg command remotely`,
 }
 
 func resolveUsageCommand(name string) (canonical, section string, ok bool) {

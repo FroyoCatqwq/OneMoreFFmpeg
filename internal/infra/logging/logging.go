@@ -11,8 +11,14 @@ import (
 	"github.com/lmittmann/tint"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
 )
+
+// Config configures slog output level, format, and color mode.
+type Config struct {
+	Level string
+	JSON  bool
+	Color string
+}
 
 type contextKey string
 
@@ -21,7 +27,7 @@ const (
 	verboseCommandsKey contextKey = "onemoreffmpeg.verbose_commands"
 )
 
-func New(w io.Writer, cfg config.LogConfig) (*slog.Logger, error) {
+func New(w io.Writer, cfg Config) (*slog.Logger, error) {
 	level, err := parseLevel(cfg.Level)
 	if err != nil {
 		return nil, err

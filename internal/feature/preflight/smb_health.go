@@ -44,7 +44,7 @@ func EffectiveSMBHealthConfig(override *SMBHealthConfig) SMBHealthConfig {
 }
 
 // EffectiveSMBHealthConfigWithBase resolves thresholds in precedence order:
-// explicit CLI flag (override) > OMF_SMB_* env var > config.toml (base) > built-in defaults.
+// explicit CLI flag (override) > OMF_SMB_* env var > caller base > built-in defaults.
 func EffectiveSMBHealthConfigWithBase(base, override *SMBHealthConfig) SMBHealthConfig {
 	cfg := SMBHealthConfig{
 		MaxP95RTTMs:       defaultSMBMaxP95RTTMs,

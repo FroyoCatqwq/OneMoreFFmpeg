@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	urfave "github.com/urfave/cli/v3"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
@@ -65,7 +67,43 @@ func TestErrorObjectDegradesOffContractEnvelope(t *testing.T) {
 }
 
 func TestTakesValueHasCompleteSet(t *testing.T) {
-	for _, name := range []string{"--dir", "--roots", "--max-depth", "--max-files", "--timeout", "--probe-timeout", "--config", "-c"} {
+	for _, name := range []string{"--dir", "--roots", "--max-depth", "--max-files", "--timeout", "--probe-timeout", "--log-level"} {
 		require.True(t, takesValue[name], name)
 	}
+}
+
+// TestDynamicTakesValueMatchesLiveCommandTree dynamically walks the live CLI
+// command tree and asserts that EVERY value-taking flag (and its aliases) is
+// registered in root_args.go's takesValue map so pre-parse flag scanners never
+// misinterpret a flag value as --usage or --output-format.
+func TestDynamicTakesValueMatchesLiveCommandTree(t *testing.T) {
+	root, err := New(RunOptions{Version: buildinfo.Info{Version: "test"}})
+	require.NoError(t, err)
+
+	var missing []string
+	var walk func(cmd *urfave.Command, path string)
+	walk = func(cmd *urfave.Command, path string) {
+		for _, f := range cmd.Flags {
+			if _, isBool := f.(*urfave.BoolFlag); isBool {
+				continue
+			}
+			for _, name := range f.Names() {
+				token := "--" + name
+				if len(name) == 1 {
+					token = "-" + name
+				}
+				if !takesValue[token] {
+					missing = append(missing, path+" "+token)
+				}
+			}
+		}
+		for _, sub := range cmd.Commands {
+			if sub == nil || sub.Name == "help" {
+				continue
+			}
+			walk(sub, path+" "+sub.Name)
+		}
+	}
+	walk(root, root.Name)
+	require.Empty(t, missing, "value-taking flags missing from root_args.go takesValue map")
 }

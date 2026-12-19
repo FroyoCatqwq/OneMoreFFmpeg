@@ -120,7 +120,7 @@ func validatePreflightInput(ctx context.Context, opts Options) (*validatedInput,
 			WithDetails(map[string]any{"input": rawPath})
 	}
 
-	smbHealthCfg := EffectiveSMBHealthConfigWithBase(opts.SMBHealthDefaults, opts.SMBHealthConfig)
+	smbHealthCfg := EffectiveSMBHealthConfig(opts.SMBHealthConfig)
 	var smbHealth *model.PreflightSMBHealth
 	if transport.SourceType == "smb" {
 		measured, hErr := checkSMBNetworkHealth(ctx, absPath, st.Size(), smbHealthCfg)

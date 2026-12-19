@@ -37,21 +37,17 @@ func TestAuditP1_SchemasReadmeMatchesFrozenCounts(t *testing.T) {
 	require.NoError(t, err)
 	doc := string(raw)
 
-	wantCmdCount := fmt.Sprintf("%d 个冻结命令", len(frozenCommands))
-	wantSchemaCount := fmt.Sprintf("%d 个 `data.schema`", len(frozenDataSchemas))
-	assert.Contains(t, doc, wantCmdCount, "docs/reference/schemas/README.md must match frozenCommands count")
-	assert.Contains(t, doc, wantSchemaCount, "docs/reference/schemas/README.md must match frozenDataSchemas count")
-
-	// Guard against example file list drift: every *.example.json on disk must be linked.
 	entries, err := os.ReadDir(filepath.Join(root, "docs", "reference", "schemas", "examples"))
 	require.NoError(t, err)
+	exampleCount := 0
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".example.json") {
-			continue
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".example.json") {
+			exampleCount++
 		}
-		assert.Contains(t, doc, "examples/"+entry.Name(),
-			"docs/reference/schemas/README.md is missing golden example link %q", entry.Name())
 	}
+	require.Greater(t, exampleCount, 0, "docs/reference/schemas/examples must contain archived v1 golden examples")
+	assert.Contains(t, doc, "(examples/)", "docs/reference/schemas/README.md must link to the examples/ directory")
+	assert.Contains(t, doc, fmt.Sprintf("%d 份", exampleCount), "docs/reference/schemas/README.md must match archived example count")
 }
 
 // validateNDJSONStream implements the planned v1.4 NDJSON streaming protocol

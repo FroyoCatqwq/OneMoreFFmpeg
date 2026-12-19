@@ -13,8 +13,8 @@ import (
 // argument". Both wantsV2OutputFormat (v2_output.go) and hasInDetailUsage must agree, or a
 // flag value equal to --in-detail-usage is misread as the usage request.
 var takesValue = map[string]bool{
-	"--config": true, "-c": true, "--log-level": true,
-	"--dir": true, "--roots": true, "--max-depth": true, "--max-files": true,
+	"--log-level": true,
+	"--dir":       true, "--roots": true, "--max-depth": true, "--max-files": true,
 	"--timeout": true, "--probe-timeout": true,
 	"--provider": true, "--track": true, "--target": true, "--variant": true,
 	"--linkage": true,
@@ -36,6 +36,9 @@ var takesValue = map[string]bool{
 	"--smb-max-rtt-ms": true, "--smb-max-jitter-ms": true, "--smb-min-mbps": true,
 	"--output-format": true, "--detail": true, "--where": true,
 	"--limit": true, "--cursor": true, "--output": true,
+	"--listen": true, "--max-concurrent": true,
+	"--request-timeout": true, "--idle-timeout": true, "--ready-file": true,
+	"--endpoint": true, "--params": true,
 }
 
 func isHelpToken(arg string) bool {

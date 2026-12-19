@@ -15,11 +15,12 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/google/jsonschema-go/jsonschema"
 	docs "github.com/urfave/cli-docs/v3"
+	urfave "github.com/urfave/cli/v3"
 )
 
 func main() {
 	var (
-		mode    = flag.String("mode", "markdown", "output mode: markdown|tabular|man|error-codes|v2-schemas|go-schema")
+		mode    = flag.String("mode", "markdown", "output mode: markdown|tabular|man|error-codes|v2-schemas|go-schema|cli-tree")
 		outPath = flag.String("out", "", "optional output file path (writes to stdout if empty)")
 	)
 	flag.Parse()
@@ -69,6 +70,13 @@ func main() {
 			os.Exit(1)
 		}
 		rendered = js
+	case "cli-tree":
+		treeJSON, err := renderCLITree(cmd)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "omf-docgen: cli-tree: %v\n", err)
+			os.Exit(1)
+		}
+		rendered = treeJSON
 	default:
 		fmt.Fprintf(os.Stderr, "omf-docgen: unsupported mode %q\n", *mode)
 		os.Exit(2)
@@ -134,4 +142,102 @@ func renderGoReflectedSchema() (string, error) {
 		return "", err
 	}
 	return string(raw) + "\n", nil
+}
+
+type cliFlagMeta struct {
+	Name        string   `json:"name"`
+	Aliases     []string `json:"aliases,omitempty"`
+	Type        string   `json:"type"`
+	Usage       string   `json:"usage,omitempty"`
+	Hidden      bool     `json:"hidden,omitempty"`
+	TakesValue  bool     `json:"takes_value"`
+	DefaultText string   `json:"default_text,omitempty"`
+}
+
+type cliCommandMeta struct {
+	Name        string           `json:"name"`
+	Aliases     []string         `json:"aliases,omitempty"`
+	Usage       string           `json:"usage,omitempty"`
+	Hidden      bool             `json:"hidden,omitempty"`
+	Flags       []cliFlagMeta    `json:"flags,omitempty"`
+	Subcommands []cliCommandMeta `json:"subcommands,omitempty"`
+}
+
+func renderCLITree(root *urfave.Command) (string, error) {
+	meta := extractCommandMeta(root)
+	raw, err := json.MarshalIndent(meta, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return string(raw) + "\n", nil
+}
+
+func extractCommandMeta(cmd *urfave.Command) cliCommandMeta {
+	out := cliCommandMeta{
+		Name:    cmd.Name,
+		Aliases: append([]string(nil), cmd.Aliases...),
+		Usage:   cmd.Usage,
+		Hidden:  cmd.Hidden,
+	}
+	for _, f := range cmd.Flags {
+		names := f.Names()
+		if len(names) == 0 {
+			continue
+		}
+		fm := cliFlagMeta{
+			Name: names[0],
+		}
+		if len(names) > 1 {
+			fm.Aliases = append([]string(nil), names[1:]...)
+		}
+		switch typed := f.(type) {
+		case *urfave.BoolFlag:
+			fm.Type = "bool"
+			fm.Usage = typed.Usage
+			fm.Hidden = typed.Hidden
+			fm.TakesValue = false
+		case *urfave.StringFlag:
+			fm.Type = "string"
+			fm.Usage = typed.Usage
+			fm.Hidden = typed.Hidden
+			fm.TakesValue = true
+			fm.DefaultText = typed.DefaultText
+		case *urfave.StringSliceFlag:
+			fm.Type = "string_slice"
+			fm.Usage = typed.Usage
+			fm.Hidden = typed.Hidden
+			fm.TakesValue = true
+		case *urfave.IntFlag:
+			fm.Type = "int"
+			fm.Usage = typed.Usage
+			fm.Hidden = typed.Hidden
+			fm.TakesValue = true
+		case *urfave.Int64Flag:
+			fm.Type = "int64"
+			fm.Usage = typed.Usage
+			fm.Hidden = typed.Hidden
+			fm.TakesValue = true
+		case *urfave.Float64Flag:
+			fm.Type = "float64"
+			fm.Usage = typed.Usage
+			fm.Hidden = typed.Hidden
+			fm.TakesValue = true
+		case *urfave.DurationFlag:
+			fm.Type = "duration"
+			fm.Usage = typed.Usage
+			fm.Hidden = typed.Hidden
+			fm.TakesValue = true
+		default:
+			fm.Type = fmt.Sprintf("%T", f)
+			fm.TakesValue = true
+		}
+		out.Flags = append(out.Flags, fm)
+	}
+	for _, sub := range cmd.Commands {
+		if sub == nil || sub.Name == "help" {
+			continue
+		}
+		out.Subcommands = append(out.Subcommands, extractCommandMeta(sub))
+	}
+	return out
 }

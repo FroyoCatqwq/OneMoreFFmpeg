@@ -14,7 +14,6 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/config"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
 
@@ -58,11 +57,6 @@ func compactEnabled(cmd *urfave.Command) bool {
 	root := cmd.Root()
 	if root != nil && root != cmd && root.IsSet("compact") {
 		return root.Bool("compact")
-	}
-	if root != nil && root.Metadata != nil {
-		if cfg, ok := root.Metadata["config"].(config.Config); ok {
-			return cfg.Output.Compact
-		}
 	}
 	return false
 }

@@ -92,6 +92,7 @@ const (
 	W1005 Code = "OMF-W1005"
 	W1006 Code = "OMF-W1006"
 	W1007 Code = "OMF-W1007"
+	W1008 Code = "OMF-W1008"
 )
 
 type Entry struct {
@@ -188,6 +189,7 @@ var codeInfo = map[Code]struct {
 	W1005: {"ENV_NOT_EFFECTIVE_CURRENT_PROCESS", "new PATH not effective in current process"},
 	W1006: {"NONFREE_BINARY", "nonfree binary compliance warning"},
 	W1007: {"CACHE_WRITE_FAILED", "cache write failed"},
+	W1008: {"INSECURE_PLAINTEXT_HTTP", "plaintext HTTP RPC server running without TLS encryption"},
 }
 
 func exitFor(code Code) int {

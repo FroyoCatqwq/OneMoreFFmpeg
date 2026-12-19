@@ -4,6 +4,26 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre5] - 2026-12-19
+
+### 新增（Added）
+- **合并本地 IPC 与明文 HTTP/1.1+h2c JSON-RPC 2.0 服务及客户端（`internal/rpc/`、`one-more-ffmpeg serve`、`one-more-ffmpeg client`）**：
+  - 本地 IPC：Windows Named Pipe（Authenticated Users 可读写）与 Linux Unix Domain Socket（`0o666`），支持本机跨用户连接。
+  - 明文 HTTP/1.1+h2c：需显式传 `--insecure-http` 启用，自动输出 `OMF-W1008` 安全告警（无 TLS、无鉴权，禁止直接暴露公网）。
+  - 开放跨机与跨客户端访问：开启 CORS（`Access-Control-Allow-Origin: *`），提供 `/healthz`、`/rpc`（JSON-RPC 2.0 单次与 Batch：`omf.ping` / `omf.schema` / `omf.exec`）与 `/stream`（NDJSON 流式执行）。
+  - 平台边界：macOS 仅作为客户端使用，运行 `serve` 返回 `OMF-E1001`。
+  - 补全高并发背压限流、客户端中途断连取消、半关闭/畸形大包防御与优雅退出测试（Go + Python `httpx` + `hypothesis` + `Faker`）。
+- **动态 CLI 命令树自省与 `--where` AST 属性测试底座**：
+  - 新增 `omf-docgen -mode cli-tree` 导出全量命令树元数据。
+  - 新增 Go `rapid` 与 Python `hypothesis` + `Faker` 动态属性测试（`dynamic_cli_pbt_test.go`、`filter_dynamic_pbt_test.go`、`test_dynamic_pbt_faker_e2e.py`），自动生成合法/非法参数组合与 `--where` 表达式并校验不变量。
+
+### 移除与清理（Removed & Cleaned Up）
+- **暂时移除旧版 TOML 配置文件支持**：移除 `--config` / `-c`、`config.toml`、`internal/infra/config/` 及关联配置逻辑（计划在未来版本重新设计引入）。
+- **全量代码死代码清理**：清理 `paths.ConfigFile`、`preflight.Options.SMBHealthDefaults` 等残留无用代码，全仓通过 `golangci-lint` 零告警检查。
+
+### 文档（Docs）
+- 梳理全仓文档详略分工（简明入口 vs 详细参考），精简冗余长句与过度逐文件链接（变更日志与历史示例改为目录/索引访问），并更新全部文档与 Zensical 文档站配置（默认 `master` 分支）至 `v1.4.0-pre5`。
+
 ## [1.4.0-pre4] - 2026-12-19
 
 ### 新增（Added）

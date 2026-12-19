@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.3.4` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
+> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.0-pre5` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
 >
 > **原则**：默认只读、显式写入、先备份后修改、可回滚；不做包管理器识别与共存逻辑。
 
@@ -13,9 +13,12 @@
 | `FFMPEG_DIR` | 通用 FFmpeg 根目录 | 可选写入，需显式 |
 | `GITHUB_TOKEN` / `GH_TOKEN` | GitHub API 可选 token | 只读，不持久化 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 网络代理（含 HTTP/HTTPS/SOCKS5/SOCKS5H） | 只读，不持久化 |
-| `ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` | 覆盖 `config.toml` 的代理与 GitHub 镜像加速设置 | 只读，不持久化 |
+| `ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` | 代理与 GitHub 镜像加速设置（优先于标准代理环境变量） | 只读，不持久化 |
+| `ONE_MORE_FFMPEG_GITHUB_API` / `ONE_MORE_FFMPEG_CA_PATH` | 自定义 GitHub API 端点（仅允许 HTTPS 或 loopback HTTP）与私有 CA 证书路径 | 只读，不持久化 |
 | `OMF_DISABLE_HTTP3` | 设为 `1`/`true` 时禁用直连 HTTP/3（QUIC）尝试 | 只读，不持久化 |
 | `OMF_SMB_MAX_RTT_MS` / `OMF_SMB_MAX_JITTER_MS` / `OMF_SMB_MIN_MBPS` | 覆盖 `preflight --input` 的 SMB2/SMB3 网络健康门禁阈值 | 只读，不持久化 |
+| `OMF_RPC_ENDPOINT` | 覆盖 `client` 默认连接的 RPC 端点（支持 `local` / `pipe://` / `unix://` / `http://`） | 只读，不持久化 |
+| `OMF_INSECURE_HTTP` | 设为 `1`/`true` 时允许 `serve` 启动明文 TCP HTTP 监听（等效 `--insecure-http`，输出 `OMF-W1008` 安全告警；当前版本无加密且无鉴权） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_HOME` | data root 覆盖 | 只读，本项目不写 |
 
 覆盖本项目管理的两个变量（旧值写入 journal 供回滚），不触碰其它变量。
@@ -50,19 +53,18 @@ Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_
 ├─ quarantine/<journal-id>/ # 卸载/强制重装时的隔离目录
 ├─ tmp/<journal-id>/        # 安装临时目录
 ├─ .transaction.lock        # 跨进程全局事务锁
-├─ config.toml
 └─ providers.toml
 ```
 
 规则：
 
 - `internal/infra/paths` 是唯一解析入口，命令不得自行拼接平台路径；
-- `--cache-dir`（CLI）优先于默认值；下载目录由 `[download] dir` 覆盖 `<data-root>/downloads`；
+- `--cache-dir`（CLI）优先于默认值；下载目录默认位于 `<data-root>/downloads`；
 - data root 不可判定时返回 `OMF-E9003`，不静默回退到当前工作目录；
 - Windows 不使用 `XDG_*`；Linux 不读 `LOCALAPPDATA`；
-- 配置：显式 `--config` > `<data-root>/config.toml`（存在时）> 内置默认值，详见 `CLI_SCHEMA.md` §3.1；
+- 优先级：CLI 标志 > 环境变量 > 内置默认值（旧版 `--config` / `config.toml` 已于 `v1.4.0-pre5` 移除）；
 - 自定义 provider：`<data-root>/providers.toml`，由 `provider add` 写入，`provider list` / `resolve` 读取；
-- `[network] github_api` 仅允许 https；例外：`localhost` / `127.0.0.1` / `::1` 的 http 允许用于测试与自建镜像。
+- `ONE_MORE_FFMPEG_GITHUB_API` 仅允许 https；例外：`localhost` / `127.0.0.1` / `::1` 的 http 允许用于测试与自建镜像。
 
 ---
 

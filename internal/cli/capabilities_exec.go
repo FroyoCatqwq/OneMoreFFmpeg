@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"strings"
-	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -26,24 +25,12 @@ func resolveCapabilitiesOptions(ctx context.Context, cmd *urfave.Command, comman
 	if err != nil {
 		return appcaps.Options{}, err
 	}
-	cfg := configFrom(ctx)
 	commandTimeout := detectOptions.ProbeTimeout
 	if !isFlagSetInChain(cmd, "probe-timeout") {
 		commandTimeout = 0
-		if raw := strings.TrimSpace(cfg.Capabilities.ProbeTimeout); raw != "" {
-			if parsed, pErr := time.ParseDuration(raw); pErr == nil && parsed > 0 {
-				commandTimeout = parsed
-			}
-		}
 	}
 	cacheDir := stringFlagInChain(cmd, "cache-dir")
-	if !isFlagSetInChain(cmd, "cache-dir") && cacheDir == "" {
-		cacheDir = strings.TrimSpace(cfg.Cache.Dir)
-	}
 	noCache := boolFlagInChain(cmd, "no-cache")
-	if !isFlagSetInChain(cmd, "no-cache") && !cfg.Cache.IsEnabled() {
-		noCache = true
-	}
 	return appcaps.Options{
 		Installation:   installation,
 		Refresh:        boolFlagInChain(cmd, "refresh"),

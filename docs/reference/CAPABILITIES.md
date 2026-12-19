@@ -152,7 +152,7 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 - 未指定 `--installation-id`/`--dir`/`--ffmpeg` 时自动发现已验证的 `ffmpeg`；存在多个 FFmpeg 时交互终端提示选择，非交互/CI/`--output-format json` 返回候选列表与可执行命令指引；
 - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行**默认不展示**以保持输出整洁；
 
-  仅在开启日志（`--log-level info|debug|trace` 或 `config.toml` 配置 `log.level = "debug"|"trace"`，且未指定 `--quiet`）时通过结构化日志写入 stderr（缓存命中也会记录 `exec ffmpeg (cached)`）；
+  仅在开启日志（`--log-level info|debug|trace`，且未指定 `--quiet`）时通过结构化日志写入 stderr（缓存命中也会记录 `exec ffmpeg (cached)`）；
 
   JSON 模式下可选字段 `command_line` 始终提供可复现命令且 stderr 默认保持干净；
 - 不通过 shell，参数数组直接传递；每个命令独立 timeout 与 context；stdout/stderr 分离；stdout 默认上限 8 MiB；

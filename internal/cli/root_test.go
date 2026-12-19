@@ -102,14 +102,13 @@ func TestJSONFlagBeforeCommand(t *testing.T) {
 }
 
 func TestJSONEqualsOneOnError(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "missing.toml")
-	opts, stdout, _ := testOptions("--output-format=json", "--config", missing, "version")
+	opts, stdout, _ := testOptions("--output-format=json", "--log-level", "bogus", "version")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	obj := parseV2Error(t, stdout.Bytes())
 	require.False(t, obj.OK)
-	require.Equal(t, "OMF-E7007", obj.Error.Code)
+	require.Equal(t, "OMF-E7005", obj.Error.Code)
 }
 
 func TestJSONFalseKeepsHumanOutput(t *testing.T) {
@@ -206,46 +205,6 @@ func TestIncludeFlagsRequireScan(t *testing.T) {
 	require.Equal(t, "OMF-E7001", obj.Error.Code)
 }
 
-func TestDefaultConfigAtDataRootIsLoaded(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv(paths.HomeEnv, root)
-	body := "schema = \"onemoreffmpeg.config/v1\"\n[log]\nlevel = \"bogus\"\n"
-	require.NoError(t, os.WriteFile(filepath.Join(root, "config.toml"), []byte(body), 0o644))
-
-	opts, stdout, _ := testOptions("version", "--output-format", "json", "--detail", "full")
-	code := appcli.Run(t.Context(), opts)
-	require.Equal(t, 2, code)
-
-	obj := parseV2Error(t, stdout.Bytes())
-	require.Equal(t, "OMF-E7005", obj.Error.Code)
-}
-
-func TestMissingDefaultConfigIsIgnored(t *testing.T) {
-	t.Setenv(paths.HomeEnv, t.TempDir())
-	opts, stdout, _ := testOptions("version", "--output-format", "json", "--detail", "full")
-	code := appcli.Run(t.Context(), opts)
-	require.Equal(t, 0, code)
-	require.True(t, json.Valid(stdout.Bytes()))
-}
-
-func TestExplicitEmptyConfigUsesDefaults(t *testing.T) {
-	t.Setenv(paths.HomeEnv, "relative-root")
-	opts, stdout, _ := testOptions("--config", "", "version", "--output-format", "json", "--detail", "full")
-	code := appcli.Run(t.Context(), opts)
-	require.Equal(t, 0, code)
-	require.True(t, json.Valid(stdout.Bytes()))
-}
-
-func TestRelativeDataRootOverrideIsReported(t *testing.T) {
-	t.Setenv(paths.HomeEnv, "relative-root")
-	opts, stdout, _ := testOptions("version", "--output-format", "json", "--detail", "full")
-	code := appcli.Run(t.Context(), opts)
-	require.Equal(t, 2, code)
-
-	obj := parseV2Error(t, stdout.Bytes())
-	require.Equal(t, "OMF-E7007", obj.Error.Code)
-}
-
 func TestCapabilitiesProbeTimeoutIsIndependentOfDetectBudget(t *testing.T) {
 	opts, stdout, _ := testOptions("capabilities", "--dir", filepath.Join(t.TempDir(), "missing"),
 		"--probe-timeout", "30", "--output-format", "json", "--detail", "full")
@@ -256,18 +215,10 @@ func TestCapabilitiesProbeTimeoutIsIndependentOfDetectBudget(t *testing.T) {
 	require.Equal(t, "OMF-E1001", obj.Error.Code)
 }
 
-func TestEnvProxyOverridesConfigFile(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv(paths.HomeEnv, root)
-	cfgPath := filepath.Join(root, "config.toml")
-	// Config sets a valid proxy; ONE_MORE_FFMPEG_PROXY sets an invalid scheme.
-	// If env correctly takes precedence over config.toml, resolve must reject
-	// the env proxy with OMF-E7005 instead of keeping the config.toml proxy.
-	body := "schema = \"onemoreffmpeg.config/v1\"\n[network]\nproxy = \"http://127.0.0.1:7890\"\n"
-	require.NoError(t, os.WriteFile(cfgPath, []byte(body), 0o644))
+func TestEnvProxyInvalidSchemeIsRejected(t *testing.T) {
 	t.Setenv("ONE_MORE_FFMPEG_PROXY", "ftp://invalid.proxy:21")
 
-	opts, stdout, _ := testOptions("--config", cfgPath, "resolve", "--output-format", "json", "--detail", "full")
+	opts, stdout, _ := testOptions("resolve", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 

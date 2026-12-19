@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre4" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre5" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -11,7 +11,6 @@ one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .RI [ --output " PATH" ]
 .RI [ --compact ]
 .RI [ --raw ]
-.RI [ --config " PATH (DEPRECATED)" | -c " PATH (DEPRECATED)" ]
 .RI [ --proxy " URL" ]
 .RI [ --github-mirror " MODE" ]
 .RI [ --log-level " LEVEL" ]
@@ -44,9 +43,7 @@ and
 .B ffplay
 command lines stay hidden by default; enable logging with
 .B --log-level info|debug|trace
-(or
-.B log.level = "debug"
-in config) to print reproducible commands to stderr (never under
+to print reproducible commands to stderr (never under
 .BR --quiet ).
 Regular write commands are
 dry-run by default and require
@@ -63,12 +60,10 @@ for
 .BR upgrade );
 download and capability cache writes are immediate.
 .SH CONFIGURATION
-.B [DEPRECATED]
-TOML configuration file support
+Configuration is controlled via CLI flags and environment variables (precedence: CLI flags > environment variables > built-in defaults). Legacy TOML configuration file support
 .RB ( --config / -c " and " config.toml )
-is deprecated as of v1.4 and scheduled for removal in the next prerelease (to be redesigned and reintroduced in a future version). Use CLI flags and environment variables instead.
-No configuration file means built-in defaults. The program prints nothing on
-start-up and writes no marker files. The data root
+was removed in v1.4.0-pre5 and will be redesigned in a future version.
+The program prints nothing on start-up and writes no marker files. The data root
 is controlled by
 .B ONE_MORE_FFMPEG_HOME
 and defaults to ~/.local/share/onemoreffmpeg on Linux and macOS (and %LOCALAPPDATA%\\OneMoreFFmpeg on Windows). --usage / --in-detail-usage prints
@@ -290,9 +285,6 @@ uninstall, upgrade, one-key commands, env writes and journal rollback hold a
 global data-root transaction lock
 (.transaction.lock); a busy lock exits 1 with OMF-E6009.
 .SH FILES
-.TP
-.I ONE_MORE_FFMPEG_HOME/config.toml
-Optional TOML 1.1 configuration (schema onemoreffmpeg.config/v1): [log], [output], [network] (including http3/proxy/github_mirror/ca_path), [download] (including min_speed_kib), [cache], [capabilities], [preflight] (including [preflight.smb]), and [update]. See docs/reference/CONFIGURATION.md and config.example.toml.
 .TP
 .I ONE_MORE_FFMPEG_HOME/providers.toml
 Custom providers.

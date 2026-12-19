@@ -141,8 +141,7 @@ func TestCLIUpgradeOnlineAndUninstallByDetectID(t *testing.T) {
 	defer srv.Close()
 
 	dataRoot := t.TempDir()
-	cfgTOML := fmt.Sprintf("schema = \"onemoreffmpeg.config/v1\"\n[network]\ngithub_api = %q\n", srv.URL)
-	require.NoError(t, os.WriteFile(filepath.Join(dataRoot, "config.toml"), []byte(cfgTOML), 0o644))
+	t.Setenv("ONE_MORE_FFMPEG_GITHUB_API", srv.URL)
 	t.Setenv(paths.HomeEnv, dataRoot)
 
 	// 0. Upgrade before anything is installed -> E1002.

@@ -1,6 +1,6 @@
 # 错误码注册表（v1.4 / 契约 v2）
 
-> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.0-pre4`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
+> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.0-pre5`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
 >
 > **原则**：错误码稳定、不可复用、不可静默改语义，统一用于 CLI 结构化输出（`json`/`ndjson`/`cbor`/`cbor-seq`）与日志 `code` 字段。
 
@@ -215,12 +215,12 @@ OMF-Wxxxx  警告码（不导致命令失败）
 | 编号 | 名称 | 说明 | 退出 |
 |---|---|---|---:|
 | `OMF-E7001` | `CLI_USAGE` | 子命令/参数组合非法 | 2 |
-| `OMF-E7002` | `TOML_PARSE_FAILED` | TOML 1.1 语法错误（注：`config.toml` 已在 `v1.4.0-pre4` 标记废弃） | 2 |
+| `OMF-E7002` | `TOML_PARSE_FAILED` | TOML 1.1 语法错误（用于 `providers.toml`；`config.toml` 已在 `v1.4.0-pre5` 移除） | 2 |
 | `OMF-E7003` | `SCHEMA_MISMATCH` | config/CLI 结构化契约 schema 不匹配 | 2 |
 | `OMF-E7004` | `UNKNOWN_KEY` | strict mode 拒绝未知字段 | 2 |
 | `OMF-E7005` | `INVALID_VALUE` | 类型/范围/枚举非法（含 `--output-format` / `--detail` / `--proxy` / `--github-mirror`） | 2 |
 | `OMF-E7006` | `JSON_OUTPUT_FAILED` | stdout 结构化输出序列化或写入失败；失败后不再向 stdout 追加第二个对象，只写 stderr | 1 |
-| `OMF-E7007` | `CONFIG_PATH_INVALID` | config（已废弃）/ release / providers 文件路径不存在或不可读；`ONE_MORE_FFMPEG_HOME` 非绝对路径 | 2 |
+| `OMF-E7007` | `CONFIG_PATH_INVALID` | `--release` / `providers.toml` / 私有 CA 文件路径不存在或不可读；`ONE_MORE_FFMPEG_HOME` 非绝对路径 | 2 |
 
 ---
 
@@ -246,6 +246,7 @@ OMF-Wxxxx  警告码（不导致命令失败）
 | `OMF-W1005` | `ENV_NOT_EFFECTIVE_CURRENT_PROCESS` | 当前进程无法立即看到新 PATH |
 | `OMF-W1006` | `NONFREE_BINARY` | 使用 nonfree 资产，需合规提示 |
 | `OMF-W1007` | `CACHE_WRITE_FAILED` | 能力缓存写入失败，本次结果仍返回 |
+| `OMF-W1008` | `INSECURE_PLAINTEXT_HTTP` | `serve` 以明文 HTTP 模式运行（无 TLS 加密且无鉴权；非回环监听时会输出高优先级安全告警，禁止直接暴露于公网） |
 
 警告码不改变退出码；写入 `warnings[]`。
 

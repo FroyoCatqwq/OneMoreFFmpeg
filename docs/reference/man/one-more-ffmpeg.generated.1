@@ -15,7 +15,6 @@ one-more-ffmpeg
 
 .nf
 [--compact]
-[--config|-c]=[value]
 [--cursor]=[value]
 [--detail]=[value]
 [--github-mirror]=[value]
@@ -49,9 +48,6 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 .SH GLOBAL OPTIONS
 .PP
 \fB--compact\fP: emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut) (default: false)
-
-.PP
-\fB--config, -c\fP="": [DEPRECATED: scheduled for removal in the next prerelease] TOML config path
 
 .PP
 \fB--cursor\fP="": pagination cursor for list/stream outputs
@@ -2347,3 +2343,57 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 .PP
 \fB--recover\fP: recover from a self-update interrupted by a crash (default: false)
+
+.SH serve
+.PP
+Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)
+
+.PP
+\fB--idle-timeout\fP="": optional auto-shutdown after inactivity (Go duration, e.g. 5m; disabled when empty)
+
+.PP
+\fB--insecure-http\fP: explicitly allow plaintext HTTP TCP server (development/LAN testing only; DO NOT expose on public internet) (default: false)
+
+.PP
+\fB--listen\fP="": listen endpoint: local (default Named Pipe/UDS), unix:///path, pipe://name, or http://host:port (requires --insecure-http) (default: local)
+
+.PP
+\fB--max-concurrent\fP="": maximum concurrent RPC requests (default: 16)
+
+.PP
+\fB--ready-file\fP="": atomically write JSON readiness metadata (endpoint, pid, transport) once bound
+
+.PP
+\fB--request-timeout\fP="": per-request execution timeout (Go duration, e.g. 30s, 2m) (default: 60s)
+
+.SH client
+.PP
+Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server
+
+.PP
+\fB--endpoint\fP="": server endpoint: local, unix:///path, pipe://name, or http://host:port (env: OMF_RPC_ENDPOINT) (default: local)
+
+.PP
+\fB--timeout\fP="": client request timeout (Go duration, e.g. 10s, 1m) (default: 30s)
+
+.SS ping
+.PP
+Check server health and metadata via omf.ping
+
+.SS methods
+.PP
+List RPC methods exported by the server
+
+.SS call
+.PP
+Invoke any JSON-RPC 2.0 method by name
+
+.PP
+\fB--params\fP="": JSON object passed as JSON-RPC 2.0 params
+
+.SS exec
+.PP
+Execute a OneMoreFFmpeg command on the server (pass args after --)
+
+.PP
+\fB--stream\fP: stream live NDJSON frames over POST /stream instead of buffered JSON-RPC (default: false)

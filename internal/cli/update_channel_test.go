@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"runtime"
 	"testing"
 
@@ -47,14 +45,10 @@ func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {
 	}))
 	defer api.Close()
 
-	cfgDir := t.TempDir()
-	cfgPath := filepath.Join(cfgDir, "config.toml")
-	require.NoError(t, os.WriteFile(cfgPath, []byte(
-		"schema = \"onemoreffmpeg.config/v1\"\n[network]\ngithub_api = \""+api.URL+"\"\n",
-	), 0o600))
+	t.Setenv("ONE_MORE_FFMPEG_GITHUB_API", api.URL)
 
 	// 1) Stable build default check ignores prerelease.
-	opts, out, _ := testOptions("--config", cfgPath, "update", "--output-format", "json", "--detail", "full")
+	opts, out, _ := testOptions("update", "--output-format", "json", "--detail", "full")
 	opts.Version = buildinfo.Info{Version: "1.2.13"}
 	require.Equal(t, 0, appcli.Run(t.Context(), opts))
 	var env map[string]any
@@ -65,7 +59,7 @@ func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {
 	require.Equal(t, false, data["update_available"])
 
 	// 2) Stable build with --prerelease discovers v1.2.14-pre2.
-	optsPre, outPre, _ := testOptions("--config", cfgPath, "update", "--prerelease", "--output-format", "json", "--detail", "full")
+	optsPre, outPre, _ := testOptions("update", "--prerelease", "--output-format", "json", "--detail", "full")
 	optsPre.Version = buildinfo.Info{Version: "1.2.13"}
 	require.Equal(t, 0, appcli.Run(t.Context(), optsPre))
 	env = nil
@@ -77,7 +71,7 @@ func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {
 	require.Equal(t, "1.2.14-pre2", data["latest_version"])
 
 	// 3) Prerelease build (1.2.14-pre1) automatically follows prerelease channel without flags.
-	optsAutoPre, outAutoPre, _ := testOptions("--config", cfgPath, "update", "--output-format", "json", "--detail", "full")
+	optsAutoPre, outAutoPre, _ := testOptions("update", "--output-format", "json", "--detail", "full")
 	optsAutoPre.Version = buildinfo.Info{Version: "1.2.14-pre1"}
 	require.Equal(t, 0, appcli.Run(t.Context(), optsAutoPre))
 	env = nil
@@ -88,7 +82,7 @@ func TestUpdateCLIChannelAndPrereleaseFlags(t *testing.T) {
 	require.Equal(t, "1.2.14-pre2", data["latest_version"])
 
 	// 4) Human output shows channel & [prerelease] tag.
-	optsHuman, outHuman, _ := testOptions("--config", cfgPath, "update", "--channel", "pre")
+	optsHuman, outHuman, _ := testOptions("update", "--channel", "pre")
 	optsHuman.Version = buildinfo.Info{Version: "1.2.13"}
 	require.Equal(t, 0, appcli.Run(t.Context(), optsHuman))
 	require.Contains(t, outHuman.String(), "channel: prerelease")

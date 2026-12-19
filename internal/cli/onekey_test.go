@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -118,8 +117,7 @@ func TestResolveWithoutTargetDefaultsPlatformAndSucceeds(t *testing.T) {
 	defer srv.Close()
 
 	dataRoot := t.TempDir()
-	cfgTOML := fmt.Sprintf("schema = \"onemoreffmpeg.config/v1\"\n[network]\ngithub_api = %q\n", srv.URL)
-	require.NoError(t, os.WriteFile(filepath.Join(dataRoot, "config.toml"), []byte(cfgTOML), 0o644))
+	t.Setenv("ONE_MORE_FFMPEG_GITHUB_API", srv.URL)
 	t.Setenv(paths.HomeEnv, dataRoot)
 
 	opts, stdout, stderr := testOptions("resolve", "--output-format", "json", "--detail", "full")
@@ -230,8 +228,7 @@ func TestOneKeyOnlineFlowDownloadInstallForceNonfreeAndRollback(t *testing.T) {
 	defer srv.Close()
 
 	dataRoot := t.TempDir()
-	cfgTOML := fmt.Sprintf("schema = \"onemoreffmpeg.config/v1\"\n[network]\ngithub_api = %q\n", srv.URL)
-	require.NoError(t, os.WriteFile(filepath.Join(dataRoot, "config.toml"), []byte(cfgTOML), 0o644))
+	t.Setenv("ONE_MORE_FFMPEG_GITHUB_API", srv.URL)
 	t.Setenv(paths.HomeEnv, dataRoot)
 
 	// 1. Full online one-key-install-ffmpeg (resolve -> download -> extract -> install).
@@ -352,8 +349,7 @@ func TestOneKeyAlreadyInstalledSkipsDownloadEvenWithoutCachedArchive(t *testing.
 	srvURL = srv.URL
 
 	dataRoot := t.TempDir()
-	cfgTOML := fmt.Sprintf("schema = \"onemoreffmpeg.config/v1\"\n[network]\ngithub_api = %q\n", srv.URL)
-	require.NoError(t, os.WriteFile(filepath.Join(dataRoot, "config.toml"), []byte(cfgTOML), 0o644))
+	t.Setenv("ONE_MORE_FFMPEG_GITHUB_API", srv.URL)
 	t.Setenv(paths.HomeEnv, dataRoot)
 
 	// 1. Initial install downloads archive once.

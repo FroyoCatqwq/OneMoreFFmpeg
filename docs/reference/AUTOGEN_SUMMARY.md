@@ -87,6 +87,7 @@ cog.out(out)
 | `OMF-W1005` | `ENV_NOT_EFFECTIVE_CURRENT_PROCESS` | 警告 | `0` | new PATH not effective in current process |
 | `OMF-W1006` | `NONFREE_BINARY` | 警告 | `0` | nonfree binary compliance warning |
 | `OMF-W1007` | `CACHE_WRITE_FAILED` | 警告 | `0` | cache write failed |
+| `OMF-W1008` | `INSECURE_PLAINTEXT_HTTP` | 警告 | `0` | plaintext HTTP RPC server running without TLS encryption |
 <!-- [[[end]]] -->
 
 ## 2. Data Contract v2 契约标识符清单（源：`internal/core/contractv2/schema.go`）

@@ -46,11 +46,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			if cmd.Bool("recover") && (cmd.Bool("apply") || cmd.Bool("check")) {
 				return apperrors.New(apperrors.E1001, "--recover cannot be combined with --apply or --check")
 			}
-			cfg := configFrom(ctx)
 			rawChannel := cmd.String("channel")
-			if !cmd.IsSet("channel") && !cmd.Bool("prerelease") && !cmd.Bool("recover") && rawChannel == "" {
-				rawChannel = strings.TrimSpace(cfg.Update.Channel)
-			}
 			normChannel, err := selfupdate.NormalizeChannel(rawChannel)
 			if err != nil {
 				return err
@@ -69,7 +65,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 			if err != nil {
 				return err
 			}
-			timeout, _ := time.ParseDuration(netCfg.Timeout)
+			timeout := netCfg.Timeout
 			httpClient, err := netpolicy.NewHTTPClientWithConfig(timeout, netCfg.Proxy, netCfg.CAPath, netCfg.HTTP3Enabled())
 			if err != nil {
 				return err
@@ -167,10 +163,7 @@ func updateCommand(info buildinfo.Info) *urfave.Command {
 					warnToStderr(ctx)("windows self-alias refresh warning: " + syncErr.Error())
 				}
 			}
-			shouldRefreshCompletions := cfg.Update.ShouldRefreshCompletions()
-			if cmd.IsSet("no-completion-refresh") {
-				shouldRefreshCompletions = !cmd.Bool("no-completion-refresh")
-			}
+			shouldRefreshCompletions := !cmd.Bool("no-completion-refresh")
 			if shouldRefreshCompletions {
 				refreshedShells, reloadHint, warnMsg := refreshCompletionsAfterUpdate(ctx, exe)
 				if len(refreshedShells) > 0 {

@@ -159,7 +159,6 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			&urfave.BoolFlag{Name: "no-cache", Usage: "bypass local probe and capability caches"},
 			&urfave.BoolFlag{Name: "compact", Usage: "emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)"},
 			&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
-			&urfave.StringFlag{Name: "config", Aliases: []string{"c"}, Usage: "[DEPRECATED: scheduled for removal in the next prerelease] TOML config path"},
 			&urfave.StringFlag{Name: "proxy", Usage: "HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)"},
 			&urfave.StringFlag{Name: "github-mirror", Usage: "GitHub download acceleration: auto (default: direct + dynamic mirror pool), fast (probe mirror pool first), off, or https:// mirror URL(s)"},
 			&urfave.StringFlag{Name: "log-level", Usage: "error|warn|info|debug|trace"},
@@ -185,17 +184,19 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			oneKeyUninstallCommand(),
 			journalCommand(),
 			updateCommand(opts.Version),
+			serveCommand(opts.Version),
+			clientCommand(),
 		},
 		Before: func(ctx context.Context, cmd *urfave.Command) (context.Context, error) {
-			cfg, configPath, err := loadConfig(cmd)
-			if err != nil {
-				return ctx, err
+			logCfg := logging.Config{
+				Level: "info",
+				Color: "auto",
 			}
 			if level := cmd.String("log-level"); level != "" {
-				cfg.Log.Level = level
+				logCfg.Level = level
 			}
 			if cmd.Bool("quiet") || hasGenerateShellCompletion(opts.Args) {
-				cfg.Log.Level = "error"
+				logCfg.Level = "error"
 			}
 			if cmd.IsSet("proxy") {
 				if _, err := netpolicy.ValidateProxyURL(strings.TrimSpace(cmd.String("proxy"))); err != nil {
@@ -207,29 +208,17 @@ func New(opts RunOptions) (*urfave.Command, error) {
 					return ctx, err
 				}
 			}
-			logger, err := logging.New(opts.Stderr, cfg.Log)
+			logger, err := logging.New(opts.Stderr, logCfg)
 			if err != nil {
 				return ctx, err
-			}
-			logger.Debug("configuration loaded",
-				"config", configPath,
-				"log_level", cfg.Log.Level,
-				"log_json", cfg.Log.JSON,
-			)
-			ctx = withConfig(ctx, cfg)
-			if r := cmd.Root(); r != nil {
-				if r.Metadata == nil {
-					r.Metadata = map[string]any{}
-				}
-				r.Metadata["config"] = cfg
 			}
 			ctx = logging.WithLogger(ctx, logger)
 			// Executed FFmpeg commands stay hidden by default; only show them via
 			// the structured logger when logging is enabled (--log-level
-			// info|debug|trace or config log.level=debug|trace), never under --quiet.
+			// info|debug|trace), never under --quiet.
 			explicitLog := cmd.IsSet("log-level") || hasLogLevelFlag(opts.Args)
 			quiet := wantsQuiet(opts.Args) || quietEnabled(cmd)
-			logAtInfo := !quiet && explicitLog && cfg.Log.Level == "info"
+			logAtInfo := !quiet && explicitLog && logCfg.Level == "info"
 			ctx = context.WithValue(ctx, cmdLogInfoContextKey{}, logAtInfo)
 			ctx = logging.WithVerboseCommands(ctx, logAtInfo)
 			ctx = ffexec.WithCommandReporter(ctx, func(executable string, args []string) {

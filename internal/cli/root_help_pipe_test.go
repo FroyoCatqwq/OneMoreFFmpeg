@@ -3,7 +3,6 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -22,16 +21,15 @@ func TestHelp(t *testing.T) {
 	require.Contains(t, stdout.String(), "one-more-ffmpeg")
 }
 
-func TestMissingConfigJSONError(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "missing.toml")
-	opts, stdout, _ := testOptions("--config", missing, "version", "--output-format", "json", "--detail", "full")
+func TestInvalidLogLevelJSONError(t *testing.T) {
+	opts, stdout, _ := testOptions("--log-level", "bogus", "version", "--output-format", "json", "--detail", "full")
 	code := appcli.Run(t.Context(), opts)
 	require.Equal(t, 2, code)
 
 	obj := parseV2Error(t, stdout.Bytes())
 	require.Equal(t, "omf.error/v2", obj.Schema)
 	require.False(t, obj.OK)
-	require.Equal(t, "OMF-E7007", obj.Error.Code)
+	require.Equal(t, "OMF-E7005", obj.Error.Code)
 }
 
 func TestCapabilitiesRejectsMultipleTargetsAndNoFFmpegFound(t *testing.T) {

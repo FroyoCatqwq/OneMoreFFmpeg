@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	urfave "github.com/urfave/cli/v3"
 
@@ -93,15 +92,14 @@ func upgradeCommand() *urfave.Command {
 				return err
 			}
 
-			cfg := configFrom(ctx)
-			downloadDir := strings.TrimSpace(cfg.Download.Dir)
-			if downloadDir == "" && strings.TrimSpace(cmd.String("artifact")) == "" {
+			var downloadDir string
+			if strings.TrimSpace(cmd.String("artifact")) == "" {
 				downloadDir, err = paths.DownloadsDir()
 				if err != nil {
 					return err
 				}
 			}
-			timeout, _ := time.ParseDuration(netCfg.Timeout)
+			timeout := netCfg.Timeout
 			var progress download.ProgressFactory
 			var stage func(string)
 			var notice func(string)
@@ -121,7 +119,7 @@ func upgradeCommand() *urfave.Command {
 				}
 			}
 
-			minSpeedBps, err := resolveMinSpeedBytesPerSec(cmd, cfg.Download.MinSpeedBytesPerSec())
+			minSpeedBps, err := resolveMinSpeedBytesPerSec(cmd, defaultDownloadMinSpeedBps)
 			if err != nil {
 				return err
 			}
@@ -132,8 +130,8 @@ func upgradeCommand() *urfave.Command {
 				Release:             release,
 				ArtifactPath:        strings.TrimSpace(cmd.String("artifact")),
 				DownloadDir:         downloadDir,
-				MaxBytes:            cfg.Download.MaxBytes,
-				MaxRedirects:        cfg.Download.MaxRedirects,
+				MaxBytes:            defaultDownloadMaxBytes,
+				MaxRedirects:        defaultDownloadMaxRedirects,
 				MinSpeedBytesPerSec: minSpeedBps,
 				Timeout:             timeout,
 				Proxy:               netCfg.Proxy,

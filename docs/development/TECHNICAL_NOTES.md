@@ -123,9 +123,9 @@ Windows/Linux 可用
 - 限制重定向次数与下载大小；
 - 大文件下载超时只约束连接阶段（dial / TLS 握手 / 响应头），不设整体 `http.Client.Timeout`，避免大资产与自更新包在慢链路上被 body 读取超时中断；
 
-  代理支持 `--proxy`、`ONE_MORE_FFMPEG_PROXY`、`config.toml` 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`；
+  代理支持 `--proxy`、`ONE_MORE_FFMPEG_PROXY` 与 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`；
 
-  `ca_path` 私密 CA 透传至 resolve / download / install / update；公开 GitHub 资产支持 `gh-proxy` 镜像回退加速；
+  `ONE_MORE_FFMPEG_CA_PATH` 私密 CA 透传至 resolve / download / install / update；公开 GitHub 资产支持 `gh-proxy` 镜像回退加速；
 - 校验来源：`official` provider 读取 GitHub Release Asset 原生 `digest`（`sha256:...`）；
 
   自定义 `directory` 模式读取 `checksum.sha256`；自定义 `direct` 模式强制 `--sha256` pin（可选 `--checksums-url` 二次核对）；
