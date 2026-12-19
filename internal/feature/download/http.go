@@ -34,7 +34,7 @@ func (d *Downloader) verifyAssetChecksumsFile(ctx context.Context, checksumsURL,
 	if !netpolicy.IsCustomURL(checksumsURL) {
 		return apperrors.New(apperrors.E4001, "checksums url must be http(s)").WithDetails(map[string]any{"url": checksumsURL})
 	}
-	candidates := netpolicy.GitHubDownloadCandidates(checksumsURL, d.options.GitHubMirror)
+	candidates := d.resolveDownloadCandidates(ctx, checksumsURL)
 	var lastErr error
 	for idx, candidate := range candidates {
 		if err := ctx.Err(); err != nil {

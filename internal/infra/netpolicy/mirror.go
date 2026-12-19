@@ -8,8 +8,10 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 )
 
-// DefaultGitHubMirrors lists the built-in gh-proxy acceleration prefixes used
-// to speed up or recover public GitHub asset downloads (per gh-proxy.com/docs).
+// DefaultGitHubMirrors holds the minimal offline bootstrap fallback used ONLY
+// when live mirror discovery (git.hiwiki.org / api.akams.cn) is unreachable or
+// bypassed in offline unit tests. Production downloads dynamically discover and
+// latency-rank mirrors on the user's current network via ResolveDynamicGitHubCandidates.
 // Every downloaded artifact is still verified end-to-end against its pinned
 // SHA-256 digest; mirrors never receive API tokens.
 var DefaultGitHubMirrors = []string{
@@ -20,6 +22,7 @@ var DefaultGitHubMirrors = []string{
 // ValidateGitHubMirror checks a github_mirror setting.
 // Allowed values:
 //   - "", "auto": try direct URL first, fall back to DefaultGitHubMirrors on failure
+//   - "fast": concurrently probe DefaultGitHubMirrors by latency and try fastest mirror first
 //   - "gh-proxy", "proxy", "on": try DefaultGitHubMirrors first, fall back to direct
 //   - "off", "none", "direct": direct URL only (disable mirror acceleration)
 //   - one or more comma-separated strict URLs (https://, or loopback http:// for tests)
@@ -29,7 +32,7 @@ func ValidateGitHubMirror(raw string) error {
 		return nil
 	}
 	switch strings.ToLower(trimmed) {
-	case "auto", "off", "none", "direct", "gh-proxy", "proxy", "on":
+	case "auto", "fast", "off", "none", "direct", "gh-proxy", "proxy", "on":
 		return nil
 	}
 	count := 0
@@ -39,7 +42,7 @@ func ValidateGitHubMirror(raw string) error {
 			continue
 		}
 		if err := ValidateStrictURL(item); err != nil {
-			return apperrors.New(apperrors.E7005, "github_mirror must be auto, gh-proxy, off, or comma-separated https:// URLs")
+			return apperrors.New(apperrors.E7005, "github_mirror must be auto, fast, gh-proxy, off, or comma-separated https:// URLs")
 		}
 		count++
 	}
@@ -72,9 +75,30 @@ func IsGitHubDownloadURL(rawURL string) bool {
 	}
 }
 
+// NormalizeMirrorBase normalizes a gh-proxy mirror base URL using Go 1.27's
+// (*net/url.URL).Clone(), stripping query strings, fragments, and trailing slashes
+// so prefixing never produces malformed paths like ".../go/xxx/https://...".
+func NormalizeMirrorBase(mirrorBase string) string {
+	trimmed := strings.TrimSpace(mirrorBase)
+	if trimmed == "" {
+		return ""
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed == nil || parsed.Scheme == "" || parsed.Host == "" {
+		return strings.TrimRight(trimmed, "/")
+	}
+	cloned := parsed.Clone()
+	cloned.RawQuery = ""
+	cloned.Fragment = ""
+	cloned.RawFragment = ""
+	cloned.Path = strings.TrimRight(cloned.Path, "/")
+	cloned.RawPath = ""
+	return strings.TrimRight(cloned.String(), "/")
+}
+
 // FormatMirrorURL prefixes targetURL with a gh-proxy style reverse-proxy base.
 func FormatMirrorURL(mirrorBase, targetURL string) string {
-	base := strings.TrimRight(strings.TrimSpace(mirrorBase), "/")
+	base := NormalizeMirrorBase(mirrorBase)
 	target := strings.TrimSpace(targetURL)
 	if base == "" {
 		return target
@@ -107,7 +131,7 @@ func githubDownloadCandidatesWithDefaults(rawURL, mirrorSetting string, defaults
 			out = appendUnique(out, FormatMirrorURL(m, target))
 		}
 		return out
-	case "gh-proxy", "proxy", "on":
+	case "fast", "gh-proxy", "proxy", "on":
 		var out []string
 		for _, m := range defaults {
 			out = appendUnique(out, FormatMirrorURL(m, target))

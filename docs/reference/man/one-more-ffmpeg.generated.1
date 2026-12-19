@@ -1,0 +1,2371 @@
+.nh
+.TH one-more-ffmpeg 1
+
+.SH NAME
+.PP
+one-more-ffmpeg - Manage FFmpeg discovery, download, installation and environment
+
+
+.SH SYNOPSIS
+.PP
+one-more-ffmpeg
+
+.PP
+.RS
+
+.nf
+[--compact]
+[--config|-c]=[value]
+[--cursor]=[value]
+[--detail]=[value]
+[--github-mirror]=[value]
+[--in-detail-usage|--usage]
+[--json]
+[--limit]=[value]
+[--log-level]=[value]
+[--no-cache]
+[--output-format]=[value]
+[--output]=[value]
+[--proxy]=[value]
+[--quiet]
+[--raw]
+[--where]=[value]
+
+.fi
+.RE
+
+.PP
+\fBUsage\fP:
+
+.PP
+.RS
+
+.nf
+one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
+
+.fi
+.RE
+
+
+.SH GLOBAL OPTIONS
+.PP
+\fB--compact\fP: emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut) (default: false)
+
+.PP
+\fB--config, -c\fP="": TOML config path
+
+.PP
+\fB--cursor\fP="": pagination cursor for list/stream outputs
+
+.PP
+\fB--detail\fP="": projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)
+
+.PP
+\fB--github-mirror\fP="": GitHub download acceleration: auto (default), gh-proxy, off, or https:// mirror URL
+
+.PP
+\fB--in-detail-usage, --usage\fP: print the detailed usage guide (global, or scoped to a top-level command) (default: false)
+
+.PP
+\fB--json\fP: [DEPRECATED] write legacy v1 JSON to stdout (onemoreffmpeg.result/v1; scheduled for gradual removal in v1.4.x; prefer --output-format json) (default: false)
+
+.PP
+\fB--limit\fP="": maximum items to return for list/stream outputs (default: 0)
+
+.PP
+\fB--log-level\fP="": error|warn|info|debug|trace
+
+.PP
+\fB--no-cache\fP: bypass local probe and capability caches (default: false)
+
+.PP
+\fB--output\fP="": write output atomically to file (recommended for binary cbor/cbor-seq)
+
+.PP
+\fB--output-format\fP="": output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson across compact|standard|full)
+
+.PP
+\fB--proxy\fP="": HTTP/HTTPS/SOCKS5 proxy URL (e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080)
+
+.PP
+\fB--quiet\fP: only log errors (default: false)
+
+.PP
+\fB--raw\fP: include raw FFmpeg output fields (omitted by default) (default: false)
+
+.PP
+\fB--where\fP="": [EXPERIMENTAL] dynamic expr-lang filter against active JSON/NDJSON output fields (compact|standard|full; supports nested subfields, truthy selectors, pipes, optional chaining)
+
+
+.SH COMMANDS
+.SH version
+.PP
+show build and runtime information
+
+.SH detect
+.PP
+discover existing FFmpeg trio installations (read-only)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--no-validate\fP: skip running ffmpeg validation commands (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SH validate
+.PP
+validate one FFmpeg installation (read-only)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": validate a previously detected installation id
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--no-validate\fP: skip running ffmpeg validation commands (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SH capabilities
+.PP
+query FFmpeg capabilities from a detected or specified installation
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter list entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--help-topic\fP="": query only one FFmpeg help topic: basic|common|long|full|formats|format=|decoder=|encoder=|filter=|muxer=|demuxer=|bsf=|protocol=|common-args=-|common-args=[-|-]
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter list entries or help options by case-insensitive substring
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--only\fP="": run and output only one list: formats|muxers|demuxers|devices|decoders|encoders|codecs|filters|hwaccels|protocols|bsfs|pixel_formats|channel_layouts|sample_formats|buildconf
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS all
+.PP
+run all FFmpeg capability probes
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS list
+.PP
+query one capability list: formats|muxers|demuxers|devices|decoders|encoders|codecs|filters|hwaccels|protocols|bsfs|pixel_formats|channel_layouts|sample_formats|buildconf
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS topic, help-topic
+.PP
+query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, encoder=libx264, filter=scale)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.PP
+\fB--topic\fP="": help topic: basic|common|long|full|formats|format=|decoder=|encoder=|filter=|muxer=|demuxer=|bsf=|protocol=|common-args=-|common-args=[-|-]
+
+.SS options, common
+.PP
+query and parse common FFmpeg CLI options (basic, long, or full; default: long)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--scope\fP="": common option scope: basic|long|full (default: long)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS common-args
+.PP
+query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--help-topic, --topic\fP="": limit parameter lookup to a specific FFmpeg help topic (e.g. encoder=libx264, format=mp4, formats, long, full)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS inspect, expr
+.PP
+inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS batch
+.PP
+run multiple capability queries in one command (lists, topics, options, common-args, inspect, all)
+
+.PP
+\fB--all\fP: include the full capability set probe in the batch (default: false)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--common-args\fP="": common-args query expression (repeatable, e.g. -crf or [-bufsize|-crf])
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--fail-fast\fP: abort the batch on the first failing item instead of collecting per-item errors (default: false)
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter list entries in the batch by readable flag text or FFmpeg flag code
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--inspect\fP="": compound FFmpeg argument/filter expression to inspect (repeatable, e.g. "-vf yadif,crop=640:480")
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--list\fP="": comma-separated capability list kind(s) (repeatable, e.g. encoders,decoders)
+
+.PP
+\fB--match\fP="": filter list/topic/options entries in the batch by case-insensitive substring
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--options\fP="": comma-separated option scope(s): basic|long|full (repeatable)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.PP
+\fB--topic\fP="": comma-separated help topic(s) (repeatable, e.g. encoder=libx264,decoder=wmv3)
+
+.SS check-args, check
+.PP
+validate full or partial FFmpeg command(s) via capabilities + live dry-run probe, with fix suggestions (concurrent)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--cmd\fP="": FFmpeg command or argument snippet to check (repeatable for concurrent checking)
+
+.PP
+\fB--concurrency\fP="": maximum concurrent command checks (default: min(CPU, 8)) (default: 0)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--static-only\fP: skip live FFmpeg dry-run probe and run static capability analysis only (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS encoders
+.PP
+list supported encoders
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS decoders
+.PP
+list supported decoders
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS codecs
+.PP
+list supported codecs
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS filters
+.PP
+list supported filters
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS formats
+.PP
+list supported file formats (muxers and demuxers)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS muxers
+.PP
+list supported muxers
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS demuxers
+.PP
+list supported demuxers
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS devices
+.PP
+list supported devices
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS hwaccels
+.PP
+list supported hardware acceleration methods
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS protocols
+.PP
+list supported protocols
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS bsfs
+.PP
+list supported bitstream filters
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS pix-fmts, pixel-formats, pixel_formats
+.PP
+list supported pixel formats
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS layouts, channel-layouts, channel_layouts
+.PP
+list supported channel layouts
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS sample-fmts, sample-formats, sample_formats
+.PP
+list supported sample formats
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SS buildconf
+.PP
+list FFmpeg build configuration flags
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SH hardware
+.PP
+probe host CPU/SIMD, memory, GPUs (discrete vs integrated), and acceleration runtimes
+
+.PP
+\fB--include-virtual\fP: include virtual/software renderers (e.g. Microsoft Basic Render Driver, llvmpipe) (default: false)
+
+.PP
+\fB--no-runtime-probe\fP: skip dynamic NVML/CUDA/VAAPI/Vulkan shared-library probes (default: false)
+
+.SH preflight
+.PP
+run short-chain FFmpeg probes (declared vs runnable) and output format compatibility checks
+
+.PP
+\fB--all\fP: probe all declared non-experimental encoders (video, audio, image, subtitle) + hwaccels; with --format, probes all matching-media encoders (default: false)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--chunk-size-mib\fP="": chunk size in MiB for SMB/large input staged reads (default: 4) (default: 4)
+
+.PP
+\fB--codec\fP="": single real FFmpeg encoder to probe (video/audio/image/subtitle, e.g. h264_nvenc, h261, aac, png)
+
+.PP
+\fB--codecs, --encoder\fP="": multiple real FFmpeg encoders (comma-separated or repeatable; supports '+' combos with --format and 'all')
+
+.PP
+\fB--decoder\fP="": targeted decoder name(s) to probe (repeatable or comma-separated)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--filter\fP="": targeted filter name(s) to probe (repeatable or comma-separated)
+
+.PP
+\fB--format\fP="": output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all
+
+.PP
+\fB--hwaccel\fP="": targeted hwaccel backend(s) to probe (repeatable or comma-separated)
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--input\fP="": optional local or authenticated SMB2/SMB3 media file (mapped drive or Windows UNC; SMB1 and unmounted smb:// are rejected)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--media-type\fP="": filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle
+
+.PP
+\fB--no-cache\fP: do not read or write capability cache (default: false)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-hardware\fP: skip host hardware probing before running short-chain FFmpeg checks (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--scope\fP="": optional preset scope: hardware (all declared hwaccels & HW encoders) | all (same as --all)
+
+.PP
+\fB--smb-max-jitter-ms\fP="": maximum allowed SMB probe jitter in ms before forbidding SMB reads (default: 80, env: OMF_SMB_MAX_JITTER_MS) (default: 0)
+
+.PP
+\fB--smb-max-rtt-ms\fP="": maximum allowed SMB P95 probe latency in ms before forbidding SMB reads (default: 150, env: OMF_SMB_MAX_RTT_MS) (default: 0)
+
+.PP
+\fB--smb-min-mbps\fP="": minimum required SMB probe read throughput in MiB/s (default: 5, env: OMF_SMB_MIN_MBPS) (default: 0)
+
+.PP
+\fB--status\fP="": filter results by status (comma-separated or repeatable): supported, verified, declared_but_failed, not_declared, skipped
+
+.PP
+\fB--subtitle-format\fP="": synthetic subtitle fixture format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
+
+.PP
+\fB--subtitle-mode\fP="": subtitle verification mode for format probes: soft (default) | burn | both | none
+
+.PP
+\fB--tag\fP="": filter results by tag (comma-separated or repeatable): hwaccel, video, audio, image, subtitle, decoder, filter, encoder, format
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.PP
+\fB--verify-play\fP: additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary) (default: false)
+
+.SH provider
+.PP
+inspect and register FFmpeg release providers
+
+.SS list
+.PP
+list registered custom providers (offline)
+
+.SS add
+.PP
+register a custom direct-asset provider
+
+.PP
+\fB--apply\fP: actually write providers.toml (default is dry-run) (default: false)
+
+.PP
+\fB--checksums-url\fP="": optional https checksums url
+
+.PP
+\fB--dry-run\fP: force a preview without writing providers.toml (default: false)
+
+.PP
+\fB--id\fP="": provider id (lowercase)
+
+.PP
+\fB--license-hint\fP="": gpl|lgpl|nonfree|custom
+
+.PP
+\fB--mode\fP="": direct (default, --sha256 required) | directory (URL base, checksum.sha256 + naming convention) (default: direct)
+
+.PP
+\fB--name\fP="": software name in artifact file names (directory mode, e.g. ffmpeg)
+
+.PP
+\fB--sha256\fP="": asset sha256 pin (64 hex)
+
+.PP
+\fB--url\fP="": https asset url
+
+.SH resolve
+.PP
+resolve one provider release into a pinned asset
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH download
+.PP
+download and verify one pinned asset
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--dir\fP="": download directory (absolute)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--max-bytes\fP="": per-asset size limit (default: 0)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH install
+.PP
+extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dry-run by default)
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--apply\fP: actually install and configure PATH/env (default is dry-run) (default: false)
+
+.PP
+\fB--artifact\fP="": downloaded archive path (absolute)
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--emit-trio-lock\fP: write ffmpeg-trio.lock inside the install directory (default: false)
+
+.PP
+\fB--force\fP: replace an existing install directory (default: false)
+
+.PP
+\fB--lae-compat\fP: [DEPRECATED] also set legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--no-current\fP: do not update the current pointer (also skips env updates) (default: false)
+
+.PP
+\fB--no-env\fP: skip PATH, variable, shim and shell rc updates (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during environment setup (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profiles on POSIX (default: false)
+
+.PP
+\fB--no-variables\fP: do not set ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--system\fP: write system-level environment scope (requires Administrator/root) (default: false)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH env
+.PP
+inspect or update managed environment and PATH
+
+.SS status
+.PP
+show current pointer, PATH and key variables
+
+.SS set
+.PP
+add current/bin to user PATH and set FFmpeg variables
+
+.PP
+\fB--apply\fP: actually write (default is dry-run) (default: false)
+
+.PP
+\fB--authorize-system\fP: explicit user consent for system scope when not already elevated (default: false)
+
+.PP
+\fB--lae-compat\fP: [DEPRECATED] also set legacy LAE_FFMPEG_DIR (scheduled for removal in v1.4.x) (default: false)
+
+.PP
+\fB--no-path\fP: do not touch PATH (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not touch ~/.profile (Linux) (default: false)
+
+.PP
+\fB--no-variables\fP: do not touch FFmpeg variables (default: false)
+
+.PP
+\fB--system\fP: write system scope (HKLM / /usr/local/bin + /etc/profile.d); requires elevation (default: false)
+
+.SS unset
+.PP
+remove managed PATH entries and variables
+
+.PP
+\fB--apply\fP: actually write (default is dry-run) (default: false)
+
+.PP
+\fB--authorize-system\fP: explicit user consent for system scope when not already elevated (default: false)
+
+.PP
+\fB--lae-compat\fP: [DEPRECATED] also set legacy LAE_FFMPEG_DIR (scheduled for removal in v1.4.x) (default: false)
+
+.PP
+\fB--no-path\fP: do not touch PATH (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not touch ~/.profile (Linux) (default: false)
+
+.PP
+\fB--no-variables\fP: do not touch FFmpeg variables (default: false)
+
+.PP
+\fB--system\fP: write system scope (HKLM / /usr/local/bin + /etc/profile.d); requires elevation (default: false)
+
+.SS rollback
+.PP
+restore the previous env state from a journal id
+
+.PP
+\fB--apply\fP: actually roll back (default is dry-run) (default: false)
+
+.PP
+\fB--journal\fP="": journal id
+
+.SH doctor
+.PP
+check current pointer, trio, PATH and journals (read-only)
+
+.PP
+\fB--strict\fP: exit non-zero (OMF-E6006) when the report is unhealthy (default: false)
+
+.SH uninstall
+.PP
+remove one managed installation (defaults to current or sole install; dry-run by default)
+
+.PP
+\fB--apply\fP: actually delete (default is dry-run) (default: false)
+
+.PP
+\fB--current\fP: uninstall the active current installation (default: false)
+
+.PP
+\fB--installation-id\fP="": installation_id reported by detect or install
+
+.PP
+\fB--provider\fP="": provider id (with --release-tag)
+
+.PP
+\fB--purge\fP: permanently delete the installation instead of moving it to quarantine (cannot be rolled back) (default: false)
+
+.PP
+\fB--release\fP="": release JSON used to locate the install directory
+
+.PP
+\fB--release-tag\fP="": release tag (with --provider)
+
+.PP
+\fB--root\fP="": installation root under /apps
+
+.PP
+\fB--unset-env\fP: also unset managed PATH, variables and shims (skipped when another current install remains) (default: false)
+
+.SH upgrade
+.PP
+upgrade managed FFmpeg to the latest release (deletes old version unless --save-old)
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--artifact\fP="": downloaded archive path (absolute)
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--check\fP: only check whether a newer FFmpeg release is available (no changes) (default: false)
+
+.PP
+\fB--dry-run\fP: preview upgrade without downloading, installing, or deleting the previous version (default: false)
+
+.PP
+\fB--emit-trio-lock\fP: write ffmpeg-trio.lock inside the new install directory (default: false)
+
+.PP
+\fB--force\fP: reinstall even if the latest release matches the current asset sha256 (default: false)
+
+.PP
+\fB--installation-id\fP="": installation_id (from detect or install) to upgrade from
+
+.PP
+\fB--lae-compat\fP: [DEPRECATED] also update legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--no-env\fP: skip PATH, variable, shim and shell rc refresh (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during environment refresh (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profile on Unix (default: false)
+
+.PP
+\fB--no-variables\fP: do not update ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips online resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--root\fP="": explicit managed installation root to upgrade from (defaults to current or sole install)
+
+.PP
+\fB--save-old\fP: keep the previous FFmpeg installation directory instead of deleting it (default: false)
+
+.PP
+\fB--system\fP: write system environment scope (requires elevation) (default: false)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH one-key-install-ffmpeg, one-install, one-key-install
+.PP
+resolve, download, install FFmpeg and configure environment in one command
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--artifact\fP="": downloaded archive path (absolute)
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--dry-run\fP: preview changes without downloading, installing, or modifying environment (default: false)
+
+.PP
+\fB--emit-trio-lock\fP: write ffmpeg-trio.lock inside the install directory (default: false)
+
+.PP
+\fB--force\fP: replace an existing install directory (default: false)
+
+.PP
+\fB--lae-compat\fP: [DEPRECATED] also set legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--no-env\fP: skip PATH, variable, shim and shell rc updates (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during environment setup (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profile on Unix (default: false)
+
+.PP
+\fB--no-variables\fP: do not set ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--system\fP: write system environment scope (requires elevation) (default: false)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH one-key-uninstall-ffmpeg, one-uninstall, one-key-uninstall
+.PP
+unset environment and uninstall the active managed FFmpeg in one command
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--dry-run\fP: preview environment cleanup and uninstall without modifying files (default: false)
+
+.PP
+\fB--installation-id\fP="": installation_id reported by detect or install
+
+.PP
+\fB--lae-compat\fP: [DEPRECATED] also unset legacy LiveArchiveEncoder FFmpeg variables (scheduled for removal in v1.4.x) (default: false)
+
+.PP
+\fB--no-env\fP: skip removing PATH, variables, shims and shell rc entries (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during cleanup (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profile on Unix (default: false)
+
+.PP
+\fB--no-variables\fP: do not unset ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--purge\fP: permanently delete the installation instead of moving it to quarantine (cannot be rolled back) (default: false)
+
+.PP
+\fB--root\fP="": explicit installation root under /apps (defaults to current or sole install)
+
+.PP
+\fB--system\fP: remove system environment scope (requires elevation) (default: false)
+
+.SH journal
+.PP
+inspect and roll back install/environment transactions
+
+.SS list
+.PP
+list transaction journals
+
+.SS rollback
+.PP
+roll back one install/uninstall/env transaction
+
+.PP
+\fB--apply\fP: actually roll back (default is dry-run) (default: false)
+
+.PP
+\fB--journal\fP="": journal id
+
+.SH update
+.PP
+check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
+
+.PP
+\fB--apply\fP: actually download and install the update (default: false)
+
+.PP
+\fB--channel\fP="": release channel: stable or prerelease (default: auto; stable builds follow stable, prerelease builds follow prerelease+stable)
+
+.PP
+\fB--check\fP: only check for updates without applying (default) (default: false)
+
+.PP
+\fB--no-completion-refresh\fP: skip automatic refresh of installed shell completions after --apply (default: false)
+
+.PP
+\fB--prerelease\fP: include preview/prerelease builds (e.g. v1.2.14-pre1) alongside stable releases (default: false)
+
+.PP
+\fB--recover\fP: recover from a self-update interrupted by a crash (default: false)

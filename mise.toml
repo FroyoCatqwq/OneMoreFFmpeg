@@ -132,3 +132,48 @@ go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 govulncheck ./...
 go test -count=1 ./...
 """
+
+[tasks."docs-gen"]
+description = "Regenerate CLI reference, man page, JSON Schema docs, and Cog embedded blocks"
+run = """
+go run ./cmd/omf-docgen --mode markdown --out docs/reference/CLI_REFERENCE.md
+go run ./cmd/omf-docgen --mode man --out docs/reference/man/one-more-ffmpeg.generated.1
+uv run --python 3.15 --with-requirements docs/requirements-docs.txt jsonschema-markdown docs/reference/schemas/contract.schema.json > docs/reference/schemas/CONTRACT_SCHEMA.md
+uv run --python 3.15 --with-requirements docs/requirements-docs.txt cog -r docs/reference/AUTOGEN_SUMMARY.md
+"""
+
+[tasks."docs-check"]
+description = "Verify Cog doc drift, rumdl Markdown lint, Zensical site build, and Sybil CLI doc tests"
+run = """
+uv run --python 3.15 --with-requirements docs/requirements-docs.txt cog --check docs/reference/AUTOGEN_SUMMARY.md
+uv run --python 3.15 --with-requirements docs/requirements-docs.txt rumdl check --statistics docs/
+uv run --python 3.15 --with-requirements docs/requirements-docs.txt zensical build --clean
+uv run --python 3.15 --with-requirements test/e2e/requirements.txt pytest -v test/e2e/test_docs_sybil_e2e.py
+"""
+
+[tasks."docs-fmt"]
+description = "Auto-format Markdown docs with rumdl"
+run = "uv run --python 3.15 --with-requirements docs/requirements-docs.txt rumdl fmt docs/"
+
+[tasks."docs-build"]
+description = "Build Chinese documentation site with Zensical into site/"
+run = "uv run --python 3.15 --with-requirements docs/requirements-docs.txt zensical build --clean"
+
+[tasks."py-lint"]
+description = "Run Ruff lint/format check and Astral ty type check on Python 3.15 scripts and E2E tests"
+run = """
+uv run --python 3.15 --with-requirements test/e2e/requirements.txt ruff check scripts/ test/e2e/test_docs_sybil_e2e.py
+uv run --python 3.15 --with-requirements test/e2e/requirements.txt python -c "import subprocess, sys; args = ['ty', 'check', '--python', sys.executable]; [args.extend(['--extra-search-path', p]) for p in sys.path if 'site-packages' in p]; raise SystemExit(subprocess.call(args + ['scripts/probe_github_mirrors.py']))"
+"""
+
+[tasks."e2e-profile"]
+description = "Profile E2E tests with Python 3.15 built-in Tachyon sampling profiler (PEP 799)"
+run = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt python -m profiling.sampling run -m pytest -c test/e2e/pytest.ini test/e2e/test_docs_sybil_e2e.py"
+
+[tasks."mirror-probe"]
+description = "Live-probe built-in GitHub mirrors (git.hiwiki.org / github.akams.cn) and print fastest nodes"
+run = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt python scripts/probe_github_mirrors.py"
+
+[tasks."deps-check"]
+description = "Check latest versions of Go, PyPI, mise, and GitHub Actions dependencies"
+run = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt python scripts/check_deps_updates.py"

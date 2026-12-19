@@ -1,0 +1,11 @@
+# rumdl Markdown 规范配置（适配 OneMoreFFmpeg 中文文档）
+[global]
+disable = [
+  "MD013", # 关闭 80 字符行宽限制（中文段落与宽表格易误报）
+  "MD033", # 允许在文档中使用 HTML 注释（如 cogapp 同步标记）与 <details>
+]
+exclude = [
+  "site/**",
+  ".venv/**",
+  "dist/**",
+]

@@ -52,7 +52,7 @@ func ProxyFromEnvironment(req *http.Request) (*url.URL, error) {
 	}
 	allProxy := strings.TrimSpace(firstEnv("ALL_PROXY", "all_proxy"))
 	if allProxy == "" {
-		return nil, nil
+		return DetectSystemProxy(req)
 	}
 	if bypassNoProxy(host, effectivePort(req.URL), firstEnv("NO_PROXY", "no_proxy")) {
 		return nil, nil

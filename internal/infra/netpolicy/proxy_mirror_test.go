@@ -46,6 +46,7 @@ func TestValidateProxyURL(t *testing.T) {
 }
 
 func TestProxyFromEnvironmentSupportsAllProxyAndNoProxy(t *testing.T) {
+	t.Setenv("OMF_NO_SYSTEM_PROXY", "1")
 	t.Setenv("HTTP_PROXY", "")
 	t.Setenv("http_proxy", "")
 	t.Setenv("HTTPS_PROXY", "")
@@ -100,7 +101,7 @@ func TestNewTransportWithCAInvalidFiles(t *testing.T) {
 
 func TestValidateGitHubMirror(t *testing.T) {
 	for _, okVal := range []string{
-		"", "auto", "AUTO", "off", "none", "direct", "gh-proxy", "proxy", "on",
+		"", "auto", "AUTO", "fast", "FAST", "off", "none", "direct", "gh-proxy", "proxy", "on",
 		"https://gh-proxy.com",
 		"https://gh-proxy.com,https://hk.gh-proxy.org",
 		"http://127.0.0.1:8080",
@@ -123,21 +124,23 @@ func TestValidateGitHubMirror(t *testing.T) {
 func TestGitHubDownloadCandidates(t *testing.T) {
 	ghURL := "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
 
-	// auto: direct first, then gh-proxy.com, gh-proxy.org
+	// auto: direct first, then DefaultGitHubMirrors
 	auto := GitHubDownloadCandidates(ghURL, "auto")
-	require.Equal(t, []string{
-		ghURL,
-		"https://gh-proxy.com/" + ghURL,
-		"https://gh-proxy.org/" + ghURL,
-	}, auto)
+	expectedAuto := make([]string, 0, 1+len(DefaultGitHubMirrors))
+	expectedAuto = append(expectedAuto, ghURL)
+	for _, m := range DefaultGitHubMirrors {
+		expectedAuto = append(expectedAuto, m+"/"+ghURL)
+	}
+	require.Equal(t, expectedAuto, auto)
 
 	// gh-proxy: mirrors first, then direct
 	proxyFirst := GitHubDownloadCandidates(ghURL, "gh-proxy")
-	require.Equal(t, []string{
-		"https://gh-proxy.com/" + ghURL,
-		"https://gh-proxy.org/" + ghURL,
-		ghURL,
-	}, proxyFirst)
+	expectedProxy := make([]string, 0, 1+len(DefaultGitHubMirrors))
+	for _, m := range DefaultGitHubMirrors {
+		expectedProxy = append(expectedProxy, m+"/"+ghURL)
+	}
+	expectedProxy = append(expectedProxy, ghURL)
+	require.Equal(t, expectedProxy, proxyFirst)
 
 	// off: direct only
 	require.Equal(t, []string{ghURL}, GitHubDownloadCandidates(ghURL, "off"))

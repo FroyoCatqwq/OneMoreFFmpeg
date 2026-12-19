@@ -18,8 +18,19 @@ import (
 
 const maxResumeRetriesPerCandidate = 3
 
+func (d *Downloader) resolveDownloadCandidates(ctx context.Context, rawURL string) []string {
+	if d.options.HTTPClient != nil {
+		return netpolicy.GitHubDownloadCandidates(rawURL, d.options.GitHubMirror)
+	}
+	probeClient := &http.Client{
+		Transport: d.defaultTransport,
+		Timeout:   3 * time.Second,
+	}
+	return netpolicy.ResolveDynamicGitHubCandidates(ctx, probeClient, rawURL, d.options.GitHubMirror, 1500*time.Millisecond)
+}
+
 func (d *Downloader) download(ctx context.Context, rawURL, finalPath, expected string) error {
-	candidates := netpolicy.GitHubDownloadCandidates(rawURL, d.options.GitHubMirror)
+	candidates := d.resolveDownloadCandidates(ctx, rawURL)
 	var lastErr error
 	for idx, candidate := range candidates {
 		if err := ctx.Err(); err != nil {
