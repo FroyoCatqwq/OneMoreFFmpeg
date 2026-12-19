@@ -478,6 +478,26 @@
 
 ---
 
+## v1.4.0-pre4 — 动态镜像测速池、跨平台代理、帮助/补全大改、彻底告别 v1 与 GitHub Pages 零告警上线
+
+### 遇到的艰难与问题
+1. **硬编码 GitHub 镜像水土不服 + OS 系统代理盲区**：不同地区、不同运营商的网络下写死镜像列表动不动 502 或超时；Windows 用户开了系统代理（`Internet Settings` / WinHTTP）却没手动配 `HTTPS_PROXY` 环境变量时，直连 GitHub 照样卡死。
+2. **`--help` / `--usage` / Shell 自动补全历史欠账集中爆发**：带值参数（如 `--dir <TAB>`、`--path <TAB>`）漏写值补全分支会错误穿透出子命令和其他参数；`completion` 命令树暴露了它本身禁用的全局参数（`--output-format`/`--where`/`--proxy`/`--github-mirror`）；单位置参数子命令重复提示位置参数；`capabilities common-args -bufsize --help|--usage` 被错误重写。
+3. **正式移除 v1 `--json` 与 `--lae-compat` 触发 129 文件全仓大迁徙 + Linux 专属暗雷**：从生产代码到 Go 单测、`txtar`、Python E2E、Robot、BATS、Syrupy 快照、外部调用示例和全部文档都要彻底清干净；Windows 193 项 Pytest E2E 全绿后，切到 Arch Linux WSL2 一跑，当场抓出藏在 `@pytest.mark.skipif(os.name == "nt")` 里的 `test_env_real_e2e.py:86` 还写死着 `onemoreffmpeg.error/v1`。
+4. **GitHub Pages 首秀 404 + 24 条 Zensical 链接告警**：站点刚接上时因 Pages 源未切到 GitHub Actions 返回 404；全量检查文档站又暴露出 24 条跨 `docs/` 外链与中文标题锚点告警。
+
+### 怎么修的
+- **动态镜像测速池 + 跨平台代理识别**：彻底删除硬编码镜像列表，改为运行时从上游公开节点源动态发现并并发测速排序（`--github-mirror auto|fast|off|<urls>`，`mise run mirror-probe`）；Windows 自动识别 `Internet Settings`/WinHTTP 系统代理，macOS 自动识别 `scutil --proxy`，Linux（`sysproxy_other.go`）严格只读取标准代理环境变量（`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`）。
+- **帮助/用法/补全大改 + 全命令树审计**：重写 `completion*.go`、`usage.go`、`root_args.go`，新增 `internal/cli/help_usage_completion_audit_test.go` 自动审计全部 30+ 命令与子命令；正式移除 v1 `--json`、`--lae-compat` 与 `LAE_FFMPEG_DIR`，全栈升级到 Go 1.27.5、Python 3.15.3 及最新依赖，并新增 `mise run deps-check` 自动监测上游版本更新。
+- **文档与网页端零告警 + Windows / Arch Linux WSL2 双端实测**：修复全部 24 条 Zensical 告警（`zensical build --clean` 0 warnings），Sybil 文档实测 40 篇文档 / 11 个实时 CLI 示例 0 失败；在 Arch Linux WSL2 原生 ext4 环境下跑通 100% Go 单测 + 196 项 Pytest E2E + 14 项 Robot Framework 并修掉 `test_env_real_e2e.py` 的 v1 残余后推送 `master` 发布 `v1.4.0-pre4`。
+
+### 想骂 / 看啥不爽
+- **永远别以为 Windows E2E 全绿就等于 Linux 也全绿！** `@pytest.mark.skipif(os.name == "nt")` 下面藏着一行 `onemoreffmpeg.error/v1`，要不是老老实实在 Arch Linux WSL2 上真跑一遍，推上 CI 立刻当场红给你看。
+- **硬编码 GitHub 镜像清单根本活不过一周**：昨天还 170 ms 飞快的节点明天就 502，动态发现 + 并发测速才是长久之计。
+- **Shell 补全靠人肉抽查一两个子命令纯属幸存者偏差**：不写全命令树自动化审计单测把 30 多个命令/子命令挨个过一遍，永远有角落偷偷漏出不该出现的参数。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：
