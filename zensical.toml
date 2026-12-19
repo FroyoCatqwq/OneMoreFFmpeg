@@ -22,6 +22,7 @@ nav = [
     { "CLI 全量参考（自动生成）" = "reference/CLI_REFERENCE.md" },
     { "代码同步总览（Cog 自动生成）" = "reference/AUTOGEN_SUMMARY.md" },
     { "CLI Schema 契约（v2 / v1.4）" = "reference/CLI_SCHEMA.md" },
+    { "网络通信与 JSON-RPC 2.0" = "reference/RPC_AND_NETWORKING.md" },
     { "动态过滤 --where（实验性）" = "reference/WHERE_EXPRESSIONS.md" },
     { "错误码注册表" = "reference/ERROR_CODES.md" },
     { "能力探测参考" = "reference/CAPABILITIES.md" },

@@ -498,6 +498,27 @@
 
 ---
 
+## v1.4.0-pre5 — 告别 TOML、动态属性测试底座、统一 IPC/HTTP JSON-RPC 2.0 与跨秒时钟背刺
+
+### 遇到的艰难与问题
+1. **静态测试覆盖盲区与老代码包袱**：早期用例把命令、参数和 `--where` 表达式写死在测试里，换一种组合就容易漏出边界 bug；同时废弃的 TOML 配置（`--config` / `OMF_CONFIG`）与部分历史代码还在仓库里占位置。
+2. **本地 IPC 与跨主机 RPC 统一难题**：既要支持本机免端口通信（Windows Named Pipe / Linux UDS），又要支持跨用户、跨主机、浏览器和其他客户端连接，还得兼顾并发限流、客户端中途断连、防递归调用以及 macOS 平台限制。
+3. **文档越写越密且链接失修**：随着版本迭代，多篇文档出现大段不换行文字和冗余链接，读起来费劲，部分外链和章节路径也已失效。
+4. **GitHub Actions 跨秒边界偶发翻车**：`b23d31c` 推上 CI 后，1,108 个 Go 测试通过了 1,107 个，唯独 `TestDynamicCLIDocumentWhereComplementAndNDJSONEquivalence/hardware` 报红——`rapid` 抽中了 `collected_at == '2026-12-19T16:04:36Z'`，正向与反向 `!(pred)` 两次 CLI 调用恰好跨过整秒，导致两边同时返回 `matched=true`。
+
+### 怎么修的
+- **移除废弃 TOML + 动态命令树与 AST 属性测试**：彻底清理旧 TOML 配置链路与未使用的旧代码（`golangci-lint` 保持 `0 issues`）；落地 Go `rapid` + Python `Hypothesis` + `Faker` 动态属性测试，运行时从命令树和真实 JSON 输出动态生成 `--where` 表达式并验证补集律、交集律与 JSON/NDJSON 等价性。
+- **统一 IPC / 明文 HTTP JSON-RPC 2.0（`serve` / `client`）**：优先复用成熟库（`modelcontextprotocol/go-sdk/jsonrpc`、`Microsoft/go-winio`），落地 `internal/rpc` 与 `serve`/`client` 命令，提供 `/healthz`、`/rpc`（支持单请求、Batch 批处理与 Notification）、`/stream`（实时 NDJSON 推流）及 CORS；明文 HTTP 强制 `--insecure-http` 并输出 `OMF-W1008` 安全警告，macOS 明确收口为仅客户端，并补齐高并发与中途断连测试。
+- **根治跨秒时间戳假阳性**：在 Go（`isVolatileDocumentField`）与 Python（`_is_volatile_field`）动态属性测试中过滤 `*_at`、时间戳与耗时等易变字段，避免跨进程补集律被系统时钟跳秒误伤。
+- **文档全量重整 + 网络通信专篇**：重排精简文档并多处分词分句，修复失效链接、统一 `master` 为文档站默认分支，并新增 `docs/reference/RPC_AND_NETWORKING.md` 专篇讲透网络通信与 RPC 细节。
+
+### 想骂 / 看啥不爽
+- **动态属性测试最会挑时间搞心态：`collected_at` 跨秒边界！** 本地跑几轮全绿，推上 GitHub Actions 偏偏卡在整秒交替那一瞬间，把 `pred` 和 `!(pred)` 劈进两秒里——吐槽归吐槽，这种隐藏的时序假设早点被 CI 炸出来其实是好事。
+- **macOS 做本地/局域网服务端处处是坑**：Sequoia+ 本地网络隐私弹窗、未签名二进制应用防火墙拦截、104 字节 UDS `sun_path` 上限、多用户 IPC 隔离，与其硬刚不如干脆让 macOS 专心当客户端。
+- **这版推完代码又差点忘了更新 `DEVLOG_AND_RANTS.md`**：以后每次里程碑和重要修复提交前，先检查这篇再 `git push`！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：
