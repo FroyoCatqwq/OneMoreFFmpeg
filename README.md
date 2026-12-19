@@ -2,14 +2,14 @@
 
 > 统一管理 FFmpeg 发现、校验、下载、安装、环境变量、硬件画像与能力预检的跨平台 Go CLI。
 >
-> **当前稳定版**：`v1.3.4`（变更记录见 [`1.3.x CHANGELOG`](docs/releases/stable/1.3/CHANGELOG.md) · 全系列索引见 [`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md)）
+> **当前稳定版**：`v1.3.5`（[`1.3.x CHANGELOG`](docs/releases/stable/1.3/CHANGELOG.md)） · **最新预览版（`master`）**：`v1.4.0-pre5`（[`1.4.x CHANGELOG`](docs/releases/prerelease/1.4/CHANGELOG.md)） · **全系列索引**：[`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md)
 
 | 项目 | 说明 |
 |---|---|
 | **仓库与产物** | <https://github.com/FroyoCatqwq/OneMoreFFmpeg> · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) |
 | **支持平台** | Windows 10 1809 / Server 2019+ (`amd64`, `x86-64-v2`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14 Sonoma+ Apple Silicon (`darwin/arm64`) |
 | **默认来源** | Windows / Linux：`official`（FFmpeg-Builds `daily` 与实验性 `stable`）；macOS：`martin-riedl`（GPLv3 静态包）；均支持自定义 URL |
-| **外部契约** | 23 个冻结一级命令 / 24 个 `/v1` JSON Schema / 退出码 `0`·`1`·`2`·`130` |
+| **外部契约** | 23 个一级命令 / `/v1`（`--json` 过渡兼容）与 `v1.4` `/v2`（`--output-format json\|ndjson\|cbor\|cbor-seq` + `--where`） / 退出码 `0`·`1`·`2`·`130` |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)） |
 
 ## 快速开始
@@ -18,15 +18,15 @@
 
 ```bash
 # Linux（amd64 / arm64）或 macOS 14+ Apple Silicon（darwin-arm64）
-chmod +x one-more-ffmpeg-v1.3.4-linux-amd64
-./one-more-ffmpeg-v1.3.4-linux-amd64 one-install
-./one-more-ffmpeg-v1.3.4-linux-amd64 completion install
+chmod +x one-more-ffmpeg-v1.3.5-linux-amd64
+./one-more-ffmpeg-v1.3.5-linux-amd64 one-install
+./one-more-ffmpeg-v1.3.5-linux-amd64 completion install
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / 7)
-.\one-more-ffmpeg-v1.3.4-windows-amd64.exe one-install
-.\one-more-ffmpeg-v1.3.4-windows-amd64.exe completion install
+.\one-more-ffmpeg-v1.3.5-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.3.5-windows-amd64.exe completion install
 ```
 
 安装完成后重开终端，即可直接使用 `ffmpeg` 与 `one-more-ffmpeg`：
@@ -62,11 +62,11 @@ one-more-ffmpeg update --apply                           # 自更新 OneMoreFFmp
 |---|---|---|
 | **上手指南** | [`INSTALL.md`](docs/guides/INSTALL.md) · [`HOWTO.md`](docs/guides/HOWTO.md) | 下载校验、一键安装与最短正确流程 |
 | **详细手册** | [`USAGE.md`](docs/guides/USAGE.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) · [`INTEGRATION.md`](docs/guides/INTEGRATION.md) | 全命令教程、版本迁移与外部程序调用 |
-| **权威契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`schemas/`](docs/reference/schemas/README.md) | 23 命令 / 24 `/v1` JSON Schema / 错误码与样例 |
+| **权威契约** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](docs/reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`schemas/`](docs/reference/schemas/README.md) | 命令契约、`--where` 表达式大全、错误码与样例 |
 | **功能参考** | [`CAPABILITIES.md`](docs/reference/CAPABILITIES.md) · [`CONFIGURATION.md`](docs/reference/CONFIGURATION.md) · [`PROVIDERS.md`](docs/reference/PROVIDERS.md) | 能力规范、TOML 配置、上游渠道与自定义 URL |
 | **系统与环境** | [`SYSTEM_REQUIREMENTS.md`](docs/reference/SYSTEM_REQUIREMENTS.md) · [`ENVIRONMENT.md`](docs/reference/ENVIRONMENT.md) · [`VERSIONING.md`](docs/reference/VERSIONING.md) | 平台基线、权限/事务锁、多 Shell 细则与发布规范 |
 | **架构与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`DEVLOG_AND_RANTS.md`](docs/development/DEVLOG_AND_RANTS.md) | 分层架构、ADR、E2E 体系与踩坑录 |
-| **变更日志** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md)（按 `1.3` / `1.2` / `1.1` / `1.0` 分系列） | 统一查看各系列正式版与预览版变更 |
+| **变更日志** | [`CHANGELOG.md`](docs/releases/CHANGELOG.md)（按 `1.4` / `1.3` / `1.2` / `1.1` / `1.0` 分系列） | 统一查看各系列正式版与预览版变更 |
 
 ## 开发与验证
 

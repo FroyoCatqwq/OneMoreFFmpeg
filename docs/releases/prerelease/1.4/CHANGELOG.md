@@ -4,6 +4,22 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre5] - 2026-12-19
+
+### 改进（Changed）
+- **强化 `--where` 报错提示与数组字段引导（`internal/core/contractv2/filter_meta.go`）**：`FormatWhereHint` 自动识别命令 Schema 中的字符串数组字段（如 `encoders`、`media_types`、`channels`、`flags`、`sources` 等），在编译错误 `cause` 中直接追加 `; list fields (<fields>) use 'val' in field`，并将 `preflight` 示例与自动补全候选升级为 `format == 'avi' && 'libx264' in encoders`，帮助用户第一时间避开 `encoders == ['libx264']` 整表精确相等或未加引号标识符（`[libx264]`）的常见误区。
+
+### 文档（Docs）
+- **全面重写中文版 [`docs/reference/WHERE_EXPRESSIONS.md`](../../../reference/WHERE_EXPRESSIONS.md)**：系统整理 `expr-lang` 常用语法速查（重点说明数组成员判断 `'val' in field` 与整数组相等 `== ['val']` 的区别、`not ('val' in field)`、`len`/`any`/`all`/`count`、字符串 `contains`/`startsWith`/`endsWith`/`matches`/`in [...]`、布尔/整型/可空 `nil` 与逻辑优先级）、PowerShell/Bash 引号规范、9 个支持命令的完整字段表与多组实战示例、不支持命令清单以及 8 类高频报错对照排查表。
+- **全仓文档审计与版本对齐**：同步更新 `README.md`、`docs/README.md`、`docs/guides/USAGE.md`（清理已废弃的 `--output-format text --where` 过时示例，补齐 `preflight` 格式探测字段）、`docs/guides/HOWTO.md`、`docs/guides/INSTALL.md`、`docs/guides/MIGRATION.md`、`docs/guides/INTEGRATION.md`（新增 v1.4 契约 v2 章节）、`docs/releases/CHANGELOG.md` 与 `docs/development/DEVLOG_AND_RANTS.md`，全面消除残留的 `v1.3.4` / `v1.4.0-pre2` / `pre3` / `pre4` 过时描述。
+
+### 测试（Tests）
+- 扩充 Go 单元测试 `internal/cli/v2_human_and_completion_test.go` 与 Python 3.15 E2E 测试 `test/e2e/test_contract_v2_human_and_completion_e2e.py`，覆盖 `list fields (...) use 'val' in field` 动态提示、`preflight` `'libx264' in encoders` 补全候选以及数组表达式误写报错校验。
+
+### 升级说明（Upgrade Notes）
+- 本版本为 `v1.4.0` 第五个预览版（仅发布在 `master` 分支与 GitHub Pre-Release，`stable` 分支仍保持在 `v1.3.5`）。
+- 已有 `v1.3.x` 或 `v1.4.0-pre1/pre2/pre3/pre4` 用户可重新下载对应平台产物或执行 `one-more-ffmpeg update --prerelease --apply` 更新。
+
 ## [1.4.0-pre4] - 2026-12-18
 
 ### 修复（Fixed）

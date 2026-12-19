@@ -341,6 +341,34 @@ def test_where_unknown_field_hints_and_non_filterable_rejection(
     assert err_payload["error"]["code"] == "OMF-E1001"
     assert "available fields:" in err_payload["error"]["cause"]
     assert "channels" in err_payload["error"]["cause"]
+    assert "use `'val' in field`" in err_payload["error"]["cause"]
+
+    # Unquoted identifier inside preflight list comparison must return list-field guidance.
+    res_preflight_err = run_raw(
+        binary,
+        [
+            "preflight",
+            "--dir",
+            str(fake_trio),
+            "--no-cache",
+            "--codecs",
+            "libx264+aac",
+            "--format",
+            "avi",
+            "--output-format",
+            "ndjson",
+            "--where",
+            "format == 'avi' && encoders == [libx264]",
+        ],
+        env=env,
+    )
+    assert res_preflight_err.returncode != 0
+    preflight_frames = decode_stream(WireFormat.NDJSON, res_preflight_err.stdout)
+    assert preflight_frames[0]["type"] == "error"
+    assert preflight_frames[0]["error"]["code"] == "OMF-E1001"
+    cause = preflight_frames[0]["error"]["cause"]
+    assert "list fields (encoders, media_types) use `'val' in field`" in cause
+    assert "'libx264' in encoders" in cause
 
     # Non-filterable commands (version, capabilities all, capabilities topic) must reject --where with OMF-E1001.
     for cmd_args in [
@@ -410,7 +438,7 @@ def test_where_unknown_field_hints_and_non_filterable_rejection(
         ),
         (
             ["preflight", "--where", "", "--generate-shell-completion"],
-            ["verified == true && kind == 'encoder'", "format:", "encoders:"],
+            ["verified == true && kind == 'encoder'", "format == 'avi' && 'libx264' in encoders", "format:", "encoders:"],
         ),
         (
             ["hardware", "--where", "", "--generate-shell-completion"],

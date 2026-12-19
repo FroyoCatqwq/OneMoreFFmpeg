@@ -1,133 +1,202 @@
-# `--where` Expression Reference (`expr-lang`, v1.4+)
+# `--where` 过滤表达式参考手册（`expr-lang`，v1.4+）
 
-`one-more-ffmpeg` uses [expr-lang/expr](https://expr-lang.org/) for server-side boolean filtering via `--where "<expression>"`.
+> **文档定位**：`--where` 过滤表达式完整语法、字段表与避坑指南 · **适用版本**：`v1.4.0-pre5`（v1.4 契约 v2） · **相关文档**：[`USAGE.md`](../guides/USAGE.md) · [`MIGRATION.md`](../guides/MIGRATION.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
 
-## 1. Core Rules
-
-1. **Structured Output Only**: `--where` is **only** accepted with structured `--output-format`:
-   - `json` (`omf.*/v2` single envelope)
-   - `ndjson` (`omf.*/v2` streaming frames)
-   - `cbor` (RFC 8949 deterministic CBOR; requires `--output <file>` or piped stdout — never dumps raw binary to an interactive TTY)
-   - `cbor-seq` (RFC 8742 streaming CBOR sequence; requires `--output <file>` or piped stdout)
-2. **Human `text` Mode**: Human-readable `text` mode (the default) **rejects `--where` with `OMF-E1001`**. Use native human flags instead:
-   - `--match <substring>` (capabilities lists)
-   - `--flags <flag>` (capabilities lists, e.g. `--flags Audio`)
-   - `--status <status>` (`preflight`, e.g. `--status verified`)
-   - `--detail compact|standard|full`, `--limit N`, `--cursor <token>`, `--output <file>` still work in `text` mode.
-3. **Legacy `--json` Flag**: `--where` is rejected under legacy `--json` (`omf.*/v1`) with `OMF-E1001`; switch to `--output-format json`.
-4. **Filter-Before-Project**: `--where` always evaluates against the full canonical wire schema **before** `--detail compact|standard` trims fields and before `--limit`/`--cursor` paginates.
+`one-more-ffmpeg` 从 `v1.4` 起内置 [expr-lang/expr](https://expr-lang.org/) 表达式引擎，支持通过 `--where "<表达式>"` 在服务端直接过滤列表/流式输出。
 
 ---
 
-## 2. Shell Quoting Rules (Important!)
+## 1. 四条核心规则（必读）
 
-Always wrap the entire `--where` expression in **double quotes** (`"..."`) and use **single quotes** (`'...'`) for string literals inside the expression.
+1. **仅限结构化输出（`--output-format`）**：`--where` **只能**与以下四种 v2 结构化格式搭配使用：
+   - `--output-format json`（单包 `omf.*/v2` JSON 信封）
+   - `--output-format ndjson`（流式逐帧 JSON：`meta` → `item` → `end`）
+   - `--output-format cbor`（RFC 8949 确定性二进制 CBOR；必须配合 `--output <文件>` 或管道重定向，直接输出到交互式终端会被 `OMF-E1001` 拦截）
+   - `--output-format cbor-seq`（RFC 8742 流式 CBOR 帧序列；同样必须配合 `--output <文件>` 或管道重定向）
+2. **人类 `text` 模式不接入 `--where`**：默认文本模式（或 `--output-format text`）传入 `--where` 会直接返回 `OMF-E1001`。人类阅读请使用原生过滤参数：
+   - `--match <关键字>`（`capabilities` 列表按名称/描述匹配）
+   - `--flags <标志>`（`capabilities` 列表按标志匹配，如 `--flags Audio`）
+   - `--status <状态>`（`preflight` 按状态筛选，如 `--status verified`）
+   - 注：`--detail compact|standard|full`、`--limit N`、`--cursor <游标>`、`--output <文件>` 在人类 `text` 模式下仍然可用。
+3. **旧版 `--json`（v1）不接入 `--where`**：`--json --where ...` 会明确返回 `OMF-E1001`（不会静默忽略），请改用 `--output-format json`。
+4. **先过滤、再裁剪、最后分页**：无论 `--detail` 设为 `compact`、`standard` 还是 `full`，`--where` 始终基于该命令完整的字段集合求值，然后再按 `--detail` 裁剪输出字段，最后执行 `--limit` / `--cursor` 分页。
 
-If you omit outer quotes, your shell splits spaces and `&&` before `one-more-ffmpeg` runs, producing `OMF-E7001: unexpected positional arguments`:
+---
+
+## 2. Shell 引号规范（最常见踩坑）
+
+**必须用双引号 `"..."` 包裹整条 `--where` 表达式，表达式内部的字符串字面量用单引号 `'...'`。**
+
+如果不加外层双引号，PowerShell / Bash 会先按空格和 `&&` 把命令行切碎，导致 `one-more-ffmpeg` 收到多余位置参数并报错 `OMF-E7001: unexpected positional arguments`：
 
 ```powershell
-# WRONG (PowerShell / Bash splits on spaces and &&)
-one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --where verified == true && kind == 'encoder'
+# 错误：没加外层双引号，Shell 会把空格和 && 当成命令分隔符
+one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --where verified == true && kind == 'format'
 
-# RIGHT (PowerShell, Bash, Zsh, CMD)
+# 正确（PowerShell / Bash / Zsh / CMD 通用）
 one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --where "verified == true && kind == 'format'"
 ```
 
 ---
 
-## 3. Operators & Strict Wire Types
+## 3. `expr` 常用语法大全（含数组、字符串、逻辑、空值）
 
-Expressions are compiled against a **strict typed schema** per command (`expr.Env(schema)` + `expr.AsBool()`). Implicit type coercion is disallowed:
+`--where` 采用**严格类型编译**（`expr.Env(schema)` + `expr.AsBool()`）：
+- 表达式最终结果必须是布尔值（`bool`）；
+- **不存在隐式类型转换**（例如不能拿 `bool` 和 `1` 或 `'ok'` 比较）；
+- **所有字符串字面量都必须加单引号**（例如 `'libx264'`），不加引号会被当成字段名并报 `unknown name`。
 
-| Value Type | Valid Literals | Invalid Examples (fail with `OMF-E1001`) |
-| --- | --- | --- |
-| `bool` | `true`, `false` (or bare `verified`, `!verified`) | `verified == 1`, `verified == 'ok'`, `verified == ok` |
-| `string` | `'audio'`, `'official'` | `status == supported` (unquoted identifier) |
-| `int` / `uint64` | `0`, `4096` | `dedicated_vram_mib >= '4096'` |
-| `[]string` | `'stable' in channels`, `len(encoders) >= 2` | `channels == 'stable'` |
-| nullable `bool` (`hwaccel`, `accessible`) | `hwaccel == true`, `hwaccel != true`, `hwaccel == nil` | `hwaccel == 'true'` |
+### 3.1 数组（列表）字段语法——重点必看！
 
-Common operators:
-- Comparison: `==`, `!=`, `<`, `<=`, `>`, `>=`
-- Logical: `&&` (and), `||` (or), `!` (not)
-- String: `contains`, `startsWith`, `endsWith`, `matches` (regex)
-- Membership / length: `'item' in list_field`, `len(list_field) > 0`
+很多字段的类型是字符串数组（`[]string`），例如 `preflight` 的 `encoders` / `media_types`、`provider list` 的 `channels` / `variants` / `linkages`、`detect` 的 `sources`。
+
+**判断数组里是否包含某个元素，必须用 `'元素' in 数组字段`（元素在左，数组在右）！**
+
+```powershell
+# 假设某条探测结果的 encoders 为 ["libx264", "aac"]
+
+# ❌ 误区 1：写成 encoders == ['libx264']
+#    含义是「整个数组必须严格等于只有 1 个元素的 ['libx264']」，
+#    因为实际数组是 ["libx264", "aac"]，所以永远匹配不到（返回 0 条）！
+one-more-ffmpeg preflight --codecs libx264+aac --format avi --output-format ndjson --where "format == 'avi' && encoders == ['libx264']"
+
+# ❌ 误区 2：写成 encoders == [libx264] 或 encoders == libx264
+#    libx264 没加单引号，expr 会把它当成一个字段名，直接报错 unknown name libx264！
+
+# ❌ 误区 3：把不存在的字段写进 in 右边（如 'libx264' in decoders）
+#    preflight 没有 decoders 字段，会报 unknown name decoders，并在 cause 里列出全部可用字段。
+
+# ✅ 正确写法 1：判断数组是否包含某元素（最常用）
+one-more-ffmpeg preflight --codecs h263p+libmp3lame --codecs libx264+aac --format avi --output-format ndjson --where "format == 'avi' && 'libx264' in encoders"
+
+# ✅ 正确写法 2：判断同时包含多个元素
+one-more-ffmpeg preflight --codecs libx264+aac --format avi --output-format ndjson --where "'libx264' in encoders && 'aac' in encoders"
+
+# ✅ 正确写法 3：判断不包含某元素（not in）
+one-more-ffmpeg preflight --codecs h263p+libmp3lame --codecs libx264+aac --format avi --output-format ndjson --where "not ('h263p' in encoders)"
+
+# ✅ 正确写法 4：按数组长度或高阶谓词函数筛选（len / any / all / none / count）
+--where "len(encoders) >= 2"                              # 组合编码器数量 >= 2
+--where "any(encoders, {# startsWith 'lib'})"             # 任意一个编码器以 lib 开头
+--where "all(encoders, {# != 'h263p'})"                   # 所有编码器都不是 h263p
+--where "count(encoders, {# contains '264'}) > 0"         # 包含 264 的编码器个数 > 0
+```
+
+> 记忆口诀：**判断「包不包含」用 `'值' in 字段`；判断「整组完全一样」才用 `字段 == ['值1', '值2']`。**
+
+### 3.2 字符串常用操作
+
+| 运算符 / 写法 | 含义 | 示例 |
+|---|---|---|
+| `==` / `!=` | 精确相等 / 不相等（区分大小写） | `media_type == 'audio'`、`status != 'skipped'` |
+| `contains` | 包含子串 | `name contains '264'`、`description contains 'NVIDIA'` |
+| `startsWith` | 前缀匹配 | `name startsWith 'h264_'` |
+| `endsWith` | 后缀匹配 | `name endsWith '_nvenc'` |
+| `matches` | Go 正则表达式匹配 | `name matches '^(h264\|hevc)_'` |
+| `in [...]` | 字段值是否在指定候选集合中 | `status in ['supported', 'skipped']`、`vendor in ['nvidia', 'amd']` |
+
+### 3.3 布尔值、数字与可空字段（`nil`）
+
+| 字段类型 | 合法写法 | 常见错误写法（均报 `OMF-E1001`） |
+|---|---|---|
+| `bool` | `verified == true`、`verified == false`、简写 `verified`、`!verified` | `verified == 1`、`verified == 'ok'`、`verified == ok` |
+| `int` / `uint64` | `dedicated_vram_mib >= 4096`、`index == 0`、`probe_duration_ms < 500` | `dedicated_vram_mib >= '4096'` |
+| 可空布尔 `*bool`（如 `hwaccel`、`accessible`） | `hwaccel == true`、`hwaccel != true`、`hwaccel == nil` | `hwaccel == 'true'` |
+
+### 3.4 逻辑组合与括号优先级
+
+- 与：`&&`（或 `and`）
+- 或：`||`（或 `or`）
+- 非：`!`（或 `not`）
+- 括号：`(...)` 明确优先级，混合使用 `&&` 与 `||` 时务必加括号：
+
+```powershell
+--where "(media_type == 'video' && hwaccel == true) || name == 'libx264'"
+```
 
 ---
 
-## 4. Supported Commands (9 List Commands)
+## 4. 支持 `--where` 的 9 个命令与完整字段表
 
-### 4.1 `capabilities <kind>` (all 15 kinds)
-Applies to: `encoders`, `decoders`, `codecs`, `filters`, `formats`, `muxers`, `demuxers`, `devices`, `hwaccels`, `protocols`, `bsfs`, `pix-fmts`, `layouts`, `sample-fmts`, `buildconf`.
+所有支持 `--where` 的命令都支持 Shell 动态补全（输入 `--where <Tab>` 可直接看到可用字段与示例表达式）。
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | `string` | Capability identifier (e.g. `aac`, `libx264`, `h264_nvenc`) |
-| `kind` | `string` | Kind name (e.g. `encoders`) |
-| `media_type` | `string` | `video`, `audio`, `subtitle`, `data`, or `""` |
-| `hardware` | `string` | Hardware backend hint (if any) |
-| `hwaccel` | `*bool` | `true`, `false`, or `nil` |
-| `description` | `string` | Human description from FFmpeg |
-| `flags` | `string` | Parsed FFmpeg capability flags |
-| `raw_line` | `string` | Raw FFmpeg output line |
+### 4.1 `capabilities <kind>`（全部 15 种列表子命令）
+适用子命令：`encoders`、`decoders`、`codecs`、`filters`、`formats`、`muxers`、`demuxers`、`devices`、`hwaccels`、`protocols`、`bsfs`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`（以及 `capabilities list <kind>` / `--only <kind>`）。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `name` | `string` | 能力名称（如 `aac`、`libx264`、`h264_nvenc`） |
+| `kind` | `string` | 能力分类名（如 `encoders`） |
+| `media_type` | `string` | 媒体类型：`video`、`audio`、`subtitle`、`data` 或空字符串 `""` |
+| `hardware` | `string` | 硬件后端提示（如有） |
+| `hwaccel` | `*bool` | 是否硬件加速：`true`、`false` 或 `nil` |
+| `description` | `string` | FFmpeg 描述文本 |
+| `flags` | `string` | 解析后的可读标志字符串 |
+| `raw_line` | `string` | FFmpeg 原始输出行 |
 
 ```powershell
 one-more-ffmpeg capabilities encoders --output-format json --where "media_type == 'audio'" --limit 5
 one-more-ffmpeg capabilities encoders --output-format ndjson --where "media_type == 'video' && hwaccel == true"
-one-more-ffmpeg capabilities filters --output-format json --where "name startsWith 'scale'"
+one-more-ffmpeg capabilities filters --output-format json --where "name startsWith 'scale' || name contains 'crop'"
 ```
 
 ### 4.2 `capabilities check-args`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `index` | `int` | 0-based command index |
-| `command` | `string` | Checked FFmpeg command string |
-| `valid` | `bool` | Overall validity |
-| `static_valid` | `bool` | Static validation result |
-| `probe_status` | `string` | Runtime probe status (e.g. `passed`, `failed`, `skipped`) |
-| `mode` | `string` | Validation mode |
-| `probe_duration_ms` | `int64` | Probe runtime in milliseconds |
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `index` | `int` | 命令序号（从 `0` 开始） |
+| `command` | `string` | 被检查的 FFmpeg 命令文本 |
+| `valid` | `bool` | 总体是否合法 |
+| `static_valid` | `bool` | 静态检查是否通过 |
+| `probe_status` | `string` | 实测探测状态（如 `passed`、`failed`、`skipped`） |
+| `mode` | `string` | 检查模式 |
+| `probe_duration_ms` | `int64` | 探测耗时（毫秒） |
 
 ```powershell
 one-more-ffmpeg capabilities check-args --output-format json --where "valid == false" -- -i in.mp4 out.mp4
 ```
 
-### 4.3 `preflight` (both `checks` and `format_probes`)
+### 4.3 `preflight`（同时支持 `checks` 与 `format_probes`）
 
-When probing hardware/encoders (`--scope hardware|all`), `--where` filters `checks`. When probing container formats (`--format ... --codecs ...`), `--where` filters `format_probes`.
+- 探测硬件/编码器（`--scope hardware|all`）时，`--where` 过滤 `checks`；
+- 探测封装格式兼容性（`--format ... --codecs ...`）时，`--where` 过滤 `format_probes`。
 
-| Field | Type | Available On | Notes |
-| --- | --- | --- | --- |
-| `kind` | `string` | both | `encoder`, `hwaccel`, or `format` (for format probes) |
-| `name` | `string` | both | Check name, or container format name for format probes |
-| `backend` | `string` | checks | Hardware backend (`nvenc`, `qsv`, `vaapi`, etc.; `""` on format probes) |
-| `declared` | `bool` | both | Declared by FFmpeg build |
-| `verified` | `bool` | both | Passed live probe / round-trip verification |
-| `status` | `string` | both | `supported`, `declared_but_failed`, `not_declared`, `skipped` |
-| `failure_reason` | `string` | both | Machine-readable failure reason (if failed) |
-| `format` | `string` | format_probes | Container format (e.g. `avi`, `mp4`, `mkv`) |
-| `encoders` | `[]string` | format_probes | Tested encoders (e.g. `['h263p', 'libmp3lame']`) |
-| `media_types` | `[]string` | format_probes | Stream media types (e.g. `['video', 'audio']`) |
-| `codec_key` | `string` | format_probes | Canonical codec combo key (e.g. `h263p+mp3`) |
+| 字段 | 类型 | 适用范围 | 说明 |
+|---|---|---|---|
+| `kind` | `string` | 通用 | `encoder`、`hwaccel`，格式探测时固定为 `'format'` |
+| `name` | `string` | 通用 | 检查项名；格式探测时等于容器名（如 `'avi'`） |
+| `backend` | `string` | `checks` | 硬件后端（如 `nvenc`、`qsv`、`vaapi`；格式探测时为 `""`） |
+| `declared` | `bool` | 通用 | FFmpeg 构建是否声明支持 |
+| `verified` | `bool` | 通用 | 是否通过真实短链 / 回环验证 |
+| `status` | `string` | 通用 | `supported`、`declared_but_failed`、`not_declared`、`skipped` |
+| `failure_reason` | `string` | 通用 | 失败原因码（成功时为 `""`） |
+| `format` | `string` | `format_probes` | 容器格式名（如 `'avi'`、`'mp4'`、`'mkv'`） |
+| `encoders` | `[]string` | `format_probes` | 参与测试的编码器数组（如 `['libx264', 'aac']`，用 `'libx264' in encoders`） |
+| `media_types` | `[]string` | `format_probes` | 流媒体类型数组（如 `['video', 'audio']`，用 `'audio' in media_types`） |
+| `codec_key` | `string` | `format_probes` | 归一化编码组合键（如 `'h264+aac'`、`'h263p+mp3'`） |
 
 ```powershell
+# 筛选验证通过的格式探测
 one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --where "verified == true"
-one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format ndjson --where "format == 'avi' && 'h263p' in encoders"
+
+# 筛选 avi 容器中包含 libx264 编码器的组合（注意数组用 '值' in encoders）
+one-more-ffmpeg preflight --codecs h263p+libmp3lame --codecs libx264+aac --format avi --output-format ndjson --where "format == 'avi' && 'libx264' in encoders"
+
+# 筛选硬件预检中已实测通过的硬件编码器
 one-more-ffmpeg preflight --scope hardware --output-format json --where "verified == true && kind == 'encoder'"
 ```
 
 ### 4.4 `detect`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | `string` | Installation ID |
-| `version` | `string` | Detected FFmpeg version string |
-| `status` | `string` | `ok`, `broken`, etc. |
-| `ffmpeg` / `ffprobe` / `ffplay` | `string` | Binary paths |
-| `root_dir` | `string` | Installation root directory |
-| `sources` | `[]string` | Discovery sources (e.g. `['path']`, `['managed']`) |
-| `fingerprint` | `string` | Installation fingerprint |
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | `string` | 安装 ID |
+| `version` | `string` | 检测到的 FFmpeg 版本 |
+| `status` | `string` | 状态（如 `'ok'`、`'broken'`） |
+| `ffmpeg` / `ffprobe` / `ffplay` | `string` | 三个可执行文件路径 |
+| `root_dir` | `string` | 安装根目录 |
+| `sources` | `[]string` | 发现来源数组（如 `['path']`、`['managed']`，用 `'path' in sources`） |
+| `fingerprint` | `string` | 安装内容指纹 |
 
 ```powershell
 one-more-ffmpeg detect --output-format json --where "status == 'ok' && 'path' in sources"
@@ -135,15 +204,15 @@ one-more-ffmpeg detect --output-format json --where "status == 'ok' && 'path' in
 
 ### 4.5 `hardware`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `index` | `int` | GPU index |
-| `name` | `string` | GPU model name |
-| `vendor` | `string` | `nvidia`, `amd`, `intel`, `apple`, etc. |
-| `kind` | `string` | `discrete`, `integrated`, etc. |
-| `dedicated_vram_mib` | `uint64` | Dedicated VRAM in MiB |
-| `driver_version` | `string` | Driver version |
-| `accessible` | `*bool` | Runtime accessibility probe result |
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `index` | `int` | GPU 索引 |
+| `name` | `string` | GPU 型号名称 |
+| `vendor` | `string` | 厂商（如 `'nvidia'`、`'amd'`、`'intel'`、`'apple'`） |
+| `kind` | `string` | 显卡类型（`'discrete'` 独显、`'integrated'` 核显等） |
+| `dedicated_vram_mib` | `uint64` | 独立显存容量（MiB） |
+| `driver_version` | `string` | 驱动版本 |
+| `accessible` | `*bool` | 运行时可访问性探测结果 |
 
 ```powershell
 one-more-ffmpeg hardware --output-format json --where "vendor == 'nvidia' && dedicated_vram_mib >= 4096"
@@ -151,14 +220,14 @@ one-more-ffmpeg hardware --output-format json --where "vendor == 'nvidia' && ded
 
 ### 4.6 `provider list`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | `string` | Provider ID (`official`, `martin-riedl`, or custom) |
-| `repository` | `string` | Source repository / domain |
-| `channels` | `[]string` | Supported channels (`daily`, `stable`) |
-| `variants` | `[]string` | Supported variants (`gpl`, `lgpl`, `nonfree`) |
-| `linkages` | `[]string` | Supported linkages (`static`, `shared`) |
-| `redistributable` | `bool` | Whether builds are redistributable |
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | `string` | 渠道 ID（`'official'`、`'martin-riedl'` 或自定义 ID） |
+| `repository` | `string` | 来源仓库或域名 |
+| `channels` | `[]string` | 支持通道数组（如 `['daily', 'stable']`，用 `'stable' in channels`） |
+| `variants` | `[]string` | 支持变体数组（如 `['gpl', 'lgpl', 'nonfree']`，用 `'gpl' in variants`） |
+| `linkages` | `[]string` | 支持链接方式数组（如 `['static', 'shared']`） |
+| `redistributable` | `bool` | 是否允许再分发 |
 
 ```powershell
 one-more-ffmpeg provider list --output-format json --where "id == 'official' && 'stable' in channels"
@@ -166,25 +235,25 @@ one-more-ffmpeg provider list --output-format json --where "id == 'official' && 
 
 ### 4.7 `journal list`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | `string` | Journal record ID |
-| `action` | `string` | Operation (`install`, `uninstall`, `upgrade`, `env.set`, etc.) |
-| `status` | `string` | `pending`, `committed`, `rolled_back`, `failed` |
-| `target` | `string` | Target path or identifier |
-| `created_at` / `updated_at` | `string` | RFC 3339 timestamps |
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | `string` | 事务日志 ID |
+| `action` | `string` | 操作类型（如 `'install'`、`'uninstall'`、`'upgrade'`、`'env.set'`） |
+| `status` | `string` | 事务状态（`'pending'`、`'committed'`、`'rolled_back'`、`'failed'`） |
+| `target` | `string` | 目标路径或标识 |
+| `created_at` / `updated_at` | `string` | RFC 3339 时间戳 |
 
 ```powershell
 one-more-ffmpeg journal list --output-format json --where "status == 'pending'"
 ```
 
-### 4.8 `validate` & 4.9 `doctor`
+### 4.8 `validate` 与 4.9 `doctor`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | `string` | Check name |
-| `ok` | `bool` | Whether the check passed |
-| `detail` | `string` | Check detail message |
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `name` | `string` | 检查项名称 |
+| `ok` | `bool` | 是否通过 |
+| `detail` | `string` | 检查详情 |
 
 ```powershell
 one-more-ffmpeg doctor --output-format json --where "ok == false"
@@ -193,22 +262,26 @@ one-more-ffmpeg validate --output-format json --where "name contains 'ffmpeg'"
 
 ---
 
-## 5. Commands That Do NOT Support `--where`
+## 5. 不支持 `--where` 的命令清单
 
-All non-list commands explicitly reject `--where` with `OMF-E1001`:
-- `capabilities all`, `capabilities topic`, `capabilities options`, `capabilities common-args`, `capabilities inspect`, `capabilities batch`
-- `version`, `resolve`, `download`, `install`, `uninstall`, `upgrade`, `one-key-install-ffmpeg`, `one-key-uninstall-ffmpeg`, `update`
-- `env status`, `env set`, `env unset`, `env rollback`
+以下非列表命令传入 `--where` 会直接返回 `OMF-E1001`：
+- `capabilities all`、`capabilities topic`、`capabilities options`、`capabilities common-args`、`capabilities inspect`、`capabilities batch`
+- `version`、`resolve`、`download`、`install`、`uninstall`、`upgrade`、`one-key-install-ffmpeg`、`one-key-uninstall-ffmpeg`、`update`
+- `env status`、`env set`、`env unset`、`env rollback`
 - `provider add`
-- `journal rollback`, `journal prune`
+- `journal rollback`、`journal prune`
 - `completion *`
 
 ---
 
-## 6. Troubleshooting Common Errors
+## 6. 常见报错速查与排查
 
-- **`OMF-E7001: unexpected positional arguments`**: You forgot to wrap `--where "..."` in outer double quotes.
-- **`OMF-E1001: --where requires structured --output-format`**: You passed `--where` in human `text` mode (or legacy `--json`). Add `--output-format json` (or `ndjson`/`cbor`/`cbor-seq`), or use `--match`/`--flags`/`--status` in text mode.
-- **`OMF-E1001: compile filter ... unknown name <x>`**: Check the error's `cause` field (`available fields: ...`) or use tab-completion (`--where <TAB>`).
-- **`OMF-E1001: compile filter ... mismatched types bool and int/string`**: Use boolean literals (`true`/`false`), not `1` or `'ok'`.
-- **`OMF-E1001: refusing to write raw binary CBOR to an interactive terminal`**: Pass `--output <file>` or pipe stdout when using `--output-format cbor` or `cbor-seq`.
+| 报错信息 | 原因 | 解决方法 |
+|---|---|---|
+| `OMF-E7001: unexpected positional arguments` | `--where` 表达式未加外层双引号，被 Shell 按空格/`&&` 拆散 | 用双引号包裹整个表达式：`--where "verified == true && kind == 'format'"` |
+| `OMF-E1001: --where requires structured --output-format` | 在人类 `text` 模式或旧版 `--json` 下使用了 `--where` | 加上 `--output-format json`（或 `ndjson`/`cbor`/`cbor-seq`）；人类模式请改用 `--match`/`--flags`/`--status` |
+| `compile filter ... unknown name <x>` | 字段名拼错，或字符串值漏加单引号（如 `[libx264]`、`== ok`） | 字符串值加单引号 `'libx264'`；查看报错 `cause` 中的 `available fields` 或按 `--where <Tab>` 补全 |
+| `compile filter ... mismatched types bool and int/string` | 拿布尔字段与数字或字符串比较（如 `verified == 1`、`verified == 'ok'`） | 改为 `verified == true`、`verified == false` 或直接写 `verified` |
+| 数组条件写 `encoders == ['libx264']` 返回 0 条 | `==` 要求整个数组完全一致，而实际数组含多个元素（如 `["libx264","aac"]`） | 改为包含判断：`'libx264' in encoders` |
+| `OMF-E1001: refusing to write raw binary CBOR to an interactive terminal` | 在交互式终端直接输出 `cbor` / `cbor-seq` | 加上 `--output ./out.cbor` 或通过管道重定向给下游程序 |
+

@@ -406,6 +406,11 @@ func TestCompletionV2GlobalFlagsAcrossSubcommands(t *testing.T) {
 			args:      []string{"one-more-ffmpeg", "capabilities", "encoders", "--where", "", "--generate-shell-completion"},
 			wantItems: []string{"media_type == 'audio'", "hwaccel:"},
 		},
+		{
+			name:      "preflight_where_list_membership_example",
+			args:      []string{"one-more-ffmpeg", "preflight", "--where", "", "--generate-shell-completion"},
+			wantItems: []string{"format == 'avi' && 'libx264' in encoders", "encoders:", "media_types:"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -447,5 +452,22 @@ func TestProjectSliceCompactStillMatchesFullFields(t *testing.T) {
 	}
 	if total != 1 || len(items) != 1 || items[0].Name != "aac" {
 		t.Fatalf("expected 1 audio encoder under compact detail, got total=%d items=%+v", total, items)
+	}
+}
+
+func TestFormatWhereHintIncludesListFieldGuidance(t *testing.T) {
+	t.Parallel()
+
+	preflightHint := contractv2.FormatWhereHint("preflight")
+	if !strings.Contains(preflightHint, "list fields (encoders, media_types) use `'val' in field`") {
+		t.Fatalf("expected list fields hint for preflight, got: %s", preflightHint)
+	}
+	if !strings.Contains(preflightHint, "format == 'avi' && 'libx264' in encoders") {
+		t.Fatalf("expected encoders membership example in preflight hint, got: %s", preflightHint)
+	}
+
+	providerHint := contractv2.FormatWhereHint("provider list")
+	if !strings.Contains(providerHint, "list fields (channels, variants, linkages) use `'val' in field`") {
+		t.Fatalf("expected list fields hint for provider list, got: %s", providerHint)
 	}
 }

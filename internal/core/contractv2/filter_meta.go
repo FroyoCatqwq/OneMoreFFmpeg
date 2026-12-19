@@ -118,7 +118,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 			Examples: []string{
 				`status == 'supported'`,
 				`verified == true && kind == 'encoder'`,
-				`format == 'avi' && verified == true`,
+				`format == 'avi' && 'libx264' in encoders`,
 			},
 			Schema: map[string]any{
 				"kind":           "",
@@ -198,5 +198,15 @@ func FormatWhereHint(command string) string {
 	if !ok {
 		return "supported commands for --where (requires --output-format json|ndjson|cbor|cbor-seq): capabilities <kind>, capabilities check-args, preflight, detect, hardware, provider list, journal list, validate, doctor"
 	}
-	return "available fields: " + strings.Join(guide.Fields, ", ") + " (e.g. " + strings.Join(guide.Examples, " | ") + ")"
+	var listFields []string
+	for _, field := range guide.Fields {
+		if _, isSlice := guide.Schema[field].([]string); isSlice {
+			listFields = append(listFields, field)
+		}
+	}
+	hint := "available fields: " + strings.Join(guide.Fields, ", ")
+	if len(listFields) > 0 {
+		hint += "; list fields (" + strings.Join(listFields, ", ") + ") use `'val' in field`"
+	}
+	return hint + " (e.g. " + strings.Join(guide.Examples, " | ") + ")"
 }

@@ -25,6 +25,8 @@
 - [v1.3.5 — 为 v1.4 铺路：依赖全量升级、大文件拆分与统一接口收敛](#v135--为-v14-铺路依赖全量升级大文件拆分与统一接口收敛)
 - [v1.4.0-pre1 ~ pre2 — 契约 v2 全面落地、单体 E2E 拆分与 JSON Schema 现场抓虫](#v140-pre1--pre2--契约-v2-全面落地单体-e2e-拆分与-json-schema-现场抓虫)
 - [v1.4.0-pre3 — 人类视图惨遭绕过、`compact` 先裁后滤与 `expr` 静默吃掉未知字段](#v140-pre3--人类视图惨遭绕过compact-先裁后滤与-expr-静默吃掉未知字段)
+- [v1.4.0-pre4 — `PipeSafeWriter` 吞掉 TTY 检测导致 CBOR 刷屏、`preflight --format` 空结果与 `--where` 边界收口](#v140-pre4--pipesafewriter-吞掉-tty-检测导致-cbor-刷屏preflight---format-空结果与---where-边界收口)
+- [v1.4.0-pre5 — `encoders == ['libx264']` 数组误区、中文 `--where` 语法手册与全仓文档扫雷](#v140-pre5--encoders--libx264-数组误区中文---where-语法手册与全仓文档扫雷)
 - [后续版本追加模板](#后续版本追加模板)
 
 ---
@@ -518,6 +520,22 @@
 
 ### 想骂 / 看啥不爽
 - **包装 `io.Writer` 之后千万别再裸写 `w.(*os.File)`！** 自己辛辛苦苦写了 `unwrapWriter` 给 `IsPipedOutput` 用，隔壁 `v2_output.go` 居然另起炉灶写了个不解包的 `isTerminalWriter`，亲手把 TTY 防护架空了。
+
+---
+
+## v1.4.0-pre5 — `encoders == ['libx264']` 数组误区、中文 `--where` 语法手册与全仓文档扫雷
+
+### 遇到的艰难与问题
+- **数组字段语法门槛高且提示不足**：用户实测 `preflight --codecs libx264+aac --format avi --where "format == 'avi' && encoders == ['libx264']"` 时，由于 `encoders` 实际是 `["libx264","aac"]`，整数组相等悄悄返回 0 条；写成 `[libx264]` 或 `encoders == libx264` 又撞上 `unknown name libx264`，旧版 `cause` 提示里既没标出哪些字段是数组，也没给出 `'libx264' in encoders` 示例。
+- **全仓文档存在多处版本漂移与过时示例**：`README.md` / `docs/README.md` 仍停留在 `v1.3.4`，`USAGE.md` 残留已被 pre4 废弃的 `--output-format text --where` 写法，`INSTALL.md` / `HOWTO.md` / `MIGRATION.md` 版本号参差不齐，`WHERE_EXPRESSIONS.md` 初版还是英文。
+
+### 怎么修的
+- 升级 `internal/core/contractv2/filter_meta.go`：`FormatWhereHint` 自动从命令 Schema 提取 `[]string` 字段并追加 `; list fields (<fields>) use 'val' in field`，`preflight` 补全与报错示例改为 `format == 'avi' && 'libx264' in encoders`。
+- 用简体中文彻底重写 [`docs/reference/WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)，把数组 `'x' in field` vs `== ['x']`、字符串函数、可空字段、9 命令完整字段表和 8 类常见报错排坑一次写透。
+- 对 `README.md`、`docs/README.md`、`USAGE.md`、`HOWTO.md`、`INSTALL.md`、`MIGRATION.md`、`INTEGRATION.md`、`CHANGELOG.md` 进行全仓扫雷对齐至 `v1.4.0-pre5`，并补齐 Go 单测与 Python 3.15 E2E 断言。
+
+### 想骂 / 看啥不爽
+- **别指望用户自己猜 `expr-lang` 的数组成员写法是 `'libx264' in encoders`！** 字段类型是 `[]string` 就应该在文档和 CLI 报错 `cause` 里明明白白贴脸提示，而不是等用户试三次报错才悟出来。
 
 ---
 

@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre4`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
+> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre5`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CONFIGURATION.md`](../reference/CONFIGURATION.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 >
 > 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；
 >
@@ -44,22 +44,22 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell, `amd64`)
 
 ```powershell
-# 以下以 v1.4.0-pre2 为例（稳定版请将版本号替换为 v1.3.5）
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe version
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.4.0-pre2-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
+# 以下以 v1.4.0-pre5 为例（稳定版请将版本号替换为 v1.3.5）
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe version
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.4.0-pre5-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
 ```
 
 ### Linux (`amd64` / `arm64`) 与 macOS 14+ Apple Silicon (`darwin/arm64`)
 
 ```bash
 # ARM64 Linux 请替换为 linux-arm64；macOS Apple Silicon 请替换为 darwin-arm64
-chmod +x ./one-more-ffmpeg-v1.4.0-pre2-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 version
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 detect
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.4.0-pre2-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
+chmod +x ./one-more-ffmpeg-v1.4.0-pre5-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 version
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 detect
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.4.0-pre5-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
@@ -480,10 +480,10 @@ one-more-ffmpeg provider list --output-format cbor-seq --detail standard --outpu
 # 4) 参数静态校验 + v2 投影
 one-more-ffmpeg capabilities check-args --cmd "ffmpeg -y -i in.mp4 -c:v libx264 out.mp4" --output-format json --detail standard
 
-# 5) 人类可读文本视图 + --where / --detail / --limit / --flags / --match 组合
-one-more-ffmpeg capabilities encoders --output-format text --detail full --where "media_type == 'audio'" --limit 5
-one-more-ffmpeg capabilities encoders --flags Audio --match aac --compact --where "hwaccel != true" --limit 5
-one-more-ffmpeg provider list --output-format text --detail full --where "id == 'official' && 'stable' in channels"
+# 5) 人类可读文本视图（使用 --flags / --match / --status，支持 --detail / --limit / --cursor / --output；--where 仅限结构化 --output-format）
+one-more-ffmpeg capabilities encoders --output-format text --detail full --flags Audio --limit 5
+one-more-ffmpeg capabilities encoders --flags Audio --match aac --compact --limit 5
+one-more-ffmpeg provider list --output-format json --detail full --where "id == 'official' && 'stable' in channels"
 ```
 
 - **已接入完整 v2 投影器的命令**：`version`、`detect`、`validate`、`hardware`、`capabilities`（含全部 15 个快捷子命令与 `check-args`）、`preflight`、`doctor`、`provider list/add`、`env status/set/unset/rollback`、`journal list`、`update`；其中 `capabilities`、`detect`、`hardware`、`preflight`、`provider list`、`journal list`、`capabilities check-args` 均支持逐条流式帧输出。
@@ -492,7 +492,7 @@ one-more-ffmpeg provider list --output-format text --detail full --where "id == 
 
 ### 9.2 `--where` 可过滤命令与 `expr` 字段速查表
 
-所有支持 `--where` 的命令均可在输入 `--where <Tab>`、`--output-format <Tab>`、`--detail <Tab>` 时通过动态补全直接查看可选值、字段名和示例表达式；填错字段名会直接返回 `OMF-E1001` 并附带该命令全部可用字段提示；对不支持列表过滤的命令（如 `version`、`provider add`、`env`、`update`）传入 `--where` 会返回 `OMF-E1001`。
+`--where` **仅在结构化 `--output-format json|ndjson|cbor|cbor-seq` 下生效**（人类 `text` 模式请用 `--match` / `--flags` / `--status`，传统 `--json` 请改用 `--output-format json`）。完整 `expr` 语法（含数组 `'元素' in 字段`、Shell 引号规则与排错）请见专门手册 **[`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)**；填错字段名会直接返回 `OMF-E1001` 并附带可用字段与示例。
 
 | 命令 | 可用字段（严格校验） | 常用 `expr` 示例 |
 |---|---|---|
@@ -501,7 +501,7 @@ one-more-ffmpeg provider list --output-format text --detail full --where "id == 
 | `provider list` | `id`, `repository`, `channels`, `variants`, `linkages`, `redistributable` | `id == 'official'`、`'stable' in channels`、`redistributable == true` |
 | `detect` | `id`, `version`, `status`, `ffmpeg`, `ffprobe`, `ffplay`, `root_dir`, `sources`, `fingerprint` | `status == 'ok'`、`'path' in sources`、`version contains '8.'` |
 | `hardware` | `index`, `name`, `vendor`, `kind`, `dedicated_vram_mib`, `driver_version`, `accessible` | `vendor == 'nvidia'`、`kind == 'discrete' && dedicated_vram_mib >= 4096` |
-| `preflight` | `kind`, `name`, `backend`, `declared`, `verified`, `status`, `failure_reason` | `status == 'supported'`、`verified == true && kind == 'encoder'` |
+| `preflight`（`checks` 与 `format_probes`） | `kind`, `name`, `backend`, `declared`, `verified`, `status`, `failure_reason`, `format`, `encoders`, `media_types`, `codec_key` | `status == 'supported'`、`verified == true && kind == 'encoder'`、`format == 'avi' && 'libx264' in encoders` |
 | `validate` / `doctor` | `name`, `ok`, `detail` | `ok == false`、`name contains 'ffmpeg'` |
 | `journal list` | `id`, `action`, `status`, `target`, `created_at`, `updated_at` | `status == 'pending'`、`action == 'install'` |
 
