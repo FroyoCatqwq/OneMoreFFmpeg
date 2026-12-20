@@ -44,7 +44,7 @@ def test_version_v2_detail_monotonicity_and_atomic_file_output(binary: Path, cli
         out_file = tmp_path / f"version_{level}.cbor"
         res = run_raw(
             binary,
-            ["version", "--output-format", "cbor", "--detail", level, "--output", str(out_file)],
+            ["version", "--output-format", "cbor", "--detail", level, "--output-file", str(out_file)],
             env=env,
         )
         assert res.returncode == 0, res.stderr.decode("utf-8", errors="replace")

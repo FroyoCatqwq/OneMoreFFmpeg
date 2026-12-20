@@ -67,7 +67,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制**（零 CGO 交叉编译）+ **Python 
 ### 3.2 解决思路
 
 - **统一动态表达式引擎**：引入 `expr-lang/expr`（`v1.18.2`），在 `internal/core/contractv2` 投影层实现 `DynamicWhere`，支持对 `compact` / `standard` / `full` 三个细节级别的实际输出字段直接求值，覆盖列表过滤与单文档条件门控。
-- **显式格式边界**：严格限定 `--where` 仅用于 `json` 与 `ndjson`；对 `text`、`cbor`、`cbor-seq` 直接返回明确错误，绝不静默忽略过滤条件。
+- **显式格式与作用域边界**：`--where` 实验性支持 `json`、`ndjson`、`cbor`、`cbor-seq` 四种结构化格式（仅拒绝 `text`，二进制 CBOR 保持 TTY 防刷屏保护）；同时 CLI `--where` 与 `--output-file` 严格限定为本机命令专用，RPC 调用统一通过请求体 `"where"` 字段与实验性 `"output_format": "ndjson"` 传递。
 - **错误消息收敛**：通过 `compactWhereErrorMessage` 截断整理编译器诊断，确保任何非法表达式都稳定返回 `OMF-E1001`（输入参数错误）并附带当前命令的可用字段提示，永不退化为 `OMF-E9001`。
 - **二进制同构契约**：使用 `fxamacker/cbor/v2` 提供 `cbor` 与 `cbor-seq` 输出，与 JSON 共用同一套 v2 投影结构与 Schema 向量校验。
 

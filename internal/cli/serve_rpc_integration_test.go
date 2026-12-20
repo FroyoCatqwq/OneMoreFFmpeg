@@ -85,4 +85,88 @@ func TestCLIServeAndClientIntegrationUsesInjectedEngine(t *testing.T) {
 	})
 	require.Equal(t, 0, clientCode, "client stderr=%s", clientErr.String())
 	require.JSONEq(t, directOut.String(), clientOut.String())
+
+	// 3. Verify --rpc-codec cbor + --params-file (with PowerShell UTF-8 BOM) + --params - (stdin).
+	bomParams := filepath.Join(t.TempDir(), "params-bom.json")
+	require.NoError(t, os.WriteFile(bomParams, append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"detail":"compact","output_format":"ndjson"}`)...), 0o644))
+
+	var fileOut, fileErr bytes.Buffer
+	fileCode := cli.Run(t.Context(), cli.RunOptions{
+		Args: []string{
+			"one-more-ffmpeg", "client", "--endpoint", ready.Endpoint, "--rpc-codec", "cbor",
+			"call", "/omf.v2.Service/Doctor", "--params-file", bomParams,
+		},
+		Stdout:  &fileOut,
+		Stderr:  &fileErr,
+		Version: stub.BuildInfo(),
+	})
+	require.Equal(t, 0, fileCode, "stderr=%s", fileErr.String())
+	var fileRes map[string]any
+	require.NoError(t, json.Unmarshal(fileOut.Bytes(), &fileRes))
+	require.Equal(t, "ndjson", fileRes["format"])
+	frames, ok := fileRes["frames"].([]any)
+	require.True(t, ok && len(frames) >= 2, "CBOR CallRaw frames must be JSON objects, not base64: %s", fileOut.String())
+
+	var stdinOut, stdinErr bytes.Buffer
+	stdinCode := cli.Run(t.Context(), cli.RunOptions{
+		Args: []string{
+			"one-more-ffmpeg", "client", "--endpoint", ready.Endpoint, "--rpc-codec", "cbor",
+			"call", "/omf.v2.Service/Doctor", "--params", "-",
+		},
+		Stdin:   bytes.NewBufferString(`{"detail":"compact"}`),
+		Stdout:  &stdinOut,
+		Stderr:  &stdinErr,
+		Version: stub.BuildInfo(),
+	})
+	require.Equal(t, 0, stdinCode, "stderr=%s", stdinErr.String())
+	var stdinRes map[string]any
+	require.NoError(t, json.Unmarshal(stdinOut.Bytes(), &stdinRes))
+	_, payloadIsMap := stdinRes["payload"].(map[string]any)
+	require.True(t, payloadIsMap, "CBOR CallRaw payload must be JSON object, not base64: %s", stdinOut.String())
+
+	// 4. Local-only --where and --output-file are rejected on client and serve.
+	for _, badArgs := range [][]string{
+		{"one-more-ffmpeg", "--where", "healthy == true", "client", "--endpoint", ready.Endpoint, "call", "/omf.v2.Service/Doctor"},
+		{"one-more-ffmpeg", "--where", "name != ''", "client", "--endpoint", ready.Endpoint, "exec", "--", "version"},
+		{"one-more-ffmpeg", "--output-file", filepath.Join(t.TempDir(), "x.json"), "client", "--endpoint", ready.Endpoint, "ping"},
+		{"one-more-ffmpeg", "--where", "ok == true", "serve", "--listen", "http://127.0.0.1:0", "--insecure-http"},
+		{"one-more-ffmpeg", "--output-file", filepath.Join(t.TempDir(), "s.json"), "serve", "--listen", "http://127.0.0.1:0", "--insecure-http"},
+	} {
+		var bo, be bytes.Buffer
+		bc := cli.Run(t.Context(), cli.RunOptions{Args: badArgs, Stdout: &bo, Stderr: &be, Version: stub.BuildInfo()})
+		require.NotEqual(t, 0, bc, "expected local-only flag rejection for %v", badArgs)
+		require.Contains(t, be.String(), "local-only", "args=%v stderr=%s", badArgs, be.String())
+	}
+
+	// 5. Completion isolation: --rpc-codec returns json/cbor (never FFmpeg codecs),
+	//    and client/serve hide --where and --output-file.
+	var compOut bytes.Buffer
+	require.Equal(t, 0, cli.Run(t.Context(), cli.RunOptions{
+		Args:   []string{"one-more-ffmpeg", "client", "--rpc-codec", "", "--generate-shell-completion"},
+		Stdout: &compOut,
+		Stderr: &bytes.Buffer{},
+	}))
+	require.Contains(t, compOut.String(), "json:")
+	require.Contains(t, compOut.String(), "cbor:")
+	require.NotContains(t, compOut.String(), "h264_nvenc:")
+	require.NotContains(t, compOut.String(), "aac:")
+
+	compOut.Reset()
+	require.Equal(t, 0, cli.Run(t.Context(), cli.RunOptions{
+		Args:   []string{"one-more-ffmpeg", "client", "call", "--", "--generate-shell-completion"},
+		Stdout: &compOut,
+		Stderr: &bytes.Buffer{},
+	}))
+	require.Contains(t, compOut.String(), "--rpc-codec:")
+	require.Contains(t, compOut.String(), "--params-file:")
+	require.NotContains(t, compOut.String(), "--where:")
+	require.NotContains(t, compOut.String(), "--output-file:")
+
+	compOut.Reset()
+	require.Equal(t, 0, cli.Run(t.Context(), cli.RunOptions{
+		Args:   []string{"one-more-ffmpeg", "client", "call", "", "--generate-shell-completion"},
+		Stdout: &compOut,
+		Stderr: &bytes.Buffer{},
+	}))
+	require.Contains(t, compOut.String(), "/omf.v2.Service/Doctor:")
 }

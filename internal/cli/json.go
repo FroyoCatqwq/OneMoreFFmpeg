@@ -173,7 +173,7 @@ func v2OutputOptionsFrom(cmd *urfave.Command, format contractv2.WireFormat) v2Ou
 	detail, detailSet := stringFlagFromChain(cmd, "detail")
 	whereExpr, _ := stringFlagFromChain(cmd, "where")
 	cursor, _ := stringFlagFromChain(cmd, "cursor")
-	outputPath, _ := stringFlagFromChain(cmd, "output")
+	outputPath, _ := stringFlagFromChain(cmd, "output-file")
 	return v2OutputOptions{
 		Format:     format,
 		Detail:     detail,

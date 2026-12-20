@@ -84,7 +84,7 @@ func TestCLIV2AtomicOutputFileAndStreaming(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "nested", "version.cborseq")
 	var stdout, stderr bytes.Buffer
 	code := Run(t.Context(), RunOptions{
-		Args:    []string{"one-more-ffmpeg", "version", "--output-format", "cbor-seq", "--output", outPath},
+		Args:    []string{"one-more-ffmpeg", "version", "--output-format", "cbor-seq", "--output-file", outPath},
 		Stdout:  &stdout,
 		Stderr:  &stderr,
 		Version: info,

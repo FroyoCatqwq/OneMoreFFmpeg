@@ -37,6 +37,13 @@ func (c *Collector) runCheckArgsLiveProbe(
 	parsed *parsedFFmpegCmd,
 	cat *checkArgsCatalog,
 ) checkArgsProbeOutcome {
+	if unsafeDiags := checkDangerousProbeOptions(parsed); len(unsafeDiags) > 0 {
+		return checkArgsProbeOutcome{
+			Status:        "failed",
+			StderrSummary: unsafeDiags[0].Message,
+			Diagnostics:   unsafeDiags,
+		}
+	}
 	if timeout <= 0 {
 		timeout = defaultCheckArgsProbeTimeout
 	}

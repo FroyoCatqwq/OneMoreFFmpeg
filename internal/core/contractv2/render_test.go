@@ -64,7 +64,7 @@ func TestRenderSingleBytesJSONAndCBORParity(t *testing.T) {
 	require.Equal(t, jsonEnv.Schema, cborEnv.Schema)
 	require.Equal(t, jsonEnv.Data.GPUs, cborEnv.Data.GPUs)
 
-	_, whereCborErr := contractv2.RenderSingleBytes(contractv2.RenderOptions{
+	cborFiltered, err := contractv2.RenderSingleBytes(contractv2.RenderOptions{
 		Command:   "hardware",
 		Data:      sample,
 		Format:    contractv2.FormatCBOR,
@@ -72,7 +72,13 @@ func TestRenderSingleBytesJSONAndCBORParity(t *testing.T) {
 		DetailSet: true,
 		Where:     `vendor == "nvidia"`,
 	})
-	require.Error(t, whereCborErr, "--where must be rejected on binary CBOR")
+	require.NoError(t, err, "--where must work on binary CBOR")
+
+	var cborFilteredEnv contractv2.Envelope[contractv2.HardwareView]
+	require.NoError(t, contractv2.Decode(contractv2.FormatCBOR, cborFiltered, &cborFilteredEnv))
+	require.True(t, cborFilteredEnv.OK)
+	require.Equal(t, filteredEnv.Schema, cborFilteredEnv.Schema)
+	require.Equal(t, filteredEnv.Data.GPUs, cborFilteredEnv.Data.GPUs)
 }
 
 func TestRenderStreamFramesNDJSONAndCBORSeq(t *testing.T) {
@@ -96,6 +102,7 @@ func TestRenderStreamFramesNDJSONAndCBORSeq(t *testing.T) {
 	}{
 		{contractv2.FormatNDJSON, `name contains "264"`, 2},
 		{contractv2.FormatCBORSeq, "", 3},
+		{contractv2.FormatCBORSeq, `name contains "264"`, 2},
 	} {
 		frames, err := contractv2.RenderStreamFrames(contractv2.RenderOptions{
 			Command:   "capabilities",

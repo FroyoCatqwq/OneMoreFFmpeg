@@ -1,6 +1,6 @@
 # 错误码注册表（v1.4 / 契约 v2）
 
-> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.0-pre8`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
+> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.0-pre9`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
 >
 > **原则**：错误码稳定、不可复用、不可静默改语义，统一用于 CLI 结构化输出（`json`/`ndjson`/`cbor`/`cbor-seq`）与日志 `code` 字段。
 
@@ -78,7 +78,7 @@ OMF-Wxxxx  警告码（不导致命令失败）
 
 | 编号 | 名称 | 说明 | 退出 |
 |---|---|---|---:|
-| `OMF-E1001` | `DIR_MISSING` | 显式目录不存在；也用于参数互斥与输出约束：`--in-detail-usage`/`--usage`/`--help`/`help`/`completion` 与 `--output-format json\|ndjson\|cbor\|cbor-seq`、`--where` 与 `text`/`cbor`/`cbor-seq`、交互式 TTY 直接输出 `cbor`/`cbor-seq` 未指定 `--output`、`capabilities --only` 与 `--help-topic`、`update --check` 与 `--apply`、`update --prerelease` 与 `--channel stable`、`--recover` 与其它 update flag、`--release` 与 provider resolve flag | 1 |
+| `OMF-E1001` | `DIR_MISSING` | 显式目录不存在；也用于参数互斥与输出约束：`--in-detail-usage`/`--usage`/`--help`/`help`/`completion` 与 `--output-format json\|ndjson\|cbor\|cbor-seq`、`--where` 与 `text`、交互式 TTY 直接输出 `cbor`/`cbor-seq` 未指定 `--output-file`、`capabilities --only` 与 `--help-topic`、`update --check` 与 `--apply`、`update --prerelease` 与 `--channel stable`、`--recover` 与其它 update flag、`--release` 与 provider resolve flag | 1 |
 | `OMF-E1002` | `BINARY_MISSING` | ffmpeg/ffprobe/ffplay 缺失 | 1 |
 | `OMF-E1003` | `VERSION_MISMATCH` | 三件套版本核心不一致 | 1 |
 | `OMF-E1004` | `INSTALLATION_UNUSABLE` | 安装不可用（缺二进制或校验失败） | 1 |

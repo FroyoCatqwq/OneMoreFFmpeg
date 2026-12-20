@@ -285,34 +285,28 @@ func (c *Client) CallRaw(ctx context.Context, method string, params any) (json.R
 	if spec.StreamType != connect.StreamTypeUnary {
 		return nil, fmt.Errorf("procedure %s is streaming; use StreamFrames or PreflightStream", spec.Procedure)
 	}
-	reqVal := any(map[string]any{})
-	if params != nil {
-		switch v := params.(type) {
-		case json.RawMessage:
-			if len(bytes.TrimSpace(v)) > 0 {
-				var m any
-				if err := json.Unmarshal(v, &m); err != nil {
-					return nil, fmt.Errorf("invalid JSON params: %w", err)
-				}
-				reqVal = m
-			}
-		case []byte:
-			if len(bytes.TrimSpace(v)) > 0 {
-				var m any
-				if err := json.Unmarshal(v, &m); err != nil {
-					return nil, fmt.Errorf("invalid JSON params: %w", err)
-				}
-				reqVal = m
-			}
-		default:
-			reqVal = params
+	reqVal, err := decodeCallRawRequest(spec, params)
+	if err != nil {
+		return nil, err
+	}
+	// Decode into the strongly-typed response struct when known so binary
+	// codecs (e.g. CBOR) preserve json.RawMessage fields (Payload, Frames) as
+	// raw JSON objects/arrays instead of base64-encoding []byte values.
+	if target := newResponseTarget(spec); target != nil {
+		if err := c.callUnary(ctx, spec, reqVal, target); err != nil {
+			return nil, err
 		}
+		raw, err := json.Marshal(target)
+		if err != nil {
+			return nil, fmt.Errorf("marshal raw RPC result: %w", err)
+		}
+		return json.RawMessage(raw), nil
 	}
 	var resVal any
 	if err := c.callUnary(ctx, spec, reqVal, &resVal); err != nil {
 		return nil, err
 	}
-	raw, err := json.Marshal(resVal)
+	raw, err := json.Marshal(normalizeDynamicCBOR(resVal))
 	if err != nil {
 		return nil, fmt.Errorf("marshal raw RPC result: %w", err)
 	}

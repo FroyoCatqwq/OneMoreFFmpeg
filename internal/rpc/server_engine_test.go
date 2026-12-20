@@ -71,8 +71,13 @@ func TestRPCDirectEngineTypedMethodsWithoutCLIExecutor(t *testing.T) {
 
 	require.GreaterOrEqual(t, stub.Calls.Load(), int64(6), "all typed RPCs must hit engine.Service directly")
 
-	// Arbitrary non-engine CLI command fails cleanly when Executor == nil.
-	_, err = cl.Exec(t.Context(), rpc.ExecParams{Args: []string{"install", "--dry-run"}})
+	// Allowed read-only CLI command outside engine-native fast path fails cleanly when Executor == nil.
+	_, err = cl.Exec(t.Context(), rpc.ExecParams{Args: []string{"capabilities", "buildconf"}})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "requires a CLI executor")
+
+	// Mutating / dangerous CLI commands are rejected over RPC regardless of Executor.
+	_, err = cl.Exec(t.Context(), rpc.ExecParams{Args: []string{"install", "--dry-run"}})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "not permitted over RPC")
 }

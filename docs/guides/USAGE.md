@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 使用教程
 
-> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre8`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
+> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre9`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 >
 > 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；
 >
@@ -16,7 +16,7 @@
 2. **输出分离原则与 v2 契约**：
    - 默认输出人类可读文本；传入 `--output-format json|ndjson|cbor|cbor-seq` 启用契约 v2（`omf.*/v2`）。
    - 历史 `--json`（v1）与 `--lae-compat` 已在 `v1.4.0-pre4` 移除。
-   - 配合 `--detail`、`--where`（实验性）、`--limit` / `--cursor` 与 `--output` 使用；日志与进度始终只写 stderr。
+   - 配合 `--detail`、`--where`（实验性，仅本机）、`--limit` / `--cursor` 与 `--output-file` 使用；日志与进度始终只写 stderr。
    - 如需配合 `jq`、`jid` 或 `ripgrep`（`rg`）处理输出，请自行安装并加入系统 `PATH`。
 3. **按需查看可复现 FFmpeg 命令**：
    - 调用 `ffmpeg`/`ffprobe`/`ffplay` 的具体命令行默认不展示以保持输出整洁；
@@ -48,22 +48,22 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell, `amd64`)
 
 ```powershell
-# 以下以 v1.4.0-pre8 为例（稳定版请将版本号替换为 v1.3.5）
-.\one-more-ffmpeg-v1.4.0-pre8-windows-amd64.exe version
-.\one-more-ffmpeg-v1.4.0-pre8-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.4.0-pre8-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.4.0-pre8-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
+# 以下以 v1.4.0-pre9 为例（稳定版请将版本号替换为 v1.3.5）
+.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe version
+.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
 ```
 
 ### Linux (`amd64` / `arm64`) 与 macOS 14+ Apple Silicon (`darwin/arm64`)
 
 ```bash
 # ARM64 Linux 请替换为 linux-arm64；macOS Apple Silicon 请替换为 darwin-arm64
-chmod +x ./one-more-ffmpeg-v1.4.0-pre8-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre8-linux-amd64 version
-./one-more-ffmpeg-v1.4.0-pre8-linux-amd64 detect
-./one-more-ffmpeg-v1.4.0-pre8-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.4.0-pre8-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
+chmod +x ./one-more-ffmpeg-v1.4.0-pre9-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 version
+./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 detect
+./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
@@ -459,7 +459,7 @@ TTY 使用 `vbauerster/mpb/v8` 渲染动态进度条（百分比、速率 + ETA�
 | `--detail` | 投影详细程度：`compact`（默认精简）、`standard`（标准字段）、`full`（完整字段；`preflight` 与 `capabilities check-args` 对 `raw_probe_stderr` 施加截断保护） |
 | `--where` | **`[EXPERIMENTAL]`** 基于 `expr-lang/expr` 的全命令动态 JSON/NDJSON 过滤表达式（支持 `--output-format json\|ndjson` 搭配全部三档 `--detail compact\|standard\|full`，支持子字段、非布尔真值与管道/可选链/集合函数，如 `verify_commands`、`media_type == 'video'`、`any(gpus, .vendor == 'nvidia') && 'nvenc' in candidate_backends`） |
 | `--limit` / `--cursor` | 列表类输出（如 `capabilities encoders`、`detect`、`hardware`、`preflight`）的分页条数与游标翻页 |
-| `--output <path>` | 将编码结果原子写入目标文件（临时文件 + rename）；交互式终端直接写二进制 `cbor` / `cbor-seq` 会返回 `OMF-E1001`，需改用管道或 `--output` |
+| `--output-file <path>` | 将本机 CLI 编码结果原子写入目标文件（临时文件 + rename）；交互式终端直接写二进制 `cbor` / `cbor-seq` 会返回 `OMF-E1001`，需改用管道或 `--output-file` |
 | `--no-cache` | 跳过本地能力/探测缓存，强制实时探测 |
 
 ### 9.1 常用示例
@@ -478,12 +478,12 @@ one-more-ffmpeg capabilities encoders --output-format json --limit 10 --cursor <
 
 # 3) 流式帧（meta -> item... -> end，异常为 error 帧，seq 从 1 递增）
 one-more-ffmpeg capabilities encoders --output-format ndjson --detail compact --limit 5
-one-more-ffmpeg provider list --output-format cbor-seq --detail standard --output ./providers.cborseq
+one-more-ffmpeg provider list --output-format cbor-seq --detail standard --output-file ./providers.cborseq
 
 # 4) 参数静态校验 + v2 投影
 one-more-ffmpeg capabilities check-args --cmd "ffmpeg -y -i in.mp4 -c:v libx264 out.mp4" --output-format json --detail standard
 
-# 5) 人类可读文本视图（使用 --flags / --match / --status，支持 --detail / --limit / --cursor / --output；--where 仅限结构化 --output-format）
+# 5) 人类可读文本视图（使用 --flags / --match / --status，支持 --detail / --limit / --cursor / --output-file；--where 仅限结构化 --output-format）
 one-more-ffmpeg capabilities encoders --output-format text --detail full --flags Audio --limit 5
 one-more-ffmpeg capabilities encoders --flags Audio --match aac --compact --limit 5
 one-more-ffmpeg provider list --output-format json --detail full --where "id == 'official' && 'stable' in channels"
@@ -527,9 +527,9 @@ one-more-ffmpeg serve
 # 2) 启动 TLS 1.3 服务（HTTP/3 + HTTP/2 + HTTP/1.1，自签证书开发测试并导出 CA）
 one-more-ffmpeg serve --listen https://127.0.0.1:18443 --tls-self-signed --tls-ca-out ./omf-ca.pem
 
-# 3) 通过 client 调用（自动 H3 -> H2 -> H1.1 回退，可选 --codec cbor）
+# 3) 通过 client 调用（自动 H3 -> H2 -> H1.1 回退，可选 --rpc-codec cbor）
 one-more-ffmpeg client --endpoint https://127.0.0.1:18443 --tls-ca ./omf-ca.pem ping
-one-more-ffmpeg client --endpoint https://127.0.0.1:18443 --tls-ca ./omf-ca.pem --codec cbor exec -- version
+one-more-ffmpeg client --endpoint https://127.0.0.1:18443 --tls-ca ./omf-ca.pem --rpc-codec cbor exec -- version
 one-more-ffmpeg --limit 5 client --endpoint https://127.0.0.1:18443 --tls-ca ./omf-ca.pem exec --stream -- capabilities encoders
 
 # 4) 开发/内网明文 HTTP/1.1+h2c（无 TLS、无鉴权，切勿暴露公网）

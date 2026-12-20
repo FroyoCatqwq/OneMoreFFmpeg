@@ -2,7 +2,7 @@
 
 下游程序调用 OneMoreFFmpeg CLI 与实验性 Connect-RPC v2 服务的契约速查。
 
-- **适用版本**：`v1.4.0-pre8`（契约 v2，25 个一级命令）
+- **适用版本**：`v1.4.0-pre9`（契约 v2，25 个一级命令）
 - **详细规范**：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](../reference/ERROR_CODES.md) · [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)
 
 下游项目应通过 **CLI 可执行文件**、**Connect-RPC v2 网络接口（`[EXPERIMENTAL]`）** 或公开 Go 客户端包 **`pkg/rpcclient`（`[EXPERIMENTAL]`）** 集成 OneMoreFFmpeg，不要直接 import `internal/*` Go 包。
@@ -55,7 +55,7 @@ update --output-format json --detail full                                   # 5.
 - **实验性过滤（`--where`）**：适用于所有 v2 命令的 `json` / `ndjson` 与全部三档 `--detail`。
   按实际输出 JSON 字段树动态匹配，支持嵌套字段、非布尔真值与 `expr-lang` 扩展语法。
   完整示例见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)。
-- **落盘与终端保护**：`--output <path>` 原子写文件；向 TTY 直接输出 `cbor` / `cbor-seq` 会返回 `OMF-E1001`。
+- **落盘与终端保护**：`--output-file <path>` 原子写文件（仅限本机命令）；向 TTY 直接输出 `cbor` / `cbor-seq` 会返回 `OMF-E1001`。
 - **强类型定义**：JSON Schema 位于 `internal/core/contractv2/schema/`，CDDL 位于 `internal/core/contractv2/cddl/contract_v2.cddl`。
 
 ## 4. Connect-RPC v2 服务与客户端（`[EXPERIMENTAL]`，`omf.rpc/v2`）
@@ -67,7 +67,7 @@ update --output-format json --detail full                                   # 5.
   - **TLS 1.3 HTTPS（`[EXPERIMENTAL]`）**：支持 `--tls-cert/--tls-key` 或开发自签 `--tls-self-signed --tls-ca-out`，服务端同时开放 UDP/QUIC（HTTP/3）与 TCP（HTTP/2 + HTTP/1.1），客户端自动执行 **HTTP/3 → HTTP/2 → HTTP/1.1** 回退。
   - **明文 HTTP/1.1+h2c**：需显式传 `--insecure-http` 才能开启（触发 `OMF-W1008` 安全告警）。
 - **线编码与容错**：
-  - 原生支持 `json`（默认）与 `cbor`（`--codec cbor`）两种 Connect-RPC v2 线编码，支持 `gzip` 压缩与 `failsafe-go` 幂等重试。
+  - 原生支持 `json`（默认）与 `cbor`（`--rpc-codec cbor`）两种 Connect-RPC v2 线编码，支持 `gzip` 压缩与 `failsafe-go` 幂等重试。
 - **开放访问与安全提醒**：
   - 当前版本**无鉴权**，并开启 Connect 标准 CORS 头，允许任意外部客户端或跨机器访问。
   - **切勿将无鉴权服务直接暴露在公网上**（Token / mTLS 鉴权将在后续版本补充）。

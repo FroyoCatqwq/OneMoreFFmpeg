@@ -148,7 +148,7 @@ func TestCompletionValueFlagNeverFallsThroughAndSinglePositionalNoRepeat(t *test
 		{"download", "--dir", "", "--generate-shell-completion"},
 		{"completion", "install", "--path", "", "--generate-shell-completion"},
 		{"--proxy", "", "--generate-shell-completion"},
-		{"--output", "", "--generate-shell-completion"},
+		{"--output-file", "", "--generate-shell-completion"},
 	}
 	for _, args := range freeTextCases {
 		code, out, errOut := runInternalCLI(t, args...)

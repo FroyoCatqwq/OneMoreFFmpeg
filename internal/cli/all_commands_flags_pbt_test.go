@@ -115,7 +115,7 @@ func safeFlagValue(
 			return "", true
 		case "proxy":
 			return "http://127.0.0.1:1", true
-		case "output":
+		case "output-file":
 			return filepath.Join(tmpDir, "out_"+drawRandomAlphaToken(rt, cmdKey+"_out")+".json"), true
 		case "dir":
 			if cmdKey == "download" {
@@ -145,6 +145,10 @@ func safeFlagValue(
 			return "http://127.0.0.1:1", true
 		case "params":
 			return "{}", true
+		case "params-file":
+			return "", true
+		case "rpc-codec":
+			return rapid.SampledFrom([]string{"json", "cbor"}).Draw(rt, cmdKey+"_"+name), true
 		case "help-topic", "topic":
 			return "long", true
 		case "scope":

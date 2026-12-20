@@ -183,6 +183,9 @@ func (s *Server) streamCommand(ctx context.Context, p ExecParams, send func([]by
 }
 
 func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send func([]byte) error) error {
+	if err := validatePreflightParams(p); err != nil {
+		return err
+	}
 	if s.cfg.Engine == nil {
 		return s.streamCommand(ctx, ExecParams{
 			Args:    preflightCLIArgs(p),

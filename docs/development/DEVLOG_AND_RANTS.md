@@ -558,6 +558,27 @@
 
 ---
 
+## v1.4.0-pre9 — PowerShell 引号地狱、CBOR 双连击、安全加固与 Windows ↔ WSL2 双向 H3 实机大考
+
+### 遇到的艰难与问题
+1. **Windows PowerShell 5.1 传 JSON 给原生 `.exe` 直接扒光双引号**：在 PS 5.1 里把 `--params '{"detail":"compact"}'` 传给 `one-more-ffmpeg`（甚至连 `curl.exe -d` 都一样），PowerShell 会在拼装命令行时静默剥掉内部双引号，用户不得不反复试探 `''compact''` 却踩中 `OMF-E1001` / `OMF-E7005`。
+2. **`--codec` 与 `--output` 撞名导致补全串台与静默忽略**：`client --codec` 与 `preflight --codec` 重名，Tab 补全直接给 RPC 客户端吐出 `h264_nvenc / aac / ac3`；根级 `--output` / `--where` 也被无差别继承到 `client` / `serve`，既误导补全又在执行时静默忽略。
+3. **实机联调连抓两颗 CBOR 暗雷**：
+   - 雷 #1：`CallRaw` 把 CBOR 响应解进 `any`，`ExecResult.Payload`（`json.RawMessage` / `[]byte`）被 CBOR 按 byte string 解出后再 `json.Marshal` 竟然变成了 Base64 字符串！
+   - 雷 #2：双向 Windows → WSL2 实测 `CapabilitiesList` 传 `limit: 3` 时，`CallRaw` 先把 JSON 解进 `any` 导致整数 `3` 变成 `float64(3)`，CBOR 编成浮点后被服务端 `int` 字段直接拒收！
+4. **RPC 与 `check-args` 存在潜在命令滥用面**：早期 `Exec` 只拦了 `args[0] == "serve"|"client"` 和 `--output`，存在前导标志绕过（`--quiet serve`）、单横杠 `-output` 绕过、远程调用 `install`/`env`/`provider` 等写操作、以及 `check-args` 实测探针直接透传 `-report`/`-progress`/`-f tee`/`movie=` 的隐患。
+
+### 怎么修的
+- **命名收口与传参重构**：`client --codec` → `--rpc-codec`、根级 `--output` → `--output-file`；隔离 `serve`/`client` 补全树并补齐 9 个 Unary Procedure 补全；给 `client call` 加上 `--params-file`（自动剥离 PS 5.1 UTF-8 BOM）与 `--params -`（stdin 管道），并在文档重点推荐 Postman / resterm（附 `.http` 模板）。
+- **彻底解决 CBOR 双连击**：抽出 `pkg/rpcclient/client_raw.go`，`CallRaw` 对所有已知 Procedure 在请求与响应两端均解码为强类型结构体（未知 Procedure 走 `UseNumber()` 整数归一化），同时顺手给类型化 RPC 补齐实验性 `output_format: "ndjson"` 与 `installation_id`，放开 `--where` 对 `cbor`/`cbor-seq` 的支持并锁定 CLI `--where` 为本机专用。
+- **全面安全加固与双向实机验证**：新增 `internal/rpc/server_security.go`（严格只读命令白名单、单/双横杠危险标志与控制字符拦截、SSRF 输入协议拦截）与 `internal/feature/capabilities/check_args_security.go`（拦截写盘/外连 FFmpeg 选项）；完成 Windows ↔ WSL2 Arch Linux 双向 4 套实机联调（明文 HTTP/1.1+h2c 与 TLS 1.3 真实 QUIC HTTP/3 → H2 → H1.1 全过）。
+
+### 想骂 / 看啥不爽
+- **Windows PowerShell 5.1 的原生参数双引号剥离机制简直是人类文明的绊脚石！** 连系统自带的 `curl.exe -d '{"k":"v"}'` 都能被它啃成非法 JSON，难怪用户试五遍都要抓狂——加上 `--params -` 和 `--params-file` 以后终于不用再跟 PS 5.1 拼引号了！
+- **Go 的 `encoding/json` 把 `any` 里的整数默认解成 `float64`，遇上严格区分 int/float 的 CBOR 就是天然双杀！** 幸好做了 Windows → WSL2 真机双向联调把这颗雷提前踩爆，不然发出去又得返工。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

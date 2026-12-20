@@ -1,6 +1,6 @@
 # 自定义 URL 产物规范（OneMoreFFmpeg 实现版）
 
-> **文档定位**：自定义 URL 目录模式与产物托管规范 · **适用版本**：`v1.1.2+`（当前对齐 `v1.4.0-pre8`） · **部署示例**：[`docs/deployment/README.md`](../deployment/README.md)
+> **文档定位**：自定义 URL 目录模式与产物托管规范 · **适用版本**：`v1.1.2+`（当前对齐 `v1.4.0-pre9`） · **部署示例**：[`docs/deployment/README.md`](../deployment/README.md)
 >
 > 基于《自定义 URL 与软件产物规范 v2.0（简化版）》实现，支持普通静态文件服务器通过 `latest.txt` + 命名规则持续托管 FFmpeg 产物。
 

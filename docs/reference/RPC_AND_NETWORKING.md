@@ -1,6 +1,6 @@
 # 网络通信与 Connect-RPC v2 详细指南（实验性）
 
-> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 `v1.4.0-pre8`）。
+> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 `v1.4.0-pre9`）。
 > Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 自动回退）、CBOR 二进制线编码以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段，细节可能随后续预览版调整。
 > **安全提示**：当前版本尚未内置身份认证（Token / mTLS），请仅在本机 IPC 或受信任内网环境中使用，切勿直接将明文或未鉴权端口暴露至公网。
 
@@ -150,7 +150,7 @@ one-more-ffmpeg client \
 one-more-ffmpeg client \
   --endpoint https://127.0.0.1:9455 \
   --tls-ca ./omf-ca.pem \
-  --codec cbor \
+  --rpc-codec cbor \
   call Hardware --params '{"detail":"standard"}'
 ```
 
@@ -193,8 +193,8 @@ one-more-ffmpeg client --tls-ca ./omf-server.crt ping
 one-more-ffmpeg client --tls-ca ./omf-server.crt call omf.hardware --params '{"detail":"standard"}'
 one-more-ffmpeg client --tls-ca ./omf-server.crt call omf.detect
 
-# 3) 对远端 FFmpeg 执行流式能力筛选
-one-more-ffmpeg --detail standard --where "media_type == 'video'" --limit 10 \
+# 3) 对远端 FFmpeg 执行流式能力拉取（需要过滤时请调用 CapabilitiesList 并传入 RPC 请求体 "where"）
+one-more-ffmpeg --detail standard --limit 10 \
   client --tls-ca ./omf-server.crt exec --stream -- capabilities encoders
 ```
 
@@ -249,7 +249,7 @@ one-more-ffmpeg serve \
 ```json
 {
   "protocol": "omf.rpc/v2",
-  "version": "1.4.0-pre8",
+  "version": "1.4.0-pre9",
   "transport": "https",
   "endpoint": "https://127.0.0.1:54321",
   "protocols": ["h3", "h2", "http/1.1"],
@@ -309,7 +309,8 @@ one-more-ffmpeg serve \
 
 | Connect `code` | HTTP 状态码 | 触发场景 |
 |---|---|---|
-| `invalid_argument` | `400` | 空 `args`、非法 `output_format`、试图递归调用 `serve`/`client`、传入禁止的 `--output` |
+| `invalid_argument` | `400` | 空 `args`、非法 `output_format`、试图递归调用 `serve`/`client`、传入禁止的 `--output-file`/`--output`/`--cache-dir`/`--proxy`/`--scan` 或危险 `input` URL |
+| `permission_denied` | `403` | `Exec` / `ExecStream` 尝试调用非只读白名单命令（如 `install`、`uninstall`、`env`、`download`、`provider`、`update`） |
 | `canceled` | `499` / `408` | 客户端断开、等待并发信号量期间取消 |
 | `deadline_exceeded` | `408` / `504` | 超过 `Connect-Timeout-Ms` 或服务端 `--request-timeout` |
 | `resource_exhausted` | `429` / `413` | 请求体超过 `4 MiB` 上限 |
@@ -387,7 +388,7 @@ one-more-ffmpeg serve \
   "ok": true,
   "status": "ready",
   "protocol": "omf.rpc/v2",
-  "version": "1.4.0-pre8",
+  "version": "1.4.0-pre9",
   "transport": "https",
   "endpoint": "https://127.0.0.1:9455",
   "protocols": ["h3", "h2", "http/1.1"],
@@ -441,14 +442,16 @@ one-more-ffmpeg serve \
 
 ```json
 {
+  "output_format": "json",
   "detail": "standard",
   "where": "vendor == 'nvidia'",
   "no_cache": false
 }
 ```
 
+- `output_format`（可选，`[EXPERIMENTAL]`）：`json`（默认）或 `ndjson`（实验性：返回 `format: "ndjson"` 与 `frames` 数组）
 - `detail`（可选）：`compact`（默认）/ `standard` / `full`
-- `where`（可选，`[EXPERIMENTAL]`）：动态过滤表达式（语法见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)）
+- `where`（可选，`[EXPERIMENTAL]`）：动态过滤表达式（语法见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)；远程调用统一使用该 RPC 字段，不要传 CLI 根级 `--where`）
 - `no_cache`（可选）：跳过探测缓存强制实时采集
 
 ### 6.6 `CapabilitiesList`（`CapabilitiesListParams`）
@@ -456,8 +459,10 @@ one-more-ffmpeg serve \
 ```json
 {
   "kind": "encoders",
+  "installation_id": "",
   "dir": "",
   "ffmpeg": "",
+  "output_format": "json",
   "detail": "standard",
   "where": "media_type == 'video' && name contains '264'",
   "limit": 20,
@@ -467,7 +472,8 @@ one-more-ffmpeg serve \
 ```
 
 - `kind`：留空返回全部 19 项能力总览；指定种类支持 `formats` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix_fmts` / `layouts` / `sample_fmts` / `buildconf`。
-- `dir` / `ffmpeg`：可选指定目标 FFmpeg 安装目录或可执行文件路径；留空自动发现。
+- `installation_id` / `dir` / `ffmpeg`：可选指定目标 FFmpeg 安装 ID、目录或可执行文件路径（最多三选一；多安装主机推荐传 `installation_id`）；留空自动发现。
+- `output_format`（可选，`[EXPERIMENTAL]`）：`json`（默认）或 `ndjson`。
 - `limit` / `cursor`：分页拉取大量能力条目。
 
 ### 6.7 `Preflight` 与 `PreflightStream`（`PreflightParams`）
@@ -477,16 +483,19 @@ one-more-ffmpeg serve \
   "format": "mp4",
   "codecs": "libx264+aac,libx265+aac",
   "input": "",
+  "installation_id": "",
   "dir": "",
   "ffmpeg": "",
+  "output_format": "json",
   "detail": "standard",
   "where": "status == 'supported'",
   "no_cache": false
 }
 ```
 
-- `Preflight`（Unary）：全部探针完成后一次性返回 `ExecResult`。
+- `Preflight`（Unary）：全部探针完成后一次性返回 `ExecResult`（支持 `output_format: "json"` 或实验性 `"ndjson"`）。
 - `PreflightStream`（Server Stream）：每条探针或检查完成即推送一帧 `{"frame": <omf.stream/v2 帧>}`，适合实时渲染预检进度条。
+- `input` 安全限制：禁止传入 `http://`、`https://`、`file://`、`pipe:`、`concat:` 等网络或嵌套协议（防范 SSRF）。
 
 ### 6.8 `Exec` 与 `ExecStream`（`ExecParams`）
 
@@ -503,16 +512,63 @@ one-more-ffmpeg serve \
 }
 ```
 
-关键约束：
+关键安全约束：
 
-- `args` 必填且首项不能为空；**禁止**递归执行 `serve` 或 `client`（返回 `invalid_argument`）。
-- **禁止**传入 `--output` / `--output=...`（防止远端任意文件写入，返回 `invalid_argument`）。
-- `output_format` 仅支持 `json`（默认）、`ndjson`、`text`；`ExecStream` 自动强制 `ndjson` 流式推送。
+- **严格只读白名单**：`args[0]` 必须为允许的只读查询命令（`version`、`detect`、`validate`、`capabilities`、`hardware`、`preflight`、`doctor`），禁止前导标志绕过（如 `["--quiet", "serve"]`）及任何修改/安装/卸载/递归命令（返回 `permission_denied` / `invalid_argument`）。
+- **禁止危险标志**：禁止 `--output-file` / `-output-file` / `--output` / `-output`、`--cache-dir`、`--proxy`、`--github-mirror`、`--scan`/`--roots`/`--recursive`、`--help`/`--usage`/`--generate-shell-completion` 及含控制字符（NUL/CR/LF）的参数。
+- `output_format` 仅支持 `json`（默认）、`ndjson`（实验性）、`text`；`ExecStream` 自动强制 `ndjson` 流式推送。
 - `timeout_ms` 仅能**收紧**服务端 `--request-timeout`，无法突破服务端全局超时上限。
 
 ---
 
 ## 7. 多语言与多工具调用实战
+
+> **强烈推荐优先使用专业 API 工具进行联调测试**：
+> Connect-RPC v2 Unary 接口本质上是标准 `HTTP POST` + `Content-Type: application/json` + `Connect-Protocol-Version: 1`。
+> 日常调试建议优先使用 **Postman**、**resterm**、**Bruno**、**Hoppscotch** 或 **VS Code REST Client（`.http`）**，比在命令行（尤其是 Windows PowerShell）手工转义 JSON 省心且不易出错。
+
+### 7.0 推荐：Postman / resterm / `.http` 文件直接调试
+
+将以下片段保存为 `omf-rpc.http`，即可直接用 **resterm** 或 **VS Code REST Client** 一键发送（在 **Postman** 中按相同 URL、Header 和 Raw JSON Body 配置即可）：
+
+```http
+@base = http://192.168.1.7:9998
+
+### 1. 健康检查
+GET {{base}}/healthz
+
+### 2. Doctor（紧凑 JSON）
+POST {{base}}/omf.v2.Service/Doctor
+Content-Type: application/json
+Connect-Protocol-Version: 1
+
+{
+  "detail": "compact"
+}
+
+### 3. Doctor（实验性 NDJSON 帧数组）
+POST {{base}}/omf.v2.Service/Doctor
+Content-Type: application/json
+Connect-Protocol-Version: 1
+
+{
+  "detail": "compact",
+  "output_format": "ndjson"
+}
+
+### 4. CapabilitiesList（使用 RPC where 过滤 + installation_id + 分页）
+POST {{base}}/omf.v2.Service/CapabilitiesList
+Content-Type: application/json
+Connect-Protocol-Version: 1
+
+{
+  "kind": "encoders",
+  "installation_id": "inst-64b59c0ab02d57c2",
+  "detail": "standard",
+  "where": "name contains '264'",
+  "limit": 5
+}
+```
 
 ### 7.1 内置 CLI 客户端（`one-more-ffmpeg client`）
 
@@ -522,14 +578,18 @@ one-more-ffmpeg serve \
 |---|---|---|
 | `--endpoint` | `local` | 服务端端点（未显式传参时回退读取 `OMF_RPC_ENDPOINT`） |
 | `--timeout` | `30s` | 客户端总请求超时（Go duration） |
-| `--codec` | `json` | Connect-RPC v2 线编码：`json` 或 `cbor` |
+| `--rpc-codec` | `json` | Connect-RPC v2 线编码：`json` 或 `cbor`（已与 `preflight --codec` 彻底隔离） |
 | `--tls-ca` | 空 | 信任的自定义/自签 PEM CA 证书路径 |
 | `--tls-insecure-skip-verify` | `false` | 跳过证书校验（仅限本地临时自签调试） |
 | `--disable-http3` | `false` | 禁用 QUIC HTTP/3，直接走 TCP HTTP/2 → HTTP/1.1 |
 | `--disable-http2` | `false` | 禁用 HTTP/2（HTTP/3 不可用时仅走 HTTP/1.1） |
+| `--params`（`call` 子命令） | 空 | 内联 JSON 请求体，或传 `-` 从 stdin 管道读取 JSON |
+| `--params-file`（`call` 子命令） | 空 | 从 UTF-8 JSON 文件读取请求体（自动剥离 PowerShell UTF-8 BOM） |
 
-> **参数位置黄金规则**：
-> `--output-format`、`--detail`、`--where`、`--limit`、`--cursor`、`--no-cache` 属于**根命令全局参数**，必须放在 `client` **之前**；`client` 的连接参数放在 `client` 与子命令（`ping`/`methods`/`call`/`exec`）之间；远端命令参数放在 `exec --` 之后。
+> **参数位置与本机限制规则**：
+>
+> - `--output-format`、`--detail`、`--limit`、`--cursor`、`--no-cache` 属于**根命令全局参数**，必须放在 `client` **之前**；`client` 的连接参数放在 `client` 与子命令之间；远端命令参数放在 `exec --` 之后。
+> - **`--where` 与 `--output-file` 仅限本机命令使用**：在 `serve` 或 `client` 上传入 CLI 级 `--where` / `--output-file` 会被直接拒绝（`OMF-E7001`）。远程过滤请把 `"where"` 放进 RPC 请求体（例如 `client call /omf.v2.Service/CapabilitiesList --params-file req.json`）。
 
 ```bash
 # 1) 健康检查（人类文本 / 结构化 JSON）
@@ -539,27 +599,47 @@ one-more-ffmpeg --output-format json client --endpoint https://127.0.0.1:9455 --
 # 2) 列出服务端全部 11 个 Procedure
 one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem methods
 
-# 3) 使用 CBOR 线编码直接调用强类型 Procedure（支持短名、点分别名、完整路径）
-one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem --codec cbor \
+# 3) 使用 CBOR 线编码直接调用强类型 Procedure（支持短名、点分别名、完整路径；支持实验性 ndjson）
+one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem --rpc-codec cbor \
   call /omf.v2.Service/CapabilitiesList \
   --params '{"kind":"encoders","detail":"standard","where":"media_type == '\''video'\''","limit":5}'
 
-# 4) 远端执行任意允许命令（全局过滤参数写在 client 之前！）
-one-more-ffmpeg --detail standard --where "media_type == 'video'" --limit 10 \
-  client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem \
-  exec -- capabilities encoders
+# 4) 通过文件或 stdin 传递 JSON 请求体（跨 Shell 零转义）
+printf '{"detail":"compact","output_format":"ndjson"}' | \
+  one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem call /omf.v2.Service/Doctor --params -
 
 # 5) 实时服务端流式拉取 NDJSON 帧（走 /omf.v2.Service/ExecStream）
-one-more-ffmpeg --limit 5 \
+one-more-ffmpeg --detail standard --limit 5 \
   client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem \
   exec --stream -- capabilities encoders
 ```
 
-Windows PowerShell 示例（注意引号转义）：
+> **Windows PowerShell 5.1 / PowerShell 7 特别注意（引号剥离陷阱）**：
+> 在 Windows PowerShell 5.1（以及 `$PSNativeCommandArgumentPassing = 'Legacy'` 下的 pwsh）中，直接把单引号包裹的 JSON 传给原生 `.exe`（如 `--params '{"detail":"compact"}'`）时，PowerShell 会在拼接 Windows 命令行时**静默剥离内部双引号 `"`**，导致程序收到非法 JSON（`OMF-E7005`）或带多余单引号的畸形值（`OMF-E1001`）。
+>
+> **PowerShell 推荐做法（按推荐程度排序）**：
+>
+> 1. **最推荐：使用 `--params-file` 或 stdin 管道（`--params -`）**，完全绕开 PowerShell 引号转义：
+>
+>    ```powershell
+>    # 方式 A：通过管道传给 --params -（PowerShell 5.1 / 7 通用，零转义）
+>    @{ detail = "compact"; output_format = "ndjson" } | ConvertTo-Json -Compress |
+>      one-more-ffmpeg client --endpoint http://192.168.1.7:9998 --rpc-codec cbor call /omf.v2.Service/Doctor --params -
+>
+>    # 方式 B：写入 JSON 文件再用 --params-file 读取（自动兼容 PS 5.1 UTF-8 BOM）
+>    @{ kind = "encoders"; detail = "standard"; where = "name contains '264'"; limit = 5 } |
+>      ConvertTo-Json | Set-Content -Encoding UTF8 .\req.json
+>    one-more-ffmpeg client --endpoint http://192.168.1.7:9998 call /omf.v2.Service/CapabilitiesList --params-file .\req.json
+>    ```
+>
+> 2. **直接用 `Invoke-RestMethod` 或 Postman / resterm**（见 §7.0 与 §7.6）。
+>
+> 3. 若必须在 PS 5.1 内联 `--params`，须对双引号做 `\"` 转义：`--params '{\"detail\":\"compact\"}'`。
 
 ```powershell
+# PowerShell 远程流式调用示例
 one-more-ffmpeg --detail standard --limit 5 `
-  client --endpoint https://127.0.0.1:9455 --tls-ca .\omf-ca.pem --codec cbor `
+  client --endpoint https://127.0.0.1:9455 --tls-ca .\omf-ca.pem --rpc-codec cbor `
   exec -- capabilities encoders
 ```
 
@@ -836,9 +916,12 @@ $res.payload | ConvertTo-Json -Depth 6
 ### 8.1 安全策略与反向代理建议
 
 - **无内置鉴权**：当前实验阶段不提供 Bearer Token 或 mTLS；如需跨不可信网络访问，请在前端放置 **Caddy / Nginx / Tailscale** 提供 TLS 终止与鉴权（例如 Basic Auth / Bearer Token / mTLS），并将 OneMoreFFmpeg `serve` 仅绑定在 `127.0.0.1` 或本机 UDS。
-- **防命令滥用**：
-    - 禁止通过 `Exec` / `ExecStream` 递归调用 `serve` 或 `client`。
-    - 禁止传入 `--output` / `--output=...` 写入服务端磁盘文件。
+- **防命令注入与滥用**：
+    - `Exec` / `ExecStream` 仅开放**只读查询白名单**（`version`/`detect`/`validate`/`capabilities`/`hardware`/`preflight`/`doctor`），禁止 `install`/`uninstall`/`upgrade`/`update`/`download`/`env`/`journal`/`provider`/`completion` 以及递归 `serve`/`client` 和前导标志绕过。
+    - 禁止单/双横杠危险标志（`--output-file`/`-output-file`/`--output`/`--cache-dir`/`--proxy`/`--github-mirror`/`--scan`/`--roots`/`--recursive`/`--help`/`--usage`/`--generate-shell-completion`）与控制字符（NUL/CR/LF）。
+    - `Preflight` 与 `Exec` 拦截网络/嵌套协议输入（`http://`/`https://`/`file://`/`pipe:`/`concat:` 等），防范 SSRF。
+    - `capabilities check-args` 在实测探针阶段自动拦截 `-report`、`-progress`、`-vstats_file`、`-passlogfile`、`-f tee`、`-f fifo`、`movie=`、`drawtext=textfile=` 等可能越权写盘或外连的 FFmpeg 选项。
+    - 所有外部 FFmpeg 进程均通过 `exec.CommandContext` 直调可执行文件，不经 `sh -c` / `cmd.exe /c` 解释，免疫 Shell 命令注入。
 - **资源护栏**：
     - 单请求体硬上限 `4 MiB`；HTTP 读头超时 `10s`；`stderr` 截断上限 `16 KiB`。
     - 并发请求数受 `--max-concurrent`（默认 `16`）信号量约束；客户端断连或超时后会立即释放并发槽位并取消底层 FFmpeg 子进程。
@@ -864,7 +947,8 @@ $res.payload | ConvertTo-Json -Depth 6
 | 客户端连 `127.0.0.1` 报 502 / 连接超时 | 系统 `HTTP_PROXY` / `HTTPS_PROXY` 劫持了本机环回请求 | 在 Python `httpx` 中设 `trust_env=False`，或在终端设 `NO_PROXY=127.0.0.1,localhost` |
 | 首次 HTTPS 请求固定慢 `1.5s` 后才通 | 防火墙/NAT 丢弃了 UDP（UDP 黑洞），触发 `1.5s` QUIC 探活后自动回退到 HTTP/2 | 若确定网络禁 UDP，给客户端或服务端加 `--disable-http3`（或设 `OMF_DISABLE_HTTP3=1`）即可跳过探活零等待直连 H2 |
 | `serve --listen http://...` 直接退出报错 `OMF-E1001` | 明文 HTTP 默认禁止 | 显式传入 `--insecure-http`（或 `OMF_INSECURE_HTTP=1`），或改用 `https://` / `local` |
-| `client exec -- capabilities encoders --where ...` 过滤未生效或报未知参数 | `--where` / `--detail` / `--limit` 放错位置 | 将全局参数写在 `client` **之前**：`one-more-ffmpeg --where "..." --limit 5 client exec -- capabilities encoders` |
+| `client` 或 `serve` 传入 `--where` / `--output-file` 报 `OMF-E7001` | `--where` 与 `--output-file` 仅限本机命令 | 远程过滤请把 `"where"` 写进 RPC 请求体（配合 `client call --params-file` / `--params -` 或 Postman/resterm）；保存输出请重定向 stdout |
+| PowerShell 传 `--params '{"detail":"compact"}'` 报 `OMF-E7005` 或多出单引号 | Windows PowerShell 5.1 剥离原生 `.exe` 参数中的未转义双引号 | 改用 `--params-file req.json`、`ConvertTo-Json \| ... --params -`、`Invoke-RestMethod`，或直接用 Postman / resterm |
 | Windows 启动 `serve` 报 UDP 端口被拒绝（`Access is denied`） | 目标端口落在 Hyper-V / WSL2 保留 UDP 端口段内 | 使用 `:0` 自动避让（配合 `--ready-file`），或用 `netsh interface ipv4 show excludedportrange protocol=udp` 避开保留段 |
 | `client` 连 `local` 报找不到 Pipe / UDS | 服务端与客户端的 `ONE_MORE_FFMPEG_HOME` 不同，或服务端未启动 | 确认两端 `ONE_MORE_FFMPEG_HOME` 一致，或显式使用同一 `unix:///tmp/omf.sock` / `pipe://my-omf` 路径 |
 | 大型 `preflight` 探测中途报 `deadline_exceeded` | 超出客户端 `--timeout`（默认 `30s`）或服务端 `--request-timeout`（默认 `60s`） | 调大两端超时，或改用流式 `PreflightStream` / `exec --stream` 分阶段消费结果 |

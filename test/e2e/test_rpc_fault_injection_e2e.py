@@ -65,7 +65,7 @@ class _FaultProxyThread:
         if self.udp_blackhole:
             # Bind a UDP socket first so TCP and UDP share the exact same port;
             # every incoming UDP datagram is intentionally dropped (100% packet loss).
-            for _ in range(16):
+            for _ in range(64):
                 usock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 usock.bind(("127.0.0.1", 0))
                 usock.setblocking(False)
@@ -157,7 +157,7 @@ def test_cli_client_high_latency_timeout_and_recovery_e2e(cli, tmp_path: Path) -
 
             r_ok = run_cli(
                 cli._binary,
-                ["--detail", "compact", "client", "--endpoint", proxy_ep, "--timeout", "10s", "--codec", "cbor", "exec", "--", "version"],
+                ["--detail", "compact", "client", "--endpoint", proxy_ep, "--timeout", "10s", "--rpc-codec", "cbor", "exec", "--", "version"],
                 env=env,
             )
             assert r_ok.returncode == 0, r_ok.stderr
@@ -225,7 +225,7 @@ def test_cli_client_udp_blackhole_packet_loss_falls_back_h3_to_h2_e2e(cli, tmp_p
             proxy_ep = f"https://127.0.0.1:{proxy_port}"
             r_ping = run_cli(
                 cli._binary,
-                ["--output-format", "json", "client", "--endpoint", proxy_ep, "--tls-ca", str(ca_path), "--codec", "cbor", "ping"],
+                ["--output-format", "json", "client", "--endpoint", proxy_ep, "--tls-ca", str(ca_path), "--rpc-codec", "cbor", "ping"],
                 env=env,
             )
             assert r_ping.returncode == 0, r_ping.stderr

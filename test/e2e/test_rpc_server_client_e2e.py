@@ -115,7 +115,7 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
         for codec in ("json", "cbor"):
             r_http_exec = run_cli(
                 omf_bin,
-                ["--detail", "full", "client", "--endpoint", http_info["endpoint"], "--codec", codec, "exec", "--", "version"],
+                ["--detail", "full", "client", "--endpoint", http_info["endpoint"], "--rpc-codec", codec, "exec", "--", "version"],
                 env=env,
             )
             assert r_http_exec.returncode == 0, r_http_exec.stderr
@@ -123,7 +123,7 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
 
         r_stream = run_cli(
             omf_bin,
-            ["--detail", "standard", "client", "--endpoint", http_info["endpoint"], "--codec", "cbor", "exec", "--stream", "--", "version"],
+            ["--detail", "standard", "client", "--endpoint", http_info["endpoint"], "--rpc-codec", "cbor", "exec", "--stream", "--", "version"],
             env=env,
         )
         assert r_stream.returncode == 0, r_stream.stderr
@@ -178,7 +178,7 @@ def test_tls13_http3_cbor_and_protocol_fallback_e2e(cli, tmp_path: Path) -> None
         # Default HTTPS client negotiates HTTP/3 with CBOR codec.
         r_h3 = run_cli(
             cli._binary,
-            ["--output-format", "json", "client", "--endpoint", info["endpoint"], "--tls-ca", str(ca_path), "--codec", "cbor", "ping"],
+            ["--output-format", "json", "client", "--endpoint", info["endpoint"], "--tls-ca", str(ca_path), "--rpc-codec", "cbor", "ping"],
             env=env,
         )
         assert r_h3.returncode == 0, r_h3.stderr

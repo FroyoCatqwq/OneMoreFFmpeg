@@ -17,8 +17,13 @@ func TestValidateWhereFormatAndDetail(t *testing.T) {
 		t.Fatalf("expected compact without --where, got (%q, %v)", got, err)
 	}
 
-	// With --where on json/ndjson: omitted --detail defaults to compact, and compact/standard/full are all supported.
-	for _, fmtKind := range []contractv2.WireFormat{contractv2.FormatJSON, contractv2.FormatNDJSON} {
+	// With --where on json, ndjson, cbor, and cbor-seq: omitted --detail defaults to compact, and compact/standard/full are all supported.
+	for _, fmtKind := range []contractv2.WireFormat{
+		contractv2.FormatJSON,
+		contractv2.FormatNDJSON,
+		contractv2.FormatCBOR,
+		contractv2.FormatCBORSeq,
+	} {
 		got, err := contractv2.ValidateWhereFormatAndDetail(fmtKind, "", false, "vendor == 'nvidia'")
 		if err != nil || got != contractv2.DetailCompact {
 			t.Fatalf("format %s: expected DetailCompact default with --where, got (%q, %v)", fmtKind, got, err)
@@ -31,11 +36,12 @@ func TestValidateWhereFormatAndDetail(t *testing.T) {
 		}
 	}
 
-	// CBOR and CBOR-Seq must reject --where.
-	for _, fmtKind := range []contractv2.WireFormat{contractv2.FormatCBOR, contractv2.FormatCBORSeq} {
-		if _, err := contractv2.ValidateWhereFormatAndDetail(fmtKind, "full", true, "vendor == 'nvidia'"); err == nil || !strings.Contains(err.Error(), "json or ndjson") {
-			t.Fatalf("format %s: expected cbor rejection for --where, got %v", fmtKind, err)
-		}
+	// Plain text / unknown formats must still reject --where, and oversized expressions must fail.
+	if _, err := contractv2.ValidateWhereFormatAndDetail(contractv2.WireFormat("text"), "full", true, "vendor == 'nvidia'"); err == nil || !strings.Contains(err.Error(), "json, ndjson, cbor, or cbor-seq") {
+		t.Fatalf("expected text rejection for --where, got %v", err)
+	}
+	if _, err := contractv2.ValidateWhereFormatAndDetail(contractv2.FormatJSON, "full", true, strings.Repeat("a", 2048)); err == nil || !strings.Contains(err.Error(), "maximum length") {
+		t.Fatalf("expected oversized --where rejection, got %v", err)
 	}
 }
 

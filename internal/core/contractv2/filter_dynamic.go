@@ -18,15 +18,25 @@ import (
 // when a document-level --where predicate does not match.
 var NullJSONData = jsontext.Value("null")
 
-// ValidateWhereFormatAndDetail enforces the v1.4.0-pre3 experimental --where contract:
-//   - --where is supported on json and ndjson across compact, standard, and full detail levels.
-//   - text, legacy --json, cbor, and cbor-seq are rejected.
+const maxWhereExprBytes = 1024
+
+// ValidateWhereFormatAndDetail enforces the experimental --where contract:
+//   - --where is supported on json, ndjson, cbor, and cbor-seq across compact, standard, and full detail levels.
+//   - plain text output is rejected (use --match/--flags/--status in text mode).
 func ValidateWhereFormatAndDetail(format WireFormat, detailRaw string, detailSet bool, where string) (DetailLevel, error) {
 	if strings.TrimSpace(where) == "" {
 		return ParseDetailLevel(detailRaw)
 	}
-	if format != FormatJSON && format != FormatNDJSON {
-		return "", fmt.Errorf("--where is experimental and currently supported only with --output-format json or ndjson (text, legacy --json, cbor, and cbor-seq are not supported)")
+	if len(where) > maxWhereExprBytes {
+		return "", fmt.Errorf("--where expression exceeds maximum length (%d bytes)", maxWhereExprBytes)
+	}
+	if strings.ContainsRune(where, 0) {
+		return "", fmt.Errorf("--where expression contains disallowed NUL byte")
+	}
+	switch format {
+	case FormatJSON, FormatNDJSON, FormatCBOR, FormatCBORSeq:
+	default:
+		return "", fmt.Errorf("--where is experimental and supported with --output-format json, ndjson, cbor, or cbor-seq (text is not supported)")
 	}
 	if !detailSet || strings.TrimSpace(detailRaw) == "" {
 		return ParseDetailLevel(detailRaw)
@@ -172,6 +182,9 @@ func isTruthy(v any) bool {
 }
 
 func compileDynamicEnv(source string, env map[string]any) (*vm.Program, error) {
+	if len(source) > maxWhereExprBytes {
+		return nil, fmt.Errorf("--where expression exceeds maximum length (%d bytes)", maxWhereExprBytes)
+	}
 	program, err := expr.Compile(source, expr.Env(env))
 	if err != nil {
 		return nil, fmt.Errorf("compile filter %q: %w", source, err)

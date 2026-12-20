@@ -20,12 +20,12 @@ Manage FFmpeg discovery, download, installation and environment。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--output-format` | — | output format: text\|json\|ndjson\|cbor\|cbor-seq (experimental --where supports json\|ndjson across compact\|standard\|full) |
+| `--output-format` | — | output format: text\|json\|ndjson\|cbor\|cbor-seq (experimental --where supports json\|ndjson\|cbor\|cbor-seq across compact\|standard\|full) |
 | `--detail` | — | projection detail level: compact\|standard\|full (default: compact; all levels supported with experimental --where) |
-| `--where` | — | [EXPERIMENTAL] expr-lang predicate filter (not field projection; pipe to jq to select fields) over active JSON/NDJSON output (compact\|standard\|full; item fields filter arrays, top-level fields gate the whole document) |
+| `--where` | — | [EXPERIMENTAL, LOCAL-ONLY] expr-lang predicate filter over structured output (json\|ndjson\|cbor\|cbor-seq; for RPC use the request payload "where" field) |
 | `--limit` | — | maximum items to return for list/stream outputs |
 | `--cursor` | — | pagination cursor for list/stream outputs |
-| `--output` | — | write output atomically to file (recommended for binary cbor/cbor-seq) |
+| `--output-file` | — | write local CLI output atomically to file (recommended for binary cbor/cbor-seq; local-only) |
 | `--no-cache` | — | bypass local probe and capability caches (do not read or write cache) |
 | `--compact` | — | emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut) |
 | `--raw` | — | include raw FFmpeg output fields (omitted by default) |
@@ -621,7 +621,7 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 | --- | --- | --- |
 | `--endpoint` | `local` | server endpoint: local, unix:///path, pipe://name, https://host:port, or http://host:port (env: OMF_RPC_ENDPOINT) |
 | `--timeout` | `30s` | client request timeout (Go duration, e.g. 10s, 1m) |
-| `--codec` | `json` | Connect-RPC v2 wire codec: json (default) or cbor |
+| `--rpc-codec` | `json` | Connect-RPC v2 wire codec: json (default) or cbor |
 | `--tls-ca` | — | path to PEM CA certificate file to trust for https:// server |
 | `--tls-insecure-skip-verify` | — | skip TLS certificate verification (development self-signed testing only) |
 | `--disable-http3` | — | disable HTTP/3 (QUIC) and connect over TCP HTTP/2 -> HTTP/1.1 |
@@ -643,7 +643,8 @@ Invoke any unary Connect-RPC v2 procedure by name, alias, or full path
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--params` | — | JSON object passed as request payload |
+| `--params` | — | JSON object passed as request payload, or '-' to read JSON from stdin (on PowerShell prefer --params-file or stdin) |
+| `--params-file` | — | read JSON object request payload from a UTF-8 file (recommended on PowerShell to avoid quote stripping) |
 
 #### `client exec`
 

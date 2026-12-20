@@ -199,35 +199,46 @@ func TestDynamicWherePreflightVerifyCommandsTruthyAndSubfields(t *testing.T) {
 	}
 }
 
-func TestDynamicWhereRejectsCBORAndCBORSeq(t *testing.T) {
+func TestDynamicWhereSupportsCBORAndCBORSeq(t *testing.T) {
 	t.Parallel()
 
 	hw := sampleHardwareForDynamicWhere()
-	cases := []struct {
-		name string
-		opts v2OutputOptions
-	}{
-		{
-			name: "cbor_rejected",
-			opts: v2OutputOptions{Format: contractv2.FormatCBOR, Where: "cpu.physical_cores >= 8"},
-		},
-		{
-			name: "cbor_seq_rejected",
-			opts: v2OutputOptions{Format: contractv2.FormatCBORSeq, Where: "cpu.physical_cores >= 8"},
-		},
+
+	var cborBuf bytes.Buffer
+	if err := writeResultV2(&cborBuf, "hardware", hw, v2OutputOptions{
+		Format:    contractv2.FormatCBOR,
+		Detail:    "standard",
+		DetailSet: true,
+		Where:     "vendor == 'nvidia'",
+	}); err != nil {
+		t.Fatalf("expected --where on cbor to succeed, got: %v", err)
+	}
+	var env contractv2.Envelope[contractv2.HardwareView]
+	if err := contractv2.Decode(contractv2.FormatCBOR, cborBuf.Bytes(), &env); err != nil {
+		t.Fatalf("decode filtered cbor envelope: %v", err)
+	}
+	if !env.OK || len(env.Data.GPUs) != 1 || env.Data.GPUs[0].Vendor != "nvidia" {
+		t.Fatalf("unexpected filtered cbor hardware view: %+v", env.Data)
 	}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			var buf bytes.Buffer
-			err := writeResultV2(&buf, "hardware", hw, tc.opts)
-			if err == nil {
-				t.Fatalf("expected error for %s, got nil", tc.name)
-			}
-			if !strings.Contains(err.Error(), "OMF-E1001") {
-				t.Fatalf("expected OMF-E1001 for %s, got: %v", tc.name, err)
-			}
-		})
+	var seqBuf bytes.Buffer
+	if err := writeResultV2(&seqBuf, "hardware", hw, v2OutputOptions{
+		Format:    contractv2.FormatCBORSeq,
+		Detail:    "standard",
+		DetailSet: true,
+		Where:     "vendor == 'nvidia'",
+	}); err != nil {
+		t.Fatalf("expected --where on cbor-seq to succeed, got: %v", err)
+	}
+	var frames []contractv2.StreamFrame
+	for f, derr := range contractv2.DecodeStream(&seqBuf, contractv2.FormatCBORSeq) {
+		if derr != nil {
+			t.Fatalf("decode cbor-seq frame: %v", derr)
+		}
+		frames = append(frames, f)
+	}
+	if len(frames) != 3 || frames[0].Type != contractv2.FrameMeta || frames[1].Type != contractv2.FrameItem || frames[2].Type != contractv2.FrameEnd {
+		t.Fatalf("unexpected filtered cbor-seq frames: %+v", frames)
 	}
 }
 

@@ -115,33 +115,38 @@ type StreamFrameMessage struct {
 
 // CapabilitiesListParams are parameters for /omf.v2.Service/CapabilitiesList.
 type CapabilitiesListParams struct {
-	Kind    string `json:"kind,omitempty"`
-	Dir     string `json:"dir,omitempty"`
-	FFmpeg  string `json:"ffmpeg,omitempty"`
-	Detail  string `json:"detail,omitempty"`
-	Where   string `json:"where,omitempty"`
-	Limit   int    `json:"limit,omitempty"`
-	Cursor  string `json:"cursor,omitempty"`
-	NoCache bool   `json:"no_cache,omitempty"`
+	Kind           string `json:"kind,omitempty"`
+	InstallationID string `json:"installation_id,omitempty"`
+	Dir            string `json:"dir,omitempty"`
+	FFmpeg         string `json:"ffmpeg,omitempty"`
+	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
+	Detail         string `json:"detail,omitempty"`
+	Where          string `json:"where,omitempty"`
+	Limit          int    `json:"limit,omitempty"`
+	Cursor         string `json:"cursor,omitempty"`
+	NoCache        bool   `json:"no_cache,omitempty"`
 }
 
 // SimpleQueryParams are parameters for Version, Hardware, Detect, and Doctor procedures.
 type SimpleQueryParams struct {
-	Detail  string `json:"detail,omitempty"`
-	Where   string `json:"where,omitempty"`
-	NoCache bool   `json:"no_cache,omitempty"`
+	OutputFormat string `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
+	Detail       string `json:"detail,omitempty"`
+	Where        string `json:"where,omitempty"`
+	NoCache      bool   `json:"no_cache,omitempty"`
 }
 
 // PreflightParams are parameters for Preflight and PreflightStream procedures.
 type PreflightParams struct {
-	Format  string `json:"format,omitempty"`
-	Codecs  string `json:"codecs,omitempty"`
-	Input   string `json:"input,omitempty"`
-	Dir     string `json:"dir,omitempty"`
-	FFmpeg  string `json:"ffmpeg,omitempty"`
-	Detail  string `json:"detail,omitempty"`
-	Where   string `json:"where,omitempty"`
-	NoCache bool   `json:"no_cache,omitempty"`
+	Format         string `json:"format,omitempty"`
+	Codecs         string `json:"codecs,omitempty"`
+	Input          string `json:"input,omitempty"`
+	InstallationID string `json:"installation_id,omitempty"`
+	Dir            string `json:"dir,omitempty"`
+	FFmpeg         string `json:"ffmpeg,omitempty"`
+	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
+	Detail         string `json:"detail,omitempty"`
+	Where          string `json:"where,omitempty"`
+	NoCache        bool   `json:"no_cache,omitempty"`
 }
 
 // WireError represents a Connect-RPC v2 error returned by the remote server.

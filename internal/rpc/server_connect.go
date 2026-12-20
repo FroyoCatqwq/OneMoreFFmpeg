@@ -119,17 +119,24 @@ func registerServerStream[Req any](
 }
 
 func (s *Server) invokeSimpleQuery(ctx context.Context, cmdName string, p SimpleQueryParams) (*ExecResult, error) {
+	if err := validateSimpleQueryParams(p); err != nil {
+		return nil, err
+	}
+	format, err := resolveTypedRPCOutputFormat(p.OutputFormat)
+	if err != nil {
+		return nil, err
+	}
 	if _, fn, ok := s.tryResolveEngineNativeQuery([]string{cmdName}, p.NoCache); ok {
 		return s.executeEngineQuery(ctx, engineRenderParams{
 			Command: cmdName,
-			Format:  "json",
+			Format:  format,
 			Detail:  p.Detail,
 			Where:   p.Where,
 		}, fn)
 	}
 	return s.executeCommand(ctx, ExecParams{
 		Args:         []string{cmdName},
-		OutputFormat: "json",
+		OutputFormat: format,
 		Detail:       p.Detail,
 		Where:        p.Where,
 		NoCache:      p.NoCache,
@@ -137,26 +144,41 @@ func (s *Server) invokeSimpleQuery(ctx context.Context, cmdName string, p Simple
 }
 
 func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListParams) (*ExecResult, error) {
+	if err := validateCapabilitiesListParams(p); err != nil {
+		return nil, err
+	}
+	format, err := resolveTypedRPCOutputFormat(p.OutputFormat)
+	if err != nil {
+		return nil, err
+	}
 	if s.cfg.Engine != nil {
 		kind := strings.TrimSpace(p.Kind)
+		target := engine.TargetSpec{
+			InstallationID: strings.TrimSpace(p.InstallationID),
+			Dir:            strings.TrimSpace(p.Dir),
+			FFmpegPath:     strings.TrimSpace(p.FFmpeg),
+			RequireUsable:  true,
+			CommandLabel:   "capabilities",
+		}
 		if kind == "" {
 			return s.executeEngineQuery(ctx, engineRenderParams{
 				Command: "capabilities",
-				Format:  "json",
+				Format:  format,
 				Detail:  p.Detail,
 				Where:   p.Where,
 				Limit:   p.Limit,
 				Cursor:  p.Cursor,
 			}, func(execCtx context.Context) (any, error) {
 				return s.cfg.Engine.CapabilitiesAll(execCtx, engine.CapabilitiesRequest{
-					Target:  engine.TargetSpec{Dir: p.Dir, FFmpegPath: p.FFmpeg, RequireUsable: true, CommandLabel: "capabilities"},
+					Target:  target,
 					NoCache: p.NoCache,
 				})
 			})
 		}
+		target.CommandLabel = "capabilities " + kind
 		return s.executeEngineQuery(ctx, engineRenderParams{
 			Command: "capabilities",
-			Format:  "json",
+			Format:  format,
 			Detail:  p.Detail,
 			Where:   p.Where,
 			Limit:   p.Limit,
@@ -164,7 +186,7 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.CapabilitiesList(execCtx, engine.CapabilitiesListRequest{
 				Base: engine.CapabilitiesRequest{
-					Target:  engine.TargetSpec{Dir: p.Dir, FFmpegPath: p.FFmpeg, RequireUsable: true, CommandLabel: "capabilities " + kind},
+					Target:  target,
 					NoCache: p.NoCache,
 				},
 				Kind: kind,
@@ -175,6 +197,9 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 	if kind := strings.TrimSpace(p.Kind); kind != "" {
 		args = append(args, kind)
 	}
+	if id := strings.TrimSpace(p.InstallationID); id != "" {
+		args = append(args, "--installation-id", id)
+	}
 	if p.Dir != "" {
 		args = append(args, "--dir", p.Dir)
 	}
@@ -182,15 +207,22 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 		args = append(args, "--ffmpeg", p.FFmpeg)
 	}
 	return s.executeCommand(ctx, ExecParams{
-		Args: args, OutputFormat: "json", Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
+		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
 	})
 }
 
 func (s *Server) invokePreflight(ctx context.Context, p PreflightParams) (*ExecResult, error) {
+	if err := validatePreflightParams(p); err != nil {
+		return nil, err
+	}
+	format, err := resolveTypedRPCOutputFormat(p.OutputFormat)
+	if err != nil {
+		return nil, err
+	}
 	if s.cfg.Engine != nil {
 		return s.executeEngineQuery(ctx, engineRenderParams{
 			Command: "preflight",
-			Format:  "json",
+			Format:  format,
 			Detail:  p.Detail,
 			Where:   p.Where,
 		}, func(execCtx context.Context) (any, error) {
@@ -199,7 +231,7 @@ func (s *Server) invokePreflight(ctx context.Context, p PreflightParams) (*ExecR
 	}
 	args := preflightCLIArgs(p)
 	return s.executeCommand(ctx, ExecParams{
-		Args: args, OutputFormat: "json", Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
+		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
 	})
 }
 
@@ -211,7 +243,13 @@ func preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
 		}
 	}
 	return engine.PreflightRequest{
-		Target:  engine.TargetSpec{Dir: p.Dir, FFmpegPath: p.FFmpeg, RequireUsable: true, CommandLabel: "preflight"},
+		Target: engine.TargetSpec{
+			InstallationID: strings.TrimSpace(p.InstallationID),
+			Dir:            strings.TrimSpace(p.Dir),
+			FFmpegPath:     strings.TrimSpace(p.FFmpeg),
+			RequireUsable:  true,
+			CommandLabel:   "preflight",
+		},
 		Format:  strings.TrimSpace(p.Format),
 		Codecs:  codecs,
 		Input:   strings.TrimSpace(p.Input),
@@ -230,6 +268,9 @@ func preflightCLIArgs(p PreflightParams) []string {
 	if p.Input != "" {
 		args = append(args, "--input", p.Input)
 	}
+	if id := strings.TrimSpace(p.InstallationID); id != "" {
+		args = append(args, "--installation-id", id)
+	}
 	if p.Dir != "" {
 		args = append(args, "--dir", p.Dir)
 	}
@@ -240,23 +281,20 @@ func preflightCLIArgs(p PreflightParams) []string {
 }
 
 func (s *Server) buildCLIArgs(p ExecParams, defaultFormat string) ([]string, string, error) {
-	if len(p.Args) == 0 {
-		return nil, "", connect.NewError(connect.CodeInvalidArgument, "args must not be empty")
+	if err := validateRPCExecArgs(p.Args); err != nil {
+		return nil, "", err
 	}
-	first := strings.TrimSpace(p.Args[0])
-	if first == "" {
-		return nil, "", connect.NewError(connect.CodeInvalidArgument, "args[0] must not be empty")
+	if err := validateControlFree("detail", p.Detail, 64); err != nil {
+		return nil, "", err
 	}
-	if first == "serve" || first == "client" {
-		return nil, "", connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("command %q cannot be invoked recursively over RPC", first))
+	if err := validateControlFree("where", p.Where, maxRPCWhereExprLen); err != nil {
+		return nil, "", err
 	}
-	if slices.ContainsFunc(p.Args, func(a string) bool {
-		return a == "--output" || strings.HasPrefix(a, "--output=")
-	}) {
-		return nil, "", connect.NewError(connect.CodeInvalidArgument, "--output file writes are not permitted over RPC")
+	if err := validateControlFree("cursor", p.Cursor, 256); err != nil {
+		return nil, "", err
 	}
 
-	format := strings.TrimSpace(p.OutputFormat)
+	format := strings.ToLower(strings.TrimSpace(p.OutputFormat))
 	if format == "" {
 		format = defaultFormat
 	}

@@ -1,6 +1,6 @@
 # CLI 契约参考（v1.4 / 契约 v2 现行）
 
-> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0-pre8` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0-pre9` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 >
 > **历史 v1 归档**：旧版 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**；完整 `v1.3.x` 契约文档归档保留于 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/CONTRACT_SCHEMA.md`](schemas/CONTRACT_SCHEMA.md)。
 
@@ -21,8 +21,8 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 关键约束：
 
 - **纯文本互斥**：`--help`、`help`、`--usage`、`--in-detail-usage` 与 `completion` 仅支持纯文本，传入 `--output-format json|ndjson|cbor|cbor-seq` 时以 `OMF-E1001` 错误信封拒绝；
-- **TTY 二进制防护**：交互式终端直接请求 `cbor` / `cbor-seq` 且未指定 `--output <FILE>` 时返回 `OMF-E1001`，防止向终端刷二进制乱码；
-- **原子文件落盘**：传入 `--output <FILE>` 时经临时文件原子替换写入目标路径，避免半截文件；
+- **TTY 二进制防护**：交互式终端直接请求 `cbor` / `cbor-seq` 且未指定 `--output-file <FILE>` 时返回 `OMF-E1001`，防止向终端刷二进制乱码；
+- **原子文件落盘**：传入 `--output-file <FILE>` 时经临时文件原子替换写入目标路径，避免半截文件（仅限本机命令）；
 - **日志隔离**：结构化输出模式下 stderr 默认保持干净，仅在显式开启 `--log-level info|debug|trace`（且未传 `--quiet`）时输出结构化日志与 FFmpeg 命令行。
 
 ---
@@ -138,7 +138,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `journal rollback` | `journal.rollback` | `omf.journal/v2` | 按 journal ID 回滚安装/环境事务（默认 dry-run） |
 | `update` | `update` | `omf.update/v2` | 检查或应用 OneMoreFFmpeg 自身更新（默认 dry-run，`--apply` 原子替换，`--recover` 崩溃恢复） |
 | `serve` | `serve` | `omf.server/v2`（Connect-RPC v2 `omf.rpc/v2`） | `[EXPERIMENTAL]` 启动本地 IPC（Windows Named Pipe / Linux Unix Domain Socket，跨用户可连）、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 自动回退）或明文 HTTP/1.1+h2c Connect-RPC v2 服务端（JSON/CBOR 双编码，11 个 `/omf.v2.Service/*` Procedure；明文 TCP 须显式 `--insecure-http` 并输出 `OMF-W1008`；macOS 仅作为客户端，不支持 `serve`；鉴权将在后续版本补齐） |
-| `client` (`ping` / `methods` / `call` / `exec`) | `client.*` | 透传远端 `omf.*/v2` 或 `omf.server/v2` | `[EXPERIMENTAL]` 通过本地 IPC、`https://`（H3→H2→H1.1 自动回退）或 `http://` 连接运行中的 Connect-RPC v2 `serve` 实例，支持 `--codec json\|cbor`（Windows / Linux / macOS 全平台支持） |
+| `client` (`ping` / `methods` / `call` / `exec`) | `client.*` | 透传远端 `omf.*/v2` 或 `omf.server/v2` | `[EXPERIMENTAL]` 通过本地 IPC、`https://`（H3→H2→H1.1 自动回退）或 `http://` 连接运行中的 Connect-RPC v2 `serve` 实例，支持 `--rpc-codec json\|cbor`、`--params-file` / `--params -`（Windows / Linux / macOS 全平台支持） |
 | `completion` | — | 纯文本（不支持结构化输出） | 生成/安装 `bash`/`zsh`/`fish`/`pwsh`/`powershell` 动态补全（拒绝 `cmd`） |
 
 > 完整子命令参数表由代码自动生成，见 [`CLI_REFERENCE.md`](CLI_REFERENCE.md)。
@@ -150,7 +150,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 - **`--detail compact`（默认）**：低 token、高信号摘要字段，适合高频脚本与 AI/自动化代理；
 - **`--detail standard`**：平衡视图，保留常用诊断与元数据；
 - **`--detail full`**：完整结构化载荷（包含历史 v1 对等的全部业务字段）；
-- **`--where <EXPR>` `[EXPERIMENTAL]`**：基于 `expr-lang` 的**条件过滤器**（只负责筛选列表项或判定整份文档是否匹配，不裁剪字段；精确提取字段请配合 `jq`）。直接绑定当前 `--detail` 投影后的真实 JSON/NDJSON 字段树（复合命令写元素字段裁剪主数组，写顶层字段判定整份文档），支持嵌套子字段、非布尔真值、`?.`、`??`、管道 `|` 与集合函数；**仅支持 `--output-format json|ndjson`**，在 `text`/`cbor`/`cbor-seq` 下返回 `OMF-E1001`。完整语法与示例见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)。
+- **`--where <EXPR>` `[EXPERIMENTAL, LOCAL-ONLY]`**：基于 `expr-lang` 的**条件过滤器**（只负责筛选列表项或判定整份文档是否匹配，不裁剪字段；精确提取字段请配合 `jq`）。直接绑定当前 `--detail` 投影后的真实字段树（复合命令写元素字段裁剪主数组，写顶层字段判定整份文档），支持嵌套子字段、非布尔真值、`?.`、`??`、管道 `|` 与集合函数；支持 `--output-format json|ndjson|cbor|cbor-seq`（`text` 下返回 `OMF-E1001`）；**仅限本机命令使用**，RPC 调用请使用请求体中的 `"where"` 字段。完整语法与示例见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)。
 
 ---
 
@@ -160,10 +160,10 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 |---|---|---|
 | `--output-format <FMT>` | `text` | `text\|json\|ndjson\|cbor\|cbor-seq`（`omf.*/v2`） |
 | `--detail <LEVEL>` | `compact` | `compact\|standard\|full` |
-| `--where <EXPR>` | 无 | `[EXPERIMENTAL]` 动态 `expr-lang` 过滤（仅 `json\|ndjson`） |
+| `--where <EXPR>` | 无 | `[EXPERIMENTAL, LOCAL-ONLY]` 动态 `expr-lang` 过滤（支持 `json\|ndjson\|cbor\|cbor-seq`；RPC 请用请求体 `where`） |
 | `--limit <N>` | `0`（不限） | 列表/流式输出最大条数 |
 | `--cursor <TOKEN>` | 无 | 分页游标 |
-| `--output <FILE>` | stdout | 原子写入目标文件（推荐用于 `cbor`/`cbor-seq`） |
+| `--output-file <FILE>` | stdout | 原子写入目标文件（推荐用于 `cbor`/`cbor-seq`，仅限本机命令） |
 | `--no-cache` | `false` | 跳过本地能力与预检缓存 |
 | `--compact` | `false` | 人类模式紧凑无空行输出 |
 | `--raw` | `false` | 包含 FFmpeg 原始输出字段 / 原生未展开表 |

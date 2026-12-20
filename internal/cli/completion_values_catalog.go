@@ -2,16 +2,30 @@ package cli
 
 var staticFlagCompletionItems = map[string][][2]string{
 	"--output-format": {
-		{"text", "human-readable text output (default; use --match/--flags/--status, supports --detail/--limit/--cursor/--output)"},
+		{"text", "human-readable text output (default; use --match/--flags/--status, supports --detail/--limit/--cursor/--output-file)"},
 		{"json", "v2 single JSON envelope (omf.*/v2; supports experimental --where across compact|standard|full)"},
 		{"ndjson", "v2 streaming newline-delimited JSON frames (supports experimental --where across compact|standard|full)"},
-		{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope (pipe or --output; --where not supported)"},
-		{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames (pipe or --output; --where not supported)"},
+		{"cbor", "v2 RFC 8949 deterministic binary CBOR envelope (pipe or --output-file; supports experimental --where)"},
+		{"cbor-seq", "v2 RFC 8742 streaming CBOR sequence frames (pipe or --output-file; supports experimental --where)"},
 	},
 	"--detail": {
-		{"compact", "minimal high-signal fields (default; supports experimental --where on json|ndjson)"},
-		{"standard", "balanced everyday fields (supports experimental --where on json|ndjson)"},
-		{"full", "all fields including extended diagnostics & subfields (supports experimental --where on json|ndjson)"},
+		{"compact", "minimal high-signal fields (default; supports experimental --where on json|ndjson|cbor|cbor-seq)"},
+		{"standard", "balanced everyday fields (supports experimental --where on json|ndjson|cbor|cbor-seq)"},
+		{"full", "all fields including extended diagnostics & subfields (supports experimental --where on json|ndjson|cbor|cbor-seq)"},
+	},
+	"--rpc-codec": {
+		{"json", "Connect-RPC v2 JSON wire codec (default)"},
+		{"cbor", "Connect-RPC v2 deterministic binary CBOR wire codec"},
+	},
+	"--endpoint": {
+		{"local", "default local IPC (Windows Named Pipe / Unix Domain Socket)"},
+		{"http://127.0.0.1:9998", "plaintext HTTP/1.1+h2c endpoint (LAN/dev testing)"},
+		{"https://127.0.0.1:8443", "TLS 1.3 HTTPS endpoint (HTTP/3 -> HTTP/2 -> HTTP/1.1)"},
+	},
+	"--listen": {
+		{"local", "default local IPC (Windows Named Pipe / Unix Domain Socket)"},
+		{"https://127.0.0.1:8443", "TLS 1.3 HTTPS server (HTTP/3 + HTTP/2 + HTTP/1.1)"},
+		{"http://127.0.0.1:9998", "plaintext HTTP/1.1+h2c server (requires --insecure-http)"},
 	},
 	"--limit": {
 		{"5", "return up to 5 items"},

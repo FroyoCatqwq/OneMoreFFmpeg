@@ -35,11 +35,11 @@ var takesValue = map[string]bool{
 	"--status": true, "--tag": true,
 	"--smb-max-rtt-ms": true, "--smb-max-jitter-ms": true, "--smb-min-mbps": true,
 	"--output-format": true, "--detail": true, "--where": true,
-	"--limit": true, "--cursor": true, "--output": true,
+	"--limit": true, "--cursor": true, "--output-file": true,
 	"--listen": true, "--max-concurrent": true,
 	"--request-timeout": true, "--idle-timeout": true, "--ready-file": true,
 	"--tls-cert": true, "--tls-key": true, "--tls-ca-out": true, "--tls-ca": true,
-	"--endpoint": true, "--params": true,
+	"--endpoint": true, "--rpc-codec": true, "--params": true, "--params-file": true,
 }
 
 func isHelpToken(arg string) bool {

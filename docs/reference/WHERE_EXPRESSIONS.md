@@ -1,13 +1,13 @@
-# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0-pre8）
+# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0-pre9）
 
 > **[EXPERIMENTAL / 实验性功能]**
 > `--where`（基于 `expr-lang/expr`）当前标记为**实验性功能**，在经过充分真实场景测试并稳定后才会转正。
 >
 > - **核心定位**：`--where` 是**条件过滤器（类似 SQL `WHERE`）**，只决定**保留哪些数组项或整份文档是否匹配**，**不会裁剪/提取单个字段**；字段详细度用 `--detail`，精确提取字段请配合管道交给 `jq`。
-> - **支持的输出格式**：仅 `--output-format json` 与 `--output-format ndjson`。
+> - **支持的输出格式**：全面支持 `--output-format json`、`--output-format ndjson`、`--output-format cbor`、`--output-format cbor-seq`（二进制 CBOR 须配合 `--output-file` 或管道输出，禁止直打交互式终端）。
 > - **支持的 Detail 级别**：全面支持 `--detail compact`、`--detail standard`、`--detail full`（省略 `--detail` 时按标准行为默认为 `compact`）。
-> - **支持范围**：动态绑定**所有** v2 JSON/NDJSON 命令的实际输出字段，不再受硬编码命令白名单限制。
-> - **不支持的格式**：`text`（人类视图请使用 `--match` / `--flags` / `--status` 或外部 `jq`/`rg`）、`cbor`、`cbor-seq` 均会返回 `OMF-E1001`。
+> - **作用域边界（本机专用）**：CLI `--where` **仅限本机命令使用**；使用 `serve` / `client` 进行 RPC 调用时，请直接在 RPC 请求体中传入 `"where"` 字段，不要在 `client`/`serve` 命令行上使用 `--where`（会被明确拒绝并返回 `OMF-E7001`）。
+> - **不支持的格式**：`text`（人类视图请使用 `--match` / `--flags` / `--status` 或外部 `jq`/`rg`）会返回 `OMF-E1001`。
 
 ---
 
@@ -22,16 +22,19 @@
 ### 三个最容易混淆的场景
 
 1. **裸写字段名（如 `--where "verify_commands"`）不是“只提取该字段”**
-   - 这是**真值（Truthy）过滤简写**，等价于 `len(verify_commands) > 0`，含义是“只保留 `verify_commands` 非空的探测项”，匹配后会输出该项的**完整 JSON**。
-   - 若只想看 `verify_commands` 数组本身，请接管道提取：
-     ```powershell
-     one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "verify_commands" | jq '.data.format_probes[].verify_commands'
-     ```
+    - 这是**真值（Truthy）过滤简写**，等价于 `len(verify_commands) > 0`，含义是“只保留 `verify_commands` 非空的探测项”，匹配后会输出该项的**完整 JSON**。
+
+    - 若只想看 `verify_commands` 数组本身，请接管道提取：
+
+        ```powershell
+        one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "verify_commands" | jq '.data.format_probes[].verify_commands'
+        ```
+
 2. **复合命令中“项级过滤”与“文档级判定”的区别（以 `hardware` 为例）**
-   - 写 **GPU 项级字段**（如 `--where "vendor == 'amd'"`）：直接**裁剪 `gpus` 数组**，只保留 AMD 显卡。
-   - 写 **顶层文档字段**（如 `--where "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'amd')"`）：判定**整台机器的 `hardware` 文档是否满足条件**——命中时**原样返回整份文档（含全部 GPU）**，不命中时返回 `"data": null`。
+    - 写 **GPU 项级字段**（如 `--where "vendor == 'amd'"`）：直接**裁剪 `gpus` 数组**，只保留 AMD 显卡。
+    - 写 **顶层文档字段**（如 `--where "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'amd')"`）：判定**整台机器的 `hardware` 文档是否满足条件**——命中时**原样返回整份文档（含全部 GPU）**，不命中时返回 `"data": null`。
 3. **条件互斥导致 0 条结果属于正常过滤，不是报错**
-   - 例如 `capabilities encoders --where "media_type == 'video' && name contains 'lib' && hwaccel == true"` 返回 0 条，因为 FFmpeg 中 `lib*`（`libx264`、`libx265`、`libsvtav1`、`libaom-av1` 等）均为纯软件编码器（`hwaccel: false`）；筛选硬件编码器应写 `--where "media_type == 'video' && hwaccel == true"`（匹配 `_nvenc`、`_amf`、`_qsv`、`_d3d12va`、`_vulkan` 等）。
+    - 例如 `capabilities encoders --where "media_type == 'video' && name contains 'lib' && hwaccel == true"` 返回 0 条，因为 FFmpeg 中 `lib*`（`libx264`、`libx265`、`libsvtav1`、`libaom-av1` 等）均为纯软件编码器（`hwaccel: false`）；筛选硬件编码器应写 `--where "media_type == 'video' && hwaccel == true"`（匹配 `_nvenc`、`_amf`、`_qsv`、`_d3d12va`、`_vulkan` 等）。
 
 ---
 
@@ -40,17 +43,17 @@
 `--where` 不会依赖静态字段白名单，而是直接将当前命令在指定 `--detail` 级别下**实际投影出的 JSON/NDJSON 对象**作为表达式环境：
 
 1. **集合型命令优先按元素过滤，找不到元素字段时自动回退到整份文档过滤**：
-   - 如 `hardware` 同时支持 GPU 项级简写（`vendor == 'nvidia' && dedicated_vram_mib >= 4096`）与整份文档嵌套查询（`cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'nvidia')`）。
-   - 如 `preflight --format avi --detail full` 支持按探测项过滤（`verify_commands`、`any(verify_commands, .tool == 'ffprobe')`、`format == 'avi' && 'h263p' in encoders`），也支持按文档字段过滤（`summary.verified >= 1`）。
+    - 如 `hardware` 同时支持 GPU 项级简写（`vendor == 'nvidia' && dedicated_vram_mib >= 4096`）与整份文档嵌套查询（`cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'nvidia')`）。
+    - 如 `preflight --format avi --detail full` 支持按探测项过滤（`verify_commands`、`any(verify_commands, .tool == 'ffprobe')`、`format == 'avi' && 'h263p' in encoders`），也支持按文档字段过滤（`summary.verified >= 1`）。
 2. **所有非集合 v2 命令（如 `version`、`env status`、`capabilities all/topic/inspect/batch`、`update` 等）直接对投影后的文档对象求值**：
-   - 匹配时返回完整 `data`（NDJSON 输出 1 条 `item` 帧）。
-   - 不匹配时，JSON 返回显式 `"data": null`（`ok: true`，退出码 0）；NDJSON 返回 0 条 `item` 帧（仅 `meta` + `end`，`exit_code: 0`）。
+    - 匹配时返回完整 `data`（NDJSON 输出 1 条 `item` 帧）。
+    - 不匹配时，JSON 返回显式 `"data": null`（`ok: true`，退出码 0）；NDJSON 返回 0 条 `item` 帧（仅 `meta` + `end`，`exit_code: 0`）。
 3. **支持布尔表达式与真值（Truthy）子字段选择器**：
-   - 除了返回 `bool` 的比较表达式外，也可以直接写字段或子字段路径，例如 `--where "verify_commands"`、`--where "gpus"`、`--where "failure_reason"`：
-     - `[]` / `{}` / `""` / `0` / `false` / `null` 视为 `false`；
-     - 非空数组/对象/字符串、非零数值、`true` 视为 `true`。
+    - 除了返回 `bool` 的比较表达式外，也可以直接写字段或子字段路径，例如 `--where "verify_commands"`、`--where "gpus"`、`--where "failure_reason"`：
+        - `[]` / `{}` / `""` / `0` / `false` / `null` 视为 `false`；
+        - 非空数组/对象/字符串、非零数值、`true` 视为 `true`。
 4. **按 `--detail` 级别动态可见与智能报错**：
-   - `compact` 下只暴露 `compact` 输出中实际存在的字段；若查询了仅在 `standard` 或 `full` 出现的字段（如 `verify_commands`、`raw_line`、`redistributable`），会返回 `OMF-E1001`，并在 `error.cause` 中列出当前 `detail` 级别的真实可用字段，同时提示尝试 `--detail standard` 或 `--detail full`。
+    - `compact` 下只暴露 `compact` 输出中实际存在的字段；若查询了仅在 `standard` 或 `full` 出现的字段（如 `verify_commands`、`raw_line`、`redistributable`），会返回 `OMF-E1001`，并在 `error.cause` 中列出当前 `detail` 级别的真实可用字段，同时提示尝试 `--detail standard` 或 `--detail full`。
 
 ---
 

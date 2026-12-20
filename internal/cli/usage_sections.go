@@ -304,11 +304,13 @@ var commandUsageSections = map[string]string{
       Endpoints: POST /omf.v2.Service/* (Connect-RPC v2 unary & server-streaming, JSON/CBOR), GET /healthz.
       Protocol: omf.rpc/v2`,
 	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|https://host:port|http://host:port] [--timeout 30s]
-                         [--codec json|cbor] [--tls-ca PATH] [--tls-insecure-skip-verify]
+                         [--rpc-codec json|cbor] [--tls-ca PATH] [--tls-insecure-skip-verify]
                          [--disable-http3] [--disable-http2] <ping|methods|call|exec>
       [EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (automatic H3->H2->H1.1 fallback; Windows, Linux, and macOS).
-      client ping                             Check server health, negotiated HTTP protocol, and metadata
-      client methods                          List supported Connect-RPC v2 procedures
-      client call <method> [--params JSON]    Invoke any Connect-RPC v2 unary procedure (e.g. omf.hardware or /omf.v2.Service/Hardware)
-      client exec [--stream] -- <args...>     Execute a OneMoreFFmpeg command remotely (unary or server-streaming)`,
+      Note: --where and --output-file are local-only; pass "where" / "output_format" inside the RPC payload.
+      On PowerShell, prefer --params-file, stdin (--params -), or API tools like Postman / resterm to avoid quote stripping.
+      client ping                                              Check server health, negotiated HTTP protocol, and metadata
+      client methods                                           List supported Connect-RPC v2 procedures
+      client call <method> [--params JSON|- | --params-file F] Invoke any Connect-RPC v2 unary procedure (e.g. /omf.v2.Service/Hardware)
+      client exec [--stream] -- <args...>                      Execute a read-only OneMoreFFmpeg command remotely (unary or server-streaming)`,
 }

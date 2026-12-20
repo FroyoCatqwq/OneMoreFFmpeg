@@ -74,6 +74,9 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 			},
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectLocalOnlyRPCFlags(cmd); err != nil {
+				return err
+			}
 			if cmd.NArg() > 0 {
 				return apperrors.New(apperrors.E7001, "serve does not accept positional arguments").
 					WithDetails(map[string]any{"args": cmd.Args().Slice()})

@@ -36,6 +36,7 @@ UNSAFE_TOKENS = {
     "rollback",
     "prune",
     "--output",
+    "--output-file",
     "-o",
     ">",
     ">>",

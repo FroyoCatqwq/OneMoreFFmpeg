@@ -125,12 +125,12 @@ func GlobalOutputFlags() FlagGroup {
 		category: "Output & Filtering",
 		factory: func() []urfave.Flag {
 			return []urfave.Flag{
-				&urfave.StringFlag{Name: "output-format", Usage: "output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson across compact|standard|full)"},
+				&urfave.StringFlag{Name: "output-format", Usage: "output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson|cbor|cbor-seq across compact|standard|full)"},
 				&urfave.StringFlag{Name: "detail", Usage: "projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)"},
-				&urfave.StringFlag{Name: "where", Usage: "[EXPERIMENTAL] expr-lang predicate filter (not field projection; pipe to jq to select fields) over active JSON/NDJSON output (compact|standard|full; item fields filter arrays, top-level fields gate the whole document)"},
+				&urfave.StringFlag{Name: "where", Usage: "[EXPERIMENTAL, LOCAL-ONLY] expr-lang predicate filter over structured output (json|ndjson|cbor|cbor-seq; for RPC use the request payload \"where\" field)"},
 				&urfave.IntFlag{Name: "limit", Usage: "maximum items to return for list/stream outputs"},
 				&urfave.StringFlag{Name: "cursor", Usage: "pagination cursor for list/stream outputs"},
-				&urfave.StringFlag{Name: "output", Usage: "write output atomically to file (recommended for binary cbor/cbor-seq)"},
+				&urfave.StringFlag{Name: "output-file", Usage: "write local CLI output atomically to file (recommended for binary cbor/cbor-seq; local-only)"},
 				&urfave.BoolFlag{Name: "no-cache", Usage: "bypass local probe and capability caches (do not read or write cache)"},
 				&urfave.BoolFlag{Name: "compact", Usage: "emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)"},
 				&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},

@@ -263,7 +263,6 @@ func printCommandFlagsCompletion(cmd *urfave.Command, prefix string, used map[st
 		}
 	}
 	appendFlags(cmd.Flags)
-	inCompletionTree := isCompletionCommand(cmd)
 	for _, anc := range cmd.Lineage() {
 		if anc == nil || anc == cmd || anc == cmd.Root() {
 			continue
@@ -271,22 +270,7 @@ func printCommandFlagsCompletion(cmd *urfave.Command, prefix string, used map[st
 		appendFlags(anc.Flags)
 	}
 	if root := cmd.Root(); root != nil && root != cmd {
-		if inCompletionTree {
-			var allowed []urfave.Flag
-			for _, f := range root.Flags {
-				names := f.Names()
-				if len(names) == 0 {
-					continue
-				}
-				switch names[0] {
-				case "config", "log-level", "quiet", "in-detail-usage":
-					allowed = append(allowed, f)
-				}
-			}
-			appendFlags(allowed)
-		} else {
-			appendFlags(root.Flags)
-		}
+		appendFlags(filterRootFlagsForCompletion(cmd, root.Flags))
 	}
 	if !seen["--help"] {
 		items = append(items, [2]string{"--help", "show help"})
@@ -294,14 +278,50 @@ func printCommandFlagsCompletion(cmd *urfave.Command, prefix string, used map[st
 	printCompletionItems(cmd, prefix, items)
 }
 
-func isCompletionCommand(cmd *urfave.Command) bool {
+func filterRootFlagsForCompletion(cmd *urfave.Command, rootFlags []urfave.Flag) []urfave.Flag {
+	if !isCompletionCommand(cmd) && !isServeCommand(cmd) && !isClientCommand(cmd) {
+		return rootFlags
+	}
+	allow := func(name string) bool {
+		switch name {
+		case "log-level", "quiet", "in-detail-usage":
+			return true
+		}
+		if isClientCommand(cmd) {
+			switch cmd.Name {
+			case "exec":
+				switch name {
+				case "output-format", "detail", "limit", "cursor", "no-cache":
+					return true
+				}
+			case "ping", "methods":
+				return name == "output-format"
+			}
+		}
+		return false
+	}
+	allowed := make([]urfave.Flag, 0, len(rootFlags))
+	for _, f := range rootFlags {
+		names := f.Names()
+		if len(names) > 0 && allow(names[0]) {
+			allowed = append(allowed, f)
+		}
+	}
+	return allowed
+}
+
+func isCommandInSubtree(cmd *urfave.Command, rootName string) bool {
 	if cmd == nil {
 		return false
 	}
 	for _, node := range cmd.Lineage() {
-		if node != nil && node.Name == "completion" {
+		if node != nil && node.Name == rootName {
 			return true
 		}
 	}
-	return cmd.Name == "completion"
+	return cmd.Name == rootName
 }
+
+func isCompletionCommand(cmd *urfave.Command) bool { return isCommandInSubtree(cmd, "completion") }
+func isServeCommand(cmd *urfave.Command) bool      { return isCommandInSubtree(cmd, "serve") }
+func isClientCommand(cmd *urfave.Command) bool     { return isCommandInSubtree(cmd, "client") }

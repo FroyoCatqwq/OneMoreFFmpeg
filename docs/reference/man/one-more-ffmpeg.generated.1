@@ -22,8 +22,8 @@ one-more-ffmpeg
 [--limit]=[value]
 [--log-level]=[value]
 [--no-cache]
+[--output-file]=[value]
 [--output-format]=[value]
-[--output]=[value]
 [--proxy]=[value]
 [--quiet]
 [--raw]
@@ -71,10 +71,10 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 \fB--no-cache\fP: bypass local probe and capability caches (do not read or write cache) (default: false)
 
 .PP
-\fB--output\fP="": write output atomically to file (recommended for binary cbor/cbor-seq)
+\fB--output-file\fP="": write local CLI output atomically to file (recommended for binary cbor/cbor-seq; local-only)
 
 .PP
-\fB--output-format\fP="": output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson across compact|standard|full)
+\fB--output-format\fP="": output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson|cbor|cbor-seq across compact|standard|full)
 
 .PP
 \fB--proxy\fP="": HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)
@@ -86,7 +86,7 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 \fB--raw\fP: include raw FFmpeg output fields (omitted by default) (default: false)
 
 .PP
-\fB--where\fP="": [EXPERIMENTAL] expr-lang predicate filter (not field projection; pipe to jq to select fields) over active JSON/NDJSON output (compact|standard|full; item fields filter arrays, top-level fields gate the whole document)
+\fB--where\fP="": [EXPERIMENTAL, LOCAL-ONLY] expr-lang predicate filter over structured output (json|ndjson|cbor|cbor-seq; for RPC use the request payload "where" field)
 
 
 .SH COMMANDS
@@ -1687,9 +1687,6 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 [EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (H3->H2->H1.1)
 
 .PP
-\fB--codec\fP="": Connect-RPC v2 wire codec: json (default) or cbor (default: json)
-
-.PP
 \fB--disable-http2\fP: disable HTTP/2 (connect over HTTP/1.1 only when HTTP/3 is unavailable) (default: false)
 
 .PP
@@ -1697,6 +1694,9 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 .PP
 \fB--endpoint\fP="": server endpoint: local, unix:///path, pipe://name, https://host:port, or http://host:port (env: OMF_RPC_ENDPOINT) (default: local)
+
+.PP
+\fB--rpc-codec\fP="": Connect-RPC v2 wire codec: json (default) or cbor (default: json)
 
 .PP
 \fB--timeout\fP="": client request timeout (Go duration, e.g. 10s, 1m) (default: 30s)
@@ -1720,7 +1720,10 @@ List Connect-RPC v2 procedures exported by the server
 Invoke any unary Connect-RPC v2 procedure by name, alias, or full path
 
 .PP
-\fB--params\fP="": JSON object passed as request payload
+\fB--params\fP="": JSON object passed as request payload, or '-' to read JSON from stdin (on PowerShell prefer --params-file or stdin)
+
+.PP
+\fB--params-file\fP="": read JSON object request payload from a UTF-8 file (recommended on PowerShell to avoid quote stripping)
 
 .SS exec
 .PP

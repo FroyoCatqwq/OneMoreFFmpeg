@@ -5,7 +5,7 @@
 负责 FFmpeg 的发现、校验、下载、安装、环境配置、能力探测、硬件画像、预检与实验性 Connect-RPC v2 服务调用。
 
 - **当前稳定版**：`v1.3.5`（`stable` 分支）
-- **最新预览版**：`v1.4.0-pre8`（`master` 分支）
+- **最新预览版**：`v1.4.0-pre9`（`master` 分支）
 - **变更与下载**：[`更新日志`](docs/releases/CHANGELOG.md) · [在线文档站](https://froyocatqwq.github.io/OneMoreFFmpeg/) · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 
 | 项目 | 说明 |

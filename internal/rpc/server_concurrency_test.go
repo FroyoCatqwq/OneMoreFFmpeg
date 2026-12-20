@@ -124,7 +124,7 @@ func TestMidFlightClientDisconnectAndCancellation(t *testing.T) {
 	cancelled := make(chan struct{}, 8)
 
 	slowExec := func(ctx context.Context, args []string, stdout, _ io.Writer) int {
-		if strings.Contains(strings.Join(args, " "), "fast") {
+		if strings.Contains(strings.Join(args, " "), "version") {
 			_, _ = io.WriteString(stdout, `{"schema":"omf.version/v2","ok":true,"command":"version","data":{"fast":true}}`)
 			return 0
 		}
@@ -169,7 +169,7 @@ func TestMidFlightClientDisconnectAndCancellation(t *testing.T) {
 	rpcCtx, cancelRPC := context.WithCancel(t.Context())
 	rpcErrCh := make(chan error, 1)
 	go func() {
-		_, rerr := cl.Exec(rpcCtx, rpc.ExecParams{Args: []string{"slow-rpc"}})
+		_, rerr := cl.Exec(rpcCtx, rpc.ExecParams{Args: []string{"capabilities", "encoders"}})
 		rpcErrCh <- rerr
 	}()
 	select {
@@ -188,7 +188,7 @@ func TestMidFlightClientDisconnectAndCancellation(t *testing.T) {
 	streamCtx, cancelStream := context.WithCancel(t.Context())
 	streamErrCh := make(chan error, 1)
 	go func() {
-		streamErrCh <- cl.ExecStream(streamCtx, rpc.ExecParams{Args: []string{"slow-stream"}}, func(_ []byte) error {
+		streamErrCh <- cl.ExecStream(streamCtx, rpc.ExecParams{Args: []string{"capabilities", "decoders"}}, func(_ []byte) error {
 			cancelStream()
 			return context.Canceled
 		})
@@ -205,7 +205,7 @@ func TestMidFlightClientDisconnectAndCancellation(t *testing.T) {
 		t.Fatal("server did not propagate client disconnect/cancellation to /stream executor")
 	}
 
-	res, err := cl.Exec(t.Context(), rpc.ExecParams{Args: []string{"fast"}})
+	res, err := cl.Exec(t.Context(), rpc.ExecParams{Args: []string{"version"}})
 	require.NoError(t, err)
 	require.Equal(t, 0, res.ExitCode)
 }

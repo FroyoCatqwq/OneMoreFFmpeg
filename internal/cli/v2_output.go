@@ -98,7 +98,7 @@ func writeAtomicFile(path string, payload []byte) error {
 func writeResultV2(target io.Writer, command string, data any, opts v2OutputOptions) error {
 	if (opts.Format == contractv2.FormatCBOR || opts.Format == contractv2.FormatCBORSeq) && opts.OutputPath == "" && output.IsTerminalOutput(target) {
 		return apperrors.New(apperrors.E1001,
-			"refusing to write raw binary CBOR to an interactive terminal; pass --output <file> or pipe stdout")
+			"refusing to write raw binary CBOR to an interactive terminal; pass --output-file <file> or pipe stdout")
 	}
 
 	whereKey := contractv2.WhereCommandKey(command, data)

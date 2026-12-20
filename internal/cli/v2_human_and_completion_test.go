@@ -77,7 +77,7 @@ func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 			"one-more-ffmpeg", "provider", "list",
 			"--output-format", "json", "--detail", "full",
 			"--where", "id == 'official' && 'stable' in channels",
-			"--limit", "1", "--output", tmpJSON,
+			"--limit", "1", "--output-file", tmpJSON,
 		},
 		Stdout: &stdout,
 		Stderr: &stderr,
@@ -101,7 +101,7 @@ func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(t.Context(), RunOptions{
-		Args:   []string{"one-more-ffmpeg", "provider", "list", "--output-format", "text", "--detail", "full", "--limit", "1", "--output", tmpText},
+		Args:   []string{"one-more-ffmpeg", "provider", "list", "--output-format", "text", "--detail", "full", "--limit", "1", "--output-file", tmpText},
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})

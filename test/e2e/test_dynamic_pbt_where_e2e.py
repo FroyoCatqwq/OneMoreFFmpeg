@@ -149,12 +149,17 @@ def test_dynamic_faker_chaos_never_panics_or_returns_e9001(cli, fake_trio, fake_
     assert json.loads(r_proxy.stdout) == IsPartialDict(error=IsPartialDict(code="OMF-E7005"))
 
     cbor_out = tmp_path / f"{fake_data.slug()}.cbor"
-    r_cbor = cli.run("hardware", "--no-runtime-probe", "--output-format", "cbor", "--detail", "standard", "--output", str(cbor_out))
+    r_cbor = cli.run("hardware", "--no-runtime-probe", "--output-format", "cbor", "--detail", "standard", "--output-file", str(cbor_out))
     assert r_cbor.returncode == 0, r_cbor.stderr
     assert cbor2.loads(cbor_out.read_bytes()) == IsPartialDict(schema="omf.hardware/v2", ok=True)
 
     ver_data = json.loads(cli.run("version", "--output-format", "json", "--detail", "full").stdout)["data"]
     dyn_expr = introspect_where_atoms([ver_data], fake_data)[0]
-    for bad_fmt in ("text", "cbor", "cbor-seq"):
-        r_bad = cli.run("version", "--output-format", bad_fmt, "--where", dyn_expr)
-        assert r_bad.returncode != 0, f"--where unexpectedly succeeded on --output-format {bad_fmt}"
+    r_bad = cli.run("version", "--output-format", "text", "--where", dyn_expr)
+    assert r_bad.returncode != 0, "--where unexpectedly succeeded on --output-format text"
+
+    # Experimental --where now supports cbor and cbor-seq in addition to json/ndjson.
+    cbor_where_out = tmp_path / f"{fake_data.slug()}_where.cbor"
+    r_cbor_where = cli.run("version", "--output-format", "cbor", "--detail", "full", "--where", dyn_expr, "--output-file", str(cbor_where_out))
+    assert r_cbor_where.returncode == 0, r_cbor_where.stderr
+    assert cbor2.loads(cbor_where_out.read_bytes()) == IsPartialDict(schema="omf.version/v2", ok=True)

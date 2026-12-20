@@ -4,6 +4,37 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre9] - 2026-12-20
+
+### 破坏性变更与体验改进（Breaking / UX）
+- **消除参数与自动补全命名冲突**：
+  - `client` 传输线编码标志 `--codec` 重命名为 **`--rpc-codec`**（`json` | `cbor`），与 `preflight --codec`（FFmpeg 编码器）彻底隔离，修复 `client --codec <TAB>` 误补全 FFmpeg 编码器列表的问题。
+  - 根级原子文件输出标志 `--output` 重命名为 **`--output-file`**，与 `--output-format` 清晰区分。
+  - 独立过滤 `serve` / `client` 子树自动补全：隐藏不适用的 `--where` / `--output-file`，补齐 `--rpc-codec`、`--endpoint`、`--listen` 与 `client call <procedure>` 的 9 个 Unary Procedure 补全。
+- **改善 `client call` 传参体验（专治 PowerShell 引号剥离）**：
+  - 新增 **`--params-file <path>`**（自动剥离 Windows PowerShell 5.1 UTF-8 BOM、限制 32 MiB、拒绝目录）并支持 **`--params -`** 从 stdin 管道读取 JSON；当 `--params` 非法 JSON 时附带 PowerShell 排障提示。
+- **`--where` 本机专用边界与 CBOR/CBOR-Seq 实验性支持**：
+  - 明确 CLI `--where` 与 `--output-file` 仅限本机命令：在 `serve` / `client` 上误传时显式返回 `OMF-E7001`，远程过滤统一通过 RPC 请求体 `"where"` 字段传递。
+  - 实验性放开 `--where` 对 `--output-format cbor` 与 `cbor-seq` 的支持（与 JSON/NDJSON 同构过滤并保留 TTY 防二进制刷屏护栏，新增 1024 字节长度与 NUL 字符校验）。
+
+### 新增与修复（Added / Fixed）
+- **类型化 RPC 实验性支持 `ndjson` 与 `installation_id`**：
+  - 为 `SimpleQueryParams`、`CapabilitiesListParams`、`PreflightParams` 补齐 `output_format`（支持 `"json"` 或实验性 `"ndjson"` 返回 `frames` 数组）；为 `CapabilitiesListParams` 与 `PreflightParams` 补齐 `installation_id` 字段透传。
+- **修复 CBOR 模式下 `CallRaw` 的两处序列化缺陷（`pkg/rpcclient/client_raw.go`）**：
+  - 修复 `client --rpc-codec cbor call ...` 将 `ExecResult.Payload` / `Frames`（`json.RawMessage`）编码为 Base64 字符串的问题；
+  - 修复 `CallRaw` 发送带整型参数（如 `limit`、`timeout_ms`）的 JSON 到 CBOR 服务端时因 `float64` 被服务端拒收的问题。
+
+### 安全加固（Security）
+- **RPC 远端只读白名单与注入防御（`internal/rpc/server_security.go`）**：
+  - `Exec` / `ExecStream` 仅允许只读查询命令（`version`、`detect`、`validate`、`capabilities`、`hardware`、`preflight`、`doctor`），拒绝 `install` / `uninstall` / `upgrade` / `update` / `download` / `env` / `journal` / `provider` / `completion`、递归 `serve` / `client` 及前导标志绕过（如 `["--quiet", "serve"]`）。
+  - 拦截单/双横杠危险标志（`--output-file`/`-output-file`/`--output`/`--cache-dir`/`--proxy`/`--github-mirror`/`--scan`/`--roots`/`--recursive`/`--help`/`--usage`/`--generate-shell-completion`）、控制字符（NUL/CR/LF）、超大参数列表及 `Preflight`/`Exec` 网络/嵌套协议输入（`http://`/`https://`/`file://`/`pipe:`/`concat:` 等 SSRF 防护）。
+- **`capabilities check-args` 实测沙箱加固（`internal/feature/capabilities/check_args_security.go`）**：
+  - 实测探针阶段自动拦截 `-report`、`-vstats_file`、`-progress`、`-passlogfile`、`-sdp_file`、`-dump_attachment`、`-segment_list`、`-hls_segment_filename`、`-filter_script`、`-filter_complex_script`、`-protocol_whitelist`、`-f tee`/`-f fifo`、网络 URL 输入及 `movie=`/`amovie=`/`sendcmd`/`zmq`/`drawtext=textfile=`，防止越权写盘或外连。
+
+### 测试与文档（Testing & Docs）
+- 新增 Go 安全与回归测试（`internal/rpc/server_security_test.go`、`internal/feature/capabilities/check_args_security_test.go`）与 Python E2E 安全/体验套件（`test/e2e/test_rpc_security_and_ux_e2e.py`），并完成 **Windows ↔ WSL2 Arch Linux 双向 4 套实机联调**（明文 HTTP/1.1+h2c 与 TLS 1.3 QUIC HTTP/3 → HTTP/2 → HTTP/1.1 全部通过）。
+- 更新 `docs/reference/RPC_AND_NETWORKING.md`（补充 PowerShell 5.1/7 警告、推荐 Postman / resterm 及 `.http` 模板、安全模型与实验性 `ndjson`）、`WHERE_EXPRESSIONS.md`、`CLI_SCHEMA.md`、`ERROR_CODES.md`、各指南、man 手册与 `omf-docgen` 自动生成文档。
+
 ## [1.4.0-pre8] - 2026-12-20
 
 ### 修复（Fixed）
