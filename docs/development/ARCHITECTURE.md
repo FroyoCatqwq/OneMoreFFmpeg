@@ -1,7 +1,7 @@
 # OneMoreFFmpeg 架构设计
 
 - **文档定位**：当前架构说明与分层边界约束
-- **适用版本**：`v1.4.0-pre7`
+- **适用版本**：`v1.4.0-pre8`
 - **架构形态**：Go CLI + Engine + Connect-RPC v2 Server/Client / Modular Monolith（`pkg/rpcclient` + `internal/{core,infra,engine,rpc,app,feature,cli,testutil}`，45 个包）
 - **重构决策**：[`ADR-0004`](adr/0004-modular-architecture.md)
 
@@ -43,7 +43,7 @@ OneMoreFFmpeg 是一个以 **CLI 可执行文件** 和 **`[EXPERIMENTAL]` Connec
 5. 跨平台行为必须基于 Windows / Linux / macOS 实际实现与测试，不以单个平台行为推定另一个平台。
 6. 先保留已正确的实现，再收敛重复与依赖方向；不为“分层”或“接口化”而改造。
 
-## 2. 当前总体结构（v1.4.0-pre7 现行，45 个 Go Package）
+## 2. 当前总体结构（v1.4.0-pre8 现行，45 个 Go Package）
 
 > 重构前（`v1.1.2`）扁平布局历史快照已归档至 [`ADR-0004`](adr/0004-modular-architecture.md) §1，本文直接描述现行分层布局：
 

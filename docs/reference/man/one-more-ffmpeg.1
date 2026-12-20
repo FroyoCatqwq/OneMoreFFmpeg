@@ -1,4 +1,4 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-19" "OneMoreFFmpeg v1.4.0-pre5" "User Commands"
+.TH ONE-MORE-FFMPEG 1 "2026-12-20" "OneMoreFFmpeg v1.4.0-pre8" "User Commands"
 .SH NAME
 one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
 .SH SYNOPSIS
@@ -270,6 +270,22 @@ to preview install/uninstall changes, or
 .B --path
 to override detection and target rc/profile path. Plain-text output only; refuses
 .BR --output-format json .
+.TP
+.B serve [--listen ENDPOINT] [--tls-cert FILE --tls-key FILE | --tls-self-signed [--tls-ca-out FILE]] [--insecure-http] [--disable-http3] [--disable-http2] [--max-concurrent N] [--request-timeout DUR] [--idle-timeout DUR] [--ready-file PATH]
+.B [EXPERIMENTAL]
+Run a Connect-RPC v2 (omf.rpc/v2) server over local IPC (Windows Named Pipe / Linux UDS), TLS 1.3 dual-stack HTTP/3 + HTTP/2 + HTTP/1.1, or plaintext HTTP/1.1+h2c (requires
+.B --insecure-http
+or
+.B OMF_INSECURE_HTTP=1
+). Supports JSON and CBOR codecs, gzip compression, CORS, 11 /omf.v2.Service/* procedures (unary and server-streaming), and GET /healthz. Supported on Windows and Linux only; macOS is client-only (OMF-E1001). No built-in authentication yet; do not expose directly on the public internet.
+.TP
+.B client [--endpoint ENDPOINT] [--timeout DUR] [--codec json|cbor] [--tls-ca FILE] [--tls-insecure-skip-verify] [--disable-http3] [--disable-http2] ping|methods|call|exec
+.B [EXPERIMENTAL]
+Call a running Connect-RPC v2 server over local IPC, HTTP, or HTTPS with automatic TLS 1.3 HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback. Global output flags (--output-format, --detail, --where, --limit, --cursor, --no-cache) must precede
+.B client
+and are forwarded for
+.B exec
+(--stream enables live server-streaming via /omf.v2.Service/ExecStream).
 .SH SAFETY
 nonfree builds require
 .BR --allow-nonfree .
@@ -308,4 +324,4 @@ Cached capability inspection entries.
 .SH SEE ALSO
 .BR ffmpeg (1),
 .BR ffprobe (1),
-docs/guides/USAGE.md, docs/reference/WHERE_EXPRESSIONS.md, docs/development/E2E_TESTING.md.
+docs/guides/USAGE.md, docs/reference/RPC_AND_NETWORKING.md, docs/reference/WHERE_EXPRESSIONS.md, docs/development/E2E_TESTING.md.

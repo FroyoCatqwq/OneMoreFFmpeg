@@ -2,7 +2,7 @@
 
 数据目录布局、跨版本升级注意事项与异常恢复速查。
 
-- **适用版本**：`v1.3.x` / `v1.4.0-pre7`
+- **适用版本**：`v1.3.x` / `v1.4.0-pre8`
 - **相关参考**：[`VERSIONING.md`](../reference/VERSIONING.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
 
 ## 1. 数据目录布局
@@ -18,7 +18,7 @@
 └─ providers.toml
 ```
 
-该目录布局在 `v0.6`–`v1.4.0-pre7` 保持兼容。
+该目录布局在 `v0.6`–`v1.4.0-pre8` 保持兼容。
 
 旧版 `config.toml`（`--config` / `-c`）已于 `v1.4.0-pre5` 移除，当前请使用 CLI 参数与环境变量。
 
@@ -44,7 +44,7 @@ ffmpeg -version && omf doctor
 1. 先运行 `omf one-uninstall`（或 `omf uninstall --unset-env --apply`）和 `omf completion uninstall`。
 2. 再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux / macOS）。
 
-## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre7`）迁移要点
+## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre8`）迁移要点
 
 > **升级提醒**：`v1.4` 包含不兼容的契约与配置变更。
 > 从 `v1.3.x` 升级时，请更新二进制并运行一次 `one-more-ffmpeg doctor` 与 `one-more-ffmpeg capabilities --refresh`。

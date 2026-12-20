@@ -75,7 +75,12 @@ jobs:
           series="${{ steps.version.outputs.series }}"
           channel="${{ steps.version.outputs.channel }}"
           notes="${{ steps.version.outputs.notes_path }}"
-          base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/stable"
+          if [ "$channel" = "prerelease" ]; then
+            docs_branch="master"
+          else
+            docs_branch="stable"
+          fi
+          base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${docs_branch}"
           [ -f "$changelog" ] || { echo "missing $changelog" >&2; exit 1; }
           awk -v ver="$version" '
             $0 ~ "^## \\[" ver "\\]" { found=1; print; next }
@@ -88,6 +93,7 @@ jobs:
           fi
           {
             printf '\n---\n\n### 文档与变更日志\n\n'
+            printf -- '- 在线文档站（Zensical）：https://froyocatqwq.github.io/OneMoreFFmpeg/\n'
             printf -- '- 变更日志（%s.x %s）：%s/%s\n' "$series" "$channel" "$base" "$changelog"
             printf -- '- 全版本变更总索引：%s/docs/releases/CHANGELOG.md\n' "$base"
             printf -- '- 安装与上手指南：%s/docs/guides/INSTALL.md\n' "$base"

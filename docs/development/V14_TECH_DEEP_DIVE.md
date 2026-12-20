@@ -154,5 +154,5 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制**（零 CGO 交叉编译）+ **Python 
 
 1. **敢在大版本做减法**：彻底删除废弃的 TOML 配置链路与未使用的旧代码，收口冗余的 CLI 参数，把历史 v1 Schema 移入 `archive/`，减少长期维护的心智负担。
 2. **代码是文档与测试的唯一真相源**：CLI 参数参考由 `omf-docgen` 直接从 Go 命令树生成，E2E 测试也从同一棵命令树动态自省，从根源消灭“代码改了、文档和测试还停在半年前”的漂移。
-3. **重库复用，轻手搓**：从 `jsonrpc`、`go-winio`、`expr`、`cbor` 到 `rapid`/`Hypothesis`/`Faker`，把精力集中在业务契约与边界治理，而不是重复造基础轮子。
+3. **重库复用，轻手搓**：从 `connect-go`、`quic-go`、`failsafe-go`、`go-winio`、`expr`、`cbor` 到 `rapid`/`Hypothesis`/`Faker`，把精力集中在业务契约与边界治理，而不是重复造基础轮子。
 4. **踩坑必须落盘**：所有真实故障（跨秒假阳性、Windows 8.3 短路径、macOS 防火墙限制、代理重定向坑）统一沉淀进 [`DEVLOG_AND_RANTS.md`](DEVLOG_AND_RANTS.md)，让防御代码的来龙去脉有迹可循。

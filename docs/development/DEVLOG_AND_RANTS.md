@@ -539,6 +539,25 @@
 
 ---
 
+## v1.4.0-pre7 ~ pre8 — 核心引擎解耦、实验性 Connect-RPC v2 + TLS 1.3 HTTP/3 回退与 macOS CI 排雷
+
+### 遇到的艰难与问题
+1. **核心引擎与 CLI / RPC 长期耦合**：早期 RPC 只能把请求拼成 CLI 参数字符串在进程内转调，文件规模也逼近棘轮上限；同时用户希望在 `v1.4` 大版本引入 `connectrpc/connect-go` 并支持 TLS 1.3 下 HTTP/3 → HTTP/2 → HTTP/1.1 自动回退。
+2. **Windows `:0` 随机端口双栈监听踩中 Hyper-V/WSL2 UDP 排除段**：测试 `https://127.0.0.1:0` 时 TCP 能绑上，同端口 UDP 却被 Windows 保留端口段直接拒掉，导致 HTTP/3 监听失败。
+3. **GitHub Actions `macos-15` 在 `Bats e2e (POSIX)` 无故报 `exit 128`**：`git clone https://github.com/bats-core/bats-core.git` 在无 TTY 的 macOS Runner 上触发 `fatal: could not read Username for 'https://github.com': Device not configured`；同时 `release.yml` 预览版 Release Notes 底部文档链接仍硬编码指向 `blob/stable/...`，导致 `1.4` 预览版日志链接 404。
+4. **文档站跟随 `master` 分支但多篇文档滞后**：`zensical.toml` 还写着 `v1.4.0-pre5` 和“网络通信与 JSON-RPC 2.0”，多篇指南/参考页版本号与 `RPC_AND_NETWORKING.md` 里的 Go 示例字段名（`Config`/`CAFile`/`tls_sha256`）也出现漂移。
+
+### 怎么修的
+- **先解耦再切协议栈**：抽离 `internal/engine.Service` 与 `internal/engine/enginetest`，通过 AST 门禁 `architecture_boundary_test.go` 强制单向依赖；随后引入 `connectrpc.com/connect/v2 v2.2.0` 与零 `internal/` 依赖公开客户端包 `pkg/rpcclient`，实现 11 个 `/omf.v2.Service/*` Procedure、JSON/CBOR 双线编码、TLS 1.3 HTTP/3→H2→H1.1 幂等回退，以及 Go/Python 双端恶劣网络故障注入测试；Windows `:0` 端口改用 UDP-first 双栈绑定避开保留段。
+- **根治 CI 脆弱依赖与预览版死链**：将 `.github/workflows/e2e.yml` 的 `bats-core` 拉取从 `git clone` 改为带 `--retry 5 --retry-all-errors` 的锁定 Tag Tarball 下载（彻底摆脱 git credential helper）；修正 `.github/workflows/release.yml` 按 `prerelease`/`stable` 通道自动切换 `blob/master` 与 `blob/stable`。
+- **重写网络通信详尽手册并全站对齐**：基于源码逐字段核对，重写 `docs/reference/RPC_AND_NETWORKING.md`（补齐 5 种拓扑、Connect 5 字节流式帧协议、11 个 Procedure 契约、6 种语言/工具可运行示例与排错 FAQ），同步更新 `zensical.toml`、全部指南/参考/开发文档与 `man` 手册至 `v1.4.0-pre8`。
+
+### 想骂 / 看啥不爽
+- **macOS Runner 上 `git clone` 一个公开仓库居然也能弹窗要 Username！** 以后 CI 里拉第三方开源工具一律直接下锁定 Tag 的 release tarball + `curl --retry`，省心十倍。
+- **文档示例不对照真实 Go struct 核对就会偷偷漂移**：刚重构完 `pkg/rpcclient`，文档里差点留着旧的 `rpcclient.Options` 和 `tls_fingerprint`——幸好发 `pre8` 前逐行照着代码重写了一遍！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

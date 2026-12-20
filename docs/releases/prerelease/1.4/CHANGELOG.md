@@ -4,6 +4,20 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre8] - 2026-12-20
+
+### 修复（Fixed）
+- **GitHub Actions `quality-e2e`（`macos-15`）修复（`.github/workflows/e2e.yml`）**：
+  - 将 `Bats e2e (POSIX)` 步骤的 `bats-core` 拉取由易受 git 凭据提示与瞬时网络中断影响的 `git clone` 改为下载锁定 Tag（`v1.14.0`）的 GitHub Release Tarball（带 `curl --retry 5 --retry-delay 2 --retry-all-errors`），消除 `macos-15` 上 `fatal: could not read Username for 'https://github.com': Device not configured`（exit 128）失败。
+- **GitHub Release 预览版文档链接修复（`.github/workflows/release.yml`）**：
+  - 修正预览版 Release Notes 底部自动拼接的变更日志与文档链接：预览通道（`prerelease`）指向 `blob/master/...`（解决先前指向 `blob/stable/...` 导致 `1.4` 预览版变更日志 404 的问题），正式通道（`stable`）继续指向 `blob/stable/...`，并附加在线文档站入口链接。
+
+### 文档（Docs）
+- **重写并大幅扩充网络通信详尽手册（`docs/reference/RPC_AND_NETWORKING.md`）**：
+  - 完整记录实验性 Connect-RPC v2（`omf.rpc/v2`）的总体架构图、平台支持矩阵、5 种典型连接/部署拓扑（本机 Named Pipe/UDS、自签 TLS 1.3、自定义 SAN 证书、macOS 客户端连远端、明文开发模式）、服务端 12 项参数与 `--ready-file` 精确字段（修正 `tls_sha256`）、Connect Unary 与 Server-Streaming 5 字节帧封包规范、11 个 Procedure 完整请求/响应契约、6 种语言/工具调用实战（`one-more-ffmpeg client`、修正可编译的 Go `pkg/rpcclient` 示例、`curl`、Python `httpx` 流式解析、TypeScript `fetch`、PowerShell `Invoke-RestMethod`）、安全边界、环境变量与排错 FAQ。
+- **全量同步中文文档站（`https://froyocatqwq.github.io/OneMoreFFmpeg/`，`master` 分支）至 `v1.4.0-pre8`**：
+  - 更新 `zensical.toml`（站点描述版本与导航栏“网络通信与 Connect-RPC v2（实验性）”）、`README.md`、`docs/README.md`、`docs/guides/{INSTALL,HOWTO,USAGE,INTEGRATION,MIGRATION}.md`、`docs/reference/{CAPABILITIES,CLI_SCHEMA,CUSTOM_URL_SPEC,DETECTION_AND_VALIDATION,ENVIRONMENT,ERROR_CODES,PLATFORM_ENVIRONMENT,PROVIDERS,SYSTEM_REQUIREMENTS,VERSIONING,WHERE_EXPRESSIONS,schemas/README.md,man/one-more-ffmpeg.1}`、`docs/development/{ARCHITECTURE,TECHNICAL_NOTES,V14_TECH_DEEP_DIVE,DEVLOG_AND_RANTS}.md`，清除所有落后版本号与旧版 JSON-RPC 2.0 过时描述。
+
 ## [1.4.0-pre7] - 2026-12-20
 
 ### 架构与解耦（Architecture）

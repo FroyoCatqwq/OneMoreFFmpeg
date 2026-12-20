@@ -1,6 +1,6 @@
 [project]
 site_name = "OneMoreFFmpeg 文档中心"
-site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.3.5 稳定版 / v1.4.0-pre5 预览版）"
+site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.3.5 稳定版 / v1.4.0-pre8 预览版）"
 site_url = "https://froyocatqwq.github.io/OneMoreFFmpeg/"
 repo_url = "https://github.com/FroyoCatqwq/OneMoreFFmpeg"
 repo_name = "FroyoCatqwq/OneMoreFFmpeg"
@@ -22,7 +22,7 @@ nav = [
     { "CLI 全量参考（自动生成）" = "reference/CLI_REFERENCE.md" },
     { "代码同步总览（Cog 自动生成）" = "reference/AUTOGEN_SUMMARY.md" },
     { "CLI Schema 契约（v2 / v1.4）" = "reference/CLI_SCHEMA.md" },
-    { "网络通信与 JSON-RPC 2.0（实验性）" = "reference/RPC_AND_NETWORKING.md" },
+    { "网络通信与 Connect-RPC v2（实验性）" = "reference/RPC_AND_NETWORKING.md" },
     { "动态过滤 --where（实验性）" = "reference/WHERE_EXPRESSIONS.md" },
     { "错误码注册表" = "reference/ERROR_CODES.md" },
     { "能力探测参考" = "reference/CAPABILITIES.md" },

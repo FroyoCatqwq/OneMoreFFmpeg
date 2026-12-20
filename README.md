@@ -5,7 +5,7 @@
 负责 FFmpeg 的发现、校验、下载、安装、环境配置、能力探测、硬件画像、预检与实验性 Connect-RPC v2 服务调用。
 
 - **当前稳定版**：`v1.3.5`（`stable` 分支）
-- **最新预览版**：`v1.4.0-pre7`（`master` 分支）
+- **最新预览版**：`v1.4.0-pre8`（`master` 分支）
 - **变更与下载**：[`更新日志`](docs/releases/CHANGELOG.md) · [在线文档站](https://froyocatqwq.github.io/OneMoreFFmpeg/) · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 
 | 项目 | 说明 |
@@ -72,7 +72,7 @@ one-more-ffmpeg update --apply                           # 自更新 CLI
 |---|---|---|
 | **简明入门** | [`INSTALL.md`](docs/guides/INSTALL.md) · [`INTEGRATION.md`](docs/guides/INTEGRATION.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) | 下载校验、外部调用与版本迁移速查 |
 | **详细手册** | [`HOWTO.md`](docs/guides/HOWTO.md) · [`USAGE.md`](docs/guides/USAGE.md) | 零基础分步教程与全命令用法 |
-| **权威参考** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](docs/reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | 契约 v2、`--where` 语法与错误码 |
+| **权威参考** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md) · [`WHERE_EXPRESSIONS.md`](docs/reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | 契约 v2、Connect-RPC v2 网络通信、`--where` 与错误码 |
 | **开发与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) | 分层架构、依赖边界与多平台测试 |
 | **版本日志** | [`docs/releases/`](docs/releases/) · [`CHANGELOG.md`](docs/releases/CHANGELOG.md) | 按版本系列查阅正式版与预览版变更 |
 

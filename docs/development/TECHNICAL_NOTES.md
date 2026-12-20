@@ -1,6 +1,6 @@
 # 技术点与注意点
 
-> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.3.4`（Go `1.27.5` / 23 命令 / 24 `/v1` schema） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
+> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.4.0-pre8`（Go `1.27.5` / 25 一级命令 / 契约 v2 `omf.*/v2`） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
 
 ## 1. Go 1.27.x
 
@@ -69,24 +69,23 @@ Windows/Linux 可用
 | 类别 | 库 |
 |---|---|
 | CLI / Shell 分词 | `github.com/urfave/cli/v3`、`github.com/mattn/go-shellwords`、`mvdan.cc/sh/v3` |
-| TOML 1.1 | `github.com/pelletier/go-toml/v2` |
-| HTTP 重试 / HTTP/3 / GitHub API / DOM 解析 | `github.com/hashicorp/go-retryablehttp`、`github.com/quic-go/quic-go`、`github.com/google/go-github/v93`、`github.com/PuerkitoBio/goquery`、`github.com/antchfx/htmlquery`、`golang.org/x/net` |
+| TOML / CBOR / 表达式 | `github.com/pelletier/go-toml/v2`、`github.com/fxamacker/cbor/v2`、`github.com/expr-lang/expr` |
+| HTTP 重试 / HTTP/3 / Connect-RPC v2 / GitHub API / DOM 解析 | `github.com/hashicorp/go-retryablehttp`、`github.com/failsafe-go/failsafe-go`、`github.com/quic-go/quic-go`、`connectrpc.com/connect/v2`、`github.com/google/go-github/v93`、`github.com/PuerkitoBio/goquery`、`github.com/antchfx/htmlquery`、`golang.org/x/net` |
 | 日志 / TTY | `log/slog` + `github.com/lmittmann/tint`、`github.com/mattn/go-isatty` |
-| 文件锁 / 并发池 / 同步 | `github.com/gofrs/flock`、`golang.org/x/sync`、`github.com/alitto/pond/v2` |
+| 文件锁 / 并发池 / 集合工具 | `github.com/gofrs/flock`、`golang.org/x/sync`、`github.com/alitto/pond/v2`、`github.com/samber/lo` |
 | 系统 API / 硬件画像 / 平台基线 | `golang.org/x/sys`、`golang.org/x/mod`、`github.com/ebitengine/purego`、`github.com/klauspost/cpuid/v2`、`github.com/shirou/gopsutil/v4`、`github.com/jaypipes/ghw`、`github.com/Microsoft/go-winio`、`github.com/moby/sys/{mountinfo,sequential,symlink,user}` |
 | 压缩 / 媒体与字幕 | `github.com/klauspost/compress`、`github.com/ulikunitz/xz`、`github.com/asticode/go-astisub`、`github.com/gabriel-vasile/mimetype` |
 | 表格 / 进度条 / 缓存 / 美化 / 大小 | `github.com/jedib0t/go-pretty/v6`、`github.com/vbauerster/mpb/v8`、`github.com/maypok86/otter/v2`、`github.com/tidwall/pretty`、`github.com/dustin/go-humanize` |
-| 测试 / Schema | `github.com/stretchr/testify`、`github.com/rogpeppe/go-internal`、`github.com/santhosh-tekuri/jsonschema/v6` |
+| 测试 / Schema / PBT | `github.com/stretchr/testify`、`github.com/rogpeppe/go-internal`、`github.com/santhosh-tekuri/jsonschema/v6`、`pgregory.net/rapid`、`github.com/gkampitakis/go-snaps`、`github.com/google/go-cmp` |
 
-> 注：早期规划中曾评估过的 `golang.org/x/term`、`golang.org/x/time/rate`、`sethvargo/go-retry` 当前均**不在** `go.mod` 中。
+> 注：早期规划中曾评估过的 `golang.org/x/term`、`golang.org/x/time/rate`、`sethvargo/go-retry` 当前均**不在** `go.mod` 中；原 JSON-RPC 2.0（`omf.rpc/v1`）已在 `v1.4.0-pre7` 替换为实验性 Connect-RPC v2（`connectrpc.com/connect/v2`）。
 
 完整版本、时间与拒绝理由见 [`依赖决策记录`](adr/0002-dependencies.md)。
 
 当前不引入：
 
-- Go API 框架；
-- JSON-RPC / gRPC / Connect RPC；
-- C ABI / c-shared；
+- 通用业务 Go SDK（公开包仅限实验性远程客户端 `pkg/rpcclient`）；
+- C ABI / c-shared / gRPC Protobuf 代码生成栈；
 - `hashicorp/go-plugin`；
 - 包管理器适配库；
 - 消息系统 / Redis / NATS；
@@ -283,8 +282,7 @@ Windows/Linux 可用
 
 - Scoop 模拟目录测试；
 - Homebrew prefix 模拟测试；
-- JSON-RPC 协议一致性测试；
-- Go API 兼容性测试；
+- 旧版 JSON-RPC 2.0 兼容测试（已于 `v1.4.0-pre7` 迁移至 Connect-RPC v2，见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)）；
 - C ABI 测试。
 
 ---
@@ -311,8 +309,8 @@ Windows/Linux 可用
 - 不做 GUI / TUI / CUI；
 - 不用 Go `plugin` 包；
 - 当前不识别包管理器；
-- 当前不开放 Go API；
-- 当前不开放 JSON-RPC / gRPC / C ABI 插件；
+- 不开放底层核心逻辑为通用 Go SDK（仅通过实验性 `pkg/rpcclient` 封装远程 Connect-RPC v2 客户端协议）；
+- 不开放 C ABI / 动态插件机制；
 - 不静默改系统；
 - 不公开分发 nonfree；
 - 不兼容旧实验 schema；

@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.0-pre7` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
+> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.0-pre8` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
 >
 > **原则**：默认只读、显式写入、先备份后修改、可回滚；不做包管理器识别与共存逻辑。
 

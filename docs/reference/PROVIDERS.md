@@ -1,6 +1,6 @@
 # Provider、来源与 Release Pin
 
-> **文档定位**：内置渠道（`official` / `martin-riedl`）、自定义渠道与 Release Pin 规范 · **适用版本**：`v1.3.4` · **配套文档**：[`CUSTOM_URL_SPEC.md`](CUSTOM_URL_SPEC.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
+> **文档定位**：内置渠道（`official` / `martin-riedl`）、自定义渠道与 Release Pin 规范 · **适用版本**：`v1.4.0-pre8` · **配套文档**：[`CUSTOM_URL_SPEC.md`](CUSTOM_URL_SPEC.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
 >
 > Windows / Linux 默认 `official`（FFmpeg-Builds），macOS 14+ Apple Silicon 默认 `martin-riedl`，另支持用户自定义 URL。
 
@@ -109,6 +109,6 @@ one-more-ffmpeg install --release release.json --apply         # 校验宿主机
 
 - 稳定版与每日构建版长期共存（两者支持通过 `upgrade --track` 互相切换，但不可共存）；
 - 32 位架构（`i386` / 32 位 ARM）与 Intel Mac（`darwin/amd64`）；
-- Go API / 插件 / JSON-RPC / C ABI；私有制品库；后台自动更新（用户主动 `update` 已支持）。
+- 第三方插件机制 / C ABI；私有制品库；后台自动更新（用户主动 `update` 已支持；实验性 Connect-RPC v2 服务与公开 Go 客户端包 `pkg/rpcclient` 仅封装远程 RPC 协议，见 [`RPC_AND_NETWORKING.md`](RPC_AND_NETWORKING.md)）。
 
 完整字段与退出码见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`ERROR_CODES.md`](ERROR_CODES.md)。
