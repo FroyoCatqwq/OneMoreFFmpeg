@@ -13,7 +13,15 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/download"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
+
+func withTestDefaultMirrors(t *testing.T, mirrors ...string) {
+	t.Helper()
+	prev := netpolicy.DefaultGitHubMirrors
+	netpolicy.DefaultGitHubMirrors = mirrors
+	t.Cleanup(func() { netpolicy.DefaultGitHubMirrors = prev })
+}
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
@@ -22,6 +30,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestFetchFallsBackToGHProxyOnDirectFailure(t *testing.T) {
+	withTestDefaultMirrors(t, "https://gh-proxy.com", "https://gh-proxy.org")
 	payload := []byte("real-ffmpeg-tarball-bytes")
 	sha := shaOf(payload)
 	ghURL := "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/" + assetName
@@ -79,6 +88,7 @@ func TestFetchFallsBackToGHProxyOnDirectFailure(t *testing.T) {
 }
 
 func TestFetchGHProxyFirstFallsBackOnCorruptMirrorBody(t *testing.T) {
+	withTestDefaultMirrors(t, "https://gh-proxy.com", "https://gh-proxy.org")
 	payload := []byte("verified-ffmpeg-archive")
 	sha := shaOf(payload)
 	ghURL := "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/" + assetName

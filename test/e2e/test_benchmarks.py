@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx
 import pytest
 from helpers import assert_result
+from rpc_e2e_helpers import CONNECT_SVC, CONNECT_UNARY_HEADERS, running_rpc_server
 
 pytestmark = [pytest.mark.benchmark, pytest.mark.e2e]
 
@@ -63,3 +65,43 @@ def test_bench_completion_fish_generation(benchmark, cli):
         return res
 
     benchmark.pedantic(_run, rounds=5, warmup_rounds=1)
+
+
+def test_bench_capabilities_all_warm_zstd_cache(benchmark, cli, fake_trio: Path):
+    # Prime full capability zstd disk cache before measuring warm CLI read path.
+    primed = assert_result(
+        cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"),
+        "capabilities",
+        "onemoreffmpeg.capabilities/v1",
+    )
+    assert primed.get("cache_hit", False) is False
+    assert list((cli.data_root / "cache").rglob("*.json.zst"))
+
+    def _run():
+        res = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
+        data = assert_result(res, "capabilities", "onemoreffmpeg.capabilities/v1")
+        assert data["cache_hit"] is True
+        return res
+
+    benchmark.pedantic(_run, rounds=5, warmup_rounds=1)
+
+
+def test_bench_rpc_capabilities_warm_l1_cache(benchmark, binary: Path, fake_trio: Path, tmp_path: Path):
+    with running_rpc_server(binary, tmp_path) as (info, _proc, _env):
+        endpoint = info["endpoint"]
+        with httpx.Client(base_url=endpoint, timeout=15.0, trust_env=False) as hc:
+            payload = {"kind": "encoders", "dir": str(fake_trio), "detail": "full"}
+            # Prime both zstd disk cache and in-process L1 otter cache.
+            prime = hc.post(f"{CONNECT_SVC}/CapabilitiesList", json=payload, headers=CONNECT_UNARY_HEADERS)
+            assert prime.status_code == 200, prime.text
+            assert prime.json()["exit_code"] == 0
+
+            def _run():
+                resp = hc.post(f"{CONNECT_SVC}/CapabilitiesList", json=payload, headers=CONNECT_UNARY_HEADERS)
+                assert resp.status_code == 200, resp.text
+                body = resp.json()
+                assert body["exit_code"] == 0
+                assert body["payload"]["data"]["cache_hit"] is True
+                return body
+
+            benchmark.pedantic(_run, rounds=20, warmup_rounds=3)

@@ -3,8 +3,10 @@
 OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支）。
 
 - **当前稳定版**：`v1.3.5`
-- **最新预览版（`master`）**：`v1.4.0-pre9`
+- **最新预览版（`master`）**：`v1.4.0-pre10`
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
+
+> **大功能冻结公告**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，大特性与大功能正式冻结；接下来专注于反复测试、安全加固与 Bug 修复。
 
 文档按详略分为两类：
 
@@ -28,7 +30,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | 文档 | 权威范围 |
 |---|---|
 | [`reference/CLI_REFERENCE.md`](reference/CLI_REFERENCE.md) | 全量 CLI 命令与参数参考（由 `omf-docgen` 自动生成） |
-| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：25 个一级命令与契约 v2（`omf.*/v2`） |
+| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：26 个一级命令与契约 v2（`omf.*/v2`） |
 | [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 Connect-RPC v2 专篇（`serve`/`client`、`pkg/rpcclient`、TLS 1.3 H3→H2→H1.1、CBOR、流式与容错） |
 | [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `[EXPERIMENTAL]` `--where` 全命令动态 JSON/NDJSON 过滤语法 |
 | [`reference/schemas/`](reference/schemas/README.md) | 契约 v2 JSON Schema / CDDL / 向量，及历史 v1 归档目录 |
@@ -51,7 +53,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 
 | 文档 | 用途 |
 |---|---|
-| [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块分层、45 个 Go Package 依赖边界（含 `internal/engine` / `pkg/rpcclient`）与 AST 门禁 |
+| [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块分层、51 个 Go Package 依赖边界（含 `internal/engine` / `internal/mcp` / `pkg/rpcclient`）与 AST 门禁 |
 | [`development/V14_TECH_DEEP_DIVE.md`](development/V14_TECH_DEEP_DIVE.md) | `v1.4` 新版技术栈、工程痛点、测试方法与架构决策复盘 |
 | [`development/TECHNICAL_NOTES.md`](development/TECHNICAL_NOTES.md) | 并发模型、安全防护与工程取舍 |
 | [`development/E2E_TESTING.md`](development/E2E_TESTING.md) | 本地、WSL2、Docker 与 CI 四平台测试指南 |
@@ -65,3 +67,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 - 总索引：[`releases/CHANGELOG.md`](releases/CHANGELOG.md)
 - 目录浏览：[`releases/`](releases/)
 - 当前活跃系列：[`v1.4.x 预览版`](releases/prerelease/1.4/CHANGELOG.md) · [`v1.3.x 稳定版`](releases/stable/1.3/CHANGELOG.md)
+
+## 6. 历史与归档文档（`archive/`）
+
+- 统一归档入口：[`archive/README.md`](archive/README.md)（收录已退役的 v1 CLI/契约 Schema 与 `v1.0`–`v1.2` 历史变更日志）。

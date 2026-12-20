@@ -1,8 +1,8 @@
 # 版本与发布规范
 
-> **文档定位**：版本语义、发布流程与分支维护规范 · **适用版本**：`v1.0+`（当前稳定版 `v1.3.5` / 预览版 `v1.4.0-pre9`） · **更新日志总览**：[`docs/releases/CHANGELOG.md`](../releases/CHANGELOG.md)
+> **文档定位**：版本语义、发布流程与分支维护规范 · **适用版本**：`v1.0+`（当前稳定版 `v1.3.5` / 预览版 `v1.4.0-pre10`） · **更新日志总览**：[`docs/releases/CHANGELOG.md`](../releases/CHANGELOG.md)
 
-本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 统一使用 `v` 前缀（例如 `v1.3.5`、`v1.4.0-pre9`）。
+本项目遵循 [Semantic Versioning 2.0.0](https://semver.org/)；发布 tag 统一使用 `v` 前缀（例如 `v1.3.5`、`v1.4.0-pre10`）。
 
 ## 1. 版本号与分支模型
 
@@ -65,7 +65,7 @@ SHA256SUMS.txt
 
 | 分支系列 | 版本范围 | 日期范围 | 核心里程碑 | 详细更新日志 |
 |---|---|---|---|---|
-| **1.4.x（预览中）** | `v1.4.0-pre1` – `v1.4.0-pre9` | 2026-12-18 – 2026-12-20 | 契约 v2（`omf.*/v2`、JSON/NDJSON/CBOR/CBOR-Seq）、实验性动态 `--where`、核心引擎解耦（`internal/engine`）、实验性 Connect-RPC v2 + TLS 1.3 HTTP/3→H2→H1.1 自动回退与 `pkg/rpcclient`、Zensical 文档站与全量动态 PBT/故障注入测试 | [`prerelease/1.4/CHANGELOG.md`](../releases/prerelease/1.4/CHANGELOG.md) |
+| **1.4.x（预览中）** | `v1.4.0-pre1` – `v1.4.0-pre10` | 2026-12-18 – 2026-12-20 | 契约 v2（`omf.*/v2`、JSON/NDJSON/CBOR/CBOR-Seq）、实验性动态 `--where`、核心引擎解耦（`internal/engine`）、实验性 Connect-RPC v2 + TLS 1.3 HTTP/3→H2→H1.1 自动回退与 `pkg/rpcclient`、Zensical 文档站与全量动态 PBT/故障注入测试 | [`prerelease/1.4/CHANGELOG.md`](../releases/prerelease/1.4/CHANGELOG.md) |
 | **1.3.x（当前稳定）** | `v1.3.0` – `v1.3.5` | 2026-12-17 – 2026-12-18 | `hardware`/`preflight` 转正（23 命令 / 24 `/v1` schema）、4 平台（含 Linux ARM64 与 macOS Apple Silicon）、`martin-riedl` 与 `daily`/`stable` 轨道、WDDM `D3DKMT` 去重、Windows 受管 NTFS 硬链接与安全加固 | [`stable/1.3/CHANGELOG.md`](../releases/stable/1.3/CHANGELOG.md) · [`prerelease/1.3/CHANGELOG.md`](../releases/prerelease/1.3/CHANGELOG.md) |
 | **1.2.x** | `v1.2.0` – `v1.2.14` | 2026-12-07 – 2026-12-14 | Go 1.27 模块化分层、一键安装/卸载、`capabilities` 19 项探测 / `common-args` / `inspect` / `batch`、5-Shell 动态补全、`upgrade` 自更新 FFmpeg、GoReleaser v2 + Syft SBOM | [`stable/1.2/CHANGELOG.md`](../releases/stable/1.2/CHANGELOG.md) · [`prerelease/1.2/CHANGELOG.md`](../releases/prerelease/1.2/CHANGELOG.md) |
 | **1.1.x** | `v1.1.0` – `v1.1.2` | 2026-11-18 – 2026-11-21 | `update` 自更新命令与进度条、内置 `official` 渠道、自定义 URL 目录模式（历史版本） | [`stable/1.1/CHANGELOG.md`](../releases/stable/1.1/CHANGELOG.md) · [`prerelease/1.1/CHANGELOG.md`](../releases/prerelease/1.1/CHANGELOG.md) |

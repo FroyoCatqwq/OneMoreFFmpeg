@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli/compcatalog"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/provider/martinriedl"
@@ -22,7 +23,7 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		cmdName = cmd.Name
 	}
 
-	if items, ok := staticFlagCompletionItems[flagName]; ok {
+	if items, ok := compcatalog.StaticFlagValues[flagName]; ok {
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, items)
 		return true
 	}
@@ -40,7 +41,7 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		completeScopeFlagValues(cmd, cmdName, inlinePrefix, prefix)
 		return true
 	case "--codec", "--codecs", "--encoder":
-		items := append([][2]string(nil), codecCompletionItems...)
+		items := append([][2]string(nil), compcatalog.CodecItems...)
 		if flagName != "--codec" {
 			items = append([][2]string{{"all", "probe all declared non-experimental encoders"}}, items...)
 		}
@@ -62,7 +63,7 @@ func completeKnownFlagValues(ctx context.Context, cmd *urfave.Command, flagName,
 		printManagedInstallationIDCompletions(cmd, inlinePrefix, prefix)
 		return true
 	case "--flags":
-		printFlagsCompletions(cmd, cmdName, inlinePrefix, prefix)
+		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, compcatalog.FlagsForCommand(cmdName))
 		return true
 	default:
 		return false

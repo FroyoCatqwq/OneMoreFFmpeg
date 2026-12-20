@@ -43,12 +43,17 @@ func New(cfg Config) *Core {
 }
 
 // Default constructs a Core engine wired with default production components.
+// Collector is shared with PreflightRunner so daemon sessions (serve / mcp)
+// reuse a single L1 otter cache across capabilities and preflight queries.
 func Default(version buildinfo.Info) *Core {
+	collector := capabilities.New()
+	runner := preflight.New()
+	runner.Collector = collector
 	return New(Config{
 		Version:         version,
 		Detector:        detect.New(),
-		Collector:       capabilities.New(),
-		PreflightRunner: preflight.New(),
+		Collector:       collector,
+		PreflightRunner: runner,
 	})
 }
 

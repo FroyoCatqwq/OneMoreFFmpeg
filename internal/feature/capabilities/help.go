@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -62,7 +63,7 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 			return model.CapabilityHelpData{}, cacheErr
 		}
 		if !opts.Refresh {
-			if cached, ok, cacheWarnings := readHelpCache(cacheDir, cacheKey, topic, fingerprint, opts.Installation.ID); ok {
+			if cached, ok, cacheWarnings := c.readHelpCache(cacheDir, cacheKey, topic, fingerprint, opts.Installation.ID); ok {
 				cached.CacheHit = true
 				cached.CommandLine = ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args)
 				if opts.Installation.FFplay == "" {
@@ -135,7 +136,7 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 	}.Normalize()
 
 	if cacheDir != "" {
-		if warning := writeHelpCache(cacheDir, cacheKey, data); warning != nil {
+		if warning := c.writeHelpCache(cacheDir, cacheKey, data); warning != nil {
 			data.Warnings = ensureWarning(data.Warnings, *warning)
 		}
 	}
@@ -143,8 +144,15 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 	return data, nil
 }
 
-func readHelpCache(cacheDir, cacheKey, topic, fingerprint, installationID string) (model.CapabilityHelpData, bool, []model.Warning) {
-	store, err := cache.New[string, model.CapabilityHelpData](cache.Options{Dir: cacheDir, MaxSize: 32})
+func (c *Collector) openHelpCache(cacheDir string) (*cache.Store[string, model.CapabilityHelpData], error) {
+	if c != nil && c.helpCache != nil {
+		return c.helpCache.Get(cacheDir)
+	}
+	return cache.New[string, model.CapabilityHelpData](cache.Options{Dir: cacheDir, MaxSize: 32})
+}
+
+func (c *Collector) readHelpCache(cacheDir, cacheKey, topic, fingerprint, installationID string) (model.CapabilityHelpData, bool, []model.Warning) {
+	store, err := c.openHelpCache(cacheDir)
 	if err != nil {
 		return model.CapabilityHelpData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability help cache store cannot be opened", map[string]any{"dir": cacheDir, "cause": err.Error()})}
 	}
@@ -158,11 +166,13 @@ func readHelpCache(cacheDir, cacheKey, topic, fingerprint, installationID string
 	if cached.Schema != model.CapabilityHelpSchema || cached.Topic != topic || cached.Fingerprint != fingerprint || cached.InstallationID != installationID {
 		return model.CapabilityHelpData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability help cache is stale or corrupt", map[string]any{"dir": cacheDir})}
 	}
-	return cached.Normalize(), true, nil
+	cached = cached.Normalize()
+	cached.Warnings = slices.Clone(cached.Warnings)
+	return cached, true, nil
 }
 
-func writeHelpCache(cacheDir, cacheKey string, value model.CapabilityHelpData) *model.Warning {
-	store, err := cache.New[string, model.CapabilityHelpData](cache.Options{Dir: cacheDir, MaxSize: 32})
+func (c *Collector) writeHelpCache(cacheDir, cacheKey string, value model.CapabilityHelpData) *model.Warning {
+	store, err := c.openHelpCache(cacheDir)
 	if err != nil {
 		return new(newWarning(apperrors.W1007, "cannot write capability help cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}

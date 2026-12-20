@@ -1,4 +1,4 @@
-# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0-pre9）
+# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0-pre10）
 
 > **[EXPERIMENTAL / 实验性功能]**
 > `--where`（基于 `expr-lang/expr`）当前标记为**实验性功能**，在经过充分真实场景测试并稳定后才会转正。
@@ -34,7 +34,8 @@
     - 写 **GPU 项级字段**（如 `--where "vendor == 'amd'"`）：直接**裁剪 `gpus` 数组**，只保留 AMD 显卡。
     - 写 **顶层文档字段**（如 `--where "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'amd')"`）：判定**整台机器的 `hardware` 文档是否满足条件**——命中时**原样返回整份文档（含全部 GPU）**，不命中时返回 `"data": null`。
 3. **条件互斥导致 0 条结果属于正常过滤，不是报错**
-    - 例如 `capabilities encoders --where "media_type == 'video' && name contains 'lib' && hwaccel == true"` 返回 0 条，因为 FFmpeg 中 `lib*`（`libx264`、`libx265`、`libsvtav1`、`libaom-av1` 等）均为纯软件编码器（`hwaccel: false`）；筛选硬件编码器应写 `--where "media_type == 'video' && hwaccel == true"`（匹配 `_nvenc`、`_amf`、`_qsv`、`_d3d12va`、`_vulkan` 等）。
+    - 例如 `capabilities encoders --where "media_type == 'video' && name contains 'lib' && hwaccel == true"` 返回 0 条，因为 FFmpeg 中 `lib*`（`libx264`、`libx265`、`libsvtav1`、`libaom-av1` 等）均为纯软件编码器（`hwaccel: false`）；
+      筛选硬件编码器应写 `--where "media_type == 'video' && hwaccel == true"`（匹配 `_nvenc`、`_amf`、`_qsv`、`_d3d12va`、`_vulkan` 等）。
 
 ---
 

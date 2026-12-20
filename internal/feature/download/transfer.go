@@ -13,12 +13,32 @@ import (
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 const maxResumeRetriesPerCandidate = 3
 
 func (d *Downloader) resolveDownloadCandidates(ctx context.Context, rawURL string) []string {
+	if d.options.SpeedTest {
+		probeClient := d.options.HTTPClient
+		if probeClient == nil {
+			probeClient = &http.Client{
+				Transport: d.defaultTransport,
+				Timeout:   5 * time.Second,
+			}
+		}
+		ordered, results := netpolicy.SpeedTestGitHubCandidates(ctx, probeClient, rawURL, d.options.GitHubMirror, 1500*time.Millisecond)
+		if len(results) > 0 && results[0].Reachable {
+			logging.FromContext(ctx).Info("mirror speed-test selected fastest candidate",
+				"host", results[0].Host,
+				"direct", results[0].Direct,
+				"kib_per_sec", int(results[0].BytesPerSec/1024),
+				"latency_ms", results[0].Latency.Milliseconds(),
+			)
+		}
+		return ordered
+	}
 	if d.options.HTTPClient != nil {
 		return netpolicy.GitHubDownloadCandidates(rawURL, d.options.GitHubMirror)
 	}

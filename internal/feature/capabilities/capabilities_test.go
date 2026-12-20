@@ -14,6 +14,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/cache"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/testutil"
 )
@@ -345,8 +346,10 @@ func TestCacheWithoutHelpEntryIsRejected(t *testing.T) {
 
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
+	decoded, err := cache.DecodeRaw(raw)
+	require.NoError(t, err)
 	var entry map[string]any
-	require.NoError(t, json.Unmarshal(raw, &entry))
+	require.NoError(t, json.Unmarshal(decoded, &entry))
 	if value, ok := entry["value"].(map[string]any); ok {
 		delete(value, "help")
 	} else {

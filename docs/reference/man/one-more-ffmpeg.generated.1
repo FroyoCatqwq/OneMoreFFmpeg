@@ -1262,6 +1262,9 @@ download and verify one pinned asset
 \fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
 
 .PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
+
+.PP
 \fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
 
 .PP
@@ -1314,6 +1317,9 @@ extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dr
 \fB--no-variables\fP: do not set ONE_MORE\fIFFMPEG\fP* variables (default: false)
 
 .PP
+\fB--overwrite-system-ffmpeg\fP: replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) (default: false)
+
+.PP
 \fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
 
 .PP
@@ -1321,6 +1327,9 @@ extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dr
 
 .PP
 \fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
 
 .PP
 \fB--system\fP: write system-level environment scope (requires Administrator/root) (default: false)
@@ -1481,6 +1490,9 @@ upgrade managed FFmpeg to the latest release (deletes old version unless --save-
 \fB--no-variables\fP: do not update ONE_MORE\fIFFMPEG\fP* variables (default: false)
 
 .PP
+\fB--overwrite-system-ffmpeg\fP: replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) (default: false)
+
+.PP
 \fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
 
 .PP
@@ -1494,6 +1506,9 @@ upgrade managed FFmpeg to the latest release (deletes old version unless --save-
 
 .PP
 \fB--save-old\fP: keep the previous FFmpeg installation directory instead of deleting it (default: false)
+
+.PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
 
 .PP
 \fB--system\fP: write system environment scope (requires elevation) (default: false)
@@ -1548,6 +1563,9 @@ resolve, download, install FFmpeg and configure environment in one command
 \fB--no-variables\fP: do not set ONE_MORE\fIFFMPEG\fP* variables (default: false)
 
 .PP
+\fB--overwrite-system-ffmpeg\fP: replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) (default: false)
+
+.PP
 \fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
 
 .PP
@@ -1555,6 +1573,9 @@ resolve, download, install FFmpeg and configure environment in one command
 
 .PP
 \fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
 
 .PP
 \fB--system\fP: write system environment scope (requires elevation) (default: false)
@@ -1731,3 +1752,14 @@ Execute a OneMoreFFmpeg command on the server (pass args after --)
 
 .PP
 \fB--stream\fP: server-stream live NDJSON frames over /omf.v2.Service/ExecStream (default: false)
+
+.SH mcp
+.PP
+[EXPERIMENTAL] Read-only Model Context Protocol (MCP) server for AI assistants
+
+.SS serve
+.PP
+[EXPERIMENTAL] Run read-only MCP server over stdio (JSON-RPC 2.0 NDJSON; stdout is protocol-only)
+
+.PP
+\fB--request-timeout\fP="": per-tool execution timeout (Go duration, e.g. 30s, 2m) (default: 60s)

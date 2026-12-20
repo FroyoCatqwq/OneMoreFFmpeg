@@ -1,7 +1,7 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.4.0-pre6 prep (2026-12-19)
-> Date: 2026-12-19
+> Status: maintained; reviewed alongside v1.4.0-pre10 prep (2026-12-20)
+> Date: 2026-12-20
 > Project license: GPL-3.0-only (see root LICENSE)
 
 This file lists runtime and test Go modules recorded in `go.mod` / `go list -m all`.
@@ -16,6 +16,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/Microsoft/go-winio` | `v0.6.4` | MIT | `third_party/licenses/github.com_Microsoft_go-winio.txt` |
 | `github.com/PuerkitoBio/goquery` | `v1.14.0` | BSD-3-Clause | `third_party/licenses/github.com_PuerkitoBio_goquery.txt` |
 | `github.com/alitto/pond/v2` | `v2.7.3` | MIT | `third_party/licenses/github.com_alitto_pond_v2.txt` |
+| `github.com/andybalholm/brotli` | `v1.3.0` | MIT | `third_party/licenses/github.com_andybalholm_brotli.txt` |
 | `github.com/andybalholm/cascadia` | `v1.3.5` | BSD-2-Clause | `third_party/licenses/github.com_andybalholm_cascadia.txt` |
 | `github.com/antchfx/htmlquery` | `v1.4.0` | MIT | `third_party/licenses/github.com_antchfx_htmlquery.txt` |
 | `github.com/antchfx/xpath` | `v1.4.0` | MIT | `third_party/licenses/github.com_antchfx_xpath.txt` |

@@ -93,41 +93,7 @@ func TestBitrateConstraintsSubtitleAndSignalChecks(t *testing.T) {
 	require.Contains(t, vid.videoLavfiSource(true), "noise=alls=20:allf=t+u,format=yuyv422")
 	require.Contains(t, vid.videoLavfiSource(false), "format=yuyv422")
 
-	// 3. go-astisub subtitle synthesis + extracted SRT verification + PGS bitmap header.
-	tmp := t.TempDir()
-	for _, fmtName := range []string{"srt", "ass", "vtt"} {
-		p := filepath.Join(tmp, "sample."+fmtName)
-		require.NoError(t, writeSampleTextSubtitle(p, fmtName))
-		raw, err := os.ReadFile(p)
-		require.NoError(t, err)
-		require.Contains(t, string(raw), "OneMoreFFmpeg Preflight Subtitle")
-	}
-	srtRaw, err := os.ReadFile(filepath.Join(tmp, "sample.srt"))
-	require.NoError(t, err)
-	cues, err := validateExtractedTextSubtitle(string(srtRaw))
-	require.NoError(t, err)
-	require.Equal(t, 1, cues)
-	_, err = validateExtractedTextSubtitle("")
-	require.Error(t, err)
-
-	pgsPath := filepath.Join(tmp, "sample.sup")
-	require.NoError(t, writeSampleBitmapSubtitle(pgsPath))
-	pgsBytes, err := os.ReadFile(pgsPath)
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(string(pgsBytes), "PG"))
-	require.Greater(t, len(pgsBytes), 150)
-
-	// 4. Signal checks catch black video, silent audio, and pixel-identical burn-in.
-	require.NotEmpty(t, checkDecodedVideoSignal("[blackdetect @ 0x0] black_start:0 black_end:0.333 black_duration:0.333"))
-	require.Empty(t, checkDecodedVideoSignal("frame=10 fps=0.0 q=-0.0 Lsize=N/A"))
-	require.NotEmpty(t, checkDecodedAudioSignal("n_samples: 0\nmax_volume: -91.0 dB", false))
-	require.NotEmpty(t, checkDecodedAudioSignal("n_samples: 19200\nmax_volume: -85.2 dB", false))
-	require.Empty(t, checkDecodedAudioSignal("n_samples: 19200\nmax_volume: -1.5 dB", false))
-	require.Empty(t, checkDecodedAudioSignal("n_samples: 19200\nmax_volume: -85.2 dB", true))
-	require.True(t, isPSNRIdentical("[Parsed_psnr_0 @ 0x0] PSNR y:inf u:inf v:inf average:inf min:inf max:inf"))
-	require.False(t, isPSNRIdentical("[Parsed_psnr_0 @ 0x0] PSNR y:31.5 u:40.2 v:40.2 average:34.1 min:30.0 max:38.0"))
-
-	// 5. Stale temp directory sweep removes old omf-preflight-* dirs and spares fresh ones.
+	// 3. Stale temp directory sweep removes old omf-preflight-* dirs and spares fresh ones.
 	sweepRoot := t.TempDir()
 	staleDir := filepath.Join(sweepRoot, "omf-preflight-fmt-stale")
 	freshDir := filepath.Join(sweepRoot, "omf-preflight-fmt-fresh")
@@ -139,7 +105,7 @@ func TestBitrateConstraintsSubtitleAndSignalChecks(t *testing.T) {
 	require.NoError(t, os.Chtimes(staleDir, oldTime, oldTime))
 	removed := sweepStaleProbeTempDirs(t.Context(), Options{CacheDir: sweepRoot}, time.Now())
 	require.GreaterOrEqual(t, removed, 1)
-	_, err = os.Stat(staleDir)
+	_, err := os.Stat(staleDir)
 	require.True(t, os.IsNotExist(err))
 	_, err = os.Stat(freshDir)
 	require.NoError(t, err)

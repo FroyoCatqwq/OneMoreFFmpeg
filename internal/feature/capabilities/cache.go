@@ -1,7 +1,8 @@
 package capabilities
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -26,8 +27,15 @@ func resolveCacheDir(explicit string) (string, error) {
 	return filepath.Join(base, "capabilities"), nil
 }
 
-func readCache(cacheDir, fingerprint string, specs []commandSpec, topic, installationID string) (model.CapabilitySet, bool, []model.Warning) {
-	store, err := cache.New[string, model.CapabilitySet](cache.Options{Dir: cacheDir, MaxSize: 16})
+func (c *Collector) openSetCache(cacheDir string) (*cache.Store[string, model.CapabilitySet], error) {
+	if c != nil && c.setCache != nil {
+		return c.setCache.Get(cacheDir)
+	}
+	return cache.New[string, model.CapabilitySet](cache.Options{Dir: cacheDir, MaxSize: 16})
+}
+
+func (c *Collector) readCache(cacheDir, fingerprint string, specs []commandSpec, topic, installationID string) (model.CapabilitySet, bool, []model.Warning) {
+	store, err := c.openSetCache(cacheDir)
 	if err != nil {
 		return model.CapabilitySet{}, false, []model.Warning{newWarning(apperrors.W1003, "capability cache store cannot be opened", map[string]any{"dir": cacheDir, "cause": err.Error()})}
 	}
@@ -56,11 +64,16 @@ func readCache(cacheDir, fingerprint string, specs []commandSpec, topic, install
 	if _, ok := cached.Help[topic]; !ok {
 		return model.CapabilitySet{}, false, []model.Warning{newWarning(apperrors.W1003, "capability cache is incomplete", map[string]any{"dir": cacheDir, "help_topic": topic})}
 	}
-	return cached.Normalize(), true, nil
+	cached = cached.Normalize()
+	// Clone mutable top-level collections so concurrent L1 cache readers never
+	// race when annotating per-request CommandLine or Warnings.
+	cached.Commands = maps.Clone(cached.Commands)
+	cached.Warnings = slices.Clone(cached.Warnings)
+	return cached, true, nil
 }
 
-func writeCache(cacheDir, fingerprint string, set model.CapabilitySet) *model.Warning {
-	store, err := cache.New[string, model.CapabilitySet](cache.Options{Dir: cacheDir, MaxSize: 16})
+func (c *Collector) writeCache(cacheDir, fingerprint string, set model.CapabilitySet) *model.Warning {
+	store, err := c.openSetCache(cacheDir)
 	if err != nil {
 		return new(newWarning(apperrors.W1007, "cannot write capability cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}
@@ -94,7 +107,7 @@ func ensureWarning(warnings []model.Warning, warning model.Warning) []model.Warn
 }
 
 func warningKey(warning model.Warning) string {
-	details, _ := json.Marshal(warning.Details)
+	details, _ := json.Marshal(warning.Details, json.Deterministic(true))
 	return warning.Code + "|" + warning.Message + "|" + string(details)
 }
 

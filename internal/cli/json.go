@@ -10,6 +10,7 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli/render"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contracts"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -211,8 +212,19 @@ func writeResult(cmd *urfave.Command, command string, data any, human string) er
 		return writeResultV2(writerFor(cmd), command, data, v2OutputOptionsFrom(cmd, format))
 	}
 	opts := v2OutputOptionsFrom(cmd, "")
-	if hasV2HumanTransforms(opts) {
-		return writeHumanResultV2(writerFor(cmd), command, data, human, opts, compactEnabled(cmd))
+	humanOpts := render.HumanOptions{
+		Detail:        opts.Detail,
+		DetailSet:     opts.DetailSet,
+		Where:         opts.Where,
+		Limit:         opts.Limit,
+		Cursor:        opts.Cursor,
+		OutputPath:    opts.OutputPath,
+		CompactFlag:   compactEnabled(cmd),
+		WriteFile:     writeAtomicFile,
+		BrokenPipeErr: errBrokenPipe,
+	}
+	if render.HasTransforms(humanOpts) {
+		return render.WriteHuman(writerFor(cmd), command, data, human, humanOpts)
 	}
 	rendered := human
 	if compactEnabled(cmd) {

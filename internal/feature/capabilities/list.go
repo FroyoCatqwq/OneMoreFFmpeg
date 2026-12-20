@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -216,7 +217,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 			return model.CapabilityListData{}, cacheErr
 		}
 		if !opts.Refresh {
-			if cached, ok, cacheWarnings := readListCache(cacheDir, cacheKey, kind, fingerprint, opts.Installation.ID); ok {
+			if cached, ok, cacheWarnings := c.readListCache(cacheDir, cacheKey, kind, fingerprint, opts.Installation.ID); ok {
 				cached.CacheHit = true
 				cached.CommandLine = ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args)
 				// A cached list must reflect the CURRENT trio state: ffplay may
@@ -271,7 +272,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 	}.Normalize()
 	result.SetNativeRaw(raw[spec.Key].Stdout)
 	if cacheDir != "" {
-		if warning := writeListCache(cacheDir, cacheKey, result); warning != nil {
+		if warning := c.writeListCache(cacheDir, cacheKey, result); warning != nil {
 			result.Warnings = ensureWarning(result.Warnings, *warning)
 		}
 	}
@@ -286,8 +287,15 @@ type cachedListData struct {
 	RawStdout string                   `json:"raw_stdout,omitempty"`
 }
 
-func readListCache(cacheDir, cacheKey, kind, fingerprint, installationID string) (model.CapabilityListData, bool, []model.Warning) {
-	store, err := cache.New[string, cachedListData](cache.Options{Dir: cacheDir, MaxSize: 16})
+func (c *Collector) openListCache(cacheDir string) (*cache.Store[string, cachedListData], error) {
+	if c != nil && c.listCache != nil {
+		return c.listCache.Get(cacheDir)
+	}
+	return cache.New[string, cachedListData](cache.Options{Dir: cacheDir, MaxSize: 16})
+}
+
+func (c *Collector) readListCache(cacheDir, cacheKey, kind, fingerprint, installationID string) (model.CapabilityListData, bool, []model.Warning) {
+	store, err := c.openListCache(cacheDir)
 	if err != nil {
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache store cannot be opened", map[string]any{"dir": cacheDir, "cause": err.Error()})}
 	}
@@ -305,12 +313,13 @@ func readListCache(cacheDir, cacheKey, kind, fingerprint, installationID string)
 	if HasNativeTable(kind) && len(data.Entries) > 0 && strings.TrimSpace(cached.RawStdout) == "" {
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache is missing native raw output", map[string]any{"dir": cacheDir})}
 	}
+	data.Warnings = slices.Clone(data.Warnings)
 	data.SetNativeRaw(cached.RawStdout)
 	return data, true, nil
 }
 
-func writeListCache(cacheDir, cacheKey string, value model.CapabilityListData) *model.Warning {
-	store, err := cache.New[string, cachedListData](cache.Options{Dir: cacheDir, MaxSize: 16})
+func (c *Collector) writeListCache(cacheDir, cacheKey string, value model.CapabilityListData) *model.Warning {
+	store, err := c.openListCache(cacheDir)
 	if err != nil {
 		return new(newWarning(apperrors.W1007, "cannot write capability list cache", map[string]any{"dir": cacheDir, "cause": err.Error()}))
 	}

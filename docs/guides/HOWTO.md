@@ -1,6 +1,7 @@
 # 新手上手指南（HOWTO）
 
-> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre9`（稳定版 `v1.3.5`） · **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
+> **文档定位**：零基础分步上手教程 · **适用版本**：`v1.4.0-pre10`（大功能冻结；稳定版 `v1.3.5`）
+> **相关文档**：[`INSTALL.md`](INSTALL.md) · [`USAGE.md`](USAGE.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
 >
 > 照着「最短正确流程」走一遍即可用上 `ffmpeg`；如果遇到「装完了却 `ffmpeg: command not found`」，请直接跳到下文 **§7 为什么装完了 ffmpeg 还是找不到**。
 
@@ -18,7 +19,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 > **Releases 里该下哪个文件？**
 > [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 同时提供：
-> - **裸二进制**（以 `v1.4.0-pre9` 为例：`one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe` / `linux-amd64` / `linux-arm64` / `darwin-arm64`；稳定版将版本号替换为 `v1.3.5`）：开箱即用，
+> - **裸二进制**（以 `v1.4.0-pre10` 为例：`one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe` / `linux-amd64` / `linux-arm64` / `darwin-arm64`；稳定版将版本号替换为 `v1.3.5`）：开箱即用，
 > 且直接兼容 `one-more-ffmpeg update` 自更新（最推荐）；
 > - **便携压缩包**（`.zip` / `.tar.gz`）：除可执行文件与 `LICENSE`、`README.md`、`THIRD_PARTY_NOTICES.md` 外，
 > 完整打包离线文档 `docs/`（`USAGE.md`、`HOWTO.md`、`CHANGELOG.md`、`SERIES_CHANGELOG.md`）与 `man/one-more-ffmpeg.1`，
@@ -34,7 +35,7 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 | **dry-run** | 常规写操作（`install`/`uninstall`/`env`/`journal rollback`/`provider add`/`update`）**默认只预览、不改动**，必须加 `--apply` 才真正执行；`upgrade`、一键命令 `one-install` / `one-uninstall` 与 `completion install|uninstall` 默认直接生效，传 `--dry-run` 预览。 |
 | **journal** | 每次写操作的流水记录，出了问题可以 `journal rollback` 回滚。 |
 
-> 一句话记住最省事用法：直接运行 **`omf one-install`**（默认完成解析、下载、安装、建立 `current` 与多 Shell PATH 配置；支持 `--proxy` 与 `--github-mirror fast` 加速），
+> 一句话记住最省事用法：直接运行 **`omf one-install`**（默认完成解析、下载、安装、建立 `current` 与多 Shell PATH 配置；网络较慢时加 `--speed-test` 自动测速选优动态镜像，或搭配 `--proxy`），
 > 然后**开新终端**即可使用 `ffmpeg` 和 `one-more-ffmpeg`。
 > 如需分步可控流程：**`resolve` → `download` → `install --apply`（自动建 `current` 并配好 PATH/env，加 `--no-env` 则手动 `env set --apply`）→ 开新终端 → `ffmpeg` 可用**。
 
@@ -42,13 +43,13 @@ OneMoreFFmpeg **不是 FFmpeg 本身**，而是一个「FFmpeg 安装管理器 +
 
 ## 2. 最短正确流程（Linux / macOS）
 
-假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.4.0-pre9-linux-amd64`、
-`one-more-ffmpeg-v1.4.0-pre9-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.4.0-pre9-darwin-arm64`（稳定版将版本号替换为 `v1.3.5`）。下面用 `omf` 代指这个文件。
+假设你已经从 [Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载了对应平台的裸二进制：`one-more-ffmpeg-v1.4.0-pre10-linux-amd64`、
+`one-more-ffmpeg-v1.4.0-pre10-linux-arm64` 或 macOS 14+ Apple Silicon 的 `one-more-ffmpeg-v1.4.0-pre10-darwin-arm64`（稳定版将版本号替换为 `v1.3.5`）。下面用 `omf` 代指这个文件。
 
 ```bash
 # 0) 赋予执行权限，改个短名字（可选）
-chmod +x one-more-ffmpeg-v1.4.0-pre9-linux-amd64
-alias omf=./one-more-ffmpeg-v1.4.0-pre9-linux-amd64
+chmod +x one-more-ffmpeg-v1.4.0-pre10-linux-amd64
+alias omf=./one-more-ffmpeg-v1.4.0-pre10-linux-amd64
 
 # 1) 确认能跑
 omf version
@@ -97,11 +98,11 @@ one-more-ffmpeg doctor
 
 ## 3. 最短正确流程（Windows）
 
-下载 `one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe`（稳定版为 `v1.3.5`），在 PowerShell 里：
+下载 `one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe`（稳定版为 `v1.3.5`），在 PowerShell 里：
 
 ```powershell
 # 改个短名字（可选）
-Rename-Item .\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe omf.exe
 
 .\omf.exe version
 # 推荐一键安装（自动下载、校验、建 current 并把 ffmpeg 与 one-more-ffmpeg 写入 HKCU 用户 PATH）：
@@ -377,7 +378,8 @@ omf update --output-format json                # 机器可读输出；外部程�
 ## 12. v1.4 新特性速览：结构化输出 v2、实验性过滤与分页
 
 从 `v1.4.0-pre4` 起，历史 `--json`（v1 契约）与 `--lae-compat` 已正式移除，全面使用面向脚本与 Agent 的 **v2 输出管线**（`--output-format`、`--detail`、`--where`、`--limit`、`--cursor`、`--output-file`）。
-其中 **`--where` 当前为 `[EXPERIMENTAL]` 实验性功能**，支持在 `--output-format json|ndjson` 下搭配全部三档 `--detail compact|standard|full`（默认 `compact`），对任意 v2 命令的实际输出 JSON/NDJSON 动态过滤（含嵌套子字段与真值表达式；人类 `text` 模式请用 `--match` / `--flags` / `--status`），完整语法见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)：
+其中 **`--where` 当前为 `[EXPERIMENTAL]` 实验性功能**，支持在 `--output-format json|ndjson` 下搭配全部三档 `--detail compact|standard|full`（默认 `compact`），对任意 v2 命令的实际输出 JSON/NDJSON 动态过滤（含嵌套子字段与真值表达式；
+人类 `text` 模式请用 `--match` / `--flags` / `--status`），完整语法见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)：
 
 ```bash
 # 1) 按精简/标准/完整三档输出 v2 JSON（剥离冗余内层 data.schema）

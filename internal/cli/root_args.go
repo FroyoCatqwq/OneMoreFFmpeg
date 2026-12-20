@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli/render"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	urfave "github.com/urfave/cli/v3"
 )
@@ -127,7 +128,7 @@ func extractCommandPath(args []string) []string {
 			path = append(path, arg)
 			continue
 		}
-		if len(path) == 1 && isKnownSubcommand(path[0], arg) {
+		if len(path) == 1 && render.IsKnownSubcommand(path[0], arg) {
 			path = append(path, arg)
 		}
 		break
@@ -171,13 +172,13 @@ func normalizeHelpArgs(args []string) []string {
 			continue
 		}
 		if len(cmdTokens) == 0 {
-			if _, _, ok := resolveUsageCommand(arg); !ok {
+			if _, _, ok := render.ResolveUsageCommand(arg); !ok {
 				return args
 			}
 			cmdTokens = append(cmdTokens, arg)
 			continue
 		}
-		if len(cmdTokens) == 1 && isKnownSubcommand(cmdTokens[0], arg) {
+		if len(cmdTokens) == 1 && render.IsKnownSubcommand(cmdTokens[0], arg) {
 			cmdTokens = append(cmdTokens, arg)
 		}
 	}

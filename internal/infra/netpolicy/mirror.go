@@ -8,16 +8,14 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 )
 
-// DefaultGitHubMirrors holds the minimal offline bootstrap fallback used ONLY
-// when live mirror discovery (git.hiwiki.org / api.akams.cn) is unreachable or
-// bypassed in offline unit tests. Production downloads dynamically discover and
-// latency-rank mirrors on the user's current network via ResolveDynamicGitHubCandidates.
+// DefaultGitHubMirrors is intentionally empty: OneMoreFFmpeg never hardcodes
+// third-party GitHub mirror domains. Production downloads dynamically discover
+// and probe live mirrors from community directories (git.hiwiki.org and
+// github.akams.cn) via ResolveDynamicGitHubCandidates / SpeedTestGitHubCandidates,
+// falling back directly to the canonical GitHub URL when offline.
 // Every downloaded artifact is still verified end-to-end against its pinned
 // SHA-256 digest; mirrors never receive API tokens.
-var DefaultGitHubMirrors = []string{
-	"https://gh-proxy.com",
-	"https://gh-proxy.org",
-}
+var DefaultGitHubMirrors []string
 
 // ValidateGitHubMirror checks a github_mirror setting.
 // Allowed values:

@@ -53,6 +53,7 @@ var blockedRemoteInputSchemes = []string{
 	"http://", "https://", "ftp://", "ftps://",
 	"rtmp://", "rtmps://", "rtsp://", "rtsps://",
 	"tcp://", "udp://", "rtp://", "srt://",
+	"smb://", "cifs://",
 	"file://", "pipe:", "concat:", "subfile:", "crypto:", "data:",
 }
 
@@ -78,7 +79,7 @@ func validateRPCExecArgs(args []string) error {
 		return connect.NewError(connect.CodeInvalidArgument,
 			"args[0] must be a command name, not a flag; pass structured fields (output_format, detail, where, limit, cursor, no_cache) in the RPC request")
 	}
-	if first == "serve" || first == "client" {
+	if first == "serve" || first == "client" || first == "mcp" {
 		return connect.NewError(connect.CodeInvalidArgument,
 			fmt.Sprintf("command %q cannot be invoked recursively over RPC", first))
 	}
@@ -148,6 +149,10 @@ func validateRPCInputPath(raw string) error {
 	}
 	if err := validateControlFree("input", trimmed, maxRPCParamStrLen); err != nil {
 		return err
+	}
+	if strings.HasPrefix(trimmed, `\\`) || strings.HasPrefix(trimmed, "//") {
+		return connect.NewError(connect.CodeInvalidArgument,
+			"UNC/SMB network paths are not permitted over RPC")
 	}
 	low := strings.ToLower(trimmed)
 	for _, scheme := range blockedRemoteInputSchemes {

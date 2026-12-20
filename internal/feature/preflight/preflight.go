@@ -18,6 +18,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/hardware"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/cache"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 )
@@ -71,6 +72,8 @@ type Options struct {
 type Runner struct {
 	Exec      ffexec.Runner
 	Collector *capabilities.Collector
+
+	preflightCache *cache.Pool[string, model.PreflightData]
 }
 
 func New() *Runner {
@@ -81,7 +84,20 @@ func New() *Runner {
 			MaxOutputBytes: defaultMaxOutput,
 		},
 		Collector: capabilities.New(),
+		preflightCache: cache.NewPool[string, model.PreflightData](cache.Options{
+			MaxSize: 32,
+			TTL:     preflightCacheTTL,
+		}, 16),
 	}
+}
+
+// CacheStats returns the L1/disk hit and miss counters for the Runner's
+// preflight cache pool.
+func (r *Runner) CacheStats() cache.Stats {
+	if r == nil || r.preflightCache == nil {
+		return cache.Stats{}
+	}
+	return r.preflightCache.Stats()
 }
 
 // Run executes the requested preflight probes and returns structured results.
@@ -134,7 +150,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		return model.PreflightData{}, err
 	}
 
-	cacheDir, cached, cacheHit, err := tryLoadPreflightCache(ctx, opts, effectiveScope, fingerprint, validatedInput)
+	cacheDir, cached, cacheHit, err := r.tryLoadPreflightCache(ctx, opts, effectiveScope, fingerprint, validatedInput)
 	if err != nil {
 		return model.PreflightData{}, err
 	}
@@ -199,7 +215,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 	}.Normalize()
 
 	if cacheDir != "" {
-		if w := writePreflightCache(cacheDir, fingerprint, data); w != nil {
+		if w := r.writePreflightCache(cacheDir, fingerprint, data); w != nil {
 			data.Warnings = append(data.Warnings, *w)
 		}
 	}
@@ -226,39 +242,6 @@ func collectPreflightHardware(ctx context.Context, opts Options, nowFn func() ti
 		}}
 	}
 	return &collected, collected.Warnings
-}
-
-func tryLoadPreflightCache(
-	ctx context.Context,
-	opts Options,
-	effectiveScope, fingerprint string,
-	validatedInput *validatedInput,
-) (string, model.PreflightData, bool, error) {
-	if opts.NoCache {
-		return "", model.PreflightData{}, false, nil
-	}
-	cacheDir, err := resolvePreflightCacheDir(opts.CacheDir)
-	if err != nil {
-		return "", model.PreflightData{}, false, err
-	}
-	if opts.Refresh {
-		return cacheDir, model.PreflightData{}, false, nil
-	}
-	cached, ok := readPreflightCache(cacheDir, fingerprint, opts.Installation.ID)
-	if !ok {
-		return cacheDir, model.PreflightData{}, false, nil
-	}
-	cached.CacheHit = true
-	if validatedInput != nil && cached.InputSource != nil && validatedInput.SMBHealth != nil {
-		cp := *validatedInput.SMBHealth
-		cached.InputSource.SMBHealth = &cp
-	}
-	logging.LogProbe(ctx, "preflight cache hit (skipping input clip staging)",
-		"tool", "preflight", "phase", "cache",
-		"scope", effectiveScope, "cache_hit", true,
-		"verify_play", opts.VerifyPlay,
-		"checks", len(cached.Checks), "format_probes", len(cached.FormatProbes))
-	return cacheDir, cached, true, nil
 }
 
 func extractStagedInputInfoAndWarnings(staged *stagedInput) (*model.PreflightInputInfo, []model.Warning) {

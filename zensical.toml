@@ -1,6 +1,6 @@
 [project]
 site_name = "OneMoreFFmpeg 文档中心"
-site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.3.5 稳定版 / v1.4.0-pre9 预览版）"
+site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.3.5 稳定版 / v1.4.0-pre10 预览版 · 功能冻结）"
 site_url = "https://froyocatqwq.github.io/OneMoreFFmpeg/"
 repo_url = "https://github.com/FroyoCatqwq/OneMoreFFmpeg"
 repo_name = "FroyoCatqwq/OneMoreFFmpeg"
@@ -34,8 +34,6 @@ nav = [
     { "系统运行基线" = "reference/SYSTEM_REQUIREMENTS.md" },
     { "版本与发布规范" = "reference/VERSIONING.md" },
     { "Schema 索引（v2 现行 / v1 归档）" = "reference/schemas/README.md" },
-    { "历史 v1 CLI Schema（归档）" = "reference/archive/CLI_SCHEMA_V1.md" },
-    { "历史 v1 契约 Schema（归档）" = "reference/schemas/CONTRACT_SCHEMA.md" },
   ] },
   { "镜像部署样例" = [
     { "静态文件服务器配置" = "deployment/README.md" },
@@ -53,8 +51,19 @@ nav = [
   ] },
   { "版本变更日志" = [
     { "变更总索引" = "releases/CHANGELOG.md" },
-    { "v1.4.x 预览版" = "releases/prerelease/1.4/CHANGELOG.md" },
+    { "v1.4.x 预览版（大功能冻结）" = "releases/prerelease/1.4/CHANGELOG.md" },
     { "v1.3.x 稳定版" = "releases/stable/1.3/CHANGELOG.md" },
+  ] },
+  { "历史与归档文档" = [
+    { "归档总览" = "archive/README.md" },
+    { "历史 v1 CLI Schema（已退役）" = "reference/archive/CLI_SCHEMA_V1.md" },
+    { "历史 v1 契约 Schema（已退役）" = "reference/schemas/CONTRACT_SCHEMA.md" },
+    { "v1.2.x 历史稳定版日志" = "releases/stable/1.2/CHANGELOG.md" },
+    { "v1.1.x 历史稳定版日志" = "releases/stable/1.1/CHANGELOG.md" },
+    { "v1.0.x 历史稳定版日志" = "releases/stable/1.0/CHANGELOG.md" },
+    { "v1.3.x 历史预览版日志" = "releases/prerelease/1.3/CHANGELOG.md" },
+    { "v1.2.x 历史预览版日志" = "releases/prerelease/1.2/CHANGELOG.md" },
+    { "v1.1.x 历史预览版日志" = "releases/prerelease/1.1/CHANGELOG.md" },
   ] },
 ]
 

@@ -1,7 +1,7 @@
 package hardware
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -30,7 +30,7 @@ type darwinDisplayEntry struct {
 // `system_profiler SPDisplaysDataType -json` output.
 func ParseDarwinDisplaysJSON(raw []byte, totalMemMB uint64) []model.GPUAdapter {
 	var payload darwinDisplaysPayload
-	if err := json.Unmarshal(raw, &payload); err != nil || len(payload.Displays) == 0 {
+	if err := json.Unmarshal(raw, &payload, json.MatchCaseInsensitiveNames(true)); err != nil || len(payload.Displays) == 0 {
 		return nil
 	}
 	out := make([]model.GPUAdapter, 0, len(payload.Displays))

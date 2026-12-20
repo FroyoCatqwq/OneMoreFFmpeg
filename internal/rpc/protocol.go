@@ -24,6 +24,7 @@ type (
 	MethodInfo             = rpcclient.MethodInfo
 	ExecParams             = rpcclient.ExecParams
 	ExecResult             = rpcclient.ExecResult
+	RawPayload             = rpcclient.RawPayload
 	StreamFrameMessage     = rpcclient.StreamFrameMessage
 	CapabilitiesListParams = rpcclient.CapabilitiesListParams
 	SimpleQueryParams      = rpcclient.SimpleQueryParams

@@ -3,7 +3,8 @@ package rpc
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -314,7 +315,7 @@ func (s *Server) writeReadyFile(bound string) error {
 		PID:            os.Getpid(),
 		StartedAt:      time.Now().UTC().Format(time.RFC3339),
 	}
-	raw, err := json.MarshalIndent(ready, "", "  ")
+	raw, err := json.Marshal(ready, jsontext.WithIndent("  "))
 	if err != nil {
 		return err
 	}

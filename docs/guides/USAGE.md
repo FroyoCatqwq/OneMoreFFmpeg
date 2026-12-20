@@ -1,6 +1,7 @@
 # OneMoreFFmpeg 使用教程
 
-> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre9`（稳定版 `v1.3.5`） · **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
+> **文档定位**：正式与进阶用户完整使用手册 · **适用版本**：`v1.4.0-pre10`（大功能冻结；稳定版 `v1.3.5`）
+> **相关文档**：[`HOWTO.md`](HOWTO.md) · [`MIGRATION.md`](MIGRATION.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md)
 >
 > 全局速查可用 `one-more-ffmpeg --usage`（或 `--in-detail-usage`），按一级命令查看可用 `one-more-ffmpeg <cmd> --usage` 或 `one-more-ffmpeg --help <cmd>`；
 >
@@ -48,22 +49,22 @@ GitHub Releases 同时提供**裸二进制**（兼容 `one-more-ffmpeg update` �
 ### Windows (PowerShell, `amd64`)
 
 ```powershell
-# 以下以 v1.4.0-pre9 为例（稳定版请将版本号替换为 v1.3.5）
-.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe version
-.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe detect
-.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
-.\one-more-ffmpeg-v1.4.0-pre9-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
+# 以下以 v1.4.0-pre10 为例（稳定版请将版本号替换为 v1.3.5）
+.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe version
+.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe detect
+.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe capabilities                 # 自动发现并输出 19 项能力摘要
+.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe capabilities --dir C:\ffmpeg --output-format json --detail compact
 ```
 
 ### Linux (`amd64` / `arm64`) 与 macOS 14+ Apple Silicon (`darwin/arm64`)
 
 ```bash
 # ARM64 Linux 请替换为 linux-arm64；macOS Apple Silicon 请替换为 darwin-arm64
-chmod +x ./one-more-ffmpeg-v1.4.0-pre9-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 version
-./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 detect
-./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
-./one-more-ffmpeg-v1.4.0-pre9-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
+chmod +x ./one-more-ffmpeg-v1.4.0-pre10-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 version
+./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 detect
+./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 capabilities                       # 自动发现并输出 19 项能力摘要
+./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 capabilities --ffmpeg /usr/bin/ffmpeg --output-format json --detail compact
 ```
 
 > 下面示例均以已加入 PATH 的 `one-more-ffmpeg` 为例（未加入 PATH 时替换为可执行文件路径即可）。
@@ -212,7 +213,9 @@ one-more-ffmpeg capabilities check-args --static-only --output-format json \
 ### 3.6 10 帧短链实测预检与真可播输出格式验证（`preflight`）
 
 `one-more-ffmpeg preflight`（JSON 契约 `onemoreffmpeg.preflight/v1`）默认使用零外部文件的 **10 帧高噪 YUY2 视频 / 0.4s 高音（1760Hz）音频**（静态图 1 帧）短链实测，
-也支持通过 `--input <path>` 指定**本地素材、已挂载认证 SMB2/SMB3 盘符/挂载点（Linux `mountinfo`、macOS `smbutil statshares`、Windows WNet/SMB3）或已认证 Windows SMB2/SMB3 UNC 路径（`\\server\share\...`）**（严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`；读取前自动执行 SMB 网络质量健康门禁，0 丢包/P95 RTT ≤ 150ms/抖动 ≤ 80ms/吞吐 ≥ 5 MiB/s，不达标即以 `OMF-E1004` 禁止使用 SMB；暂存后自动执行 1 帧视频 / 0.2s 音频解码体检，精准归因如 8-bit `libdavs2` 无法解码 10-bit AVS2 等输入流限制）。
+也支持通过 `--input <path>` 指定**本地素材、已挂载认证 SMB2/SMB3 盘符/挂载点（Linux `mountinfo`、macOS `smbutil statshares`、Windows WNet/SMB3）或已认证 Windows SMB2/SMB3 UNC 路径（`\\server\share\...`）**（严格拒绝 SMB1、未认证 Guest 与未挂载 `smb://`；
+读取前自动执行 SMB 网络质量健康门禁，0 丢包/P95 RTT ≤ 150ms/抖动 ≤ 80ms/吞吐 ≥ 5 MiB/s，不达标即以 `OMF-E1004` 禁止使用 SMB；
+暂存后自动执行 1 帧视频 / 0.2s 音频解码体检，精准归因如 8-bit `libdavs2` 无法解码 10-bit AVS2 等输入流限制）。
 
 所有编码器（视频 / 音频 / 图像 / 字幕，含 macOS `*_videotoolbox`）均动态从当前 FFmpeg 构建推导，
 支持 **`--status`**（`supported` / `verified` 真支持 / `declared_but_failed` / `not_declared` / `skipped`）与 **`--tag`**（`hwaccel` / `video` / `audio` / `image` / `subtitle` / `decoder` / `filter` / `encoder` / `format`）双过滤，
@@ -312,13 +315,26 @@ one-more-ffmpeg install --release .\release.json --apply --emit-trio-lock --outp
 # 或一条命令完成默认安装与 PATH 配置（别名 one-install；若托管目录已为最新版则跳过重装）：
 one-more-ffmpeg one-install
 
-# 如需走 SOCKS5 代理、优先走动态测速镜像池或调整慢速切源阈值（默认 512 KiB/s，0 关闭）：
+# 下载前并发真实吞吐测速（128 KiB Range GET），自动优选最快的动态镜像：
+one-more-ffmpeg one-install --speed-test
+
+# 如需走 SOCKS5 代理、按延迟探测动态镜像池或调整慢速切源阈值（默认 512 KiB/s，0 关闭）：
 one-more-ffmpeg --proxy socks5://127.0.0.1:1080 --github-mirror fast one-install --min-speed 512
+
+# 管理员 / root 提权后，受控覆盖系统级 ffmpeg / ffprobe / ffplay（替换前自动备份至 journal，失败自动回滚）：
+one-more-ffmpeg one-install --system --authorize-system --overwrite-system-ffmpeg
+# 若目标目录属于受保护 OS/包管理器路径（如 /usr/bin、/opt/homebrew/bin、C:\Windows\System32），需额外显式传入 --force
 ```
 
 PowerShell 7 推荐 `Out-File -Encoding utf8`；PowerShell 5 的 `>` 会生成 UTF-16LE，程序也能读取，但建议显式指定编码。
 
-`install --apply` / `one-install` 会：检测是否已安装相同最新 `AssetSHA256`（已安装且健康时直接跳过下载与解压，传 `--force` 强制重装）→ 支持 `Ctrl+C`/断流保留 `.part` 断点续传与 `<512 KiB/s` 自动切镜像续传 → 单遍拷贝校验归档 SHA-256 → 纯 Go 高速安全解压并展示解压进度（512 KiB 缓冲、`klauspost/compress`、并发 zip 解包，支持 256 MiB+ 字典 `.tar.xz`）→ O(1) 移入 `bin/` 并并发校验 `ffmpeg -hide_banner -version` / `ffprobe -hide_banner -version` → 写 `install.json` → 切换 `current`（Windows junction，Linux / macOS symlink）→ 写 journal → **默认自动执行多 Shell 环境变量与 PATH 配置**（传 `--no-env` 或 `--no-current` 可跳过）。
+`install --apply` / `one-install` 的完整执行链路：
+
+1. **幂等跳过**：检测是否已安装相同最新 `AssetSHA256`（已安装且健康时直接跳过下载与解压，传 `--force` 可强制重装）。
+2. **动态镜像与续传**：无硬编码第三方镜像，运行时从 Hiwiki（Brotli）与 Akams（Next.js）动态获取活节点；传 `--speed-test` 可先跑 128 KiB 真实吞吐测速；支持 `Ctrl+C`/断流保留 `.part` 断点续传与 `<512 KiB/s` 自动切镜像续传。
+3. **单遍校验与高速解压**：单遍拷贝校验归档 SHA-256，随后纯 Go 高速安全解压（512 KiB 缓冲、`klauspost/compress`、并发 zip 解包，支持 256 MiB+ 字典 `.tar.xz`）。
+4. **原子切换与环境集成**：O(1) 移入 `bin/` 并并发校验 `ffmpeg` / `ffprobe` → 写 `install.json` → 切换 `current`（Windows junction，Linux/macOS symlink）→ 写 journal → **默认自动配置多 Shell 环境变量与 PATH**（传 `--no-env` 或 `--no-current` 可跳过）。
+5. **可选覆盖系统三件套**：传入 `--overwrite-system-ffmpeg`（须配合 `--system --authorize-system` 且具备真实 Administrator/root 权限）时，会先将既有系统 `ffmpeg`/`ffprobe`/`ffplay` 备份至 `<DataRoot>/backups/system-overwrite-<journalID>` 并写入事务日志，再原子替换；失败自动还原。
 
 国内用户如遇 `api.github.com` 限流可配置 `GITHUB_TOKEN`/`GH_TOKEN` 或 `--proxy`。
 
@@ -426,7 +442,8 @@ one-more-ffmpeg download --release .\release.json --log-level debug --output-for
 默认对正式版仅检查稳定发布，对已安装的预览版自动跟踪更新预览版与正式版，也可显式传 `--prerelease` 或 `--channel stable|prerelease` 切换通道（按严格 SemVer 2.0.0 优先级比较，同号正式版优先于预览版）。
 
 `--apply` 时按平台选裸二进制产物（完整支持 `windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`；下载使用连接阶段超时而不受 30 秒整包超时限制，并支持 `--proxy` 与 `--github-mirror` 回退）、校验 release asset 的 SHA-256，
-成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出；且若同目录存在受管 Windows 别名/垫片，会同步刷新为原生 NTFS `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`）。
+成功后原子替换当前可执行文件（Windows 正在运行的可执行文件改名为 `.old` 并提交 `committed` 状态；若立即删除被系统锁定，会在下一次运行 `update --apply` 或 `update --recover` 时静默自动清理，不影响当前进度条完成行与退出；
+且若同目录存在受管 Windows 别名/垫片，会同步刷新为原生 NTFS `one-more-ffmpeg.exe` 硬链接并清理旧版受管 `.cmd`）。
 
 `--check` 与 `--apply` 互斥，`--prerelease` 与 `--channel stable` 互斥，`--recover` 不能与其它 update 标志同用；上述 4 个平台之外不支持自更新（`OMF-E3007`）。
 
@@ -489,7 +506,8 @@ one-more-ffmpeg capabilities encoders --flags Audio --match aac --compact --limi
 one-more-ffmpeg provider list --output-format json --detail full --where "id == 'official' && 'stable' in channels"
 ```
 
-- **已接入完整 v2 投影器的命令**：`version`、`detect`、`validate`、`hardware`、`capabilities`（含全部 15 个快捷子命令与 `check-args`）、`preflight`、`doctor`、`provider list/add`、`env status/set/unset/rollback`、`journal list`、`update`；其中 `capabilities`、`detect`、`hardware`、`preflight`、`provider list`、`journal list`、`capabilities check-args` 均支持逐条流式帧输出。
+- **已接入完整 v2 投影器的命令**：`version`、`detect`、`validate`、`hardware`、`capabilities`（含全部 15 个快捷子命令与 `check-args`）、`preflight`、`doctor`、`provider list/add`、`env status/set/unset/rollback`、`journal list`、`update`；
+  其中 `capabilities`、`detect`、`hardware`、`preflight`、`provider list`、`journal list`、`capabilities check-args` 均支持逐条流式帧输出。
 - **正式契约规范与校验**：JSON Schema Draft 2020-12 位于 `internal/core/contractv2/schema/{envelope_v2,stream_frame_v2}.schema.json`，RFC 8610 CDDL 位于 `internal/core/contractv2/cddl/contract_v2.cddl`，跨语言黄金测试向量位于 `internal/core/contractv2/testdata/vectors_v2.json`。
 - **可选外部工具**：核心功能零外部依赖；若需在命令行用 `jq` 或 `ripgrep`（`rg`）二次检索输出，请自行手动安装并加入系统 `PATH`。
 

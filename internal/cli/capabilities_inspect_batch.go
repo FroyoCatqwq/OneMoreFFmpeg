@@ -7,6 +7,7 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli/render"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
@@ -367,11 +368,11 @@ func formatCapabilitiesBatchHuman(data model.CapabilityBatchData, includeRaw boo
 		}
 		switch {
 		case item.All != nil:
-			b.WriteString(formatCapabilitiesAllHuman(*item.All, includeRaw))
+			b.WriteString(render.CapabilitiesAll(*item.All, includeRaw))
 		case item.List != nil:
-			b.WriteString(formatCapabilitiesListHuman(*item.List, includeRaw))
+			b.WriteString(render.CapabilitiesList(*item.List, includeRaw))
 		case item.Help != nil:
-			b.WriteString(formatCapabilitiesHelpHuman(*item.Help, includeRaw))
+			b.WriteString(render.CapabilitiesHelp(*item.Help, includeRaw))
 		case item.Inspect != nil:
 			b.WriteString(formatCapabilitiesInspectHuman(*item.Inspect, includeRaw))
 		}

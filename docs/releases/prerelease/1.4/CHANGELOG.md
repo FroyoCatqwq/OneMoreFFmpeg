@@ -3,6 +3,55 @@
 > 本文件记录 `v1.4.x` 系列的所有预览版（`pre*`）。稳定版见 [`../../stable/1.3/CHANGELOG.md`](../../stable/1.3/CHANGELOG.md)。
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
+>
+> **功能冻结声明（Feature Freeze）**：自 **`v1.4.0-pre10`** 起，`v1.4` 系列进入**大功能冻结**阶段；后续 `v1.4.0-pre*` 预览版仅接收安全漏洞修复、Bug 修复、稳定性/回归测试补强与文档勘误，不再引入新的大功能。
+
+## [1.4.0-pre10] - 2026-12-20（大功能冻结 / Feature Freeze）
+
+> **重要提醒（Feature Freeze）**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，大特性与大功能正式冻结！
+> 接下来的 `v1.4.0-pre*` 预览版将专注于反复实机测试、漏洞修复、Bug 修复与文档打磨，不再引入新的大功能。
+
+### 架构与性能（Architecture & Performance）
+- **子包解耦与分层边界守卫加固**：
+  - 将大模块进一步拆分为职责单一的子包：`internal/feature/capabilities/checkargs`、`internal/feature/preflight/{input,verify}` 与 `internal/cli/{render,compcatalog}`（全仓 51 个 Go Package）。
+  - 同步补强 `architecture_boundary_test.go` 强制单向依赖，并保持代码健康度零棘轮。
+- **L2 Zstd 压缩磁盘缓存 + L1 `otter/v2` 长生命周期缓存池（`internal/infra/cache`）**：
+  - 磁盘缓存默认升级为原子写入的 `.json.zst`（Zstd 压缩，透明兼容读取旧 `.json` 并按需清理，内置 64 MiB 解压炸弹上限防护）。
+  - 新增并发安全 `cache.Pool` 复用 `otter/v2` L1 内存缓存，让 `serve` 与 `mcp serve` 等常驻进程跨请求直接命中热缓存。
+
+### 新增功能（Added — `[EXPERIMENTAL]`）
+- **只读 MCP stdio 服务端（`one-more-ffmpeg mcp serve`，`internal/mcp`）**：
+  - 基于官方 `github.com/modelcontextprotocol/go-sdk` 提供 7 个只读 MCP 工具：
+    `ffmpeg_detect`、`ffmpeg_hardware_profile`、`ffmpeg_doctor`、`ffmpeg_capabilities_list`、`ffmpeg_capabilities_topic`、`ffmpeg_capabilities_check_args`、`ffmpeg_preflight`。
+  - 全链路强制只读与安全边界：拦截网络协议、UNC/SMB 路径、控制字符与危险 FFmpeg 写盘参数。
+- **Connect-RPC v2 `RawPayload` 原生 CBOR 线编码（`pkg/rpcclient/raw_payload.go`）**：
+  - `ExecResult.Payload`、`ExecResult.Frames` 与 `StreamFrameMessage.Frame` 切换为 `RawPayload`。
+  - JSON 模式零拷贝透传，CBOR 模式直接编码为原生 CBOR Map/Array/64 位整型而非 `bstr`，消除二次 JSON 解析并内置重复键与 32 层最大嵌套深度防护。
+- **全动态镜像站发现（Brotli + Akams Next.js）与下载前实测速（`--speed-test`）**：
+  - 引入纯 Go、零 CGO、持续维护的 `github.com/andybalholm/brotli v1.3.0` 解码阿里云 ESA 强制返回的 `Content-Encoding: br` 响应，修复 `git.hiwiki.org` 解析（实测发现 71 个活节点）。
+  - 废弃已失效的 `api.akams.cn`，改由 `https://github.akams.cn/` 动态提取 Next.js 静态 Chunk 并解析 `{label:"contribute"|"search", value:"..."}` 镜像节点（零硬编码 Hash/域名，实测发现 86 个节点，合并去重 94 个活节点）。
+  - 彻底清空硬编码第三方镜像列表 `DefaultGitHubMirrors`，离线时自动回退直连 GitHub。
+  - 在 `download`、`install`、`one-key-install-ffmpeg`、`upgrade` 新增显式 **`--speed-test`** 标志：下载前并发对直连与头部动态镜像执行 128 KiB Range GET 真实吞吐测速（自动过滤 HTML 错误页与超时节点），优先选用最快的有效镜像。
+- **允许受控覆盖系统级 FFmpeg 三件套（`--overwrite-system-ffmpeg`）**：
+  - 在 `install`、`one-key-install-ffmpeg`、`upgrade` 新增 **`--overwrite-system-ffmpeg`**。
+  - 强制四重护栏：必须同时传入 `--system --authorize-system`（否则 `OMF-E7005`）；`--apply` 时强制校验真实 OS Administrator/root 提权（`platform.IsElevated()`，否则 `OMF-E6003`）；受保护的系统/包管理器目录（`/usr/bin`、`/opt/homebrew/bin`、`C:\Windows\System32` 等）额外要求显式 `--force`；替换前自动将既有 `ffmpeg`/`ffprobe`/`ffplay` 备份至 `<DataRoot>/backups/system-overwrite-<journalID>` 并写 Journal，失败自动还原。
+
+### 全仓 `encoding/json` v1 → `encoding/json/v2` 迁移（Migration）
+- **生产代码 100% 清零 `encoding/json` v1**：
+  - 将全仓剩余全部 **37 个生产 Go 文件**统一迁移至 Go 1.27 原生 **`encoding/json/v2`** 与 **`encoding/json/jsontext`**。
+  - 借助 Go 1.27 中 `encoding/json.RawMessage` 与 `jsontext.Value` 的类型别名等价特性，`pkg/rpcclient` 对外 API 保持 **100% 源码兼容**。
+  - 逐项加固 v2 语义差异：`warningKey` 显式启用 `json.Deterministic(true)`；macOS `system_profiler` 解析显式启用 `json.MatchCaseInsensitiveNames(true)`；`client_raw.go` 与 `raw_payload.go` 改用 `jsontext.NewDecoder` 原生解析 64 位精确整型并拒绝尾随垃圾数据与重复键。
+
+### 审计修复与安全加固（Fixed & Security）
+- **修复 `pkg/rpcclient` 无重试模式下的错误包装不一致**：`MaxRetries == 0` 时与重试路径一致解包内部 `transientTransportError`。
+- **修复 `internal/rpc/server_engine.go` NDJSON 帧序列化错误静默丢弃**：`json.Marshal(frame)` 失败时返回结构化错误而非静默跳过。
+- **补齐 RPC 端 `Preflight`/`Exec` 的 UNC/SMB/CIFS 路径拦截**：对齐 MCP 安全基线，阻断 `\\server\share`、`//server/share`、`smb://`、`cifs://`。
+- **清理仓库根目录残留临时文件** `half-owner-reduce`；`/healthz` 改用 `json.MarshalWrite` 消除 `gosec` G705 告警。
+
+### 测试与文档（Testing & Docs）
+- 补齐 `server_security_test.go`、`server_cbor_wire_test.go`、`raw_payload_test.go`、`cache/{zstd,bench}_test.go`、`mirror_speedtest_test.go`、`system_overwrite_test.go`、`internal/mcp/*_test.go` 与 `test/e2e/test_mcp_e2e.py`（36 个 Python E2E 模块，覆盖 57 个可见命令 / 496 个参数槽位）。
+- 全站文档全面审校与重排：新增独立「历史与归档文档」专区（`docs/archive/README.md` + Zensical 独立归档标签页），同步全部使用指南、参考规范、man 手册与 `omf-docgen` / `cog` 自动文档。
+- 完成 Windows 与 WSL2 Arch Linux 双系统全量验证（`golangci-lint` 0 issues、Go `-race` 0 竞态、Python E2E、三平台零 CGO 编译、`zensical build --clean` 全绿）。
 
 ## [1.4.0-pre9] - 2026-12-20
 

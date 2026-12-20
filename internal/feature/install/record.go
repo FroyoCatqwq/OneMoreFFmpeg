@@ -1,7 +1,8 @@
 package install
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 
@@ -25,7 +26,7 @@ type record struct {
 }
 
 func writeRecord(dir string, value record) error {
-	payload, err := json.MarshalIndent(value, "", "  ")
+	payload, err := json.Marshal(value, jsontext.WithIndent("  "))
 	if err != nil {
 		return apperrors.New(apperrors.E5008, "install record cannot be encoded").WithCause(err.Error())
 	}
@@ -45,7 +46,7 @@ func readRecord(dir string) (record, bool) {
 }
 
 func writeLock(dir string, data model.InstallData) error {
-	payload, err := json.MarshalIndent(data, "", "  ")
+	payload, err := json.Marshal(data, jsontext.WithIndent("  "))
 	if err != nil {
 		return apperrors.New(apperrors.E5009, "trio lock cannot be encoded").WithCause(err.Error())
 	}

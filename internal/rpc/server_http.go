@@ -2,7 +2,7 @@ package rpc
 
 import (
 	"crypto/tls"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"time"
 
@@ -80,7 +80,7 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(s.pingPayload(r.Proto))
+	_ = json.MarshalWrite(w, s.pingPayload(r.Proto))
 }
 
 func (s *Server) pingPayload(httpProto string) PingResult {

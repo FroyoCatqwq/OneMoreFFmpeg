@@ -11,9 +11,13 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import cbor2
+
 CONNECT_SVC = "/omf.v2.Service"
 CONNECT_UNARY_HEADERS = {"Content-Type": "application/json", "Connect-Protocol-Version": "1"}
 CONNECT_STREAM_HEADERS = {"Content-Type": "application/connect+json", "Connect-Protocol-Version": "1"}
+CONNECT_CBOR_UNARY_HEADERS = {"Content-Type": "application/cbor", "Connect-Protocol-Version": "1"}
+CONNECT_CBOR_STREAM_HEADERS = {"Content-Type": "application/connect+cbor", "Connect-Protocol-Version": "1"}
 
 
 def parse_json(stdout: str) -> dict[str, Any]:
@@ -47,6 +51,33 @@ def decode_connect_stream_frames(raw: bytes) -> list[dict[str, Any]]:
         frame = msg.get("frame")
         if isinstance(frame, dict):
             frames.append(frame)
+    return frames
+
+
+def encode_connect_cbor_envelope(payload: dict[str, Any]) -> bytes:
+    """Encode a single uncompressed Connect-RPC CBOR streaming envelope frame."""
+    raw = cbor2.dumps(payload)
+    return struct.pack(">BI", 0, len(raw)) + raw
+
+
+def decode_connect_cbor_stream_frames(raw: bytes) -> list[dict[str, Any]]:
+    """Decode Connect-RPC CBOR server-stream envelopes into native CBOR dicts (never bstr)."""
+    frames: list[dict[str, Any]] = []
+    pos = 0
+    total = len(raw)
+    while pos + 5 <= total:
+        flags, length = struct.unpack(">BI", raw[pos : pos + 5])
+        pos += 5
+        chunk = raw[pos : pos + length]
+        pos += length
+        if flags & 0x02:
+            continue
+        msg = cbor2.loads(chunk)
+        assert isinstance(msg, dict), f"expected CBOR dict envelope, got {type(msg)}"
+        frame = msg.get("frame")
+        assert not isinstance(frame, (bytes, bytearray)), "CBOR stream frame must be native map, not bstr"
+        assert isinstance(frame, dict), f"expected native CBOR dict frame, got {type(frame)}"
+        frames.append(frame)
     return frames
 
 

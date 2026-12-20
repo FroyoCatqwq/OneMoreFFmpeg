@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli/render"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
@@ -72,7 +73,7 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 		}
 		if hasInDetailUsage(opts.Args) {
 			cmdPath := extractCommandPath(opts.Args)
-			text, ok := formatDetailedUsagePath(cmdPath)
+			text, ok := render.FormatDetailedUsagePath(cmdPath)
 			if !ok {
 				err := apperrors.New(apperrors.E7001, "unknown command").WithDetails(map[string]any{"command": strings.Join(cmdPath, " ")})
 				writeFailure(opts.Stderr, err)
@@ -182,6 +183,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			updateCommand(opts.Version),
 			serveCommand(opts.Version),
 			clientCommand(),
+			mcpCommand(opts.Version),
 		},
 		Before: func(ctx context.Context, cmd *urfave.Command) (context.Context, error) {
 			logCfg := logging.Config{

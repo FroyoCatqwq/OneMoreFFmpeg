@@ -1,6 +1,6 @@
 package model
 
-import "encoding/json"
+import "encoding/json/v2"
 
 // CheckArgsDiagnostic describes one issue, warning, or actionable fix found
 // while checking an FFmpeg command via `capabilities check-args`.

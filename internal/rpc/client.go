@@ -3,7 +3,7 @@ package rpc
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"iter"
 	"strings"
 	"time"
@@ -126,7 +126,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	return wrapClientErr(c.inner.Call(ctx, method, params, out))
 }
 
-func (c *Client) CallRaw(ctx context.Context, method string, params any) (json.RawMessage, error) {
+func (c *Client) CallRaw(ctx context.Context, method string, params any) (jsontext.Value, error) {
 	raw, err := c.inner.CallRaw(ctx, method, params)
 	return raw, wrapClientErr(err)
 }

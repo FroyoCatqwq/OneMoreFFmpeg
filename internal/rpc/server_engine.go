@@ -3,7 +3,7 @@ package rpc
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"strings"
 	"time"
@@ -64,14 +64,16 @@ func (s *Server) executeEngineQuery(
 			wrapped := wrapEngineRenderErr(rerr, contractv2.WhereCommandKey(rp.Command, data))
 			return engineErrorExecResult(rp.Command, format, wrapped, durMS), nil
 		}
-		var frames []json.RawMessage
+		var frames []RawPayload
 		for frame, ferr := range framesSeq {
 			if ferr != nil {
 				return engineErrorExecResult(rp.Command, format, ferr, durMS), nil
 			}
-			if raw, merr := json.Marshal(frame); merr == nil {
-				frames = append(frames, json.RawMessage(raw))
+			raw, merr := json.Marshal(frame)
+			if merr != nil {
+				return engineErrorExecResult(rp.Command, format, merr, durMS), nil
 			}
+			frames = append(frames, RawPayload(raw))
 		}
 		return &ExecResult{
 			ExitCode:   0,
@@ -90,7 +92,7 @@ func (s *Server) executeEngineQuery(
 	return &ExecResult{
 		ExitCode:   0,
 		Format:     "json",
-		Payload:    json.RawMessage(bytes.TrimSpace(raw)),
+		Payload:    RawPayload(bytes.TrimSpace(raw)),
 		DurationMS: durMS,
 	}, nil
 }
@@ -302,7 +304,7 @@ func engineErrorExecResult(command, format string, err error, durMS int64) *Exec
 		return &ExecResult{
 			ExitCode:   exitCode,
 			Format:     "ndjson",
-			Frames:     []json.RawMessage{json.RawMessage(raw)},
+			Frames:     []RawPayload{RawPayload(raw)},
 			Stderr:     typed.Error(),
 			DurationMS: durMS,
 		}
@@ -312,7 +314,7 @@ func engineErrorExecResult(command, format string, err error, durMS int64) *Exec
 	return &ExecResult{
 		ExitCode:   exitCode,
 		Format:     "json",
-		Payload:    json.RawMessage(bytes.TrimSpace(raw)),
+		Payload:    RawPayload(bytes.TrimSpace(raw)),
 		Stderr:     typed.Error(),
 		DurationMS: durMS,
 	}

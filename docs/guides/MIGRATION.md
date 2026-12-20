@@ -2,7 +2,7 @@
 
 数据目录布局、跨版本升级注意事项与异常恢复速查。
 
-- **适用版本**：`v1.3.x` / `v1.4.0-pre9`
+- **适用版本**：`v1.3.x` / `v1.4.0-pre10`（大功能冻结）
 - **相关参考**：[`VERSIONING.md`](../reference/VERSIONING.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
 
 ## 1. 数据目录布局
@@ -18,7 +18,7 @@
 └─ providers.toml
 ```
 
-该目录布局在 `v0.6`–`v1.4.0-pre9` 保持兼容。
+该目录布局在 `v0.6`–`v1.4.0-pre10` 保持兼容（其中 `cache/` 自 `v1.4.0-pre10` 起默认使用 `.json.zst` 透明压缩并兼容读取旧 `.json`）。
 
 旧版 `config.toml`（`--config` / `-c`）已于 `v1.4.0-pre5` 移除，当前请使用 CLI 参数与环境变量。
 
@@ -44,9 +44,9 @@ ffmpeg -version && omf doctor
 1. 先运行 `omf one-uninstall`（或 `omf uninstall --unset-env --apply`）和 `omf completion uninstall`。
 2. 再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux / macOS）。
 
-## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre9`）迁移要点
+## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre10`）迁移要点
 
-> **升级提醒**：`v1.4` 包含不兼容的契约与配置变更。
+> **升级与冻结提醒**：`v1.4` 包含不兼容的契约与配置变更；自 **`v1.4.0-pre10`** 起至正式版**大功能冻结**，后续仅做测试与 Bug 修复。
 > 从 `v1.3.x` 升级时，请更新二进制并运行一次 `one-more-ffmpeg doctor` 与 `one-more-ffmpeg capabilities --refresh`。
 > `stable` 分支仍停留在 `v1.3.5`。
 

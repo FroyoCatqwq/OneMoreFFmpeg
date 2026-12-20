@@ -2,7 +2,7 @@
 
 > 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)，格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 >
-> **当前稳定版**：`v1.3.5`（2026-12-18） · **分支策略**：`stable` 承载稳定发布版，`master` 承载最新开发与预览版。
+> **当前稳定版**：`v1.3.5`（2026-12-18） · **最新预览版**：`v1.4.0-pre10`（2026-12-20，**大功能冻结**） · **分支策略**：`stable` 承载稳定发布版，`master` 承载最新开发与预览版。
 
 所有版本记录按 **通道（`stable/` / `prerelease/`）** 与 **版本系列（`1.4` / `1.3` / `1.2` / `1.1` / `1.0`）** 分开存放；
 
@@ -21,7 +21,7 @@
 
 | 版本系列 | 覆盖范围 | 变更日志（单一入口） |
 |---|---|---|
-| **1.4.x** | `v1.4.0-pre1` – `v1.4.0-pre9` | [`prerelease/1.4/CHANGELOG.md`](prerelease/1.4/CHANGELOG.md) |
+| **1.4.x** | `v1.4.0-pre1` – `v1.4.0-pre10`（**大功能冻结**） | [`prerelease/1.4/CHANGELOG.md`](prerelease/1.4/CHANGELOG.md) |
 | **1.3.x** | `v1.3.0-pre1` – `v1.3.1-pre2` | [`prerelease/1.3/CHANGELOG.md`](prerelease/1.3/CHANGELOG.md) |
 | **1.2.x** | `v1.2.14-pre1` – `v1.2.14-pre2` | [`prerelease/1.2/CHANGELOG.md`](prerelease/1.2/CHANGELOG.md) |
 | **1.1.x** | `v1.1.2-pre1` – `v1.1.2-pre4` | [`prerelease/1.1/CHANGELOG.md`](prerelease/1.1/CHANGELOG.md) |

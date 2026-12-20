@@ -3,7 +3,8 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"os"
@@ -241,13 +242,13 @@ func loadClientCallParams(ctx context.Context, cmd *urfave.Command) (any, error)
 	if len(payload) == 0 {
 		return nil, nil
 	}
-	if !json.Valid(payload) {
+	if !jsontext.Value(payload).IsValid() {
 		return nil, apperrors.New(apperrors.E7005, "--params must be valid JSON").
 			WithDetails(map[string]any{
 				"hint": "on PowerShell, native quoting strips double quotes; pass --params-file payload.json, pipe JSON to --params -, or test with Postman/resterm",
 			})
 	}
-	return json.RawMessage(payload), nil
+	return jsontext.Value(payload), nil
 }
 
 func clientExecCommand() *urfave.Command {

@@ -2,7 +2,8 @@ package download
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -17,7 +18,7 @@ import (
 )
 
 func writeArtifact(path string, artifact model.Artifact) error {
-	payload, err := json.MarshalIndent(artifact, "", "  ")
+	payload, err := json.Marshal(artifact, jsontext.WithIndent("  "))
 	if err != nil {
 		return apperrors.New(apperrors.E4005, "cannot encode artifact").WithCause(err.Error())
 	}

@@ -2,8 +2,13 @@ package rpcclient
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	"errors"
 	"fmt"
+	"io"
+	"strconv"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 )
@@ -17,7 +22,9 @@ func decodeCallRawRequest(spec connect.Spec, params any) (any, error) {
 	}
 	var raw []byte
 	switch v := params.(type) {
-	case json.RawMessage:
+	case jsontext.Value:
+		raw = bytes.TrimSpace(v)
+	case RawPayload:
 		raw = bytes.TrimSpace(v)
 	case []byte:
 		raw = bytes.TrimSpace(v)
@@ -33,18 +40,16 @@ func decodeCallRawRequest(spec connect.Spec, params any) (any, error) {
 	// Decode into the strongly-typed request struct when known so integer fields
 	// (e.g. limit, timeout_ms) encode as CBOR integers instead of float64.
 	if target := newRequestTarget(spec); target != nil {
-		if err := json.Unmarshal(raw, target); err != nil {
+		if err := jsonv2.Unmarshal(raw, target); err != nil {
 			return nil, fmt.Errorf("invalid JSON params: %w", err)
 		}
 		return target, nil
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var m any
-	if err := dec.Decode(&m); err != nil {
+	v, err := decodeJSONForCBOR(raw)
+	if err != nil {
 		return nil, fmt.Errorf("invalid JSON params: %w", err)
 	}
-	return normalizeJSONNumbersForCBOR(m), nil
+	return v, nil
 }
 
 func newRequestTarget(spec connect.Spec) any {
@@ -85,30 +90,80 @@ func newResponseTarget(spec connect.Spec) any {
 	}
 }
 
-func normalizeJSONNumbersForCBOR(v any) any {
-	switch typed := v.(type) {
-	case json.Number:
-		if i, err := typed.Int64(); err == nil {
-			return i
+func decodeJSONForCBOR(raw []byte) (any, error) {
+	dec := jsontext.NewDecoder(bytes.NewReader(raw))
+	val, err := readJSONValueForCBOR(dec, 0)
+	if err != nil {
+		return nil, fmt.Errorf("invalid JSON for CBOR encoding: %w", err)
+	}
+	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("trailing data after JSON value")
+	}
+	return val, nil
+}
+
+func readJSONValueForCBOR(dec *jsontext.Decoder, depth int) (any, error) {
+	if depth > maxCBORNestedLevels {
+		return nil, fmt.Errorf("JSON nesting exceeds maximum depth %d", maxCBORNestedLevels)
+	}
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return nil, err
+	}
+	switch tok.Kind() {
+	case 'n':
+		return nil, nil
+	case 't', 'f':
+		return tok.Bool(), nil
+	case '"':
+		return tok.String(), nil
+	case '0':
+		s := tok.String()
+		if !strings.ContainsAny(s, ".eE") {
+			if i, err := strconv.ParseInt(s, 10, 64); err == nil {
+				return i, nil
+			}
+			if u, err := strconv.ParseUint(s, 10, 64); err == nil {
+				return u, nil
+			}
 		}
-		if f, err := typed.Float64(); err == nil {
-			return f
+		return tok.Float()
+	case '{':
+		obj := make(map[string]any)
+		for dec.PeekKind() != '}' {
+			kTok, err := dec.ReadToken()
+			if err != nil {
+				return nil, err
+			}
+			key := kTok.String()
+			if _, dup := obj[key]; dup {
+				return nil, fmt.Errorf("duplicate JSON object key %q", key)
+			}
+			val, err := readJSONValueForCBOR(dec, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			obj[key] = val
 		}
-		return typed.String()
-	case map[string]any:
-		out := make(map[string]any, len(typed))
-		for k, val := range typed {
-			out[k] = normalizeJSONNumbersForCBOR(val)
+		if _, err := dec.ReadToken(); err != nil {
+			return nil, err
 		}
-		return out
-	case []any:
-		out := make([]any, len(typed))
-		for i, item := range typed {
-			out[i] = normalizeJSONNumbersForCBOR(item)
+		return obj, nil
+	case '[':
+		arr := make([]any, 0)
+		for dec.PeekKind() != ']' {
+			val, err := readJSONValueForCBOR(dec, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			arr = append(arr, val)
 		}
-		return out
+		if _, err := dec.ReadToken(); err != nil {
+			return nil, err
+		}
+		return arr, nil
 	default:
-		return v
+		return nil, fmt.Errorf("unexpected JSON token %q", tok.Kind().String())
 	}
 }
 

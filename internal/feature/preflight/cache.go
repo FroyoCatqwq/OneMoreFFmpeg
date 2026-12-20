@@ -1,6 +1,7 @@
 package preflight
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -8,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/cache"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
@@ -145,12 +148,19 @@ func resolvePreflightCacheDir(explicit string) (string, error) {
 	return filepath.Join(base, "preflight"), nil
 }
 
-func readPreflightCache(dir, fingerprint, installationID string) (model.PreflightData, bool) {
-	store, err := cache.New[string, model.PreflightData](cache.Options{
+func (r *Runner) openPreflightCache(dir string) (*cache.Store[string, model.PreflightData], error) {
+	if r != nil && r.preflightCache != nil {
+		return r.preflightCache.Get(dir)
+	}
+	return cache.New[string, model.PreflightData](cache.Options{
 		Dir:     dir,
 		MaxSize: 32,
 		TTL:     preflightCacheTTL,
 	})
+}
+
+func (r *Runner) readPreflightCache(dir, fingerprint, installationID string) (model.PreflightData, bool) {
+	store, err := r.openPreflightCache(dir)
 	if err != nil {
 		return model.PreflightData{}, false
 	}
@@ -161,15 +171,14 @@ func readPreflightCache(dir, fingerprint, installationID string) (model.Prefligh
 	if val.Schema != model.PreflightSchema || val.Fingerprint != fingerprint || val.InstallationID != installationID {
 		return model.PreflightData{}, false
 	}
-	return val.Normalize(), true
+	val = val.Normalize()
+	val.Warnings = slices.Clone(val.Warnings)
+	val.FormatProbes = slices.Clone(val.FormatProbes)
+	return val, true
 }
 
-func writePreflightCache(dir, fingerprint string, data model.PreflightData) *model.Warning {
-	store, err := cache.New[string, model.PreflightData](cache.Options{
-		Dir:     dir,
-		MaxSize: 32,
-		TTL:     preflightCacheTTL,
-	})
+func (r *Runner) writePreflightCache(dir, fingerprint string, data model.PreflightData) *model.Warning {
+	store, err := r.openPreflightCache(dir)
 	if err != nil {
 		return new(model.Warning{
 			Code:    string(apperrors.W1007),
@@ -185,4 +194,51 @@ func writePreflightCache(dir, fingerprint string, data model.PreflightData) *mod
 		})
 	}
 	return nil
+}
+
+func (r *Runner) tryLoadPreflightCache(
+	ctx context.Context,
+	opts Options,
+	effectiveScope, fingerprint string,
+	validatedInput *validatedInput,
+) (string, model.PreflightData, bool, error) {
+	if opts.NoCache {
+		return "", model.PreflightData{}, false, nil
+	}
+	cacheDir, err := resolvePreflightCacheDir(opts.CacheDir)
+	if err != nil {
+		return "", model.PreflightData{}, false, err
+	}
+	if opts.Refresh {
+		return cacheDir, model.PreflightData{}, false, nil
+	}
+	cached, ok := r.readPreflightCache(cacheDir, fingerprint, opts.Installation.ID)
+	if !ok {
+		return cacheDir, model.PreflightData{}, false, nil
+	}
+	cached.CacheHit = true
+	if validatedInput != nil && cached.InputSource != nil && validatedInput.SMBHealth != nil {
+		// Copy InputSource before attaching per-request SMB health so shared L1
+		// cache entries are never mutated across concurrent readers.
+		inCopy := *cached.InputSource
+		cp := *validatedInput.SMBHealth
+		inCopy.SMBHealth = &cp
+		cached.InputSource = &inCopy
+	}
+	logging.LogProbe(ctx, "preflight cache hit (skipping input clip staging)",
+		"tool", "preflight", "phase", "cache",
+		"scope", effectiveScope, "cache_hit", true,
+		"verify_play", opts.VerifyPlay,
+		"checks", len(cached.Checks), "format_probes", len(cached.FormatProbes))
+	return cacheDir, cached, true, nil
+}
+
+func readPreflightCache(dir, fingerprint, installationID string) (model.PreflightData, bool) {
+	var r Runner
+	return r.readPreflightCache(dir, fingerprint, installationID)
+}
+
+func writePreflightCache(dir, fingerprint string, data model.PreflightData) *model.Warning {
+	var r Runner
+	return r.writePreflightCache(dir, fingerprint, data)
 }

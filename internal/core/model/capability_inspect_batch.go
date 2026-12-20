@@ -1,6 +1,6 @@
 package model
 
-import "encoding/json"
+import "encoding/json/v2"
 
 // InspectFilterParam describes a single parameter passed to a filter node in an
 // inspected FFmpeg filtergraph (e.g. `crop=640:480` or `fps=15:round=down`).

@@ -1,6 +1,6 @@
 package model
 
-import "encoding/json"
+import "encoding/json/v2"
 
 // HardwareHost captures OS, kernel, virtualization, and mount-point metadata.
 type HardwareHost struct {

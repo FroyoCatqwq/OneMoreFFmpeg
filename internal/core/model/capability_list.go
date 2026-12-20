@@ -1,6 +1,6 @@
 package model
 
-import "encoding/json"
+import "encoding/json/v2"
 
 // CapabilityListData is the data object of `capabilities --only <kind>` and
 // single-kind `capabilities <kind>` / `capabilities list <kind>` subcommands.

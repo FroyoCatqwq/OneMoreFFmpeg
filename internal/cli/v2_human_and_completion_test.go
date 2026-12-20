@@ -13,60 +13,6 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
-func TestHumanTextV2LimitCursorDetailAndRejectWhere(t *testing.T) {
-	t.Parallel()
-
-	sample := model.CapabilityListData{
-		Schema:         model.CapabilityListSchema,
-		InstallationID: "inst-test",
-		Kind:           "encoders",
-		CacheHit:       true,
-		TotalEntries:   4,
-		Entries: []model.CapabilityEntry{
-			{Name: "a64multi", Flags: "Video, Supports direct rendering method 1", Description: "C64 video", Raw: " V....D a64multi C64 video"},
-			{Name: "aac", Flags: "Audio, Supports direct rendering method 1", Description: "AAC audio", Raw: " A....D aac AAC audio"},
-			{Name: "ac3", Flags: "Audio, Supports direct rendering method 1", Description: "AC-3 audio", Raw: " A....D ac3 AC-3 audio"},
-			{Name: "libopus", Flags: "Audio, Frame-level multithreading", Description: "Opus audio", Raw: " AF...D libopus Opus audio"},
-		},
-	}
-
-	var rejectBuf bytes.Buffer
-	rejectOpts := v2OutputOptions{Detail: "full", DetailSet: true, Where: "media_type == 'audio'", Limit: 2}
-	err := writeHumanResultV2(&rejectBuf, "capabilities", sample, "fallback", rejectOpts, false)
-	if err == nil {
-		t.Fatalf("expected human text mode to reject --where")
-	}
-	if !strings.Contains(err.Error(), "OMF-E1001") || !strings.Contains(err.Error(), "--output-format") {
-		t.Fatalf("expected OMF-E1001 --output-format guidance, got: %v", err)
-	}
-
-	var buf bytes.Buffer
-	opts := v2OutputOptions{Detail: "full", DetailSet: true, Limit: 2}
-	if err := writeHumanResultV2(&buf, "capabilities", sample, "fallback", opts, false); err != nil {
-		t.Fatalf("writeHumanResultV2 failed: %v", err)
-	}
-	out := buf.String()
-	if !strings.Contains(out, "a64multi") || !strings.Contains(out, "aac") {
-		t.Fatalf("expected first 2 encoders, got:\n%s", out)
-	}
-	if strings.Contains(out, "ac3") || strings.Contains(out, "libopus") {
-		t.Fatalf("limit=2 did not cap output:\n%s", out)
-	}
-	if !strings.Contains(out, "cursor: 2") {
-		t.Fatalf("expected next cursor hint in text output:\n%s", out)
-	}
-
-	var compactBuf bytes.Buffer
-	compactOpts := v2OutputOptions{Detail: "compact", DetailSet: true, Limit: 2, Cursor: "2"}
-	if err := writeHumanResultV2(&compactBuf, "capabilities", sample, "fallback", compactOpts, false); err != nil {
-		t.Fatalf("writeHumanResultV2 compact failed: %v", err)
-	}
-	compactOut := compactBuf.String()
-	if !strings.Contains(compactOut, "ac3") || !strings.Contains(compactOut, "libopus") || strings.Contains(compactOut, "a64multi") {
-		t.Fatalf("expected page 2 (ac3, libopus) in compact view, got:\n%s", compactOut)
-	}
-}
-
 func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 	t.Parallel()
 
@@ -215,13 +161,5 @@ func TestPreflightFormatProbesWhereJSONAndNDJSON(t *testing.T) {
 	}
 	if !strings.Contains(ndjsonBuf.String(), `"codec_key":"h263p+libmp3lame"`) || strings.Contains(ndjsonBuf.String(), `"mp4"`) {
 		t.Fatalf("unexpected ndjson stream output:\n%s", ndjsonBuf.String())
-	}
-
-	var humanBuf bytes.Buffer
-	if err := writeHumanResultV2(&humanBuf, "preflight", sample, "fallback", v2OutputOptions{Detail: "compact", DetailSet: true, Limit: 1}, false); err != nil {
-		t.Fatalf("writeHumanResultV2 preflight format failed: %v", err)
-	}
-	if !strings.Contains(humanBuf.String(), "format/avi [h263p+libmp3lame]") || !strings.Contains(humanBuf.String(), "1/2 format probes") {
-		t.Fatalf("unexpected human format probe rendering:\n%s", humanBuf.String())
 	}
 }

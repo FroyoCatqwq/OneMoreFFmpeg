@@ -99,6 +99,7 @@ func checkBoundaryViolation(rel string, isTest bool, imp string, violations *[]s
 			modulePrefix + "internal/feature/",
 			modulePrefix + "internal/cli",
 			modulePrefix + "internal/rpc",
+			modulePrefix + "internal/mcp",
 			"github.com/urfave/cli",
 		} {
 			if strings.HasPrefix(imp, forbidden) {
@@ -107,11 +108,12 @@ func checkBoundaryViolation(rel string, isTest bool, imp string, violations *[]s
 		}
 	}
 
-	// 4. internal/engine/ must remain completely decoupled from CLI, RPC, and urfave/cli.
+	// 4. internal/engine/ must remain completely decoupled from CLI, RPC, MCP, and urfave/cli.
 	if strings.HasPrefix(rel, "internal/engine/") {
 		for _, forbidden := range []string{
 			modulePrefix + "internal/cli",
 			modulePrefix + "internal/rpc",
+			modulePrefix + "internal/mcp",
 			"github.com/urfave/cli",
 		} {
 			if strings.HasPrefix(imp, forbidden) {
@@ -120,11 +122,12 @@ func checkBoundaryViolation(rel string, isTest bool, imp string, violations *[]s
 		}
 	}
 
-	// 5. internal/app/ and internal/feature/ must never import CLI or RPC adapters.
+	// 5. internal/app/ and internal/feature/ must never import CLI, RPC, or MCP adapters.
 	if strings.HasPrefix(rel, "internal/app/") || strings.HasPrefix(rel, "internal/feature/") {
 		for _, forbidden := range []string{
 			modulePrefix + "internal/cli",
 			modulePrefix + "internal/rpc",
+			modulePrefix + "internal/mcp",
 			"github.com/urfave/cli",
 		} {
 			if strings.HasPrefix(imp, forbidden) {
@@ -133,15 +136,52 @@ func checkBoundaryViolation(rel string, isTest bool, imp string, violations *[]s
 		}
 	}
 
-	// 6. internal/rpc/ (both production AND tests) must never import internal/cli or urfave/cli.
+	// 6. internal/rpc/ (both production AND tests) must never import internal/cli, internal/mcp, or urfave/cli.
 	if strings.HasPrefix(rel, "internal/rpc/") {
 		for _, forbidden := range []string{
 			modulePrefix + "internal/cli",
+			modulePrefix + "internal/mcp",
 			"github.com/urfave/cli",
 		} {
 			if strings.HasPrefix(imp, forbidden) {
 				*violations = append(*violations, rel+": internal/rpc must remain decoupled from "+imp)
 			}
 		}
+	}
+
+	// 6b. internal/mcp/ (both production AND tests) must never import internal/cli, internal/rpc, or urfave/cli.
+	if strings.HasPrefix(rel, "internal/mcp/") {
+		for _, forbidden := range []string{
+			modulePrefix + "internal/cli",
+			modulePrefix + "internal/rpc",
+			"github.com/urfave/cli",
+		} {
+			if strings.HasPrefix(imp, forbidden) {
+				*violations = append(*violations, rel+": internal/mcp must remain decoupled from "+imp)
+			}
+		}
+	}
+
+	// 7. Extracted subpackages must stay decoupled from parent packages and CLI frameworks.
+	if strings.HasPrefix(rel, "internal/cli/render/") || strings.HasPrefix(rel, "internal/cli/compcatalog/") {
+		for _, forbidden := range []string{
+			modulePrefix + "internal/rpc",
+			modulePrefix + "internal/mcp",
+			"github.com/urfave/cli",
+		} {
+			if strings.HasPrefix(imp, forbidden) {
+				*violations = append(*violations, rel+": CLI subpackage must stay decoupled from "+imp)
+			}
+		}
+		if imp == modulePrefix+"internal/cli" {
+			*violations = append(*violations, rel+": CLI subpackage must not import parent internal/cli")
+		}
+	}
+	if strings.HasPrefix(rel, "internal/feature/capabilities/checkargs/") && imp == modulePrefix+"internal/feature/capabilities" {
+		*violations = append(*violations, rel+": capabilities/checkargs must not import parent internal/feature/capabilities")
+	}
+	if (strings.HasPrefix(rel, "internal/feature/preflight/input/") || strings.HasPrefix(rel, "internal/feature/preflight/verify/")) &&
+		imp == modulePrefix+"internal/feature/preflight" {
+		*violations = append(*violations, rel+": preflight subpackage must not import parent internal/feature/preflight")
 	}
 }

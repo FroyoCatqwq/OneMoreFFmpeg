@@ -137,8 +137,9 @@ def test_capabilities_cache_then_refresh(cli, fake_trio: Path):
     first = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
     data = assert_result(first, "capabilities", "onemoreffmpeg.capabilities/v1")
     assert data.get("cache_hit", False) is False
-    cache_files = list((cli.data_root / "cache").rglob("*.json"))
-    assert cache_files, "capabilities run must write a cache entry"
+    cache_files = list((cli.data_root / "cache").rglob("*.json.zst"))
+    assert cache_files, "capabilities run must write a zstd-compressed .json.zst cache entry"
+    assert cache_files[0].read_bytes()[:4] == b"\x28\xb5\x2f\xfd", "cache entry must start with Zstandard frame magic"
 
     second = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
     cached = assert_result(second, "capabilities", "onemoreffmpeg.capabilities/v1")
@@ -148,10 +149,41 @@ def test_capabilities_cache_then_refresh(cli, fake_trio: Path):
     assert assert_result(refreshed, "capabilities", "onemoreffmpeg.capabilities/v1").get("cache_hit", False) is False
 
 
+def test_capabilities_legacy_json_cache_compatible(cli, fake_trio: Path):
+    zstd_mod = pytest.importorskip("compression.zstd")
+
+    first = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
+    assert assert_result(first, "capabilities", "onemoreffmpeg.capabilities/v1").get("cache_hit", False) is False
+
+    zst_files = list((cli.data_root / "cache").rglob("*.json.zst"))
+    assert len(zst_files) == 1
+    zst_path = zst_files[0]
+    plain_json = zstd_mod.decompress(zst_path.read_bytes())
+
+    # Replace .json.zst with legacy plain .json file.
+    legacy_path = zst_path.with_suffix("")
+    assert legacy_path.suffix == ".json"
+    legacy_path.write_bytes(plain_json)
+    zst_path.unlink()
+
+    # Must transparently hit legacy .json cache.
+    second = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
+    cached = assert_result(second, "capabilities", "onemoreffmpeg.capabilities/v1")
+    assert cached["cache_hit"] is True
+
+    # Refresh upgrades back to .json.zst and removes the legacy .json file.
+    refreshed = cli.run("capabilities", "--dir", str(fake_trio), "--refresh", "--output-format", "json", "--detail", "full")
+    assert assert_result(refreshed, "capabilities", "onemoreffmpeg.capabilities/v1").get("cache_hit", False) is False
+    assert not legacy_path.exists(), "refresh must clean up superseded legacy .json cache file"
+    assert zst_path.exists(), "refresh must write upgraded .json.zst cache file"
+
+
 def test_capabilities_no_cache_writes_nothing(cli, fake_trio: Path):
     cli.run("capabilities", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full")
     cache_dir = cli.data_root / "cache"
-    assert not cache_dir.exists() or not list(cache_dir.rglob("*.json"))
+    assert not cache_dir.exists() or (
+        not list(cache_dir.rglob("*.json")) and not list(cache_dir.rglob("*.json.zst"))
+    )
 
 
 def test_capabilities_common_args_queries(cli, fake_trio: Path):

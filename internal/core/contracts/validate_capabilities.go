@@ -1,7 +1,7 @@
 package contracts
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"

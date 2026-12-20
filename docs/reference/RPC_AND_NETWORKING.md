@@ -1,6 +1,6 @@
 # 网络通信与 Connect-RPC v2 详细指南（实验性）
 
-> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 `v1.4.0-pre9`）。
+> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 `v1.4.0-pre10` · 功能冻结）。
 > Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 自动回退）、CBOR 二进制线编码以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段，细节可能随后续预览版调整。
 > **安全提示**：当前版本尚未内置身份认证（Token / mTLS），请仅在本机 IPC 或受信任内网环境中使用，切勿直接将明文或未鉴权端口暴露至公网。
 
@@ -55,7 +55,7 @@ flowchart LR
 - **纯 Go 泛型 Connect-RPC v2**：路径规范为 `/omf.v2.Service/<Method>`，无 Protobuf 代码生成依赖，原生支持 **Unary（一元）** 与 **Server-Streaming（服务端流式）**，并保留 `GET /healthz` 轻量健康检查。
 - **双线编码（Codec）+ Gzip 压缩**：
     - `json`（默认，Go `encoding/json/v2`）：任何 HTTP 客户端与 `curl` 零门槛直调。
-    - `cbor`（`fxamacker/cbor/v2` Core Deterministic CBOR）：紧凑二进制编码，适合高频结构化调用；同时支持 `gzip` 压缩。
+    - `cbor`（`fxamacker/cbor/v2` Core Deterministic CBOR + `RawPayload` 原生映射/数组/64 位整型编码，告别 `bstr` 二次 JSON 解析）：紧凑二进制编码，适合高频结构化调用；同时支持 `gzip` 压缩。
 - **TLS 1.3 多协议自动回退**：`https://` 强制 TLS 1.3，服务端双栈监听 UDP/QUIC（HTTP/3）与 TCP（HTTP/2 + HTTP/1.1）并下发 `Alt-Svc` 响应头；客户端通过 `1.5s` 只读 `GET /healthz` 探活 QUIC，遇 UDP 黑洞自动回退至 TCP HTTP/2 → HTTP/1.1，**绝不重放非幂等 POST 请求**。
 - **内置 CORS 支持**：服务端对所有 HTTP 端点返回标准 CORS 头（含 `Connect-Protocol-Version`、`Connect-Timeout-Ms`、`Content-Encoding`、`Alt-Svc`），浏览器前端与本地 Web 工具可直接跨域调用。
 
@@ -589,7 +589,8 @@ Connect-Protocol-Version: 1
 > **参数位置与本机限制规则**：
 >
 > - `--output-format`、`--detail`、`--limit`、`--cursor`、`--no-cache` 属于**根命令全局参数**，必须放在 `client` **之前**；`client` 的连接参数放在 `client` 与子命令之间；远端命令参数放在 `exec --` 之后。
-> - **`--where` 与 `--output-file` 仅限本机命令使用**：在 `serve` 或 `client` 上传入 CLI 级 `--where` / `--output-file` 会被直接拒绝（`OMF-E7001`）。远程过滤请把 `"where"` 放进 RPC 请求体（例如 `client call /omf.v2.Service/CapabilitiesList --params-file req.json`）。
+> - **`--where` 与 `--output-file` 仅限本机命令使用**：在 `serve` 或 `client` 上传入 CLI 级 `--where` / `--output-file` 会被直接拒绝（`OMF-E7001`）。
+> 远程过滤请把 `"where"` 放进 RPC 请求体（例如 `client call /omf.v2.Service/CapabilitiesList --params-file req.json`）。
 
 ```bash
 # 1) 健康检查（人类文本 / 结构化 JSON）

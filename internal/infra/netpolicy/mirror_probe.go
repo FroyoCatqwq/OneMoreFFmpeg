@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	jsonv2 "encoding/json/v2"
-	"io"
 	"net/http"
 	"regexp"
 	"slices"
@@ -17,9 +16,12 @@ import (
 const (
 	// HiwikiMirrorPageEndpoint is the community live GitHub mirror directory page.
 	HiwikiMirrorPageEndpoint = "https://git.hiwiki.org/zh-CN/mirrors"
-	// AkamsMirrorListEndpoint is the community JSON mirror list endpoint used by
-	// https://github.akams.cn/ for dynamic GitHub proxy discovery.
-	AkamsMirrorListEndpoint = "https://api.akams.cn/github"
+	// AkamsMirrorPageEndpoint is the live Next.js mirror directory hosted at
+	// https://github.akams.cn/ whose script chunks carry the dynamic node list.
+	AkamsMirrorPageEndpoint = "https://github.akams.cn/"
+	// AkamsMirrorListEndpoint is retained as an alias for AkamsMirrorPageEndpoint
+	// for backwards compatibility with callers referencing the constant name.
+	AkamsMirrorListEndpoint = AkamsMirrorPageEndpoint
 
 	defaultMirrorProbeTimeout = 1500 * time.Millisecond
 	mirrorPoolCacheTTL        = 10 * time.Minute
@@ -93,6 +95,7 @@ func DiscoverDynamicGitHubMirrors(ctx context.Context, client *http.Client) []st
 		if err != nil {
 			return
 		}
+		req.Header.Set("Accept-Encoding", "br, gzip, zstd")
 		req.Header.Set("X-OMF-Probe-ID", uuid.New().String())
 		resp, err := client.Do(req)
 		if err != nil {
@@ -102,7 +105,7 @@ func DiscoverDynamicGitHubMirrors(ctx context.Context, client *http.Client) []st
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			return
 		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, maxDirectoryBytes))
+		body, err := readDecodedResponseBody(resp, maxDirectoryBytes)
 		if err != nil {
 			return
 		}
@@ -113,7 +116,7 @@ func DiscoverDynamicGitHubMirrors(ctx context.Context, client *http.Client) []st
 
 	go func() {
 		defer wg.Done()
-		if mirrors, err := FetchDynamicGitHubMirrors(ctx, client, AkamsMirrorListEndpoint); err == nil {
+		if mirrors, err := FetchAkamsDynamicMirrors(ctx, client, AkamsMirrorPageEndpoint); err == nil {
 			addAll(mirrors)
 		}
 	}()
@@ -218,6 +221,7 @@ func FetchDynamicGitHubMirrors(ctx context.Context, client *http.Client, endpoin
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept-Encoding", "br, gzip, zstd")
 	req.Header.Set("X-OMF-Probe-ID", uuid.New().String())
 
 	resp, err := client.Do(req)
@@ -228,7 +232,7 @@ func FetchDynamicGitHubMirrors(ctx context.Context, client *http.Client, endpoin
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, nil
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDirectoryBytes))
+	body, err := readDecodedResponseBody(resp, maxDirectoryBytes)
 	if err != nil {
 		return nil, err
 	}

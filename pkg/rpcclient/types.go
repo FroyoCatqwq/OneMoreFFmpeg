@@ -8,7 +8,7 @@ package rpcclient
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"iter"
 
@@ -99,18 +99,18 @@ type ExecParams struct {
 
 // ExecResult is returned by unary command procedures.
 type ExecResult struct {
-	ExitCode   int               `json:"exit_code"`
-	Format     string            `json:"format"`
-	Payload    json.RawMessage   `json:"payload,omitempty"`
-	Frames     []json.RawMessage `json:"frames,omitempty"`
-	Text       string            `json:"text,omitempty"`
-	Stderr     string            `json:"stderr,omitempty"`
-	DurationMS int64             `json:"duration_ms"`
+	ExitCode   int          `json:"exit_code"`
+	Format     string       `json:"format"`
+	Payload    RawPayload   `json:"payload,omitzero"`
+	Frames     []RawPayload `json:"frames,omitempty"`
+	Text       string       `json:"text,omitempty"`
+	Stderr     string       `json:"stderr,omitempty"`
+	DurationMS int64        `json:"duration_ms"`
 }
 
-// StreamFrameMessage wraps a single streamed JSON frame emitted by server-streaming RPCs.
+// StreamFrameMessage wraps a single streamed frame emitted by server-streaming RPCs.
 type StreamFrameMessage struct {
-	Frame json.RawMessage `json:"frame"`
+	Frame RawPayload `json:"frame"`
 }
 
 // CapabilitiesListParams are parameters for /omf.v2.Service/CapabilitiesList.
@@ -165,7 +165,7 @@ type Caller interface {
 	Methods(ctx context.Context) ([]MethodInfo, error)
 	Exec(ctx context.Context, p ExecParams) (*ExecResult, error)
 	Call(ctx context.Context, method string, params any, out any) error
-	CallRaw(ctx context.Context, method string, params any) (json.RawMessage, error)
+	CallRaw(ctx context.Context, method string, params any) (jsontext.Value, error)
 }
 
 // StreamCaller defines live server-streaming operations over Connect-RPC v2.

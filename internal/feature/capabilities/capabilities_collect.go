@@ -65,7 +65,7 @@ func (c *Collector) Collect(ctx context.Context, opts Options) (model.Capability
 
 	var cacheReadWarnings []model.Warning
 	if !opts.NoCache && !opts.Refresh {
-		cached, ok, cacheWarnings := readCache(cacheDir, fingerprint, specs, opts.HelpTopic, opts.Installation.ID)
+		cached, ok, cacheWarnings := c.readCache(cacheDir, fingerprint, specs, opts.HelpTopic, opts.Installation.ID)
 		cacheReadWarnings = cacheWarnings
 		if ok {
 			logger.Debug("capability cache hit", "dir", cacheDir, "fingerprint", fingerprint)
@@ -110,7 +110,7 @@ func (c *Collector) Collect(ctx context.Context, opts Options) (model.Capability
 	}
 
 	if !opts.NoCache && isCacheableSet(specs, set.Commands) {
-		if writeWarning := writeCache(cacheDir, fingerprint, set); writeWarning != nil {
+		if writeWarning := c.writeCache(cacheDir, fingerprint, set); writeWarning != nil {
 			set.Warnings = ensureWarning(set.Warnings, *writeWarning)
 		}
 	}

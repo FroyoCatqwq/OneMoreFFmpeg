@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli/render"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 	urfave "github.com/urfave/cli/v3"
@@ -52,7 +53,7 @@ func runCapabilitiesAll(ctx context.Context, cmd *urfave.Command, commandLabel s
 			logFFmpegCommand(ctx, "exec ffmpeg (cached)", verCmd.CommandLine)
 		}
 	}
-	return writeResult(cmd, "capabilities", set, formatCapabilitiesAllHuman(set, req.IncludeRaw))
+	return writeResult(cmd, "capabilities", set, render.CapabilitiesAll(set, req.IncludeRaw))
 }
 
 func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel, kind, match, flagsFilter string) error {
@@ -77,7 +78,7 @@ func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel,
 	if list.CacheHit && list.CommandLine != "" {
 		logFFmpegCommand(ctx, "exec ffmpeg (cached)", list.CommandLine)
 	}
-	human := formatCapabilitiesListHuman(list, includeRaw)
+	human := render.CapabilitiesList(list, includeRaw)
 	if !includeRaw {
 		list = list.StripRaw()
 	}
@@ -100,7 +101,7 @@ func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel,
 	if helpData.CacheHit && helpData.CommandLine != "" {
 		logFFmpegCommand(ctx, "exec ffmpeg (cached)", helpData.CommandLine)
 	}
-	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, base.IncludeRaw))
+	return writeResult(cmd, "capabilities", helpData, render.CapabilitiesHelp(helpData, base.IncludeRaw))
 }
 
 func runCapabilitiesCommonArg(ctx context.Context, cmd *urfave.Command, commandLabel, rawArg, scopeTopic string) error {
@@ -119,7 +120,7 @@ func runCapabilitiesCommonArg(ctx context.Context, cmd *urfave.Command, commandL
 	if helpData.CacheHit && helpData.CommandLine != "" {
 		logFFmpegCommand(ctx, "exec ffmpeg (cached)", helpData.CommandLine)
 	}
-	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, base.IncludeRaw))
+	return writeResult(cmd, "capabilities", helpData, render.CapabilitiesHelp(helpData, base.IncludeRaw))
 }
 
 // rewriteCapabilitiesCommonArgs inserts `--` before single-dash FFmpeg argument

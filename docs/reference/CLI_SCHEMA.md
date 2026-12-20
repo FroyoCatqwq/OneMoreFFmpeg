@@ -1,8 +1,9 @@
 # CLI 契约参考（v1.4 / 契约 v2 现行）
 
-> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0-pre9` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0-pre10` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 >
-> **历史 v1 归档**：旧版 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**；完整 `v1.3.x` 契约文档归档保留于 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/CONTRACT_SCHEMA.md`](schemas/CONTRACT_SCHEMA.md)。
+> **历史 v1 归档**：旧版 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**；
+> 完整 `v1.3.x` 契约文档归档保留于 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/CONTRACT_SCHEMA.md`](schemas/CONTRACT_SCHEMA.md)。
 
 ## 1. 设计原则与传输格式
 
@@ -150,7 +151,10 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 - **`--detail compact`（默认）**：低 token、高信号摘要字段，适合高频脚本与 AI/自动化代理；
 - **`--detail standard`**：平衡视图，保留常用诊断与元数据；
 - **`--detail full`**：完整结构化载荷（包含历史 v1 对等的全部业务字段）；
-- **`--where <EXPR>` `[EXPERIMENTAL, LOCAL-ONLY]`**：基于 `expr-lang` 的**条件过滤器**（只负责筛选列表项或判定整份文档是否匹配，不裁剪字段；精确提取字段请配合 `jq`）。直接绑定当前 `--detail` 投影后的真实字段树（复合命令写元素字段裁剪主数组，写顶层字段判定整份文档），支持嵌套子字段、非布尔真值、`?.`、`??`、管道 `|` 与集合函数；支持 `--output-format json|ndjson|cbor|cbor-seq`（`text` 下返回 `OMF-E1001`）；**仅限本机命令使用**，RPC 调用请使用请求体中的 `"where"` 字段。完整语法与示例见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)。
+- **`--where <EXPR>` `[EXPERIMENTAL, LOCAL-ONLY]`**：基于 `expr-lang` 的**条件过滤器**（只负责筛选列表项或判定整份文档是否匹配，不裁剪字段；
+  精确提取字段请配合 `jq`）。直接绑定当前 `--detail` 投影后的真实字段树（复合命令写元素字段裁剪主数组，写顶层字段判定整份文档），支持嵌套子字段、非布尔真值、`?.`、`??`、管道 `|` 与集合函数；
+  支持 `--output-format json|ndjson|cbor|cbor-seq`（`text` 下返回 `OMF-E1001`）；**仅限本机命令使用**，RPC 调用请使用请求体中的 `"where"` 字段。
+  完整语法与示例见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)。
 
 ---
 

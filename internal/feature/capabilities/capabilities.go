@@ -8,6 +8,7 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/cache"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 )
 
@@ -45,6 +46,10 @@ type Collector struct {
 	// MaxParallel bounds concurrent FFmpeg processes; values <= 0 mean
 	// defaultParallel.
 	MaxParallel int
+
+	setCache  *cache.Pool[string, model.CapabilitySet]
+	listCache *cache.Pool[string, cachedListData]
+	helpCache *cache.Pool[string, model.CapabilityHelpData]
 }
 
 func New() *Collector {
@@ -55,7 +60,38 @@ func New() *Collector {
 			MaxOutputBytes: maxOutput,
 		},
 		MaxParallel: defaultParallel,
+		setCache:    cache.NewPool[string, model.CapabilitySet](cache.Options{MaxSize: 16}, 16),
+		listCache:   cache.NewPool[string, cachedListData](cache.Options{MaxSize: 16}, 16),
+		helpCache:   cache.NewPool[string, model.CapabilityHelpData](cache.Options{MaxSize: 32}, 16),
 	}
+}
+
+// CacheStats returns the combined L1/disk hit and miss counters across all
+// capability cache pools owned by this Collector.
+func (c *Collector) CacheStats() cache.Stats {
+	var total cache.Stats
+	if c == nil {
+		return total
+	}
+	if c.setCache != nil {
+		st := c.setCache.Stats()
+		total.MemHits += st.MemHits
+		total.DiskHits += st.DiskHits
+		total.Misses += st.Misses
+	}
+	if c.listCache != nil {
+		st := c.listCache.Stats()
+		total.MemHits += st.MemHits
+		total.DiskHits += st.DiskHits
+		total.Misses += st.Misses
+	}
+	if c.helpCache != nil {
+		st := c.helpCache.Stats()
+		total.MemHits += st.MemHits
+		total.DiskHits += st.DiskHits
+		total.Misses += st.Misses
+	}
+	return total
 }
 
 // NormalizeHelpTopic normalizes friendly help-topic aliases (such as "common"

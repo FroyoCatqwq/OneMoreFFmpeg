@@ -4,7 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -175,6 +176,9 @@ func (c *Client) callUnary(ctx context.Context, spec connect.Spec, req, res any)
 	}
 	if c.retryPolicy == nil {
 		_, err := doOnce()
+		if te, ok := errors.AsType[*transientTransportError](err); ok {
+			return te.Unwrap()
+		}
 		return err
 	}
 	_, err := failsafe.With(c.retryPolicy).WithContext(ctx).Get(doOnce)
@@ -272,7 +276,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 		return err
 	}
 	if out != nil && len(raw) > 0 {
-		if err := json.Unmarshal(raw, out); err != nil {
+		if err := jsonv2.Unmarshal(raw, out); err != nil {
 			return fmt.Errorf("decode RPC result for %s failed: %w", method, err)
 		}
 	}
@@ -280,7 +284,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 }
 
 // CallRaw invokes any unary Connect-RPC v2 procedure and returns the raw JSON response payload.
-func (c *Client) CallRaw(ctx context.Context, method string, params any) (json.RawMessage, error) {
+func (c *Client) CallRaw(ctx context.Context, method string, params any) (jsontext.Value, error) {
 	spec, _ := ResolveSpec(method)
 	if spec.StreamType != connect.StreamTypeUnary {
 		return nil, fmt.Errorf("procedure %s is streaming; use StreamFrames or PreflightStream", spec.Procedure)
@@ -289,28 +293,28 @@ func (c *Client) CallRaw(ctx context.Context, method string, params any) (json.R
 	if err != nil {
 		return nil, err
 	}
-	// Decode into the strongly-typed response struct when known so binary
-	// codecs (e.g. CBOR) preserve json.RawMessage fields (Payload, Frames) as
-	// raw JSON objects/arrays instead of base64-encoding []byte values.
+	// Decode into the strongly-typed response struct when known so RawPayload
+	// fields (Payload, Frames) preserve exact wire fidelity across JSON and
+	// native CBOR codecs.
 	if target := newResponseTarget(spec); target != nil {
 		if err := c.callUnary(ctx, spec, reqVal, target); err != nil {
 			return nil, err
 		}
-		raw, err := json.Marshal(target)
+		raw, err := jsonv2.Marshal(target)
 		if err != nil {
 			return nil, fmt.Errorf("marshal raw RPC result: %w", err)
 		}
-		return json.RawMessage(raw), nil
+		return jsontext.Value(raw), nil
 	}
 	var resVal any
 	if err := c.callUnary(ctx, spec, reqVal, &resVal); err != nil {
 		return nil, err
 	}
-	raw, err := json.Marshal(normalizeDynamicCBOR(resVal))
+	raw, err := jsonv2.Marshal(normalizeDynamicCBOR(resVal))
 	if err != nil {
 		return nil, fmt.Errorf("marshal raw RPC result: %w", err)
 	}
-	return json.RawMessage(raw), nil
+	return jsontext.Value(raw), nil
 }
 
 // ExecStream calls /omf.v2.Service/ExecStream and invokes onFrame for each frame.

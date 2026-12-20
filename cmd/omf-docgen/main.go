@@ -1,7 +1,8 @@
 package main
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"flag"
 	"fmt"
 	"os"
@@ -129,7 +130,7 @@ func renderGoReflectedSchema() (string, error) {
 	}
 	s.Title = "OneMoreFFmpeg Data Contract v2 Envelope (Go 结构体反射生成)"
 	s.Description = "由 github.com/google/jsonschema-go 直接从 internal/core/contractv2.Envelope[map[string]any] 反射生成的 Draft 2020-12 JSON Schema。"
-	raw, err := json.MarshalIndent(s, "", "  ")
+	raw, err := json.Marshal(s, jsontext.WithIndent("  "))
 	if err != nil {
 		return "", err
 	}
@@ -157,7 +158,7 @@ type cliCommandMeta struct {
 
 func renderCLITree(root *urfave.Command) (string, error) {
 	meta := extractCommandMeta(root)
-	raw, err := json.MarshalIndent(meta, "", "  ")
+	raw, err := json.Marshal(meta, jsontext.WithIndent("  "))
 	if err != nil {
 		return "", err
 	}

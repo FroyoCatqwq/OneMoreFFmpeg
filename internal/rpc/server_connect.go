@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
@@ -112,7 +112,7 @@ func registerServerStream[Req any](
 				if len(trimmed) == 0 {
 					return nil
 				}
-				return stream.Send(&StreamFrameMessage{Frame: json.RawMessage(bytes.Clone(trimmed))})
+				return stream.Send(&StreamFrameMessage{Frame: RawPayload(bytes.Clone(trimmed))})
 			})
 		},
 	}
@@ -366,8 +366,8 @@ func (s *Server) executeCommand(ctx context.Context, p ExecParams) (*ExecResult,
 	rawOut := bytes.TrimSpace(stdout.Bytes())
 	switch format {
 	case "json":
-		if len(rawOut) > 0 && json.Valid(rawOut) {
-			res.Payload = json.RawMessage(bytes.Clone(rawOut))
+		if len(rawOut) > 0 && jsontext.Value(rawOut).IsValid() {
+			res.Payload = RawPayload(bytes.Clone(rawOut))
 		} else {
 			res.Text = string(rawOut)
 		}
@@ -376,8 +376,8 @@ func (s *Server) executeCommand(ctx context.Context, p ExecParams) (*ExecResult,
 		sc.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
 		for sc.Scan() {
 			line := bytes.TrimSpace(sc.Bytes())
-			if len(line) > 0 && json.Valid(line) {
-				res.Frames = append(res.Frames, json.RawMessage(bytes.Clone(line)))
+			if len(line) > 0 && jsontext.Value(line).IsValid() {
+				res.Frames = append(res.Frames, RawPayload(bytes.Clone(line)))
 			}
 		}
 	default:

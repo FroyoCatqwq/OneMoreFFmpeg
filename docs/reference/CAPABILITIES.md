@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.0-pre9`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.0-pre10`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
@@ -84,7 +84,8 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 - `long`（对应 `ffmpeg -hide_banner -h long` 常用与高级 CLI 参数）→ `https://ffmpeg.org/ffmpeg-all.html#Options`
 - `full`（对应 `ffmpeg -hide_banner -h full` 全部 CLI 参数与 AVOptions）→ `https://ffmpeg.org/ffmpeg-all.html`
 - `formats`（别名 `format`，从带缓存的 `ffmpeg -hide_banner -h full` 提取通用 `AVFormatContext AVOptions`）→ `https://ffmpeg.org/ffmpeg-formats.html#Format-Options`
-- `format=<name>` / `formats=<name>`（自动合并查询 `muxer=<name>` + `demuxer=<name>`，因为 FFmpeg 原生 `-h` 不支持 `format=<name>`；亦支持 `mkv`/`jpg`/`png`/`jxl`/`ts`/`wmv`/`rmvb`/`vtt`/`pgs` 等常见扩展名别名回退解析）→ `https://ffmpeg.org/ffmpeg-formats.html#<resolved>`
+- `format=<name>` / `formats=<name>`（自动合并查询 `muxer=<name>` + `demuxer=<name>`，因为 FFmpeg 原生 `-h` 不支持 `format=<name>`；
+  亦支持 `mkv`/`jpg`/`png`/`jxl`/`ts`/`wmv`/`rmvb`/`vtt`/`pgs` 等常见扩展名别名回退解析）→ `https://ffmpeg.org/ffmpeg-formats.html#<resolved>`
 - `encoder=<name>` / `decoder=<name>` → `https://ffmpeg.org/ffmpeg-codecs.html#<name>`
 - `filter=<name>` → `https://ffmpeg.org/ffmpeg-filters.html#<name>`
 - `muxer=<name>` / `demuxer=<name>` → `https://ffmpeg.org/ffmpeg-formats.html#<name>`
@@ -97,7 +98,8 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 
 不在 allowlist 的 topic 直接拒绝（`OMF-E2005`），防止参数注入。
 
-- `capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]> [--help-topic <topic>]` 支持直接传入带 `-` 的单个 FFmpeg 参数（免 `--`）或方括号 `|` / `,` 分隔的多参数列表（如 `[-bufsize|-crf]`、`[-bufsize,-crf]`、`[-c:v|-b:v|-ac]`；暂不解析 `-vf yadif` 等带空格/值复合表达式，缺省参数、遗漏 `-`、空分段如 `[-bufsize,]` 或非法列表格式返回 `OMF-E7001` 明确提示）：
+- `capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]> [--help-topic <topic>]` 支持直接传入带 `-` 的单个 FFmpeg 参数（免 `--`）或方括号 `|` / `,` 分隔的多参数列表（如 `[-bufsize|-crf]`、`[-bufsize,-crf]`、`[-c:v|-b:v|-ac]`；
+  暂不解析 `-vf yadif` 等带空格/值复合表达式，缺省参数、遗漏 `-`、空分段如 `[-bufsize,]` 或非法列表格式返回 `OMF-E7001` 明确提示）：
   1. 自动拆解并解释流限定符 `:<stream_spec>`（如 `-c:v` / `-b:a:0`）及常见别名关联（如 `-c:v`↔`-vcodec`、`-vf`↔`-filter:v`、`-vb`↔`-b:v`）；
   2. 先查询 `-h long`，
      若命中编码器/上下文专属参数（如 `-bufsize`、`-crf`、`-probesize`）或码控桥接参数（如 `-b:v`、`-profile`、`-g`）则自动从 `-h full`（带缓存）补充 `AVCodecContext` / `AVFormatContext` / 编码器专属 `AVOptions`，

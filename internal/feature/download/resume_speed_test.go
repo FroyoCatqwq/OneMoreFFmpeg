@@ -200,6 +200,7 @@ func TestFetchSlowDirectSwitchesToMirrorAndResumes(t *testing.T) {
 	var hosts []string
 	var mirrorRange string
 	var warnings []string
+	withTestDefaultMirrors(t, "https://gh-proxy.com", "https://gh-proxy.org")
 
 	client := &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {

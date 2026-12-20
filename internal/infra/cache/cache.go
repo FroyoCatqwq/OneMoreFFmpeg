@@ -1,7 +1,9 @@
 // Package cache provides the single caching abstraction used by
-// OneMoreFFmpeg. Callers (capabilities, download, self-update) never import a
-// caching library directly: the in-memory LRU is backed by otter and disk
-// persistence uses atomic writes through go-internal/lockedfile.
+// OneMoreFFmpeg. Callers (capabilities, preflight, download, self-update) never
+// import a caching library directly: the in-memory LRU is backed by otter and
+// disk persistence uses atomic Zstd-compressed writes (.json.zst, with
+// transparent fallback reads for legacy plain .json entries) through
+// go-internal/lockedfile.
 package cache
 
 import (
@@ -11,6 +13,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/maypok86/otter/v2"
@@ -20,24 +24,42 @@ import (
 )
 
 type memEntry[V any] struct {
-	value   V
-	savedAt int64
+	value       V
+	savedAt     int64
+	diskPath    string
+	diskSize    int64
+	diskModTime int64
+}
+
+// Stats reports cumulative cache lookup counters for a Store or Pool.
+type Stats struct {
+	MemHits  uint64
+	DiskHits uint64
+	Misses   uint64
 }
 
 // Store is a bounded, in-memory cache with optional on-disk persistence.
 // It is safe for concurrent use.
 type Store[K comparable, V any] struct {
-	mem *otter.Cache[K, memEntry[V]]
-	dir string
-	now func() time.Time
-	ttl time.Duration
+	mem                  *otter.Cache[K, memEntry[V]]
+	dir                  string
+	now                  func() time.Time
+	ttl                  time.Duration
+	disableCompression   bool
+	maxDecompressedBytes int64
+
+	memHits  atomic.Uint64
+	diskHits atomic.Uint64
+	misses   atomic.Uint64
 }
 
 type Options struct {
-	MaxSize int           // max in-memory entries (0 => 512)
-	Dir     string        // optional persistence directory ("" => memory only)
-	TTL     time.Duration // disk entry freshness (0 => no expiry)
-	Now     func() time.Time
+	MaxSize              int           // max in-memory entries (0 => 512)
+	Dir                  string        // optional persistence directory ("" => memory only)
+	TTL                  time.Duration // disk entry freshness (0 => no expiry)
+	Now                  func() time.Time
+	DisableCompression   bool  // write plain .json instead of .json.zst (reads still handle both)
+	MaxDecompressedBytes int64 // max decompressed disk payload size (0 => DefaultMaxDecompressedBytes)
 }
 
 func New[K comparable, V any](opts Options) (*Store[K, V], error) {
@@ -52,12 +74,32 @@ func New[K comparable, V any](opts Options) (*Store[K, V], error) {
 	if now == nil {
 		now = time.Now
 	}
+	maxDecompressed := opts.MaxDecompressedBytes
+	if maxDecompressed <= 0 {
+		maxDecompressed = DefaultMaxDecompressedBytes
+	}
 	if opts.Dir != "" {
 		if err := os.MkdirAll(opts.Dir, 0o755); err != nil {
 			return nil, fmt.Errorf("cache directory: %w", err)
 		}
 	}
-	return &Store[K, V]{mem: mem, dir: opts.Dir, now: now, ttl: opts.TTL}, nil
+	return &Store[K, V]{
+		mem:                  mem,
+		dir:                  opts.Dir,
+		now:                  now,
+		ttl:                  opts.TTL,
+		disableCompression:   opts.DisableCompression,
+		maxDecompressedBytes: maxDecompressed,
+	}, nil
+}
+
+// Stats returns a snapshot of the store's hit/miss counters.
+func (s *Store[K, V]) Stats() Stats {
+	return Stats{
+		MemHits:  s.memHits.Load(),
+		DiskHits: s.diskHits.Load(),
+		Misses:   s.misses.Load(),
+	}
 }
 
 // Get is the convenience form; errors (corruption/I-O) are treated as a miss.
@@ -73,26 +115,35 @@ func (s *Store[K, V]) GetErr(key K) (V, bool, error) {
 	if entry, ok := s.mem.GetIfPresent(key); ok {
 		if s.ttl > 0 && s.now().After(time.Unix(0, entry.savedAt).Add(s.ttl)) {
 			s.mem.Invalidate(key)
-		} else {
+		} else if s.memDiskFresh(entry) {
+			s.memHits.Add(1)
 			return entry.value, true, nil
+		} else {
+			s.mem.Invalidate(key)
 		}
 	}
 	if s.dir == "" {
+		s.misses.Add(1)
 		return zero, false, nil
 	}
-	path, wantDigest, err := s.path(key)
+	primaryPath, fallbackPath, wantDigest, err := s.paths(key)
 	if err != nil {
 		return zero, false, err
 	}
-	raw, err := lockedfile.Read(path)
+	readPath, raw, err := readDiskCandidate(primaryPath, fallbackPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			s.misses.Add(1)
 			return zero, false, nil
 		}
 		return zero, false, fmt.Errorf("read cache: %w", err)
 	}
+	decoded, err := decodePayload(raw, s.maxDecompressedBytes)
+	if err != nil {
+		return zero, false, err
+	}
 	var entry diskEntry[V]
-	if err := json.Unmarshal(raw, &entry); err != nil {
+	if err := json.Unmarshal(decoded, &entry); err != nil {
 		return zero, false, fmt.Errorf("decode cache (corrupt): %w", err)
 	}
 	if entry.Schema != diskSchema {
@@ -102,20 +153,29 @@ func (s *Store[K, V]) GetErr(key K) (V, bool, error) {
 		return zero, false, fmt.Errorf("cache key digest mismatch (filename collision or tampering)")
 	}
 	if s.ttl > 0 && s.now().After(time.Unix(0, entry.SavedAt).Add(s.ttl)) {
+		s.misses.Add(1)
 		return zero, false, nil // expired: a miss; Prune removes the file
 	}
-	s.mem.Set(key, memEntry[V]{value: entry.Value, savedAt: entry.SavedAt})
+	memItem := memEntry[V]{value: entry.Value, savedAt: entry.SavedAt}
+	if st, statErr := os.Stat(readPath); statErr == nil {
+		memItem.diskPath = readPath
+		memItem.diskSize = st.Size()
+		memItem.diskModTime = st.ModTime().UnixNano()
+	}
+	s.mem.Set(key, memItem)
+	s.diskHits.Add(1)
 	return entry.Value, true, nil
 }
 
-// Set writes to memory and, if configured, disk atomically under a sidecar lock.
+// Set writes to disk atomically under a sidecar lock (when configured) and
+// updates the in-memory L1 cache.
 func (s *Store[K, V]) Set(key K, value V) error {
 	savedAt := s.now().UnixNano()
-	s.mem.Set(key, memEntry[V]{value: value, savedAt: savedAt})
 	if s.dir == "" {
+		s.mem.Set(key, memEntry[V]{value: value, savedAt: savedAt})
 		return nil
 	}
-	path, digest, err := s.path(key)
+	primaryPath, fallbackPath, digest, err := s.paths(key)
 	if err != nil {
 		return err
 	}
@@ -127,7 +187,26 @@ func (s *Store[K, V]) Set(key K, value V) error {
 	if err != nil {
 		return err
 	}
-	return lockedfile.Write(path, bytes.NewReader(raw), 0o600)
+	payload, err := encodePayload(raw, s.disableCompression)
+	if err != nil {
+		return err
+	}
+	if err := lockedfile.Write(primaryPath, bytes.NewReader(payload), 0o600); err != nil {
+		return err
+	}
+	// Best-effort cleanup of the alternate format so upgrading from legacy
+	// .json to .json.zst does not leave duplicate files behind.
+	if fallbackPath != primaryPath {
+		_ = os.Remove(fallbackPath)
+	}
+	memItem := memEntry[V]{value: value, savedAt: savedAt}
+	if st, statErr := os.Stat(primaryPath); statErr == nil {
+		memItem.diskPath = primaryPath
+		memItem.diskSize = st.Size()
+		memItem.diskModTime = st.ModTime().UnixNano()
+	}
+	s.mem.Set(key, memItem)
+	return nil
 }
 
 // Invalidate is the best-effort convenience form (used where errors cannot be
@@ -141,18 +220,22 @@ func (s *Store[K, V]) InvalidateErr(key K) error {
 	if s.dir == "" {
 		return nil
 	}
-	path, _, err := s.path(key)
+	primaryPath, fallbackPath, _, err := s.paths(key)
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("invalidate cache: %w", err)
+	var errs []error
+	for _, p := range []string{primaryPath, fallbackPath} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, fmt.Errorf("invalidate cache: %w", err))
+		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
-// Prune removes expired or schema-invalid cache files inside the cache root.
-// It never follows symlinks and never escapes the root. Returns removed count.
+// Prune removes expired, corrupt, or schema-invalid cache files (.json.zst and
+// legacy .json) inside the cache root. It never follows symlinks and never
+// escapes the root. Returns removed count.
 func (s *Store[K, V]) Prune() (int, error) {
 	if s.dir == "" {
 		return 0, nil
@@ -168,7 +251,7 @@ func (s *Store[K, V]) Prune() (int, error) {
 	removed := 0
 	var errs []error
 	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
+		if e.IsDir() || !isCacheFileName(e.Name()) {
 			continue
 		}
 		full := filepath.Join(root, e.Name())
@@ -187,11 +270,12 @@ func (s *Store[K, V]) Prune() (int, error) {
 			errs = append(errs, fmt.Errorf("read %s: %w", e.Name(), err))
 			continue
 		}
+		decoded, decErr := decodePayload(raw, s.maxDecompressedBytes)
 		var probe struct {
 			Schema  string `json:"schema"`
 			SavedAt int64  `json:"saved_at"`
 		}
-		if err := json.Unmarshal(raw, &probe); err != nil {
+		if decErr != nil || json.Unmarshal(decoded, &probe) != nil {
 			if err := os.Remove(full); err == nil {
 				removed++
 			} else if !errors.Is(err, os.ErrNotExist) {
@@ -225,14 +309,53 @@ type diskEntry[V any] struct {
 	Value     V      `json:"value"`
 }
 
-// path maps a key to a stable filename derived from the SHA-256 of its JSON
-// encoding. Two distinct keys can never collide through sanitization, and the
-// original digest is stored in the entry so readers can detect tampering.
-func (s *Store[K, V]) path(key K) (string, string, error) {
+func (s *Store[K, V]) memDiskFresh(entry memEntry[V]) bool {
+	if s.dir == "" {
+		return true
+	}
+	if entry.diskPath == "" {
+		return false
+	}
+	st, err := os.Stat(entry.diskPath)
+	if err != nil {
+		return false
+	}
+	return st.Size() == entry.diskSize && st.ModTime().UnixNano() == entry.diskModTime
+}
+
+func readDiskCandidate(primaryPath, fallbackPath string) (string, []byte, error) {
+	raw, err := lockedfile.Read(primaryPath)
+	if err == nil {
+		return primaryPath, raw, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) || fallbackPath == primaryPath {
+		return "", nil, err
+	}
+	raw, err = lockedfile.Read(fallbackPath)
+	if err != nil {
+		return "", nil, err
+	}
+	return fallbackPath, raw, nil
+}
+
+func isCacheFileName(name string) bool {
+	return strings.HasSuffix(name, zstdExt) || strings.HasSuffix(name, legacyExt)
+}
+
+// paths maps a key to its primary and fallback disk paths derived from the
+// SHA-256 of its JSON encoding. Two distinct keys can never collide through
+// sanitization, and the original digest is stored in the entry so readers can
+// detect tampering.
+func (s *Store[K, V]) paths(key K) (primary, fallback, digest string, err error) {
 	raw, err := json.Marshal(key)
 	if err != nil {
-		return "", "", fmt.Errorf("encode cache key: %w", err)
+		return "", "", "", fmt.Errorf("encode cache key: %w", err)
 	}
-	digest := checksum.SumHex(raw)
-	return filepath.Join(s.dir, digest+".json"), digest, nil
+	digest = checksum.SumHex(raw)
+	zstPath := filepath.Join(s.dir, digest+zstdExt)
+	jsonPath := filepath.Join(s.dir, digest+legacyExt)
+	if s.disableCompression {
+		return jsonPath, zstPath, digest, nil
+	}
+	return zstPath, jsonPath, digest, nil
 }

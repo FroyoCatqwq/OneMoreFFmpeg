@@ -1,6 +1,6 @@
 package model
 
-import "encoding/json"
+import "encoding/json/v2"
 
 const (
 	PreflightStatusSupported         = "supported"

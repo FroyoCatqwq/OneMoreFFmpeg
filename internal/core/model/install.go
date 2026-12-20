@@ -9,23 +9,35 @@ type InstallBinaries struct {
 
 // InstallData is the data object of `install`.
 type InstallData struct {
-	Schema                string          `json:"schema"`
-	InstallationID        string          `json:"installation_id"`
-	RootDir               string          `json:"root_dir"`
-	CurrentPointer        string          `json:"current_pointer"`
-	Provider              string          `json:"provider"`
-	Repository            string          `json:"repository"`
-	Channel               string          `json:"channel,omitempty"`
-	ReleaseTag            string          `json:"release_tag"`
-	AssetSHA256           string          `json:"asset_sha256"`
-	Binaries              InstallBinaries `json:"binaries"`
-	LicenseHint           string          `json:"license_hint"`
-	Redistributable       bool            `json:"redistributable"`
-	LockPath              string          `json:"lock_path,omitempty"`
-	JournalID             string          `json:"journal_id,omitempty"`
-	DryRun                bool            `json:"dry_run"`
-	AlreadyInstalled      bool            `json:"already_installed,omitempty"`
-	RemovedOpposingTracks []string        `json:"removed_opposing_tracks,omitempty"`
+	Schema                string               `json:"schema"`
+	InstallationID        string               `json:"installation_id"`
+	RootDir               string               `json:"root_dir"`
+	CurrentPointer        string               `json:"current_pointer"`
+	Provider              string               `json:"provider"`
+	Repository            string               `json:"repository"`
+	Channel               string               `json:"channel,omitempty"`
+	ReleaseTag            string               `json:"release_tag"`
+	AssetSHA256           string               `json:"asset_sha256"`
+	Binaries              InstallBinaries      `json:"binaries"`
+	LicenseHint           string               `json:"license_hint"`
+	Redistributable       bool                 `json:"redistributable"`
+	LockPath              string               `json:"lock_path,omitempty"`
+	JournalID             string               `json:"journal_id,omitempty"`
+	DryRun                bool                 `json:"dry_run"`
+	AlreadyInstalled      bool                 `json:"already_installed,omitempty"`
+	RemovedOpposingTracks []string             `json:"removed_opposing_tracks,omitempty"`
+	SystemOverwrite       *SystemOverwriteInfo `json:"system_overwrite,omitempty"`
+}
+
+// SystemOverwriteInfo describes the result (or dry-run preview) of replacing
+// system-level ffmpeg/ffprobe/ffplay binaries under --overwrite-system-ffmpeg.
+type SystemOverwriteInfo struct {
+	TargetDir string   `json:"target_dir"`
+	Replaced  []string `json:"replaced,omitempty"`
+	BackedUp  []string `json:"backed_up,omitempty"`
+	BackupDir string   `json:"backup_dir,omitempty"`
+	JournalID string   `json:"journal_id,omitempty"`
+	DryRun    bool     `json:"dry_run,omitempty"`
 }
 
 // UpgradeData is the data object of `upgrade`.

@@ -279,7 +279,7 @@ func printCommandFlagsCompletion(cmd *urfave.Command, prefix string, used map[st
 }
 
 func filterRootFlagsForCompletion(cmd *urfave.Command, rootFlags []urfave.Flag) []urfave.Flag {
-	if !isCompletionCommand(cmd) && !isServeCommand(cmd) && !isClientCommand(cmd) {
+	if !isCompletionCommand(cmd) && !isServeCommand(cmd) && !isClientCommand(cmd) && !isMCPCommand(cmd) {
 		return rootFlags
 	}
 	allow := func(name string) bool {
@@ -325,3 +325,4 @@ func isCommandInSubtree(cmd *urfave.Command, rootName string) bool {
 func isCompletionCommand(cmd *urfave.Command) bool { return isCommandInSubtree(cmd, "completion") }
 func isServeCommand(cmd *urfave.Command) bool      { return isCommandInSubtree(cmd, "serve") }
 func isClientCommand(cmd *urfave.Command) bool     { return isCommandInSubtree(cmd, "client") }
+func isMCPCommand(cmd *urfave.Command) bool        { return isCommandInSubtree(cmd, "mcp") }

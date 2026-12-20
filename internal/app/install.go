@@ -36,6 +36,7 @@ type InstallRequest struct {
 	Timeout                   time.Duration
 	Proxy                     string
 	GitHubMirror              string
+	SpeedTest                 bool
 	CAPath                    string
 	DisableHTTP3              bool
 	Apply                     bool
@@ -45,6 +46,10 @@ type InstallRequest struct {
 	AllowNonfree              bool
 	AllowTrackSwitch          bool
 	DeferOpposingTrackCleanup bool
+	System                    bool
+	AuthorizeSystem           bool
+	OverwriteSystemFFmpeg     bool
+	SystemBinDir              string
 	Warn                      func(string)
 	Progress                  download.ProgressFactory
 	InstallProgress           install.ProgressFactory
@@ -57,6 +62,18 @@ type InstallRequest struct {
 func InstallRelease(ctx context.Context, req InstallRequest) (model.InstallData, error) {
 	if err := ValidateHostInstallTarget(req.Release.Target); err != nil {
 		return model.InstallData{}, err
+	}
+	if req.OverwriteSystemFFmpeg {
+		if _, err := install.ValidateSystemOverwriteGates(install.SystemOverwriteOptions{
+			DataRoot:        req.DataRoot,
+			TargetDir:       req.SystemBinDir,
+			System:          req.System,
+			AuthorizeSystem: req.AuthorizeSystem,
+			Force:           req.Force,
+			Apply:           req.Apply,
+		}); err != nil {
+			return model.InstallData{}, err
+		}
 	}
 	if req.Release.LicenseHint == "nonfree" || provider.IsNonfreeVariant(req.Release.Variant) {
 		if !req.AllowNonfree {
@@ -148,6 +165,22 @@ func InstallRelease(ctx context.Context, req InstallRequest) (model.InstallData,
 		}
 		installed.RemovedOpposingTracks = removed
 	}
+	if req.OverwriteSystemFFmpeg {
+		sourceBinDir := filepath.Join(installed.RootDir, "bin")
+		sysRes, sysErr := install.OverwriteSystemFFmpegTrio(ctx, install.SystemOverwriteOptions{
+			DataRoot:        req.DataRoot,
+			SourceBinDir:    sourceBinDir,
+			TargetDir:       req.SystemBinDir,
+			System:          req.System,
+			AuthorizeSystem: req.AuthorizeSystem,
+			Force:           req.Force,
+			Apply:           req.Apply,
+		})
+		if sysErr != nil {
+			return model.InstallData{}, sysErr
+		}
+		installed.SystemOverwrite = sysRes
+	}
 	return installed, nil
 }
 
@@ -206,6 +239,7 @@ func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, map
 		Timeout:             req.Timeout,
 		Proxy:               req.Proxy,
 		GitHubMirror:        req.GitHubMirror,
+		SpeedTest:           req.SpeedTest,
 		CAPath:              req.CAPath,
 		DisableHTTP3:        req.DisableHTTP3,
 		Warn:                req.Warn,

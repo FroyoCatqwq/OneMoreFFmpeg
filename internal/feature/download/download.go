@@ -50,7 +50,8 @@ type Options struct {
 	MaxAttempts  int // HTTP GET retry attempts per candidate URL (0 uses default 2; 1 disables retry)
 	Timeout      time.Duration
 	Proxy        string // optional http(s):// or socks5(h):// proxy URL
-	GitHubMirror string // auto (default), gh-proxy, off, or comma-separated https:// mirror URLs
+	GitHubMirror string // auto (default), fast, gh-proxy, off, or comma-separated https:// mirror URLs
+	SpeedTest    bool   // probe live GitHub mirrors + direct via Range throughput before downloading
 	CAPath       string // optional PEM bundle for private CA custom URLs
 	DisableHTTP3 bool   // disable opportunistic HTTP/3 (QUIC) fallback (also via OMF_DISABLE_HTTP3=1)
 	HTTPClient   *http.Client

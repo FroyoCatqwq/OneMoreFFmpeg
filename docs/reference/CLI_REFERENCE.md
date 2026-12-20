@@ -392,6 +392,7 @@ download and verify one pinned asset
 | `--dir` | — | download directory (absolute) |
 | `--max-bytes` | — | per-asset size limit |
 | `--min-speed` | — | minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) |
+| `--speed-test` | — | probe live GitHub mirrors and direct connection by real download throughput before downloading |
 
 ### `install`
 
@@ -409,6 +410,7 @@ extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dr
 | `--release` | — | offline release JSON (skips resolve) |
 | `--artifact` | — | downloaded archive path (absolute) |
 | `--min-speed` | — | minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) |
+| `--speed-test` | — | probe live GitHub mirrors and direct connection by real download throughput before downloading |
 | `--apply` | — | actually install and configure PATH/env (default is dry-run) |
 | `--force` | — | replace an existing install directory |
 | `--no-current` | — | do not update the current pointer (also skips env updates) |
@@ -419,6 +421,7 @@ extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dr
 | `--no-shell-rc` | — | do not update shell profiles on POSIX |
 | `--system` | — | write system-level environment scope (requires Administrator/root) |
 | `--authorize-system` | — | permit system-scope dry-run preview when not elevated |
+| `--overwrite-system-ffmpeg` | — | replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) |
 
 ### `env`
 
@@ -509,6 +512,7 @@ upgrade managed FFmpeg to the latest release (deletes old version unless --save-
 | `--release` | — | offline release JSON (skips online resolve) |
 | `--artifact` | — | downloaded archive path (absolute) |
 | `--min-speed` | — | minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) |
+| `--speed-test` | — | probe live GitHub mirrors and direct connection by real download throughput before downloading |
 | `--emit-trio-lock` | — | write ffmpeg-trio.lock inside the new install directory |
 | `--no-env` | — | skip PATH, variable, shim and shell rc refresh |
 | `--no-path` | — | do not modify PATH during environment refresh |
@@ -516,6 +520,7 @@ upgrade managed FFmpeg to the latest release (deletes old version unless --save-
 | `--no-shell-rc` | — | do not update shell profile on Unix |
 | `--system` | — | write system environment scope (requires elevation) |
 | `--authorize-system` | — | permit system-scope dry-run preview when not elevated |
+| `--overwrite-system-ffmpeg` | — | replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) |
 
 ### `one-key-install-ffmpeg`
 
@@ -535,6 +540,7 @@ resolve, download, install FFmpeg and configure environment in one command
 | `--release` | — | offline release JSON (skips resolve) |
 | `--artifact` | — | downloaded archive path (absolute) |
 | `--min-speed` | — | minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) |
+| `--speed-test` | — | probe live GitHub mirrors and direct connection by real download throughput before downloading |
 | `--force` | — | replace an existing install directory |
 | `--emit-trio-lock` | — | write ffmpeg-trio.lock inside the install directory |
 | `--dry-run` | — | preview changes without downloading, installing, or modifying environment |
@@ -544,6 +550,7 @@ resolve, download, install FFmpeg and configure environment in one command
 | `--no-shell-rc` | — | do not update shell profile on Unix |
 | `--system` | — | write system environment scope (requires elevation) |
 | `--authorize-system` | — | permit system-scope dry-run preview when not elevated |
+| `--overwrite-system-ffmpeg` | — | replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) |
 
 ### `one-key-uninstall-ffmpeg`
 
@@ -655,4 +662,16 @@ Execute a OneMoreFFmpeg command on the server (pass args after --)
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--stream` | — | server-stream live NDJSON frames over /omf.v2.Service/ExecStream |
+
+### `mcp`
+
+[EXPERIMENTAL] Read-only Model Context Protocol (MCP) server for AI assistants
+
+#### `mcp serve`
+
+[EXPERIMENTAL] Run read-only MCP server over stdio (JSON-RPC 2.0 NDJSON; stdout is protocol-only)
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `--request-timeout` | `60s` | per-tool execution timeout (Go duration, e.g. 30s, 2m) |
 

@@ -3,7 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,6 +40,7 @@ func downloadCommand() *urfave.Command {
 		&urfave.StringFlag{Name: "dir", Usage: "download directory (absolute)"},
 		&urfave.Int64Flag{Name: "max-bytes", Usage: "per-asset size limit"},
 		&urfave.Int64Flag{Name: "min-speed", Usage: "minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables)"},
+		&urfave.BoolFlag{Name: "speed-test", Usage: "probe live GitHub mirrors and direct connection by real download throughput before downloading"},
 	)
 	return &urfave.Command{
 		Name:  "download",
@@ -122,6 +124,7 @@ func downloadCommand() *urfave.Command {
 				Timeout:             timeout,
 				Proxy:               netCfg.Proxy,
 				GitHubMirror:        netCfg.GitHubMirror,
+				SpeedTest:           cmd.Bool("speed-test"),
 				CAPath:              netCfg.CAPath,
 				DisableHTTP3:        !netCfg.HTTP3Enabled(),
 				Warn:                warnToStderr(ctx),
@@ -149,8 +152,8 @@ func loadReleaseFile(path string) (model.Release, error) {
 	raw = normalizeJSONInput(raw)
 	// Accept either a raw release object or a `resolve --output-format json` v2 envelope.
 	var envelope struct {
-		Schema string          `json:"schema"`
-		Data   json.RawMessage `json:"data"`
+		Schema string         `json:"schema"`
+		Data   jsontext.Value `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err == nil && strings.HasPrefix(envelope.Schema, "omf.") && len(envelope.Data) > 0 {
 		raw = envelope.Data

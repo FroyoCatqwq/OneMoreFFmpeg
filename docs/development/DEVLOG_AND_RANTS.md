@@ -579,6 +579,24 @@
 
 ---
 
+## v1.4.0-pre10 — 大功能冻结：MCP stdio、Zstd/L1 缓存、原生 CBOR RawPayload 与全仓 encoding/json/v2 迁移
+
+### 遇到的艰难与问题
+1. **大功能收口前的全量审计隐患**：在完成子包拆分、Zstd/L1 缓存池、MCP stdio 服务端与原生 CBOR `RawPayload` 四步大改造后，逐文件审计发现 4 处细节问题：`pkg/rpcclient` 在 `MaxRetries == 0` 路径未解包内部 `transientTransportError`；`server_engine.go` NDJSON 帧序列化报错被静默忽略；RPC 端 `validateRPCInputPath` 漏了 `smb://`/`cifs://`/UNC 路径拦截（MCP 端已拦）；仓库根目录还残留了临时输出文件 `half-owner-reduce`。
+2. **`encoding/json` v1 → `encoding/json/v2` 的隐性语义陷阱**：全仓剩余 37 个生产文件切向 Go 1.27 原生 `encoding/json/v2` 时，有两个容易踩坑的语义差异——v2 默认不对 `map` 键排序（会影响 `capabilities/cache.go` 里用 `json.Marshal(warning.Details)` 生成的去重键稳定性），且默认区分字段大小写（外部 `system_profiler` JSON 需保留宽容度）；同时 `server_http.go` 若先 `Marshal` 再 `w.Write` 会触发 `gosec` G705 污点告警。
+3. **动态镜像源实测翻车与硬编码陷阱**：实测发现 `git.hiwiki.org/zh-CN/mirrors` 挂在阿里云 ESA 后不管客户端有没有传 `Accept-Encoding: br` 都强制吐 Brotli，Go `net/http` 只自动解 `gzip` 导致直接解析失败；老 `api.akams.cn/github` 域名已经 DNS 挂掉，活站 `https://github.akams.cn/` 是 Next.js 静态应用，镜像列表藏在 `/_next/static/chunks/*.js` 里；而之前写死兜底的 `gh-proxy.com`/`gh-proxy.org` 实测速度反而比直连还慢。
+
+### 怎么修的
+- **全仓生产代码 100% 迁移至 `encoding/json/v2` + `encoding/json/jsontext`**：37/37 个生产 Go 文件彻底移除 `encoding/json` v1 导入；借助 Go 1.27 中 `json.RawMessage` 与 `jsontext.Value` 的类型别名等价特性，`pkg/rpcclient` 对外 API 零破坏兼容；`warningKey` 显式加 `json.Deterministic(true)`，`probe_darwin_parse.go` 显式加 `json.MatchCaseInsensitiveNames(true)`，`raw_payload.go` / `client_raw.go` 改用 `jsontext.NewDecoder` 原生解析 64 位精确整数并拦截重复键与超深嵌套，`/healthz` 改用 `json.MarshalWrite` 保持 `golangci-lint` 0 issues。
+- **彻底动态化镜像发现 + 真实吞吐测速 + 受控系统三件套覆盖**：引入纯 Go 的 `andybalholm/brotli v1.3.0` 解码 Hiwiki（71 节点），动态解析 Akams Next.js Chunk（86 节点，合并去重 94 活节点）并清空硬编码 `DefaultGitHubMirrors`；新增 `--speed-test`（128 KiB Range GET 真实吞吐测速选优）与 `--overwrite-system-ffmpeg`（强制 `--system --authorize-system` + OS 提权校验 + Journal 备份回滚 + 受保护目录需 `--force`）。
+- **一次性修复 4 处审计缺陷并进入功能冻结**：统一解包 `transientTransportError`、补全 NDJSON 序列化错误处理、对齐 RPC 与 MCP 的 UNC/SMB/CIFS 拦截并补充回归测试、删除 `half-owner-reduce`，同步刷新 `omf-docgen` / `cog` 文档并在 `CHANGELOG.md` 声明自 `v1.4.0-pre10` 起进入大功能冻结。
+
+### 想骂 / 看啥不爽
+- **Go 1.27 把 `encoding/json.RawMessage` 直接做成 `jsontext.Value` 的类型别名真是神来之笔**，本来还担心公开包 `pkg/rpcclient.Caller.CallRaw` 改签名会破坏下游，结果编译器直接报“duplicate case”提醒我俩是同一个类型——顺理成章把全仓生产代码 v1 彻底清零！
+- **某些 CDN（点名阿里云 ESA）你明明没在请求头里声明支持 `br`，它还理直气壮给你硬塞 `Content-Encoding: br`！** 还好引入纯 Go 的 `andybalholm/brotli` 之后一行 `brotli.NewReader` 直接拿下，顺便把老硬编码镜像站一锅端了。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

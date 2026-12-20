@@ -7,6 +7,7 @@ require (
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/alitto/pond/v2 v2.7.3
+	github.com/andybalholm/brotli v1.3.0
 	github.com/antchfx/htmlquery v1.4.0
 	github.com/asticode/go-astisub v0.45.0
 	github.com/dustin/go-humanize v1.1.0

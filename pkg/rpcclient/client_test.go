@@ -3,7 +3,6 @@ package rpcclient_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -37,7 +36,7 @@ func TestParseEndpointAndCodecs(t *testing.T) {
 	sample := rpcclient.ExecResult{
 		ExitCode:   0,
 		Format:     "json",
-		Payload:    json.RawMessage(`{"ok":true,"schema":"omf.version/v2"}`),
+		Payload:    rpcclient.RawPayload(`{"ok":true,"schema":"omf.version/v2"}`),
 		DurationMS: 7,
 	}
 	for _, codec := range rpcclient.ConnectCodecs() {
@@ -120,7 +119,7 @@ func TestClientStreamFramesIteratorEarlyBreak(t *testing.T) {
 				`{"type":"item","seq":3}`,
 				`{"type":"end","seq":4}`,
 			} {
-				if err := stream.Send(&rpcclient.StreamFrameMessage{Frame: json.RawMessage(raw)}); err != nil {
+				if err := stream.Send(&rpcclient.StreamFrameMessage{Frame: rpcclient.RawPayload(raw)}); err != nil {
 					return err
 				}
 			}

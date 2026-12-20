@@ -223,5 +223,19 @@ func TestRPCCBORCallRawNoBase64TypedNDJSONAndInstallationID(t *testing.T) {
 		require.Equal(t, "ndjson", pfRes.Format)
 		require.NotEmpty(t, pfRes.Frames)
 		require.Equal(t, "inst-custom-pf", seenPreflightInstID)
+
+		// 5. Preflight rejects UNC/SMB/CIFS network paths to prevent SSRF / NTLM hash leaks.
+		for _, blockedInput := range []string{
+			`\\127.0.0.1\share\sample.mp4`,
+			`//127.0.0.1/share/sample.mp4`,
+			`smb://files.example/share/sample.mp4`,
+			`cifs://files.example/share/sample.mp4`,
+		} {
+			_, blockErr := cl.Preflight(t.Context(), rpcclient.PreflightParams{
+				Codecs: "libx264",
+				Input:  blockedInput,
+			})
+			require.Error(t, blockErr, "wireCodec=%s: expected blocked input %q", wireCodec, blockedInput)
+		}
 	}
 }

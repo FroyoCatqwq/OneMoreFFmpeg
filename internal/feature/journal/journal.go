@@ -6,7 +6,8 @@ import (
 	"cmp"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -83,7 +84,7 @@ func Write(dir string, record Record) error {
 		}
 	}
 	record.UpdatedAt = now
-	payload, err := json.MarshalIndent(record, "", "  ")
+	payload, err := json.Marshal(record, jsontext.WithIndent("  "))
 	if err != nil {
 		return apperrors.New(apperrors.E6005, "journal cannot be encoded").WithCause(err.Error())
 	}

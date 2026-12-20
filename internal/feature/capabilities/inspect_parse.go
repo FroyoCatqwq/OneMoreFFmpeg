@@ -1,10 +1,10 @@
 package capabilities
 
 import (
-	"strconv"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities/checkargs"
 	"github.com/mattn/go-shellwords"
 )
 
@@ -31,16 +31,6 @@ var knownFilterOptionRefs = map[string]knownFilterOptionRef{
 	"force_style":                 {filters: []string{"subtitles"}, example: "subtitles=sub.srt:force_style='FontSize=24'"},
 	"exact":                       {filters: []string{"crop"}, example: "crop=640:480:0:0:exact=1"},
 	"keep_aspect":                 {filters: []string{"crop"}, example: "crop=640:480:0:0:keep_aspect=1"},
-}
-
-// knownNoValueFlags lists common standalone FFmpeg boolean flags that do not
-// consume a following positional argument.
-var knownNoValueFlags = map[string]bool{
-	"-y": true, "-n": true, "-vn": true, "-an": true, "-sn": true, "-dn": true,
-	"-re": true, "-nostdin": true, "-hide_banner": true, "-nostats": true,
-	"-shortest": true, "-copyts": true, "-start_at_zero": true, "-bitexact": true,
-	"-ignore_unknown": true, "-copy_unknown": true, "-stats": true, "-benchmark": true,
-	"-report": true, "-accurate_seek": true, "-noaccurate_seek": true,
 }
 
 // ============================================================================
@@ -132,7 +122,7 @@ func pairInspectTokens(tokens []string) ([]parsedInspectPair, error) {
 			i++
 		} else {
 			i++
-			if !knownNoValueFlags[strings.ToLower(flagTok)] && i < len(tokens) && !isFFmpegFlagToken(tokens[i]) {
+			if !checkargs.KnownNoValueFlags[strings.ToLower(flagTok)] && i < len(tokens) && !checkargs.IsFFmpegFlagToken(tokens[i]) {
 				val, hasVal = tokens[i], true
 				raw = flagTok + " " + val
 				i++
@@ -141,16 +131,6 @@ func pairInspectTokens(tokens []string) ([]parsedInspectPair, error) {
 		pairs = append(pairs, parsedInspectPair{Raw: raw, Flag: flagTok, Value: val, HasValue: hasVal})
 	}
 	return pairs, nil
-}
-
-// isFFmpegFlagToken reports whether tok looks like an FFmpeg CLI option rather
-// than a negative numeric value such as `-1` or `-99.5`.
-func isFFmpegFlagToken(tok string) bool {
-	if !strings.HasPrefix(tok, "-") || len(tok) < 2 {
-		return false
-	}
-	_, err := strconv.ParseFloat(tok, 64)
-	return err != nil
 }
 
 // SplitFiltergraph parses an FFmpeg filtergraph string into chains (`;`),

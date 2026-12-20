@@ -117,18 +117,18 @@ func startDualStackFaultProxy(t *testing.T, upstreamHostPort string, udpDropRate
 		pc net.PacketConn
 		ln net.Listener
 	)
-	for range 16 {
-		p, uerr := net.ListenPacket("udp", "127.0.0.1:0")
-		if uerr != nil {
+	for range 64 {
+		l, lerr := net.Listen("tcp", "127.0.0.1:0")
+		if lerr != nil {
 			continue
 		}
-		l, lerr := net.Listen("tcp", p.LocalAddr().String())
-		if lerr == nil {
-			pc = p
+		p, uerr := net.ListenPacket("udp", l.Addr().String())
+		if uerr == nil {
 			ln = l
+			pc = p
 			break
 		}
-		_ = p.Close()
+		_ = l.Close()
 	}
 	require.NotNil(t, pc, "failed to allocate dual-stack proxy port")
 	require.NotNil(t, ln, "failed to allocate dual-stack TCP proxy port")

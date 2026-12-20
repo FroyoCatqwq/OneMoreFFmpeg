@@ -1,6 +1,6 @@
 package model
 
-import "encoding/json"
+import "encoding/json/v2"
 
 // ProviderSummary is one row of `provider list`.
 type ProviderSummary struct {
