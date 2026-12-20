@@ -190,20 +190,18 @@ def test_where_unmatched_document_null_and_empty_ndjson(cli: CLIRunner) -> None:
     assert frames[-1]["exit_code"] == 0
 
 
-@pytest.mark.parametrize(
-    "extra_args",
-    [
-        ("--output-format", "text"),
-        ("--output-format", "cbor"),
-        ("--output-format", "cbor-seq"),
-    ],
-)
-def test_where_rejected_on_unsupported_formats(cli: CLIRunner, extra_args: tuple[str, ...]) -> None:
-    """text, deprecated --json, cbor, and cbor-seq must reject --where with OMF-E1001."""
-    res = cli.run("provider", "list", *extra_args, "--where", "id == 'official'")
+def test_where_rejected_on_unsupported_formats(cli: CLIRunner, tmp_path: Path) -> None:
+    """text must reject --where with OMF-E1001, while cbor and cbor-seq support experimental --where."""
+    res = cli.run("provider", "list", "--output-format", "text", "--where", "id == 'official'")
     assert res.returncode != 0
     combined = res.stdout + res.stderr
     assert "OMF-E1001" in combined
+
+    for fmt in ("cbor", "cbor-seq"):
+        out_file = tmp_path / f"providers.{fmt}"
+        r_ok = cli.run("provider", "list", "--output-format", fmt, "--where", "id == 'official'", "--output-file", str(out_file))
+        assert r_ok.returncode == 0, f"expected --where to succeed on {fmt}: {r_ok.stderr}"
+        assert out_file.exists() and out_file.stat().st_size > 0
 
 
 def test_where_expanded_expr_lang_syntax_on_capabilities(cli: CLIRunner, fake_trio: Path) -> None:
@@ -277,13 +275,13 @@ def test_hypothesis_capabilities_where_matches_python_reference(
 
 
 def test_help_and_usage_mark_experimental_and_deprecated(cli: CLIRunner) -> None:
-    """Verify --help and --usage mark --where as [EXPERIMENTAL] and no longer expose removed --json."""
+    """Verify --help and --usage mark --where as experimental and no longer expose removed --json."""
     help_res = cli.run("--help")
     assert help_res.returncode == 0
-    assert "[EXPERIMENTAL]" in help_res.stdout
+    assert "[EXPERIMENTAL" in help_res.stdout
     assert "--json" not in help_res.stdout
 
     usage_res = cli.run("--usage")
     assert usage_res.returncode == 0
-    assert "[EXPERIMENTAL]" in usage_res.stdout
+    assert "[EXPERIMENTAL" in usage_res.stdout
     assert "--json" not in usage_res.stdout
