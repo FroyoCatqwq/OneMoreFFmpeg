@@ -63,9 +63,9 @@ def _is_volatile_field(key: str) -> bool:
     k = key.lower()
     if k in {"timestamp", "time", "now", "uptime", "request_id", "trace_id", "pid"}:
         return True
-    if k.endswith(("_at", "_timestamp", "_ms", "_ns", "_us", "_sec", "_secs", "_seconds")):
+    if k.endswith(("_at", "_timestamp", "_ms", "_ns", "_us", "_sec", "_secs", "_seconds", "_percent", "_pct")):
         return True
-    if k.startswith(("duration", "elapsed", "latency", "uptime")):
+    if k.startswith(("duration", "elapsed", "latency", "uptime", "available_", "free_", "used_", "usage_", "load_")):
         return True
     return False
 

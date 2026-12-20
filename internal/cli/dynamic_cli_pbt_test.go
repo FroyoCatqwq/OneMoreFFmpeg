@@ -333,12 +333,12 @@ func isVolatileDocumentField(key string) bool {
 	case "timestamp", "time", "now", "uptime", "request_id", "trace_id", "pid":
 		return true
 	}
-	for _, suffix := range []string{"_at", "_timestamp", "_ms", "_ns", "_us", "_sec", "_secs", "_seconds"} {
+	for _, suffix := range []string{"_at", "_timestamp", "_ms", "_ns", "_us", "_sec", "_secs", "_seconds", "_percent", "_pct"} {
 		if strings.HasSuffix(k, suffix) {
 			return true
 		}
 	}
-	for _, prefix := range []string{"duration", "elapsed", "latency", "uptime"} {
+	for _, prefix := range []string{"duration", "elapsed", "latency", "uptime", "available_", "free_", "used_", "usage_", "load_"} {
 		if strings.HasPrefix(k, prefix) {
 			return true
 		}
