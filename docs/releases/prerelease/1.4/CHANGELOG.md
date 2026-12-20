@@ -4,6 +4,27 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [1.4.0-pre6] - 2026-12-19
+
+### 新增（Added）
+- **RPC 与网络通信专项强化测试（`internal/rpc/server_protocol_edge_test.go`、`test/e2e/test_rpc_network_and_probing_e2e.py`）**：
+  - 补齐 HTTP 方法与 CORS 防护（`GET /rpc` 返回 `405` + `Allow: POST`、`POST /healthz` 返回 `405`、`OPTIONS` 返回 `204`）、JSON-RPC 2.0 Notification（单条与纯通知 Batch 返回 `204`，混合 Batch 静默跳过通知）、Batch 边界（空数组 `[]` 返回 `400`、`64` 条通过、`65` 条超限拦截）、单次请求 `timeout_ms` 超时取消与并发槽位回收、`/stream` 畸形 JSON（`400`）与超大请求体（`413`）拒绝、以及 `ParseEndpoint` 非法地址校验。
+  - 新增真实二进制 E2E：验证 `serve` + `client exec --stream` 端到端链路、`omf.exec` / `/stream` 远程执行 `capabilities common-args` 与 `preflight`，以及 `--github-mirror` 明文协议与 `--proxy` 非法地址拦截。
+- **`capabilities common-args` / `check-args` / `preflight` 专项深化测试**：
+  - 覆盖 `capabilities common-args` 参数交集矩阵（单参数 `-crf`、OR 组 `[-bufsize|-crf]`、AND 组 `[-bufsize,-crf]`、NDJSON + `--limit`、空段拒收）、`capabilities check-args` 并发 `--static-only`（含 Unicode/空格路径与 NDJSON），以及 `preflight` 定向编解码/滤镜/封装格式（`--format mp4`）/字幕模式（`--subtitle-mode`）/`--where` 过滤与负例边界。
+- **代码健康度、许可证一致性与文档生成测试门禁**：
+  - 新增 Go AST 代码可维护性棘轮门禁（`internal/core/contracts/code_health_test.go`，审计 276 个非测试 Go 文件 / 1,639 个函数）与自动化许可证一致性门禁（`internal/core/contracts/license_sync_test.go`，校验 47 个 `go.mod` 直接依赖与 `THIRD_PARTY_NOTICES.md` / `third_party/licenses/` 同步，并补齐 5 份缺失许可证）。
+  - 新增 `cmd/omf-docgen/main_test.go` 与 2 个 Go Fuzzer（`FuzzDynamicWhereExpression`、`FuzzRPCRequestDecodeAndDispatch`，全仓达 11 个 fuzz 目标），均已接入 `.github/workflows/e2e.yml`。
+- **CLI 参数分组面向对象重构与零硬编码动态 PBT 全量覆盖**：
+  - 基于 Go 1.27 `iter.Seq` + `FlagGroup`/`FlagSet` 移除 25 处子命令对全局 `--no-cache` 的重复声明，将 `--scan`/`--recursive`/`--max-depth` 收口为 `detect` 专属，重写 `omf-docgen` 自动折叠父子继承参数。
+  - 在 Go `rapid` 与 Python `Hypothesis` + `Faker` 中落地零硬编码递归 `--where` AST 生成器，覆盖全部 55 个可见命令与 476 个参数槽位。
+
+### 修复与清理（Fixed & Cleaned Up）
+- 清理两处遗留的 v1.3 NDJSON 占位测试（`audit_contract_test.go`、`test_audit_matrix_e2e.py`），全面对齐 v2 契约。
+
+### 文档（Docs）
+- 更新 `docs/development/E2E_TESTING.md`、`test/README.md`（共 29 个 pytest 模块）与 `docs/development/DEVLOG_AND_RANTS.md`，补充动态属性测试实测输入/输出、专项 RPC/探测测试与工程门禁说明。
+
 ## [1.4.0-pre5] - 2026-12-19
 
 ### 新增（Added）

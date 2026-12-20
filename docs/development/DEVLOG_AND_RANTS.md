@@ -521,6 +521,24 @@
 
 ---
 
+## v1.4.0-pre6 — 工程质量棘轮门禁、RPC 协议边界与探测能力专项深测
+
+### 遇到的艰难与问题
+1. **代码规模膨胀与隐性技术债**：随着功能增多，单文件行数、函数体长度和圈复杂度容易在不知不觉中失控；同时 `go.mod` 新增了 5 个测试/工具依赖，但对应的第三方许可证文件没有自动同步校验，容易在发版前漏掉合规项。
+2. **两处 v1.3 遗留测试与两个测试盲区**：`audit_contract_test.go` 与 `test_audit_matrix_e2e.py` 还留着 v1.3 时期的 NDJSON 占位逻辑；同时 `cmd/omf-docgen` 和动态 `--where` / RPC 解码路径缺少专门的单测与 fuzz 覆盖。
+3. **RPC 边界协议与三大高频探测命令还不够“虐”**：`serve`/`client` 的 JSON-RPC 2.0 Notification（`204`）、64/65 条 Batch 临界点、`timeout_ms` 超时回收槽位、`/stream` 畸形/超大请求体防护，以及 `capabilities common-args`（OR/AND 组合组）、`check-args`（并发 Unicode 路径）和 `preflight`（定向编解码/封装/字幕/`--where`）都需要端到端高压实测。
+
+### 怎么修的
+- **工程门禁一次补齐**：新增基于 Go AST 的 `code_health_test.go` 棘轮门禁（一次扫描 276 个 Go 文件、1,639 个函数）与 `license_sync_test.go`（强校验 47 个直接依赖与 `THIRD_PARTY_NOTICES.md`、`third_party/licenses/` 一一对应），补齐 5 份缺失许可证并全部接入 CI。
+- **清旧债 + 补盲区**：彻底清理 v1.3 占位测试，新增 `cmd/omf-docgen/main_test.go` 以及 `FuzzDynamicWhereExpression`、`FuzzRPCRequestDecodeAndDispatch` 两个 Fuzzer（全仓 11 个 fuzz 目标）。
+- **专项加压 RPC、网络策略与能力/预检探测**：新增 `internal/rpc/server_protocol_edge_test.go` 与 `test/e2e/test_rpc_network_and_probing_e2e.py`（全仓增至 29 个 pytest 模块），覆盖 HTTP 方法/CORS、Notification、Batch 64/65 边界、`timeout_ms` 取消与槽位释放、`/stream` 防护、`--github-mirror`/`--proxy` 负例拦截，以及 `common-args`/`check-args`/`preflight` 全矩阵 E2E。
+
+### 想骂 / 看啥不爽
+- **`uv run --project test/e2e` 的环境坑**：本地直接跑 `--project` 会落回根目录 `.venv` 导致缺 `httpx`，必须显式 `--with-requirements test/e2e/requirements.txt` 才稳——顺手记进工作流备忘，省得下次再踩。
+- **这次发 `pre6` 前老老实实先把 `DEVLOG_AND_RANTS.md` 和 `CHANGELOG.md` 写齐了**，总算没再被提醒忘更新日志！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：
