@@ -6,6 +6,29 @@
 >
 > **功能冻结声明（Feature Freeze）**：自 **`v1.4.0-pre10`** 起，`v1.4` 系列进入**大功能冻结**阶段；后续 `v1.4.0-pre*` 预览版仅接收安全漏洞修复、Bug 修复、稳定性/回归测试补强与文档勘误，不再引入新的大功能。
 
+## [1.4.0-pre11] - 2026-12-20（安全加固、依赖升级与 openEuler 20.03 实测修复）
+
+> 本版本处于 `v1.4` 大功能冻结期（Feature Freeze），专注安全审计加固、边界 Bug 修复、依赖升级与最低基线实机验证。
+
+### 修复（Fixed）
+- **修复 `one-install --system --authorize-system --overwrite-system-ffmpeg --dry-run` 误报 `OMF-E5009`**：
+  - 在 `--dry-run` 预览阶段，由于归档尚未实际下载与解压，目标 `apps/.../<hash>/bin` 目录尚不存在；现改为在 dry-run 模式下自动回退返回预期三件套列表（`ffmpeg`/`ffprobe`/`ffplay`）的预览结果，同时保留 `--apply` 阶段的严格源二进制校验。
+  - 补充单元测试 `TestOverwriteSystemFFmpegTrioDryRunWithoutExtractedSource`。
+
+### 安全加固与工程质量（Security & Quality）
+- **取消 `.golangci.yml` 中的宽泛 `gosec` 全局排除**：
+  - 移除 `G103|G104|G115|G204|G301|G302|G304|G306|G702|G703` 统一屏蔽规则，改为全仓三端（Linux / Windows / macOS）逐条审计。
+  - **权限收紧（真实安全加固）**：`serve` Unix Domain Socket 权限由 `0o666` 收紧为 **`0o600`**、目录由 `0o755` 收紧为 **`0o700`**（仅限当前用户进程连接）；`<data-root>` 目录统一收紧为 **`0o750`**，状态/配置/下载临时文件统一收紧为 **`0o600`**。
+  - **整型溢出防护（`G115`）**：修复 14 处整型转换（权限掩码、PID/FD `math.MaxInt32` 边界校验、`uint32` 缓冲区常量、负值钳位与 darwin `EPIPE` 直接比对）。
+  - **细粒度排除与 CI 审计清单**：必要例外全部改为带原因的行内 `// #nosec <规则> -- <原因>`（`G103` 严格限定至 4 个 Win32 FFI 文件），并在 CI 新增 `security exclusion inventory (gosec & #nosec)` 门禁，输出完整排除清单并拦截无原因的 `#nosec`。
+- **修复 `.dockerignore` 路径不一致与 CI 卫生检查**：
+  - 将误写的 `tests/e2e/results/` 统一为 `test/e2e/results/`，补齐 `site/`、`.cache/`、`**/__pycache__/`、`**/.pytest_cache/`、`*.pyc` 等忽略项，并在 CI 新增 `Docker context & .dockerignore hygiene check` 门禁。
+
+### 依赖与文档（Dependencies & Docs）
+- 升级 Go 直接依赖 `github.com/quic-go/quic-go` 至 **`v0.67.0`**，同步刷新主模块与 `test/containers` 间接依赖及 `THIRD_PARTY_NOTICES.md`。
+- 同步更新 `SECURITY.md`（受支持版本 `v1.3.5` + `v1.4.0-pre11` 及最新安全边界）与项目主 `README.md`（对齐最新文档结构）。
+- 完成最低基线环境 **openEuler 20.03 (LTS-SP4)**（`Linux 4.19`、`glibc 2.28`、`x86-64-v2`、1.4 GiB RAM）实机全链路验证（`one-install --speed-test`、`0750/0600/0700` 权限实测、`preflight`、`serve` UDS、`mcp serve`、`completion`、`one-uninstall`）。
+
 ## [1.4.0-pre10] - 2026-12-20（大功能冻结 / Feature Freeze）
 
 > **重要提醒（Feature Freeze）**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，大特性与大功能正式冻结！

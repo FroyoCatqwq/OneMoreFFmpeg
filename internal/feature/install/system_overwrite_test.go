@@ -119,3 +119,39 @@ func TestOverwriteSystemFFmpegTrioBacksUpAndReplaces(t *testing.T) {
 		require.Equal(t, "OLD-"+name, string(gotBak))
 	}
 }
+
+func TestOverwriteSystemFFmpegTrioDryRunWithoutExtractedSource(t *testing.T) {
+	dataRoot := t.TempDir()
+	sysDir := t.TempDir()
+	missingSrcDir := filepath.Join(dataRoot, "apps", "official", "latest", "not-extracted-yet", "bin")
+
+	preview, err := OverwriteSystemFFmpegTrio(context.Background(), SystemOverwriteOptions{
+		DataRoot:        dataRoot,
+		SourceBinDir:    missingSrcDir,
+		TargetDir:       sysDir,
+		System:          true,
+		AuthorizeSystem: true,
+		Apply:           false,
+		IsElevated:      func() bool { return false },
+	})
+	require.NoError(t, err)
+	require.True(t, preview.DryRun)
+	require.Equal(t, filepath.Clean(sysDir), preview.TargetDir)
+	require.Equal(t, []string{
+		executableName("ffmpeg"),
+		executableName("ffprobe"),
+		executableName("ffplay"),
+	}, preview.Replaced)
+
+	_, err = OverwriteSystemFFmpegTrio(context.Background(), SystemOverwriteOptions{
+		DataRoot:        dataRoot,
+		SourceBinDir:    missingSrcDir,
+		TargetDir:       sysDir,
+		System:          true,
+		AuthorizeSystem: true,
+		Apply:           true,
+		IsElevated:      func() bool { return true },
+	})
+	require.Error(t, err)
+	require.Equal(t, apperrors.E5009, apperrors.From(err).Code)
+}

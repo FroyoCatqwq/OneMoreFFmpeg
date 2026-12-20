@@ -88,6 +88,27 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 		return nil, apperrors.New(apperrors.E7005, "data root is required for system overwrite backup journal")
 	}
 
+	if !opts.Apply {
+		names := make([]string, 0, len(systemTrioNames))
+		if sources, srcErr := collectTrioSources(opts.SourceBinDir); srcErr == nil {
+			for _, s := range sources {
+				names = append(names, s.exeName)
+			}
+		} else {
+			// During `one-install --dry-run`, the archive has not been extracted yet,
+			// so SourceBinDir does not exist on disk. Return the planned trio list
+			// instead of failing dry-run with OMF-E5009.
+			for _, base := range systemTrioNames {
+				names = append(names, executableName(base))
+			}
+		}
+		return &model.SystemOverwriteInfo{
+			TargetDir: targetDir,
+			Replaced:  names,
+			DryRun:    true,
+		}, nil
+	}
+
 	sources, err := collectTrioSources(opts.SourceBinDir)
 	if err != nil {
 		return nil, err
@@ -95,14 +116,6 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 	names := make([]string, 0, len(sources))
 	for _, s := range sources {
 		names = append(names, s.exeName)
-	}
-
-	if !opts.Apply {
-		return &model.SystemOverwriteInfo{
-			TargetDir: targetDir,
-			Replaced:  names,
-			DryRun:    true,
-		}, nil
 	}
 
 	// #nosec G301 -- system binary directory (e.g. /usr/local/bin) must remain 0o755

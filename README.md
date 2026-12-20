@@ -5,7 +5,7 @@
 集 FFmpeg **发现校验、动态镜像测速下载、版本化安装、多 Shell 环境/补全管理、19 项能力探测（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检、Connect-RPC v2 远程服务与 MCP AI 代理工具**于一体。
 
 - **当前稳定版**：`v1.3.5`（`stable` 分支）
-- **最新预览版**：`v1.4.0-pre10`（`master` 分支 · **大功能冻结**）
+- **最新预览版**：`v1.4.0-pre11`（`master` 分支 · **大功能冻结**）
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 - **下载与变更**：[GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) · [版本变更总索引](docs/releases/CHANGELOG.md)
 
@@ -25,19 +25,19 @@
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.0-pre10` 为例，稳定版替换为 `v1.3.5`），校验 `SHA256SUMS.txt` 后执行一键安装：
+从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.0-pre11` 为例，稳定版替换为 `v1.3.5`），校验 `SHA256SUMS.txt` 后执行一键安装：
 
 ```bash
 # Linux (amd64 / arm64) 或 macOS 14+ (darwin-arm64)
-chmod +x one-more-ffmpeg-v1.4.0-pre10-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 one-install --speed-test
-./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 completion install
+chmod +x one-more-ffmpeg-v1.4.0-pre11-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre11-linux-amd64 one-install --speed-test
+./one-more-ffmpeg-v1.4.0-pre11-linux-amd64 completion install
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / PowerShell 7+)
-.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe one-install --speed-test
-.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe completion install
+.\one-more-ffmpeg-v1.4.0-pre11-windows-amd64.exe one-install --speed-test
+.\one-more-ffmpeg-v1.4.0-pre11-windows-amd64.exe completion install
 ```
 
 **关闭当前终端并打开新终端**后，即可直接使用 `ffmpeg` 与 `one-more-ffmpeg`：
