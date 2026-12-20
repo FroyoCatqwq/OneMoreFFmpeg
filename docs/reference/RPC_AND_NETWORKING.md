@@ -101,7 +101,7 @@ one-more-ffmpeg serve --listen http://0.0.0.0:9455 --insecure-http
 ```json
 {
   "protocol": "omf.rpc/v2",
-  "version": "1.4.0-pre6",
+  "version": "1.4.0-pre7",
   "transport": "https",
   "endpoint": "https://127.0.0.1:54321",
   "protocols": ["h3", "h2", "http/1.1"],

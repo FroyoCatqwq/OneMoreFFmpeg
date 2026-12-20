@@ -3,7 +3,7 @@
 OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支）。
 
 - **当前稳定版**：`v1.3.5`
-- **最新预览开发（`master`）**：`v1.4.0-pre6+`
+- **最新预览版（`master`）**：`v1.4.0-pre7`
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 
 文档按详略分为两类：

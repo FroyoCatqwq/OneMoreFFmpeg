@@ -514,7 +514,7 @@ one-more-ffmpeg provider list --output-format json --detail full --where "id == 
 | `validate` / `doctor` / `version` / `env status` | 按对应命令实际 JSON 顶层或项字段动态绑定 | `ok == false`、`os == 'windows' && version startsWith '1.4'`、`path_contains_current` |
 | `journal list` | `id`, `action`, `status`, `target`, `created_at`, `updated_at` | `status == 'pending'`、`action == 'install'` |
 
-### 9.3 Connect-RPC v2 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`，`v1.4.0-pre6+`）
+### 9.3 Connect-RPC v2 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`，`v1.4.0-pre7+`）
 
 > 实验性功能（协议 `omf.rpc/v2`，支持 JSON / CBOR 与 TLS 1.3 HTTP/3 → HTTP/2 → HTTP/1.1 自动回退），完整协议与参数参考见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)。
 
