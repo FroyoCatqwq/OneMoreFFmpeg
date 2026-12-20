@@ -1,41 +1,52 @@
 package rpcclient
 
 import (
-	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"iter"
 	"net/http"
-	"sync/atomic"
+	"strings"
 	"time"
 
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectgzip"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/failsafe-go/failsafe-go"
 	"github.com/failsafe-go/failsafe-go/retrypolicy"
-	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 )
 
 var _ API = (*Client)(nil)
 
-// Config configures a Client.
+// Config configures a Connect-RPC v2 Client.
 type Config struct {
-	Endpoint      Endpoint
-	Timeout       time.Duration
-	MaxRetries    int           // transient transport retry count for CallRaw (0 = disabled)
-	RetryDelay    time.Duration // base backoff delay when MaxRetries > 0
-	MaxRetryDelay time.Duration // max backoff delay when MaxRetries > 0
-	HTTPClient    *http.Client  // optional custom HTTP client (overrides default transport)
+	Endpoint           Endpoint
+	Timeout            time.Duration
+	Codec              string // "json" (default) or "cbor"
+	TLSConfig          *tls.Config
+	CAFile             string
+	InsecureSkipVerify bool
+	DisableHTTP3       bool
+	DisableHTTP2       bool
+	MaxRetries         int           // transient transport retry count for unary RPCs (0 = disabled)
+	RetryDelay         time.Duration // base backoff delay when MaxRetries > 0
+	MaxRetryDelay      time.Duration // max backoff delay when MaxRetries > 0
+	HTTPClient         *http.Client  // optional custom HTTP client (overrides default transport)
+	ConnectTransport   connect.Transport
 }
 
-// Client calls a OneMoreFFmpeg local IPC or remote HTTP JSON-RPC 2.0 server.
+// Client calls a OneMoreFFmpeg Connect-RPC v2 server over local IPC (Named Pipe / UDS),
+// plaintext HTTP/1.1+h2c, or TLS 1.3 with automatic HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback.
 type Client struct {
 	ep          Endpoint
 	http        *http.Client
-	retryPolicy retrypolicy.RetryPolicy[json.RawMessage]
-	nextID      atomic.Int64
+	fallback    *FallbackRoundTripper
+	connect     *connect.Client
+	retryPolicy retrypolicy.RetryPolicy[any]
 }
 
 type transientTransportError struct {
@@ -45,21 +56,50 @@ type transientTransportError struct {
 func (e *transientTransportError) Error() string { return e.err.Error() }
 func (e *transientTransportError) Unwrap() error { return e.err }
 
-// New constructs a Client from a parsed Endpoint and optional failsafe-go retry policy.
+// New constructs a Connect-RPC v2 Client from Config.
 func New(cfg Config) (*Client, error) {
 	timeout := cfg.Timeout
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	hc := cfg.HTTPClient
-	if hc == nil {
-		var err error
-		hc, err = NewHTTPClientForEndpoint(cfg.Endpoint, timeout)
-		if err != nil {
-			return nil, err
-		}
+	codecName := strings.ToLower(strings.TrimSpace(cfg.Codec))
+	if codecName == "" {
+		codecName = CodecJSON
 	}
-	var rp retrypolicy.RetryPolicy[json.RawMessage]
+	if codecName != CodecJSON && codecName != CodecCBOR {
+		return nil, fmt.Errorf("unsupported Connect-RPC codec %q (use %q or %q)", codecName, CodecJSON, CodecCBOR)
+	}
+
+	var hc *http.Client
+	var fb *FallbackRoundTripper
+	tr := cfg.ConnectTransport
+	if tr == nil {
+		hc = cfg.HTTPClient
+		if hc == nil {
+			var err error
+			hc, fb, err = NewHTTPClientWithOptions(cfg.Endpoint, TransportOptions{
+				Timeout:            timeout,
+				TLSConfig:          cfg.TLSConfig,
+				CAFile:             cfg.CAFile,
+				InsecureSkipVerify: cfg.InsecureSkipVerify,
+				DisableHTTP3:       cfg.DisableHTTP3,
+				DisableHTTP2:       cfg.DisableHTTP2,
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+		tr = connecthttp.NewTransport(
+			hc,
+			cfg.Endpoint.BaseURL,
+			connecthttp.WithCodecs(ConnectCodecs()...),
+			connecthttp.WithSendCodec(codecName),
+			connecthttp.WithCompressors(connectgzip.New()),
+			connecthttp.WithSendGzip(),
+		)
+	}
+
+	var rp retrypolicy.RetryPolicy[any]
 	if cfg.MaxRetries > 0 {
 		baseDelay := cfg.RetryDelay
 		if baseDelay <= 0 {
@@ -69,10 +109,10 @@ func New(cfg Config) (*Client, error) {
 		if maxDelay < baseDelay {
 			maxDelay = baseDelay * 8
 		}
-		rp = retrypolicy.NewBuilder[json.RawMessage]().
+		rp = retrypolicy.NewBuilder[any]().
 			WithMaxRetries(cfg.MaxRetries).
 			WithBackoff(baseDelay, maxDelay).
-			HandleIf(func(_ json.RawMessage, err error) bool {
+			HandleIf(func(_ any, err error) bool {
 				if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 					return false
 				}
@@ -81,52 +121,151 @@ func New(cfg Config) (*Client, error) {
 			}).
 			Build()
 	}
+
 	return &Client{
 		ep:          cfg.Endpoint,
 		http:        hc,
+		fallback:    fb,
+		connect:     connect.NewClient(tr),
 		retryPolicy: rp,
 	}, nil
 }
 
-// Close releases idle connections held by the underlying HTTP transport.
+// NegotiatedProtocol returns the active wire protocol ("h3", "h2", "http/1.1", "pipe", "unix").
+func (c *Client) NegotiatedProtocol() string {
+	if c.fallback != nil {
+		return c.fallback.NegotiatedProtocol()
+	}
+	switch c.ep.Kind {
+	case TransportPipe:
+		return "pipe"
+	case TransportUnix:
+		return "unix"
+	case TransportHTTP:
+		return "http/1.1"
+	default:
+		return string(c.ep.Kind)
+	}
+}
+
+// Close releases idle HTTP and QUIC/HTTP3 connections held by the client.
 func (c *Client) Close() {
+	if c.fallback != nil {
+		c.fallback.Close()
+		return
+	}
 	if c.http != nil {
 		c.http.CloseIdleConnections()
 	}
 }
 
-// Ping invokes omf.ping over JSON-RPC 2.0.
+func (c *Client) callUnary(ctx context.Context, spec connect.Spec, req, res any) error {
+	doOnce := func() (any, error) {
+		err := c.connect.CallUnary(ctx, spec, req, res)
+		if err == nil {
+			return res, nil
+		}
+		if cerr, ok := errors.AsType[*connect.Error](err); ok {
+			if cerr.Code() == connect.CodeUnavailable {
+				return nil, &transientTransportError{err: &WireError{Code: cerr.Code(), Message: cerr.Message()}}
+			}
+			return nil, &WireError{Code: cerr.Code(), Message: cerr.Message()}
+		}
+		return nil, &transientTransportError{err: fmt.Errorf("rpc request %s to %s failed: %w", spec.Procedure, c.ep.Raw, err)}
+	}
+	if c.retryPolicy == nil {
+		_, err := doOnce()
+		return err
+	}
+	_, err := failsafe.With(c.retryPolicy).WithContext(ctx).Get(doOnce)
+	if te, ok := errors.AsType[*transientTransportError](err); ok {
+		return te.Unwrap()
+	}
+	return err
+}
+
+// Ping invokes /omf.v2.Service/Ping.
 func (c *Client) Ping(ctx context.Context) (*PingResult, error) {
-	res, err := CallTyped[PingResult](ctx, c, "omf.ping", nil)
-	if err != nil {
+	var res PingResult
+	if err := c.callUnary(ctx, SpecPing, &PingRequest{}, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-// Methods invokes omf.methods over JSON-RPC 2.0.
+// Methods invokes /omf.v2.Service/Methods.
 func (c *Client) Methods(ctx context.Context) ([]MethodInfo, error) {
-	type methodsResp struct {
-		Protocol string       `json:"protocol"`
-		Methods  []MethodInfo `json:"methods"`
-	}
-	out, err := CallTyped[methodsResp](ctx, c, "omf.methods", nil)
-	if err != nil {
+	var res MethodsResult
+	if err := c.callUnary(ctx, SpecMethods, &MethodsRequest{}, &res); err != nil {
 		return nil, err
 	}
-	return out.Methods, nil
+	return res.Methods, nil
 }
 
-// Exec invokes omf.exec over JSON-RPC 2.0.
+// Exec invokes /omf.v2.Service/Exec.
 func (c *Client) Exec(ctx context.Context, p ExecParams) (*ExecResult, error) {
-	res, err := CallTyped[ExecResult](ctx, c, "omf.exec", p)
-	if err != nil {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecExec, &p, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-// Call invokes any JSON-RPC 2.0 method and decodes its result into out (if non-nil).
+// Version invokes /omf.v2.Service/Version.
+func (c *Client) Version(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecVersion, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Hardware invokes /omf.v2.Service/Hardware.
+func (c *Client) Hardware(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecHardware, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Detect invokes /omf.v2.Service/Detect.
+func (c *Client) Detect(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecDetect, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Doctor invokes /omf.v2.Service/Doctor.
+func (c *Client) Doctor(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecDoctor, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// CapabilitiesList invokes /omf.v2.Service/CapabilitiesList.
+func (c *Client) CapabilitiesList(ctx context.Context, p CapabilitiesListParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecCapabilitiesList, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Preflight invokes /omf.v2.Service/Preflight.
+func (c *Client) Preflight(ctx context.Context, p PreflightParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecPreflight, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Call invokes any unary Connect-RPC v2 procedure by name/alias and decodes its result into out.
 func (c *Client) Call(ctx context.Context, method string, params any, out any) error {
 	raw, err := c.CallRaw(ctx, method, params)
 	if err != nil {
@@ -140,87 +279,47 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	return nil
 }
 
-// CallRaw invokes a JSON-RPC 2.0 method and returns the raw JSON result payload.
+// CallRaw invokes any unary Connect-RPC v2 procedure and returns the raw JSON response payload.
 func (c *Client) CallRaw(ctx context.Context, method string, params any) (json.RawMessage, error) {
-	rawParams, err := encodeRPCParams(params)
-	if err != nil {
-		return nil, err
+	spec, _ := ResolveSpec(method)
+	if spec.StreamType != connect.StreamTypeUnary {
+		return nil, fmt.Errorf("procedure %s is streaming; use StreamFrames or PreflightStream", spec.Procedure)
 	}
-	doOnce := func() (json.RawMessage, error) {
-		return c.callRawOnce(ctx, method, rawParams)
-	}
-	if c.retryPolicy == nil {
-		return doOnce()
-	}
-	return failsafe.With(c.retryPolicy).WithContext(ctx).Get(doOnce)
-}
-
-func encodeRPCParams(params any) (json.RawMessage, error) {
-	if params == nil {
-		return nil, nil
-	}
-	switch v := params.(type) {
-	case json.RawMessage:
-		return v, nil
-	case []byte:
-		return json.RawMessage(v), nil
-	default:
-		b, err := json.Marshal(v)
-		if err != nil {
-			return nil, fmt.Errorf("marshal params failed: %w", err)
+	reqVal := any(map[string]any{})
+	if params != nil {
+		switch v := params.(type) {
+		case json.RawMessage:
+			if len(bytes.TrimSpace(v)) > 0 {
+				var m any
+				if err := json.Unmarshal(v, &m); err != nil {
+					return nil, fmt.Errorf("invalid JSON params: %w", err)
+				}
+				reqVal = m
+			}
+		case []byte:
+			if len(bytes.TrimSpace(v)) > 0 {
+				var m any
+				if err := json.Unmarshal(v, &m); err != nil {
+					return nil, fmt.Errorf("invalid JSON params: %w", err)
+				}
+				reqVal = m
+			}
+		default:
+			reqVal = params
 		}
-		return json.RawMessage(b), nil
 	}
+	var resVal any
+	if err := c.callUnary(ctx, spec, reqVal, &resVal); err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(resVal)
+	if err != nil {
+		return nil, fmt.Errorf("marshal raw RPC result: %w", err)
+	}
+	return json.RawMessage(raw), nil
 }
 
-func (c *Client) callRawOnce(ctx context.Context, method string, rawParams json.RawMessage) (json.RawMessage, error) {
-	id, err := jsonrpc.MakeID(float64(c.nextID.Add(1)))
-	if err != nil {
-		return nil, err
-	}
-	wireReq, err := jsonrpc.EncodeMessage(&jsonrpc.Request{
-		ID:     id,
-		Method: method,
-		Params: rawParams,
-	})
-	if err != nil {
-		return nil, err
-	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.ep.BaseURL+"/rpc", bytes.NewReader(wireReq))
-	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-
-	httpResp, err := c.http.Do(httpReq)
-	if err != nil {
-		return nil, &transientTransportError{err: fmt.Errorf("rpc request to %s failed: %w", c.ep.Raw, err)}
-	}
-	defer func() { _ = httpResp.Body.Close() }()
-
-	body, err := io.ReadAll(io.LimitReader(httpResp.Body, 32*1024*1024))
-	if err != nil {
-		return nil, &transientTransportError{err: fmt.Errorf("read rpc response failed: %w", err)}
-	}
-
-	msg, decErr := jsonrpc.DecodeMessage(body)
-	if decErr != nil {
-		return nil, fmt.Errorf("rpc server returned HTTP %d with invalid JSON-RPC payload: %w", httpResp.StatusCode, decErr)
-	}
-	resp, ok := msg.(*jsonrpc.Response)
-	if !ok {
-		return nil, errors.New("rpc server returned non-response JSON-RPC message")
-	}
-	if resp.Error != nil {
-		if wireErr, ok := errors.AsType[*jsonrpc.Error](resp.Error); ok {
-			return nil, &WireError{Code: wireErr.Code, Message: wireErr.Message}
-		}
-		return nil, fmt.Errorf("rpc error: %v", resp.Error)
-	}
-	return resp.Result, nil
-}
-
-// ExecStream calls POST /stream and invokes onFrame for each NDJSON line as it arrives.
+// ExecStream calls /omf.v2.Service/ExecStream and invokes onFrame for each frame.
 func (c *Client) ExecStream(ctx context.Context, p ExecParams, onFrame func(line []byte) error) error {
 	for line, err := range c.StreamFrames(ctx, p) {
 		if err != nil {
@@ -233,43 +332,39 @@ func (c *Client) ExecStream(ctx context.Context, p ExecParams, onFrame func(line
 	return nil
 }
 
-// StreamFrames returns a Go 1.27 push iterator yielding each NDJSON frame from
-// POST /stream as it arrives; breaking early cancels the underlying HTTP stream.
+// StreamFrames returns a Go 1.27 push iterator over /omf.v2.Service/ExecStream.
 func (c *Client) StreamFrames(ctx context.Context, p ExecParams) iter.Seq2[[]byte, error] {
+	p.OutputFormat = "ndjson"
+	return c.serverStreamFrames(ctx, SpecExecStream, &p)
+}
+
+// PreflightStream returns a Go 1.27 push iterator over /omf.v2.Service/PreflightStream.
+func (c *Client) PreflightStream(ctx context.Context, p PreflightParams) iter.Seq2[[]byte, error] {
+	return c.serverStreamFrames(ctx, SpecPreflightStream, &p)
+}
+
+func (c *Client) serverStreamFrames(ctx context.Context, spec connect.Spec, req any) iter.Seq2[[]byte, error] {
 	return func(yield func([]byte, error) bool) {
-		p.OutputFormat = "ndjson"
-		wireReq, err := json.Marshal(p)
-		if err != nil {
-			yield(nil, err)
-			return
-		}
 		streamCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 
-		httpReq, err := http.NewRequestWithContext(streamCtx, http.MethodPost, c.ep.BaseURL+"/stream", bytes.NewReader(wireReq))
+		stream, err := c.connect.CallServerStream(streamCtx, spec, req)
 		if err != nil {
-			yield(nil, err)
+			yield(nil, wrapConnectErr(spec, c.ep.Raw, err))
 			return
 		}
-		httpReq.Header.Set("Content-Type", "application/json")
+		defer func() { _ = stream.Close() }()
 
-		httpResp, err := c.http.Do(httpReq)
-		if err != nil {
-			yield(nil, fmt.Errorf("rpc stream request to %s failed: %w", c.ep.Raw, err))
-			return
-		}
-		defer func() { _ = httpResp.Body.Close() }()
-
-		if httpResp.StatusCode != http.StatusOK {
-			body, _ := io.ReadAll(io.LimitReader(httpResp.Body, 64*1024))
-			yield(nil, fmt.Errorf("rpc stream failed with HTTP %d: %s", httpResp.StatusCode, string(bytes.TrimSpace(body))))
-			return
-		}
-
-		sc := bufio.NewScanner(httpResp.Body)
-		sc.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
-		for sc.Scan() {
-			line := bytes.TrimSpace(sc.Bytes())
+		for {
+			var msg StreamFrameMessage
+			if err := stream.Receive(&msg); err != nil {
+				if errors.Is(err, io.EOF) {
+					return
+				}
+				yield(nil, wrapConnectErr(spec, c.ep.Raw, err))
+				return
+			}
+			line := bytes.TrimSpace(msg.Frame)
 			if len(line) == 0 {
 				continue
 			}
@@ -277,8 +372,12 @@ func (c *Client) StreamFrames(ctx context.Context, p ExecParams) iter.Seq2[[]byt
 				return
 			}
 		}
-		if err := sc.Err(); err != nil {
-			yield(nil, err)
-		}
 	}
+}
+
+func wrapConnectErr(spec connect.Spec, rawEP string, err error) error {
+	if cerr, ok := errors.AsType[*connect.Error](err); ok {
+		return &WireError{Code: cerr.Code(), Message: cerr.Message()}
+	}
+	return fmt.Errorf("rpc stream %s to %s failed: %w", spec.Procedure, rawEP, err)
 }

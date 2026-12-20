@@ -596,43 +596,54 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 ### `serve`
 
-[EXPERIMENTAL] Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)
+[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (Named Pipe / UDS), plaintext HTTP/h2c, or TLS 1.3 HTTP/3+HTTP/2+HTTP/1.1 (Linux & Windows; macOS is client-only)
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--listen` | `local` | listen endpoint: local (default Named Pipe/UDS), unix:///path, pipe://name, or http://host:port (requires --insecure-http) |
+| `--listen` | `local` | listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 + H3/H2/H1.1), or http://host:port (requires --insecure-http) |
 | `--insecure-http` | — | explicitly allow plaintext HTTP TCP server (development/LAN testing only; DO NOT expose on public internet) |
+| `--tls-cert` | — | path to PEM TLS certificate file for https:// server |
+| `--tls-key` | — | path to PEM TLS private key file for https:// server |
+| `--tls-self-signed` | — | generate an ephemeral self-signed ECDSA P-256 TLS 1.3 certificate for https:// testing |
+| `--tls-ca-out` | — | write generated self-signed PEM certificate to this path so clients can trust it via --tls-ca |
+| `--disable-http3` | — | disable UDP/QUIC HTTP/3 listener on https:// server (serve TCP HTTP/2 + HTTP/1.1 only) |
+| `--disable-http2` | — | disable HTTP/2 (and h2c) listener (serve HTTP/1.1 only on TCP) |
 | `--max-concurrent` | `16` | maximum concurrent RPC requests |
 | `--request-timeout` | `60s` | per-request execution timeout (Go duration, e.g. 30s, 2m) |
 | `--idle-timeout` | — | optional auto-shutdown after inactivity (Go duration, e.g. 5m; disabled when empty) |
-| `--ready-file` | — | atomically write JSON readiness metadata (endpoint, pid, transport) once bound |
+| `--ready-file` | — | atomically write JSON readiness metadata (endpoint, pid, transport, protocols, codecs) once bound |
 
 ### `client`
 
-[EXPERIMENTAL] Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server
+[EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (H3->H2->H1.1)
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--endpoint` | `local` | server endpoint: local, unix:///path, pipe://name, or http://host:port (env: OMF_RPC_ENDPOINT) |
+| `--endpoint` | `local` | server endpoint: local, unix:///path, pipe://name, https://host:port, or http://host:port (env: OMF_RPC_ENDPOINT) |
 | `--timeout` | `30s` | client request timeout (Go duration, e.g. 10s, 1m) |
+| `--codec` | `json` | Connect-RPC v2 wire codec: json (default) or cbor |
+| `--tls-ca` | — | path to PEM CA certificate file to trust for https:// server |
+| `--tls-insecure-skip-verify` | — | skip TLS certificate verification (development self-signed testing only) |
+| `--disable-http3` | — | disable HTTP/3 (QUIC) and connect over TCP HTTP/2 -> HTTP/1.1 |
+| `--disable-http2` | — | disable HTTP/2 (connect over HTTP/1.1 only when HTTP/3 is unavailable) |
 
 #### `client ping`
 
-Check server health and metadata via omf.ping
+Check server health, negotiated protocol, and metadata via /omf.v2.Service/Ping
 
 #### `client methods`
 
-List RPC methods exported by the server
+List Connect-RPC v2 procedures exported by the server
 
 #### `client call`
 
-Invoke any JSON-RPC 2.0 method by name
+Invoke any unary Connect-RPC v2 procedure by name, alias, or full path
 
-- **参数**：`<method>`
+- **参数**：`<procedure>`
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--params` | — | JSON object passed as JSON-RPC 2.0 params |
+| `--params` | — | JSON object passed as request payload |
 
 #### `client exec`
 
@@ -642,5 +653,5 @@ Execute a OneMoreFFmpeg command on the server (pass args after --)
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--stream` | — | stream live NDJSON frames over POST /stream instead of buffered JSON-RPC |
+| `--stream` | — | server-stream live NDJSON frames over /omf.v2.Service/ExecStream |
 

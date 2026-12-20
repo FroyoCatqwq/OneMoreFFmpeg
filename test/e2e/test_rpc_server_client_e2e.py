@@ -1,4 +1,4 @@
-"""E2E tests for Local IPC (Named Pipe / UDS) and Plaintext HTTP JSON-RPC 2.0 parity."""
+"""E2E tests for Local IPC, Plaintext HTTP, and TLS 1.3 HTTP/3->H2->H1.1 Connect-RPC v2 parity."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,15 @@ from pathlib import Path
 import httpx
 import pytest
 from dirty_equals import IsPartialDict
-from rpc_e2e_helpers import parse_json, run_cli, stop_server, wait_ready_file
+from rpc_e2e_helpers import (
+    CONNECT_SVC,
+    CONNECT_UNARY_HEADERS,
+    parse_json,
+    run_cli,
+    running_rpc_server,
+    stop_server,
+    wait_ready_file,
+)
 
 pytestmark = [pytest.mark.e2e, pytest.mark.regression]
 
@@ -72,6 +80,7 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
 
         expected_local_transport = "pipe" if platform.system() == "Windows" else "unix"
         assert local_info["transport"] == expected_local_transport
+        assert local_info["protocol"] == "omf.rpc/v2"
         assert http_info["transport"] == "http"
 
         r_ping = run_cli(
@@ -80,7 +89,7 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
             env=env,
         )
         assert r_ping.returncode == 0, r_ping.stderr
-        assert json.loads(r_ping.stdout) == IsPartialDict(ok=True, transport=expected_local_transport)
+        assert json.loads(r_ping.stdout) == IsPartialDict(ok=True, transport=expected_local_transport, protocol="omf.rpc/v2")
 
         r_methods = run_cli(
             omf_bin,
@@ -89,7 +98,7 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
         )
         assert r_methods.returncode == 0, r_methods.stderr
         method_names = {m["name"] for m in json.loads(r_methods.stdout)["methods"]}
-        assert {"omf.ping", "omf.methods", "omf.exec", "omf.version", "omf.hardware"}.issubset(method_names)
+        assert {"omf.ping", "omf.methods", "omf.exec", "omf.exec.stream", "omf.version", "omf.hardware"}.issubset(method_names)
 
         r_direct = run_cli(omf_bin, ["--output-format", "json", "--detail", "full", "version"], env=env)
         assert r_direct.returncode == 0
@@ -103,17 +112,18 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
         assert r_local_exec.returncode == 0, r_local_exec.stderr
         assert parse_json(r_local_exec.stdout) == direct_env
 
-        r_http_exec = run_cli(
-            omf_bin,
-            ["--detail", "full", "client", "--endpoint", http_info["endpoint"], "exec", "--", "version"],
-            env=env,
-        )
-        assert r_http_exec.returncode == 0, r_http_exec.stderr
-        assert parse_json(r_http_exec.stdout) == direct_env
+        for codec in ("json", "cbor"):
+            r_http_exec = run_cli(
+                omf_bin,
+                ["--detail", "full", "client", "--endpoint", http_info["endpoint"], "--codec", codec, "exec", "--", "version"],
+                env=env,
+            )
+            assert r_http_exec.returncode == 0, r_http_exec.stderr
+            assert parse_json(r_http_exec.stdout) == direct_env
 
         r_stream = run_cli(
             omf_bin,
-            ["--detail", "standard", "client", "--endpoint", http_info["endpoint"], "exec", "--stream", "--", "version"],
+            ["--detail", "standard", "client", "--endpoint", http_info["endpoint"], "--codec", "cbor", "exec", "--stream", "--", "version"],
             env=env,
         )
         assert r_stream.returncode == 0, r_stream.stderr
@@ -122,24 +132,17 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
         assert frames[-1]["type"] == "end"
 
         with httpx.Client(base_url=http_info["endpoint"], timeout=10.0, trust_env=False) as hc:
-            preflight = hc.options("/rpc")
+            preflight = hc.options(f"{CONNECT_SVC}/Ping")
             assert preflight.status_code == 204
             assert preflight.headers.get("access-control-allow-origin") == "*"
 
             hz = hc.get("/healthz")
             assert hz.status_code == 200
-            assert hz.json() == IsPartialDict(ok=True, status="ready")
+            assert hz.json() == IsPartialDict(ok=True, status="ready", protocol="omf.rpc/v2")
 
-            batch = hc.post(
-                "/rpc",
-                json=[
-                    {"jsonrpc": "2.0", "id": "a", "method": "omf.ping"},
-                    {"jsonrpc": "2.0", "method": "omf.ping"},
-                    {"jsonrpc": "2.0", "id": 2, "method": "omf.version", "params": {"detail": "compact"}},
-                ],
-            )
-            assert batch.status_code == 200
-            assert len(batch.json()) == 2
+            ver = hc.post(f"{CONNECT_SVC}/Version", json={"detail": "compact"}, headers=CONNECT_UNARY_HEADERS)
+            assert ver.status_code == 200
+            assert ver.json() == IsPartialDict(exit_code=0, format="json")
 
         if platform.system() != "Windows":
             sock_path = local_info["endpoint"].removeprefix("unix://")
@@ -153,3 +156,59 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
         _, local_err = stop_server(local_proc)
         _, http_err = stop_server(http_proc)
         assert "OMF-W1008" in http_err
+
+
+@pytest.mark.skipif(platform.system() == "Darwin", reason="serve is client-only on macOS")
+def test_tls13_http3_cbor_and_protocol_fallback_e2e(cli, tmp_path: Path) -> None:
+    """Verify real TLS 1.3 HTTP/3, CBOR wire codec, and HTTP/2 + HTTP/1.1 fallbacks via CLI."""
+    ca_path = tmp_path / "server-ca.pem"
+    with running_rpc_server(
+        cli._binary,
+        tmp_path,
+        listen="https://127.0.0.1:0",
+        insecure_http=False,
+        extra_args=["--tls-self-signed", "--tls-ca-out", str(ca_path)],
+        ready_name="tls-ready.json",
+    ) as (info, _proc, env):
+        assert info["transport"] == "https"
+        assert "h3" in info["protocols"]
+        assert "h2" in info["protocols"]
+        assert ca_path.exists()
+
+        # Default HTTPS client negotiates HTTP/3 with CBOR codec.
+        r_h3 = run_cli(
+            cli._binary,
+            ["--output-format", "json", "client", "--endpoint", info["endpoint"], "--tls-ca", str(ca_path), "--codec", "cbor", "ping"],
+            env=env,
+        )
+        assert r_h3.returncode == 0, r_h3.stderr
+        assert json.loads(r_h3.stdout) == IsPartialDict(ok=True, http_protocol="h3")
+
+        # --disable-http3 falls back cleanly to HTTP/2 over TLS 1.3.
+        r_h2 = run_cli(
+            cli._binary,
+            ["--output-format", "json", "client", "--endpoint", info["endpoint"], "--tls-ca", str(ca_path), "--disable-http3", "ping"],
+            env=env,
+        )
+        assert r_h2.returncode == 0, r_h2.stderr
+        assert json.loads(r_h2.stdout) == IsPartialDict(ok=True, http_protocol="h2")
+
+        # --disable-http3 --disable-http2 falls back cleanly to HTTP/1.1 over TLS 1.3.
+        r_h1 = run_cli(
+            cli._binary,
+            [
+                "--output-format",
+                "json",
+                "client",
+                "--endpoint",
+                info["endpoint"],
+                "--tls-ca",
+                str(ca_path),
+                "--disable-http3",
+                "--disable-http2",
+                "ping",
+            ],
+            env=env,
+        )
+        assert r_h1.returncode == 0, r_h1.stderr
+        assert json.loads(r_h1.stdout) == IsPartialDict(ok=True, http_protocol="http/1.1")

@@ -1,8 +1,6 @@
 package rpc
 
 import (
-	"errors"
-
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
@@ -15,9 +13,10 @@ type (
 )
 
 const (
-	TransportPipe = rpcclient.TransportPipe
-	TransportUnix = rpcclient.TransportUnix
-	TransportHTTP = rpcclient.TransportHTTP
+	TransportPipe  = rpcclient.TransportPipe
+	TransportUnix  = rpcclient.TransportUnix
+	TransportHTTP  = rpcclient.TransportHTTP
+	TransportHTTPS = rpcclient.TransportHTTPS
 )
 
 // ParseEndpoint parses a user-supplied listen or connect endpoint string and
@@ -30,9 +29,6 @@ func ParseEndpoint(raw string) (Endpoint, error) {
 	}
 	ep, parseErr := rpcclient.ParseEndpoint(raw, dataRoot)
 	if parseErr != nil {
-		if errors.Is(parseErr, rpcclient.ErrUnsupportedHTTPS) {
-			return Endpoint{}, apperrors.New(apperrors.E1001, parseErr.Error())
-		}
 		return Endpoint{}, apperrors.New(apperrors.E7005, parseErr.Error())
 	}
 	return ep, nil

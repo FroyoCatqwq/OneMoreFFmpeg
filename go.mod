@@ -3,6 +3,7 @@ module github.com/FroyoCatqwq/OneMoreFFmpeg
 go 1.27.5
 
 require (
+	connectrpc.com/connect/v2 v2.2.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/alitto/pond/v2 v2.7.3
@@ -63,6 +64,7 @@ require (
 	github.com/asticode/go-astits v1.8.0 // indirect
 	github.com/bits-and-blooms/bitset v1.24.4 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.2 // indirect
 	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/gkampitakis/ciinfo v0.3.4 // indirect
@@ -99,6 +101,7 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
+	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	howett.net/plist v1.0.2-0.20250314012144-ee69052608d9 // indirect
 )

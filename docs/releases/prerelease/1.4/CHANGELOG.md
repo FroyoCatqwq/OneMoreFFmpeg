@@ -4,6 +4,27 @@
 >
 > **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 
+## [Unreleased]（`master` 开发中，尚未发布）
+
+### 架构与解耦（Architecture）
+- **核心业务引擎与 CLI / RPC 彻底解耦（`internal/engine`、`internal/engine/enginetest`）**：
+  - 将 `version`、`hardware`、`detect`、`doctor`、`capabilities`、`preflight` 核心逻辑抽离为独立的 `engine.Service` 接口与默认实现，将契约 v2 渲染器提升至 `internal/core/contractv2`。
+  - 拆分测试代码并抽出 `internal/engine/enginetest`，保持 `internal/testutil` 零内部依赖；新增 AST 分层架构守卫测试 `internal/core/contracts/architecture_boundary_test.go`，强制验证 `pkg/rpcclient`、`internal/core/*`、`internal/engine` 与 `internal/cli`/`internal/rpc` 依赖单向性。
+
+### 新增与破坏性变更（Added / Breaking — `[EXPERIMENTAL]`）
+- **`[EXPERIMENTAL]` Connect-RPC v2（`omf.rpc/v2`）替换原 JSON-RPC 2.0（`omf.rpc/v1`）**：
+  - 引入 `connectrpc.com/connect/v2 v2.2.0`（纯 Go 泛型无 Protobuf 绑定），暴露 11 个 `/omf.v2.Service/*` Procedure（9 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`/`Doctor`/`CapabilitiesList`/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`），只读 Procedure 直接调度 `internal/engine.Service`。
+  - 原生支持 `json`（默认）与 `cbor`（`--codec cbor`）双线编码与 `gzip` 压缩；保留 `GET /healthz` 轻量健康检查与 Connect 标准 CORS 头。
+  - 新增零 `internal/` 依赖的公开实验性 Go 客户端包 `pkg/rpcclient`（集成 `failsafe-go` 幂等重试与 `iter.Seq2` 流式读取）。
+- **`[EXPERIMENTAL]` TLS 1.3 加密传输与 HTTP/3 → HTTP/2 → HTTP/1.1 自动回退**：
+  - `serve --listen https://host:port` 支持 `--tls-cert/--tls-key` 与开发自签 `--tls-self-signed --tls-ca-out`，同时监听 UDP/QUIC（HTTP/3）与 TCP（HTTP/2 + HTTP/1.1）并下发 `Alt-Svc`；支持 `--disable-http3` / `--disable-http2` 协议降级开关；Windows `:0` 端口绑定采用 UDP-first 双栈策略自动避开 Hyper-V/WSL2 保留 UDP 端口段。
+  - `client`（与 `pkg/rpcclient`）支持 `--tls-ca`、`--tls-insecure-skip-verify`、`--disable-http3`、`--disable-http2`，首次连接通过 `1.5s` 只读 `GET /healthz` 幂等探测 QUIC，遇 UDP 黑洞自动回退 TCP HTTP/2 → HTTP/1.1（绝不重放非幂等 POST）。
+- **恶劣网络故障注入测试（`internal/rpc/server_faults_test.go`、`test/e2e/test_rpc_fault_injection_e2e.py`）**：
+  - Go 与 Python 真实二进制双端覆盖 **100% UDP 黑洞强制 H3→H2 回退（含 CBOR）、20% UDP 丢包+抖动、400ms–500ms 高延迟（紧超时速败与宽超时成功）、TCP RST 瞬断重试恢复、流式半截断断连与服务端并发槽位回收**。
+
+### 文档（Docs）
+- 全面更新内置 `--usage`、`docs/reference/RPC_AND_NETWORKING.md`、`README.md`、`docs/README.md`、`docs/guides/{USAGE,INTEGRATION,MIGRATION}.md`、`docs/reference/{CLI_SCHEMA,ENVIRONMENT,CLI_REFERENCE,AUTOGEN_SUMMARY}.md`、`docs/development/{ARCHITECTURE,E2E_TESTING}.md`、`test/README.md` 与 `ADR-0002`，明确标注 Connect-RPC v2、TLS 1.3 HTTP/3 回退、CBOR 与 `pkg/rpcclient` 为 `[EXPERIMENTAL]`。
+
 ## [1.4.0-pre6] - 2026-12-19
 
 ### 新增（Added）

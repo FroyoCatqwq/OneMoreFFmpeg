@@ -19,16 +19,40 @@ import (
 func serveCommand(version buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
 		Name:  "serve",
-		Usage: "[EXPERIMENTAL] Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)",
+		Usage: "[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (Named Pipe / UDS), plaintext HTTP/h2c, or TLS 1.3 HTTP/3+HTTP/2+HTTP/1.1 (Linux & Windows; macOS is client-only)",
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{
 				Name:  "listen",
 				Value: "local",
-				Usage: "listen endpoint: local (default Named Pipe/UDS), unix:///path, pipe://name, or http://host:port (requires --insecure-http)",
+				Usage: "listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 + H3/H2/H1.1), or http://host:port (requires --insecure-http)",
 			},
 			&urfave.BoolFlag{
 				Name:  "insecure-http",
 				Usage: "explicitly allow plaintext HTTP TCP server (development/LAN testing only; DO NOT expose on public internet)",
+			},
+			&urfave.StringFlag{
+				Name:  "tls-cert",
+				Usage: "path to PEM TLS certificate file for https:// server",
+			},
+			&urfave.StringFlag{
+				Name:  "tls-key",
+				Usage: "path to PEM TLS private key file for https:// server",
+			},
+			&urfave.BoolFlag{
+				Name:  "tls-self-signed",
+				Usage: "generate an ephemeral self-signed ECDSA P-256 TLS 1.3 certificate for https:// testing",
+			},
+			&urfave.StringFlag{
+				Name:  "tls-ca-out",
+				Usage: "write generated self-signed PEM certificate to this path so clients can trust it via --tls-ca",
+			},
+			&urfave.BoolFlag{
+				Name:  "disable-http3",
+				Usage: "disable UDP/QUIC HTTP/3 listener on https:// server (serve TCP HTTP/2 + HTTP/1.1 only)",
+			},
+			&urfave.BoolFlag{
+				Name:  "disable-http2",
+				Usage: "disable HTTP/2 (and h2c) listener (serve HTTP/1.1 only on TCP)",
 			},
 			&urfave.IntFlag{
 				Name:  "max-concurrent",
@@ -46,7 +70,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 			},
 			&urfave.StringFlag{
 				Name:  "ready-file",
-				Usage: "atomically write JSON readiness metadata (endpoint, pid, transport) once bound",
+				Usage: "atomically write JSON readiness metadata (endpoint, pid, transport, protocols, codecs) once bound",
 			},
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
@@ -89,6 +113,12 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 			srv, err := rpc.NewServer(rpc.ServerConfig{
 				Listen:         cmd.String("listen"),
 				InsecureHTTP:   insecureHTTP,
+				TLSCertFile:    strings.TrimSpace(cmd.String("tls-cert")),
+				TLSKeyFile:     strings.TrimSpace(cmd.String("tls-key")),
+				TLSSelfSigned:  cmd.Bool("tls-self-signed"),
+				TLSCAOut:       strings.TrimSpace(cmd.String("tls-ca-out")),
+				DisableHTTP3:   cmd.Bool("disable-http3"),
+				DisableHTTP2:   cmd.Bool("disable-http2"),
 				MaxConcurrent:  cmd.Int("max-concurrent"),
 				RequestTimeout: reqTimeout,
 				IdleTimeout:    idleTimeout,

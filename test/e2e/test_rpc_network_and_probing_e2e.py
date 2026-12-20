@@ -1,4 +1,4 @@
-"""Focused E2E coverage for RPC protocol edge cases and networking CLI guardrails."""
+"""Focused E2E coverage for Connect-RPC v2 protocol edge cases and networking CLI guardrails."""
 from __future__ import annotations
 
 import platform
@@ -7,7 +7,16 @@ from pathlib import Path
 import httpx
 import pytest
 from dirty_equals import IsPartialDict
-from rpc_e2e_helpers import parse_json, parse_ndjson, running_rpc_server
+from rpc_e2e_helpers import (
+    CONNECT_STREAM_HEADERS,
+    CONNECT_SVC,
+    CONNECT_UNARY_HEADERS,
+    decode_connect_stream_frames,
+    encode_connect_envelope,
+    parse_json,
+    parse_ndjson,
+    running_rpc_server,
+)
 
 pytestmark = [pytest.mark.e2e, pytest.mark.regression]
 
@@ -18,47 +27,36 @@ def test_rpc_protocol_edges_and_stream_probing_e2e(cli, fake_trio: Path, tmp_pat
         base_url = info["endpoint"]
 
         with httpx.Client(base_url=base_url, timeout=15.0, trust_env=False) as client:
-            opt = client.options("/rpc")
+            opt = client.options(f"{CONNECT_SVC}/Ping")
             assert opt.status_code == 204
             assert opt.headers.get("access-control-allow-origin") == "*"
+            assert "Connect-Protocol-Version" in opt.headers.get("access-control-allow-headers", "")
 
-            assert client.get("/rpc").status_code == 405
             assert client.post("/healthz").status_code == 405
-            assert client.get("/stream").status_code == 405
+            assert client.get("/healthz").status_code == 200
 
-            notif = client.post("/rpc", json={"jsonrpc": "2.0", "method": "omf.ping"})
-            assert notif.status_code == 204
-
-            assert client.post("/rpc", json=[]).status_code == 400
-            too_big = [{"jsonrpc": "2.0", "id": i, "method": "omf.ping"} for i in range(65)]
-            assert client.post("/rpc", json=too_big).status_code == 400
-
-            stream_resp = client.post(
-                "/stream",
-                json={
+            body = encode_connect_envelope(
+                {
                     "args": ["capabilities", "common-args", "--dir", str(fake_trio), "[-bufsize|-crf]"],
                     "output_format": "ndjson",
-                },
+                }
             )
+            stream_resp = client.post(f"{CONNECT_SVC}/ExecStream", content=body, headers=CONNECT_STREAM_HEADERS)
             assert stream_resp.status_code == 200
-            frames = parse_ndjson(stream_resp.text)
+            frames = decode_connect_stream_frames(stream_resp.content)
             assert frames[0]["type"] == "meta"
             assert frames[-1] == IsPartialDict(type="end", exit_code=0)
 
             pf_resp = client.post(
-                "/rpc",
+                f"{CONNECT_SVC}/Exec",
                 json={
-                    "jsonrpc": "2.0",
-                    "id": 99,
-                    "method": "omf.exec",
-                    "params": {
-                        "args": ["preflight", "--dir", str(fake_trio), "--codec", "libx264", "--no-hardware"],
-                        "output_format": "json",
-                    },
+                    "args": ["preflight", "--dir", str(fake_trio), "--codec", "libx264", "--no-hardware"],
+                    "output_format": "json",
                 },
+                headers=CONNECT_UNARY_HEADERS,
             )
             assert pf_resp.status_code == 200
-            assert pf_resp.json() == IsPartialDict(id=99, result=IsPartialDict(exit_code=0))
+            assert pf_resp.json() == IsPartialDict(exit_code=0)
 
         c_res = cli.run(
             "client",

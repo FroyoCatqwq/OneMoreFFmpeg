@@ -1644,7 +1644,13 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 .SH serve
 .PP
-[EXPERIMENTAL] Run local IPC (Named Pipe / Unix socket) or plaintext HTTP JSON-RPC 2.0 server (Linux & Windows; macOS is client-only)
+[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (Named Pipe / UDS), plaintext HTTP/h2c, or TLS 1.3 HTTP/3+HTTP/2+HTTP/1.1 (Linux & Windows; macOS is client-only)
+
+.PP
+\fB--disable-http2\fP: disable HTTP/2 (and h2c) listener (serve HTTP/1.1 only on TCP) (default: false)
+
+.PP
+\fB--disable-http3\fP: disable UDP/QUIC HTTP/3 listener on https:// server (serve TCP HTTP/2 + HTTP/1.1 only) (default: false)
 
 .PP
 \fB--idle-timeout\fP="": optional auto-shutdown after inactivity (Go duration, e.g. 5m; disabled when empty)
@@ -1653,45 +1659,72 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 \fB--insecure-http\fP: explicitly allow plaintext HTTP TCP server (development/LAN testing only; DO NOT expose on public internet) (default: false)
 
 .PP
-\fB--listen\fP="": listen endpoint: local (default Named Pipe/UDS), unix:///path, pipe://name, or http://host:port (requires --insecure-http) (default: local)
+\fB--listen\fP="": listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 + H3/H2/H1.1), or http://host:port (requires --insecure-http) (default: local)
 
 .PP
 \fB--max-concurrent\fP="": maximum concurrent RPC requests (default: 16)
 
 .PP
-\fB--ready-file\fP="": atomically write JSON readiness metadata (endpoint, pid, transport) once bound
+\fB--ready-file\fP="": atomically write JSON readiness metadata (endpoint, pid, transport, protocols, codecs) once bound
 
 .PP
 \fB--request-timeout\fP="": per-request execution timeout (Go duration, e.g. 30s, 2m) (default: 60s)
 
-.SH client
 .PP
-[EXPERIMENTAL] Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server
+\fB--tls-ca-out\fP="": write generated self-signed PEM certificate to this path so clients can trust it via --tls-ca
 
 .PP
-\fB--endpoint\fP="": server endpoint: local, unix:///path, pipe://name, or http://host:port (env: OMF_RPC_ENDPOINT) (default: local)
+\fB--tls-cert\fP="": path to PEM TLS certificate file for https:// server
+
+.PP
+\fB--tls-key\fP="": path to PEM TLS private key file for https:// server
+
+.PP
+\fB--tls-self-signed\fP: generate an ephemeral self-signed ECDSA P-256 TLS 1.3 certificate for https:// testing (default: false)
+
+.SH client
+.PP
+[EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (H3->H2->H1.1)
+
+.PP
+\fB--codec\fP="": Connect-RPC v2 wire codec: json (default) or cbor (default: json)
+
+.PP
+\fB--disable-http2\fP: disable HTTP/2 (connect over HTTP/1.1 only when HTTP/3 is unavailable) (default: false)
+
+.PP
+\fB--disable-http3\fP: disable HTTP/3 (QUIC) and connect over TCP HTTP/2 -> HTTP/1.1 (default: false)
+
+.PP
+\fB--endpoint\fP="": server endpoint: local, unix:///path, pipe://name, https://host:port, or http://host:port (env: OMF_RPC_ENDPOINT) (default: local)
 
 .PP
 \fB--timeout\fP="": client request timeout (Go duration, e.g. 10s, 1m) (default: 30s)
 
+.PP
+\fB--tls-ca\fP="": path to PEM CA certificate file to trust for https:// server
+
+.PP
+\fB--tls-insecure-skip-verify\fP: skip TLS certificate verification (development self-signed testing only) (default: false)
+
 .SS ping
 .PP
-Check server health and metadata via omf.ping
+Check server health, negotiated protocol, and metadata via /omf.v2.Service/Ping
 
 .SS methods
 .PP
-List RPC methods exported by the server
+List Connect-RPC v2 procedures exported by the server
 
 .SS call
 .PP
-Invoke any JSON-RPC 2.0 method by name
+Invoke any unary Connect-RPC v2 procedure by name, alias, or full path
 
 .PP
-\fB--params\fP="": JSON object passed as JSON-RPC 2.0 params
+\fB--params\fP="": JSON object passed as request payload
 
 .SS exec
 .PP
 Execute a OneMoreFFmpeg command on the server (pass args after --)
 
 .PP
-\fB--stream\fP: stream live NDJSON frames over POST /stream instead of buffered JSON-RPC (default: false)
+\fB--stream\fP: server-stream live NDJSON frames over /omf.v2.Service/ExecStream (default: false)

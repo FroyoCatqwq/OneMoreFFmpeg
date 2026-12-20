@@ -96,10 +96,10 @@ func TestDynamicRPCRapidPropertyTests(t *testing.T) {
 			}
 
 		case "unknown_method":
-			m := "omf.nonexistent." + rapid.StringMatching(`[a-z0-9_]{1,16}`).Draw(rt, "method")
+			m := "NonExistent" + rapid.StringMatching(`[a-z0-9_]{1,16}`).Draw(rt, "method")
 			_, rerr := cl.CallRaw(context.Background(), m, nil)
-			if rerr == nil || !strings.Contains(rerr.Error(), "-32601") {
-				rt.Fatalf("expected -32601 for unknown method %q, got %v", m, rerr)
+			if rerr == nil || !strings.Contains(rerr.Error(), "unimplemented") {
+				rt.Fatalf("expected unimplemented for unknown procedure %q, got %v", m, rerr)
 			}
 
 		case "malformed_json":
@@ -107,14 +107,14 @@ func TestDynamicRPCRapidPropertyTests(t *testing.T) {
 			if json.Valid([]byte(garbage)) {
 				garbage = "{" + garbage
 			}
-			resp, herr := http.Post(info.Endpoint+"/rpc", "application/json", strings.NewReader(garbage))
+			resp, herr := http.Post(info.Endpoint+"/omf.v2.Service/Ping", "application/json", strings.NewReader(garbage))
 			if herr != nil {
 				rt.Fatalf("http post failed: %v", herr)
 			}
 			body, _ := io.ReadAll(resp.Body)
 			_ = resp.Body.Close()
 			if !json.Valid(body) {
-				rt.Fatalf("expected valid JSON-RPC error response for garbage %q, got %q", garbage, string(body))
+				rt.Fatalf("expected valid Connect JSON error response for garbage %q, got %q", garbage, string(body))
 			}
 		}
 	})

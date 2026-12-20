@@ -294,16 +294,21 @@ var commandUsageSections = map[string]string{
       --no-completion-refresh   skip automatic shell completion refresh after --apply
       --recover                 recover from an interrupted update
       v2 Schema: omf.update/v2`,
-	"serve": `  one-more-ffmpeg serve [--listen local|unix://...|pipe://...|http://host:port] [--insecure-http]
+	"serve": `  one-more-ffmpeg serve [--listen local|unix://...|pipe://...|https://host:port|http://host:port] [--insecure-http]
+                        [--tls-cert PATH --tls-key PATH | --tls-self-signed [--tls-ca-out PATH]]
+                        [--disable-http3] [--disable-http2]
                         [--max-concurrent N] [--request-timeout 60s] [--idle-timeout DURATION] [--ready-file PATH]
-      [EXPERIMENTAL] Start the unified local IPC (Named Pipe / Unix socket) or plaintext HTTP/1.1+h2c JSON-RPC 2.0 server (Linux & Windows; macOS is client-only).
+      [EXPERIMENTAL] Start the Connect-RPC v2 server over local IPC (Named Pipe / Unix socket), plaintext HTTP/1.1+h2c,
+      or TLS 1.3 HTTP/3 (QUIC) + HTTP/2 + HTTP/1.1 (Linux & Windows; macOS is client-only).
       Plaintext TCP HTTP requires --insecure-http (or OMF_INSECURE_HTTP=1) and must NOT be exposed on the public internet.
-      Endpoints: POST /rpc (JSON-RPC 2.0 single/batch), POST /stream (live NDJSON), GET /healthz (CORS enabled for external clients).
-      Protocol: omf.rpc/v1`,
-	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|http://host:port] [--timeout 30s] <ping|methods|call|exec>
-      [EXPERIMENTAL] Call a running OneMoreFFmpeg local IPC or HTTP JSON-RPC 2.0 server (supported on Windows, Linux, and macOS).
-      client ping                             Check server health and metadata
-      client methods                          List supported JSON-RPC 2.0 methods
-      client call <method> [--params JSON]    Invoke any JSON-RPC 2.0 method
-      client exec [--stream] -- <args...>     Execute a OneMoreFFmpeg command remotely`,
+      Endpoints: POST /omf.v2.Service/* (Connect-RPC v2 unary & server-streaming, JSON/CBOR), GET /healthz.
+      Protocol: omf.rpc/v2`,
+	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|https://host:port|http://host:port] [--timeout 30s]
+                         [--codec json|cbor] [--tls-ca PATH] [--tls-insecure-skip-verify]
+                         [--disable-http3] [--disable-http2] <ping|methods|call|exec>
+      [EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (automatic H3->H2->H1.1 fallback; Windows, Linux, and macOS).
+      client ping                             Check server health, negotiated HTTP protocol, and metadata
+      client methods                          List supported Connect-RPC v2 procedures
+      client call <method> [--params JSON]    Invoke any Connect-RPC v2 unary procedure (e.g. omf.hardware or /omf.v2.Service/Hardware)
+      client exec [--stream] -- <args...>     Execute a OneMoreFFmpeg command remotely (unary or server-streaming)`,
 }

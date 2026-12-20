@@ -47,7 +47,7 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 - **`.github/workflows/e2e.yml`（`quality-e2e`）**
   - `lint`：`gofmt`、`go vet`、`actionlint`、`goreleaser check`、`golangci-lint`（含 `gosec`）。
   - `quality`：`gotestsum` 运行全量 `go test -count=1 ./...`（含 `testscript`）、`govulncheck`、fuzz 短跑。
-  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 29 个 pytest 模块与 Robot Framework。
+  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 34 个 pytest 模块与 Robot Framework。
   - Windows 额外执行真实 HKCU 注册表测试（`OMF_E2E_REAL_ENV=1`）与硬链接管道字符实测。
   - Linux 与 macOS 额外执行 Bats 测试。
 - **`.github/workflows/release.yml`**
@@ -62,18 +62,18 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 
 `Dockerfile` 基于 `golang:1.27-bookworm` 从零安装 `uv` 与 Python 3.15，不挂载任何宿主数据目录。
 
-容器内完整运行 `go test`、全部 29 个 pytest 模块、Robot 与 Bats。
+容器内完整运行 `go test`、全部 34 个 pytest 模块、Robot 与 Bats。
 
 注意：不要在 compose 中将 `/tmp` 挂载为 `noexec` 的 tmpfs，否则会导致 `go test` 失败。
 
 ## 5. 测试覆盖范围
 
-### Python E2E（`test/e2e/`，共 29 个 `test_*.py`）
+### Python E2E（`test/e2e/`，共 34 个 `test_*.py`）
 
 - **契约与核心命令**：`version`、错误信封、契约 v2（`omf.*/v2`）、`detect`、`validate`、`doctor`、`env`、`journal`、`provider`、`update`、`completion`。
 - **能力探测与预检**：19 项能力、`inspect` / `batch` / `check-args`、`hardware`（含 WDDM GPU 去重）、`preflight`（格式/编码器/字幕/封面图/缓存）。
-- **动态属性测试与全量参数覆盖（`test_dynamic_pbt_faker_e2e.py`）**：实时读取 `omf-docgen -mode cli-tree`，用 `Hypothesis` + `Faker` 递归生成随机 `--where` AST 与全量命令/参数组合，覆盖全部 **55 个可见命令** 与 **476 个参数槽位**（14 个根级全局参数 + 462 个子命令参数槽位）。
-- **JSON-RPC 2.0 服务、网络防护与探测矩阵（`test_rpc_server_client_e2e.py`、`test_rpc_network_and_probing_e2e.py`）**：覆盖本地 IPC（Named Pipe / UDS）与明文 HTTP/1.1+h2c、`--insecure-http` 与 `OMF-W1008`、CORS、405 方法防护、batch 64/65 边界与 notification `204`、NDJSON 流式执行、24 并发混合背压、半关闭断连、macOS 客户端限制、`--github-mirror`/`--proxy` 负例拦截，以及 `capabilities common-args` / `check-args` / `preflight` 专项矩阵。
+- **动态属性测试与全量参数覆盖（`test_dynamic_pbt_faker_e2e.py`）**：实时读取 `omf-docgen -mode cli-tree`，用 `Hypothesis` + `Faker` 递归生成随机 `--where` AST 与全量命令/参数组合，覆盖全部可见命令与参数槽位。
+- **`[EXPERIMENTAL]` Connect-RPC v2、TLS 1.3 HTTP/3→H2→H1.1、压力与网络故障注入（`test_rpc_server_client_e2e.py`、`test_rpc_concurrency_e2e.py`、`test_rpc_network_and_probing_e2e.py`、`test_rpc_fault_injection_e2e.py`、`test_stress_e2e.py`）**：覆盖本地 IPC（Named Pipe / UDS）、TLS 1.3 自签证书与 `h3`→`h2`→`http/1.1` 自动回退、JSON/CBOR 双编码、`--insecure-http` 与 `OMF-W1008`、CORS、405/501 协议边界、服务端流式执行（`ExecStream` / `PreflightStream`）、24+ 并发混合背压、**高延迟（500ms RTT）、100% UDP 黑洞丢包强制 H3→H2 回退、流式半截断断连**、macOS 客户端限制，以及 `capabilities common-args` / `check-args` / `preflight` 专项矩阵。
 - **平台、文档与管道回归**：Windows NTFS 硬链接 `|` 参数直传、`jq` / `ripgrep` 断管处理、`syrupy` 快照、`pyfakefs` 回归与 `sybil` 文档代码块测试（`test_docs_sybil_e2e.py`）。
 
 ### Go 单元与集成测试
@@ -81,8 +81,8 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - `internal/cli/flag_groups_test.go`：校验 Go 1.27 `iter.Seq` 参数分组、禁止子命令遮蔽根级全局参数、以及 `--deep-scan` 等探测参数仅属于 `detect`。
 - `internal/cli/where_pbt_gen_test.go` & `internal/cli/all_commands_flags_pbt_test.go` & `internal/cli/dynamic_cli_pbt_test.go`：基于 `rapid` 的零硬编码递归 `--where` AST 生成器、全量命令/参数 100% 覆盖与集合代数属性测试。
 - `internal/core/contractv2/filter_dynamic_pbt_test.go`：底层过滤引擎的 `rapid` 属性测试。
-- `internal/rpc/server_client_test.go` & `internal/rpc/server_protocol_edge_test.go`：并发限流、背压、客户端中途断连取消、HTTP 方法/CORS、Notification/Batch 边界、`timeout_ms` 取消与槽位释放、`/stream` 畸形/超大请求体防护与优雅退出。
-- `internal/core/contracts/{code_health,license_sync}_test.go` & `cmd/omf-docgen/main_test.go`：Go AST 代码可维护性棘轮门禁（276 个文件 / 1,639 个函数）、47 个直接依赖许可证一致性校验与文档生成器单测。
+- `internal/rpc/server_{client,concurrency,pbt,protocol_edge,stress,tls_http3,faults}_test.go` & `pkg/rpcclient/client_test.go`：Connect-RPC v2 全量 Procedure、`connectinprocess` 进程内测试、TLS 1.3 HTTP/3→H2→H1.1 回退、JSON/CBOR 编解码、并发限流与背压、以及**恶劣网络故障注入（100% UDP 黑洞回退、20% 丢包+抖动、400ms 高延迟超时与恢复、TCP RST 瞬断 `failsafe-go` 重试、流式中断后槽位回收）**。
+- `internal/core/contracts/{architecture_boundary,code_health,license_sync}_test.go` & `cmd/omf-docgen/main_test.go`：Go AST 分层依赖边界守卫、代码可维护性门禁（单文件 `<=450` 行、零棘轮）、50 个直接依赖许可证一致性校验与文档生成器单测。
 - Go Fuzz（共 11 个目标）：含 `FuzzDynamicWhereExpression` 与 `FuzzRPCRequestDecodeAndDispatch`。
 - `cmd/one-more-ffmpeg/testdata/*.txtar`：`testscript` 端到端脚本测试。
 

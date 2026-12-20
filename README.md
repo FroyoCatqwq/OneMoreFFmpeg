@@ -2,10 +2,10 @@
 
 跨平台 FFmpeg 管理工具（Go 单文件静态二进制）。
 
-负责 FFmpeg 的发现、校验、下载、安装、环境配置、能力探测、硬件画像、预检与 JSON-RPC 2.0 服务调用。
+负责 FFmpeg 的发现、校验、下载、安装、环境配置、能力探测、硬件画像、预检与实验性 Connect-RPC v2 服务调用。
 
 - **当前稳定版**：`v1.3.5`（`stable` 分支）
-- **最新预览版**：`v1.4.0-pre5`（`master` 分支）
+- **最新预览开发**：`v1.4.0-pre6+`（`master` 分支）
 - **变更与下载**：[`更新日志`](docs/releases/CHANGELOG.md) · [在线文档站](https://froyocatqwq.github.io/OneMoreFFmpeg/) · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 
 | 项目 | 说明 |
@@ -13,7 +13,7 @@
 | **支持平台** | Windows 10 1809+ (`amd64`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
 | **默认来源** | Windows / Linux：`official`（FFmpeg-Builds）；macOS：`martin-riedl`（GPLv3）；均支持自定义 URL |
 | **外部契约** | 25 个一级命令（含 `serve` / `client`）；契约 v2（`--output-format json\|ndjson\|cbor\|cbor-seq`）；退出码 `0` / `1` / `2` / `130` |
-| **服务边界** | `serve` 支持 Windows / Linux（本地 IPC + 明文 HTTP/1.1+h2c）；macOS 仅作为客户端（`client`）使用 |
+| **服务边界** | `[EXPERIMENTAL]` `serve` 支持 Windows / Linux（本地 IPC + TLS 1.3 HTTP/3→H2→H1.1 + 明文 HTTP/h2c，Connect-RPC v2）；macOS 仅作为 `client` 使用 |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
 
 ## 快速开始
@@ -57,12 +57,12 @@ one-more-ffmpeg update --apply                           # 自更新 CLI
   Windows 使用 NTFS 硬链接别名与注册表 `PATH`；Linux / macOS 使用 `~/.local/bin` shim 与多 Shell 配置；支持 5 种 Shell 动态补全。
 - **能力探测与预检（`capabilities` / `hardware` / `preflight`）**
   提供 19 项能力查询、`inspect` / `batch` / `check-args`、零 CGO 硬件画像，以及编码器/容器/字幕/SMB2-3 短链实测。
-- **JSON-RPC 2.0 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`）**
-  Windows / Linux 支持本地 IPC（Named Pipe / UDS，跨用户可连）与明文 HTTP/1.1+h2c（支持 CORS，默认无鉴权，禁止直接暴露公网）。
+- **Connect-RPC v2 服务与客户端（`serve` / `client` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
+  Windows / Linux 支持本地 IPC（Named Pipe / UDS，跨用户可连）、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 自动回退）与明文 HTTP/1.1+h2c，支持 JSON / CBOR 双线编码与服务端流式推送（默认无鉴权，禁止直接暴露公网）。
   macOS 仅作为 `client` 连接远端服务。详见 [`docs/reference/RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md)。
 - **安全边界**
   常规写入命令默认 dry-run，需显式 `--apply`；全局事务锁串行化写入。
-  不接管第三方包管理器（Scoop / winget / apt），不提供 Go SDK 或 GUI。
+  不接管第三方包管理器（Scoop / winget / apt），不提供 GUI（实验性客户端库 `pkg/rpcclient` 仅封装远程 RPC 协议）。
 
 ## 文档导航
 

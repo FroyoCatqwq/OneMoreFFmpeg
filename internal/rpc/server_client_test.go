@@ -9,18 +9,18 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/rpc"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 	"github.com/stretchr/testify/require"
 )
 
 func liveEngine() engine.Service {
-	return engine.Default(buildinfo.New("v1.4.0-pre6-test", "", ""))
+	return engine.Default(buildinfo.New("v1.4.0-connect-test", "", ""))
 }
 
 func waitReadyFile(t *testing.T, path string) rpc.ReadyInfo {
@@ -47,7 +47,7 @@ func skipServeOnDarwin(t *testing.T) {
 	}
 }
 
-func TestPlaintextHTTPRequiresInsecureOptInAndHTTPSDeferred(t *testing.T) {
+func TestPlaintextHTTPRequiresInsecureOptInAndHTTPSRequiresTLS(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		_, err := rpc.NewServer(rpc.ServerConfig{
 			Listen:       "http://127.0.0.1:0",
@@ -67,12 +67,11 @@ func TestPlaintextHTTPRequiresInsecureOptInAndHTTPSDeferred(t *testing.T) {
 	require.Contains(t, err.Error(), "--insecure-http")
 
 	_, err = rpc.NewServer(rpc.ServerConfig{
-		Listen:       "https://127.0.0.1:9455",
-		InsecureHTTP: true,
-		Engine:       liveEngine(),
+		Listen: "https://127.0.0.1:0",
+		Engine: liveEngine(),
 	})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "TLS 1.3")
+	require.Contains(t, err.Error(), "--tls-cert")
 }
 
 func TestNonLoopbackPlaintextEmitsSecurityWarning(t *testing.T) {
@@ -83,7 +82,7 @@ func TestNonLoopbackPlaintextEmitsSecurityWarning(t *testing.T) {
 		Listen:       "http://0.0.0.0:0",
 		InsecureHTTP: true,
 		ReadyFile:    readyPath,
-		Version:      buildinfo.Info{Version: "v1.4.0-pre6-test"},
+		Version:      buildinfo.Info{Version: "v1.4.0-connect-test"},
 		Engine:       liveEngine(),
 		Stderr:       &stderrBuf,
 	})
@@ -103,20 +102,19 @@ func TestNonLoopbackPlaintextEmitsSecurityWarning(t *testing.T) {
 	require.Contains(t, warn, "UNAUTHENTICATED")
 }
 
-func TestLocalIPCAndPlaintextHTTPParityAndFeatures(t *testing.T) {
+func TestLocalIPCAndPlaintextHTTPParityAndCodecs(t *testing.T) {
 	skipServeOnDarwin(t)
 	home := t.TempDir()
 	t.Setenv("ONE_MORE_FFMPEG_HOME", home)
 
-	// 1. Start Local IPC server (Named Pipe on Windows, UDS on Linux) backed purely by Core Engine.
+	// 1. Local IPC server (Named Pipe on Windows, UDS on Linux).
 	localReady := filepath.Join(home, "local-ready.json")
-	var localStderr bytes.Buffer
 	localSrv, err := rpc.NewServer(rpc.ServerConfig{
 		Listen:    "local",
 		ReadyFile: localReady,
-		Version:   buildinfo.Info{Version: "v1.4.0-pre6-test"},
+		Version:   buildinfo.Info{Version: "v1.4.0-connect-test"},
 		Engine:    liveEngine(),
-		Stderr:    &localStderr,
+		Stderr:    io.Discard,
 	})
 	require.NoError(t, err)
 
@@ -129,22 +127,22 @@ func TestLocalIPCAndPlaintextHTTPParityAndFeatures(t *testing.T) {
 	}()
 
 	localInfo := waitReadyFile(t, localReady)
+	require.Equal(t, rpc.ProtocolVersion, localInfo.Protocol)
 	if runtime.GOOS == "windows" {
 		require.Equal(t, rpc.TransportPipe, localInfo.Transport)
 	} else {
 		require.Equal(t, rpc.TransportUnix, localInfo.Transport)
 	}
 
-	// 2. Start open Plaintext HTTP server backed purely by Core Engine (no CLI executor needed).
+	// 2. Plaintext HTTP/h2c server.
 	httpReady := filepath.Join(home, "http-ready.json")
-	var httpStderr bytes.Buffer
 	httpSrv, err := rpc.NewServer(rpc.ServerConfig{
 		Listen:       "http://127.0.0.1:0",
 		InsecureHTTP: true,
 		ReadyFile:    httpReady,
-		Version:      buildinfo.Info{Version: "v1.4.0-pre6-test"},
+		Version:      buildinfo.Info{Version: "v1.4.0-connect-test"},
 		Engine:       liveEngine(),
-		Stderr:       &httpStderr,
+		Stderr:       io.Discard,
 	})
 	require.NoError(t, err)
 
@@ -163,40 +161,51 @@ func TestLocalIPCAndPlaintextHTTPParityAndFeatures(t *testing.T) {
 	require.NoError(t, err)
 	defer localClient.Close()
 
-	httpClient, err := rpc.NewClient(rpc.ClientConfig{Endpoint: httpInfo.Endpoint})
+	httpJSONClient, err := rpc.NewClient(rpc.ClientConfig{Endpoint: httpInfo.Endpoint, Codec: rpcclient.CodecJSON})
 	require.NoError(t, err)
-	defer httpClient.Close()
+	defer httpJSONClient.Close()
 
-	lp, err := localClient.Ping(t.Context())
+	httpCBORClient, err := rpc.NewClient(rpc.ClientConfig{Endpoint: httpInfo.Endpoint, Codec: rpcclient.CodecCBOR})
 	require.NoError(t, err)
-	require.True(t, lp.OK)
+	defer httpCBORClient.Close()
 
-	hp, err := httpClient.Ping(t.Context())
+	for name, cl := range map[string]*rpc.Client{
+		"local-json": localClient,
+		"http-json":  httpJSONClient,
+		"http-cbor":  httpCBORClient,
+	} {
+		p, perr := cl.Ping(t.Context())
+		require.NoError(t, perr, name)
+		require.True(t, p.OK, name)
+		require.Equal(t, rpc.ProtocolVersion, p.Protocol, name)
+	}
+
+	methods, err := httpJSONClient.Methods(t.Context())
 	require.NoError(t, err)
-	require.True(t, hp.OK)
+	require.GreaterOrEqual(t, len(methods), 11)
 
-	methods, err := httpClient.Methods(t.Context())
-	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(methods), 8)
-
-	optReq, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, httpInfo.Endpoint+"/rpc", nil)
+	optReq, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, httpInfo.Endpoint+rpcclient.SpecPing.Procedure, nil)
 	require.NoError(t, err)
 	optResp, err := http.DefaultClient.Do(optReq)
 	require.NoError(t, err)
 	_ = optResp.Body.Close()
 	require.Equal(t, http.StatusNoContent, optResp.StatusCode)
 	require.Equal(t, "*", optResp.Header.Get("Access-Control-Allow-Origin"))
+	require.Contains(t, optResp.Header.Get("Access-Control-Allow-Headers"), "Connect-Protocol-Version")
 
 	localVer, err := localClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"version"}, Detail: "full"})
 	require.NoError(t, err)
-	require.Equal(t, 0, localVer.ExitCode, "payload=%s stderr=%s", string(localVer.Payload), localVer.Stderr)
+	require.Equal(t, 0, localVer.ExitCode)
 
-	httpVer, err := httpClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"version"}, Detail: "full"})
+	httpJSONVer, err := httpJSONClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"version"}, Detail: "full"})
 	require.NoError(t, err)
-	require.Equal(t, 0, httpVer.ExitCode)
-	require.JSONEq(t, string(localVer.Payload), string(httpVer.Payload))
+	require.JSONEq(t, string(localVer.Payload), string(httpJSONVer.Payload))
 
-	for name, cl := range map[string]*rpc.Client{"local": localClient, "http": httpClient} {
+	httpCBORVer, err := httpCBORClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"version"}, Detail: "full"})
+	require.NoError(t, err)
+	require.JSONEq(t, string(localVer.Payload), string(httpCBORVer.Payload))
+
+	for name, cl := range map[string]*rpc.Client{"local": localClient, "http-json": httpJSONClient, "http-cbor": httpCBORClient} {
 		var frames []map[string]any
 		err := cl.ExecStream(t.Context(), rpc.ExecParams{Args: []string{"version"}, Detail: "standard"}, func(line []byte) error {
 			var obj map[string]any
@@ -212,29 +221,13 @@ func TestLocalIPCAndPlaintextHTTPParityAndFeatures(t *testing.T) {
 		require.Equal(t, "end", frames[len(frames)-1]["type"], name)
 	}
 
-	_, err = httpClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"serve"}})
+	_, err = httpJSONClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"serve"}})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "-32602")
+	require.Contains(t, err.Error(), "invalid_argument")
 
-	_, err = httpClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"version", "--output", "evil.json"}})
+	_, err = httpJSONClient.Exec(t.Context(), rpc.ExecParams{Args: []string{"version", "--output", "evil.json"}})
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "-32602")
-
-	rawBatch := `[
-		{"jsonrpc":"2.0","id":1,"method":"omf.ping"},
-		{"jsonrpc":"2.0","method":"omf.ping"},
-		{"jsonrpc":"2.0","id":"two","method":"omf.does_not_exist"}
-	]`
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, httpInfo.Endpoint+"/rpc", strings.NewReader(rawBatch))
-	require.NoError(t, err)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
-	require.NoError(t, err)
-	defer func() { _ = resp.Body.Close() }()
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	var batchOut []map[string]any
-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&batchOut))
-	require.Len(t, batchOut, 2, "notification must not emit a response in batch")
+	require.Contains(t, err.Error(), "invalid_argument")
 }
 
 func TestIdleTimeoutAutoShutdown(t *testing.T) {
@@ -245,7 +238,7 @@ func TestIdleTimeoutAutoShutdown(t *testing.T) {
 		InsecureHTTP: true,
 		IdleTimeout:  350 * time.Millisecond,
 		ReadyFile:    readyPath,
-		Version:      buildinfo.Info{Version: "v1.4.0-pre6-test"},
+		Version:      buildinfo.Info{Version: "v1.4.0-connect-test"},
 		Engine:       liveEngine(),
 		Stderr:       io.Discard,
 	})

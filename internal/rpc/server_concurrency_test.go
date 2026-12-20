@@ -16,6 +16,7 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/rpc"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 	"github.com/stretchr/testify/require"
 )
 
@@ -244,13 +245,13 @@ func TestAbruptRawTCPDisconnectHalfClosedAndOversizedBody(t *testing.T) {
 	_, _ = conn2.Write([]byte("POST /rpc HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 4096\r\n\r\n{\"jsonrpc\":"))
 	_ = conn2.Close()
 
-	huge := `{"jsonrpc":"2.0","id":1,"method":"omf.ping","params":{"pad":"` + strings.Repeat("A", 2048) + `"}}`
-	resp, err := http.Post(info.Endpoint+"/rpc", "application/json", strings.NewReader(huge))
+	huge := `{"pad":"` + strings.Repeat("A", 2048) + `"}`
+	resp, err := http.Post(info.Endpoint+rpcclient.SpecPing.Procedure, "application/json", strings.NewReader(huge))
 	require.NoError(t, err)
 	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	require.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
-	require.True(t, json.Valid(body), "oversized body should still return valid JSON-RPC error: %s", string(body))
+	require.GreaterOrEqual(t, resp.StatusCode, 400)
+	require.True(t, json.Valid(body), "oversized body should still return valid Connect JSON error: %s", string(body))
 
 	cl, err := rpc.NewClient(rpc.ClientConfig{Endpoint: info.Endpoint})
 	require.NoError(t, err)

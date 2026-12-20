@@ -2,7 +2,7 @@
 
 数据目录布局、跨版本升级注意事项与异常恢复速查。
 
-- **适用版本**：`v1.3.x` / `v1.4.0-pre5`
+- **适用版本**：`v1.3.x` / `v1.4.0-pre6+`
 - **相关参考**：[`VERSIONING.md`](../reference/VERSIONING.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
 
 ## 1. 数据目录布局
@@ -18,7 +18,7 @@
 └─ providers.toml
 ```
 
-该目录布局在 `v0.6`–`v1.4.0-pre5` 保持兼容。
+该目录布局在 `v0.6`–`v1.4.0-pre6+` 保持兼容。
 
 旧版 `config.toml`（`--config` / `-c`）已于 `v1.4.0-pre5` 移除，当前请使用 CLI 参数与环境变量。
 
@@ -44,14 +44,14 @@ ffmpeg -version && omf doctor
 1. 先运行 `omf one-uninstall`（或 `omf uninstall --unset-env --apply`）和 `omf completion uninstall`。
 2. 再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux / macOS）。
 
-## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre5`）迁移要点
+## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre6+`）迁移要点
 
 > **升级提醒**：`v1.4` 包含不兼容的契约与配置变更。
 > 从 `v1.3.x` 升级时，请更新二进制并运行一次 `one-more-ffmpeg doctor` 与 `one-more-ffmpeg capabilities --refresh`。
 > `stable` 分支仍停留在 `v1.3.5`。
 
 - **重新安装与更新**
-  下载 `v1.4.0-pre5` 对应平台二进制，或在已有版本上运行 `one-more-ffmpeg update --prerelease --apply`。
+  下载最新 `v1.4` 预览版对应平台二进制，或在已有版本上运行 `one-more-ffmpeg update --prerelease --apply`。
 - **移除项（Breaking）**
   - `v1.4.0-pre4` 移除旧版 `--json`（`onemoreffmpeg.result/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR`。
   - `v1.4.0-pre5` 暂时移除旧版 TOML 配置文件（`--config` / `-c` 与 `config.toml`），计划在未来版本重新设计。
@@ -62,9 +62,10 @@ ffmpeg -version && omf doctor
 - **`[EXPERIMENTAL]` `--where` 动态过滤**
   - 支持所有 v2 命令的 `json` / `ndjson` 输出与全部三档 `--detail`（默认 `compact`）。
   - 详细语法与排错见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)。
-- **新增 `serve` / `client` JSON-RPC 2.0 服务（`v1.4.0-pre5`）**
-  - Windows / Linux 支持本地 IPC（Named Pipe / UDS）与明文 HTTP/1.1+h2c（需 `--insecure-http`，无鉴权，禁止公网暴露）。
-  - macOS 仅支持作为 `client` 使用。
+- **`[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 升级至 Connect-RPC v2（`omf.rpc/v2`，Breaking）**
+  - 原 `v1.4.0-pre5` 的 JSON-RPC 2.0（`omf.rpc/v1`，`/rpc`、`/stream`）已替换为 **Connect-RPC v2**（`/omf.v2.Service/*`，共 11 个 Unary / Server-Streaming Procedure），原生支持 `json` / `cbor` 双线编码。
+  - Windows / Linux 支持本地 IPC（Named Pipe / UDS）、**TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 自动回退）** 与明文 HTTP/1.1+h2c（需 `--insecure-http`，无鉴权，禁止公网暴露）；macOS 仅作为 `client` 使用。
+  - 新增公开实验性 Go 客户端包 `pkg/rpcclient`。详情见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)。
 - **可选外部工具**
   - `jq`、`jid` 与 `ripgrep`（`rg`）不再内置下载器；如需使用，请自行安装并加入 `PATH`。
 

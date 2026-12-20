@@ -1,11 +1,11 @@
 # 外部集成指南
 
-下游程序调用 OneMoreFFmpeg CLI 与 JSON-RPC 2.0 服务的契约速查。
+下游程序调用 OneMoreFFmpeg CLI 与实验性 Connect-RPC v2 服务的契约速查。
 
-- **适用版本**：`v1.4.0-pre5`（契约 v2，25 个一级命令）
-- **详细规范**：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](../reference/ERROR_CODES.md)
+- **适用版本**：`v1.4.0-pre6+`（契约 v2，25 个一级命令）
+- **详细规范**：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](../reference/ERROR_CODES.md) · [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)
 
-下游项目应通过 **CLI 可执行文件** 或 **JSON-RPC 2.0 接口** 集成 OneMoreFFmpeg，不要直接 import `internal/*` Go 包。
+下游项目应通过 **CLI 可执行文件**、**Connect-RPC v2 网络接口（`[EXPERIMENTAL]`）** 或公开 Go 客户端包 **`pkg/rpcclient`（`[EXPERIMENTAL]`）** 集成 OneMoreFFmpeg，不要直接 import `internal/*` Go 包。
 
 可运行示例见 [`examples/external-caller/`](../../examples/external-caller/)：
 
@@ -58,19 +58,21 @@ update --output-format json --detail full                                   # 5.
 - **落盘与终端保护**：`--output <path>` 原子写文件；向 TTY 直接输出 `cbor` / `cbor-seq` 会返回 `OMF-E1001`。
 - **强类型定义**：JSON Schema 位于 `internal/core/contractv2/schema/`，CDDL 位于 `internal/core/contractv2/cddl/contract_v2.cddl`。
 
-## 4. JSON-RPC 2.0 服务与客户端（`[EXPERIMENTAL]`，`v1.4.0-pre5+`）
+## 4. Connect-RPC v2 服务与客户端（`[EXPERIMENTAL]`，`omf.rpc/v2`）
 
-`one-more-ffmpeg serve` 与 `one-more-ffmpeg client` 提供实验性常驻 RPC 能力，适合外部程序、跨用户服务或跨机器客户端调用（完整规范见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)）：
+`one-more-ffmpeg serve`、`one-more-ffmpeg client` 与公开 Go 包 `pkg/rpcclient` 提供实验性常驻 Connect-RPC v2 能力，适合外部程序、跨用户服务或跨机器客户端调用（完整规范见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)）：
 
-- **传输方式**：
+- **传输方式与自动回退**：
   - **本地 IPC（默认）**：Windows Named Pipe（跨用户可读写）/ Linux Unix Domain Socket（`0o666`）。
+  - **TLS 1.3 HTTPS（`[EXPERIMENTAL]`）**：支持 `--tls-cert/--tls-key` 或开发自签 `--tls-self-signed --tls-ca-out`，服务端同时开放 UDP/QUIC（HTTP/3）与 TCP（HTTP/2 + HTTP/1.1），客户端自动执行 **HTTP/3 → HTTP/2 → HTTP/1.1** 回退。
   - **明文 HTTP/1.1+h2c**：需显式传 `--insecure-http` 才能开启（触发 `OMF-W1008` 安全告警）。
+- **线编码与容错**：
+  - 原生支持 `json`（默认）与 `cbor`（`--codec cbor`）两种 Connect-RPC v2 线编码，支持 `gzip` 压缩与 `failsafe-go` 幂等重试。
 - **开放访问与安全提醒**：
-  - 当前版本**无鉴权**，并开启 CORS（`Access-Control-Allow-Origin: *`），允许任意外部客户端或跨机器访问。
-  - **切勿将明文 HTTP 端口直接暴露在公网上**（TLS 1.3 / HTTP/3 与鉴权将在后续版本提供）。
+  - 当前版本**无鉴权**，并开启 Connect 标准 CORS 头，允许任意外部客户端或跨机器访问。
+  - **切勿将无鉴权服务直接暴露在公网上**（Token / mTLS 鉴权将在后续版本补充）。
 - **平台边界**：
   - `serve` 仅支持 Windows 与 Linux；macOS 仅作为 `client` 使用（在 macOS 执行 `serve` 返回 `OMF-E1001`）。
 - **核心端点**：
-  - `GET /healthz`：健康检查。
-  - `POST /rpc`：标准 JSON-RPC 2.0 请求与 Batch 调用（方法：`omf.ping`、`omf.methods`、`omf.exec` 及 6 个便捷查询方法）。
-  - `POST /stream`：NDJSON 流式执行结果。
+  - `GET /healthz`：健康检查与协议清单。
+  - `POST /omf.v2.Service/*`：11 个 Connect-RPC v2 Procedure（9 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`/`Doctor`/`CapabilitiesList`/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`）。

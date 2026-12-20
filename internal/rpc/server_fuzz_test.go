@@ -11,23 +11,21 @@ import (
 	"time"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
 
-// FuzzRPCRequestDecodeAndDispatch fuzzes raw JSON-RPC 2.0 single, batch, and
-// malformed HTTP bodies directly against Server.handleRPC to verify zero
-// panics and bounded responses.
+// FuzzRPCRequestDecodeAndDispatch fuzzes raw Connect-RPC v2 HTTP request bodies
+// directly against Server.Handler() to verify zero panics and bounded responses.
 func FuzzRPCRequestDecodeAndDispatch(f *testing.F) {
 	if runtime.GOOS == "darwin" {
 		f.Skip("one-more-ffmpeg serve is intentionally disabled on macOS (client-only)")
 	}
 	seeds := [][]byte{
-		[]byte(`{"jsonrpc":"2.0","id":1,"method":"omf.ping"}`),
-		[]byte(`{"jsonrpc":"2.0","id":"a","method":"omf.methods"}`),
-		[]byte(`[{"jsonrpc":"2.0","id":1,"method":"omf.ping"},{"jsonrpc":"2.0","method":"omf.ping"}]`),
-		[]byte(`[]`),
 		[]byte(`{}`),
-		[]byte(`{"jsonrpc":"2.0","id":1,"method":"unknown.method","params":{"x":1}}`),
-		[]byte(`{"jsonrpc":"2.0","id":null,"method":123}`),
+		[]byte(`{"args":["version"]}`),
+		[]byte(`{"args":["serve"]}`),
+		[]byte(`{"args":["version","--output","bad.json"]}`),
+		[]byte(`[]`),
 		[]byte(`not-json`),
 		[]byte(``),
 		[]byte(`[[[[[[[[[[`),
@@ -52,12 +50,13 @@ func FuzzRPCRequestDecodeAndDispatch(f *testing.F) {
 	if err != nil {
 		f.Fatalf("NewServer: %v", err)
 	}
+	h := srv.Handler()
 
 	f.Fuzz(func(t *testing.T, payload []byte) {
-		req := httptest.NewRequest(http.MethodPost, "/rpc", bytes.NewReader(payload))
+		req := httptest.NewRequest(http.MethodPost, rpcclient.SpecExec.Procedure, bytes.NewReader(payload))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
-		srv.handleRPC(rec, req)
+		h.ServeHTTP(rec, req)
 		if rec.Code == 0 {
 			t.Fatalf("expected non-zero HTTP status code")
 		}

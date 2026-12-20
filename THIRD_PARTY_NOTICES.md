@@ -12,6 +12,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 
 | Module | Version | Detected license | License text |
 |---|---|---|---|
+| `connectrpc.com/connect/v2` | `v2.2.0` | Apache-2.0 | `third_party/licenses/connectrpc.com_connect_v2.txt` |
 | `github.com/Microsoft/go-winio` | `v0.6.4` | MIT | `third_party/licenses/github.com_Microsoft_go-winio.txt` |
 | `github.com/PuerkitoBio/goquery` | `v1.14.0` | BSD-3-Clause | `third_party/licenses/github.com_PuerkitoBio_goquery.txt` |
 | `github.com/alitto/pond/v2` | `v2.7.3` | MIT | `third_party/licenses/github.com_alitto_pond_v2.txt` |

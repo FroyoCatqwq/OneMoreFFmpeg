@@ -17,16 +17,20 @@ type CommandExecutor func(ctx context.Context, args []string, stdout, stderr io.
 // Go callers (e.g. CodecPilot) share exact wire types with internal/rpc.
 type (
 	ReadyInfo              = rpcclient.ReadyInfo
+	PingRequest            = rpcclient.PingRequest
 	PingResult             = rpcclient.PingResult
+	MethodsRequest         = rpcclient.MethodsRequest
+	MethodsResult          = rpcclient.MethodsResult
 	MethodInfo             = rpcclient.MethodInfo
 	ExecParams             = rpcclient.ExecParams
 	ExecResult             = rpcclient.ExecResult
+	StreamFrameMessage     = rpcclient.StreamFrameMessage
 	CapabilitiesListParams = rpcclient.CapabilitiesListParams
 	SimpleQueryParams      = rpcclient.SimpleQueryParams
 	PreflightParams        = rpcclient.PreflightParams
 )
 
-// MethodCatalog returns the built-in RPC methods supported by the server.
+// MethodCatalog returns the built-in Connect-RPC v2 procedures supported by the server.
 func MethodCatalog() []MethodInfo {
 	return rpcclient.MethodCatalog()
 }

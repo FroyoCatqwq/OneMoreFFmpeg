@@ -5,14 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"strings"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
-	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 )
 
 type engineRenderParams struct {
@@ -29,16 +28,13 @@ func (s *Server) executeEngineQuery(
 	ctx context.Context,
 	rp engineRenderParams,
 	fn func(context.Context) (any, error),
-) (*ExecResult, *jsonrpc.Error) {
+) (*ExecResult, error) {
 	format := strings.TrimSpace(rp.Format)
 	if format == "" {
 		format = "json"
 	}
 	if format != "json" && format != "ndjson" {
-		return nil, &jsonrpc.Error{
-			Code:    jsonrpc.CodeInvalidParams,
-			Message: "engine-backed RPC requires output_format json or ndjson",
-		}
+		return nil, connect.NewError(connect.CodeInvalidArgument, "engine-backed RPC requires output_format json or ndjson")
 	}
 
 	execCtx, cancel := context.WithTimeout(ctx, s.effectiveTimeout(rp.TimeoutMS))
@@ -73,8 +69,7 @@ func (s *Server) executeEngineQuery(
 			if ferr != nil {
 				return engineErrorExecResult(rp.Command, format, ferr, durMS), nil
 			}
-			raw, merr := json.Marshal(frame)
-			if merr == nil {
+			if raw, merr := json.Marshal(frame); merr == nil {
 				frames = append(frames, json.RawMessage(raw))
 			}
 		}
@@ -127,7 +122,7 @@ func (s *Server) tryResolveEngineNativeQuery(args []string, noCache bool) (strin
 	}
 }
 
-func (s *Server) tryExecuteEngineExec(ctx context.Context, p ExecParams) (*ExecResult, bool, *jsonrpc.Error) {
+func (s *Server) tryExecuteEngineExec(ctx context.Context, p ExecParams) (*ExecResult, bool, error) {
 	format := strings.TrimSpace(p.OutputFormat)
 	if format == "" {
 		format = "json"
@@ -139,7 +134,7 @@ func (s *Server) tryExecuteEngineExec(ctx context.Context, p ExecParams) (*ExecR
 	if !ok {
 		return nil, false, nil
 	}
-	res, rpcErr := s.executeEngineQuery(ctx, engineRenderParams{
+	res, err := s.executeEngineQuery(ctx, engineRenderParams{
 		Command:   cmdName,
 		Format:    format,
 		Detail:    p.Detail,
@@ -148,36 +143,132 @@ func (s *Server) tryExecuteEngineExec(ctx context.Context, p ExecParams) (*ExecR
 		Cursor:    p.Cursor,
 		TimeoutMS: p.TimeoutMS,
 	}, fn)
-	return res, true, rpcErr
+	return res, true, err
 }
 
-func (s *Server) tryStreamEngineExec(ctx context.Context, w io.Writer, p ExecParams) bool {
-	cmdName, fn, ok := s.tryResolveEngineNativeQuery(p.Args, p.NoCache)
-	if !ok {
-		return false
-	}
-	data, err := fn(ctx)
+func (s *Server) streamCommand(ctx context.Context, p ExecParams, send func([]byte) error) error {
+	p.OutputFormat = "ndjson"
+	cliArgs, _, err := s.buildCLIArgs(p, "ndjson")
 	if err != nil {
-		writeEngineStreamErrorFrame(w, cmdName, err)
-		return true
+		return err
 	}
-	frames, rerr := contractv2.RenderStreamFrames(contractv2.RenderOptions{
-		Command:   cmdName,
+	execCtx, cancel := context.WithTimeout(ctx, s.effectiveTimeout(p.TimeoutMS))
+	defer cancel()
+
+	if cmdName, fn, ok := s.tryResolveEngineNativeQuery(p.Args, p.NoCache); ok {
+		data, qerr := fn(execCtx)
+		if qerr != nil {
+			return sendEngineErrorFrame(send, cmdName, qerr)
+		}
+		return sendRenderedFrames(send, contractv2.RenderOptions{
+			Command:   cmdName,
+			Data:      data,
+			Format:    contractv2.FormatNDJSON,
+			Detail:    p.Detail,
+			DetailSet: strings.TrimSpace(p.Detail) != "",
+			Where:     p.Where,
+			Limit:     p.Limit,
+			Cursor:    p.Cursor,
+		})
+	}
+
+	if s.cfg.Executor == nil {
+		return connect.NewError(connect.CodeInvalidArgument, "streaming arbitrary CLI commands requires ServerConfig.Executor")
+	}
+
+	lw := &lineStreamWriter{send: send}
+	var stderr bytes.Buffer
+	_ = s.cfg.Executor(execCtx, cliArgs, lw, &stderr)
+	return lw.Flush()
+}
+
+func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send func([]byte) error) error {
+	if s.cfg.Engine == nil {
+		return s.streamCommand(ctx, ExecParams{
+			Args:    preflightCLIArgs(p),
+			Detail:  p.Detail,
+			Where:   p.Where,
+			NoCache: p.NoCache,
+		}, send)
+	}
+	execCtx, cancel := context.WithTimeout(ctx, s.effectiveTimeout(0))
+	defer cancel()
+
+	data, err := s.cfg.Engine.Preflight(execCtx, preflightRequestFromParams(p))
+	if err != nil {
+		return sendEngineErrorFrame(send, "preflight", err)
+	}
+	return sendRenderedFrames(send, contractv2.RenderOptions{
+		Command:   "preflight",
 		Data:      data,
 		Format:    contractv2.FormatNDJSON,
 		Detail:    p.Detail,
 		DetailSet: strings.TrimSpace(p.Detail) != "",
 		Where:     p.Where,
-		Limit:     p.Limit,
-		Cursor:    p.Cursor,
 	})
-	if rerr != nil {
-		wrapped := wrapEngineRenderErr(rerr, contractv2.WhereCommandKey(cmdName, data))
-		writeEngineStreamErrorFrame(w, cmdName, wrapped)
-		return true
+}
+
+func sendRenderedFrames(send func([]byte) error, opts contractv2.RenderOptions) error {
+	frames, err := contractv2.RenderStreamFrames(opts)
+	if err != nil {
+		wrapped := wrapEngineRenderErr(err, contractv2.WhereCommandKey(opts.Command, opts.Data))
+		return sendEngineErrorFrame(send, opts.Command, wrapped)
 	}
-	_ = contractv2.EncodeStream(w, contractv2.FormatNDJSON, frames)
-	return true
+	for frame, ferr := range frames {
+		if ferr != nil {
+			return sendEngineErrorFrame(send, opts.Command, ferr)
+		}
+		raw, merr := json.Marshal(frame)
+		if merr != nil {
+			return merr
+		}
+		if serr := send(raw); serr != nil {
+			return serr
+		}
+	}
+	return nil
+}
+
+type lineStreamWriter struct {
+	send func([]byte) error
+	buf  bytes.Buffer
+	err  error
+}
+
+func (w *lineStreamWriter) Write(p []byte) (int, error) {
+	if w.err != nil {
+		return 0, w.err
+	}
+	_, _ = w.buf.Write(p)
+	for {
+		data := w.buf.Bytes()
+		idx := bytes.IndexByte(data, '\n')
+		if idx < 0 {
+			break
+		}
+		line := bytes.TrimSpace(data[:idx])
+		w.buf.Next(idx + 1)
+		if len(line) == 0 {
+			continue
+		}
+		if err := w.send(line); err != nil {
+			w.err = err
+			return 0, err
+		}
+	}
+	return len(p), nil
+}
+
+func (w *lineStreamWriter) Flush() error {
+	if w.err != nil {
+		return w.err
+	}
+	rem := bytes.TrimSpace(w.buf.Bytes())
+	w.buf.Reset()
+	if len(rem) == 0 {
+		return nil
+	}
+	return w.send(rem)
 }
 
 func wrapEngineRenderErr(err error, whereKey string) error {
@@ -203,19 +294,7 @@ func engineErrorExecResult(command, format string, err error, durMS int64) *Exec
 	typed := normalizeEngineError(err)
 	exitCode := apperrors.ExitCode(typed)
 	if format == "ndjson" {
-		frame := contractv2.StreamFrame{
-			Type:     contractv2.FrameError,
-			Seq:      1,
-			Schema:   contractv2.SchemaError,
-			Command:  command,
-			ExitCode: new(exitCode),
-			Error: &contractv2.ErrorPayload{
-				Code:    string(typed.Code),
-				Message: typed.Message,
-				Details: typed.Details,
-				Cause:   typed.Cause,
-			},
-		}
+		frame := errorStreamFrame(command, typed, exitCode)
 		raw, _ := json.Marshal(frame)
 		return &ExecResult{
 			ExitCode:   exitCode,
@@ -236,23 +315,28 @@ func engineErrorExecResult(command, format string, err error, durMS int64) *Exec
 	}
 }
 
-func writeEngineStreamErrorFrame(w io.Writer, command string, err error) {
+func sendEngineErrorFrame(send func([]byte) error, command string, err error) error {
 	typed := normalizeEngineError(err)
-	exitCode := apperrors.ExitCode(typed)
-	frames := func(yield func(contractv2.StreamFrame, error) bool) {
-		yield(contractv2.StreamFrame{
-			Type:     contractv2.FrameError,
-			Seq:      1,
-			Schema:   contractv2.SchemaError,
-			Command:  command,
-			ExitCode: new(exitCode),
-			Error: &contractv2.ErrorPayload{
-				Code:    string(typed.Code),
-				Message: typed.Message,
-				Details: typed.Details,
-				Cause:   typed.Cause,
-			},
-		}, nil)
+	frame := errorStreamFrame(command, typed, apperrors.ExitCode(typed))
+	raw, merr := json.Marshal(frame)
+	if merr != nil {
+		return merr
 	}
-	_ = contractv2.EncodeStream(w, contractv2.FormatNDJSON, frames)
+	return send(raw)
+}
+
+func errorStreamFrame(command string, typed *apperrors.Error, exitCode int) contractv2.StreamFrame {
+	return contractv2.StreamFrame{
+		Type:     contractv2.FrameError,
+		Seq:      1,
+		Schema:   contractv2.SchemaError,
+		Command:  command,
+		ExitCode: new(exitCode),
+		Error: &contractv2.ErrorPayload{
+			Code:    string(typed.Code),
+			Message: typed.Message,
+			Details: typed.Details,
+			Cause:   typed.Cause,
+		},
+	}
 }

@@ -1,14 +1,19 @@
-"""Shared RPC subprocess lifecycle and parsing helpers for E2E and stress suites."""
+"""Shared Connect-RPC v2 subprocess lifecycle and framing helpers for E2E and stress suites."""
 from __future__ import annotations
 
 import json
 import os
+import struct
 import subprocess
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+
+CONNECT_SVC = "/omf.v2.Service"
+CONNECT_UNARY_HEADERS = {"Content-Type": "application/json", "Connect-Protocol-Version": "1"}
+CONNECT_STREAM_HEADERS = {"Content-Type": "application/connect+json", "Connect-Protocol-Version": "1"}
 
 
 def parse_json(stdout: str) -> dict[str, Any]:
@@ -17,6 +22,32 @@ def parse_json(stdout: str) -> dict[str, Any]:
 
 def parse_ndjson(stdout: str) -> list[dict[str, Any]]:
     return [json.loads(line) for line in stdout.splitlines() if line.strip()]
+
+
+def encode_connect_envelope(payload: dict[str, Any]) -> bytes:
+    """Encode a single uncompressed Connect-RPC streaming envelope frame."""
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return struct.pack(">BI", 0, len(raw)) + raw
+
+
+def decode_connect_stream_frames(raw: bytes) -> list[dict[str, Any]]:
+    """Decode Connect-RPC server-stream envelopes into inner contractv2 JSON frames."""
+    frames: list[dict[str, Any]] = []
+    pos = 0
+    total = len(raw)
+    while pos + 5 <= total:
+        flags, length = struct.unpack(">BI", raw[pos : pos + 5])
+        pos += 5
+        chunk = raw[pos : pos + length]
+        pos += length
+        if flags & 0x02:
+            # End-of-stream metadata envelope.
+            continue
+        msg = json.loads(chunk.decode("utf-8"))
+        frame = msg.get("frame")
+        if isinstance(frame, dict):
+            frames.append(frame)
+    return frames
 
 
 def run_cli(binary: Path, args: list[str], env: dict[str, str], timeout: float = 30.0) -> subprocess.CompletedProcess[str]:
@@ -69,6 +100,7 @@ def running_rpc_server(
     *,
     listen: str = "http://127.0.0.1:0",
     insecure_http: bool = True,
+    extra_args: list[str] | None = None,
     max_concurrent: int = 8,
     ready_name: str = "ready.json",
     home_dir: Path | None = None,
@@ -91,6 +123,8 @@ def running_rpc_server(
     ]
     if insecure_http:
         cmd.append("--insecure-http")
+    if extra_args:
+        cmd.extend(extra_args)
 
     proc = subprocess.Popen(
         cmd,

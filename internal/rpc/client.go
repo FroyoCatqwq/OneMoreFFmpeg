@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"iter"
 	"strings"
@@ -13,21 +14,27 @@ import (
 
 var _ rpcclient.API = (*Client)(nil)
 
-// Client calls a OneMoreFFmpeg local IPC or remote HTTP JSON-RPC 2.0 server,
-// delegating transport & failsafe-go retry logic to pkg/rpcclient.Client.
+// Client calls a OneMoreFFmpeg Connect-RPC v2 server over local IPC (Named Pipe / UDS),
+// plaintext HTTP/1.1+h2c, or TLS 1.3 with automatic HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback.
 type Client struct {
 	inner *rpcclient.Client
 }
 
-// ClientConfig configures a Client.
+// ClientConfig configures a Connect-RPC v2 Client.
 type ClientConfig struct {
-	Endpoint   string
-	Timeout    time.Duration
-	MaxRetries int
-	RetryDelay time.Duration
+	Endpoint           string
+	Timeout            time.Duration
+	Codec              string // "json" (default) or "cbor"
+	TLSConfig          *tls.Config
+	CAFile             string
+	InsecureSkipVerify bool
+	DisableHTTP3       bool
+	DisableHTTP2       bool
+	MaxRetries         int
+	RetryDelay         time.Duration
 }
 
-// NewClient constructs a Client for local Named Pipe / UDS or remote plaintext HTTP.
+// NewClient constructs a Connect-RPC v2 Client.
 func NewClient(cfg ClientConfig) (*Client, error) {
 	ep, err := ParseEndpoint(cfg.Endpoint)
 	if err != nil {
@@ -37,16 +44,17 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	hc, err := NewHTTPClientForEndpoint(ep, timeout)
-	if err != nil {
-		return nil, err
-	}
 	inner, err := rpcclient.New(rpcclient.Config{
-		Endpoint:   ep,
-		Timeout:    timeout,
-		MaxRetries: cfg.MaxRetries,
-		RetryDelay: cfg.RetryDelay,
-		HTTPClient: hc,
+		Endpoint:           ep,
+		Timeout:            timeout,
+		Codec:              cfg.Codec,
+		TLSConfig:          cfg.TLSConfig,
+		CAFile:             cfg.CAFile,
+		InsecureSkipVerify: cfg.InsecureSkipVerify,
+		DisableHTTP3:       cfg.DisableHTTP3,
+		DisableHTTP2:       cfg.DisableHTTP2,
+		MaxRetries:         cfg.MaxRetries,
+		RetryDelay:         cfg.RetryDelay,
 	})
 	if err != nil {
 		return nil, apperrors.New(apperrors.E1001, err.Error())
@@ -54,51 +62,92 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 	return &Client{inner: inner}, nil
 }
 
-// Close releases idle connections held by the underlying HTTP transport.
+// NegotiatedProtocol returns the active wire protocol ("h3", "h2", "http/1.1", "pipe", "unix").
+func (c *Client) NegotiatedProtocol() string {
+	if c.inner == nil {
+		return ""
+	}
+	return c.inner.NegotiatedProtocol()
+}
+
+// Close releases idle HTTP and QUIC/HTTP3 connections held by the client.
 func (c *Client) Close() {
 	if c.inner != nil {
 		c.inner.Close()
 	}
 }
 
-// Ping invokes omf.ping over JSON-RPC 2.0.
 func (c *Client) Ping(ctx context.Context) (*PingResult, error) {
 	res, err := c.inner.Ping(ctx)
 	return res, wrapClientErr(err)
 }
 
-// Methods invokes omf.methods over JSON-RPC 2.0.
 func (c *Client) Methods(ctx context.Context) ([]MethodInfo, error) {
 	res, err := c.inner.Methods(ctx)
 	return res, wrapClientErr(err)
 }
 
-// Exec invokes omf.exec over JSON-RPC 2.0.
 func (c *Client) Exec(ctx context.Context, p ExecParams) (*ExecResult, error) {
 	res, err := c.inner.Exec(ctx, p)
 	return res, wrapClientErr(err)
 }
 
-// Call invokes any JSON-RPC 2.0 method and decodes its result into out (if non-nil).
+func (c *Client) Version(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	res, err := c.inner.Version(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) Hardware(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	res, err := c.inner.Hardware(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) Detect(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	res, err := c.inner.Detect(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) Doctor(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+	res, err := c.inner.Doctor(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) CapabilitiesList(ctx context.Context, p CapabilitiesListParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesList(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) Preflight(ctx context.Context, p PreflightParams) (*ExecResult, error) {
+	res, err := c.inner.Preflight(ctx, p)
+	return res, wrapClientErr(err)
+}
+
 func (c *Client) Call(ctx context.Context, method string, params any, out any) error {
 	return wrapClientErr(c.inner.Call(ctx, method, params, out))
 }
 
-// CallRaw invokes a JSON-RPC 2.0 method and returns the raw JSON result payload.
 func (c *Client) CallRaw(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	raw, err := c.inner.CallRaw(ctx, method, params)
 	return raw, wrapClientErr(err)
 }
 
-// ExecStream calls POST /stream and invokes onFrame for each NDJSON line as it arrives.
 func (c *Client) ExecStream(ctx context.Context, p ExecParams, onFrame func(line []byte) error) error {
 	return wrapClientErr(c.inner.ExecStream(ctx, p, onFrame))
 }
 
-// StreamFrames returns a Go 1.27 push iterator yielding each NDJSON frame from POST /stream.
 func (c *Client) StreamFrames(ctx context.Context, p ExecParams) iter.Seq2[[]byte, error] {
 	return func(yield func([]byte, error) bool) {
 		for line, err := range c.inner.StreamFrames(ctx, p) {
+			if !yield(line, wrapClientErr(err)) {
+				return
+			}
+		}
+	}
+}
+
+func (c *Client) PreflightStream(ctx context.Context, p PreflightParams) iter.Seq2[[]byte, error] {
+	return func(yield func([]byte, error) bool) {
+		for line, err := range c.inner.PreflightStream(ctx, p) {
 			if !yield(line, wrapClientErr(err)) {
 				return
 			}
@@ -113,7 +162,7 @@ func wrapClientErr(err error) error {
 	if _, ok := apperrors.As(err); ok {
 		return err
 	}
-	if strings.HasPrefix(err.Error(), "marshal params failed:") {
+	if strings.HasPrefix(err.Error(), "invalid JSON params:") {
 		return apperrors.New(apperrors.E7005, err.Error())
 	}
 	return apperrors.New(apperrors.E1001, err.Error())

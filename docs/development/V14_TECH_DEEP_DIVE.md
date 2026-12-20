@@ -15,7 +15,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制**（零 CGO 交叉编译）+ **Python 
 | 语言与运行时 | Go `1.27.5`（`iter.Seq`、`slices`、`os.OpenRoot`、`t.Context()`） | 核心逻辑、惰性迭代、内核级目录沙箱 |
 | CLI 框架与文档生成 | `urfave/cli/v3` (`v3.16.0`)、`urfave/cli-docs/v3`、自研 `omf-docgen` | 命令树解析、补全、自动生成去重 CLI 文档与 man 手册 |
 | 契约与动态过滤 | `expr-lang/expr` (`v1.18.2`)、`fxamacker/cbor/v2` (`v2.10.0`)、`jsonschema/v6` | `--where` 表达式引擎、CBOR/NDJSON 编码、Schema 校验 |
-| 网络通信与 RPC | `modelcontextprotocol/go-sdk/jsonrpc` (`v1.9.1`)、`Microsoft/go-winio` (`v0.6.4`)、UDS、`net/http` | 本地 IPC 与跨机明文 HTTP JSON-RPC 2.0、流式推流 |
+| 网络通信与 RPC（`[EXPERIMENTAL]`） | `connectrpc.com/connect/v2` (`v2.2.0`)、`quic-go/quic-go`、`failsafe-go`、`Microsoft/go-winio`、UDS | 本地 IPC、TLS 1.3 HTTP/3→H2→H1.1 自动回退、Connect-RPC v2（JSON/CBOR）与服务端流式推送 |
 | 并发、缓存与文件安全 | `alitto/pond/v2`、`maypok86/otter/v2`、`gofrs/flock`、`hashicorp/go-retryablehttp` | 协程池、内存缓存、跨进程文件锁、可重试 HTTP 客户端 |
 | 硬件探测（零 CGO） | `jaypipes/ghw`、`shirou/gopsutil/v4`、`klauspost/cpuid/v2`、`ebitengine/purego` | CPU/GPU/内存/磁盘探测与动态库无 CGO 加载 |
 | Go 侧测试体系 | `pgregory.net/rapid` (`v1.3.0`)、`testify`、`go-internal` (`testscript`)、`go-snaps` | 属性测试（PBT）、CLI 脚本测试、快照测试 |
@@ -73,23 +73,27 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制**（零 CGO 交叉编译）+ **Python 
 
 ---
 
-## 4. 网络通信与实验性 JSON-RPC 2.0（`serve` / `client`）
+## 4. 核心引擎解耦与实验性 Connect-RPC v2（`internal/engine` / `serve` / `client` / `pkg/rpcclient`）
 
 ### 4.1 遇到的痛点
 
 - **频繁拉起子进程的开销**：外部桌面端、IDE 插件或自动化脚本如果每次查询都启动一个 `one-more-ffmpeg` 进程，在 Windows 上开销尤为明显。
-- **跨机器调用与本地 IPC 割裂**：本机希望走零端口占用的 Named Pipe / Unix Domain Socket，局域网或远程客户端又需要走 HTTP。
+- **核心业务与传输层耦合**：早期 RPC 依赖进程内转调 CLI 参数字符串，如果未来同时接入本地服务、远程服务或 AI 工具，需要把核心 FFmpeg 探测/预检引擎从 CLI 和 RPC 中彻底抽离。
+- **跨机器调用与本地 IPC 割裂**：本机希望走零端口占用的 Named Pipe / Unix Domain Socket，局域网或远程客户端又需要安全加密的 TLS 1.3 与现代多路复用传输（且要兼容屏蔽 UDP 的恶劣网络）。
 - **macOS 做服务端的系统阻力**：macOS Sequoia+ 的本地网络隐私弹窗、未签名二进制触发应用防火墙拦截、以及 104 字节的 UDS `sun_path` 长度限制，会让服务端体验和排错成本急剧上升。
 
-### 4.2 解决思路与分阶段决策
+### 4.2 解决思路与演进落地（`[EXPERIMENTAL]`）
 
-- **复用成熟协议库**：采用 `modelcontextprotocol/go-sdk/jsonrpc` 处理 JSON-RPC 2.0 编解码（支持单请求、Batch 批处理和 Notification），Windows 命名管道直接复用 `Microsoft/go-winio`，不手写底层协议解析。
-- **先明文 HTTP，后 TLS / HTTP/3 / 鉴权**：
-  - 现阶段优先落地本地 IPC 与明文 HTTP（`/healthz`、`/rpc`、`/stream` NDJSON 推流 + CORS），先充分暴露并发竞争、客户端中途断连、上下文取消和超时治理等真实问题。
-  - 明文 HTTP 必须显式传入 `--insecure-http`，并强制输出 `OMF-W1008` 安全警告，避免误在公网裸奔。
-  - `go.mod` 已评估引入 `quic-go`，待明文通信链路稳定后，再推进正式版的 TLS、HTTP/3 与鉴权机制。
-- **macOS 明确收口为仅客户端**：不做无谓对抗，服务端聚焦 Windows 与 Linux；macOS 保持完整 `client` 能力，可以无缝连接任意远端 `omf` 服务端。
-- **显式标注 `[EXPERIMENTAL]`**：在 CLI 帮助与文档（`docs/reference/RPC_AND_NETWORKING.md`）中统一标明实验性状态，给协议演进留足空间。
+- **先解耦，再升级协议栈**：
+  - 先抽取 `internal/engine.Service`（及测试桩 `internal/engine/enginetest`）并用 AST 架构守卫 `architecture_boundary_test.go` 锁定依赖方向，让 CLI 与 RPC 的只读核心能力共用同一套强类型引擎，零代码重复。
+  - 引入 `connectrpc.com/connect/v2`（纯 Go 泛型、无 Protobuf 代码生成负担）替代早期 JSON-RPC 2.0，提供 11 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming）与 JSON / CBOR 双线编码，并对外提供零 `internal/` 依赖的实验性 Go 客户端包 `pkg/rpcclient`。
+- **TLS 1.3 + HTTP/3 → HTTP/2 → HTTP/1.1 安全自动回退**：
+  - `https://` 强制 TLS 1.3（支持 `--tls-cert/--tls-key` 与自签 `--tls-self-signed --tls-ca-out`），服务端双栈监听 UDP/QUIC（HTTP/3）与 TCP（HTTP/2 + HTTP/1.1），Windows 下采用 UDP-first `:0` 绑定策略规避 Hyper-V/WSL2 保留端口冲突。
+  - 客户端 `FallbackRoundTripper` 先通过 `1.5s` 幂等 `GET /healthz` 探测 QUIC 可达性，遇到 100% UDP 黑洞立即降级为 TCP HTTP/2 或 HTTP/1.1，绝不重放非幂等 POST 请求；幂等读请求接入 `failsafe-go` 指数退避重试以抵御瞬时 TCP RST。
+  - 明文 `http://` 仍必须显式传入 `--insecure-http` 并强制输出 `OMF-W1008` 告警；鉴权留待后续版本补齐。
+- **macOS 明确收口为仅客户端**：不做无谓对抗，服务端聚焦 Windows 与 Linux；macOS 保持完整 `client` 与 `pkg/rpcclient` 能力，可无缝连接任意远端 `omf` 服务端。
+- **全链路恶劣网络故障注入**：Go（`internal/rpc/server_faults_test.go`）与 Python 真实二进制 E2E（`test/e2e/test_rpc_fault_injection_e2e.py`）均构建了可控延迟/丢包/黑洞/断连代理，覆盖 100% UDP 黑洞回退、20% 丢包+抖动、400ms–500ms 高延迟、TCP RST 瞬断与流式半截断场景。
+- **显式标注 `[EXPERIMENTAL]`**：在 CLI 帮助、`--usage` 与全部文档（[`docs/reference/RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)）中统一标明实验性状态。
 
 ---
 

@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.0-pre5` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
+> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.0-pre6+` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
 >
 > **原则**：默认只读、显式写入、先备份后修改、可回滚；不做包管理器识别与共存逻辑。
 
@@ -15,9 +15,9 @@
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 网络代理（含 HTTP/HTTPS/SOCKS5/SOCKS5H） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` | 代理与 GitHub 镜像加速设置（优先于标准代理环境变量） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_GITHUB_API` / `ONE_MORE_FFMPEG_CA_PATH` | 自定义 GitHub API 端点（仅允许 HTTPS 或 loopback HTTP）与私有 CA 证书路径 | 只读，不持久化 |
-| `OMF_DISABLE_HTTP3` | 设为 `1`/`true` 时禁用直连 HTTP/3（QUIC）尝试 | 只读，不持久化 |
+| `OMF_DISABLE_HTTP3` | 设为 `1`/`true` 时禁用直连 HTTPS 下载及 `[EXPERIMENTAL]` `client` 的 HTTP/3（QUIC）尝试，直接回退 TCP HTTP/2 → HTTP/1.1 | 只读，不持久化 |
 | `OMF_SMB_MAX_RTT_MS` / `OMF_SMB_MAX_JITTER_MS` / `OMF_SMB_MIN_MBPS` | 覆盖 `preflight --input` 的 SMB2/SMB3 网络健康门禁阈值 | 只读，不持久化 |
-| `OMF_RPC_ENDPOINT` | 覆盖 `client` 默认连接的 RPC 端点（支持 `local` / `pipe://` / `unix://` / `http://`） | 只读，不持久化 |
+| `OMF_RPC_ENDPOINT` | `[EXPERIMENTAL]` 覆盖 `client` 默认连接的 Connect-RPC v2 端点（支持 `local` / `pipe://` / `unix://` / `https://` / `http://`） | 只读，不持久化 |
 | `OMF_INSECURE_HTTP` | 设为 `1`/`true` 时允许 `serve` 启动明文 TCP HTTP 监听（等效 `--insecure-http`，输出 `OMF-W1008` 安全告警；当前版本无加密且无鉴权） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_HOME` | data root 覆盖 | 只读，本项目不写 |
 

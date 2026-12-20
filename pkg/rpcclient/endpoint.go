@@ -12,11 +12,8 @@ import (
 	"strings"
 )
 
-// ErrUnsupportedHTTPS is returned when an https:// endpoint is passed before TLS support lands.
-var ErrUnsupportedHTTPS = errors.New("HTTPS/TLS 1.3 and HTTP/3 transport will be added in a subsequent v1.4 prerelease; use local IPC or plaintext http:// with --insecure-http for testing")
-
-// ParseEndpoint parses a pipe://, unix://, http://host:port, or bare host:port endpoint.
-// For "" or "local", pass a non-empty localDataRoot (or use DefaultLocalEndpoint).
+// ParseEndpoint parses a pipe://, unix://, https://host:port, http://host:port,
+// or bare host:port endpoint. For "" or "local", pass a non-empty localDataRoot.
 func ParseEndpoint(raw, localDataRoot string) (Endpoint, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || strings.EqualFold(trimmed, "local") {
@@ -68,33 +65,15 @@ func ParseEndpoint(raw, localDataRoot string) (Endpoint, error) {
 		}, nil
 
 	case strings.HasPrefix(lower, "https://"):
-		return Endpoint{}, ErrUnsupportedHTTPS
+		return parseNetworkEndpoint(raw, trimmed, "https", TransportHTTPS)
 
 	case strings.HasPrefix(lower, "http://"):
-		u, err := url.Parse(trimmed)
-		if err != nil || u.Host == "" {
-			return Endpoint{}, fmt.Errorf("invalid http endpoint %q", raw)
-		}
-		host, port, err := net.SplitHostPort(u.Host)
-		if err != nil {
-			return Endpoint{}, fmt.Errorf("http endpoint %q must include host:port", raw)
-		}
-		if port == "" {
-			return Endpoint{}, fmt.Errorf("http endpoint %q must include a port", raw)
-		}
-		addr := net.JoinHostPort(host, port)
-		return Endpoint{
-			Kind:       TransportHTTP,
-			Raw:        trimmed,
-			Address:    addr,
-			BaseURL:    "http://" + addr,
-			IsLoopback: IsLoopbackHost(host),
-		}, nil
+		return parseNetworkEndpoint(raw, trimmed, "http", TransportHTTP)
 
 	default:
 		host, port, err := net.SplitHostPort(trimmed)
 		if err != nil || port == "" {
-			return Endpoint{}, fmt.Errorf("unsupported endpoint %q (expected local, unix://..., pipe://..., or http://host:port)", raw)
+			return Endpoint{}, fmt.Errorf("unsupported endpoint %q (expected local, unix://..., pipe://..., https://host:port, or http://host:port)", raw)
 		}
 		addr := net.JoinHostPort(host, port)
 		return Endpoint{
@@ -105,6 +84,28 @@ func ParseEndpoint(raw, localDataRoot string) (Endpoint, error) {
 			IsLoopback: IsLoopbackHost(host),
 		}, nil
 	}
+}
+
+func parseNetworkEndpoint(raw, trimmed, scheme string, kind TransportKind) (Endpoint, error) {
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Host == "" {
+		return Endpoint{}, fmt.Errorf("invalid %s endpoint %q", scheme, raw)
+	}
+	host, port, err := net.SplitHostPort(u.Host)
+	if err != nil {
+		return Endpoint{}, fmt.Errorf("%s endpoint %q must include host:port", scheme, raw)
+	}
+	if port == "" {
+		return Endpoint{}, fmt.Errorf("%s endpoint %q must include a port", scheme, raw)
+	}
+	addr := net.JoinHostPort(host, port)
+	return Endpoint{
+		Kind:       kind,
+		Raw:        trimmed,
+		Address:    addr,
+		BaseURL:    scheme + "://" + addr,
+		IsLoopback: IsLoopbackHost(host),
+	}, nil
 }
 
 // DefaultLocalEndpoint derives a deterministic Named Pipe (Windows) or Unix

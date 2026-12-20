@@ -3,7 +3,7 @@
 OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支）。
 
 - **当前稳定版**：`v1.3.5`
-- **最新预览版（`master`）**：`v1.4.0-pre5`
+- **最新预览开发（`master`）**：`v1.4.0-pre6+`
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 
 文档按详略分为两类：
@@ -18,7 +18,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | 文档 | 详略 | 内容 |
 |---|---|---|
 | [`guides/INSTALL.md`](guides/INSTALL.md) | 简明 | 四平台二进制下载、SHA-256 校验与自更新 |
-| [`guides/INTEGRATION.md`](guides/INTEGRATION.md) | 简明 | 外部程序调用 CLI 契约 v2 与 JSON-RPC 2.0 规范 |
+| [`guides/INTEGRATION.md`](guides/INTEGRATION.md) | 简明 | 外部程序调用 CLI 契约 v2 与 Connect-RPC v2（`[EXPERIMENTAL]`）规范 |
 | [`guides/MIGRATION.md`](guides/MIGRATION.md) | 简明 | 版本升级、目录布局与事务回滚速查 |
 | [`guides/HOWTO.md`](guides/HOWTO.md) | 详细 | 零基础分步教程：`one-install`、代理/镜像与排错 |
 | [`guides/USAGE.md`](guides/USAGE.md) | 详细 | 全命令完整使用手册（安装、能力查询、硬件画像、预检、RPC） |
@@ -29,7 +29,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 |---|---|
 | [`reference/CLI_REFERENCE.md`](reference/CLI_REFERENCE.md) | 全量 CLI 命令与参数参考（由 `omf-docgen` 自动生成） |
 | [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：25 个一级命令与契约 v2（`omf.*/v2`） |
-| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 JSON-RPC 2.0 专篇（`serve`/`client`、IPC/HTTP、流式与安全边界） |
+| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 Connect-RPC v2 专篇（`serve`/`client`、`pkg/rpcclient`、TLS 1.3 H3→H2→H1.1、CBOR、流式与容错） |
 | [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `[EXPERIMENTAL]` `--where` 全命令动态 JSON/NDJSON 过滤语法 |
 | [`reference/schemas/`](reference/schemas/README.md) | 契约 v2 JSON Schema / CDDL / 向量，及历史 v1 归档目录 |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码（`OMF-E*`）、警告码（`OMF-W*`）与退出码映射 |
@@ -51,7 +51,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 
 | 文档 | 用途 |
 |---|---|
-| [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块分层、41 个 Go Package 依赖边界与目录结构 |
+| [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块分层、45 个 Go Package 依赖边界（含 `internal/engine` / `pkg/rpcclient`）与 AST 门禁 |
 | [`development/V14_TECH_DEEP_DIVE.md`](development/V14_TECH_DEEP_DIVE.md) | `v1.4` 新版技术栈、工程痛点、测试方法与架构决策复盘 |
 | [`development/TECHNICAL_NOTES.md`](development/TECHNICAL_NOTES.md) | 并发模型、安全防护与工程取舍 |
 | [`development/E2E_TESTING.md`](development/E2E_TESTING.md) | 本地、WSL2、Docker 与 CI 四平台测试指南 |

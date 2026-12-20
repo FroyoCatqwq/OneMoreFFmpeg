@@ -1,15 +1,17 @@
 # OneMoreFFmpeg 架构设计
 
 - **文档定位**：当前架构说明与分层边界约束
-- **适用版本**：`v1.4.0-pre5`
-- **架构形态**：Go CLI + RPC Server/Client / Modular Monolith（`internal/{core,infra,rpc,app,feature,cli,testutil}`，41 个包）
+- **适用版本**：`v1.4.0-pre6+`
+- **架构形态**：Go CLI + Engine + Connect-RPC v2 Server/Client / Modular Monolith（`pkg/rpcclient` + `internal/{core,infra,engine,rpc,app,feature,cli,testutil}`，45 个包）
 - **重构决策**：[`ADR-0004`](adr/0004-modular-architecture.md)
 
 分层概览：
 
 - `cmd/one-more-ffmpeg`：薄进程入口。
-- `internal/cli`：命令解析、参数校验、契约 v2 输出与按需 FFmpeg 命令日志。
-- `internal/rpc`：本地 IPC（Windows Named Pipe / Linux UDS）与明文 HTTP/1.1+h2c JSON-RPC 2.0 服务及客户端（macOS 客户端专用）。
+- `pkg/rpcclient`：`[EXPERIMENTAL]` 零 `internal/` 依赖的公开 Connect-RPC v2 客户端与 TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1）传输回退包。
+- `internal/cli`：命令解析、参数校验、契约 v2 输出与按需 FFmpeg 命令日志，通过 `internal/engine.Service` 调用核心能力。
+- `internal/rpc`：`[EXPERIMENTAL]` 本地 IPC（Windows Named Pipe / Linux UDS）、TLS 1.3（HTTP/3 + HTTP/2 + HTTP/1.1）与明文 HTTP/1.1+h2c Connect-RPC v2 服务端与适配层（macOS 客户端专用）。
+- `internal/engine`：独立核心业务引擎（`Service` 接口 + 默认实现 + `enginetest` 测试桩），将 FFmpeg 核心探测/预检/诊断逻辑与 CLI/RPC 传输层彻底解耦。
 - `internal/app`：跨模块写事务编排、宿主机平台与轨道门禁，唯一生产 `lock.DataRoot` 持有者。
 - `internal/feature/*`：业务领域（`archive` / `capabilities` / `completion` / `detect` / `doctor` / `download` / `env` / `hardware` / `install` / `journal` / `preflight` / `provider` / `selfupdate`）。
 - `internal/infra/*`：跨平台基础设施（`cache` / `checksum` / `ffexec` / `fsatomic` / `lock` / `logging` / `netpolicy` / `output` / `paths` / `platform`）。
@@ -17,7 +19,7 @@
 
 ## 1. 架构定位与边界
 
-OneMoreFFmpeg 是一个以 **CLI 可执行文件** 和 **JSON-RPC 2.0 服务接口** 为稳定集成边界的 FFmpeg 管理工具，负责：
+OneMoreFFmpeg 是一个以 **CLI 可执行文件** 和 **`[EXPERIMENTAL]` Connect-RPC v2 服务接口** 为稳定集成边界的 FFmpeg 管理工具，负责：
 
 - 发现、识别和验证本机 FFmpeg / ffprobe / ffplay；
 - 查询官方 FFmpeg-Builds 发布信息，或解析用户注册的自定义来源；
@@ -26,11 +28,11 @@ OneMoreFFmpeg 是一个以 **CLI 可执行文件** 和 **JSON-RPC 2.0 服务接�
 - 读取安装状态、运行健康检查、查询 FFmpeg 能力、硬件画像与短链预检；
 - 通过 journal 支持写操作回滚；
 - 检查并应用 CLI 自更新；
-- 通过 `serve` / `client` 提供跨用户、跨机器的 JSON-RPC 2.0 服务调用（macOS 仅作为客户端）。
+- 通过 `serve` / `client` 与公开包 `pkg/rpcclient` 提供跨用户、跨机器的 `[EXPERIMENTAL]` Connect-RPC v2（JSON/CBOR + TLS 1.3 HTTP/3→H2→H1.1）服务调用（macOS 仅作为客户端）。
 
 **`internal/*` 是内部实现，不是公共 Go API。**
 
-当前不提供承诺稳定的 Go SDK、插件协议、gRPC 或 C ABI。
+`pkg/rpcclient` 为实验性远程调用客户端包（零 `internal/` 依赖），不承诺稳定的本地业务 Go SDK、插件协议或 C ABI。
 
 核心约束：
 
@@ -41,7 +43,7 @@ OneMoreFFmpeg 是一个以 **CLI 可执行文件** 和 **JSON-RPC 2.0 服务接�
 5. 跨平台行为必须基于 Windows / Linux / macOS 实际实现与测试，不以单个平台行为推定另一个平台。
 6. 先保留已正确的实现，再收敛重复与依赖方向；不为“分层”或“接口化”而改造。
 
-## 2. 当前总体结构（v1.4.0-pre5 现行，41 个 Go Package）
+## 2. 当前总体结构（v1.4.0-pre6+ 现行，45 个 Go Package）
 
 > 重构前（`v1.1.2`）扁平布局历史快照已归档至 [`ADR-0004`](adr/0004-modular-architecture.md) §1，本文直接描述现行分层布局：
 
@@ -49,9 +51,13 @@ OneMoreFFmpeg 是一个以 **CLI 可执行文件** 和 **JSON-RPC 2.0 服务接�
 cmd/
 ├─ one-more-ffmpeg                      # 薄进程入口（signal.NotifyContext + buildinfo）
 └─ omf-docgen                           # 文档与动态 CLI 命令树生成器
+pkg/
+└─ rpcclient                            # [EXPERIMENTAL] Connect-RPC v2 客户端（JSON/CBOR）与 TLS 1.3 H3->H2->H1.1 回退
 internal/
-├─ cli                                  # 命令树、参数解析、契约 v2 输出、管道断管保护
-├─ rpc                                  # 本地 IPC（Named Pipe / UDS）+ HTTP/1.1+h2c JSON-RPC 2.0
+├─ cli                                  # 命令树、参数解析、契约 v2 输出、管道断管保护（依赖 engine.Service）
+├─ rpc                                  # [EXPERIMENTAL] 本地 IPC + TLS 1.3 H3/H2/H1.1 + HTTP/h2c Connect-RPC v2 服务端
+├─ engine                               # 核心业务引擎（Service 接口与实现，隔离 CLI/RPC 与底层 feature）
+│  └─ enginetest                        # 独立测试桩（仅测试用，保持 internal/testutil 零依赖）
 ├─ app                                  # 跨模块写事务编排、宿主机平台/轨道门禁、唯一 DataRoot 锁持有者
 ├─ feature/
 │  ├─ detect                            # FFmpeg 三件套发现、去重与校验
@@ -83,6 +89,7 @@ internal/
 ## 3. 依赖方向不变量
 
 - `core/{errors,model,buildinfo}`、`infra/output`、`testutil` 保持**零内部依赖**；
+- `pkg/rpcclient` 保持**零 `internal/` 依赖**；`internal/engine` 与 `internal/core/*` 不反向依赖 `internal/cli` 或 `internal/rpc`（由 AST 门禁 `internal/core/contracts/architecture_boundary_test.go` 强制守卫）；
 - `core/contracts` 仅依赖 `core/errors` 与 `core/model`（不反向依赖 `feature/capabilities` 或 `cli`）；
 - `infra/platform` 仅依赖 `core/errors`（不反向依赖 `feature/*` 或 `core/model`）；
 - `feature/{download,selfupdate}` 通过局部进度接口解耦 `infra/output`，由 `cli` 注入实现；
@@ -119,8 +126,10 @@ internal/
 | `core/model` | CLI JSON DTO、结果载荷、schema 名称 | 零内部依赖；通过拷贝函数提供能力元数据而不依赖 `capabilities` |
 | `core/contracts` | 命令和数据 schema、错误码及样例校验 | 不依赖 CLI，不反向依赖 `feature/capabilities` |
 | `core/errors` | 稳定错误码、错误构造和错误映射 | 零内部依赖；已有错误码视为兼容数据，不随意删除 |
-| `core/contractv2` | 契约 v2 信封/流式帧（JSON/NDJSON/CBOR）、三档投影器、动态 `--where` 引擎与 Schema/CDDL 校验 | 不依赖 CLI 或网络层 |
-| `rpc` | 本地 IPC（Windows Named Pipe / Linux UDS）与明文 HTTP/1.1+h2c JSON-RPC 2.0 服务端/客户端、CORS、并发限流与优雅退出 | macOS 仅支持客户端；复用 CLI 执行器，不绕过安全门禁 |
+| `core/contractv2` | 契约 v2 信封/流式帧（JSON/NDJSON/CBOR）、三档投影器、渲染器、动态 `--where` 引擎与 Schema/CDDL 校验 | 不依赖 CLI 或网络层 |
+| `engine` & `engine/enginetest` | 统一核心业务服务接口（`version` / `hardware` / `detect` / `doctor` / `capabilities` / `preflight`）与测试桩 | 隔离 CLI/RPC 入口与底层 feature；不反向依赖 `cli` 或 `rpc` |
+| `pkg/rpcclient` | `[EXPERIMENTAL]` 公开 Connect-RPC v2 客户端（JSON/CBOR、`failsafe-go` 重试、TLS 1.3 H3→H2→H1.1 自动回退） | 零 `internal/` 依赖，可供外部 Go 程序直接调用 |
+| `rpc` | `[EXPERIMENTAL]` 本地 IPC（Named Pipe / UDS）、TLS 1.3（HTTP/3 + HTTP/2 + HTTP/1.1）与明文 HTTP/h2c Connect-RPC v2 服务端、CORS、并发限流与优雅退出 | macOS 仅支持客户端；只读 Procedure 直调 `engine.Service`，不绕过安全门禁 |
 | `infra/logging` | slog / tint 设置、context logger | 日志写 stderr；禁止敏感 token / header 泄露 |
 | `infra/output` | JSON（`encoding/json/v2`）、`go-pretty` 表格、`mpb/v8` TTY 进度输出实现 | 零内部依赖；进度接口由 `download` / `selfupdate` 各自定义 |
 | `core/buildinfo` | 编译注入的版本、commit、构建时间 | 零内部依赖 |

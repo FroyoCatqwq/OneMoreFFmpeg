@@ -2,10 +2,8 @@ package rpc_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -117,21 +115,9 @@ func TestRPCServerSustainedStressAndGoroutineStability(t *testing.T) {
 					errs <- fmt.Errorf("stream %d yielded only %d frames", i, frames)
 				}
 			case 2:
-				batch := `[
-					{"jsonrpc":"2.0","id":1,"method":"omf.ping"},
-					{"jsonrpc":"2.0","method":"omf.ping"},
-					{"jsonrpc":"2.0","id":2,"method":"omf.version","params":{"detail":"compact"}}
-				]`
-				resp, herr := http.Post(info.Endpoint+"/rpc", "application/json", strings.NewReader(batch))
-				if herr != nil {
-					errs <- fmt.Errorf("batch %d: %w", i, herr)
-					return
-				}
-				var items []json.RawMessage
-				decErr := json.NewDecoder(resp.Body).Decode(&items)
-				_ = resp.Body.Close()
-				if resp.StatusCode != http.StatusOK || decErr != nil || len(items) != 2 {
-					errs <- fmt.Errorf("batch %d: status=%d len=%d err=%v", i, resp.StatusCode, len(items), decErr)
+				ver, verr := client.Version(t.Context(), rpcclient.SimpleQueryParams{Detail: "compact"})
+				if verr != nil || ver.ExitCode != 0 {
+					errs <- fmt.Errorf("version %d: err=%v res=%+v", i, verr, ver)
 				}
 			case 3:
 				p, perr := client.Ping(t.Context())
