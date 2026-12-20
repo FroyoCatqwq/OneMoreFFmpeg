@@ -1,100 +1,111 @@
 # OneMoreFFmpeg
 
-跨平台 FFmpeg 管理工具（Go 单文件静态二进制）。
+跨平台 FFmpeg 管理工具（纯 Go 零 CGO 单文件静态二进制）。
 
-负责 FFmpeg 的发现、校验、下载、安装、环境配置、能力探测、硬件画像、预检与实验性 Connect-RPC v2 服务调用。
+集 FFmpeg **发现校验、动态镜像测速下载、版本化安装、多 Shell 环境/补全管理、19 项能力探测（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检、Connect-RPC v2 远程服务与 MCP AI 代理工具**于一体。
 
 - **当前稳定版**：`v1.3.5`（`stable` 分支）
-- **最新预览版**：`v1.4.0-pre10`（`master` 分支）
-- **变更与下载**：[`更新日志`](docs/releases/CHANGELOG.md) · [在线文档站](https://froyocatqwq.github.io/OneMoreFFmpeg/) · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
+- **最新预览版**：`v1.4.0-pre10`（`master` 分支 · **大功能冻结**）
+- **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
+- **下载与变更**：[GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) · [版本变更总索引](docs/releases/CHANGELOG.md)
 
-> **重要公告（Feature Freeze）**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，`v1.4` 系列的**大特性与大功能正式冻结**。后续所有 `v1.4.0-pre*` 预览版将专注于反复实机测试、漏洞修复、Bug 修复与文档打磨，不再引入新的大功能。
+> **大功能冻结公告（Feature Freeze）**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，大特性与大功能正式冻结；后续 `v1.4.0-pre*` 预览版专注于反复实机测试、安全漏洞与 Bug 修复及文档打磨。
 >
-> **`v1.3` 及更早版本升级必读**：`v1.4` 包含不兼容的契约、配置与缓存变更。从 `v1.3.x` 或更早版本升级/重新安装到 `v1.4` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`；如设置了 `ONE_MORE_FFMPEG_HOME` 则清理对应目录），再重新安装 `v1.4`。详见 [`MIGRATION.md`](docs/guides/MIGRATION.md)。
+> **⚠️ `v1.3` 及更早版本升级/重装到 `v1.4` 必读**：`v1.4` 包含不兼容的契约、配置与缓存变更。从 `v1.3.x` 或更早版本升级或重新安装到 `v1.4` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`；若设置了 `ONE_MORE_FFMPEG_HOME` 则删除对应目录），再重新安装 `v1.4`。详见 [`MIGRATION.md`](docs/guides/MIGRATION.md)。
 
-| 项目 | 说明 |
+| 维度 | 说明 |
 |---|---|
 | **支持平台** | Windows 10 1809+ (`amd64`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
-| **默认来源** | Windows / Linux：`official`（FFmpeg-Builds）；macOS：`martin-riedl`（GPLv3）；均支持自定义 URL |
-| **外部契约** | 26 个一级命令（含 `serve` / `client` / `mcp`）；契约 v2（`--output-format json\|ndjson\|cbor\|cbor-seq`）；退出码 `0` / `1` / `2` / `130` |
-| **服务边界** | `[EXPERIMENTAL]` `serve` 支持 Windows / Linux（本地 IPC + TLS 1.3 HTTP/3→H2→H1.1 + 明文 HTTP/h2c，Connect-RPC v2）；`mcp serve` 提供全平台只读 stdio MCP 服务；macOS 仅作为 `client` 使用 RPC |
+| **下载渠道与加速** | Windows/Linux 默认 `official`（FFmpeg-Builds，`daily` / `--track stable`）；macOS 默认 `martin-riedl`；支持自定义 URL/目录模式、全动态镜像池（Hiwiki Brotli + Akams Next.js + jsDelivr）与 `--speed-test` 实时测速 |
+| **CLI 与契约 v2** | 26 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
+| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（本地 IPC + TLS 1.3 HTTP/3→H2→H1.1 + 原生 CBOR，macOS 仅客户端）；`mcp serve` 提供全平台 7 个只读 stdio MCP 工具 |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
+
+---
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制，校验 `SHA256SUMS.txt` 后执行一键安装。
+从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.0-pre10` 为例，稳定版替换为 `v1.3.5`），校验 `SHA256SUMS.txt` 后执行一键安装：
 
 ```bash
 # Linux (amd64 / arm64) 或 macOS 14+ (darwin-arm64)
-chmod +x one-more-ffmpeg-v1.3.5-linux-amd64
-./one-more-ffmpeg-v1.3.5-linux-amd64 one-install
-./one-more-ffmpeg-v1.3.5-linux-amd64 completion install
+chmod +x one-more-ffmpeg-v1.4.0-pre10-linux-amd64
+./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 one-install --speed-test
+./one-more-ffmpeg-v1.4.0-pre10-linux-amd64 completion install
 ```
 
 ```powershell
-# Windows (PowerShell 5.1 / 7)
-.\one-more-ffmpeg-v1.3.5-windows-amd64.exe one-install
-.\one-more-ffmpeg-v1.3.5-windows-amd64.exe completion install
+# Windows (PowerShell 5.1 / PowerShell 7+)
+.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe one-install --speed-test
+.\one-more-ffmpeg-v1.4.0-pre10-windows-amd64.exe completion install
 ```
 
-重开终端后即可直接使用 `ffmpeg` 和 `one-more-ffmpeg`：
+**关闭当前终端并打开新终端**后，即可直接使用 `ffmpeg` 与 `one-more-ffmpeg`：
 
 ```bash
+ffmpeg -version                                          # 验证 FFmpeg 已就绪
 one-more-ffmpeg doctor                                   # 环境与三件套健康检查
-one-more-ffmpeg capabilities                             # 19 项 FFmpeg 能力摘要
+one-more-ffmpeg capabilities                             # 19 项 FFmpeg 能力摘要（L1/L2 Zstd 缓存）
 one-more-ffmpeg capabilities formats --match mkv         # 格式别名与编码器提示
-one-more-ffmpeg hardware                                 # 本机 CPU / GPU / 运行时画像
-one-more-ffmpeg preflight --format mp4 --codec libx264   # 端到端短链实测预检
-one-more-ffmpeg upgrade                                  # 升级受管 FFmpeg
-one-more-ffmpeg update --apply                           # 自更新 CLI
+one-more-ffmpeg hardware                                 # 零 CGO 本机 CPU / GPU 硬件画像
+one-more-ffmpeg preflight --vcodec libx264 --acodec aac --format mp4
+one-more-ffmpeg upgrade --speed-test                     # 测速升级受管 FFmpeg
+one-more-ffmpeg update --apply                           # 自更新 CLI 并自动刷新补全
 ```
 
-完整用法见 [`HOWTO.md`](docs/guides/HOWTO.md)（新手入门）与 [`USAGE.md`](docs/guides/USAGE.md)（完整手册）。
+---
 
 ## 核心功能
 
 - **发现与校验（`detect` / `validate`）**
-  自动扫描 `PATH`、环境变量与受管目录，校验 `ffmpeg` / `ffprobe` / `ffplay` 三件套指纹。
-- **下载、安装与回滚（`one-install` / `install` / `upgrade` / `uninstall` / `journal`）**
-  全程强制 SHA-256 校验，支持系统代理、无硬编码全动态镜像发现（Hiwiki Brotli + Akams Next.js）、下载前 128 KiB 真实吞吐测速选优（`--speed-test`）、HTTP/3、断点续传与事务回滚。
-  支持在管理员/root 提权与显式参数授权下受控覆盖系统级 FFmpeg 三件套（`--overwrite-system-ffmpeg`，自动备份并支持失败回滚）。
-- **环境与补全（`env` / `completion` / `doctor` / `update`）**
-  Windows 使用 NTFS 硬链接别名与注册表 `PATH`；Linux / macOS 使用 `~/.local/bin` shim 与多 Shell 配置；支持 5 种 Shell 动态补全。
-- **能力探测与预检（`capabilities` / `hardware` / `preflight`）**
-  提供 19 项能力查询、`inspect` / `batch` / `check-args`、零 CGO 硬件画像，以及编码器/容器/字幕/SMB2-3 短链实测。
-- **Connect-RPC v2 与 MCP stdio 服务（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
-  Windows / Linux 支持本地 IPC（Named Pipe / UDS，跨用户可连）、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 自动回退）与明文 HTTP/1.1+h2c，支持 JSON（`encoding/json/v2`）/ 原生 CBOR 双线编码与服务端流式推送（默认无鉴权，禁止直接暴露公网）；macOS 仅作为 `client` 连接远端服务。
-  `one-more-ffmpeg mcp serve` 为 AI 代理提供 7 个只读 stdio MCP 工具（复用 L1 `otter` + L2 Zstd 缓存，严格拦截写盘与网络/UNC 输入）。详见 [`docs/reference/RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md)。
-- **安全边界**
-  常规写入命令默认 dry-run，需显式 `--apply`；全局事务锁串行化写入。
-  不接管第三方包管理器（Scoop / winget / apt），不提供 GUI（实验性客户端库 `pkg/rpcclient` 仅封装远程 RPC 协议）。
+  自动识别受管目录、`PATH` 与常见路径，校验 `ffmpeg` / `ffprobe` / `ffplay` 三件套指纹；深度扫描参数严格收口至 `detect`。
+- **动态镜像测速、安装与受控系统覆盖（`one-install` / `install` / `upgrade` / `uninstall` / `journal`）**
+  零硬编码镜像表，运行时动态解析 Hiwiki（Brotli 解压）与 Akams（Next.js chunk）90+ 活节点并支持 jsDelivr；支持 `--speed-test` 128 KiB Range GET 实时吞吐优选、断点续传、SHA-256 校验、内核级 `os.OpenRoot` 安全解压与事务回滚。
+  支持 `--overwrite-system-ffmpeg` 受控替换系统级三件套（强制 `--system --authorize-system` + 真实 Administrator/root 提权 + 受保护目录 `--force` + 自动备份回滚）。
+- **多 Shell 环境与动态补全（`env` / `completion` / `doctor` / `update`）**
+  Windows 自动配置 NTFS 硬链接别名与用户/系统 `PATH`；Linux/macOS 配置 `~/.local/bin` shim 与多 Shell 配置；内置 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 五种 Shell 实时动态补全（拒绝 `cmd`）。
+- **能力探测、硬件画像与短链预检（`capabilities` / `hardware` / `preflight`）**
+  支持 19 项能力探测、15 类单列表、`options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
+- **Connect-RPC v2 与 AI 代理 MCP Stdio（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
+  Windows / Linux 支持本机 IPC（Named Pipe / UDS）、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 遇 UDP 黑洞 1.5s 无感回退）与 JSON / 原生 CBOR `RawPayload` 双线编码（macOS 仅作为客户端）。
+  `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 7 个严格只读 FFmpeg 诊断工具。
+- **明确的安全边界**
+  常规写命令默认 dry-run（需显式 `--apply`），全局写事务由 `internal/app` 单点锁串行化；不接管第三方包管理器（Scoop / winget / apt），无 GUI。
+
+---
 
 ## 文档导航
 
-文档总目录见 [`docs/README.md`](docs/README.md)，按详略分层维护：
+文档中心总目录见 [`docs/README.md`](docs/README.md)（或直接访问 [在线文档站](https://froyocatqwq.github.io/OneMoreFFmpeg/)）：
 
 | 分类 | 入口 | 说明 |
 |---|---|---|
-| **简明入门** | [`INSTALL.md`](docs/guides/INSTALL.md) · [`INTEGRATION.md`](docs/guides/INTEGRATION.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) | 下载校验、外部调用与版本迁移速查 |
-| **详细手册** | [`HOWTO.md`](docs/guides/HOWTO.md) · [`USAGE.md`](docs/guides/USAGE.md) | 零基础分步教程与全命令用法 |
-| **权威参考** | [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md) · [`WHERE_EXPRESSIONS.md`](docs/reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | 契约 v2、Connect-RPC v2 网络通信、`--where` 与错误码 |
-| **开发与测试** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) | 分层架构、依赖边界与多平台测试 |
-| **版本日志** | [`docs/releases/`](docs/releases/) · [`CHANGELOG.md`](docs/releases/CHANGELOG.md) | 按版本系列查阅正式版与预览版变更 |
-| **历史归档** | [`docs/archive/README.md`](docs/archive/README.md) | 统一存放已退役 v1 契约与早期版本日志 |
+| **快速安装与迁移** | [`INSTALL.md`](docs/guides/INSTALL.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) · [`INTEGRATION.md`](docs/guides/INTEGRATION.md) | 四平台下载校验、v1.3→v1.4 清理迁移与外部集成规范 |
+| **零基础教程（分主题）** | [`HOWTO.md`](docs/guides/HOWTO.md)：[安装与环境](docs/guides/howto/INSTALL_AND_ENV.md) · [渠道 Provider](docs/guides/howto/PROVIDERS.md) · [能力与预检](docs/guides/howto/CAPABILITIES_AND_PREFLIGHT.md) · [Serve 与 MCP](docs/guides/howto/SERVE_AND_MCP.md) | 拆分为 4 篇短小聚焦的场景上手教程 |
+| **完整手册（分功能）** | [`USAGE.md`](docs/guides/USAGE.md)：[安装升级环境](docs/guides/usage/INSTALL_UPGRADE_ENV.md) · [发现与渠道](docs/guides/usage/DETECT_AND_PROVIDERS.md) · [能力硬件预检](docs/guides/usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) · [契约/where/RPC/MCP](docs/guides/usage/CONTRACT_WHERE_RPC_MCP.md) | 按 4 大功能域拆分的详细参数与操作手册 |
+| **权威契约与参考** | [`CLI_REFERENCE.md`](docs/reference/CLI_REFERENCE.md) · [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md) · [`WHERE_EXPRESSIONS.md`](docs/reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) | 自动生成全量参数、契约 v2、Connect-RPC v2、`--where` 与错误码 |
+| **开发与架构** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`V14_TECH_DEEP_DIVE.md`](docs/development/V14_TECH_DEEP_DIVE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`TECHNICAL_NOTES.md`](docs/development/TECHNICAL_NOTES.md) | 51 包分层架构、v1.4 技术栈与工程决策、多平台测试指南 |
+| **版本日志** | [`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`v1.4.x 预览版`](docs/releases/prerelease/1.4/CHANGELOG.md) · [`v1.3.x 稳定版`](docs/releases/stable/1.3/CHANGELOG.md) | 按版本系列查阅正式版与预览版变更 |
+| **历史与归档** | [`docs/archive/README.md`](docs/archive/README.md) | 统一归档已退役 v1 Schema、`ADR-0001` / `ADR-0004` 与早期变更日志 |
+
+---
 
 ## 开发与验证
 
-需要 Go 1.27（推荐使用 `mise` 管理工具链）：
+需要 Go `1.27.5`（推荐使用 `mise` 管理工具链）：
 
 ```bash
-mise exec -- go test -count=1 ./...
+mise exec -- go test -race -count=1 ./...
 mise run quality
 mise run e2e-all
 ```
 
-四平台静态编译（`CGO_ENABLED=0`）：`amd64` 使用 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0`。
+四平台零 CGO 静态编译（`CGO_ENABLED=0`）：`amd64` 使用 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0`。依赖选型遵循“经常维护、持续更新、4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目”。
+
+---
 
 ## 许可证与安全
 
-- 源码与文档遵循 `GPL-3.0-only`（[`LICENSE`](LICENSE)），不覆盖第三方 FFmpeg 二进制；第三方依赖见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- 源码与文档遵循 `GPL-3.0-only`（[`LICENSE`](LICENSE)），不覆盖第三方 FFmpeg 二进制；第三方依赖与许可证清单见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 - 安全漏洞报告流程见 [`SECURITY.md`](SECURITY.md)。
+
