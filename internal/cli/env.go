@@ -11,8 +11,7 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/doctor"
-	appenv "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/env"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
@@ -50,7 +49,10 @@ func envStatusCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			status := appenv.Status(appenv.Options{DataRoot: dataRoot})
+			status, err := engineFrom(ctx).EnvStatus(ctx, engine.EnvStatusRequest{DataRoot: dataRoot})
+			if err != nil {
+				return err
+			}
 			human := fmt.Sprintf("current: %s (%s)\npath: %v\nffmpeg: %s\n",
 				status.CurrentType, emptyAs(status.CurrentTarget, "-"),
 				status.PathContainsCurrent, emptyAs(status.ResolvedFFmpeg, "-"))
@@ -74,24 +76,12 @@ func doctorCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			report, err := doctor.Run(ctx, doctor.Options{DataRoot: dataRoot, Runner: newInstallRunner()})
+			report, err := engineFrom(ctx).Doctor(ctx, engine.DoctorRequest{
+				DataRoot: dataRoot,
+				Strict:   cmd.Bool("strict"),
+			})
 			if err != nil {
 				return err
-			}
-			if cmd.Bool("strict") && !report.Healthy {
-				failed := []string{}
-				for _, check := range report.Checks {
-					if !check.OK {
-						detail := truncateRunes(strings.Join(strings.Fields(check.Detail), " "), 80)
-						failed = append(failed, check.Name+" ("+detail+")")
-					}
-				}
-				msg := "doctor detected an unhealthy state"
-				if len(failed) > 0 {
-					joined := truncateRunes(strings.Join(failed, "; "), 160)
-					msg += ": " + joined
-				}
-				return apperrors.New(apperrors.E6006, msg).WithDetails(map[string]any{"report": report})
 			}
 			var human strings.Builder
 			fmt.Fprintf(&human, "healthy: %v\n", report.Healthy)
@@ -133,7 +123,7 @@ func envWriteCommand(name, usage string) *urfave.Command {
 			if err != nil {
 				return err
 			}
-			result, err := app.WriteEnv(ctx, app.EnvWriteRequest{
+			result, err := engineFrom(ctx).WriteEnv(ctx, app.EnvWriteRequest{
 				DataRoot:        root,
 				SelfExecutable:  resolveSelfExecutable(),
 				Add:             name == "set",
@@ -175,7 +165,7 @@ func envRollbackCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			result, err := app.RollbackEnvWithSelf(ctx, root, cmd.String("journal"), resolveSelfExecutable(), cmd.Bool("apply"))
+			result, err := engineFrom(ctx).RollbackEnv(ctx, root, cmd.String("journal"), resolveSelfExecutable(), cmd.Bool("apply"))
 			if err != nil {
 				return err
 			}
@@ -185,14 +175,6 @@ func envRollbackCommand() *urfave.Command {
 			return writeResult(cmd, "env.rollback", result, "rollback applied\n")
 		},
 	}
-}
-
-func truncateRunes(s string, limit int) string {
-	runes := []rune(s)
-	if len(runes) <= limit {
-		return s
-	}
-	return string(runes[:limit]) + "..."
 }
 
 // resolveSelfExecutable returns the absolute path of the running CLI binary

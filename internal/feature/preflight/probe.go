@@ -254,7 +254,18 @@ func (r *Runner) verifyCheckPlayback(
 	}
 	encs := []string{task.Name}
 	mts := []string{task.MediaType}
-	vr := r.verifyFormatOutput(ctx, ffmpeg, ffprobe, ffplay, outPath, encs, mts, encs, mts, false, false, declared, opts)
+	vr := r.verifyFormatOutput(ctx, verifyOutputRequest{
+		FFmpeg:            ffmpeg,
+		FFprobe:           ffprobe,
+		FFplay:            ffplay,
+		OutPath:           outPath,
+		PrimaryEncoders:   encs,
+		PrimaryMediaTypes: mts,
+		AllEncoders:       encs,
+		AllMediaTypes:     mts,
+		Declared:          declared,
+		Opts:              opts,
+	})
 	check.DurationMs += vr.DurationMs
 	if !vr.OK || vr.FFprobeMissing || !vr.VerifiedWithFFplay {
 		return false

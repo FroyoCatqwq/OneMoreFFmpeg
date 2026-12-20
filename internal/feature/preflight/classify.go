@@ -26,220 +26,156 @@ const (
 // kind) together with host hardware probe evidence into a structured
 // failure_reason and concise user-actionable hint.
 func ClassifyFailure(kind, name, backend, stderr string, runErr error, hw *model.HardwareData) (reason, hint string) {
+	_ = name
+	if reason, hint, ok := classifyTimeoutOrFormatFailure(kind, strings.ToLower(stderr), runErr); ok {
+		return reason, hint
+	}
+	lower := strings.ToLower(stderr)
+	if reason, hint, ok := classifyRuntimeOrDriverFailure(backend, lower, hw); ok {
+		return reason, hint
+	}
+	if reason, hint, ok := classifyHardwareOrPixelFailure(backend, lower, hw); ok {
+		return reason, hint
+	}
+	if reason, hint, ok := classifyDeviceOrFilterFailure(kind, backend, lower, hw); ok {
+		return reason, hint
+	}
+	if kind == "format_codec" || kind == "muxer_codec" {
+		return ReasonFormatIncompatible, "Output format rejected the selected encoder combination during short-chain write."
+	}
+	return ReasonUnknownError, "FFmpeg short-chain probe failed; inspect stderr_summary or rerun with --raw for full FFmpeg stderr."
+}
+
+func classifyTimeoutOrFormatFailure(kind, lower string, runErr error) (string, string, bool) {
 	if runErr != nil {
 		if typed, ok := apperrors.As(runErr); ok && typed.Code == apperrors.E1006 {
-			return ReasonTimeout, "Probe exceeded timeout; retry with a larger --probe-timeout or verify GPU driver responsiveness."
+			return ReasonTimeout, "Probe exceeded timeout; retry with a larger --probe-timeout or verify GPU driver responsiveness.", true
 		}
-		if strings.Contains(strings.ToLower(runErr.Error()), "timeout") || strings.Contains(strings.ToLower(runErr.Error()), "deadline exceeded") {
-			return ReasonTimeout, "Probe exceeded timeout; retry with a larger --probe-timeout or verify GPU driver responsiveness."
+		errLow := strings.ToLower(runErr.Error())
+		if strings.Contains(errLow, "timeout") || strings.Contains(errLow, "deadline exceeded") {
+			return ReasonTimeout, "Probe exceeded timeout; retry with a larger --probe-timeout or verify GPU driver responsiveness.", true
 		}
 	}
-
-	lower := strings.ToLower(stderr)
-
-	// 1. Container / format incompatibility (for format probes or muxing errors).
 	if (kind == "format_codec" || kind == "muxer_codec") && matchesAny(lower,
-		"could not find tag for codec",
-		"not currently supported in container",
-		"only vp8 or vp9",
-		"only vp8, vp9",
-		"could not write header",
-		"codec not currently supported",
-		"unsupported codec",
-		"invalid codec",
-		"incompatible with output",
-		"muxer does not support",
-		"muxer supports only codec",
+		"could not find tag for codec", "not currently supported in container",
+		"only vp8 or vp9", "only vp8, vp9", "could not write header",
+		"codec not currently supported", "unsupported codec", "invalid codec",
+		"incompatible with output", "muxer does not support", "muxer supports only codec",
 	) {
-		return ReasonFormatIncompatible, "Selected encoder/codec is incompatible with this output format; choose a compatible encoder or format (e.g. matroska/mp4)."
+		return ReasonFormatIncompatible, "Selected encoder/codec is incompatible with this output format; choose a compatible encoder or format (e.g. matroska/mp4).", true
 	}
-
-	// 1b. Decoder bit-depth / profile unsupported (e.g. 8-bit libdavs2 attempting
-	// to decode a 10-bit AVS2 stream: "Un-supported bit-depth 10 in this version").
 	if matchesAny(lower,
-		"un-supported bit-depth",
-		"unsupported bit-depth",
-		"unsupported bit depth",
-		"bit-depth 10 in this version",
-		"10-bit is not supported",
-		"only 8-bit",
-		"only 8 bit",
+		"un-supported bit-depth", "unsupported bit-depth", "unsupported bit depth",
+		"bit-depth 10 in this version", "10-bit is not supported", "only 8-bit", "only 8 bit",
 	) {
-		return ReasonDecoderBitdepthUnsupported, "Active FFmpeg decoder does not support this stream's bit depth (e.g. 8-bit libdavs2 cannot decode 10-bit AVS2); use an FFmpeg build compiled with 10-bit decoder support."
+		return ReasonDecoderBitdepthUnsupported, "Active FFmpeg decoder does not support this stream's bit depth (e.g. 8-bit libdavs2 cannot decode 10-bit AVS2); use an FFmpeg build compiled with 10-bit decoder support.", true
 	}
+	return "", "", false
+}
 
-	// 2. Explicit missing runtime / dynamic library checks run BEFORE generic
-	// permission_denied so FFmpeg's AVERROR(EPERM) ("Operation not permitted")
-	// after dlopen("libcuda.so.1") failure on hosts without NVIDIA drivers is
-	// never misclassified as a render-node permission error.
+func classifyRuntimeOrDriverFailure(backend, lower string, hw *model.HardwareData) (string, string, bool) {
 	if matchesAny(lower,
-		"cannot load libcuda",
-		"cannot load nvcuda",
-		"cannot load libnvidia-encode",
-		"cannot load nvencodeapi",
-		"could not dynamically load cuda",
-		"cannot open shared object file",
-		"implib-gen:",
-		"cannot load",
-		"failed to load",
-		"library not found",
-		"failed to open",
-		"libva",
-		"amfrt64",
-		"libmfx",
-		"libvpl",
+		"cannot load libcuda", "cannot load nvcuda", "cannot load libnvidia-encode",
+		"cannot load nvencodeapi", "could not dynamically load cuda", "cannot open shared object file",
+		"implib-gen:", "cannot load", "failed to load", "library not found", "failed to open",
+		"libva", "amfrt64", "libmfx", "libvpl",
 	) && !strings.Contains(lower, "failed to initialise vaapi connection") {
 		if missingRT := missingRuntimeHint(backend, hw); missingRT != "" {
-			return ReasonMissingRuntime, missingRT
+			return ReasonMissingRuntime, missingRT, true
 		}
-		return ReasonMissingRuntime, "Required hardware acceleration runtime library could not be loaded."
+		return ReasonMissingRuntime, "Required hardware acceleration runtime library could not be loaded.", true
 	}
-
-	// 3. Permission denied (Linux /dev/dri/renderD* or /dev/dxg access issues).
-	// Note: bare "operation not permitted" (AVERROR(EPERM)) is only treated as
-	// permission_denied when tied to an inaccessible render node or explicit
-	// device path, avoiding false positives on unrelated init failures.
 	if matchesAny(lower, "permission denied", "eacces") ||
 		(strings.Contains(lower, "operation not permitted") && (hasInaccessibleRenderNode(hw) || matchesAny(lower, "/dev/", "render", "drm"))) ||
 		(backend == "vaapi" && hasInaccessibleRenderNode(hw)) {
 		if note := inaccessibleRenderNodeNote(hw); note != "" {
-			return ReasonPermissionDenied, note
+			return ReasonPermissionDenied, note, true
 		}
-		return ReasonPermissionDenied, "Insufficient permissions to access hardware render node (e.g. add current user to video/render groups)."
+		return ReasonPermissionDenied, "Insufficient permissions to access hardware render node (e.g. add current user to video/render groups).", true
 	}
-
-	// 4. Driver version unsupported (e.g. NVENC API version mismatch).
 	if matchesAny(lower,
-		"driver does not support the required nvenc api version",
-		"minimum required nvidia driver",
-		"nvenc api version",
-		"unsupported driver",
-		"driver version",
-		"older driver",
+		"driver does not support the required nvenc api version", "minimum required nvidia driver",
+		"nvenc api version", "unsupported driver", "driver version", "older driver",
 	) {
-		return ReasonDriverVersionUnsupported, "Installed GPU driver is too old for this FFmpeg build's hardware SDK API; update the GPU driver."
+		return ReasonDriverVersionUnsupported, "Installed GPU driver is too old for this FFmpeg build's hardware SDK API; update the GPU driver.", true
 	}
-
-	// 4a. Fallback missing runtime for generic "no such file or directory" errors.
 	if strings.Contains(lower, "no such file or directory") && !strings.Contains(lower, "failed to initialise vaapi connection") {
 		if missingRT := missingRuntimeHint(backend, hw); missingRT != "" {
-			return ReasonMissingRuntime, missingRT
+			return ReasonMissingRuntime, missingRT, true
 		}
-		return ReasonMissingRuntime, "Required hardware acceleration runtime library could not be loaded."
+		return ReasonMissingRuntime, "Required hardware acceleration runtime library could not be loaded.", true
 	}
+	return "", "", false
+}
 
-	// 4b. Software Vulkan / lavapipe or hardware filter/upload not implemented.
-	// On VMs without GPU passthrough, Mesa lavapipe exposes Vulkan 1.2 without
-	// VK_KHR_video_encode_queue, causing `hwupload` to fail with
-	// "Impossible to convert between the formats ... Function not implemented".
-	// Classify this before generic pixel_format_mismatch so callers get an
-	// accurate hardware_feature_unsupported diagnosis.
+func classifyHardwareOrPixelFailure(backend, lower string, hw *model.HardwareData) (string, string, bool) {
 	if backend == "vulkan" && matchesAny(lower, "lavapipe", "not a conformant vulkan implementation") {
-		return ReasonHardwareFeatureUnsupported, "Software Vulkan device (lavapipe) does not support Vulkan Video hardware encoding; a physical GPU with VK_KHR_video_encode_queue is required."
+		return ReasonHardwareFeatureUnsupported, "Software Vulkan device (lavapipe) does not support Vulkan Video hardware encoding; a physical GPU with VK_KHR_video_encode_queue is required.", true
 	}
 	if backend != "" && backend != "cpu" &&
 		matchesAny(lower, "function not implemented", "vk_khr_video", "does not support video encode") &&
 		matchesAny(lower, "hwupload", "vulkan", "vaapi", "d3d12", "could not open encoder") {
-		return ReasonHardwareFeatureUnsupported, "Active hardware backend/driver does not implement this hardware acceleration feature; use a verified encoder or software fallback."
+		return ReasonHardwareFeatureUnsupported, "Active hardware backend/driver does not implement this hardware acceleration feature; use a verified encoder or software fallback.", true
 	}
-
-	// 5. Pixel format mismatch.
 	if matchesAny(lower,
-		"incompatible pixel format",
-		"unsupported pixel format",
-		"impossible to convert between the formats",
-		"not supported by the encoder",
-		"invalid pixel format",
-		"pixel format",
+		"incompatible pixel format", "unsupported pixel format", "impossible to convert between the formats",
+		"not supported by the encoder", "invalid pixel format", "pixel format",
 	) && !strings.Contains(lower, "createcomponent") {
-		return ReasonPixelFormatMismatch, "Input pixel format is not accepted by this encoder or filter; convert explicitly with -pix_fmt (e.g. nv12 or yuv420p)."
+		return ReasonPixelFormatMismatch, "Input pixel format is not accepted by this encoder or filter; convert explicitly with -pix_fmt (e.g. nv12 or yuv420p).", true
 	}
-
-	// 6. Hardware feature unsupported (GPU exists, but lacks specific codec/profile/B-frame feature, e.g. av1_amf on RDNA2).
 	if matchesAny(lower,
-		"createcomponent(",
-		"does not support",
-		"not supported by device",
-		"unsupported codec",
-		"codec not supported",
-		"profile not supported",
-		"b-frames are not supported",
-		"no encode profile",
-		"av1 encode is not supported",
-		"hevc encode is not supported",
-		"encoder not found",
+		"createcomponent(", "does not support", "not supported by device", "unsupported codec",
+		"codec not supported", "profile not supported", "b-frames are not supported",
+		"no encode profile", "av1 encode is not supported", "hevc encode is not supported", "encoder not found",
 	) && backend != "cpu" && hasMatchingVendorGPU(backend, hw) {
-		return ReasonHardwareFeatureUnsupported, "Active GPU does not support this hardware codec/feature (e.g. GPU generation lacks AV1/HEVC hardware encode); use a verified encoder or software fallback."
+		return ReasonHardwareFeatureUnsupported, "Active GPU does not support this hardware codec/feature (e.g. GPU generation lacks AV1/HEVC hardware encode); use a verified encoder or software fallback.", true
 	}
+	return "", "", false
+}
 
-	// 7. No device / hardware init failure.
+func classifyDeviceOrFilterFailure(kind, backend, lower string, hw *model.HardwareData) (string, string, bool) {
 	if matchesAny(lower,
-		"no capable devices found",
-		"no cuda-capable device",
-		"cuda_error_no_device",
-		"device creation failed",
-		"failed to find d3d11va adapter",
-		"failed to initialise vaapi connection",
-		"no va display",
-		"cannot open display",
-		"could not find any vulkan devices",
-		"error creating a mfx session",
-		"current mfx implementation is not supported",
-		"failed to create direct3d",
-		"no compatible gpu",
-		"no device available",
-		"could not find a valid device",
-		"failed to open v4l2",
-		"amf failed to initialise",
-		"dll amfrt",
+		"no capable devices found", "no cuda-capable device", "cuda_error_no_device",
+		"device creation failed", "failed to find d3d11va adapter", "failed to initialise vaapi connection",
+		"no va display", "cannot open display", "could not find any vulkan devices",
+		"error creating a mfx session", "current mfx implementation is not supported",
+		"failed to create direct3d", "no compatible gpu", "no device available",
+		"could not find a valid device", "failed to open v4l2", "amf failed to initialise", "dll amfrt",
 	) {
 		if backend == "cuda" || backend == "nvenc" {
 			if !hasMatchingVendorGPU("nvidia", hw) {
-				return ReasonNoDevice, "No active NVIDIA GPU detected (check discrete GPU power/Eco mode or host GPU passthrough)."
+				return ReasonNoDevice, "No active NVIDIA GPU detected (check discrete GPU power/Eco mode or host GPU passthrough).", true
 			}
 			if missingRT := missingRuntimeHint(backend, hw); missingRT != "" {
-				return ReasonMissingRuntime, missingRT
+				return ReasonMissingRuntime, missingRT, true
 			}
 		}
 		if backend == "qsv" && !hasMatchingVendorGPU("intel", hw) {
-			return ReasonNoDevice, "No Intel GPU detected for Quick Sync Video (QSV)."
+			return ReasonNoDevice, "No Intel GPU detected for Quick Sync Video (QSV).", true
 		}
 		if backend == "amf" && !hasMatchingVendorGPU("amd", hw) {
-			return ReasonNoDevice, "No AMD GPU detected for AMF acceleration."
+			return ReasonNoDevice, "No AMD GPU detected for AMF acceleration.", true
 		}
 		if backend == "vaapi" && hasInaccessibleRenderNode(hw) {
-			return ReasonPermissionDenied, inaccessibleRenderNodeNote(hw)
+			return ReasonPermissionDenied, inaccessibleRenderNodeNote(hw), true
 		}
-		return ReasonNoDevice, "No usable hardware device was initialized for this acceleration backend."
+		return ReasonNoDevice, "No usable hardware device was initialized for this acceleration backend.", true
 	}
-
-	// 8. Filter initialization failure.
 	if kind == "filter" || matchesAny(lower,
-		"no such filter",
-		"error initializing filter",
-		"error reinitializing filters",
-		"filtergraph",
-		"failed to configure input pad",
-		"failed to configure output pad",
+		"no such filter", "error initializing filter", "error reinitializing filters",
+		"filtergraph", "failed to configure input pad", "failed to configure output pad",
 	) {
-		return ReasonFilterInitFailed, "Filter failed to initialize in the test filtergraph; check hardware frame upload/download or required filter options."
+		return ReasonFilterInitFailed, "Filter failed to initialize in the test filtergraph; check hardware frame upload/download or required filter options.", true
 	}
-
-	// 9. Hardware runtime correlation fallback.
 	if backend != "" && backend != "cpu" {
 		if !hasMatchingVendorGPU(backend, hw) && (backend == "cuda" || backend == "nvenc" || backend == "qsv" || backend == "amf") {
-			return ReasonNoDevice, "Host hardware profile shows no active GPU matching this acceleration backend."
+			return ReasonNoDevice, "Host hardware profile shows no active GPU matching this acceleration backend.", true
 		}
 		if missingRT := missingRuntimeHint(backend, hw); missingRT != "" {
-			return ReasonMissingRuntime, missingRT
+			return ReasonMissingRuntime, missingRT, true
 		}
 	}
-
-	if kind == "format_codec" || kind == "muxer_codec" {
-		return ReasonFormatIncompatible, "Output format rejected the selected encoder combination during short-chain write."
-	}
-
-	return ReasonUnknownError, "FFmpeg short-chain probe failed; inspect stderr_summary or rerun with --raw for full FFmpeg stderr."
+	return "", "", false
 }
 
 func matchesAny(text string, needles ...string) bool {

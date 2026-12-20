@@ -98,19 +98,25 @@ func (r *Runner) verifySoftSubtitleStream(
 	}
 }
 
+type subtitleBurnInRequest struct {
+	FFmpeg   string
+	TmpDir   string
+	Tag      string
+	VideoEnc string
+	Spec     resolvedFormat
+	Profile  encoderProbeProfile
+	Sub      syntheticSubtitle
+	Declared declaredCatalog
+	Opts     Options
+}
+
 // verifySubtitleBurnIn renders a synthetic text (SRT/ASS/VTT via libass) or
 // bitmap (HDMV PGS / DVD dvdsub / DVB dvbsub via overlay) subtitle onto video
 // frames and proves via PSNR against a clean reference that subtitle pixels
 // genuinely appeared on the output picture.
-func (r *Runner) verifySubtitleBurnIn(
-	ctx context.Context,
-	ffmpeg, tmpDir, tag, videoEnc string,
-	spec resolvedFormat,
-	profile encoderProbeProfile,
-	sub syntheticSubtitle,
-	declared declaredCatalog,
-	opts Options,
-) verifyResult {
+func (r *Runner) verifySubtitleBurnIn(ctx context.Context, req subtitleBurnInRequest) verifyResult {
+	ffmpeg, tmpDir, tag, videoEnc := req.FFmpeg, req.TmpDir, req.Tag, req.VideoEnc
+	spec, profile, sub, declared, opts := req.Spec, req.Profile, req.Sub, req.Declared, req.Opts
 	var totalMs int64
 	runner := r.execRunner(opts.Timeout)
 

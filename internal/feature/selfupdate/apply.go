@@ -91,24 +91,28 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 		}
 	}
 
-	if err := o.downloadAndStage(ctx, u, dir, staging, ops, func(total int64) {
-		if progress != nil {
-			progress.Close()
-			progress = nil
-		}
-		if o.Progress != nil {
-			progress = o.Progress(u.AssetName, total)
-		}
-	}, func(written int64) {
-		if progress != nil {
-			progress.Update(written)
-		}
-	}, func(err error) {
-		failProgress(err)
-		if progress != nil {
-			progress.Close()
-			progress = nil
-		}
+	if err := o.downloadAndStage(ctx, u, dir, staging, ops, stageProgressCallbacks{
+		onStart: func(total int64) {
+			if progress != nil {
+				progress.Close()
+				progress = nil
+			}
+			if o.Progress != nil {
+				progress = o.Progress(u.AssetName, total)
+			}
+		},
+		onUpdate: func(written int64) {
+			if progress != nil {
+				progress.Update(written)
+			}
+		},
+		failProgress: func(err error) {
+			failProgress(err)
+			if progress != nil {
+				progress.Close()
+				progress = nil
+			}
+		},
 	}); err != nil {
 		if progress != nil {
 			progress.Close()
@@ -125,14 +129,18 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 	return nil
 }
 
+type stageProgressCallbacks struct {
+	onStart      func(contentLength int64)
+	onUpdate     func(written int64)
+	failProgress func(error)
+}
+
 func (o Options) downloadAndStage(
 	ctx context.Context,
 	u *Update,
 	dir, staging string,
 	ops FileOps,
-	onStart func(contentLength int64),
-	onUpdate func(written int64),
-	failProgress func(error),
+	cb stageProgressCallbacks,
 ) error {
 	candidates := netpolicy.GitHubDownloadCandidates(u.AssetURL, o.GitHubMirror)
 	var lastErr error
@@ -140,7 +148,7 @@ func (o Options) downloadAndStage(
 		if err := ctx.Err(); err != nil {
 			return apperrors.ContextError(err, apperrors.E4001, apperrors.E4006, "update download timed out", "update download canceled")
 		}
-		err := o.downloadAndStageOnce(ctx, candidate, u, dir, staging, ops, onStart, onUpdate, failProgress)
+		err := o.downloadAndStageOnce(ctx, candidate, u, dir, staging, ops, cb)
 		if err == nil {
 			return nil
 		}
@@ -167,9 +175,7 @@ func (o Options) downloadAndStageOnce(
 	u *Update,
 	dir, staging string,
 	ops FileOps,
-	onStart func(contentLength int64),
-	onUpdate func(written int64),
-	failProgress func(error),
+	cb stageProgressCallbacks,
 ) error {
 	httpClient, err := o.buildApplyHTTPClient(downloadURL)
 	if err != nil {
@@ -211,7 +217,7 @@ func (o Options) downloadAndStageOnce(
 		}
 	}()
 
-	onStart(resp.ContentLength)
+	cb.onStart(resp.ContentLength)
 	hasher := sha256.New()
 	buf := make([]byte, 128*1024)
 	var total int64
@@ -221,16 +227,16 @@ func (o Options) downloadAndStageOnce(
 			total += int64(n)
 			if total > maxUpdateBytes {
 				err := apperrors.New(apperrors.E4004, "update exceeds size limit")
-				failProgress(err)
+				cb.failProgress(err)
 				return err
 			}
 			if _, writeErr := tmp.Write(buf[:n]); writeErr != nil {
 				wrapped := apperrors.New(apperrors.E5009, "cannot write staged update").WithCause(writeErr.Error())
-				failProgress(wrapped)
+				cb.failProgress(wrapped)
 				return wrapped
 			}
 			_, _ = hasher.Write(buf[:n])
-			onUpdate(total)
+			cb.onUpdate(total)
 		}
 		if readErr == io.EOF {
 			break
@@ -242,14 +248,14 @@ func (o Options) downloadAndStageOnce(
 			} else {
 				wrapped = apperrors.New(apperrors.E4001, "update download stream failed").WithCause(readErr.Error())
 			}
-			failProgress(wrapped)
+			cb.failProgress(wrapped)
 			return wrapped
 		}
 	}
 	if sum := hex.EncodeToString(hasher.Sum(nil)); sum != u.SHA256 {
 		err := apperrors.New(apperrors.E4002, "update sha256 mismatch").
 			WithDetails(map[string]any{"expected": u.SHA256, "actual": sum})
-		failProgress(err)
+		cb.failProgress(err)
 		return err
 	}
 	targetMode := os.FileMode(0o755)
@@ -258,17 +264,17 @@ func (o Options) downloadAndStageOnce(
 	}
 	if err := tmp.Chmod(targetMode); err != nil {
 		wrapped := apperrors.New(apperrors.E5009, "cannot set permissions on staged update").WithCause(err.Error())
-		failProgress(wrapped)
+		cb.failProgress(wrapped)
 		return wrapped
 	}
 	if err := tmp.Close(); err != nil {
 		wrapped := apperrors.New(apperrors.E5009, "cannot close staged update").WithCause(err.Error())
-		failProgress(wrapped)
+		cb.failProgress(wrapped)
 		return wrapped
 	}
 	if err := ops.Rename(tmpPath, staging); err != nil {
 		wrapped := apperrors.New(apperrors.E5009, "cannot stage update").WithCause(err.Error())
-		failProgress(wrapped)
+		cb.failProgress(wrapped)
 		return wrapped
 	}
 	ok = true

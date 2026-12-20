@@ -4,49 +4,46 @@ import (
 	"context"
 	"strings"
 
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 	urfave "github.com/urfave/cli/v3"
 )
 
-func resolveCapabilitiesOptions(ctx context.Context, cmd *urfave.Command, commandLabel string) (appcaps.Options, error) {
+func resolveCapabilitiesRequest(ctx context.Context, cmd *urfave.Command, commandLabel string) (engine.CapabilitiesRequest, error) {
 	detectOptions, err := parseDetectOptionsInChain(cmd, false)
 	if err != nil {
-		return appcaps.Options{}, err
+		return engine.CapabilitiesRequest{}, err
 	}
 	dir := stringFlagInChain(cmd, "dir")
 	ffmpegPath := stringFlagInChain(cmd, "ffmpeg")
 	id := stringFlagInChain(cmd, "installation-id")
 	if err := rejectPathDiscoveryConflictInChain(cmd, dir, ffmpegPath); err != nil {
-		return appcaps.Options{}, err
+		return engine.CapabilitiesRequest{}, err
 	}
 	installation, _, err := selectTargetInstallation(ctx, cmd, detectOptions, commandLabel, dir, ffmpegPath, id, true)
 	if err != nil {
-		return appcaps.Options{}, err
+		return engine.CapabilitiesRequest{}, err
 	}
 	commandTimeout := detectOptions.ProbeTimeout
 	if !isFlagSetInChain(cmd, "probe-timeout") {
 		commandTimeout = 0
 	}
-	cacheDir := stringFlagInChain(cmd, "cache-dir")
-	noCache := boolFlagInChain(cmd, "no-cache")
-	return appcaps.Options{
-		Installation:   installation,
+	return engine.CapabilitiesRequest{
+		Installation:   &installation,
 		Refresh:        boolFlagInChain(cmd, "refresh"),
-		NoCache:        noCache,
-		CacheDir:       cacheDir,
+		NoCache:        boolFlagInChain(cmd, "no-cache"),
+		CacheDir:       stringFlagInChain(cmd, "cache-dir"),
 		CommandTimeout: commandTimeout,
+		IncludeRaw:     rawEnabled(cmd),
 	}, nil
 }
 
 func runCapabilitiesAll(ctx context.Context, cmd *urfave.Command, commandLabel string) error {
-	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	req, err := resolveCapabilitiesRequest(ctx, cmd, commandLabel)
 	if err != nil {
 		return err
 	}
-	opts.HelpTopic = "full"
-	set, err := appcaps.New().Collect(ctx, opts)
+	set, err := engineFrom(ctx).CapabilitiesAll(ctx, req)
 	if err != nil {
 		return err
 	}
@@ -55,30 +52,31 @@ func runCapabilitiesAll(ctx context.Context, cmd *urfave.Command, commandLabel s
 			logFFmpegCommand(ctx, "exec ffmpeg (cached)", verCmd.CommandLine)
 		}
 	}
-	includeRaw := rawEnabled(cmd)
-	if !includeRaw {
-		set = set.StripRaw()
-	}
-	return writeResult(cmd, "capabilities", set, formatCapabilitiesAllHuman(set, includeRaw))
+	return writeResult(cmd, "capabilities", set, formatCapabilitiesAllHuman(set, req.IncludeRaw))
 }
 
 func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel, kind, match, flagsFilter string) error {
 	if err := appcaps.ValidateFlagsFilter(kind, flagsFilter); err != nil {
 		return err
 	}
-	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	base, err := resolveCapabilitiesRequest(ctx, cmd, commandLabel)
 	if err != nil {
 		return err
 	}
-	list, err := appcaps.New().CollectList(ctx, opts, kind)
+	includeRaw := base.IncludeRaw
+	base.IncludeRaw = true
+	list, err := engineFrom(ctx).CapabilitiesList(ctx, engine.CapabilitiesListRequest{
+		Base:        base,
+		Kind:        kind,
+		Match:       match,
+		FlagsFilter: flagsFilter,
+	})
 	if err != nil {
 		return err
 	}
 	if list.CacheHit && list.CommandLine != "" {
 		logFFmpegCommand(ctx, "exec ffmpeg (cached)", list.CommandLine)
 	}
-	list = appcaps.FilterList(list, match, flagsFilter)
-	includeRaw := rawEnabled(cmd)
 	human := formatCapabilitiesListHuman(list, includeRaw)
 	if !includeRaw {
 		list = list.StripRaw()
@@ -87,42 +85,41 @@ func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel,
 }
 
 func runCapabilitiesHelp(ctx context.Context, cmd *urfave.Command, commandLabel, topic, match string) error {
-	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	base, err := resolveCapabilitiesRequest(ctx, cmd, commandLabel)
 	if err != nil {
 		return err
 	}
-	helpData, err := appcaps.New().CollectHelp(ctx, opts, topic)
+	helpData, err := engineFrom(ctx).CapabilitiesHelp(ctx, engine.CapabilitiesHelpRequest{
+		Base:  base,
+		Topic: topic,
+		Match: match,
+	})
 	if err != nil {
 		return err
 	}
 	if helpData.CacheHit && helpData.CommandLine != "" {
 		logFFmpegCommand(ctx, "exec ffmpeg (cached)", helpData.CommandLine)
 	}
-	helpData = appcaps.FilterHelpOptions(helpData, match)
-	includeRaw := rawEnabled(cmd)
-	if !includeRaw {
-		helpData = helpData.StripRaw()
-	}
-	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, includeRaw))
+	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, base.IncludeRaw))
 }
 
 func runCapabilitiesCommonArg(ctx context.Context, cmd *urfave.Command, commandLabel, rawArg, scopeTopic string) error {
-	opts, err := resolveCapabilitiesOptions(ctx, cmd, commandLabel)
+	base, err := resolveCapabilitiesRequest(ctx, cmd, commandLabel)
 	if err != nil {
 		return err
 	}
-	helpData, err := appcaps.New().CollectCommonArg(ctx, opts, rawArg, scopeTopic)
+	helpData, err := engineFrom(ctx).CapabilitiesCommonArg(ctx, engine.CapabilitiesCommonArgRequest{
+		Base:       base,
+		RawArg:     rawArg,
+		ScopeTopic: scopeTopic,
+	})
 	if err != nil {
 		return err
 	}
 	if helpData.CacheHit && helpData.CommandLine != "" {
 		logFFmpegCommand(ctx, "exec ffmpeg (cached)", helpData.CommandLine)
 	}
-	includeRaw := rawEnabled(cmd)
-	if !includeRaw {
-		helpData = helpData.StripRaw()
-	}
-	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, includeRaw))
+	return writeResult(cmd, "capabilities", helpData, formatCapabilitiesHelpHuman(helpData, base.IncludeRaw))
 }
 
 // rewriteCapabilitiesCommonArgs inserts `--` before single-dash FFmpeg argument
@@ -217,11 +214,4 @@ func isCommonArgsCLIFlag(arg, name string) bool {
 		"--refresh", "--no-cache",
 		"--all", "--fail-fast", "--static-only",
 	)
-}
-
-func requireUsableInstallation(installation model.Installation) (model.Installation, error) {
-	if installation.Status == "unusable" || installation.Status == "unknown" {
-		return model.Installation{}, apperrors.New(apperrors.E1004, "installation is not validated")
-	}
-	return installation, nil
 }

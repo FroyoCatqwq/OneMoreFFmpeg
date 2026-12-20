@@ -5,12 +5,9 @@ import (
 	"fmt"
 
 	urfave "github.com/urfave/cli/v3"
-
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
-func versionCommand(info buildinfo.Info) *urfave.Command {
+func versionCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:  "version",
 		Usage: "show build and runtime information",
@@ -18,19 +15,13 @@ func versionCommand(info buildinfo.Info) *urfave.Command {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
 			}
-			data := model.VersionData{
-				Schema:    model.VersionSchema,
-				Name:      "OneMoreFFmpeg",
-				Version:   info.Version,
-				GoVersion: info.GoVersion,
-				GitCommit: info.Commit,
-				BuildTime: info.BuildTime,
-				OS:        info.OS,
-				Arch:      info.Arch,
+			data, err := engineFrom(ctx).Version(ctx)
+			if err != nil {
+				return err
 			}
 			human := fmt.Sprintf(
 				"OneMoreFFmpeg %s (%s) %s/%s Go %s\n",
-				info.Version, info.Commit, info.OS, info.Arch, info.GoVersion,
+				data.Version, data.GitCommit, data.OS, data.Arch, data.GoVersion,
 			)
 			return writeResult(cmd, "version", data, human)
 		},

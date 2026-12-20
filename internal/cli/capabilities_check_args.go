@@ -9,6 +9,7 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 )
 
@@ -49,10 +50,12 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			opts, err := resolveCapabilitiesOptions(ctx, cmd, "capabilities check-args")
+			base, err := resolveCapabilitiesRequest(ctx, cmd, "capabilities check-args")
 			if err != nil {
 				return err
 			}
+			includeRaw := base.IncludeRaw
+			base.IncludeRaw = true
 			concurrency := cmd.Int("concurrency")
 			if concurrency < 0 {
 				return apperrors.New(apperrors.E7005, "--concurrency must be >= 0").
@@ -61,13 +64,16 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 			checkOpts := appcaps.CheckArgsOptions{
 				StaticOnly:   cmd.Bool("static-only"),
 				Concurrency:  concurrency,
-				ProbeTimeout: opts.CommandTimeout,
+				ProbeTimeout: base.CommandTimeout,
 			}
-			data, err := appcaps.New().CheckArgs(ctx, opts, commands, checkOpts)
+			data, err := engineFrom(ctx).CapabilitiesCheckArgs(ctx, engine.CapabilitiesCheckArgsRequest{
+				Base:     base,
+				Commands: commands,
+				Options:  checkOpts,
+			})
 			if err != nil {
 				return err
 			}
-			includeRaw := rawEnabled(cmd)
 			human := formatCapabilitiesCheckArgsHuman(data, includeRaw)
 			if !includeRaw {
 				data = data.StripRaw()

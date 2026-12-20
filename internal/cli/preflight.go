@@ -12,6 +12,7 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	apppreflight "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/preflight"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
@@ -59,7 +60,7 @@ func preflightCommand() *urfave.Command {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
 			}
-			capOpts, err := resolveCapabilitiesOptions(ctx, cmd, "preflight")
+			capReq, err := resolveCapabilitiesRequest(ctx, cmd, "preflight")
 			if err != nil {
 				return err
 			}
@@ -90,7 +91,7 @@ func preflightCommand() *urfave.Command {
 					MinThroughputMBps: minMBps,
 				}
 			}
-			probeTimeout := capOpts.CommandTimeout
+			probeTimeout := capReq.CommandTimeout
 			if !isFlagSetInChain(cmd, "probe-timeout") {
 				probeTimeout = 0
 			}
@@ -98,8 +99,8 @@ func preflightCommand() *urfave.Command {
 			subtitleFormat := strings.TrimSpace(cmd.String("subtitle-format"))
 			verifyPlay := cmd.Bool("verify-play")
 			skipHardware := cmd.Bool("no-hardware")
-			opts := apppreflight.Options{
-				Installation:    capOpts.Installation,
+			pfReq := engine.PreflightRequest{
+				Installation:    capReq.Installation,
 				All:             cmd.Bool("all"),
 				Scope:           strings.TrimSpace(cmd.String("scope")),
 				MediaTypes:      splitCSVTokens(cmd.StringSlice("media-type")),
@@ -118,29 +119,26 @@ func preflightCommand() *urfave.Command {
 				SMBHealthConfig: smbHealthCfg,
 				VerifyPlay:      verifyPlay,
 				Timeout:         probeTimeout,
-				Refresh:         capOpts.Refresh,
-				NoCache:         capOpts.NoCache,
-				CacheDir:        capOpts.CacheDir,
+				Refresh:         capReq.Refresh,
+				NoCache:         capReq.NoCache,
+				CacheDir:        capReq.CacheDir,
 				DataRoot:        dataRoot,
 				SkipHardware:    skipHardware,
+				IncludeRaw:      capReq.IncludeRaw,
 				ProgressWriter:  progressWriter,
 			}
 
-			runner := apppreflight.New()
-			data, err := runner.Run(ctx, opts)
+			data, err := engineFrom(ctx).Preflight(ctx, pfReq)
 			if err != nil {
 				return err
 			}
 			if data.CacheHit {
 				logCachedPreflightSteps(ctx, data)
 			}
-			if !rawEnabled(cmd) {
-				data = data.StripRaw()
-			}
-			bulkFormatAll := opts.Format != "" && len(data.StatusFilter) == 0 && len(data.TagFilter) == 0 && (opts.All || strings.EqualFold(opts.Scope, "all") || slices.ContainsFunc(codecs, func(s string) bool {
+			bulkFormatAll := pfReq.Format != "" && len(data.StatusFilter) == 0 && len(data.TagFilter) == 0 && (pfReq.All || strings.EqualFold(pfReq.Scope, "all") || slices.ContainsFunc(codecs, func(s string) bool {
 				return strings.EqualFold(s, "all")
 			}))
-			return writeResult(cmd, "preflight", data, formatPreflightHuman(data, rawEnabled(cmd), bulkFormatAll))
+			return writeResult(cmd, "preflight", data, formatPreflightHuman(data, capReq.IncludeRaw, bulkFormatAll))
 		},
 	}
 }

@@ -116,34 +116,10 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 	}
 
 	effectiveScope := resolveEffectiveScope(opts)
-
-	var hw *model.HardwareData
-	var warnings []model.Warning
-	if opts.HardwareOverride != nil {
-		cp := opts.HardwareOverride.Normalize()
-		hw = &cp
-	} else if !opts.SkipHardware {
-		collected, hwErr := hardware.Collect(ctx, hardware.Options{
-			DataRoot: opts.DataRoot,
-			Now:      nowFn,
-		})
-		if hwErr != nil {
-			warnings = append(warnings, model.Warning{
-				Code:    string(apperrors.W1002),
-				Message: "hardware probe failed; continuing preflight without host hardware metadata",
-				Details: map[string]any{"cause": hwErr.Error()},
-			})
-		} else {
-			hw = &collected
-			warnings = append(warnings, collected.Warnings...)
-		}
-	}
+	hw, warnings := collectPreflightHardware(ctx, opts, nowFn)
 
 	fingerprint, fingerprintStrength := computePreflightFingerprintWithStrength(opts, effectiveScope, hw)
 
-	// Run lightweight `--input` gates (existence, SMB2/3 + auth, SMB network
-	// health) before consulting cache so security/connectivity checks always
-	// fire, while deferring heavy clip extraction & decode checks to cache misses.
 	validatedInput, err := validatePreflightInput(ctx, opts)
 	if err != nil {
 		return model.PreflightData{}, err
@@ -158,28 +134,12 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		return model.PreflightData{}, err
 	}
 
-	cacheDir := ""
-	if !opts.NoCache {
-		var cacheErr error
-		cacheDir, cacheErr = resolvePreflightCacheDir(opts.CacheDir)
-		if cacheErr != nil {
-			return model.PreflightData{}, cacheErr
-		}
-		if !opts.Refresh {
-			if cached, ok := readPreflightCache(cacheDir, fingerprint, opts.Installation.ID); ok {
-				cached.CacheHit = true
-				if validatedInput != nil && cached.InputSource != nil && validatedInput.SMBHealth != nil {
-					cp := *validatedInput.SMBHealth
-					cached.InputSource.SMBHealth = &cp
-				}
-				logging.LogProbe(ctx, "preflight cache hit (skipping input clip staging)",
-					"tool", "preflight", "phase", "cache",
-					"scope", effectiveScope, "cache_hit", true,
-					"verify_play", opts.VerifyPlay,
-					"checks", len(cached.Checks), "format_probes", len(cached.FormatProbes))
-				return ApplyOutputFilters(cached.Normalize(), statusFilters, tagFilters), nil
-			}
-		}
+	cacheDir, cached, cacheHit, err := tryLoadPreflightCache(ctx, opts, effectiveScope, fingerprint, validatedInput)
+	if err != nil {
+		return model.PreflightData{}, err
+	}
+	if cacheHit {
+		return ApplyOutputFilters(cached.Normalize(), statusFilters, tagFilters), nil
 	}
 
 	ffprobe := resolveSiblingTool(opts.Installation.FFprobe, opts.Installation.FFmpeg, "ffprobe")
@@ -204,7 +164,6 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 
 	var checks []model.PreflightCheck
 	var formatProbes []model.PreflightFormatProbe
-
 	if strings.TrimSpace(opts.Format) != "" {
 		var fmtWarnings []model.Warning
 		formatProbes, fmtWarnings, err = r.runFormatProbes(ctx, opts.Installation.FFmpeg, opts, declared, hw, staged)
@@ -213,42 +172,15 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		}
 		warnings = append(warnings, fmtWarnings...)
 	}
-
 	if effectiveScope != "format" {
 		tasks := planProbeTasks(effectiveScope, opts, declared, hw)
 		checks = r.runCheckTasks(ctx, opts.Installation.FFmpeg, tasks, declared, opts, hw, staged)
 	}
 
-	var inputInfo *model.PreflightInputInfo
-	if staged != nil {
-		cp := staged.Info
-		inputInfo = &cp
-		if staged.HasVideo && !staged.VideoDecodeOK {
-			warnings = append(warnings, model.Warning{
-				Code:    string(apperrors.W1002),
-				Message: "input video stream failed 1-frame decode check: " + staged.VideoDecodeHint,
-				Details: map[string]any{
-					"stream":        "video",
-					"decode_reason": staged.VideoDecodeReason,
-					"decode_error":  staged.VideoDecodeError,
-				},
-			})
-		}
-		if staged.HasAudio && !staged.AudioDecodeOK {
-			warnings = append(warnings, model.Warning{
-				Code:    string(apperrors.W1002),
-				Message: "input audio stream failed decode check: " + staged.AudioDecodeHint,
-				Details: map[string]any{
-					"stream":        "audio",
-					"decode_reason": staged.AudioDecodeReason,
-					"decode_error":  staged.AudioDecodeError,
-				},
-			})
-		}
-	}
+	inputInfo, inputWarnings := extractStagedInputInfoAndWarnings(staged)
+	warnings = append(warnings, inputWarnings...)
 
 	annotateVerificationStages(checks, formatProbes, staged)
-	summary := buildPreflightSummary(checks, formatProbes)
 	data := model.PreflightData{
 		Schema:              model.PreflightSchema,
 		InstallationID:      opts.Installation.ID,
@@ -260,7 +192,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		InputSource:         inputInfo,
 		CollectedAt:         nowFn().UTC().Format(time.RFC3339),
 		HardwareSummary:     summarizeHardware(hw),
-		Summary:             summary,
+		Summary:             buildPreflightSummary(checks, formatProbes),
 		Checks:              checks,
 		FormatProbes:        formatProbes,
 		Warnings:            warnings,
@@ -272,6 +204,92 @@ func (r *Runner) Run(ctx context.Context, opts Options) (model.PreflightData, er
 		}
 	}
 	return ApplyOutputFilters(data, statusFilters, tagFilters), nil
+}
+
+func collectPreflightHardware(ctx context.Context, opts Options, nowFn func() time.Time) (*model.HardwareData, []model.Warning) {
+	if opts.HardwareOverride != nil {
+		cp := opts.HardwareOverride.Normalize()
+		return &cp, nil
+	}
+	if opts.SkipHardware {
+		return nil, nil
+	}
+	collected, hwErr := hardware.Collect(ctx, hardware.Options{
+		DataRoot: opts.DataRoot,
+		Now:      nowFn,
+	})
+	if hwErr != nil {
+		return nil, []model.Warning{{
+			Code:    string(apperrors.W1002),
+			Message: "hardware probe failed; continuing preflight without host hardware metadata",
+			Details: map[string]any{"cause": hwErr.Error()},
+		}}
+	}
+	return &collected, collected.Warnings
+}
+
+func tryLoadPreflightCache(
+	ctx context.Context,
+	opts Options,
+	effectiveScope, fingerprint string,
+	validatedInput *validatedInput,
+) (string, model.PreflightData, bool, error) {
+	if opts.NoCache {
+		return "", model.PreflightData{}, false, nil
+	}
+	cacheDir, err := resolvePreflightCacheDir(opts.CacheDir)
+	if err != nil {
+		return "", model.PreflightData{}, false, err
+	}
+	if opts.Refresh {
+		return cacheDir, model.PreflightData{}, false, nil
+	}
+	cached, ok := readPreflightCache(cacheDir, fingerprint, opts.Installation.ID)
+	if !ok {
+		return cacheDir, model.PreflightData{}, false, nil
+	}
+	cached.CacheHit = true
+	if validatedInput != nil && cached.InputSource != nil && validatedInput.SMBHealth != nil {
+		cp := *validatedInput.SMBHealth
+		cached.InputSource.SMBHealth = &cp
+	}
+	logging.LogProbe(ctx, "preflight cache hit (skipping input clip staging)",
+		"tool", "preflight", "phase", "cache",
+		"scope", effectiveScope, "cache_hit", true,
+		"verify_play", opts.VerifyPlay,
+		"checks", len(cached.Checks), "format_probes", len(cached.FormatProbes))
+	return cacheDir, cached, true, nil
+}
+
+func extractStagedInputInfoAndWarnings(staged *stagedInput) (*model.PreflightInputInfo, []model.Warning) {
+	if staged == nil {
+		return nil, nil
+	}
+	cp := staged.Info
+	var warnings []model.Warning
+	if staged.HasVideo && !staged.VideoDecodeOK {
+		warnings = append(warnings, model.Warning{
+			Code:    string(apperrors.W1002),
+			Message: "input video stream failed 1-frame decode check: " + staged.VideoDecodeHint,
+			Details: map[string]any{
+				"stream":        "video",
+				"decode_reason": staged.VideoDecodeReason,
+				"decode_error":  staged.VideoDecodeError,
+			},
+		})
+	}
+	if staged.HasAudio && !staged.AudioDecodeOK {
+		warnings = append(warnings, model.Warning{
+			Code:    string(apperrors.W1002),
+			Message: "input audio stream failed decode check: " + staged.AudioDecodeHint,
+			Details: map[string]any{
+				"stream":        "audio",
+				"decode_reason": staged.AudioDecodeReason,
+				"decode_error":  staged.AudioDecodeError,
+			},
+		})
+	}
+	return &cp, warnings
 }
 
 func annotateVerificationStages(checks []model.PreflightCheck, formatProbes []model.PreflightFormatProbe, staged *stagedInput) {

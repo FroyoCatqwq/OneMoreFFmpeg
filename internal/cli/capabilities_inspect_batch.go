@@ -9,6 +9,7 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 )
 
@@ -64,15 +65,19 @@ func capabilitiesInspectCommand() *urfave.Command {
 			if _, err := appcaps.ParseInspectTokens(args); err != nil {
 				return err
 			}
-			opts, err := resolveCapabilitiesOptions(ctx, cmd, "capabilities inspect")
+			base, err := resolveCapabilitiesRequest(ctx, cmd, "capabilities inspect")
 			if err != nil {
 				return err
 			}
-			data, err := appcaps.New().InspectExpression(ctx, opts, args)
+			includeRaw := base.IncludeRaw
+			base.IncludeRaw = true
+			data, err := engineFrom(ctx).CapabilitiesInspect(ctx, engine.CapabilitiesInspectRequest{
+				Base: base,
+				Args: args,
+			})
 			if err != nil {
 				return err
 			}
-			includeRaw := rawEnabled(cmd)
 			human := formatCapabilitiesInspectHuman(data, includeRaw)
 			if !includeRaw {
 				data = data.StripRaw()
@@ -112,20 +117,25 @@ func capabilitiesBatchCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			opts, err := resolveCapabilitiesOptions(ctx, cmd, "capabilities batch")
+			base, err := resolveCapabilitiesRequest(ctx, cmd, "capabilities batch")
 			if err != nil {
 				return err
 			}
+			includeRaw := base.IncludeRaw
+			base.IncludeRaw = true
 			batchOpts := appcaps.BatchOptions{
 				Match:    stringFlagInChain(cmd, "match"),
 				Flags:    stringFlagInChain(cmd, "flags"),
 				FailFast: cmd.Bool("fail-fast"),
 			}
-			data, err := appcaps.New().CollectBatch(ctx, opts, specs, batchOpts)
+			data, err := engineFrom(ctx).CapabilitiesBatch(ctx, engine.CapabilitiesBatchRequest{
+				Base:    base,
+				Specs:   specs,
+				Options: batchOpts,
+			})
 			if err != nil {
 				return err
 			}
-			includeRaw := rawEnabled(cmd)
 			human := formatCapabilitiesBatchHuman(data, includeRaw)
 			if !includeRaw {
 				data = data.StripRaw()

@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 	urfave "github.com/urfave/cli/v3"
@@ -50,6 +52,8 @@ type stdinContextKey struct{}
 type interactiveContextKey struct{}
 
 type cmdLogInfoContextKey struct{}
+
+type engineContextKey struct{}
 
 func logFFmpegCommand(ctx context.Context, msg, cmdline string) {
 	if cmdline == "" {
@@ -97,6 +101,20 @@ func withInteractive(ctx context.Context, interactive *bool) context.Context {
 		return ctx
 	}
 	return context.WithValue(ctx, interactiveContextKey{}, *interactive)
+}
+
+func withEngine(ctx context.Context, eng engine.Service) context.Context {
+	if eng == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, engineContextKey{}, eng)
+}
+
+func engineFrom(ctx context.Context) engine.Service {
+	if eng, ok := ctx.Value(engineContextKey{}).(engine.Service); ok && eng != nil {
+		return eng
+	}
+	return engine.Default(buildinfo.Info{})
 }
 
 // stderrFrom returns the caller-supplied stderr so non-fatal warnings from

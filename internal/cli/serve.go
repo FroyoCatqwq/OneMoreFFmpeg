@@ -73,6 +73,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				return apperrors.New(apperrors.E7005, "invalid --idle-timeout: "+err.Error())
 			}
 
+			eng := engineFrom(ctx)
 			nonInteractive := false
 			execFn := func(execCtx context.Context, args []string, stdout, stderr io.Writer) int {
 				return Run(execCtx, RunOptions{
@@ -81,6 +82,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 					Stderr:      stderr,
 					Interactive: &nonInteractive,
 					Version:     version,
+					Engine:      eng,
 				})
 			}
 
@@ -92,6 +94,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				IdleTimeout:    idleTimeout,
 				ReadyFile:      strings.TrimSpace(cmd.String("ready-file")),
 				Version:        version,
+				Engine:         eng,
 				Executor:       execFn,
 				Stderr:         stderrFrom(ctx),
 			})

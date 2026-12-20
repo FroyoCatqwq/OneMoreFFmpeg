@@ -7,8 +7,8 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 )
 
 func validateCommand() *urfave.Command {
@@ -36,11 +36,14 @@ func validateCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			report, ok := reports[selected.ID]
-			if !ok {
-				return apperrors.New(apperrors.E9001, "validation report missing")
+			res, err := engineFrom(ctx).Validate(ctx, engine.ValidateRequest{
+				Installation: &selected,
+				Reports:      reports,
+			})
+			if err != nil {
+				return err
 			}
-			return writeResult(cmd, "validate", report, formatValidateHuman(report, selected))
+			return writeResult(cmd, "validate", res.Report, formatValidateHuman(res.Report, res.Installation))
 		},
 	}
 }

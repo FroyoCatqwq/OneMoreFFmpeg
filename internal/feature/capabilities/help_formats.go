@@ -112,68 +112,20 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 	var rawParts []string
 
 	// Detect overlapping section titles so muxer vs demuxer options stay distinct.
-	muxSections := make(map[string]struct{})
-	if muxFound {
-		for _, opt := range muxData.Options {
-			if s := strings.TrimSpace(opt.Section); s != "" {
-				muxSections[s] = struct{}{}
-			}
-		}
-	}
-	demuxSections := make(map[string]struct{})
-	if demuxFound {
-		for _, opt := range demuxData.Options {
-			if s := strings.TrimSpace(opt.Section); s != "" {
-				demuxSections[s] = struct{}{}
-			}
-		}
-	}
+	muxSections := collectHelpOptionSections(muxFound, muxData.Options)
+	demuxSections := collectHelpOptionSections(demuxFound, demuxData.Options)
 
+	mergeState := &formatHelpMergeState{
+		summaryParts: &summaryParts,
+		caps:         &caps,
+		options:      &options,
+		rawParts:     &rawParts,
+	}
 	if muxFound {
-		if s := strings.TrimSpace(muxData.Summary); s != "" {
-			summaryParts = append(summaryParts, s)
-		} else {
-			summaryParts = append(summaryParts, "Muxer "+muxName)
-		}
-		for _, capLine := range muxData.Capabilities {
-			caps = append(caps, "[muxer] "+capLine)
-		}
-		for _, opt := range muxData.Options {
-			sec := strings.TrimSpace(opt.Section)
-			if sec == "" {
-				sec = "Muxer " + muxName + " AVOptions"
-			} else if _, dup := demuxSections[sec]; dup {
-				sec += " (muxer)"
-			}
-			opt.Section = sec
-			options = append(options, opt)
-		}
-		if r := strings.TrimSpace(muxData.Raw); r != "" {
-			rawParts = append(rawParts, "# --- "+muxTopic+" ---\n"+r)
-		}
+		mergeFormatSideHelp("muxer", "Muxer", muxName, muxTopic, muxData, demuxSections, mergeState)
 	}
 	if demuxFound {
-		if s := strings.TrimSpace(demuxData.Summary); s != "" {
-			summaryParts = append(summaryParts, s)
-		} else {
-			summaryParts = append(summaryParts, "Demuxer "+demuxName)
-		}
-		for _, capLine := range demuxData.Capabilities {
-			caps = append(caps, "[demuxer] "+capLine)
-		}
-		for _, opt := range demuxData.Options {
-			sec := strings.TrimSpace(opt.Section)
-			if sec == "" {
-				sec = "Demuxer " + demuxName + " AVOptions"
-			} else if _, dup := muxSections[sec]; dup {
-				sec += " (demuxer)"
-			}
-			opt.Section = sec
-			options = append(options, opt)
-		}
-		if r := strings.TrimSpace(demuxData.Raw); r != "" {
-			rawParts = append(rawParts, "# --- "+demuxTopic+" ---\n"+r)
-		}
+		mergeFormatSideHelp("demuxer", "Demuxer", demuxName, demuxTopic, demuxData, muxSections, mergeState)
 	}
 
 	var cmdParts []string
@@ -243,6 +195,55 @@ func (c *Collector) collectFormatHelp(ctx context.Context, opts Options, name st
 		Warnings:                warnings,
 	}.Normalize()
 	return data, nil
+}
+
+func collectHelpOptionSections(found bool, opts []model.HelpOption) map[string]struct{} {
+	sections := make(map[string]struct{})
+	if !found {
+		return sections
+	}
+	for _, opt := range opts {
+		if s := strings.TrimSpace(opt.Section); s != "" {
+			sections[s] = struct{}{}
+		}
+	}
+	return sections
+}
+
+type formatHelpMergeState struct {
+	summaryParts *[]string
+	caps         *[]string
+	options      *[]model.HelpOption
+	rawParts     *[]string
+}
+
+func mergeFormatSideHelp(
+	roleLower, roleTitle, name, topic string,
+	side model.CapabilityHelpData,
+	otherSections map[string]struct{},
+	out *formatHelpMergeState,
+) {
+	if s := strings.TrimSpace(side.Summary); s != "" {
+		*out.summaryParts = append(*out.summaryParts, s)
+	} else {
+		*out.summaryParts = append(*out.summaryParts, roleTitle+" "+name)
+	}
+	for _, capLine := range side.Capabilities {
+		*out.caps = append(*out.caps, "["+roleLower+"] "+capLine)
+	}
+	for _, opt := range side.Options {
+		sec := strings.TrimSpace(opt.Section)
+		if sec == "" {
+			sec = roleTitle + " " + name + " AVOptions"
+		} else if _, dup := otherSections[sec]; dup {
+			sec += " (" + roleLower + ")"
+		}
+		opt.Section = sec
+		*out.options = append(*out.options, opt)
+	}
+	if r := strings.TrimSpace(side.Raw); r != "" {
+		*out.rawParts = append(*out.rawParts, "# --- "+topic+" ---\n"+r)
+	}
 }
 
 func (c *Collector) probeFormatMuxDemux(ctx context.Context, opts Options, muxName, demuxName string) (model.CapabilityHelpData, error, model.CapabilityHelpData, error, error) {

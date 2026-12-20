@@ -7,9 +7,8 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
-	apphw "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/hardware"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
@@ -26,7 +25,7 @@ func hardwareCommand() *urfave.Command {
 				return err
 			}
 			dataRoot, _ := paths.DataRoot()
-			data, err := app.DefaultQueryService().Hardware(ctx, apphw.Options{
+			data, err := engineFrom(ctx).Hardware(ctx, engine.HardwareRequest{
 				IncludeVirtual:   cmd.Bool("include-virtual"),
 				SkipRuntimeProbe: cmd.Bool("no-runtime-probe"),
 				DataRoot:         dataRoot,

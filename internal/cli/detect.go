@@ -7,8 +7,8 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 )
 
 func detectCommand() *urfave.Command {
@@ -24,7 +24,7 @@ func detectCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			data, err := app.DefaultQueryService().Detect(ctx, opts)
+			data, err := engineFrom(ctx).Detect(ctx, engine.DetectRequest{Options: opts})
 			if err != nil {
 				return err
 			}

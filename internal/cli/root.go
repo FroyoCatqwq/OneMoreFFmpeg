@@ -10,6 +10,7 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
@@ -25,6 +26,7 @@ type RunOptions struct {
 	Stderr      io.Writer
 	Interactive *bool
 	Version     buildinfo.Info
+	Engine      engine.Service
 }
 
 func Run(ctx context.Context, opts RunOptions) (code int) {
@@ -111,6 +113,11 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 	ctx = withStderr(ctx, opts.Stderr)
 	ctx = withStdin(ctx, opts.Stdin)
 	ctx = withInteractive(ctx, opts.Interactive)
+	eng := opts.Engine
+	if eng == nil {
+		eng = engine.Default(opts.Version)
+	}
+	ctx = withEngine(ctx, eng)
 	if generatingCompletion {
 		ctx = withCompletionState(ctx, compState)
 	}
@@ -155,7 +162,7 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			GlobalLoggingFlags(),
 		).Build(),
 		Commands: []*urfave.Command{
-			versionCommand(opts.Version),
+			versionCommand(),
 			detectCommand(),
 			validateCommand(),
 			capabilitiesCommand(),
@@ -210,6 +217,13 @@ func New(opts RunOptions) (*urfave.Command, error) {
 			logAtInfo := !quiet && explicitLog && logCfg.Level == "info"
 			ctx = context.WithValue(ctx, cmdLogInfoContextKey{}, logAtInfo)
 			ctx = logging.WithVerboseCommands(ctx, logAtInfo)
+			if _, ok := ctx.Value(engineContextKey{}).(engine.Service); !ok {
+				eng := opts.Engine
+				if eng == nil {
+					eng = engine.Default(opts.Version)
+				}
+				ctx = withEngine(ctx, eng)
+			}
 			ctx = ffexec.WithCommandReporter(ctx, func(executable string, args []string) {
 				tool := toolNameFromExecutable(executable)
 				cmdline := ffexec.FormatCommand(executable, args)

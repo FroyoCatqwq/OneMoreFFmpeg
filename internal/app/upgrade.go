@@ -112,21 +112,8 @@ func ResolveUpgradeCurrent(dataRoot, explicitRoot, installationID string) (Manag
 // is permanently removed ONLY after the new release is verified, switched to
 // `current`, and environment updates succeed.
 func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
-	if err := ValidateHostInstallTarget(req.Release.Target); err != nil {
+	if err := validateUpgradePreconditions(req); err != nil {
 		return UpgradeResult{}, err
-	}
-	if !req.NoEnv && req.System {
-		if err := platform.AuthorizeSystemScope(req.AuthorizeSystem, req.Apply); err != nil {
-			return UpgradeResult{}, err
-		}
-	}
-	if req.Release.LicenseHint == "nonfree" || provider.IsNonfreeVariant(req.Release.Variant) {
-		if !req.AllowNonfree {
-			return UpgradeResult{}, apperrors.New(apperrors.E7001, "nonfree binaries require --allow-nonfree").WithDetails(map[string]any{
-				"provider": req.Release.Provider,
-				"asset":    req.Release.AssetName,
-			})
-		}
 	}
 
 	prev, err := ResolveUpgradeCurrent(req.DataRoot, req.Root, req.InstallationID)
@@ -155,139 +142,110 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			})
 	}
 
+	baseData := buildUpgradeBaseData(req, prev, prevChannel, newChannel, trackSwitched, newAssetSHA)
 	if sameAsset && !req.Force {
-		return UpgradeResult{
-			Upgrade: model.UpgradeData{
-				Schema:                 model.UpgradeSchema,
-				Provider:               req.Release.Provider,
-				Repository:             req.Release.Repository,
-				PreviousChannel:        prevChannel,
-				NewChannel:             newChannel,
-				TrackSwitched:          trackSwitched,
-				PreviousInstallationID: prev.InstallationID,
-				PreviousRootDir:        prev.RootDir,
-				PreviousReleaseTag:     prev.ReleaseTag,
-				PreviousAssetSHA256:    prev.AssetSHA256,
-				NewInstallationID:      prev.InstallationID,
-				NewRootDir:             prev.RootDir,
-				NewReleaseTag:          req.Release.ReleaseTag,
-				NewAssetName:           req.Release.AssetName,
-				NewAssetSHA256:         newAssetSHA,
-				CurrentPointer:         currentKind,
-				UpdateAvailable:        false,
-				UpToDate:               true,
-				SaveOld:                req.SaveOld,
-				OldRemoved:             false,
-				DryRun:                 !req.Apply,
-				Applied:                false,
-			},
-			EnvSkipped: true,
-		}, nil
+		baseData.NewInstallationID = prev.InstallationID
+		baseData.NewRootDir = prev.RootDir
+		baseData.CurrentPointer = currentKind
+		baseData.UpToDate = true
+		baseData.DryRun = !req.Apply
+		return UpgradeResult{Upgrade: baseData, EnvSkipped: true}, nil
 	}
 
-	// Only pass Force to install.Run when targeting the exact same directory
-	// (or an existing directory that must be overwritten). Passing Force on a
-	// different sibling short-SHA directory would cause install.Run to
-	// quarantine sibling installs under the same <provider>/<tag>, which would
-	// conflict with --save-old.
-	installForce := false
-	if req.Force {
-		if samePath(newTargetDir, prev.RootDir) {
-			installForce = true
-		} else if _, statErr := os.Stat(newTargetDir); statErr == nil {
-			installForce = true
-		}
-	}
-
+	installForce := shouldForceUpgradeInstall(req.Force, newTargetDir, prev.RootDir)
 	if !req.Apply {
-		previewRes, err := OneKeyInstall(ctx, OneKeyInstallRequest{
-			Install: InstallRequest{
-				DataRoot:            req.DataRoot,
-				Release:             req.Release,
-				ArtifactPath:        req.ArtifactPath,
-				DownloadDir:         req.DownloadDir,
-				MaxBytes:            req.MaxBytes,
-				MaxRedirects:        req.MaxRedirects,
-				MinSpeedBytesPerSec: req.MinSpeedBytesPerSec,
-				Timeout:             req.Timeout,
-				Proxy:               req.Proxy,
-				GitHubMirror:        req.GitHubMirror,
-				CAPath:              req.CAPath,
-				DisableHTTP3:        req.DisableHTTP3,
-				Apply:               false,
-				Force:               installForce,
-				NoCurrent:           false,
-				EmitLock:            req.EmitLock,
-				AllowNonfree:        req.AllowNonfree,
-				AllowTrackSwitch:    true,
-				Warn:                req.Warn,
-				Progress:            req.Progress,
-				Stage:               req.Stage,
-				Runner:              req.Runner,
-			},
-			SelfExecutable:  req.SelfExecutable,
-			NoEnv:           req.NoEnv,
-			NoPath:          req.NoPath,
-			NoVariables:     req.NoVariables,
-			NoShellRC:       req.NoShellRC,
-			System:          req.System,
-			AuthorizeSystem: req.AuthorizeSystem,
-			EnvStore:        req.EnvStore,
-		})
+		previewRes, err := OneKeyInstall(ctx, buildUpgradeOneKeyRequest(req, false, installForce))
 		if err != nil {
 			return UpgradeResult{}, err
 		}
-		return UpgradeResult{
-			Upgrade: model.UpgradeData{
-				Schema:                 model.UpgradeSchema,
-				Provider:               req.Release.Provider,
-				Repository:             req.Release.Repository,
-				PreviousChannel:        prevChannel,
-				NewChannel:             newChannel,
-				TrackSwitched:          trackSwitched,
-				PreviousInstallationID: prev.InstallationID,
-				PreviousRootDir:        prev.RootDir,
-				PreviousReleaseTag:     prev.ReleaseTag,
-				PreviousAssetSHA256:    prev.AssetSHA256,
-				NewInstallationID:      previewRes.Install.InstallationID,
-				NewRootDir:             previewRes.Install.RootDir,
-				NewReleaseTag:          req.Release.ReleaseTag,
-				NewAssetName:           req.Release.AssetName,
-				NewAssetSHA256:         newAssetSHA,
-				CurrentPointer:         previewRes.Install.CurrentPointer,
-				UpdateAvailable:        !sameAsset,
-				UpToDate:               sameAsset,
-				SaveOld:                req.SaveOld,
-				OldRemoved:             false,
-				DryRun:                 true,
-				Applied:                false,
-				LockPath:               previewRes.Install.LockPath,
-			},
-			Env:        previewRes.Env,
-			EnvSkipped: previewRes.EnvSkipped,
-		}, nil
+		baseData.NewInstallationID = previewRes.Install.InstallationID
+		baseData.NewRootDir = previewRes.Install.RootDir
+		baseData.CurrentPointer = previewRes.Install.CurrentPointer
+		baseData.UpdateAvailable = !sameAsset
+		baseData.UpToDate = sameAsset
+		baseData.DryRun = true
+		baseData.LockPath = previewRes.Install.LockPath
+		return UpgradeResult{Upgrade: baseData, Env: previewRes.Env, EnvSkipped: previewRes.EnvSkipped}, nil
 	}
 
-	// Notify the user upfront before downloading when switching between
-	// mutually exclusive daily/stable tracks.
-	if trackSwitched || len(opposing) > 0 {
-		notify := req.Notice
-		if notify == nil {
-			notify = req.Stage
-		}
-		if notify != nil {
-			prevID := prev.InstallationID
-			if prevID == "" {
-				prevID = prev.RootDir
-			}
-			notify(fmt.Sprintf("switching track: %s -> %s (mutually exclusive; existing %s installation %s will be removed after verification)",
-				prevChannel, newChannel, prevChannel, prevID))
-		}
+	notifyUpgradeTrackSwitch(req, prev, prevChannel, newChannel, trackSwitched || len(opposing) > 0)
+
+	installRes, err := OneKeyInstall(ctx, buildUpgradeOneKeyRequest(req, true, installForce))
+	if err != nil {
+		return UpgradeResult{}, err
 	}
 
-	// Step 1: Download, verify, extract, validate binaries, switch `current`, and refresh env.
-	// If anything fails here, OneKeyInstall rolls back cleanly and prev.RootDir remains untouched.
-	installRes, err := OneKeyInstall(ctx, OneKeyInstallRequest{
+	journalID, oldRemoved, err := finalizeUpgradeAndCleanupOld(req, prev, installRes.Install, installForce)
+	if err != nil {
+		return UpgradeResult{}, err
+	}
+
+	baseData.NewInstallationID = installRes.Install.InstallationID
+	baseData.NewRootDir = installRes.Install.RootDir
+	baseData.NewAssetSHA256 = installRes.Install.AssetSHA256
+	baseData.CurrentPointer = installRes.Install.CurrentPointer
+	baseData.UpdateAvailable = !sameAsset
+	baseData.OldRemoved = oldRemoved
+	baseData.RemovedOpposingTracks = installRes.Install.RemovedOpposingTracks
+	baseData.Applied = true
+	baseData.JournalID = journalID
+	baseData.InstallJournalID = installRes.Install.JournalID
+	baseData.LockPath = installRes.Install.LockPath
+	return UpgradeResult{Upgrade: baseData, Env: installRes.Env, EnvSkipped: installRes.EnvSkipped}, nil
+}
+
+func validateUpgradePreconditions(req UpgradeRequest) error {
+	if err := ValidateHostInstallTarget(req.Release.Target); err != nil {
+		return err
+	}
+	if !req.NoEnv && req.System {
+		if err := platform.AuthorizeSystemScope(req.AuthorizeSystem, req.Apply); err != nil {
+			return err
+		}
+	}
+	if req.Release.LicenseHint == "nonfree" || provider.IsNonfreeVariant(req.Release.Variant) {
+		if !req.AllowNonfree {
+			return apperrors.New(apperrors.E7001, "nonfree binaries require --allow-nonfree").WithDetails(map[string]any{
+				"provider": req.Release.Provider,
+				"asset":    req.Release.AssetName,
+			})
+		}
+	}
+	return nil
+}
+
+func shouldForceUpgradeInstall(force bool, newTargetDir, prevRootDir string) bool {
+	if !force {
+		return false
+	}
+	if samePath(newTargetDir, prevRootDir) {
+		return true
+	}
+	_, statErr := os.Stat(newTargetDir)
+	return statErr == nil
+}
+
+func buildUpgradeBaseData(req UpgradeRequest, prev ManagedInstallation, prevChannel, newChannel string, trackSwitched bool, newAssetSHA string) model.UpgradeData {
+	return model.UpgradeData{
+		Schema:                 model.UpgradeSchema,
+		Provider:               req.Release.Provider,
+		Repository:             req.Release.Repository,
+		PreviousChannel:        prevChannel,
+		NewChannel:             newChannel,
+		TrackSwitched:          trackSwitched,
+		PreviousInstallationID: prev.InstallationID,
+		PreviousRootDir:        prev.RootDir,
+		PreviousReleaseTag:     prev.ReleaseTag,
+		PreviousAssetSHA256:    prev.AssetSHA256,
+		NewReleaseTag:          req.Release.ReleaseTag,
+		NewAssetName:           req.Release.AssetName,
+		NewAssetSHA256:         newAssetSHA,
+		SaveOld:                req.SaveOld,
+	}
+}
+
+func buildUpgradeOneKeyRequest(req UpgradeRequest, apply, installForce bool) OneKeyInstallRequest {
+	return OneKeyInstallRequest{
 		Install: InstallRequest{
 			DataRoot:            req.DataRoot,
 			Release:             req.Release,
@@ -301,7 +259,7 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 			GitHubMirror:        req.GitHubMirror,
 			CAPath:              req.CAPath,
 			DisableHTTP3:        req.DisableHTTP3,
-			Apply:               true,
+			Apply:               apply,
 			Force:               installForce,
 			NoCurrent:           false,
 			EmitLock:            req.EmitLock,
@@ -320,18 +278,33 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		System:          req.System,
 		AuthorizeSystem: req.AuthorizeSystem,
 		EnvStore:        req.EnvStore,
-	})
-	if err != nil {
-		return UpgradeResult{}, err
 	}
+}
 
-	// Step 2: Only after the new installation is verified and active, delete the
-	// previous version directory when SaveOld is false.
-	oldRemoved := false
+func notifyUpgradeTrackSwitch(req UpgradeRequest, prev ManagedInstallation, prevChannel, newChannel string, switched bool) {
+	if !switched {
+		return
+	}
+	notify := req.Notice
+	if notify == nil {
+		notify = req.Stage
+	}
+	if notify == nil {
+		return
+	}
+	prevID := prev.InstallationID
+	if prevID == "" {
+		prevID = prev.RootDir
+	}
+	notify(fmt.Sprintf("switching track: %s -> %s (mutually exclusive; existing %s installation %s will be removed after verification)",
+		prevChannel, newChannel, prevChannel, prevID))
+}
+
+func finalizeUpgradeAndCleanupOld(req UpgradeRequest, prev ManagedInstallation, newInst model.InstallData, installForce bool) (string, bool, error) {
 	journalID := journal.NewID()
 	unlock, err := lock.DataRoot(req.DataRoot)
 	if err != nil {
-		return UpgradeResult{}, err
+		return "", false, err
 	}
 	defer unlock()
 
@@ -340,100 +313,69 @@ func Upgrade(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 		ID:       journalID,
 		Action:   "upgrade",
 		Status:   journal.StatusPending,
-		Target:   installRes.Install.RootDir,
+		Target:   newInst.RootDir,
 		Previous: prev.RootDir,
 		Details: map[string]string{
 			"provider":                 req.Release.Provider,
 			"previous_root":            prev.RootDir,
 			"previous_installation_id": prev.InstallationID,
-			"new_root":                 installRes.Install.RootDir,
-			"new_installation_id":      installRes.Install.InstallationID,
-			"install_journal_id":       installRes.Install.JournalID,
+			"new_root":                 newInst.RootDir,
+			"new_installation_id":      newInst.InstallationID,
+			"install_journal_id":       newInst.JournalID,
 			"save_old":                 fmt.Sprintf("%t", req.SaveOld),
 		},
 	}
 	if err := journal.Write(journalDir, record); err != nil {
-		return UpgradeResult{}, err
+		return "", false, err
 	}
 
+	oldRemoved := false
 	if !req.SaveOld {
-		appsRoot := filepath.Join(req.DataRoot, "apps")
-		if !samePath(prev.RootDir, installRes.Install.RootDir) {
-			if _, statErr := os.Stat(prev.RootDir); errors.Is(statErr, os.ErrNotExist) {
-				// Already removed during opposing-track cleanup in OneKeyInstall.
-				oldRemoved = true
-			} else {
-				_, activeTarget := install.InspectCurrent(req.DataRoot)
-				if activeTarget != "" && samePath(activeTarget, prev.RootDir) {
-					record.Status = journal.StatusFailed
-					record.Details["error"] = "refusing to delete previous installation still referenced by current"
-					_ = journal.Write(journalDir, record)
-					return UpgradeResult{}, apperrors.New(apperrors.E5004, "current pointer still targets previous installation")
-				}
-				if err := validateUninstallRoot(appsRoot, prev.RootDir); err != nil {
-					record.Status = journal.StatusFailed
-					record.Details["error"] = err.Error()
-					_ = journal.Write(journalDir, record)
-					return UpgradeResult{}, err
-				}
-				if err := os.RemoveAll(prev.RootDir); err != nil {
-					record.Status = journal.StatusFailed
-					record.Details["error"] = err.Error()
-					_ = journal.Write(journalDir, record)
-					return UpgradeResult{}, apperrors.New(apperrors.E5007, "previous FFmpeg installation cannot be deleted").
-						WithDetails(map[string]any{"previous_root": prev.RootDir, "new_root": installRes.Install.RootDir}).
-						WithCause(err.Error())
-				}
-				pruneEmptyAppsParents(appsRoot, prev.RootDir)
-				oldRemoved = true
-			}
-		} else if installForce && installRes.Install.JournalID != "" {
-			// Forced same-directory reinstall quarantined the previous copy under
-			// <data-root>/quarantine/<installJournalID>/; clean it up when not saving old.
-			qDir := filepath.Join(req.DataRoot, "quarantine", installRes.Install.JournalID)
-			if _, statErr := os.Stat(qDir); statErr == nil {
-				_ = os.RemoveAll(qDir)
-				oldRemoved = true
-			}
+		removed, rmErr := removePreviousAfterUpgrade(req.DataRoot, prev.RootDir, newInst, installForce)
+		if rmErr != nil {
+			record.Status = journal.StatusFailed
+			record.Details["error"] = rmErr.Error()
+			_ = journal.Write(journalDir, record)
+			return "", false, rmErr
 		}
+		oldRemoved = removed
 	}
 
 	record.Details["old_removed"] = fmt.Sprintf("%t", oldRemoved)
 	record.Status = journal.StatusCommitted
 	if err := journal.Write(journalDir, record); err != nil {
-		return UpgradeResult{}, apperrors.New(apperrors.E5009, "upgrade journal cannot be written").WithCause(err.Error())
+		return "", false, apperrors.New(apperrors.E5009, "upgrade journal cannot be written").WithCause(err.Error())
 	}
+	return journalID, oldRemoved, nil
+}
 
-	return UpgradeResult{
-		Upgrade: model.UpgradeData{
-			Schema:                 model.UpgradeSchema,
-			Provider:               req.Release.Provider,
-			Repository:             req.Release.Repository,
-			PreviousChannel:        prevChannel,
-			NewChannel:             newChannel,
-			TrackSwitched:          trackSwitched,
-			PreviousInstallationID: prev.InstallationID,
-			PreviousRootDir:        prev.RootDir,
-			PreviousReleaseTag:     prev.ReleaseTag,
-			PreviousAssetSHA256:    prev.AssetSHA256,
-			NewInstallationID:      installRes.Install.InstallationID,
-			NewRootDir:             installRes.Install.RootDir,
-			NewReleaseTag:          req.Release.ReleaseTag,
-			NewAssetName:           req.Release.AssetName,
-			NewAssetSHA256:         installRes.Install.AssetSHA256,
-			CurrentPointer:         installRes.Install.CurrentPointer,
-			UpdateAvailable:        !sameAsset,
-			UpToDate:               false,
-			SaveOld:                req.SaveOld,
-			OldRemoved:             oldRemoved,
-			RemovedOpposingTracks:  installRes.Install.RemovedOpposingTracks,
-			DryRun:                 false,
-			Applied:                true,
-			JournalID:              journalID,
-			InstallJournalID:       installRes.Install.JournalID,
-			LockPath:               installRes.Install.LockPath,
-		},
-		Env:        installRes.Env,
-		EnvSkipped: installRes.EnvSkipped,
-	}, nil
+func removePreviousAfterUpgrade(dataRoot, prevRoot string, newInst model.InstallData, installForce bool) (bool, error) {
+	appsRoot := filepath.Join(dataRoot, "apps")
+	if !samePath(prevRoot, newInst.RootDir) {
+		if _, statErr := os.Stat(prevRoot); errors.Is(statErr, os.ErrNotExist) {
+			return true, nil
+		}
+		_, activeTarget := install.InspectCurrent(dataRoot)
+		if activeTarget != "" && samePath(activeTarget, prevRoot) {
+			return false, apperrors.New(apperrors.E5004, "current pointer still targets previous installation")
+		}
+		if err := validateUninstallRoot(appsRoot, prevRoot); err != nil {
+			return false, err
+		}
+		if err := os.RemoveAll(prevRoot); err != nil {
+			return false, apperrors.New(apperrors.E5007, "previous FFmpeg installation cannot be deleted").
+				WithDetails(map[string]any{"previous_root": prevRoot, "new_root": newInst.RootDir}).
+				WithCause(err.Error())
+		}
+		pruneEmptyAppsParents(appsRoot, prevRoot)
+		return true, nil
+	}
+	if installForce && newInst.JournalID != "" {
+		qDir := filepath.Join(dataRoot, "quarantine", newInst.JournalID)
+		if _, statErr := os.Stat(qDir); statErr == nil {
+			_ = os.RemoveAll(qDir)
+			return true, nil
+		}
+	}
+	return false, nil
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
 
@@ -272,7 +273,7 @@ func writeHumanErrorDetails(stderr io.Writer, details map[string]any) {
 	}
 	if rawList, ok := details["installations"]; ok {
 		switch items := rawList.(type) {
-		case []installationChoice:
+		case []engine.InstallationChoice:
 			if len(items) > 0 {
 				_, _ = fmt.Fprintln(stderr, "available FFmpeg installations:")
 				for idx, item := range items {

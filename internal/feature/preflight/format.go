@@ -65,7 +65,19 @@ func (r *Runner) runFormatProbes(
 			label := strings.Join(task.Encoders, "+")
 			tracker.Start(label)
 			defer tracker.Done(label)
-			probe, missingProbe, missingPlay := r.probeOneFormat(ctx, ffmpeg, ffprobe, ffplay, tmpDir, i, task, spec, declared, opts, hw, staged)
+			probe, missingProbe, missingPlay := r.probeOneFormat(ctx, formatProbeRequest{
+				FFmpeg:   ffmpeg,
+				FFprobe:  ffprobe,
+				FFplay:   ffplay,
+				TmpDir:   tmpDir,
+				Index:    i,
+				Task:     task,
+				Spec:     spec,
+				Declared: declared,
+				Opts:     opts,
+				HW:       hw,
+				Staged:   staged,
+			})
 			if missingProbe {
 				ffprobeMissing.Store(true)
 			}

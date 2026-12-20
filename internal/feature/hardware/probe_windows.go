@@ -198,20 +198,20 @@ func enumerateDXGIAdapters() []model.GPUAdapter {
 		sharedMB := uint64(desc.SharedSystemMemory) / mib
 		wddmFlags, hasFlags, pciAddr, hasAddr := kmt.query(desc.AdapterLuid)
 
-		gpu := classifyWindowsDXGIAdapter(
-			name,
-			desc.VendorID,
-			desc.DeviceID,
-			dedMB,
-			sharedMB,
-			desc.Flags,
-			uint32(desc.AdapterLuid.HighPart),
-			desc.AdapterLuid.LowPart,
-			wddmFlags,
-			hasFlags,
-			pciAddr,
-			hasAddr,
-		)
+		gpu := classifyWindowsDXGIAdapter(windowsDXGIAdapterInput{
+			Name:         name,
+			VendorID:     desc.VendorID,
+			DeviceID:     desc.DeviceID,
+			DedicatedMB:  dedMB,
+			SharedMB:     sharedMB,
+			DXGIFlags:    desc.Flags,
+			LUIDHigh:     uint32(desc.AdapterLuid.HighPart),
+			LUIDLow:      desc.AdapterLuid.LowPart,
+			WDDMFlags:    wddmFlags,
+			HasWDDMFlags: hasFlags,
+			PCIAddr:      pciAddr,
+			HasPCIAddr:   hasAddr,
+		})
 		gpu.Index = len(adapters)
 		adapters = append(adapters, gpu)
 	}

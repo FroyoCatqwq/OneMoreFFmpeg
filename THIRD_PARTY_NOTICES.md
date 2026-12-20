@@ -22,6 +22,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/ebitengine/purego` | `v0.11.3` | Apache-2.0 | `third_party/licenses/github.com_ebitengine_purego.txt` |
 | `github.com/expr-lang/expr` | `v1.18.2` | MIT | `third_party/licenses/github.com_expr-lang_expr.txt` |
+| `github.com/failsafe-go/failsafe-go` | `v0.9.8` | MIT | `third_party/licenses/github.com_failsafe-go_failsafe-go.txt` |
 | `github.com/fxamacker/cbor/v2` | `v2.10.0` | MIT | `third_party/licenses/github.com_fxamacker_cbor_v2.txt` |
 | `github.com/gabriel-vasile/mimetype` | `v1.4.17` | MIT | `third_party/licenses/github.com_gabriel-vasile_mimetype.txt` |
 | `github.com/gkampitakis/go-snaps` | `v0.5.26` | MIT | `third_party/licenses/github.com_gkampitakis_go-snaps.txt` |
@@ -46,6 +47,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | MIT | `third_party/licenses/github.com_pelletier_go-toml_v2.txt` |
 | `github.com/quic-go/quic-go` | `v0.66.0` | MIT | `third_party/licenses/github.com_quic-go_quic-go.txt` |
 | `github.com/rogpeppe/go-internal` | `v1.16.0` | BSD-3-Clause | `third_party/licenses/github.com_rogpeppe_go-internal.txt` |
+| `github.com/samber/lo` | `v1.53.0` | MIT | `third_party/licenses/github.com_samber_lo.txt` |
 | `github.com/santhosh-tekuri/jsonschema/v6` | `v6.0.3` | Apache-2.0 | `third_party/licenses/github.com_santhosh-tekuri_jsonschema_v6.txt` |
 | `github.com/shirou/gopsutil/v4` | `v4.26.11` | BSD-3-Clause | `third_party/licenses/github.com_shirou_gopsutil_v4.txt` |
 | `github.com/stretchr/testify` | `v1.12.1` | MIT | `third_party/licenses/github.com_stretchr_testify.txt` |

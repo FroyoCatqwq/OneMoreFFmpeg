@@ -13,6 +13,21 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/logging"
 )
 
+type verifyOutputRequest struct {
+	FFmpeg            string
+	FFprobe           string
+	FFplay            string
+	OutPath           string
+	PrimaryEncoders   []string
+	PrimaryMediaTypes []string
+	AllEncoders       []string
+	AllMediaTypes     []string
+	AttachedPic       bool
+	HasCustomInput    bool
+	Declared          declaredCatalog
+	Opts              Options
+}
+
 type verifyResult struct {
 	OK                 bool
 	Stage              string // "stat", "ffprobe", "decode", "subtitle_soft", "subtitle_burn", "ffplay"
@@ -72,24 +87,9 @@ func resolveSiblingTool(explicit, ffmpegPath, toolName string) string {
 }
 
 // verifyFormatOutput validates that a muxed temporary file genuinely produces
-// visible video pictures, audible audio output, and displayable subtitles:
-//  1. non-empty file size
-//  2. ffprobe stream/codec/dimension/sample-rate/frame/packet check
-//  3. ffmpeg -v info -xerror full decode round-trip with video blackdetect + audio volumedetect
-//  4. soft subtitle extraction (text via go-astisub) or bitmap overlay render (PGS/DVD/DVB/XSUB)
-//  5. optional headless ffplay playback verification (--verify-play)
-func (r *Runner) verifyFormatOutput(
-	ctx context.Context,
-	ffmpeg, ffprobe, ffplay, outPath string,
-	primaryEncoders, primaryMediaTypes []string,
-	allEncoders, allMediaTypes []string,
-	attachedPic, hasCustomInput bool,
-	declared declaredCatalog,
-	opts Options,
-) verifyResult {
-	var totalMs int64
-
-	info, err := os.Stat(outPath)
+// visible video pictures, audible audio output, and displayable subtitles.
+func (r *Runner) verifyFormatOutput(ctx context.Context, req verifyOutputRequest) verifyResult {
+	info, err := os.Stat(req.OutPath)
 	if err != nil || info.Size() == 0 {
 		return verifyResult{
 			OK:     false,
@@ -99,165 +99,42 @@ func (r *Runner) verifyFormatOutput(
 		}
 	}
 
-	runner := r.execRunner(opts.Timeout)
+	runner := r.execRunner(req.Opts.Timeout)
 	var (
-		probedStreams  []ffprobeStream
+		totalMs        int64
 		stages         []string
 		cmds           []model.PreflightVerifyStep
 		ffprobeMissing bool
 	)
 
-	// 1. ffprobe demux + stream codec family + readable frame/packet verification.
-	if ffprobe == "" {
-		ffprobeMissing = true
-		logging.LogProbe(ctx, "preflight ffprobe binary missing; skipping stream inspection", "tool", "ffprobe", "phase", "ffprobe", "path", outPath)
-	} else {
-		probeArgs := []string{
-			"-hide_banner", "-v", "error",
-			"-show_entries", "format=format_name,nb_streams:stream=index,codec_type,codec_name,width,height,sample_rate,channels,nb_read_frames,nb_frames,nb_read_packets:stream_disposition=attached_pic",
-			"-count_frames", "-count_packets",
-			"-of", "json",
-			outPath,
-		}
-		probeCmd := ffexec.FormatCommand(ffprobe, probeArgs)
-		probeCtx := ffexec.WithCommandPhase(ctx, "ffprobe")
-		probeRes, probeErr := runner.Run(probeCtx, ffprobe, probeArgs...)
-		totalMs += probeRes.DurationMs
-		if probeErr != nil || probeRes.ExitCode != 0 {
-			return verifyResult{
-				OK:          false,
-				Stage:       "ffprobe",
-				Reason:      ReasonFormatIncompatible,
-				Hint:        "Output file was written but ffprobe failed to demux/inspect it (corrupt or unplayable container output).",
-				CommandLine: probeCmd,
-				Stderr:      probeRes.Stderr,
-				DurationMs:  totalMs,
-			}
-		}
-		if hasSevereProbeError(probeRes.Stderr) {
-			return verifyResult{
-				OK:          false,
-				Stage:       "ffprobe",
-				Reason:      ReasonFormatIncompatible,
-				Hint:        "ffprobe reported stream decode/header errors on the muxed file (container/codec mismatch).",
-				CommandLine: probeCmd,
-				Stderr:      probeRes.Stderr,
-				DurationMs:  totalMs,
-			}
-		}
-		streams, errMsg := validateFFprobeStreams(probeRes.Stdout, primaryEncoders, primaryMediaTypes, declared)
-		if errMsg != "" {
-			return verifyResult{
-				OK:          false,
-				Stage:       "ffprobe",
-				Reason:      ReasonFormatIncompatible,
-				Hint:        errMsg,
-				CommandLine: probeCmd,
-				Stderr:      probeRes.Stderr,
-				DurationMs:  totalMs,
-			}
-		}
-		probedStreams = streams
-		stages = append(stages, "ffprobe")
-		cmds = append(cmds, model.PreflightVerifyStep{Tool: "ffprobe", Phase: "ffprobe", CommandLine: probeCmd})
+	probedStreams, probeVR, missingProbe := runFFprobeVerifyStep(ctx, runner, req)
+	totalMs += probeVR.DurationMs
+	ffprobeMissing = missingProbe
+	if !probeVR.OK {
+		probeVR.DurationMs = totalMs
+		return probeVR
 	}
+	stages = append(stages, probeVR.Stages...)
+	cmds = append(cmds, probeVR.Commands...)
 
-	hasVideo := slices.Contains(allMediaTypes, "video")
-	hasImage := slices.Contains(allMediaTypes, "image")
-	hasAudio := slices.Contains(allMediaTypes, "audio")
-	hasSubtitle := slices.Contains(allMediaTypes, "subtitle")
+	hasVideo := slices.Contains(req.AllMediaTypes, "video")
+	hasImage := slices.Contains(req.AllMediaTypes, "image")
+	hasAudio := slices.Contains(req.AllMediaTypes, "audio")
+	hasSubtitle := slices.Contains(req.AllMediaTypes, "subtitle")
 	subtitleOnly := hasSubtitle && !hasVideo && !hasImage && !hasAudio
 
-	// 2. Full decode round-trip via ffmpeg -xerror + video picture & audio signal checks.
-	var decArgs []string
-	if subtitleOnly {
-		decArgs = []string{"-hide_banner", "-v", "error", "-xerror", "-i", outPath, "-map", "0", "-c", "copy", "-f", "null", "-"}
-	} else if attachedPic && hasAudio && hasImage && !hasVideo {
-		decArgs = []string{"-hide_banner", "-v", "info", "-xerror", "-i", outPath, "-map", "0:a:0"}
-		if declared.hasFilter("volumedetect") {
-			decArgs = append(decArgs, "-af", "volumedetect")
-		}
-		decArgs = append(decArgs, "-f", "null", "-")
-	} else {
-		decArgs = []string{"-hide_banner", "-v", "info", "-xerror", "-i", outPath}
-		if hasVideo && !hasCustomInput && declared.hasFilter("blackdetect") {
-			decArgs = append(decArgs, "-vf", "blackdetect=d=0.25:pix_th=0.05")
-		}
-		if hasAudio && declared.hasFilter("volumedetect") {
-			decArgs = append(decArgs, "-af", "volumedetect")
-		}
-		decArgs = append(decArgs, "-f", "null", "-")
+	decVR := runDecodeRoundTripVerifyStep(ctx, runner, req, hasVideo, hasImage, hasAudio, subtitleOnly)
+	totalMs += decVR.DurationMs
+	if !decVR.OK {
+		decVR.DurationMs = totalMs
+		return decVR
 	}
-	decCmd := ffexec.FormatCommand(ffmpeg, decArgs)
-	decCtx := ffexec.WithCommandPhase(ctx, "decode")
-	decRes, decErr := runner.Run(decCtx, ffmpeg, decArgs...)
-	totalMs += decRes.DurationMs
-	if decErr != nil || decRes.ExitCode != 0 {
-		return verifyResult{
-			OK:          false,
-			Stage:       "decode",
-			Reason:      ReasonFormatIncompatible,
-			Hint:        "Container accepted muxing, but round-trip FFmpeg decoding failed (unplayable output stream).",
-			CommandLine: decCmd,
-			Stderr:      decRes.Stderr,
-			DurationMs:  totalMs,
-		}
-	}
-	stages = append(stages, "decode")
-	cmds = append(cmds, model.PreflightVerifyStep{Tool: "ffmpeg", Phase: "decode", CommandLine: decCmd})
-	if attachedPic && hasImage && !hasVideo {
-		picArgs := []string{"-hide_banner", "-v", "error", "-xerror", "-i", outPath, "-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"}
-		picCmd := ffexec.FormatCommand(ffmpeg, picArgs)
-		picRes, picErr := runner.Run(ffexec.WithCommandPhase(ctx, "decode_cover"), ffmpeg, picArgs...)
-		totalMs += picRes.DurationMs
-		if picErr != nil || picRes.ExitCode != 0 {
-			return verifyResult{
-				OK:          false,
-				Stage:       "decode",
-				Reason:      ReasonFormatIncompatible,
-				Hint:        "Audio stream decoded, but embedded cover art (attached_pic) image stream failed decode verification.",
-				CommandLine: picCmd,
-				Stderr:      picRes.Stderr,
-				DurationMs:  totalMs,
-			}
-		}
-		stages = append(stages, "decode_cover")
-		cmds = append(cmds, model.PreflightVerifyStep{Tool: "ffmpeg", Phase: "decode_cover", CommandLine: picCmd})
-	}
-	if !subtitleOnly {
-		if hasVideo && !hasCustomInput {
-			if msg := checkDecodedVideoSignal(decRes.Stderr); msg != "" {
-				return verifyResult{
-					OK:          false,
-					Stage:       "decode",
-					Reason:      ReasonFormatIncompatible,
-					Hint:        msg,
-					CommandLine: ffexec.FormatCommand(ffmpeg, decArgs),
-					Stderr:      decRes.Stderr,
-					DurationMs:  totalMs,
-				}
-			}
-		}
-		if hasAudio {
-			if msg := checkDecodedAudioSignal(decRes.Stderr, hasCustomInput); msg != "" {
-				return verifyResult{
-					OK:          false,
-					Stage:       "decode",
-					Reason:      ReasonFormatIncompatible,
-					Hint:        msg,
-					CommandLine: ffexec.FormatCommand(ffmpeg, decArgs),
-					Stderr:      decRes.Stderr,
-					DurationMs:  totalMs,
-				}
-			}
-		}
-	}
+	stages = append(stages, decVR.Stages...)
+	cmds = append(cmds, decVR.Commands...)
 
-	// 3. Soft / embedded subtitle display verification (text cues via go-astisub
-	// or bitmap overlay rendering for HDMV PGS / DVD dvdsub / DVB dvbsub / XSUB).
 	if hasSubtitle {
-		subCodec := resolveProbedSubtitleCodec(probedStreams, allEncoders, allMediaTypes, declared)
-		subVR := r.verifySoftSubtitleStream(ctx, runner, ffmpeg, outPath, subCodec, declared)
+		subCodec := resolveProbedSubtitleCodec(probedStreams, req.AllEncoders, req.AllMediaTypes, req.Declared)
+		subVR := r.verifySoftSubtitleStream(ctx, runner, req.FFmpeg, req.OutPath, subCodec, req.Declared)
 		totalMs += subVR.DurationMs
 		if !subVR.OK {
 			subVR.DurationMs = totalMs
@@ -267,70 +144,171 @@ func (r *Runner) verifyFormatOutput(
 		cmds = append(cmds, subVR.Commands...)
 	}
 
-	// 4. Optional headless ffplay playback verification (--verify-play).
-	if !opts.VerifyPlay {
-		return verifyResult{
-			OK:             true,
-			DurationMs:     totalMs,
-			FFprobeMissing: ffprobeMissing,
-			Stages:         stages,
-			Commands:       cmds,
-		}
+	state := verifyRunState{
+		totalMs:        totalMs,
+		ffprobeMissing: ffprobeMissing,
+		stages:         stages,
+		cmds:           cmds,
+		hasVideo:       hasVideo,
+		hasImage:       hasImage,
+		hasAudio:       hasAudio,
+		subtitleOnly:   subtitleOnly,
 	}
+	return runOptionalFFplayVerifyStep(ctx, runner, req, state)
+}
+
+type verifyRunState struct {
+	totalMs        int64
+	ffprobeMissing bool
+	stages         []string
+	cmds           []model.PreflightVerifyStep
+	hasVideo       bool
+	hasImage       bool
+	hasAudio       bool
+	subtitleOnly   bool
+}
+
+func runFFprobeVerifyStep(ctx context.Context, runner ffexec.Runner, req verifyOutputRequest) ([]ffprobeStream, verifyResult, bool) {
+	if req.FFprobe == "" {
+		logging.LogProbe(ctx, "preflight ffprobe binary missing; skipping stream inspection", "tool", "ffprobe", "phase", "ffprobe", "path", req.OutPath)
+		return nil, verifyResult{OK: true}, true
+	}
+	probeArgs := []string{
+		"-hide_banner", "-v", "error",
+		"-show_entries", "format=format_name,nb_streams:stream=index,codec_type,codec_name,width,height,sample_rate,channels,nb_read_frames,nb_frames,nb_read_packets:stream_disposition=attached_pic",
+		"-count_frames", "-count_packets", "-of", "json", req.OutPath,
+	}
+	probeCmd := ffexec.FormatCommand(req.FFprobe, probeArgs)
+	probeRes, probeErr := runner.Run(ffexec.WithCommandPhase(ctx, "ffprobe"), req.FFprobe, probeArgs...)
+	if probeErr != nil || probeRes.ExitCode != 0 {
+		return nil, verifyResult{
+			OK: false, Stage: "ffprobe", Reason: ReasonFormatIncompatible,
+			Hint:        "Output file was written but ffprobe failed to demux/inspect it (corrupt or unplayable container output).",
+			CommandLine: probeCmd, Stderr: probeRes.Stderr, DurationMs: probeRes.DurationMs,
+		}, false
+	}
+	if hasSevereProbeError(probeRes.Stderr) {
+		return nil, verifyResult{
+			OK: false, Stage: "ffprobe", Reason: ReasonFormatIncompatible,
+			Hint:        "ffprobe reported stream decode/header errors on the muxed file (container/codec mismatch).",
+			CommandLine: probeCmd, Stderr: probeRes.Stderr, DurationMs: probeRes.DurationMs,
+		}, false
+	}
+	streams, errMsg := validateFFprobeStreams(probeRes.Stdout, req.PrimaryEncoders, req.PrimaryMediaTypes, req.Declared)
+	if errMsg != "" {
+		return nil, verifyResult{
+			OK: false, Stage: "ffprobe", Reason: ReasonFormatIncompatible,
+			Hint: errMsg, CommandLine: probeCmd, Stderr: probeRes.Stderr, DurationMs: probeRes.DurationMs,
+		}, false
+	}
+	return streams, verifyResult{
+		OK: true, DurationMs: probeRes.DurationMs,
+		Stages:   []string{"ffprobe"},
+		Commands: []model.PreflightVerifyStep{{Tool: "ffprobe", Phase: "ffprobe", CommandLine: probeCmd}},
+	}, false
+}
+
+func runDecodeRoundTripVerifyStep(
+	ctx context.Context,
+	runner ffexec.Runner,
+	req verifyOutputRequest,
+	hasVideo, hasImage, hasAudio, subtitleOnly bool,
+) verifyResult {
+	var decArgs []string
 	if subtitleOnly {
-		logging.LogProbe(ctx, "preflight ffplay skipped for subtitle-only output", "tool", "ffplay", "phase", "ffplay", "path", outPath)
+		decArgs = []string{"-hide_banner", "-v", "error", "-xerror", "-i", req.OutPath, "-map", "0", "-c", "copy", "-f", "null", "-"}
+	} else if req.AttachedPic && hasAudio && hasImage && !hasVideo {
+		decArgs = []string{"-hide_banner", "-v", "info", "-xerror", "-i", req.OutPath, "-map", "0:a:0"}
+		if req.Declared.hasFilter("volumedetect") {
+			decArgs = append(decArgs, "-af", "volumedetect")
+		}
+		decArgs = append(decArgs, "-f", "null", "-")
+	} else {
+		decArgs = []string{"-hide_banner", "-v", "info", "-xerror", "-i", req.OutPath}
+		if hasVideo && !req.HasCustomInput && req.Declared.hasFilter("blackdetect") {
+			decArgs = append(decArgs, "-vf", "blackdetect=d=0.25:pix_th=0.05")
+		}
+		if hasAudio && req.Declared.hasFilter("volumedetect") {
+			decArgs = append(decArgs, "-af", "volumedetect")
+		}
+		decArgs = append(decArgs, "-f", "null", "-")
+	}
+	decCmd := ffexec.FormatCommand(req.FFmpeg, decArgs)
+	decRes, decErr := runner.Run(ffexec.WithCommandPhase(ctx, "decode"), req.FFmpeg, decArgs...)
+	totalMs := decRes.DurationMs
+	if decErr != nil || decRes.ExitCode != 0 {
 		return verifyResult{
-			OK:             true,
-			DurationMs:     totalMs,
-			FFprobeMissing: ffprobeMissing,
-			Stages:         stages,
-			Commands:       cmds,
+			OK: false, Stage: "decode", Reason: ReasonFormatIncompatible,
+			Hint:        "Container accepted muxing, but round-trip FFmpeg decoding failed (unplayable output stream).",
+			CommandLine: decCmd, Stderr: decRes.Stderr, DurationMs: totalMs,
 		}
 	}
-	if ffplay == "" {
-		return verifyResult{
-			OK:             true,
-			DurationMs:     totalMs,
-			FFprobeMissing: ffprobeMissing,
-			FFplayMissing:  true,
-			Stages:         stages,
-			Commands:       cmds,
+	stages := []string{"decode"}
+	cmds := []model.PreflightVerifyStep{{Tool: "ffmpeg", Phase: "decode", CommandLine: decCmd}}
+	if req.AttachedPic && hasImage && !hasVideo {
+		picArgs := []string{"-hide_banner", "-v", "error", "-xerror", "-i", req.OutPath, "-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"}
+		picCmd := ffexec.FormatCommand(req.FFmpeg, picArgs)
+		picRes, picErr := runner.Run(ffexec.WithCommandPhase(ctx, "decode_cover"), req.FFmpeg, picArgs...)
+		totalMs += picRes.DurationMs
+		if picErr != nil || picRes.ExitCode != 0 {
+			return verifyResult{
+				OK: false, Stage: "decode", Reason: ReasonFormatIncompatible,
+				Hint:        "Audio stream decoded, but embedded cover art (attached_pic) image stream failed decode verification.",
+				CommandLine: picCmd, Stderr: picRes.Stderr, DurationMs: totalMs,
+			}
 		}
+		stages = append(stages, "decode_cover")
+		cmds = append(cmds, model.PreflightVerifyStep{Tool: "ffmpeg", Phase: "decode_cover", CommandLine: picCmd})
+	}
+	if !subtitleOnly {
+		if hasVideo && !req.HasCustomInput {
+			if msg := checkDecodedVideoSignal(decRes.Stderr); msg != "" {
+				return verifyResult{OK: false, Stage: "decode", Reason: ReasonFormatIncompatible, Hint: msg, CommandLine: decCmd, Stderr: decRes.Stderr, DurationMs: totalMs}
+			}
+		}
+		if hasAudio {
+			if msg := checkDecodedAudioSignal(decRes.Stderr, req.HasCustomInput); msg != "" {
+				return verifyResult{OK: false, Stage: "decode", Reason: ReasonFormatIncompatible, Hint: msg, CommandLine: decCmd, Stderr: decRes.Stderr, DurationMs: totalMs}
+			}
+		}
+	}
+	return verifyResult{OK: true, DurationMs: totalMs, Stages: stages, Commands: cmds}
+}
+
+func runOptionalFFplayVerifyStep(ctx context.Context, runner ffexec.Runner, req verifyOutputRequest, st verifyRunState) verifyResult {
+	if !req.Opts.VerifyPlay {
+		return verifyResult{OK: true, DurationMs: st.totalMs, FFprobeMissing: st.ffprobeMissing, Stages: st.stages, Commands: st.cmds}
+	}
+	if st.subtitleOnly {
+		logging.LogProbe(ctx, "preflight ffplay skipped for subtitle-only output", "tool", "ffplay", "phase", "ffplay", "path", req.OutPath)
+		return verifyResult{OK: true, DurationMs: st.totalMs, FFprobeMissing: st.ffprobeMissing, Stages: st.stages, Commands: st.cmds}
+	}
+	if req.FFplay == "" {
+		return verifyResult{OK: true, DurationMs: st.totalMs, FFprobeMissing: st.ffprobeMissing, FFplayMissing: true, Stages: st.stages, Commands: st.cmds}
 	}
 
-	audioOnly := hasAudio && !hasVideo && !hasImage
+	audioOnly := st.hasAudio && !st.hasVideo && !st.hasImage
 	playArgs := []string{"-hide_banner", "-v", "error"}
 	if audioOnly {
 		playArgs = append(playArgs, "-nodisp")
 	}
-	playArgs = append(playArgs, "-autoexit", "-nostats", "-t", "0.5", outPath)
-	playCmd := ffexec.FormatCommand(ffplay, playArgs)
+	playArgs = append(playArgs, "-autoexit", "-nostats", "-t", "0.5", req.OutPath)
+	playCmd := ffexec.FormatCommand(req.FFplay, playArgs)
 
 	playRunner := runner
 	playRunner.Env = append(append([]string(nil), runner.Env...), "SDL_VIDEODRIVER=dummy", "SDL_AUDIODRIVER=dummy")
-	playCtx := ffexec.WithCommandPhase(ctx, "ffplay")
-	playRes, playErr := playRunner.Run(playCtx, ffplay, playArgs...)
-	totalMs += playRes.DurationMs
+	playRes, playErr := playRunner.Run(ffexec.WithCommandPhase(ctx, "ffplay"), req.FFplay, playArgs...)
+	st.totalMs += playRes.DurationMs
 	if playErr != nil || playRes.ExitCode != 0 || hasSeverePlaybackError(playRes.Stderr) {
 		return verifyResult{
-			OK:          false,
-			Stage:       "ffplay",
-			Reason:      ReasonFormatIncompatible,
+			OK: false, Stage: "ffplay", Reason: ReasonFormatIncompatible,
 			Hint:        "Container muxed the stream, but headless ffplay playback verification reported errors.",
-			CommandLine: playCmd,
-			Stderr:      playRes.Stderr,
-			DurationMs:  totalMs,
+			CommandLine: playCmd, Stderr: playRes.Stderr, DurationMs: st.totalMs,
 		}
 	}
-	stages = append(stages, "ffplay")
-	cmds = append(cmds, model.PreflightVerifyStep{Tool: "ffplay", Phase: "ffplay", CommandLine: playCmd})
-
+	st.stages = append(st.stages, "ffplay")
+	st.cmds = append(st.cmds, model.PreflightVerifyStep{Tool: "ffplay", Phase: "ffplay", CommandLine: playCmd})
 	return verifyResult{
-		OK:                 true,
-		DurationMs:         totalMs,
-		FFprobeMissing:     ffprobeMissing,
-		VerifiedWithFFplay: true,
-		Stages:             stages,
-		Commands:           cmds,
+		OK: true, DurationMs: st.totalMs, FFprobeMissing: st.ffprobeMissing, VerifiedWithFFplay: true, Stages: st.stages, Commands: st.cmds,
 	}
 }

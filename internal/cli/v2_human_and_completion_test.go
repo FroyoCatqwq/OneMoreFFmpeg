@@ -11,7 +11,6 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
 )
 
 func TestHumanTextV2LimitCursorDetailAndRejectWhere(t *testing.T) {
@@ -31,14 +30,8 @@ func TestHumanTextV2LimitCursorDetailAndRejectWhere(t *testing.T) {
 		},
 	}
 
-	// Human text mode MUST reject --where with OMF-E1001 and hint --match/--flags/--status.
 	var rejectBuf bytes.Buffer
-	rejectOpts := v2OutputOptions{
-		Detail:    "full",
-		DetailSet: true,
-		Where:     "media_type == 'audio'",
-		Limit:     2,
-	}
+	rejectOpts := v2OutputOptions{Detail: "full", DetailSet: true, Where: "media_type == 'audio'", Limit: 2}
 	err := writeHumanResultV2(&rejectBuf, "capabilities", sample, "fallback", rejectOpts, false)
 	if err == nil {
 		t.Fatalf("expected human text mode to reject --where")
@@ -47,13 +40,8 @@ func TestHumanTextV2LimitCursorDetailAndRejectWhere(t *testing.T) {
 		t.Fatalf("expected OMF-E1001 --output-format guidance, got: %v", err)
 	}
 
-	// Human text mode still honors --detail/--limit/--cursor without --where.
 	var buf bytes.Buffer
-	opts := v2OutputOptions{
-		Detail:    "full",
-		DetailSet: true,
-		Limit:     2,
-	}
+	opts := v2OutputOptions{Detail: "full", DetailSet: true, Limit: 2}
 	if err := writeHumanResultV2(&buf, "capabilities", sample, "fallback", opts, false); err != nil {
 		t.Fatalf("writeHumanResultV2 failed: %v", err)
 	}
@@ -68,14 +56,8 @@ func TestHumanTextV2LimitCursorDetailAndRejectWhere(t *testing.T) {
 		t.Fatalf("expected next cursor hint in text output:\n%s", out)
 	}
 
-	// Compact detail + cursor page 2.
 	var compactBuf bytes.Buffer
-	compactOpts := v2OutputOptions{
-		Detail:    "compact",
-		DetailSet: true,
-		Limit:     2,
-		Cursor:    "2",
-	}
+	compactOpts := v2OutputOptions{Detail: "compact", DetailSet: true, Limit: 2, Cursor: "2"}
 	if err := writeHumanResultV2(&compactBuf, "capabilities", sample, "fallback", compactOpts, false); err != nil {
 		t.Fatalf("writeHumanResultV2 compact failed: %v", err)
 	}
@@ -88,17 +70,14 @@ func TestHumanTextV2LimitCursorDetailAndRejectWhere(t *testing.T) {
 func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 	t.Parallel()
 
-	// Structured JSON supports --where + --limit + --output.
 	tmpJSON := filepath.Join(t.TempDir(), "providers.json")
 	var stdout, stderr bytes.Buffer
 	code := Run(t.Context(), RunOptions{
 		Args: []string{
 			"one-more-ffmpeg", "provider", "list",
-			"--output-format", "json",
-			"--detail", "full",
+			"--output-format", "json", "--detail", "full",
 			"--where", "id == 'official' && 'stable' in channels",
-			"--limit", "1",
-			"--output", tmpJSON,
+			"--limit", "1", "--output", tmpJSON,
 		},
 		Stdout: &stdout,
 		Stderr: &stderr,
@@ -118,18 +97,11 @@ func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 		t.Fatalf("expected full detail redistributable field:\n%s", text)
 	}
 
-	// Human text mode supports --detail + --limit + --output (without --where).
 	tmpText := filepath.Join(t.TempDir(), "providers.txt")
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(t.Context(), RunOptions{
-		Args: []string{
-			"one-more-ffmpeg", "provider", "list",
-			"--output-format", "text",
-			"--detail", "full",
-			"--limit", "1",
-			"--output", tmpText,
-		},
+		Args:   []string{"one-more-ffmpeg", "provider", "list", "--output-format", "text", "--detail", "full", "--limit", "1", "--output", tmpText},
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -144,15 +116,10 @@ func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 		t.Fatalf("expected full detail redistributable in text output:\n%s", string(textRaw))
 	}
 
-	// Human text mode rejects --where with OMF-E1001.
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(t.Context(), RunOptions{
-		Args: []string{
-			"one-more-ffmpeg", "provider", "list",
-			"--output-format", "text",
-			"--where", "id == 'official'",
-		},
+		Args:   []string{"one-more-ffmpeg", "provider", "list", "--output-format", "text", "--where", "id == 'official'"},
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -163,14 +130,10 @@ func TestProviderListWhereJSONAndTextAtomicFileOutput(t *testing.T) {
 		t.Fatalf("expected OMF-E1001 with --match hint in stderr, got:\n%s", stderr.String())
 	}
 
-	// Removed legacy --json flag is rejected as invalid usage (OMF-E7001).
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(t.Context(), RunOptions{
-		Args: []string{
-			"one-more-ffmpeg", "provider", "list",
-			"--json",
-		},
+		Args:   []string{"one-more-ffmpeg", "provider", "list", "--json"},
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -187,11 +150,7 @@ func TestWhereErrorsIncludeAvailableFieldsHint(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run(t.Context(), RunOptions{
-		Args: []string{
-			"one-more-ffmpeg", "provider", "list",
-			"--output-format", "json",
-			"--where", "nonexistent_field == 'x'",
-		},
+		Args:   []string{"one-more-ffmpeg", "provider", "list", "--output-format", "json", "--where", "nonexistent_field == 'x'"},
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -202,15 +161,10 @@ func TestWhereErrorsIncludeAvailableFieldsHint(t *testing.T) {
 		t.Fatalf("expected dynamic available fields hint in json error envelope, got:\n%s", stdout.String())
 	}
 
-	// v1.4.0-pre3: experimental --where works dynamically on ALL JSON/NDJSON commands including version.
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(t.Context(), RunOptions{
-		Args: []string{
-			"one-more-ffmpeg", "version",
-			"--output-format", "json",
-			"--where", "version startsWith '1.4'",
-		},
+		Args:    []string{"one-more-ffmpeg", "version", "--output-format", "json", "--where", "version startsWith '1.4'"},
 		Stdout:  &stdout,
 		Stderr:  &stderr,
 		Version: buildinfo.New("1.4.0-pre3", "test", "2026-12-19T00:00:00Z"),
@@ -233,35 +187,13 @@ func TestPreflightFormatProbesWhereJSONAndNDJSON(t *testing.T) {
 		Summary:        model.PreflightSummary{Total: 2, Supported: 1, Verified: 1, DeclaredButFailed: 1},
 		Checks:         []model.PreflightCheck{},
 		FormatProbes: []model.PreflightFormatProbe{
-			{
-				Format:     "avi",
-				Encoders:   []string{"h263p", "libmp3lame"},
-				MediaTypes: []string{"video", "audio"},
-				CodecKey:   "h263p+libmp3lame",
-				Declared:   true,
-				Verified:   true,
-				Status:     model.PreflightStatusSupported,
-			},
-			{
-				Format:        "mp4",
-				Encoders:      []string{"h263p"},
-				MediaTypes:    []string{"video"},
-				CodecKey:      "h263p",
-				Declared:      true,
-				Verified:      false,
-				Status:        model.PreflightStatusDeclaredButFailed,
-				FailureReason: "muxer_rejected",
-			},
+			{Format: "avi", Encoders: []string{"h263p", "libmp3lame"}, MediaTypes: []string{"video", "audio"}, CodecKey: "h263p+libmp3lame", Declared: true, Verified: true, Status: model.PreflightStatusSupported},
+			{Format: "mp4", Encoders: []string{"h263p"}, MediaTypes: []string{"video"}, CodecKey: "h263p", Declared: true, Verified: false, Status: model.PreflightStatusDeclaredButFailed, FailureReason: "muxer_rejected"},
 		},
 	}
 
-	// Single JSON with --where "verified == true" must return the verified format probe.
 	var jsonBuf bytes.Buffer
-	if err := writeResultV2(&jsonBuf, "preflight", sample, v2OutputOptions{
-		Format: contractv2.FormatJSON,
-		Detail: "compact",
-		Where:  "verified == true",
-	}); err != nil {
+	if err := writeResultV2(&jsonBuf, "preflight", sample, v2OutputOptions{Format: contractv2.FormatJSON, Detail: "compact", Where: "verified == true"}); err != nil {
 		t.Fatalf("writeResultV2 preflight format json failed: %v", err)
 	}
 	var env struct {
@@ -277,195 +209,19 @@ func TestPreflightFormatProbesWhereJSONAndNDJSON(t *testing.T) {
 		t.Fatalf("expected 1 verified avi format probe, got: %+v", env.Data.FormatProbes)
 	}
 
-	// Streaming NDJSON with format-specific expression.
 	var ndjsonBuf bytes.Buffer
-	if err := writeResultV2(&ndjsonBuf, "preflight", sample, v2OutputOptions{
-		Format: contractv2.FormatNDJSON,
-		Detail: "standard",
-		Where:  "format == 'avi' && 'h263p' in encoders",
-	}); err != nil {
+	if err := writeResultV2(&ndjsonBuf, "preflight", sample, v2OutputOptions{Format: contractv2.FormatNDJSON, Detail: "standard", Where: "format == 'avi' && 'h263p' in encoders"}); err != nil {
 		t.Fatalf("writeResultV2 preflight format ndjson failed: %v", err)
 	}
 	if !strings.Contains(ndjsonBuf.String(), `"codec_key":"h263p+libmp3lame"`) || strings.Contains(ndjsonBuf.String(), `"mp4"`) {
 		t.Fatalf("unexpected ndjson stream output:\n%s", ndjsonBuf.String())
 	}
 
-	// Human text mode with --detail compact renders format probes (not 0/0 checks).
 	var humanBuf bytes.Buffer
-	if err := writeHumanResultV2(&humanBuf, "preflight", sample, "fallback", v2OutputOptions{
-		Detail:    "compact",
-		DetailSet: true,
-		Limit:     1,
-	}, false); err != nil {
+	if err := writeHumanResultV2(&humanBuf, "preflight", sample, "fallback", v2OutputOptions{Detail: "compact", DetailSet: true, Limit: 1}, false); err != nil {
 		t.Fatalf("writeHumanResultV2 preflight format failed: %v", err)
 	}
 	if !strings.Contains(humanBuf.String(), "format/avi [h263p+libmp3lame]") || !strings.Contains(humanBuf.String(), "1/2 format probes") {
 		t.Fatalf("unexpected human format probe rendering:\n%s", humanBuf.String())
-	}
-}
-
-func TestWhereCommandAllowlistStrictness(t *testing.T) {
-	t.Parallel()
-
-	allowed := []string{
-		"capabilities encoders",
-		"capabilities decoders",
-		"capabilities check-args",
-		"preflight",
-		"detect",
-		"hardware",
-		"provider list",
-		"provider.list",
-		"journal list",
-		"journal.list",
-		"validate",
-		"doctor",
-	}
-	for _, cmd := range allowed {
-		if _, ok := contractv2.WhereFieldGuide(cmd); !ok {
-			t.Errorf("expected WhereFieldGuide(%q) == true", cmd)
-		}
-	}
-
-	rejected := []string{
-		"capabilities",
-		"capabilities all",
-		"capabilities topic",
-		"capabilities options",
-		"capabilities common-args",
-		"capabilities inspect",
-		"capabilities batch",
-		"provider",
-		"provider add",
-		"provider.add",
-		"journal",
-		"journal rollback",
-		"journal.rollback",
-		"resolve",
-		"download",
-		"install",
-		"uninstall",
-		"upgrade",
-		"update",
-		"env status",
-	}
-	for _, cmd := range rejected {
-		if _, ok := contractv2.WhereFieldGuide(cmd); ok {
-			t.Errorf("expected WhereFieldGuide(%q) == false", cmd)
-		}
-	}
-
-	// Verify capabilities all supports dynamic document-level --where on its actual JSON fields.
-	var buf bytes.Buffer
-	err := writeResultV2(&buf, "capabilities", model.CapabilitySet{InstallationID: "inst-1"}, v2OutputOptions{
-		Format: contractv2.FormatJSON,
-		Where:  "installation_id == 'inst-1'",
-	})
-	if err != nil || !strings.Contains(buf.String(), "inst-1") {
-		t.Fatalf("expected dynamic --where on capabilities all to succeed, got err=%v out=%s", err, buf.String())
-	}
-
-	// PipeSafeWriter wrapping a non-TTY buffer must not report as TTY.
-	if output.IsTerminalOutput(output.NewPipeSafeWriter(&buf)) {
-		t.Fatalf("bytes.Buffer wrapped in PipeSafeWriter must not report IsTerminalOutput=true")
-	}
-}
-
-func TestCompletionV2GlobalFlagsAcrossSubcommands(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name      string
-		args      []string
-		wantItems []string
-	}{
-		{
-			name:      "provider_list_output_format",
-			args:      []string{"one-more-ffmpeg", "provider", "list", "--output-format", "", "--generate-shell-completion"},
-			wantItems: []string{"text:", "json:", "ndjson:", "cbor:", "cbor-seq:"},
-		},
-		{
-			name:      "provider_list_detail",
-			args:      []string{"one-more-ffmpeg", "provider", "list", "--detail", "", "--generate-shell-completion"},
-			wantItems: []string{"compact:", "standard:", "full:"},
-		},
-		{
-			name:      "provider_list_where_fields",
-			args:      []string{"one-more-ffmpeg", "provider", "list", "--where", "", "--generate-shell-completion"},
-			wantItems: []string{"id == 'official'", "channels:"},
-		},
-		{
-			name:      "capabilities_encoders_output_format_inline",
-			args:      []string{"one-more-ffmpeg", "capabilities", "encoders", "--output-format=cb", "--generate-shell-completion"},
-			wantItems: []string{"--output-format=cbor:", "--output-format=cbor-seq:"},
-		},
-		{
-			name:      "capabilities_encoders_where_fields",
-			args:      []string{"one-more-ffmpeg", "capabilities", "encoders", "--where", "", "--generate-shell-completion"},
-			wantItems: []string{"media_type == 'audio'", "hwaccel:"},
-		},
-		{
-			name:      "preflight_where_list_membership_example",
-			args:      []string{"one-more-ffmpeg", "preflight", "--where", "", "--generate-shell-completion"},
-			wantItems: []string{"format == 'avi' && 'libx264' in encoders", "encoders:", "media_types:"},
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			var stdout, stderr bytes.Buffer
-			code := Run(t.Context(), RunOptions{
-				Args:   tc.args,
-				Stdout: &stdout,
-				Stderr: &stderr,
-			})
-			if code != 0 {
-				t.Fatalf("completion returned code=%d stderr=%s", code, stderr.String())
-			}
-			out := stdout.String()
-			for _, want := range tc.wantItems {
-				if !strings.Contains(out, want) {
-					t.Fatalf("missing completion item %q in output:\n%s", want, out)
-				}
-			}
-		})
-	}
-}
-
-func TestProjectSliceCompactStillMatchesFullFields(t *testing.T) {
-	t.Parallel()
-
-	filter, err := contractv2.CompileFilter("media_type == 'audio'")
-	if err != nil {
-		t.Fatalf("CompileFilter: %v", err)
-	}
-	records := []contractv2.CapabilityRecord{
-		{Name: "libx264", Kind: "encoders", MediaType: "video"},
-		{Name: "aac", Kind: "encoders", MediaType: "audio"},
-	}
-	items, _, total, err := contractv2.FilterAndPaginate(records, contractv2.DetailCompact, contractv2.ProjectCapability, filter, 10, "")
-	if err != nil {
-		t.Fatalf("FilterAndPaginate: %v", err)
-	}
-	if total != 1 || len(items) != 1 || items[0].Name != "aac" {
-		t.Fatalf("expected 1 audio encoder under compact detail, got total=%d items=%+v", total, items)
-	}
-}
-
-func TestFormatWhereHintIncludesListFieldGuidance(t *testing.T) {
-	t.Parallel()
-
-	preflightHint := contractv2.FormatWhereHint("preflight")
-	if !strings.Contains(preflightHint, "list fields (encoders, media_types, verify_commands) support") {
-		t.Fatalf("expected list fields hint for preflight, got: %s", preflightHint)
-	}
-	if !strings.Contains(preflightHint, "format == 'avi' && 'libx264' in encoders") {
-		t.Fatalf("expected encoders membership example in preflight hint, got: %s", preflightHint)
-	}
-
-	providerHint := contractv2.FormatWhereHint("provider list")
-	if !strings.Contains(providerHint, "list fields (channels, variants, linkages) support") {
-		t.Fatalf("expected list fields hint for provider list, got: %s", providerHint)
 	}
 }

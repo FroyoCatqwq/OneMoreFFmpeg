@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -10,44 +11,16 @@ import (
 
 	urfave "github.com/urfave/cli/v3"
 
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/app"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/paths"
 )
 
-type installationChoice struct {
-	ID      string   `json:"id"`
-	Version string   `json:"version,omitempty"`
-	Status  string   `json:"status"`
-	RootDir string   `json:"root_dir"`
-	FFmpeg  string   `json:"ffmpeg"`
-	Sources []string `json:"sources,omitempty"`
-}
-
-func toInstallationChoices(installations []model.Installation) []installationChoice {
-	out := make([]installationChoice, 0, len(installations))
-	for _, inst := range installations {
-		out = append(out, installationChoice{
-			ID:      inst.ID,
-			Version: inst.Version,
-			Status:  inst.Status,
-			RootDir: inst.RootDir,
-			FFmpeg:  inst.FFmpeg,
-			Sources: inst.Sources,
-		})
-	}
-	return out
-}
-
-// selectTargetInstallation locates the single FFmpeg installation to operate on.
-//   - Explicit target: at most one of --installation-id, --dir, or --ffmpeg.
-//   - No explicit target: auto-discovers installations. Uses the sole usable
-//     installation automatically; if multiple usable installations exist, prompts
-//     interactively on a TTY or returns a structured list + guidance for CI /
-//     agents / --json callers.
+// selectTargetInstallation delegates non-interactive target resolution to the
+// Core Engine and, when multiple installations are discovered on an interactive
+// TTY, prompts the user to choose one.
 func selectTargetInstallation(
 	ctx context.Context,
 	cmd *urfave.Command,
@@ -58,166 +31,50 @@ func selectTargetInstallation(
 	id string,
 	requireUsable bool,
 ) (model.Installation, map[string]model.ValidateData, error) {
-	dir = strings.TrimSpace(dir)
-	ffmpegPath = strings.TrimSpace(ffmpegPath)
-	id = strings.TrimSpace(id)
-
-	specified := 0
-	if dir != "" {
-		specified++
-	}
-	if ffmpegPath != "" {
-		specified++
-	}
-	if id != "" {
-		specified++
-	}
-	if specified > 1 {
-		return model.Installation{}, nil, apperrors.New(apperrors.E7001,
-			"use at most one of --installation-id, --dir, or --ffmpeg")
+	resolved, err := engineFrom(ctx).ResolveInstallation(ctx, engine.TargetSpec{
+		Dir:            dir,
+		FFmpegPath:     ffmpegPath,
+		InstallationID: id,
+		Detect:         base,
+		RequireUsable:  requireUsable,
+		CommandLabel:   commandLabel,
+	})
+	if err == nil {
+		return resolved.Installation, resolved.Reports, nil
 	}
 
-	explicitPath := dir
-	if explicitPath == "" {
-		explicitPath = ffmpegPath
-	}
-
-	opts := base
-	opts.NoValidate = false
-	detector := appdetect.New()
-
-	var result appdetect.Result
-	var err error
-	if explicitPath != "" {
-		opts.Dir = explicitPath
-		opts.Recursive = false
-		opts.Scan = false
-		opts.Roots = nil
-		opts.NoPath = true
-		opts.NoEnv = true
-		opts.NoCommon = true
-		result, err = detector.Detect(ctx, opts)
-		if err != nil {
-			return model.Installation{}, nil, err
-		}
-		if len(result.Installations) == 0 {
-			return model.Installation{}, nil, apperrors.New(apperrors.E1002, "no FFmpeg installation found").
-				WithDetails(map[string]any{"path": explicitPath})
-		}
-		selected := result.Installations[0]
-		if requireUsable {
-			selected, err = requireUsableInstallation(selected)
-			if err != nil {
-				return model.Installation{}, nil, err
-			}
-		}
-		return selected, result.Reports, nil
-	}
-
-	opts.Dir = ""
-	result, err = detector.Detect(ctx, opts)
-	if err != nil {
+	ambig, isAmbig := errors.AsType[*engine.AmbiguousInstallationsError](err)
+	if !isAmbig {
 		return model.Installation{}, nil, err
 	}
 
-	if id != "" {
-		for _, installation := range result.Installations {
-			if installation.ID == id {
-				if requireUsable {
-					usable, checkErr := requireUsableInstallation(installation)
-					if checkErr != nil {
-						return model.Installation{}, nil, checkErr
-					}
-					return usable, result.Reports, nil
-				}
-				return installation, result.Reports, nil
-			}
-		}
-		// Also accept install.json installation_id values emitted by `install` / `one-install` / `upgrade`.
-		if dataRoot, rootErr := paths.DataRoot(); rootErr == nil && dataRoot != "" {
-			if managed, listErr := app.ListManagedInstallations(dataRoot); listErr == nil {
-				for _, m := range managed {
-					if !m.MatchesID(id) {
-						continue
-					}
-					for _, installation := range result.Installations {
-						if installation.ID == m.DetectID || m.MatchesID(installation.ID) {
-							if requireUsable {
-								usable, checkErr := requireUsableInstallation(installation)
-								if checkErr != nil {
-									return model.Installation{}, nil, checkErr
-								}
-								return usable, result.Reports, nil
-							}
-							return installation, result.Reports, nil
-						}
-					}
-				}
-			}
-		}
-		details := map[string]any{"installation_id": id}
-		if len(result.Installations) > 0 {
-			details["installations"] = toInstallationChoices(result.Installations)
-			details["hint"] = "check available ids with `one-more-ffmpeg detect` or pick one above"
-		}
-		return model.Installation{}, nil, apperrors.New(apperrors.E1002, "installation not found").WithDetails(details)
-	}
-
-	// Auto-discovery path (no --installation-id, --dir, or --ffmpeg specified).
-	candidates := result.Installations
-	if requireUsable {
-		usable := make([]model.Installation, 0, len(candidates))
-		for _, inst := range candidates {
-			if inst.Status != "unusable" && inst.Status != "unknown" {
-				usable = append(usable, inst)
-			}
-		}
-		if len(usable) > 0 {
-			candidates = usable
-		} else if len(candidates) > 0 {
-			return model.Installation{}, nil, apperrors.New(apperrors.E1004, "no usable FFmpeg installation found").
-				WithDetails(map[string]any{
-					"installations": toInstallationChoices(candidates),
-					"hint":          "run `one-more-ffmpeg validate --dir <path>` to inspect why it is unusable, or pass --dir <path>",
-				})
-		}
-	}
-
-	if len(candidates) == 0 {
-		return model.Installation{}, nil, apperrors.New(apperrors.E1002, "no FFmpeg installation found").
-			WithDetails(map[string]any{
-				"hint": "install FFmpeg with `one-more-ffmpeg one-key-install-ffmpeg`, or specify --dir <path> / --ffmpeg <exe>",
-			})
-	}
-	if len(candidates) == 1 {
-		selected := candidates[0]
-		if requireUsable {
-			selected, err = requireUsableInstallation(selected)
-			if err != nil {
-				return model.Installation{}, nil, err
-			}
-		}
-		return selected, result.Reports, nil
-	}
-
-	// Multiple installations discovered: prompt when interactive, otherwise
-	// emit the full candidate list and actionable guidance for CI / agents.
 	interactive, reason := isInteractiveSession(ctx, cmd)
 	if !interactive {
-		return model.Installation{}, nil, multipleInstallationsError(commandLabel, candidates, reason)
+		return model.Installation{}, nil, multipleInstallationsError(commandLabel, ambig.Candidates, reason)
 	}
 
-	selected, promptErr := promptInstallationChoice(stdinFrom(ctx), stderrFrom(ctx), candidates)
+	selected, promptErr := promptInstallationChoice(stdinFrom(ctx), stderrFrom(ctx), ambig.Candidates)
 	if promptErr != nil {
 		return model.Installation{}, nil, promptErr
 	}
 	if requireUsable {
-		selected, err = requireUsableInstallation(selected)
+		selected, err = engine.RequireUsableInstallation(selected)
 		if err != nil {
 			return model.Installation{}, nil, err
 		}
 	}
-	return selected, result.Reports, nil
+	// Re-run targeted lookup by selected dir so validation reports are populated when needed.
+	if selected.RootDir != "" {
+		if single, rerr := engineFrom(ctx).ResolveInstallation(ctx, engine.TargetSpec{
+			Dir:           selected.RootDir,
+			Detect:        base,
+			RequireUsable: requireUsable,
+			CommandLabel:  commandLabel,
+		}); rerr == nil {
+			return single.Installation, single.Reports, nil
+		}
+	}
+	return selected, nil, nil
 }
 
 func isInteractiveSession(ctx context.Context, cmd *urfave.Command) (bool, string) {
@@ -234,7 +91,7 @@ func isInteractiveSession(ctx context.Context, cmd *urfave.Command) (bool, strin
 }
 
 func multipleInstallationsError(commandLabel string, candidates []model.Installation, reason string) error {
-	choices := toInstallationChoices(candidates)
+	choices := engine.ToInstallationChoices(candidates)
 	first := choices[0]
 	examples := []string{
 		fmt.Sprintf("one-more-ffmpeg %s --installation-id %s", commandLabel, first.ID),
@@ -285,5 +142,5 @@ func promptInstallationChoice(r io.Reader, w io.Writer, candidates []model.Insta
 	}
 	return model.Installation{}, apperrors.New(apperrors.E7001,
 		"invalid installation selection; specify --installation-id or --dir").
-		WithDetails(map[string]any{"installations": toInstallationChoices(candidates)})
+		WithDetails(map[string]any{"installations": engine.ToInstallationChoices(candidates)})
 }

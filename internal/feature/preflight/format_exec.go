@@ -9,26 +9,30 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 )
 
-func (r *Runner) execFormatProbe(
-	ctx context.Context,
-	ffmpeg, tmpDir string,
-	idx int,
-	suffix, phase, codecKey string,
-	encoders []string,
-	spec resolvedFormat,
-	mediaTypes []string,
-	profiles []encoderProbeProfile,
-	subFormat string,
-	attachedPic bool,
-	useNoise bool,
-	opts Options,
-	staged *stagedInput,
-) (ffexec.Result, []string, string, []string, string, error) {
-	ext := spec.FileExt
+type formatExecRequest struct {
+	FFmpeg      string
+	TmpDir      string
+	Index       int
+	Suffix      string
+	Phase       string
+	CodecKey    string
+	Encoders    []string
+	Spec        resolvedFormat
+	MediaTypes  []string
+	Profiles    []encoderProbeProfile
+	SubFormat   string
+	AttachedPic bool
+	UseNoise    bool
+	Opts        Options
+	Staged      *stagedInput
+}
+
+func (r *Runner) execFormatProbe(ctx context.Context, req formatExecRequest) (ffexec.Result, []string, string, []string, string, error) {
+	ext := req.Spec.FileExt
 	if ext == "" {
 		ext = ".out"
 	}
-	outPath := filepath.Join(tmpDir, fmt.Sprintf("probe-%03d-%s-%s%s", idx, suffix, strings.ReplaceAll(codecKey, "+", "_"), ext))
+	outPath := filepath.Join(req.TmpDir, fmt.Sprintf("probe-%03d-%s-%s%s", req.Index, req.Suffix, strings.ReplaceAll(req.CodecKey, "+", "_"), ext))
 	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
 
 	var outputOpts []string
@@ -45,23 +49,23 @@ func (r *Runner) execFormatProbe(
 			return stagedInputIdx
 		}
 		stagedInputIdx = inputCount
-		args = append(args, "-i", staged.StagedPath)
+		args = append(args, "-i", req.Staged.StagedPath)
 		inputCount++
 		return stagedInputIdx
 	}
 
-	for i, enc := range encoders {
+	for i, enc := range req.Encoders {
 		mtype := "video"
-		if i < len(mediaTypes) {
-			mtype = mediaTypes[i]
+		if i < len(req.MediaTypes) {
+			mtype = req.MediaTypes[i]
 		}
 		var prof encoderProbeProfile
-		if i < len(profiles) {
-			prof = profiles[i]
+		if i < len(req.Profiles) {
+			prof = req.Profiles[i]
 		}
 		switch mtype {
 		case "audio":
-			if staged != nil && staged.HasAudio {
+			if req.Staged != nil && req.Staged.HasAudio {
 				inIdx := ensureStagedInput()
 				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:a:0", inIdx))
 			} else {
@@ -78,12 +82,12 @@ func (r *Runner) execFormatProbe(
 			outputOpts = append(outputOpts, prof.ExtraOutputArgs...)
 			outputOpts = append(outputOpts, "-c:a", enc)
 		case "subtitle":
-			if staged != nil && staged.HasSubtitle && subFormat == "" {
+			if req.Staged != nil && req.Staged.HasSubtitle && req.SubFormat == "" {
 				inIdx := ensureStagedInput()
 				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:s:0", inIdx))
 			} else {
 				if subInputIdx < 0 {
-					chosenFmt := subFormat
+					chosenFmt := req.SubFormat
 					if chosenFmt == "" {
 						if prof.BitmapSubtitle {
 							chosenFmt = "pgs"
@@ -98,7 +102,7 @@ func (r *Runner) execFormatProbe(
 						(chosenFmt == "dvdsub" || chosenFmt == "dvbsub") {
 						chosenFmt = "pgs"
 					}
-					subFixture, wErr := r.prepareSyntheticSubtitle(ctx, ffmpeg, tmpDir, fmt.Sprintf("%03d-%s", idx, suffix), chosenFmt, opts)
+					subFixture, wErr := r.prepareSyntheticSubtitle(ctx, req.FFmpeg, req.TmpDir, fmt.Sprintf("%03d-%s", req.Index, req.Suffix), chosenFmt, req.Opts)
 					if wErr != nil {
 						return ffexec.Result{}, nil, outPath, tmpFiles, "Unable to write sample subtitle file for format probe: " + wErr.Error(), nil
 					}
@@ -115,17 +119,17 @@ func (r *Runner) execFormatProbe(
 			outputOpts = append(outputOpts, "-c:s", enc)
 		default: // video or image
 			usedStagedPic := false
-			if mtype == "image" && staged != nil && staged.HasAttachedPic && staged.PicStreamIdx >= 0 {
+			if mtype == "image" && req.Staged != nil && req.Staged.HasAttachedPic && req.Staged.PicStreamIdx >= 0 {
 				inIdx := ensureStagedInput()
-				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:%d", inIdx, staged.PicStreamIdx))
+				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:%d", inIdx, req.Staged.PicStreamIdx))
 				usedStagedPic = true
-			} else if staged != nil && staged.HasVideo {
+			} else if req.Staged != nil && req.Staged.HasVideo {
 				inIdx := ensureStagedInput()
 				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:v:0", inIdx))
 			} else {
 				if videoInputIdx < 0 {
 					videoInputIdx = inputCount
-					args = append(args, "-f", "lavfi", "-i", prof.videoLavfiSource(useNoise))
+					args = append(args, "-f", "lavfi", "-i", prof.videoLavfiSource(req.UseNoise))
 					inputCount++
 				}
 				mapOpts = append(mapOpts, "-map", fmt.Sprintf("%d:v:0", videoInputIdx))
@@ -146,22 +150,22 @@ func (r *Runner) execFormatProbe(
 			outputOpts = append(outputOpts, prof.videoBitrateArgs()...)
 			outputOpts = append(outputOpts, prof.ExtraOutputArgs...)
 			outputOpts = append(outputOpts, "-c:v", enc)
-			if attachedPic {
+			if req.AttachedPic {
 				outputOpts = append(outputOpts, "-disposition:v:0", "attached_pic")
 			}
 		}
 	}
 
-	if stagedInputIdx >= 0 || attachedPic {
+	if stagedInputIdx >= 0 || req.AttachedPic {
 		args = append(args, mapOpts...)
 	}
 	args = append(args, outputOpts...)
-	if strings.EqualFold(spec.MuxerName, "image2") {
+	if strings.EqualFold(req.Spec.MuxerName, "image2") {
 		args = append(args, "-update", "1")
 	}
-	args = append(args, "-f", spec.MuxerName, outPath)
+	args = append(args, "-f", req.Spec.MuxerName, outPath)
 
-	runner := r.execRunner(opts.Timeout)
-	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, phase), ffmpeg, args...)
+	runner := r.execRunner(req.Opts.Timeout)
+	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, req.Phase), req.FFmpeg, args...)
 	return res, args, outPath, tmpFiles, "", runErr
 }

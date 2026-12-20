@@ -60,31 +60,38 @@ func (a wddmPCIAddress) Format() string {
 	return fmt.Sprintf("pci:0000:%02x:%02x.%x", a.BusNumber, a.DeviceNumber, a.FunctionNumber)
 }
 
+// windowsDXGIAdapterInput bundles DXGI_ADAPTER_DESC1 and WDDM D3DKMT metadata
+// for classifyWindowsDXGIAdapter.
+type windowsDXGIAdapterInput struct {
+	Name         string
+	VendorID     uint32
+	DeviceID     uint32
+	DedicatedMB  uint64
+	SharedMB     uint64
+	DXGIFlags    uint32
+	LUIDHigh     uint32
+	LUIDLow      uint32
+	WDDMFlags    wddmAdapterFlags
+	HasWDDMFlags bool
+	PCIAddr      wddmPCIAddress
+	HasPCIAddr   bool
+}
+
 // classifyWindowsDXGIAdapter merges DXGI_ADAPTER_DESC1 metadata with WDDM
 // D3DKMT adapter type flags and PCI address so indirect display mirrors
 // (IDDCX such as GameViewer/Parsec/Sunshine), display-only adapters, software
 // renderers, and hybrid discrete/integrated GPUs are classified accurately
 // without duplicating physical GPUs.
-func classifyWindowsDXGIAdapter(
-	name string,
-	vendorID, deviceID uint32,
-	dedMB, sharedMB uint64,
-	dxgiFlags uint32,
-	luidHigh, luidLow uint32,
-	wddmFlags wddmAdapterFlags,
-	hasWDDMFlags bool,
-	pciAddr wddmPCIAddress,
-	hasPCIAddr bool,
-) model.GPUAdapter {
-	name = strings.TrimSpace(name)
-	vendor := ClassifyVendor(vendorID, name)
+func classifyWindowsDXGIAdapter(in windowsDXGIAdapterInput) model.GPUAdapter {
+	name := strings.TrimSpace(in.Name)
+	vendor := ClassifyVendor(in.VendorID, name)
 	lower := strings.ToLower(name)
 
 	var kind, conf, ev string
-	effectiveDedMB := dedMB
+	effectiveDedMB := in.DedicatedMB
 
 	switch {
-	case hasWDDMFlags && wddmFlags.IndirectDisplayDevice:
+	case in.HasWDDMFlags && in.WDDMFlags.IndirectDisplayDevice:
 		// Windows IDDCX indirect display drivers mirror the bound render GPU's
 		// Description, VendorID, DeviceID, and DedicatedVideoMemory onto a
 		// display-only LUID with RenderSupported=0. Treat it as virtual and do
@@ -94,37 +101,37 @@ func classifyWindowsDXGIAdapter(
 		if name != "" && !strings.Contains(lower, "indirect display") {
 			name += " (indirect display)"
 		}
-	case hasWDDMFlags && !wddmFlags.RenderSupported && !wddmFlags.ComputeOnly:
+	case in.HasWDDMFlags && !in.WDDMFlags.RenderSupported && !in.WDDMFlags.ComputeOnly:
 		kind, conf, ev = "virtual", "high", "wddm_display_only"
 		effectiveDedMB = 0
-	case (dxgiFlags&dxgiAdapterFlagSoftwareBit) != 0 || (hasWDDMFlags && wddmFlags.SoftwareDevice) || isVirtualVendorID(vendorID):
+	case (in.DXGIFlags&dxgiAdapterFlagSoftwareBit) != 0 || (in.HasWDDMFlags && in.WDDMFlags.SoftwareDevice) || isVirtualVendorID(in.VendorID):
 		kind, conf, ev = "virtual", "high", "software_or_virtual_pci_flag"
 	case vendor == "microsoft" || isVirtualGPUName(lower):
-		kind, conf, ev = ClassifyGPUKindWithEvidence(vendor, name, dedMB, false)
-	case hasWDDMFlags && wddmFlags.HybridDiscrete:
+		kind, conf, ev = ClassifyGPUKindWithEvidence(vendor, name, in.DedicatedMB, false)
+	case in.HasWDDMFlags && in.WDDMFlags.HybridDiscrete:
 		kind, conf, ev = "discrete", "high", "wddm_hybrid_discrete"
-	case hasWDDMFlags && wddmFlags.HybridIntegrated:
+	case in.HasWDDMFlags && in.WDDMFlags.HybridIntegrated:
 		kind, conf, ev = "integrated", "high", "wddm_hybrid_integrated"
 	default:
-		kind, conf, ev = ClassifyGPUKindWithEvidence(vendor, name, dedMB, false)
+		kind, conf, ev = ClassifyGPUKindWithEvidence(vendor, name, in.DedicatedMB, false)
 	}
 
-	busInfo := fmt.Sprintf("luid:%08x:%08x", luidHigh, luidLow)
-	if hasPCIAddr && pciAddr.Valid() {
-		busInfo = pciAddr.Format()
+	busInfo := fmt.Sprintf("luid:%08x:%08x", in.LUIDHigh, in.LUIDLow)
+	if in.HasPCIAddr && in.PCIAddr.Valid() {
+		busInfo = in.PCIAddr.Format()
 	}
 
 	return model.GPUAdapter{
 		Name:            name,
 		Vendor:          vendor,
-		VendorID:        fmt.Sprintf("0x%04x", vendorID),
-		DeviceID:        fmt.Sprintf("0x%04x", deviceID),
+		VendorID:        fmt.Sprintf("0x%04x", in.VendorID),
+		DeviceID:        fmt.Sprintf("0x%04x", in.DeviceID),
 		Kind:            kind,
 		Confidence:      conf,
 		Evidence:        ev,
 		Source:          "dxgi",
 		DedicatedVRAMMB: effectiveDedMB,
-		SharedMemMB:     sharedMB,
+		SharedMemMB:     in.SharedMB,
 		BusInfo:         busInfo,
 	}
 }

@@ -64,61 +64,84 @@ func TestMergeNVMLAndFilterVirtualGPUs(t *testing.T) {
 func TestClassifyWindowsDXGIAdapterWDDMAndDeduplication(t *testing.T) {
 	// Reproduces a hybrid laptop with GameViewer IDDCX virtual display mirroring
 	// the RTX 4060 under a second DXGI LUID (RenderSupported=0, IndirectDisplayDevice=1).
-	rtxReal := classifyWindowsDXGIAdapter(
-		"NVIDIA GeForce RTX 4060 Laptop GPU",
-		0x10DE, 0x28E0, 7956, 15975, 0,
-		0, 0x000112b7,
-		parseWDDMAdapterFlags(0x0000231b), true,
-		wddmPCIAddress{BusNumber: 1, DeviceNumber: 0, FunctionNumber: 0}, true,
-	)
+	rtxReal := classifyWindowsDXGIAdapter(windowsDXGIAdapterInput{
+		Name:         "NVIDIA GeForce RTX 4060 Laptop GPU",
+		VendorID:     0x10DE,
+		DeviceID:     0x28E0,
+		DedicatedMB:  7956,
+		SharedMB:     15975,
+		LUIDLow:      0x000112b7,
+		WDDMFlags:    parseWDDMAdapterFlags(0x0000231b),
+		HasWDDMFlags: true,
+		PCIAddr:      wddmPCIAddress{BusNumber: 1, DeviceNumber: 0, FunctionNumber: 0},
+		HasPCIAddr:   true,
+	})
 	require.Equal(t, "nvidia", rtxReal.Vendor)
 	require.Equal(t, "discrete", rtxReal.Kind)
 	require.Equal(t, "wddm_hybrid_discrete", rtxReal.Evidence)
 	require.Equal(t, "pci:0000:01:00.0", rtxReal.BusInfo)
 	require.Equal(t, uint64(7956), rtxReal.DedicatedVRAMMB)
 
-	amdIGPU := classifyWindowsDXGIAdapter(
-		"AMD Radeon(TM) 610M",
-		0x1002, 0x164E, 485, 15975, 0,
-		0, 0x00014a34,
-		parseWDDMAdapterFlags(0x00002323), true,
-		wddmPCIAddress{BusNumber: 5, DeviceNumber: 0, FunctionNumber: 0}, true,
-	)
+	amdIGPU := classifyWindowsDXGIAdapter(windowsDXGIAdapterInput{
+		Name:         "AMD Radeon(TM) 610M",
+		VendorID:     0x1002,
+		DeviceID:     0x164E,
+		DedicatedMB:  485,
+		SharedMB:     15975,
+		LUIDLow:      0x00014a34,
+		WDDMFlags:    parseWDDMAdapterFlags(0x00002323),
+		HasWDDMFlags: true,
+		PCIAddr:      wddmPCIAddress{BusNumber: 5, DeviceNumber: 0, FunctionNumber: 0},
+		HasPCIAddr:   true,
+	})
 	require.Equal(t, "amd", amdIGPU.Vendor)
 	require.Equal(t, "integrated", amdIGPU.Kind)
 	require.Equal(t, "wddm_hybrid_integrated", amdIGPU.Evidence)
 	require.Equal(t, "pci:0000:05:00.0", amdIGPU.BusInfo)
 
-	rtxIndirect := classifyWindowsDXGIAdapter(
-		"NVIDIA GeForce RTX 4060 Laptop GPU",
-		0x10DE, 0x28E0, 7956, 15975, 0,
-		0, 0x0001eed6,
-		parseWDDMAdapterFlags(0x00000342), true,
-		wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF}, true,
-	)
+	rtxIndirect := classifyWindowsDXGIAdapter(windowsDXGIAdapterInput{
+		Name:         "NVIDIA GeForce RTX 4060 Laptop GPU",
+		VendorID:     0x10DE,
+		DeviceID:     0x28E0,
+		DedicatedMB:  7956,
+		SharedMB:     15975,
+		LUIDLow:      0x0001eed6,
+		WDDMFlags:    parseWDDMAdapterFlags(0x00000342),
+		HasWDDMFlags: true,
+		PCIAddr:      wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF},
+		HasPCIAddr:   true,
+	})
 	require.Equal(t, "virtual", rtxIndirect.Kind)
 	require.Equal(t, "wddm_indirect_display", rtxIndirect.Evidence)
 	require.Equal(t, uint64(0), rtxIndirect.DedicatedVRAMMB)
 	require.Contains(t, rtxIndirect.Name, "(indirect display)")
 	require.Equal(t, "luid:00000000:0001eed6", rtxIndirect.BusInfo)
 
-	warp := classifyWindowsDXGIAdapter(
-		"Microsoft Basic Render Driver",
-		0x1414, 0x008C, 0, 15975, dxgiAdapterFlagSoftwareBit,
-		0, 0x0001498a,
-		parseWDDMAdapterFlags(0x00000105), true,
-		wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF}, true,
-	)
+	warp := classifyWindowsDXGIAdapter(windowsDXGIAdapterInput{
+		Name:         "Microsoft Basic Render Driver",
+		VendorID:     0x1414,
+		DeviceID:     0x008C,
+		SharedMB:     15975,
+		DXGIFlags:    dxgiAdapterFlagSoftwareBit,
+		LUIDLow:      0x0001498a,
+		WDDMFlags:    parseWDDMAdapterFlags(0x00000105),
+		HasWDDMFlags: true,
+		PCIAddr:      wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF},
+		HasPCIAddr:   true,
+	})
 	require.Equal(t, "virtual", warp.Kind)
 
 	// Display-only adapter (RenderSupported=0, ComputeOnly=0, IndirectDisplay=0) is also virtual.
-	displayOnly := classifyWindowsDXGIAdapter(
-		"USB DisplayLink Adapter",
-		0x17E9, 0x4300, 0, 0, 0,
-		0, 0x00019999,
-		wddmAdapterFlags{DisplaySupported: true}, true,
-		wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF}, true,
-	)
+	displayOnly := classifyWindowsDXGIAdapter(windowsDXGIAdapterInput{
+		Name:         "USB DisplayLink Adapter",
+		VendorID:     0x17E9,
+		DeviceID:     0x4300,
+		LUIDLow:      0x00019999,
+		WDDMFlags:    wddmAdapterFlags{DisplaySupported: true},
+		HasWDDMFlags: true,
+		PCIAddr:      wddmPCIAddress{BusNumber: 0xFFFFFFFF, DeviceNumber: 0xFFFF, FunctionNumber: 0xFFFF},
+		HasPCIAddr:   true,
+	})
 	require.Equal(t, "virtual", displayOnly.Kind)
 	require.Equal(t, "wddm_display_only", displayOnly.Evidence)
 
