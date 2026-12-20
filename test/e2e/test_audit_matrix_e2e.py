@@ -176,8 +176,15 @@ def test_ndjson_protocol_records_order_and_end_semantics():
 
 @pytest.mark.ndjson
 @pytest.mark.e2e
-def test_ndjson_cli_streaming_v2(cli):
-    res = cli.run("capabilities", "formats", "--output-format", "ndjson")
+def test_ndjson_cli_streaming_v2(cli, fake_trio: Path):
+    env = cli.env(
+        OMF_FAKE_STDOUT_FORMATS=(
+            "File formats:\n D. = Demuxing supported\n .E = Muxing supported\n --\n"
+            "  E matroska        Matroska\n"
+            " DE mp4             MP4 (MPEG-4 Part 14)\n"
+        )
+    )
+    res = cli.run("capabilities", "formats", "--dir", str(fake_trio), "--output-format", "ndjson", env=env)
     assert res.returncode == 0
     records = _parse_and_validate_ndjson(res.stdout)
     assert records[0]["schema"] == "omf.capabilities/v2"
