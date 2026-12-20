@@ -47,7 +47,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/moby/sys/user` | `v0.5.1` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_user.txt` |
 | `github.com/modelcontextprotocol/go-sdk` | `v1.9.1` | MIT | `third_party/licenses/github.com_modelcontextprotocol_go-sdk.txt` |
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | MIT | `third_party/licenses/github.com_pelletier_go-toml_v2.txt` |
-| `github.com/quic-go/quic-go` | `v0.66.0` | MIT | `third_party/licenses/github.com_quic-go_quic-go.txt` |
+| `github.com/quic-go/quic-go` | `v0.67.0` | MIT | `third_party/licenses/github.com_quic-go_quic-go.txt` |
 | `github.com/rogpeppe/go-internal` | `v1.16.0` | BSD-3-Clause | `third_party/licenses/github.com_rogpeppe_go-internal.txt` |
 | `github.com/samber/lo` | `v1.53.0` | MIT | `third_party/licenses/github.com_samber_lo.txt` |
 | `github.com/santhosh-tekuri/jsonschema/v6` | `v6.0.3` | Apache-2.0 | `third_party/licenses/github.com_santhosh-tekuri_jsonschema_v6.txt` |
