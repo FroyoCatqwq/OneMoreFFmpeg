@@ -44,6 +44,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | [`reference/ENVIRONMENT.md`](reference/ENVIRONMENT.md) | 环境变量、PATH、shim、`current` 与 journal 设计 |
 | [`reference/PLATFORM_ENVIRONMENT.md`](reference/PLATFORM_ENVIRONMENT.md) | Windows 注册表/硬链接与 Linux/macOS Shell RC 平台细则 |
 | [`reference/SYSTEM_REQUIREMENTS.md`](reference/SYSTEM_REQUIREMENTS.md) | 四平台运行基线、权限模型与事务锁 |
+| [`reference/TESTED_ENVIRONMENTS.md`](reference/TESTED_ENVIRONMENTS.md) | 实测可用系统环境清单（真机/虚拟机/CI 回归与边界免责声明） |
 | [`reference/VERSIONING.md`](reference/VERSIONING.md) | SemVer 版本规范与发布核查清单 |
 | [`reference/man/one-more-ffmpeg.1`](reference/man/one-more-ffmpeg.1) | Linux / macOS `man` 手册页 |
 
