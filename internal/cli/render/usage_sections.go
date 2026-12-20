@@ -213,28 +213,35 @@ var commandUsageSections = map[string]string{
       Resolve the latest (or pinned) FFmpeg release metadata and download asset manifest.
       Default: official on Windows/Linux (win64|linux64|linuxarm64), martin-riedl on macOS 14+ Apple Silicon (macos-arm64).
       v2 Schema: omf.release/v2`,
-	"download": `  one-more-ffmpeg download [--release release.json | --provider ID] [--track daily|stable] [--dir DIR] [--max-bytes N] [--min-speed KIB] [--proxy URL] [--github-mirror auto|fast|off|URL]
+	"download": `  one-more-ffmpeg download [--release release.json | --provider ID] [--track daily|stable] [--dir DIR] [--max-bytes N] [--min-speed KIB] [--speed-test] [--proxy URL] [--github-mirror auto|fast|off|URL]
       Download an FFmpeg archive (and companion archives) with HTTP Range resume, dynamic mirror pool failover, and SHA-256 verification.
       --release FILE            offline release JSON (raw or resolve --output-format json; UTF-8/UTF-16)
       --dir DIR                 absolute download directory
       --min-speed KIB           sustained speed floor in KiB/s before mirror switch (default 512; 0 disables)
+      --speed-test              probe live GitHub mirrors and direct connection by real 128 KiB Range GET throughput before downloading
       --github-mirror MODE      auto (default) | fast (probe dynamic mirror pool first) | off | https://...
       v2 Schema: omf.artifact/v2`,
-	"install": `  one-more-ffmpeg install [--release release.json] [--track daily|stable] [--artifact ARCHIVE] [--apply] [--force] [--min-speed KIB] [--no-current] [--no-env] [--emit-trio-lock] [--system]
+	"install": `  one-more-ffmpeg install [--release release.json] [--track daily|stable] [--artifact ARCHIVE] [--apply] [--force] [--min-speed KIB] [--speed-test] [--no-current] [--no-env] [--emit-trio-lock] [--system] [--authorize-system] [--overwrite-system-ffmpeg]
       Install a downloaded FFmpeg archive into the managed root and configure PATH/env.
       Dry-run by default; pass --apply to write. Journaled for rollback via 'journal rollback'.
+      --speed-test              probe live mirrors by throughput before downloading
+      --overwrite-system-ffmpeg replace system-level ffmpeg/ffprobe/ffplay after backup (requires --system --authorize-system + Administrator/root)
       v2 Schema: omf.install/v2`,
 	"uninstall": `  one-more-ffmpeg uninstall [--current|--root DIR|--installation-id ID|--release FILE|--provider P --release-tag T] [--unset-env] [--purge] [--apply]
       Remove a managed FFmpeg installation (defaults to current or sole managed install).
       Dry-run by default; moves to <data-root>/quarantine unless --purge is set.
       v2 Schema: omf.uninstall/v2`,
-	"upgrade": `  one-more-ffmpeg upgrade [--track daily|stable] [--release-line master|stable|n9.1] [--save-old] [--dry-run|--check] [--force] [--min-speed KIB] [--no-env]
+	"upgrade": `  one-more-ffmpeg upgrade [--track daily|stable] [--release-line master|stable|n9.1] [--save-old] [--dry-run|--check] [--force] [--min-speed KIB] [--speed-test] [--no-env] [--system] [--authorize-system] [--overwrite-system-ffmpeg]
       Upgrade the active managed FFmpeg installation to the latest release (applies by default).
       Installs, verifies, and switches current BEFORE removing the previous version (--save-old keeps it).
+      --speed-test              probe live mirrors by throughput before downloading
+      --overwrite-system-ffmpeg replace system-level ffmpeg/ffprobe/ffplay after backup (requires --system --authorize-system + Administrator/root)
       v2 Schema: omf.upgrade/v2`,
-	"one-key-install-ffmpeg": `  one-more-ffmpeg one-key-install-ffmpeg [--provider official|martin-riedl|ID] [--track daily|stable] [--release-line master|stable|n9.1] [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--min-speed KIB] [--system]
+	"one-key-install-ffmpeg": `  one-more-ffmpeg one-key-install-ffmpeg [--provider official|martin-riedl|ID] [--track daily|stable] [--release-line master|stable|n9.1] [--dry-run] [--speed-test] [--no-env] [--emit-trio-lock] [--force] [--min-speed KIB] [--system] [--authorize-system] [--overwrite-system-ffmpeg]
       Aliases: one-install, one-key-install
       Resolves, downloads, verifies, installs FFmpeg, and configures PATH/env in one step (applies by default).
+      --speed-test              probe live mirrors by throughput before downloading
+      --overwrite-system-ffmpeg replace system-level ffmpeg/ffprobe/ffplay after backup (requires --system --authorize-system + Administrator/root)
       v2 Schema: omf.install/v2`,
 	"one-key-uninstall-ffmpeg": `  one-more-ffmpeg one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--purge] [--dry-run] [--no-env] [--system]
       Aliases: one-uninstall, one-key-uninstall

@@ -49,8 +49,8 @@
 - **清理仓库根目录残留临时文件** `half-owner-reduce`；`/healthz` 改用 `json.MarshalWrite` 消除 `gosec` G705 告警。
 
 ### 测试与文档（Testing & Docs）
-- 补齐 `server_security_test.go`、`server_cbor_wire_test.go`、`raw_payload_test.go`、`cache/{zstd,bench}_test.go`、`mirror_speedtest_test.go`、`system_overwrite_test.go`、`internal/mcp/*_test.go` 与 `test/e2e/test_mcp_e2e.py`（36 个 Python E2E 模块，覆盖 57 个可见命令 / 496 个参数槽位）。
-- 全站文档全面审校与重排：新增独立「历史与归档文档」专区（`docs/archive/README.md` + Zensical 独立归档标签页），同步全部使用指南、参考规范、man 手册与 `omf-docgen` / `cog` 自动文档。
+- 补齐 `server_security_test.go`、`server_cbor_wire_test.go`、`raw_payload_test.go`、`cache/{zstd,bench}_test.go`、`mirror_speedtest_test.go`、`system_overwrite_test.go`、`internal/mcp/*_test.go` 与 `test/e2e/test_mcp_e2e.py`（36 个 Python E2E 模块，覆盖 57 个可见命令 / 496 个参数槽位）；并补齐 `--usage`（`--speed-test` / `--overwrite-system-ffmpeg`）与 `--request-timeout` 补全候选（`30s`/`60s`/`2m`/`5m`）。
+- 全站文档全面重构与审校：拆分 `HOWTO.md`（4 篇专题上手）与 `USAGE.md`（4 篇功能手册），归档 `ADR-0001` / `ADR-0004` 至「历史与归档文档」，删除 `ADR-0002` 并精简依赖原则，统一 `ARCHITECTURE.md` / `V14_TECH_DEEP_DIVE.md` / `E2E_TESTING.md` 至最新 `v1.4.0-pre10` 架构，并在全站醒目提醒 `v1.3` 及更早版本升级必须彻底清理数据目录。
 - 完成 Windows 与 WSL2 Arch Linux 双系统全量验证（`golangci-lint` 0 issues、Go `-race` 0 竞态、Python E2E、三平台零 CGO 编译、`zensical build --clean` 全绿）。
 
 ## [1.4.0-pre9] - 2026-12-20

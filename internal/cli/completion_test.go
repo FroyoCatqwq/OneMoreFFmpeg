@@ -127,6 +127,9 @@ func TestDynamicShellCompletionGeneration(t *testing.T) {
 		{"capabilities batch --options values", []string{"capabilities", "batch", "--options", "", "--generate-shell-completion"}, []string{"basic:", "long:", "full:"}},
 		{"capabilities batch --inspect values", []string{"capabilities", "batch", "--inspect", "", "--generate-shell-completion"}, []string{"-vf yadif,crop=640\\:480:"}},
 		{"one-key-install --github-mirror", []string{"one-key-install-ffmpeg", "--github-mirror", "", "--generate-shell-completion"}, []string{"auto:", "fast:", "off:"}},
+		{"one-key-install new v1.4 flags", []string{"one-key-install-ffmpeg", "--", "--generate-shell-completion"}, []string{"--speed-test:", "--overwrite-system-ffmpeg:", "--authorize-system:"}},
+		{"mcp subcommands", []string{"mcp", "", "--generate-shell-completion"}, []string{"serve:"}},
+		{"mcp serve --request-timeout values", []string{"mcp", "serve", "--request-timeout", "", "--generate-shell-completion"}, []string{"30s:", "60s:", "2m:", "5m:"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

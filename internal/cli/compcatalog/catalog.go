@@ -78,6 +78,12 @@ var StaticFlagValues = map[string][][2]string{
 		{"https://127.0.0.1:8443", "TLS 1.3 HTTPS server (HTTP/3 + HTTP/2 + HTTP/1.1)"},
 		{"http://127.0.0.1:9998", "plaintext HTTP/1.1+h2c server (requires --insecure-http)"},
 	},
+	"--request-timeout": {
+		{"30s", "30-second per-request / per-tool timeout"},
+		{"60s", "60-second per-request / per-tool timeout (default)"},
+		{"2m", "2-minute per-request / per-tool timeout (for heavy preflight probes)"},
+		{"5m", "5-minute per-request / per-tool timeout"},
+	},
 	"--limit": {
 		{"5", "return up to 5 items"},
 		{"10", "return up to 10 items"},

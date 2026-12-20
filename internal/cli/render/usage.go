@@ -87,16 +87,19 @@ PROVIDERS, DOWNLOAD & LIFECYCLE
   resolve [--provider official|martin-riedl|ID] [--track daily|stable] [--release-line master|stable|n9.1]
           [--output-format json > release.json]
                                           resolve latest (or pinned) FFmpeg release metadata & asset manifest
-  download [--release release.json | --provider ID] [--track daily|stable] [--dir DIR] [--min-speed KIB]
-                                          download with HTTP Range resume, dynamic mirror failover, SHA-256 verification
-  install [--release release.json] [--artifact ARCHIVE] [--apply] [--force] [--no-current] [--no-env] [--emit-trio-lock] [--system]
+  download [--release release.json | --provider ID] [--track daily|stable] [--dir DIR] [--min-speed KIB] [--speed-test]
+                                          download with HTTP Range resume, dynamic mirror failover, --speed-test throughput probe, SHA-256 verification
+  install [--release release.json] [--artifact ARCHIVE] [--apply] [--force] [--speed-test] [--no-current] [--no-env]
+          [--emit-trio-lock] [--system] [--authorize-system] [--overwrite-system-ffmpeg]
                                           install into managed root and configure PATH/env (dry-run by default)
   uninstall [--current|--root DIR|--installation-id ID|--release FILE|--provider P --release-tag T]
             [--unset-env] [--purge] [--apply]
                                           remove managed install (dry-run by default; quarantine unless --purge)
-  upgrade [--track daily|stable] [--save-old] [--dry-run|--check] [--force] [--no-env]
+  upgrade [--track daily|stable] [--save-old] [--dry-run|--check] [--force] [--speed-test] [--no-env]
+          [--system] [--authorize-system] [--overwrite-system-ffmpeg]
                                           upgrade active managed FFmpeg (applies by default)
-  one-key-install-ffmpeg [--dry-run] [--no-env] [--emit-trio-lock] [--force] [--system]
+  one-key-install-ffmpeg [--dry-run] [--speed-test] [--no-env] [--emit-trio-lock] [--force]
+                         [--system] [--authorize-system] [--overwrite-system-ffmpeg]
                                           aliases: one-install, one-key-install (resolve + download + install + env)
   one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--purge] [--dry-run] [--no-env] [--system]
                                           aliases: one-uninstall, one-key-uninstall (clean env + remove install)
