@@ -36,7 +36,7 @@ func writeArtifact(path string, artifact model.Artifact) error {
 		_ = os.Remove(tmpPath)
 		return apperrors.New(apperrors.E4005, "cannot close artifact temp file").WithCause(err.Error())
 	}
-	_ = os.Chmod(tmpPath, 0o644)
+	_ = os.Chmod(tmpPath, 0o600)
 	if err := commitFile(tmpPath, path); err != nil {
 		_ = os.Remove(tmpPath)
 		return apperrors.New(apperrors.E4005, "cannot commit artifact").WithCause(err.Error())

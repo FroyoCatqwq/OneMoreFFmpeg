@@ -211,6 +211,7 @@ func ValidateDataFields(data any) error {
 }
 
 func ValidateExample(path string) error {
+	// #nosec G304 -- reads contract JSON file from caller-provided path
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -388,6 +389,7 @@ func validateWarnings(warnings []model.Warning) error {
 }
 
 func ValidateErrorRegistryDocs(path string, isKnown func(string) bool) error {
+	// #nosec G304 -- reads contract fixture/schema JSON from caller-provided path
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -406,6 +408,7 @@ func ValidateErrorRegistryDocs(path string, isKnown func(string) bool) error {
 }
 
 func ValidateRegistryCoveredByDocs(path string, codes []string) error {
+	// #nosec G304 -- reads contract snapshot/schema JSON from caller-provided path
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err

@@ -16,7 +16,7 @@ import (
 func ListenEndpoint(ep Endpoint) (net.Listener, string, func(), error) {
 	switch ep.Kind {
 	case TransportUnix:
-		if err := os.MkdirAll(filepath.Dir(ep.Address), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(ep.Address), 0o700); err != nil {
 			return nil, "", nil, apperrors.New(apperrors.E1001, fmt.Sprintf("create socket dir failed: %v", err))
 		}
 		if _, statErr := os.Stat(ep.Address); statErr == nil {
@@ -31,7 +31,7 @@ func ListenEndpoint(ep Endpoint) (net.Listener, string, func(), error) {
 		if err != nil {
 			return nil, "", nil, apperrors.New(apperrors.E1001, fmt.Sprintf("listen unix %s failed: %v", ep.Address, err))
 		}
-		_ = os.Chmod(ep.Address, 0o666)
+		_ = os.Chmod(ep.Address, 0o600)
 		cleanup := func() {
 			_ = os.Remove(ep.Address)
 		}

@@ -37,6 +37,7 @@ func IsInstalled(shell, homeDir, customPath, goos string) (bool, string) {
 	if err != nil {
 		return false, ""
 	}
+	// #nosec G304 -- reads managed completion script to check version marker before refresh
 	raw, err := os.ReadFile(targetPath)
 	if err != nil {
 		return false, targetPath

@@ -79,10 +79,11 @@ func main() {
 		fmt.Print(rendered)
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(*outPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(*outPath), 0o750); err != nil {
 		fmt.Fprintf(os.Stderr, "omf-docgen: mkdir: %v\n", err)
 		os.Exit(1)
 	}
+	// #nosec G306 -- generated repository documentation file intentionally uses 0o644
 	if err := os.WriteFile(*outPath, []byte(rendered), 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "omf-docgen: write %s: %v\n", *outPath, err)
 		os.Exit(1)

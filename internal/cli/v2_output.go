@@ -67,7 +67,7 @@ func writeRunFailure(stdout, stderr io.Writer, args []string, err error) {
 
 func writeAtomicFile(path string, payload []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return apperrors.New(apperrors.E7006, "failed to create output directory").WithCause(err.Error())
 	}
 	tmp, err := os.CreateTemp(dir, ".omf-out-*.tmp")

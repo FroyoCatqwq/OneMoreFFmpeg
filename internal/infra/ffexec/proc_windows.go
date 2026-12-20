@@ -28,6 +28,7 @@ func configureProcess(cmd *exec.Cmd) {
 			taskkill := filepath.Join(root, "System32", "taskkill.exe")
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
+			// #nosec G204,G702 -- invokes System32 taskkill.exe anchored to SystemRoot with numeric PID
 			kill := exec.CommandContext(ctx, taskkill, "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
 			kill.Env = []string{"SystemRoot=" + root, "PATH=" + filepath.Join(root, "System32")}
 			if err := kill.Run(); err == nil {

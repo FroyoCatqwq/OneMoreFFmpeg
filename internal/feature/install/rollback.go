@@ -18,7 +18,7 @@ func Quarantine(dataRoot, root, journalID string) (string, error) {
 		return "", apperrors.New(apperrors.E6007, "refusing to quarantine a path outside apps").WithDetails(map[string]any{"root": root})
 	}
 	quarantine := filepath.Join(dataRoot, "quarantine", journalID, filepath.Base(root))
-	if err := os.MkdirAll(filepath.Dir(quarantine), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(quarantine), 0o750); err != nil {
 		return "", apperrors.New(apperrors.E5007, "quarantine directory cannot be created").WithCause(err.Error())
 	}
 	if err := platform.RenamePath(root, quarantine); err != nil {
@@ -88,7 +88,7 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 		if _, err := os.Stat(quarantine); err != nil {
 			return "", apperrors.New(apperrors.E6005, "quarantined installation is missing").WithCause(err.Error())
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 			return "", apperrors.New(apperrors.E5005, "install parent cannot be restored").WithCause(err.Error())
 		}
 		if err := platform.RenamePath(quarantine, target); err != nil {
@@ -131,7 +131,7 @@ func Rollback(dataRoot string, record journal.Record) (string, error) {
 		}
 		if quarantine != "" {
 			if _, err := os.Stat(quarantine); err == nil {
-				if err := os.MkdirAll(filepath.Dir(restorePath), 0o755); err != nil {
+				if err := os.MkdirAll(filepath.Dir(restorePath), 0o750); err != nil {
 					return "", apperrors.New(apperrors.E5005, "previous install parent cannot be restored").WithCause(err.Error())
 				}
 				if err := platform.RenamePath(quarantine, restorePath); err != nil {
@@ -205,7 +205,7 @@ func quarantineExistingInstalls(dataRoot, targetDir, journalID string, force boo
 	}
 	original := candidates[0]
 	quarantine := filepath.Join(dataRoot, "quarantine", journalID, filepath.Base(original))
-	if err := os.MkdirAll(filepath.Dir(quarantine), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(quarantine), 0o750); err != nil {
 		return "", "", apperrors.New(apperrors.E5007, "quarantine directory cannot be created").WithCause(err.Error())
 	}
 	if err := platform.RenamePath(original, quarantine); err != nil {
@@ -232,13 +232,13 @@ func restoreCurrent(dataRoot, target, kind string) error {
 				return err
 			}
 		}
-		return os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte("\n"), 0o644)
+		return os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte("\n"), 0o600)
 	}
 	if kind == model.CurrentPointerFile {
 		if _, err := os.Lstat(current); err == nil && platform.IsLink(current) {
 			_ = platform.RemoveLink(current)
 		}
-		return os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte(target+"\n"), 0o644)
+		return os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte(target+"\n"), 0o600)
 	}
 	if _, err := os.Lstat(current); err == nil && !platform.IsLink(current) {
 		return apperrors.New(apperrors.E5004, "current exists and is not a managed link")

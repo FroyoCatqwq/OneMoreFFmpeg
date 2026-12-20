@@ -116,7 +116,7 @@ func WriteSampleBitmapSubtitle(path string) error {
 		hdr[1] = 'G'
 		binary.BigEndian.PutUint32(hdr[2:6], pts)
 		hdr[10] = stype
-		binary.BigEndian.PutUint16(hdr[11:13], uint16(len(payload)))
+		binary.BigEndian.PutUint16(hdr[11:13], uint16(min(len(payload), 0xFFFF))) // #nosec G115 -- clamped to 0xFFFF
 		return append(hdr, payload...)
 	}
 
@@ -157,7 +157,7 @@ func WriteSampleBitmapSubtitle(path string) error {
 		0, 0,
 		0,
 		0xC0,
-		byte(dataLen>>16), byte(dataLen>>8), byte(dataLen),
+		byte((dataLen>>16)&0xFF), byte((dataLen>>8)&0xFF), byte(dataLen&0xFF),
 		byte(rectW>>8), byte(rectW),
 		byte(rectH>>8), byte(rectH),
 	)

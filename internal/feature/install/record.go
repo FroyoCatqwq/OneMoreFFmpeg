@@ -34,6 +34,7 @@ func writeRecord(dir string, value record) error {
 }
 
 func readRecord(dir string) (record, bool) {
+	// #nosec G304 -- reads install.json record inside managed installation directory
 	payload, err := os.ReadFile(filepath.Join(dir, recordName))
 	if err != nil {
 		return record{}, false

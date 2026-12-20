@@ -199,12 +199,13 @@ func enumerateDXGIAdapters() []model.GPUAdapter {
 		wddmFlags, hasFlags, pciAddr, hasAddr := kmt.query(desc.AdapterLuid)
 
 		gpu := classifyWindowsDXGIAdapter(windowsDXGIAdapterInput{
-			Name:         name,
-			VendorID:     desc.VendorID,
-			DeviceID:     desc.DeviceID,
-			DedicatedMB:  dedMB,
-			SharedMB:     sharedMB,
-			DXGIFlags:    desc.Flags,
+			Name:        name,
+			VendorID:    desc.VendorID,
+			DeviceID:    desc.DeviceID,
+			DedicatedMB: dedMB,
+			SharedMB:    sharedMB,
+			DXGIFlags:   desc.Flags,
+			// #nosec G115 -- Win32 LUID.HighPart bit-pattern reinterpretation as uint32
 			LUIDHigh:     uint32(desc.AdapterLuid.HighPart),
 			LUIDLow:      desc.AdapterLuid.LowPart,
 			WDDMFlags:    wddmFlags,

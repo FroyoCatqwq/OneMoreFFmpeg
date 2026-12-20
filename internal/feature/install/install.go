@@ -83,7 +83,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 
 	tempDir := filepath.Join(opts.DataRoot, "tmp", journalID)
 	extractDir := filepath.Join(tempDir, "extract")
-	if err := os.MkdirAll(extractDir, 0o755); err != nil {
+	if err := os.MkdirAll(extractDir, 0o750); err != nil {
 		return tx.fail(apperrors.New(apperrors.E5009, "temporary install directory cannot be created").WithCause(err.Error()))
 	}
 	tx.recordEntry.TempDir = tempDir
@@ -104,7 +104,7 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		return tx.fail(err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dir), 0o750); err != nil {
 		return tx.fail(apperrors.New(apperrors.E5009, "install parent directory cannot be created").WithCause(err.Error()))
 	}
 	if err := platform.RenamePath(stage, dir); err != nil {

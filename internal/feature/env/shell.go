@@ -161,6 +161,7 @@ func readShellRC(profile string) (hasBlock bool, body string, existed bool, mode
 	} else if !errors.Is(statErr, os.ErrNotExist) {
 		return false, "", false, mode, apperrors.New(apperrors.E5009, "shell rc cannot be inspected").WithCause(statErr.Error())
 	}
+	// #nosec G304 -- reads user shell RC profile before updating managed PATH block
 	raw, readErr := os.ReadFile(profile)
 	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
 		return false, "", existed, mode, apperrors.New(apperrors.E5009, "shell rc cannot be read").WithCause(readErr.Error())
@@ -244,7 +245,7 @@ func parseShellRCMode(raw string) os.FileMode {
 }
 
 func updateShellRCWithPrefix(profile, body, desired, journalDir string, details map[string]string, prefix string) error {
-	if err := os.MkdirAll(journalDir, 0o755); err != nil {
+	if err := os.MkdirAll(journalDir, 0o750); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc backup directory cannot be created").WithCause(err.Error())
 	}
 	backup, err := os.CreateTemp(journalDir, "profile-*.bak")
@@ -274,7 +275,7 @@ func updateShellRCWithPrefix(profile, body, desired, journalDir string, details 
 		}
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(profile), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(profile), 0o750); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc directory cannot be created").WithCause(err.Error())
 	}
 	mode := parseShellRCMode(details[prefix+"mode"])
@@ -291,6 +292,7 @@ func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) erro
 		}
 		return nil
 	}
+	// #nosec G304 -- reads journaled shell RC backup file during rollback
 	content, err := os.ReadFile(backup)
 	if err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc backup cannot be read").WithCause(err.Error())
@@ -298,7 +300,7 @@ func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) erro
 	if mode == 0 {
 		mode = 0o644
 	}
-	if err := os.MkdirAll(filepath.Dir(profile), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(profile), 0o750); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc directory cannot be created").WithCause(err.Error())
 	}
 	return writeFileAtomic(profile, content, mode)
@@ -308,7 +310,7 @@ func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) erro
 
 func writeShim(path, target string) error {
 	body := "#!/bin/sh\n" + shimMarker + "\nexec " + shellQuote(target) + " \"$@\"\n"
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return apperrors.New(apperrors.E6002, "shim directory cannot be created").WithCause(err.Error())
 	}
 	return writeFileAtomic(path, []byte(body), 0o755)

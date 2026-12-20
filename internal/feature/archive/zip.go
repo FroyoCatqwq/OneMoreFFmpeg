@@ -40,6 +40,7 @@ func extractZip(ctx context.Context, archivePath, destDir string, compressed int
 			return apperrors.New(apperrors.E5002, "archive exceeds extraction size limit").
 				WithDetails(map[string]any{"entry": entry.Name, "limit": maxTotal})
 		}
+		// #nosec G115 -- entry.UncompressedSize64 is bounded by maxTotal (int64) check above
 		declared += int64(entry.UncompressedSize64)
 	}
 	globalCap := globalExpansionCap(compressed)

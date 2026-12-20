@@ -55,6 +55,7 @@ func readManagedWindowsCmdShim(shimPath string) ([]byte, bool) {
 	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 4096 {
 		return nil, false
 	}
+	// #nosec G304 -- inspects managed alias shim file for marker verification
 	f, err := os.Open(shimPath)
 	if err != nil {
 		return nil, false

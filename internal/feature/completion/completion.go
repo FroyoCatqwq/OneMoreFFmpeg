@@ -171,6 +171,7 @@ func applyCompletionConfig(opts InstallOptions, add bool) (InstallResult, error)
 		ReloadHint:   reloadHint(shell, targetPath),
 	}
 
+	// #nosec G304 -- reads user shell completion profile resolved by shell detector
 	existingBytes, readErr := os.ReadFile(targetPath)
 	existed := true
 	mode := os.FileMode(0o644)

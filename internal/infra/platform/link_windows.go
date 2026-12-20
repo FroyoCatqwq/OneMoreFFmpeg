@@ -45,7 +45,7 @@ func createJunction(link, target string) error {
 	if err != nil {
 		return apperrors.New(apperrors.E5004, "junction path is invalid").WithCause(err.Error())
 	}
-	if err := os.Mkdir(link, 0o755); err != nil {
+	if err := os.Mkdir(link, 0o750); err != nil {
 		return apperrors.New(apperrors.E5004, "junction directory cannot be created").WithCause(err.Error())
 	}
 	cleanup := true
@@ -71,6 +71,11 @@ func createJunction(link, target string) error {
 		IsMountPoint: true,
 	})
 	var returned uint32
+	if len(buffer) > maxReparseBufferSize {
+		_ = windows.CloseHandle(handle)
+		return apperrors.New(apperrors.E5004, "junction reparse buffer exceeds limit")
+	}
+	// #nosec G115 -- len(buffer) is bounded above by maxReparseBufferSize (16 KiB)
 	ioctlErr := windows.DeviceIoControl(handle, fsctlSetReparsePoint,
 		&buffer[0], uint32(len(buffer)), nil, 0, &returned, nil)
 	_ = windows.CloseHandle(handle)
@@ -112,7 +117,7 @@ func ReadLinkTarget(link string) (string, error) {
 	buf := make([]byte, maxReparseBufferSize)
 	var returned uint32
 	if err := windows.DeviceIoControl(handle, fsctlGetReparsePoint, nil, 0,
-		&buf[0], uint32(len(buf)), &returned, nil); err != nil {
+		&buf[0], uint32(maxReparseBufferSize), &returned, nil); err != nil {
 		return os.Readlink(link)
 	}
 	rp, err := winio.DecodeReparsePoint(buf[:returned])

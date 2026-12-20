@@ -77,8 +77,8 @@ func (r Result) Summary() string {
 	return fmt.Sprintf(
 		"exit=%d stdout=%s stderr=%s duration=%dms truncated=%t",
 		r.ExitCode,
-		humanize.Bytes(uint64(r.StdoutTotalBytes)),
-		humanize.Bytes(uint64(r.StderrTotalBytes)),
+		humanize.Bytes(uint64(max(r.StdoutTotalBytes, 0))),
+		humanize.Bytes(uint64(max(r.StderrTotalBytes, 0))),
 		r.DurationMs,
 		r.Truncated,
 	)
@@ -188,6 +188,7 @@ func (r Runner) Run(ctx context.Context, executable string, args ...string) (Res
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	// #nosec G204 -- invokes validated ffmpeg/ffprobe executable with explicit argv (no shell)
 	cmd := exec.CommandContext(runCtx, executable, args...)
 	configureProcess(cmd)
 	cmd.WaitDelay = waitDelay

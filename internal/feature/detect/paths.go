@@ -55,10 +55,12 @@ func resolveManagedShimDir(dir string) string {
 		return ""
 	}
 	shimPath := filepath.Join(dir, "ffmpeg")
+	// #nosec G703 -- read-only Lstat of candidate managed shim in PATH directory
 	info, err := os.Lstat(shimPath)
 	if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() == 0 || info.Size() > 4096 {
 		return ""
 	}
+	// #nosec G304,G703 -- reads bounded (<=4 KiB) regular shim file verified by Lstat above
 	raw, err := os.ReadFile(shimPath)
 	if err != nil {
 		return ""
@@ -152,6 +154,7 @@ func resolveDirs(raw string) ([]string, error) {
 	if real, err := resolvePathChain(abs); err == nil {
 		abs = real
 	}
+	// #nosec G703 -- read-only Stat of user/PATH-supplied ffmpeg directory after filepath.Abs
 	fi, err := os.Stat(abs)
 	if err != nil {
 		return nil, err
@@ -161,6 +164,7 @@ func resolveDirs(raw string) ([]string, error) {
 	}
 	dirs := []string{abs}
 	binDir := filepath.Join(abs, "bin")
+	// #nosec G703 -- read-only Stat of bin subdirectory under validated candidate root
 	if binInfo, err := os.Stat(binDir); err == nil && binInfo.IsDir() {
 		dirs = append(dirs, binDir)
 	}
@@ -179,6 +183,7 @@ func binaryNames(base string) []string {
 func findBinary(dir, base string) string {
 	for _, name := range binaryNames(base) {
 		path := filepath.Join(dir, name)
+		// #nosec G703 -- read-only Stat of candidate ffmpeg/ffprobe binary in search directory
 		fi, err := os.Stat(path)
 		if err != nil || fi.IsDir() {
 			continue
@@ -209,6 +214,7 @@ func isExecutable(path string, fi os.FileInfo) bool {
 // hashFile hashes a binary and stays responsive to cancellation so a stale
 // context cannot leave detection blocked on a large or network-bound file.
 func hashFile(ctx context.Context, path string) (string, error) {
+	// #nosec G304 -- read-only header inspection of discovered executable candidate
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err

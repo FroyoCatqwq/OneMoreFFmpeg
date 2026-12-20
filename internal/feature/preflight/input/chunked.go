@@ -26,12 +26,14 @@ func CopyFileChunked(ctx context.Context, srcPath, dstPath string, totalSize, ch
 	if chunkTimeout <= 0 {
 		chunkTimeout = DefaultSMBChunkTimeout
 	}
+	// #nosec G304 -- opens user-supplied media input for chunked local staging
 	src, err := os.Open(srcPath)
 	if err != nil {
 		return 0, 0, err
 	}
 	defer func() { _ = src.Close() }()
 
+	// #nosec G304 -- creates private (0o600) staged copy in preflight temp directory
 	dst, err := os.OpenFile(dstPath, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o600)
 	if err != nil {
 		return 0, 0, err
@@ -144,6 +146,7 @@ func readFullAt(r io.ReaderAt, buf []byte, off int64) (int, error) {
 
 // VerifyFileHeadTailChunks verifies head and tail readability of a media file.
 func VerifyFileHeadTailChunks(path string, totalSize, chunkSize int64) (int, int64, error) {
+	// #nosec G304 -- opens user-supplied media file for chunked read-throughput probe
 	f, err := os.Open(path)
 	if err != nil {
 		return 0, 0, err

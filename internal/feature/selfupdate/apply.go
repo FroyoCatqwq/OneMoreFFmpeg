@@ -51,7 +51,7 @@ func (o Options) Apply(ctx context.Context, u *Update) error {
 	}
 	defer unlock()
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return apperrors.New(apperrors.E5009, "cannot create update staging directory").WithCause(err.Error())
 	}
 

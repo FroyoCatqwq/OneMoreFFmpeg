@@ -2,6 +2,7 @@ package completion
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -112,7 +113,11 @@ func DetectShell(opts DetectOptions) (DetectResult, error) {
 func readAncestorProcesses() []string {
 	const maxHops = 8
 	out := make([]string, 0, maxHops)
-	pid := int32(os.Getppid())
+	ppid := os.Getppid()
+	if ppid <= 0 || ppid > math.MaxInt32 {
+		return nil
+	}
+	pid := int32(ppid)
 	seen := make(map[int32]struct{}, maxHops)
 	for i := 0; i < maxHops && pid > 0; i++ {
 		if _, dup := seen[pid]; dup {

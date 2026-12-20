@@ -43,8 +43,9 @@ func probeNVMLWithLookup(libName string, lookup symbolLookup) (model.RuntimeProb
 	if verSym, err := lookup("nvmlSystemGetDriverVersion"); err == nil {
 		var getVer func(*byte, uint32) uint32
 		purego.RegisterFunc(&getVer, verSym)
-		buf := make([]byte, 96)
-		if getVer(&buf[0], uint32(len(buf))) == 0 {
+		const driverBufLen uint32 = 96
+		buf := make([]byte, driverBufLen)
+		if getVer(&buf[0], driverBufLen) == 0 {
 			driverVer = cString(buf)
 			probe.Version = driverVer
 		}
@@ -73,9 +74,10 @@ func probeNVMLWithLookup(libName string, lookup symbolLookup) (model.RuntimeProb
 				if getByIdx(i, &devHandle) != 0 {
 					continue
 				}
-				nameBuf := make([]byte, 128)
+				const nameBufLen uint32 = 128
+				nameBuf := make([]byte, nameBufLen)
 				name := ""
-				if getName(devHandle, &nameBuf[0], uint32(len(nameBuf))) == 0 {
+				if getName(devHandle, &nameBuf[0], nameBufLen) == 0 {
 					name = cString(nameBuf)
 				}
 				var vramMB uint64

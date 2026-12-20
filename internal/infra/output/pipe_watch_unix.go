@@ -5,6 +5,7 @@ package output
 import (
 	"context"
 	"io"
+	"math"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -28,7 +29,11 @@ func WatchStdoutPipe(ctx context.Context, w io.Writer) (context.Context, func() 
 	if err != nil || fi.Mode()&os.ModeNamedPipe == 0 {
 		return ctx, neverClosed, noopStop
 	}
-	fd := int32(file.Fd())
+	rawFd := file.Fd()
+	if rawFd > math.MaxInt32 {
+		return ctx, neverClosed, noopStop
+	}
+	fd := int32(rawFd)
 	if fd < 0 {
 		return ctx, neverClosed, noopStop
 	}

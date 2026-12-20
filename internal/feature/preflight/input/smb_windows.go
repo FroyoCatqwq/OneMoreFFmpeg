@@ -173,8 +173,9 @@ func wnetGetConnection(localDrive string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	buf := make([]uint16, 512)
-	size := uint32(len(buf))
+	const wnetBufLen uint32 = 512
+	buf := make([]uint16, wnetBufLen)
+	size := wnetBufLen
 	r1, _, _ := procWNetGetConnectionW.Call(
 		uintptr(unsafe.Pointer(localPtr)),
 		uintptr(unsafe.Pointer(&buf[0])),

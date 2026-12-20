@@ -70,7 +70,7 @@ func Write(dir string, record Record) error {
 	if err := validateID(record.ID); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return apperrors.New(apperrors.E6005, "journal directory cannot be created").WithCause(err.Error())
 	}
 	record.Schema = Schema
@@ -101,6 +101,7 @@ func Read(dir, id string) (Record, error) {
 	if err := validateID(id); err != nil {
 		return Record{}, err
 	}
+	// #nosec G304 -- reads journal record by validated ID inside managed data-root
 	payload, err := os.ReadFile(filepath.Join(dir, id+".json"))
 	if err != nil {
 		return Record{}, apperrors.New(apperrors.E6005, "journal cannot be read").WithCause(err.Error())
@@ -130,6 +131,7 @@ func List(dir string) ([]Record, error) {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
 			continue
 		}
+		// #nosec G304 -- reads enumerated journal entry inside managed data-root/journals
 		payload, err := os.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			return nil, apperrors.New(apperrors.E6005, "journal record cannot be read").

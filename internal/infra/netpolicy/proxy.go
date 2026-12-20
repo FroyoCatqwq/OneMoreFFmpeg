@@ -116,6 +116,7 @@ func ApplyCAPath(tr *http.Transport, caPath string) error {
 	if tr == nil || trimmed == "" {
 		return nil
 	}
+	// #nosec G304 -- loads user-configured custom CA bundle PEM from SSL_CERT_FILE/flag
 	pemBytes, err := os.ReadFile(trimmed)
 	if err != nil {
 		return apperrors.New(apperrors.E7007, "CA file cannot be read").WithCause(err.Error())

@@ -145,6 +145,7 @@ func downloadCommand() *urfave.Command {
 }
 
 func loadReleaseFile(path string) (model.Release, error) {
+	// #nosec G304 -- reads local release/asset metadata file specified by download CLI
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return model.Release{}, apperrors.New(apperrors.E7007, "release file cannot be read").WithCause(err.Error())

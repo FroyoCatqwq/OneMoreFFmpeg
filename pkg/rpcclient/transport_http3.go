@@ -291,6 +291,7 @@ func buildClientTLSConfig(opts TransportOptions) (*tls.Config, error) {
 		cfg.InsecureSkipVerify = true //nolint:gosec // Explicit caller opt-in (--tls-insecure-skip-verify) for local self-signed testing.
 	}
 	if caFile := strings.TrimSpace(opts.CAFile); caFile != "" {
+		// #nosec G304 -- loads user-configured TLS CA certificate for RPC client
 		pemBytes, err := os.ReadFile(caFile)
 		if err != nil {
 			return nil, fmt.Errorf("read CA certificate %s: %w", caFile, err)

@@ -97,6 +97,7 @@ func fingerprintInputFile(path string) (string, string) {
 		return fmt.Sprintf("input_stat=%d|%d", size, mtime), FingerprintStrengthStatOnly
 	}
 
+	// #nosec G304 -- reads user-supplied media file header for preflight cache fingerprint
 	f, err := os.Open(path)
 	if err != nil {
 		return fmt.Sprintf("input_stat=%d|%d", size, mtime), FingerprintStrengthStatOnly

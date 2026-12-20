@@ -46,11 +46,12 @@ linters:
       - path: internal/infra/platform/link_windows.go
         text: "CloseHandle"
         linters: [errcheck]
-      # OneMoreFFmpeg is a local CLI whose purpose is opening user paths and
-      # launching FFmpeg. These gosec rules flag that intended behavior or
-      # bounded Win32/permission patterns; all are manually reviewed.
-      - linters: [gosec]
-        text: "G103|G104|G115|G204|G301|G302|G304|G306|G702|G703"
+      # Win32 FFI files pass struct/buffer pointers to kernel32/dxgi/mpr/user32
+      # via unsafe.Pointer. Scoped strictly to these four Windows FFI files so
+      # any unsafe call elsewhere in the repository is flagged by gosec G103.
+      - path: ^(internal/feature/hardware/probe_windows\.go|internal/feature/preflight/input/smb_windows\.go|internal/infra/output/pipe_watch_windows\.go|internal/infra/platform/notify_windows\.go)$
+        linters: [gosec]
+        text: "G103:"
 formatters:
   enable:
     - gofmt

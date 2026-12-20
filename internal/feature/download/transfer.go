@@ -209,7 +209,8 @@ func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expect
 	} else {
 		openFlags |= os.O_TRUNC
 	}
-	tmp, err := os.OpenFile(partPath, openFlags, 0o644)
+	// #nosec G304 -- opens .part download staging file under validated download directory
+	tmp, err := os.OpenFile(partPath, openFlags, 0o600)
 	if err != nil {
 		return apperrors.New(apperrors.E4005, "cannot open temporary file").WithCause(err.Error())
 	}
@@ -302,7 +303,7 @@ func (d *Downloader) downloadOnce(ctx context.Context, rawURL, finalPath, expect
 }
 
 func commitPartial(partPath, finalPath string) error {
-	_ = os.Chmod(partPath, 0o644)
+	_ = os.Chmod(partPath, 0o600)
 	if err := commitFile(partPath, finalPath); err != nil {
 		_ = os.Remove(partPath)
 		return apperrors.New(apperrors.E4005, "cannot commit downloaded file").WithCause(err.Error())

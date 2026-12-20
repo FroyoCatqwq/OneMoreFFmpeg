@@ -15,7 +15,7 @@ import (
 	"github.com/vbauerster/mpb/v8/decor"
 )
 
-func humanBytes(n int64) string { return humanize.Bytes(uint64(n)) }
+func humanBytes(n int64) string { return humanize.Bytes(uint64(max(n, 0))) }
 
 // Progress reports byte-transfer progress. The terminal states are distinct:
 // a failed or aborted transfer must never render as 100%/complete. All methods

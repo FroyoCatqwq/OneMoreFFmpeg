@@ -207,6 +207,7 @@ func ListManagedInstallations(dataRoot string) ([]ManagedInstallation, error) {
 
 // InspectManagedInstallation reads install.json for a single managed root.
 func InspectManagedInstallation(dataRoot, rootDir string) (ManagedInstallation, bool) {
+	// #nosec G304 -- reads install.json metadata under managed data-root directory
 	raw, err := os.ReadFile(filepath.Join(rootDir, "install.json"))
 	if err != nil {
 		return ManagedInstallation{}, false
@@ -299,6 +300,7 @@ func buildManagedInstallation(rootDir string, raw []byte, currentTarget string) 
 }
 
 func hashFileForManaged(path string) (string, error) {
+	// #nosec G304 -- opens managed ffmpeg binary path for SHA-256 verification
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err

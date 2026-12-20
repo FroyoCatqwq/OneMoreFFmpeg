@@ -256,6 +256,7 @@ func resolveInstallArchive(ctx context.Context, req InstallRequest) (string, map
 }
 
 func verifyArchive(ctx context.Context, path, expected string) error {
+	// #nosec G304 -- computes SHA-256 of local archive path supplied by install flow
 	file, err := os.Open(path)
 	if err != nil {
 		return apperrors.New(apperrors.E7007, "archive file cannot be read").WithCause(err.Error())

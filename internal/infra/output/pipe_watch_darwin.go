@@ -68,7 +68,7 @@ func WatchStdoutPipe(ctx context.Context, w io.Writer) (context.Context, func() 
 		}
 		if events[0].Flags&unix.EV_ERROR != 0 {
 			_ = unix.Close(kq)
-			if unix.Errno(events[0].Data) == unix.EPIPE {
+			if events[0].Data == int64(unix.EPIPE) {
 				watchCtx, cancel := context.WithCancel(ctx)
 				cancel()
 				return watchCtx, func() bool { return true }, noopStop

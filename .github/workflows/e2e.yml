@@ -76,6 +76,90 @@ jobs:
       - name: code health & license compliance gate
         run: go test -v ./internal/core/contracts -run "TestCodeHealth|TestThirdPartyNoticesMatchesGoMod"
 
+      - name: security exclusion inventory (gosec & #nosec)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          from pathlib import Path
+
+          nosec_re = re.compile(r"//\s*#nosec\s+([A-Z0-9,]+)(?:\s+--\s+(.+))?$")
+          entries = []
+          missing_reason = []
+          for root in ("cmd", "internal", "pkg"):
+              for path in sorted(Path(root).rglob("*.go")):
+                  if path.name.endswith("_test.go") or "internal/testutil" in path.as_posix():
+                      continue
+                  for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                      if "#nosec" not in line:
+                          continue
+                      m = nosec_re.search(line.strip())
+                      if not m or not m.group(2) or not m.group(2).strip():
+                          missing_reason.append(f"{path.as_posix()}:{lineno}: {line.strip()}")
+                      else:
+                          entries.append((path.as_posix(), lineno, m.group(1), m.group(2).strip()))
+
+          print(f"=== Security Exclusion Inventory ({len(entries)} #nosec annotations) ===")
+          for fp, ln, rules, reason in entries:
+              print(f"  {fp}:{ln} [{rules}] -- {reason}")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"### Security Exclusion Inventory (`#nosec`: {len(entries)})\n\n")
+                  fh.write("| File | Line | Rule(s) | Justification |\n| --- | --- | --- | --- |\n")
+                  for fp, ln, rules, reason in entries:
+                      fh.write(f"| `{fp}` | {ln} | `{rules}` | {reason} |\n")
+
+          if missing_reason:
+              print("ERROR: #nosec directive(s) missing '-- <reason>' justification:", file=sys.stderr)
+              for item in missing_reason:
+                  print(f"  {item}", file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Docker context & .dockerignore hygiene check
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import subprocess, sys
+          from pathlib import Path
+
+          ignore_lines = [
+              line.strip()
+              for line in Path(".dockerignore").read_text(encoding="utf-8").splitlines()
+              if line.strip() and not line.strip().startswith("#")
+          ]
+          if "tests/e2e/results/" in ignore_lines:
+              print("ERROR: stale typo 'tests/e2e/results/' found in .dockerignore", file=sys.stderr)
+              sys.exit(1)
+
+          required = [
+              ".git/",
+              "dist/",
+              "site/",
+              ".venv/",
+              "**/__pycache__/",
+              "**/.pytest_cache/",
+              "test/e2e/results/",
+          ]
+          missing = [pat for pat in required if pat not in ignore_lines]
+          if missing:
+              print(f"ERROR: .dockerignore missing required patterns: {missing}", file=sys.stderr)
+              sys.exit(1)
+
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          forbidden_prefixes = ("test/e2e/results/", "dist/", "site/", ".venv/", "out/", "publish/")
+          leaked = [
+              f for f in tracked
+              if f.startswith(forbidden_prefixes) or f.endswith((".pyc", ".exe", ".dll", ".so", ".dylib"))
+          ]
+          if leaked:
+              print(f"ERROR: generated artifacts tracked in git (would enter Docker context): {leaked}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Docker context hygiene OK ({len(ignore_lines)} .dockerignore rules, 0 leaked artifacts).")
+          PY
+
   quality:
     name: go tests & supply-chain
     runs-on: ubuntu-latest

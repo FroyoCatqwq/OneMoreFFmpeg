@@ -123,6 +123,7 @@ func pathContainsCurrent(environment []string, dataRoot string) bool {
 		if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 4096 {
 			continue
 		}
+		// #nosec G304 -- reads managed POSIX shim to inspect active target path
 		raw, err := os.ReadFile(shimPath)
 		if err == nil && string(raw) == wantShim {
 			return true

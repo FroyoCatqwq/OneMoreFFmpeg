@@ -159,7 +159,7 @@ func (d *Downloader) Fetch(ctx context.Context, release model.Release) (model.Ar
 	}
 	_, statErr := os.Stat(targetDir)
 	createdDir := errors.Is(statErr, os.ErrNotExist)
-	if err := os.MkdirAll(targetDir, 0o755); err != nil {
+	if err := os.MkdirAll(targetDir, 0o750); err != nil {
 		return model.Artifact{}, apperrors.New(apperrors.E4005, "cannot create download directory").WithCause(err.Error())
 	}
 

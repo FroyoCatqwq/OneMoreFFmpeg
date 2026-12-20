@@ -72,6 +72,7 @@ func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) 
 		var body []byte
 		managed := false
 		if lstatErr == nil && !info.IsDir() && info.Mode()&os.ModeSymlink == 0 && info.Size() <= 4096 {
+			// #nosec G304 -- inspects existing POSIX shim file to verify managed marker
 			if f, openErr := os.Open(shim); openErr == nil {
 				raw, readErr := io.ReadAll(io.LimitReader(f, 4097))
 				_ = f.Close()

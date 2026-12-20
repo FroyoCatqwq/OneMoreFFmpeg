@@ -52,6 +52,7 @@ func inspectPartial(finalPath, expectedSHA string, maxBytes int64) partialState 
 		cleanupPartial(finalPath)
 		return partialState{}
 	}
+	// #nosec G304 -- reads .omfmeta partial-download sidecar in download directory
 	raw, err := os.ReadFile(metaPath)
 	if err != nil {
 		// Legacy or orphaned .part without matching SHA metadata: start clean.

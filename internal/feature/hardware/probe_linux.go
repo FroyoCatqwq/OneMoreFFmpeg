@@ -262,6 +262,7 @@ func probeLinuxVulkan() model.RuntimeProbe {
 }
 
 func readTrimmed(path string) string {
+	// #nosec G304 -- reads Linux sysfs/procfs hardware attribute under /sys or /proc
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return ""

@@ -52,7 +52,7 @@ func FilePathWithTimeout(lockFilePath string, wait time.Duration) (func(), error
 // it. The lock file's contents are never read or written: correctness comes
 // entirely from the OS lock identity.
 func acquire(path string, wait time.Duration) (func(), error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, apperrors.New(apperrors.E6009, "cannot create transaction lock directory").WithCause(err.Error())
 	}
 	// Refuse a pre-existing symlink at the lock path: flock would follow it and

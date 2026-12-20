@@ -28,7 +28,7 @@ type stagedArchives struct {
 
 func stageAndVerifyArchives(ctx context.Context, opts Options, journalID string) (stagedArchives, func(), error) {
 	tmpRoot := filepath.Join(opts.DataRoot, "tmp")
-	if err := os.MkdirAll(tmpRoot, 0o755); err != nil {
+	if err := os.MkdirAll(tmpRoot, 0o750); err != nil {
 		return stagedArchives{}, nil, apperrors.New(apperrors.E5009, "temporary install directory cannot be created").WithCause(err.Error())
 	}
 
@@ -181,7 +181,7 @@ func beginInstallTransaction(opts Options, targetDir, journalID string) (*instal
 		if quarantine != "" && quarantineOriginal != "" {
 			if _, statErr := os.Stat(quarantineOriginal); errors.Is(statErr, os.ErrNotExist) {
 				if _, qErr := os.Stat(quarantine); qErr == nil {
-					_ = os.MkdirAll(filepath.Dir(quarantineOriginal), 0o755)
+					_ = os.MkdirAll(filepath.Dir(quarantineOriginal), 0o750)
 					_ = platform.RenamePath(quarantine, quarantineOriginal)
 				}
 			}
@@ -203,7 +203,7 @@ func (tx *installTransaction) restoreOnFailure() {
 	if tx.quarantine != "" {
 		if _, err := os.Stat(tx.restoreTarget); errors.Is(err, os.ErrNotExist) {
 			if _, qErr := os.Stat(tx.quarantine); qErr == nil {
-				_ = os.MkdirAll(filepath.Dir(tx.restoreTarget), 0o755)
+				_ = os.MkdirAll(filepath.Dir(tx.restoreTarget), 0o750)
 				_ = platform.RenamePath(tx.quarantine, tx.restoreTarget)
 			}
 		}
@@ -241,7 +241,7 @@ func extractAndPrepareStage(ctx context.Context, in stagePrepareInput) (string, 
 	searchRoots := make([]string, 0, 1+len(staged.companions))
 	for _, comp := range staged.companions {
 		compExtract := filepath.Join(tempDir, "companion-"+safeComponent(comp.name))
-		if err := os.MkdirAll(compExtract, 0o755); err != nil {
+		if err := os.MkdirAll(compExtract, 0o750); err != nil {
 			return "", model.InstallData{}, apperrors.New(apperrors.E5009, "companion extract directory cannot be created").WithCause(err.Error())
 		}
 		if err := extractArchiveWithProgress(ctx, comp.privatePath, comp.displayName, compExtract, opts.Progress); err != nil {
@@ -256,7 +256,7 @@ func extractAndPrepareStage(ctx context.Context, in stagePrepareInput) (string, 
 	searchRoots = append([]string{binDir}, searchRoots...)
 
 	stage := filepath.Join(tempDir, "stage")
-	if err := os.MkdirAll(filepath.Join(stage, "bin"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(stage, "bin"), 0o750); err != nil {
 		return "", model.InstallData{}, apperrors.New(apperrors.E5009, "staging directory cannot be created").WithCause(err.Error())
 	}
 	stagedBins := make(map[string]string, 3)

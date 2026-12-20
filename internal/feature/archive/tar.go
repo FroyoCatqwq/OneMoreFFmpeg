@@ -70,6 +70,7 @@ func openTarStream(src io.Reader, format string) (io.Reader, func(), error) {
 }
 
 func extractTar(ctx context.Context, archivePath, destDir, format string, compressed int64, onProgress ProgressFunc) error {
+	// #nosec G304 -- opens downloaded or user-supplied tar archive for validated extraction
 	file, err := os.Open(archivePath)
 	if err != nil {
 		return apperrors.New(apperrors.E5001, "archive cannot be opened").WithCause(err.Error())
@@ -166,7 +167,7 @@ func extractTar(ctx context.Context, archivePath, destDir, format string, compre
 			if budgetErr != nil {
 				return budgetErr
 			}
-			written, writeErr := writeFileInRootBuf(destRoot, cleanRel, tarReader, os.FileMode(header.Mode).Perm(), limit, copyBuf)
+			written, writeErr := writeFileInRootBuf(destRoot, cleanRel, tarReader, os.FileMode(header.Mode&0o777), limit, copyBuf)
 			total += written
 			if writeErr != nil {
 				return writeErr

@@ -105,6 +105,7 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 		}, nil
 	}
 
+	// #nosec G301 -- system binary directory (e.g. /usr/local/bin) must remain 0o755
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return nil, apperrors.New(apperrors.E6003, "cannot prepare system target directory").
 			WithDetails(map[string]any{"target_dir": targetDir}).WithCause(err.Error())
@@ -117,7 +118,7 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 	journalID := journal.NewID()
 	journalDir := filepath.Join(opts.DataRoot, "journals")
 	backupDir := filepath.Join(opts.DataRoot, "backups", "system-overwrite-"+journalID)
-	if err := os.MkdirAll(backupDir, 0o755); err != nil {
+	if err := os.MkdirAll(backupDir, 0o750); err != nil {
 		return nil, apperrors.New(apperrors.E5009, "cannot create system overwrite backup directory").WithCause(err.Error())
 	}
 
@@ -262,6 +263,7 @@ func isProtectedSystemBinDir(dir string) bool {
 }
 
 func copyFileExact(src, dst string, mode os.FileMode) error {
+	// #nosec G304 -- opens validated source binary for authorized system-overwrite copy
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -270,6 +272,7 @@ func copyFileExact(src, dst string, mode os.FileMode) error {
 	if mode == 0 {
 		mode = 0o755
 	}
+	// #nosec G304 -- writes authorized system-overwrite target binary with explicit mode
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 	if err != nil {
 		return err
@@ -299,6 +302,7 @@ func copyBinaryAtomically(src, dst string) error {
 		}
 	}()
 
+	// #nosec G304 -- opens binary path to compute SHA-256 before/after system overwrite
 	in, err := os.Open(src)
 	if err != nil {
 		_ = tmp.Close()

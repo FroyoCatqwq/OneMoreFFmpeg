@@ -20,6 +20,7 @@ type customFile struct {
 
 // LoadCustomFile reads providers.toml; a missing file yields no entries.
 func LoadCustomFile(path string) ([]Custom, error) {
+	// #nosec G304 -- reads providers.json store inside managed data-root
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -83,7 +84,7 @@ func AddAndSaveCustomFile(path string, entry Custom) ([]Custom, error) {
 
 func saveCustomFileNoLock(path string, entries []Custom) error {
 	directory := filepath.Dir(path)
-	if err := os.MkdirAll(directory, 0o755); err != nil {
+	if err := os.MkdirAll(directory, 0o750); err != nil {
 		return apperrors.New(apperrors.E7007, "cannot create provider directory").WithCause(err.Error())
 	}
 	normalized := make([]Custom, 0, len(entries))
@@ -112,7 +113,7 @@ func saveCustomFileNoLock(path string, entries []Custom) error {
 		_ = os.Remove(tmpPath)
 		return apperrors.New(apperrors.E7007, "cannot close providers temp file").WithCause(err.Error())
 	}
-	_ = os.Chmod(tmpPath, 0o644)
+	_ = os.Chmod(tmpPath, 0o600)
 	if err := commitProvidersFile(tmpPath, path); err != nil {
 		_ = os.Remove(tmpPath)
 		return apperrors.New(apperrors.E7007, "cannot commit providers file").WithCause(err.Error())

@@ -26,6 +26,7 @@ func InspectCurrent(dataRoot string) (string, string) {
 			return modelLinkKind(platform.LinkKindAt(current)), target
 		}
 	}
+	// #nosec G304 -- reads current.pointer fallback file inside managed data-root
 	if body, err := os.ReadFile(filepath.Join(dataRoot, "current.pointer")); err == nil {
 		return model.CurrentPointerFile, strings.TrimSpace(string(body))
 	}
@@ -96,7 +97,7 @@ func switchCurrent(dataRoot, target string) (string, error) {
 	if removeErr := platform.RemoveLink(current); removeErr != nil {
 		return "", apperrors.New(apperrors.E5004, "broken current pointer cannot be removed").WithCause(removeErr.Error())
 	}
-	if writeErr := os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte(target+"\n"), 0o644); writeErr != nil {
+	if writeErr := os.WriteFile(filepath.Join(dataRoot, "current.pointer"), []byte(target+"\n"), 0o600); writeErr != nil {
 		// v0.6.x: this used to report err (the ReplaceLink failure) instead of
 		// the write failure, so the diagnostic pointed at the wrong operation.
 		return "", apperrors.New(apperrors.E5004, "current pointer cannot be written").WithCause(writeErr.Error())

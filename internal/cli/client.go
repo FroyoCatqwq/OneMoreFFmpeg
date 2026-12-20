@@ -217,6 +217,7 @@ func loadClientCallParams(ctx context.Context, cmd *urfave.Command) (any, error)
 		if info.Size() > maxClientParamsBytes {
 			return nil, apperrors.New(apperrors.E7005, fmt.Sprintf("--params-file exceeds %d bytes", maxClientParamsBytes))
 		}
+		// #nosec G304 -- reads user-specified --params-file JSON payload for RPC call
 		b, err := os.ReadFile(paramsFile)
 		if err != nil {
 			return nil, apperrors.New(apperrors.E7005, "failed to read --params-file").WithCause(err.Error())

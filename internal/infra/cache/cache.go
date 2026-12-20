@@ -79,7 +79,7 @@ func New[K comparable, V any](opts Options) (*Store[K, V], error) {
 		maxDecompressed = DefaultMaxDecompressedBytes
 	}
 	if opts.Dir != "" {
-		if err := os.MkdirAll(opts.Dir, 0o755); err != nil {
+		if err := os.MkdirAll(opts.Dir, 0o750); err != nil {
 			return nil, fmt.Errorf("cache directory: %w", err)
 		}
 	}

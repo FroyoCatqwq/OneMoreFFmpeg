@@ -178,6 +178,7 @@ func EvaluateSMBHealth(rttsMs []float64, failedSamples int, throughputMBps float
 // it runs N bounded ReadAt latency/jitter samples (detecting drops/stalls) plus
 // a small sequential read to measure effective throughput.
 func CheckSMBNetworkHealth(ctx context.Context, path string, totalSize int64, cfg SMBHealthConfig) (model.PreflightSMBHealth, error) {
+	// #nosec G304 -- opens user-supplied SMB/network media file for latency probe
 	f, err := os.Open(path)
 	if err != nil {
 		return model.PreflightSMBHealth{}, apperrors.New(apperrors.E1004, "SMB network health check could not open input file").

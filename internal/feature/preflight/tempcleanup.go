@@ -34,7 +34,7 @@ func createProbeTempDir(opts Options, prefix string) (string, error) {
 	}
 	var lastErr error
 	for _, base := range fallbacks {
-		if err := os.MkdirAll(base, 0o755); err != nil {
+		if err := os.MkdirAll(base, 0o750); err != nil {
 			lastErr = err
 			continue
 		}

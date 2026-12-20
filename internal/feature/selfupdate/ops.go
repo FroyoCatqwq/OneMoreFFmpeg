@@ -33,6 +33,8 @@ func (realFileOps) Remove(path string) error              { return os.Remove(pat
 func (realFileOps) WriteFile(path string, data []byte, perm os.FileMode) error {
 	return os.WriteFile(path, data, perm)
 }
+
+// #nosec G304 -- realFileOps adapter reads selfupdate target/checksum paths
 func (realFileOps) ReadFile(path string) ([]byte, error) { return os.ReadFile(path) }
 
 // updateState is a small journal of the self-update transaction. It is written

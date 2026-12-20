@@ -63,6 +63,7 @@ func installationIDFor(binaries model.InstallBinaries) string {
 }
 
 func checksumFile(ctx context.Context, path string) (string, error) {
+	// #nosec G304 -- opens installed binary path to compute verification SHA-256
 	file, err := os.Open(path)
 	if err != nil {
 		return "", apperrors.New(apperrors.E5009, "binary cannot be read").WithCause(err.Error())
@@ -174,6 +175,7 @@ func copyDocs(sourceRoot, stage string) {
 }
 
 func copyFileWithMode(source, destination string, executable bool) error {
+	// #nosec G304 -- opens validated staged binary source during install copy
 	in, err := os.Open(source)
 	if err != nil {
 		return apperrors.New(apperrors.E5009, "archive binary cannot be read").WithCause(err.Error())
@@ -188,6 +190,7 @@ func copyFileWithMode(source, destination string, executable bool) error {
 	if executable {
 		mode |= 0o111
 	}
+	// #nosec G304 -- creates exclusive destination file inside managed install dir
 	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return apperrors.New(apperrors.E5009, "archive binary cannot be written").WithCause(err.Error())
@@ -210,11 +213,13 @@ func copyFileWithMode(source, destination string, executable bool) error {
 // computing its SHA-256 in a single streaming pass so the exact bytes written
 // to the private archive copy are verified without double-reading disk.
 func copyAndHashFile(ctx context.Context, source, destination string) (string, error) {
+	// #nosec G304 -- opens managed binary source for atomic copy
 	in, err := os.Open(source)
 	if err != nil {
 		return "", apperrors.New(apperrors.E5009, "archive cannot be read").WithCause(err.Error())
 	}
 	defer in.Close()
+	// #nosec G304 -- creates exclusive private (0o600) staging file inside managed dir
 	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return "", apperrors.New(apperrors.E5009, "private archive copy cannot be created").WithCause(err.Error())
