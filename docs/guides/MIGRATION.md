@@ -46,9 +46,12 @@ ffmpeg -version && omf doctor
 
 ## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre10`）迁移要点
 
-> **升级与冻结提醒**：`v1.4` 包含不兼容的契约与配置变更；自 **`v1.4.0-pre10`** 起至正式版**大功能冻结**，后续仅做测试与 Bug 修复。
-> 从 `v1.3.x` 升级时，请更新二进制并运行一次 `one-more-ffmpeg doctor` 与 `one-more-ffmpeg capabilities --refresh`。
-> `stable` 分支仍停留在 `v1.3.5`。
+> **升级与冻结提醒（必读）**：
+> - **大功能冻结**：自 **`v1.4.0-pre10`** 起至正式版，大特性与大功能正式冻结，后续仅做测试与 Bug 修复；`stable` 分支仍停留在 `v1.3.5`。
+> - **彻底清理旧数据目录**：从 **`v1.3.x` 或更早版本**升级/重装到 `v1.4` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**，避免旧版 `config.toml`、旧版缓存或历史状态残留导致异常：
+>   1. 用旧版执行 `omf one-uninstall` 与 `omf completion uninstall`；
+>   2. **彻底删除数据目录**：Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux/macOS 删除 `~/.local/share/onemoreffmpeg`（或 `$XDG_DATA_HOME/onemoreffmpeg`），若设置了 `ONE_MORE_FFMPEG_HOME` 则删除对应目录；
+>   3. 重新下载 `v1.4` 二进制并执行 `one-install` 与 `doctor`。
 
 - **重新安装与更新**
   下载最新 `v1.4` 预览版对应平台二进制，或在已有版本上运行 `one-more-ffmpeg update --prerelease --apply`。

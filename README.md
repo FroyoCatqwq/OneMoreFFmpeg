@@ -9,6 +9,8 @@
 - **变更与下载**：[`更新日志`](docs/releases/CHANGELOG.md) · [在线文档站](https://froyocatqwq.github.io/OneMoreFFmpeg/) · [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases)
 
 > **重要公告（Feature Freeze）**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，`v1.4` 系列的**大特性与大功能正式冻结**。后续所有 `v1.4.0-pre*` 预览版将专注于反复实机测试、漏洞修复、Bug 修复与文档打磨，不再引入新的大功能。
+>
+> **`v1.3` 及更早版本升级必读**：`v1.4` 包含不兼容的契约、配置与缓存变更。从 `v1.3.x` 或更早版本升级/重新安装到 `v1.4` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`；如设置了 `ONE_MORE_FFMPEG_HOME` 则清理对应目录），再重新安装 `v1.4`。详见 [`MIGRATION.md`](docs/guides/MIGRATION.md)。
 
 | 项目 | 说明 |
 |---|---|

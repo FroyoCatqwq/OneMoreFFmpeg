@@ -7,6 +7,8 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 
 > **大功能冻结公告**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，大特性与大功能正式冻结；接下来专注于反复测试、安全加固与 Bug 修复。
+>
+> **⚠️ v1.3 及更早版本升级/重装到 v1.4 必读**：不仅要卸载旧版，还**必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`），再重新安装 `v1.4`。
 
 文档按详略分为两类：
 
@@ -22,8 +24,8 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | [`guides/INSTALL.md`](guides/INSTALL.md) | 简明 | 四平台二进制下载、SHA-256 校验与自更新 |
 | [`guides/INTEGRATION.md`](guides/INTEGRATION.md) | 简明 | 外部程序调用 CLI 契约 v2 与 Connect-RPC v2（`[EXPERIMENTAL]`）规范 |
 | [`guides/MIGRATION.md`](guides/MIGRATION.md) | 简明 | 版本升级、目录布局与事务回滚速查 |
-| [`guides/HOWTO.md`](guides/HOWTO.md) | 详细 | 零基础分步教程：`one-install`、代理/镜像与排错 |
-| [`guides/USAGE.md`](guides/USAGE.md) | 详细 | 全命令完整使用手册（安装、能力查询、硬件画像、预检、RPC） |
+| [`guides/HOWTO.md`](guides/HOWTO.md) | 详细（分主题） | 零基础教程总览与 4 篇专题上手（[安装与环境](guides/howto/INSTALL_AND_ENV.md) · [渠道 Provider](guides/howto/PROVIDERS.md) · [能力与预检](guides/howto/CAPABILITIES_AND_PREFLIGHT.md) · [Serve 与 MCP](guides/howto/SERVE_AND_MCP.md)） |
+| [`guides/USAGE.md`](guides/USAGE.md) | 详细（分功能） | 完整使用手册总览与 4 篇功能手册（[安装升级环境](guides/usage/INSTALL_UPGRADE_ENV.md) · [发现与渠道](guides/usage/DETECT_AND_PROVIDERS.md) · [能力硬件预检](guides/usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) · [契约/where/RPC/MCP](guides/usage/CONTRACT_WHERE_RPC_MCP.md)） |
 
 ## 2. 权威契约与参考（`reference/`）
 
@@ -70,4 +72,4 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 
 ## 6. 历史与归档文档（`archive/`）
 
-- 统一归档入口：[`archive/README.md`](archive/README.md)（收录已退役的 v1 CLI/契约 Schema 与 `v1.0`–`v1.2` 历史变更日志）。
+- 统一归档入口：[`archive/README.md`](archive/README.md)（收录已退役的 v1 CLI/契约 Schema、早期架构决策 ADR-0001 / ADR-0004 与 `v1.0`–`v1.2` 历史变更日志）。

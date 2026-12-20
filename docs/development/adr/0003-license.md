@@ -73,7 +73,7 @@ GPL-3.0-only 只覆盖 OneMoreFFmpeg 自己的代码与文档，不自动覆盖�
 
 ## 5. 对依赖库的影响
 
-Phase 1 历史建议依赖（当前实际依赖以 [`ADR-0002`](0002-dependencies.md) §8 与 `THIRD_PARTY_NOTICES.md` 为准，`golang.org/x/term`、`golang.org/x/time`、`sethvargo/go-retry` 均已不在 `go.mod` 中）：
+Phase 1 历史建议依赖（当前实际依赖以 `go.mod` 与 `THIRD_PARTY_NOTICES.md` 为准，`golang.org/x/term`、`golang.org/x/time`、`sethvargo/go-retry` 均已不在 `go.mod` 中）：
 
 ```text
 urfave/cli/v3

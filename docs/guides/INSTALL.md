@@ -12,8 +12,8 @@
 
 本工具仅通过 GitHub Releases 分发裸二进制与便携压缩包，不通过 Homebrew、Scoop 或包管理器分发。
 
-> **`v1.3` 升级提示**：`v1.4` 包含不兼容的契约与配置变更。
-> 已有 `v1.3.x` 用户升级到 `v1.4.0-pre10` 时，请重新下载二进制或执行 `one-more-ffmpeg update --prerelease --apply`。
+> **`v1.3` 及更早版本升级必读**：`v1.4` 包含不兼容的契约、配置与缓存变更。
+> 从 `v1.3.x` 或更早版本升级/重装到 `v1.4` 时，**不仅要卸载旧版（`one-uninstall` + `completion uninstall`），还必须彻底清理 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`；或自定义的 `ONE_MORE_FFMPEG_HOME`），再重新下载安装 `v1.4`。
 > 详情见 [`MIGRATION.md`](MIGRATION.md)。
 
 ## 1. 支持平台与产物

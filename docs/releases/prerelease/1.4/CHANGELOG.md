@@ -2,7 +2,7 @@
 
 > 本文件记录 `v1.4.x` 系列的所有预览版（`pre*`）。稳定版见 [`../../stable/1.3/CHANGELOG.md`](../../stable/1.3/CHANGELOG.md)。
 >
-> **重大变更提醒（v1.3 用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**所有 `v1.3.x` 用户在升级到 `v1.4` 预览版或正式版时，均需要重新安装/更新可执行文件与本地缓存**；`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
+> **重大变更提醒（`v1.3` 及更早版本用户必读）**：`v1.4` 属于架构与数据契约大版本升级，包含不兼容变更。**从 `v1.3.x` 或更早版本升级/重新安装到 `v1.4` 时，不仅要卸载旧版，还必须彻底清理 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`；或自定义 `ONE_MORE_FFMPEG_HOME`），再重新安装 `v1.4`。`jq` 与 `ripgrep` (`rg`) 保持为可选外部工具，如需使用请由用户自行安装并配置到系统 `PATH`。
 >
 > **功能冻结声明（Feature Freeze）**：自 **`v1.4.0-pre10`** 起，`v1.4` 系列进入**大功能冻结**阶段；后续 `v1.4.0-pre*` 预览版仅接收安全漏洞修复、Bug 修复、稳定性/回归测试补强与文档勘误，不再引入新的大功能。
 

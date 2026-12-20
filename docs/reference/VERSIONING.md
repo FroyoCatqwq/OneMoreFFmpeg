@@ -32,7 +32,7 @@
 - **指南与示例**：`docs/guides/{INSTALL,HOWTO,USAGE,INTEGRATION,MIGRATION}.md`、`examples/external-caller/README.md`、`internal/cli/usage.go`；
 - **参考与契约**：`docs/reference/*.md`、`docs/reference/man/one-more-ffmpeg.1`、
   `docs/reference/schemas/{contract.schema.json,README.md,examples/*.json}`（运行 `go test ./internal/core/contracts/...`）；
-- **开发与测试**：`docs/development/{ARCHITECTURE,E2E_TESTING,TECHNICAL_NOTES}.md`、`docs/development/adr/0002-dependencies.md`、`test/README.md`；
+- **开发与测试**：`docs/development/{ARCHITECTURE,V14_TECH_DEEP_DIVE,E2E_TESTING,TECHNICAL_NOTES}.md`、`test/README.md`；
 - **更新日志**：`docs/releases/CHANGELOG.md` 及对应 `docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md`，确认无断链。
 
 ## 3. 产物命名

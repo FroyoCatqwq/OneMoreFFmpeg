@@ -47,7 +47,7 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 - **`.github/workflows/e2e.yml`（`quality-e2e`）**
   - `lint`：`gofmt`、`go vet`、`actionlint`、`goreleaser check`、`golangci-lint`（含 `gosec`）。
   - `quality`：`gotestsum` 运行全量 `go test -count=1 ./...`（含 `testscript`）、`govulncheck`、fuzz 短跑。
-  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 34 个 pytest 模块与 Robot Framework。
+  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 **36 个** pytest 模块与 Robot Framework。
   - Windows 额外执行真实 HKCU 注册表测试（`OMF_E2E_REAL_ENV=1`）与硬链接管道字符实测。
   - Linux 与 macOS 额外执行 Bats 测试。
 - **`.github/workflows/release.yml`**
@@ -83,9 +83,13 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - `internal/cli/flag_groups_test.go`：校验 Go 1.27 `iter.Seq` 参数分组、禁止子命令遮蔽根级全局参数、以及 `--deep-scan` 等探测参数仅属于 `detect`。
 - `internal/cli/where_pbt_gen_test.go` & `internal/cli/all_commands_flags_pbt_test.go` & `internal/cli/dynamic_cli_pbt_test.go`：基于 `rapid` 的零硬编码递归 `--where` AST 生成器、全量命令/参数 100% 覆盖与集合代数属性测试。
 - `internal/core/contractv2/filter_dynamic_pbt_test.go`：底层过滤引擎的 `rapid` 属性测试。
-- `internal/rpc/server_{client,concurrency,pbt,protocol_edge,stress,tls_http3,faults}_test.go` & `pkg/rpcclient/client_test.go`：
-  覆盖 Connect-RPC v2 全量 Procedure、`connectinprocess` 进程内测试、TLS 1.3 H3→H2→H1.1 回退、JSON/原生 CBOR 编解码、并发背压与恶劣网络故障注入（100% UDP 黑洞、20% 丢包抖动、400ms 延迟超时恢复、TCP RST `failsafe-go` 重试、流式中断槽位回收）。
-- `internal/core/contracts/{architecture_boundary,code_health,license_sync}_test.go` & `cmd/omf-docgen/main_test.go`：Go AST 分层依赖边界守卫、代码可维护性门禁（单文件 `<=450` 行、零棘轮）、51 个直接依赖许可证一致性校验与文档生成器单测。
+- `internal/rpc/server_{client,concurrency,pbt,protocol_edge,stress,tls_http3,faults,security,cbor_wire}_test.go` & `pkg/rpcclient/{client,raw_payload}_test.go`：
+  覆盖 Connect-RPC v2 全量 Procedure、`connectinprocess` 进程内测试、TLS 1.3 H3→H2→H1.1 回退、JSON/原生 CBOR `RawPayload` 编解码、只读安全白名单（含 UNC/SMB/CIFS 拦截）、并发背压与恶劣网络故障注入（100% UDP 黑洞、20% 丢包抖动、400ms 延迟超时恢复、TCP RST `failsafe-go` 重试、流式中断槽位回收）。
+- `internal/mcp/{server,security_and_cache}_test.go` & `internal/cli/mcp_integration_test.go`：内存传输（`mcp.NewInMemoryTransports`）并发 L1 缓存复用与 7 个只读 MCP 工具安全边界验证。
+- `internal/infra/cache/{zstd,bench}_test.go` & `internal/feature/{capabilities,preflight}/cache_l1_test.go`：L2 Zstd 透明压缩、64 MiB 解压炸弹拦截与 L1 `otter/v2` `cache.Pool` 并发读写基准。
+- `internal/infra/netpolicy/mirror_speedtest_test.go` & `internal/feature/install/system_overwrite_test.go`：Hiwiki Brotli 解码、Akams Next.js 动态 Chunk 解析、128 KiB Range 真实吞吐测速、以及 `--overwrite-system-ffmpeg` 提权/受保护目录/自动备份回滚测试。
+- `internal/core/contracts/{architecture_boundary,code_health,license_sync}_test.go` & `cmd/omf-docgen/main_test.go`：Go AST 分层依赖边界守卫（51 个包）、代码可维护性门禁（单文件 `<=450` 行、零棘轮）、51 个直接依赖许可证一致性校验与文档生成器单测。
+- **WSL2 Arch Linux `-race` 与跨 OS 双向实机联调**：常规在 WSL2 Arch Linux 执行 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态），并实测 Windows Server ↔ Linux Client 与 Linux Server ↔ Windows Client 双向 TLS 1.3 H3/H2/H1.1、明文 h2c 及 JSON/CBOR 并发互通。
 - Go Fuzz（共 11 个目标）：含 `FuzzDynamicWhereExpression` 与 `FuzzRPCRequestDecodeAndDispatch`。
 - `cmd/one-more-ffmpeg/testdata/*.txtar`：`testscript` 端到端脚本测试。
 

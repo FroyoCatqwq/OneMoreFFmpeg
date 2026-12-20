@@ -13,8 +13,20 @@ nav = [
   { "首页" = "README.md" },
   { "上手与使用指南" = [
     { "快速安装" = "guides/INSTALL.md" },
-    { "零基础教程" = "guides/HOWTO.md" },
-    { "完整使用手册" = "guides/USAGE.md" },
+    { "零基础教程（分主题）" = [
+      { "教程总览（HOWTO）" = "guides/HOWTO.md" },
+      { "安装、测速、环境与排错" = "guides/howto/INSTALL_AND_ENV.md" },
+      { "下载渠道（Provider）上手" = "guides/howto/PROVIDERS.md" },
+      { "能力查询、诊断与预检" = "guides/howto/CAPABILITIES_AND_PREFLIGHT.md" },
+      { "远程服务（Serve）与 AI（MCP）" = "guides/howto/SERVE_AND_MCP.md" },
+    ] },
+    { "完整使用手册（分功能）" = [
+      { "手册总览（USAGE）" = "guides/USAGE.md" },
+      { "安装、升级、环境与事务" = "guides/usage/INSTALL_UPGRADE_ENV.md" },
+      { "发现校验、下载与渠道" = "guides/usage/DETECT_AND_PROVIDERS.md" },
+      { "能力、硬件画像与预检" = "guides/usage/CAPABILITIES_HARDWARE_PREFLIGHT.md" },
+      { "契约 v2、--where、RPC 与 MCP" = "guides/usage/CONTRACT_WHERE_RPC_MCP.md" },
+    ] },
     { "外部集成规范" = "guides/INTEGRATION.md" },
     { "升级与迁移" = "guides/MIGRATION.md" },
   ] },
@@ -44,10 +56,7 @@ nav = [
     { "工程与安全笔记" = "development/TECHNICAL_NOTES.md" },
     { "E2E 测试说明" = "development/E2E_TESTING.md" },
     { "开发日志与踩坑实录" = "development/DEVLOG_AND_RANTS.md" },
-    { "ADR-0001 渠道锁定与 Nonfree" = "development/adr/0001-provider-pin-and-nonfree.md" },
-    { "ADR-0002 依赖选型" = "development/adr/0002-dependencies.md" },
     { "ADR-0003 许可证" = "development/adr/0003-license.md" },
-    { "ADR-0004 模块化架构" = "development/adr/0004-modular-architecture.md" },
   ] },
   { "版本变更日志" = [
     { "变更总索引" = "releases/CHANGELOG.md" },
@@ -56,6 +65,8 @@ nav = [
   ] },
   { "历史与归档文档" = [
     { "归档总览" = "archive/README.md" },
+    { "ADR-0001 渠道锁定与 Nonfree（历史）" = "development/adr/0001-provider-pin-and-nonfree.md" },
+    { "ADR-0004 模块化架构重构（历史）" = "development/adr/0004-modular-architecture.md" },
     { "历史 v1 CLI Schema（已退役）" = "reference/archive/CLI_SCHEMA_V1.md" },
     { "历史 v1 契约 Schema（已退役）" = "reference/schemas/CONTRACT_SCHEMA.md" },
     { "v1.2.x 历史稳定版日志" = "releases/stable/1.2/CHANGELOG.md" },

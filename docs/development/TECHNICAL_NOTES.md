@@ -64,23 +64,21 @@ Windows/Linux 可用
 许可证清晰
 ```
 
-当前实际采用的主要直接依赖（完整清单见 `go.mod` 与 [`依赖决策记录`](adr/0002-dependencies.md) §8）：
+当前实际采用的主要直接依赖（完整清单与许可证见仓库根目录 `go.mod` 与 `THIRD_PARTY_NOTICES.md`）：
+
+> **依赖选型原则**：经常维护、持续更新、Release 历史不少于 4–6 个月、纯 Go 零 CGO 优先、许可证清晰且适合本项目。
 
 | 类别 | 库 |
 |---|---|
 | CLI / Shell 分词 | `github.com/urfave/cli/v3`、`github.com/mattn/go-shellwords`、`mvdan.cc/sh/v3` |
-| TOML / CBOR / 表达式 | `github.com/pelletier/go-toml/v2`、`github.com/fxamacker/cbor/v2`、`github.com/expr-lang/expr` |
+| TOML / CBOR / 表达式 / MCP | `github.com/pelletier/go-toml/v2`、`github.com/fxamacker/cbor/v2`、`github.com/expr-lang/expr`、`github.com/modelcontextprotocol/go-sdk` |
 | HTTP 重试 / HTTP/3 / Connect-RPC v2 / GitHub API / DOM 解析 | `github.com/hashicorp/go-retryablehttp`、`github.com/failsafe-go/failsafe-go`、`github.com/quic-go/quic-go`、`connectrpc.com/connect/v2`、`github.com/google/go-github/v93`、`github.com/PuerkitoBio/goquery`、`github.com/antchfx/htmlquery`、`golang.org/x/net` |
 | 日志 / TTY | `log/slog` + `github.com/lmittmann/tint`、`github.com/mattn/go-isatty` |
 | 文件锁 / 并发池 / 集合工具 | `github.com/gofrs/flock`、`golang.org/x/sync`、`github.com/alitto/pond/v2`、`github.com/samber/lo` |
 | 系统 API / 硬件画像 / 平台基线 | `golang.org/x/sys`、`golang.org/x/mod`、`github.com/ebitengine/purego`、`github.com/klauspost/cpuid/v2`、`github.com/shirou/gopsutil/v4`、`github.com/jaypipes/ghw`、`github.com/Microsoft/go-winio`、`github.com/moby/sys/{mountinfo,sequential,symlink,user}` |
-| 压缩 / 媒体与字幕 | `github.com/klauspost/compress`、`github.com/ulikunitz/xz`、`github.com/asticode/go-astisub`、`github.com/gabriel-vasile/mimetype` |
+| 压缩 / 解码 / 媒体与字幕 | `github.com/klauspost/compress`、`github.com/andybalholm/brotli`、`github.com/ulikunitz/xz`、`github.com/asticode/go-astisub`、`github.com/gabriel-vasile/mimetype` |
 | 表格 / 进度条 / 缓存 / 美化 / 大小 | `github.com/jedib0t/go-pretty/v6`、`github.com/vbauerster/mpb/v8`、`github.com/maypok86/otter/v2`、`github.com/tidwall/pretty`、`github.com/dustin/go-humanize` |
 | 测试 / Schema / PBT | `github.com/stretchr/testify`、`github.com/rogpeppe/go-internal`、`github.com/santhosh-tekuri/jsonschema/v6`、`pgregory.net/rapid`、`github.com/gkampitakis/go-snaps`、`github.com/google/go-cmp` |
-
-> 注：早期规划中曾评估过的 `golang.org/x/term`、`golang.org/x/time/rate`、`sethvargo/go-retry` 当前均**不在** `go.mod` 中；原 JSON-RPC 2.0（`omf.rpc/v1`）已在 `v1.4.0-pre7` 替换为实验性 Connect-RPC v2（`connectrpc.com/connect/v2`）。
-
-完整版本、时间与拒绝理由见 [`依赖决策记录`](adr/0002-dependencies.md)。
 
 当前不引入：
 
