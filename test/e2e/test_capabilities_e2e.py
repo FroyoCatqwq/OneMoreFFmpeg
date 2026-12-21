@@ -155,7 +155,7 @@ def test_capabilities_legacy_json_cache_compatible(cli, fake_trio: Path):
     first = cli.run("capabilities", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full")
     assert assert_result(first, "capabilities", "onemoreffmpeg.capabilities/v1").get("cache_hit", False) is False
 
-    zst_files = list((cli.data_root / "cache").rglob("*.json.zst"))
+    zst_files = list((cli.data_root / "cache" / "capabilities").rglob("*.json.zst"))
     assert len(zst_files) == 1
     zst_path = zst_files[0]
     plain_json = zstd_mod.decompress(zst_path.read_bytes())
