@@ -139,6 +139,9 @@ func (c *Core) Validate(ctx context.Context, req ValidateRequest) (ValidateResul
 		if spec.CommandLabel == "" {
 			spec.CommandLabel = "validate"
 		}
+		// Validate is always real-time and strictly read-only.
+		spec.Detect.NoCache = true
+		spec.Detect.WriteCache = false
 		resolved, err := c.ResolveInstallation(ctx, spec)
 		if err != nil {
 			return ValidateResult{}, err

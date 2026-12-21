@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -66,7 +67,7 @@ func (o Options) listReleasesViaGoGitHub(ctx context.Context) ([]releaseInfo, er
 	for range 5 {
 		releases, resp, err := ghc.Repositories.ListReleases(ctx, o.Owner, o.Repo, listOpts)
 		if err != nil {
-			return nil, apperrors.New(apperrors.E3007, "releases cannot be fetched").WithCause(err.Error())
+			return nil, classifyReleaseFetchError(err)
 		}
 		for _, r := range releases {
 			if r == nil {
@@ -91,4 +92,35 @@ func (o Options) listReleasesViaGoGitHub(ctx context.Context) ([]releaseInfo, er
 		listOpts.Page = resp.NextPage
 	}
 	return out, nil
+}
+
+func classifyReleaseFetchError(err error) error {
+	if rlErr, ok := errors.AsType[*gh.RateLimitError](err); ok {
+		details := map[string]any{
+			"hint": "GitHub API rate limit reached; please wait a few minutes and try again later.",
+		}
+		if reset := rlErr.Rate.Reset.Time; !reset.IsZero() {
+			details["reset_at"] = reset.UTC().Format(time.RFC3339)
+			if wait := time.Until(reset).Round(time.Second); wait > 0 {
+				details["retry_after"] = wait.String()
+			}
+		}
+		return apperrors.New(apperrors.E3006, "GitHub API rate limit reached; please try again later").
+			WithDetails(details).
+			WithCause(err.Error())
+	}
+	if abuseErr, ok := errors.AsType[*gh.AbuseRateLimitError](err); ok {
+		details := map[string]any{
+			"hint": "GitHub API rate limit reached; please wait a moment and try again later.",
+		}
+		if abuseErr.RetryAfter != nil && *abuseErr.RetryAfter > 0 {
+			details["retry_after"] = abuseErr.RetryAfter.Round(time.Second).String()
+		}
+		return apperrors.New(apperrors.E3006, "GitHub API rate limit reached; please try again later").
+			WithDetails(details).
+			WithCause(err.Error())
+	}
+	return apperrors.New(apperrors.E3007, "releases cannot be fetched").
+		WithDetails(map[string]any{"hint": "Check your network or proxy (--proxy) and try again later."}).
+		WithCause(err.Error())
 }

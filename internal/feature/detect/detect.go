@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -34,6 +35,9 @@ type Options struct {
 	NoEnv            bool
 	NoCommon         bool
 	NoValidate       bool
+	NoCache          bool   // bypass L1/L2 stat-keyed probe caches (force live probe)
+	WriteCache       bool   // persist verified probes to L2 disk cache (false keeps read-only CLI zero-disk-write)
+	CacheDir         string // optional override for L2 probe cache base directory
 }
 
 func DefaultOptions() Options {
@@ -74,8 +78,14 @@ type Result struct {
 }
 
 type Detector struct {
-	Runner     ffexec.Runner
-	IsElevated func() bool // injectable; nil uses platform.IsElevated
+	Runner       ffexec.Runner
+	IsElevated   func() bool      // injectable; nil uses platform.IsElevated
+	Now          func() time.Time // injectable clock for probe cache TTL tests
+	ProbeMemTTL  time.Duration    // optional L1 probe cache TTL override
+	ProbeDiskTTL time.Duration    // optional L2 probe cache TTL override
+
+	probeCacheOnce sync.Once
+	probeCache     *probeCache
 }
 
 func New() *Detector {
@@ -319,6 +329,8 @@ func (d *Detector) ValidateDir(ctx context.Context, dir string, base Options) (m
 	opts.NoEnv = true
 	opts.NoCommon = true
 	opts.NoValidate = false
+	opts.NoCache = true
+	opts.WriteCache = false
 	result, err := d.Detect(ctx, opts)
 	if err != nil {
 		return model.ValidateData{}, err
@@ -341,6 +353,8 @@ func (d *Detector) ValidateID(ctx context.Context, id string, base Options) (mod
 	opts.Dir = ""
 	opts.Scan = false
 	opts.NoValidate = false
+	opts.NoCache = true
+	opts.WriteCache = false
 	result, err := d.Detect(ctx, opts)
 	if err != nil {
 		return model.ValidateData{}, err

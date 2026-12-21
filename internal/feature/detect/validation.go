@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
@@ -27,22 +28,130 @@ func (d *Detector) buildInstallation(ctx context.Context, candidate *Candidate, 
 	ffprobePath := findBinary(root, "ffprobe")
 	ffplayPath := findBinary(root, "ffplay")
 
-	hashes := map[string]string{}
-	hashFail := false
-	for name, path := range map[string]string{"ffmpeg": ffmpegPath, "ffprobe": ffprobePath, "ffplay": ffplayPath} {
-		if path == "" {
-			continue
-		}
-		sum, err := hashFile(ctx, path)
-		if err != nil {
-			hashFail = true
-			// Keep a stable placeholder so a transient read failure does not
-			// silently produce a different installation ID.
-			hashes[name] = "unavailable"
-			continue
-		}
-		hashes[name] = sum
+	if ffmpegPath == "" && ffprobePath == "" && ffplayPath == "" {
+		return d.probeCandidateLive(ctx, root, ffmpegPath, ffprobePath, ffplayPath, candidate.Sources, opts, runner)
 	}
+
+	// Only cache when caching is enabled, no custom per-runner env overrides
+	// are injected (test isolation), and caller context is still live.
+	if !opts.NoCache && len(runner.Env) == 0 && ctx.Err() == nil {
+		if cacheKey, ok := buildProbeCacheKey(root, ffmpegPath, ffprobePath, ffplayPath, opts.NoValidate); ok {
+			diskDir, _ := resolveProbeCacheDir(opts.CacheDir)
+			pc := d.getProbeCache()
+			if hit, found := pc.get(cacheKey, diskDir, opts.WriteCache); found {
+				return cloneProbeResult(hit, candidate.Sources)
+			}
+			snap, _ := pc.doSingleflight(cacheKey, func() (cachedProbe, bool) {
+				if hit, found := pc.get(cacheKey, diskDir, opts.WriteCache); found {
+					return hit, true
+				}
+				// Use WithoutCancel inside singleflight so one canceled waiter
+				// cannot abort a shared probe needed by concurrent callers;
+				// runner.Timeout still bounds every child process.
+				inst, rep, cacheable := d.probeCandidateLiveWithFlag(context.WithoutCancel(ctx), root, ffmpegPath, ffprobePath, ffplayPath, opts, runner)
+				entry := cachedProbe{
+					Schema:       probeCacheSchema,
+					Installation: inst,
+					Report:       rep,
+				}
+				if cacheable {
+					pc.set(cacheKey, diskDir, opts.WriteCache, entry)
+				}
+				return entry, cacheable
+			})
+			return cloneProbeResult(snap, candidate.Sources)
+		}
+	}
+
+	return d.probeCandidateLive(ctx, root, ffmpegPath, ffprobePath, ffplayPath, candidate.Sources, opts, runner)
+}
+
+func (d *Detector) probeCandidateLive(
+	ctx context.Context,
+	root, ffmpegPath, ffprobePath, ffplayPath string,
+	sources map[string]bool,
+	opts Options,
+	runner ffexec.Runner,
+) (model.Installation, model.ValidateData) {
+	inst, rep, _ := d.probeCandidateLiveWithFlag(ctx, root, ffmpegPath, ffprobePath, ffplayPath, opts, runner)
+	inst.Sources = sourceList(sources)
+	return inst, rep
+}
+
+func (d *Detector) probeCandidateLiveWithFlag(
+	ctx context.Context,
+	root, ffmpegPath, ffprobePath, ffplayPath string,
+	opts Options,
+	runner ffexec.Runner,
+) (model.Installation, model.ValidateData, bool) {
+	var (
+		wg            sync.WaitGroup
+		hashMu        sync.Mutex
+		hashes        = map[string]string{}
+		hashFail      bool
+		ffmpegResult  ffexec.Result
+		ffmpegVersion string
+		ffmpegOK      bool
+		ffmpegDetail  string
+		ffprobeVer    string
+		ffprobeOK     bool
+		ffprobeDetail string
+		ffplayVer     string
+		ffplayOK      bool
+		ffplayDetail  string
+		licenseResult ffexec.Result
+		licenseOK     bool
+		licenseDetail string
+	)
+
+	// Hash all present trio binaries concurrently (avoids sequential ~300-450MB reads).
+	for _, item := range [3]struct{ name, path string }{
+		{"ffmpeg", ffmpegPath},
+		{"ffprobe", ffprobePath},
+		{"ffplay", ffplayPath},
+	} {
+		if item.path == "" {
+			continue
+		}
+		wg.Add(1)
+		go func(name, path string) {
+			defer wg.Done()
+			sum, err := hashFile(ctx, path)
+			hashMu.Lock()
+			defer hashMu.Unlock()
+			if err != nil {
+				hashFail = true
+				// Keep a stable placeholder so a transient read failure does not
+				// silently produce a different installation ID.
+				hashes[name] = "unavailable"
+				return
+			}
+			hashes[name] = sum
+		}(item.name, item.path)
+	}
+
+	// Run all version & license subprocess probes concurrently with hashing.
+	if !opts.NoValidate {
+		wg.Add(4)
+		go func() {
+			defer wg.Done()
+			ffmpegResult, ffmpegVersion, ffmpegOK, ffmpegDetail = runVersionCheck(ctx, runner, ffmpegPath)
+		}()
+		go func() {
+			defer wg.Done()
+			_, ffprobeVer, ffprobeOK, ffprobeDetail = runVersionCheck(ctx, runner, ffprobePath)
+		}()
+		go func() {
+			defer wg.Done()
+			_, ffplayVer, ffplayOK, ffplayDetail = runVersionCheck(ctx, runner, ffplayPath)
+		}()
+		go func() {
+			defer wg.Done()
+			licenseResult, licenseOK, licenseDetail = runLicenseCheck(ctx, runner, ffmpegPath)
+		}()
+	}
+
+	wg.Wait()
 
 	warnings := []model.Warning{}
 	if ffplayPath == "" {
@@ -57,10 +166,6 @@ func (d *Detector) buildInstallation(ctx context.Context, candidate *Candidate, 
 	if opts.NoValidate {
 		checks = append(checks, model.Check{Name: "validation_skipped", OK: true, Detail: "validation disabled by --no-validate"})
 	} else {
-		ffmpegResult, ffmpegVersion, ffmpegOK, ffmpegDetail := runVersionCheck(ctx, runner, ffmpegPath)
-		_, ffprobeVersion, ffprobeOK, ffprobeDetail := runVersionCheck(ctx, runner, ffprobePath)
-		_, ffplayVersion, ffplayOK, ffplayDetail := runVersionCheck(ctx, runner, ffplayPath)
-
 		checks = append(checks,
 			model.Check{Name: "ffmpeg_exists", OK: ffmpegPath != "", Detail: detailPath(ffmpegPath)},
 			model.Check{Name: "ffprobe_exists", OK: ffprobePath != "", Detail: detailPath(ffprobePath)},
@@ -74,7 +179,6 @@ func (d *Detector) buildInstallation(ctx context.Context, candidate *Candidate, 
 			checks = append(checks, model.Check{Name: "ffplay_version", OK: ffplayOK, Detail: ffplayDetail})
 		}
 
-		licenseResult, licenseOK, licenseDetail := runLicenseCheck(ctx, runner, ffmpegPath)
 		checks = append(checks, model.Check{Name: "ffmpeg_license", OK: licenseOK, Detail: licenseDetail})
 		if ffmpegOK {
 			versionStdoutSHA = ffmpegResult.StdoutSHA256
@@ -83,7 +187,7 @@ func (d *Detector) buildInstallation(ctx context.Context, candidate *Candidate, 
 			licenseStdoutSHA = licenseResult.StdoutSHA256
 		}
 
-		consistencyOK, consistencyDetail := versionsConsistent(ffmpegVersion, ffprobeVersion, ffplayVersion, ffplayPath != "")
+		consistencyOK, consistencyDetail := versionsConsistent(ffmpegVersion, ffprobeVer, ffplayVer, ffplayPath != "")
 		checks = append(checks, model.Check{Name: "version_consistency", OK: consistencyOK, Detail: consistencyDetail})
 		checks = append(checks, model.Check{Name: "binary_sha256", OK: !hashFail && len(hashes) >= 2, Detail: fmt.Sprintf("%d binary hashes computed", len(hashes))})
 
@@ -112,7 +216,6 @@ func (d *Detector) buildInstallation(ctx context.Context, candidate *Candidate, 
 		FFmpeg:              ffmpegPath,
 		FFprobe:             ffprobePath,
 		FFplay:              ffplayPath,
-		Sources:             sourceList(candidate.Sources),
 		Status:              status,
 		Version:             version,
 		Fingerprint:         fingerprint,
@@ -128,7 +231,9 @@ func (d *Detector) buildInstallation(ctx context.Context, candidate *Candidate, 
 		Checks:         checks,
 		Warnings:       warnings,
 	}
-	return installation, report
+	// Never cache negative/unusable/failed probes (prevents negative cache poisoning).
+	cacheable := !hashFail && ctx.Err() == nil && (opts.NoValidate || status == statusHealthy || status == statusDegraded)
+	return installation, report, cacheable
 }
 
 func runVersionCheck(ctx context.Context, runner ffexec.Runner, path string) (ffexec.Result, string, bool, string) {

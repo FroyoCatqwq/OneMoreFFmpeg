@@ -1,6 +1,7 @@
 [tools]
 python = "3.15"
 go = "1.27"
+hyperfine = "2.0.0"
 
 [env]
 GOAMD64 = "v2"
@@ -177,3 +178,7 @@ run = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt python
 [tasks."deps-check"]
 description = "Check latest versions of Go, PyPI, mise, and GitHub Actions dependencies"
 run = "uv run --python 3.15 --with-requirements test/e2e/requirements.txt python scripts/check_deps_updates.py"
+
+[tasks."bench-hyperfine"]
+description = "Run cross-platform hyperfine 2.0.0 CLI benchmark suite across all commands"
+run = "python scripts/bench_hyperfine.py --bin dist/one-more-ffmpeg-windows-amd64.exe --out test/e2e/results/hyperfine-windows.json"

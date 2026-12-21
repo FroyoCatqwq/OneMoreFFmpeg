@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -30,6 +31,7 @@ type Options struct {
 	Force             bool
 	NoCurrent         bool
 	EmitLock          bool
+	System            bool
 	Now               func() time.Time
 	Runner            ffexec.Runner
 	Progress          ProgressFactory
@@ -104,11 +106,18 @@ func Run(ctx context.Context, opts Options) (model.InstallData, error) {
 		return tx.fail(err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(dir), 0o750); err != nil {
+	publishDirPerm := os.FileMode(0o750)
+	if opts.System && runtime.GOOS != "windows" {
+		publishDirPerm = 0o755
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), publishDirPerm); err != nil {
 		return tx.fail(apperrors.New(apperrors.E5009, "install parent directory cannot be created").WithCause(err.Error()))
 	}
 	if err := platform.RenamePath(stage, dir); err != nil {
 		return tx.fail(apperrors.New(apperrors.E5009, "install directory cannot be committed").WithCause(err.Error()))
+	}
+	if opts.System && runtime.GOOS != "windows" {
+		ensureSystemPublishedPermissions(opts.DataRoot, dir)
 	}
 	tx.stageCommitted = true
 
@@ -186,5 +195,41 @@ func restorePreviousCurrentPointer(dataRoot, currentExisted, previousTarget, pre
 		_ = restoreCurrentState(dataRoot, "", previousKind)
 	default:
 		_ = restoreCurrent(dataRoot, previousTarget, previousKind)
+	}
+}
+
+// ensureSystemPublishedPermissions sets world-readable and traversable (0o755)
+// permissions on the published directory chain from dataRoot down to
+// targetDir/bin and on the FFmpeg binaries inside it so non-root users can
+// execute and verify system-wide installs (e.g. via /usr/local/bin/ffmpeg).
+// Private operational subdirs (tmp, journal, quarantine, backups) stay 0o750.
+func ensureSystemPublishedPermissions(dataRoot, targetDir string) {
+	cleanRoot := filepath.Clean(dataRoot)
+	cur := filepath.Clean(targetDir)
+	for {
+		// #nosec G302 -- system-wide install directories must be readable and traversable by non-root users
+		_ = os.Chmod(cur, 0o755)
+		if cur == cleanRoot {
+			break
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	binDir := filepath.Join(targetDir, "bin")
+	// #nosec G302 -- system-wide bin directory must be readable and traversable by non-root users
+	_ = os.Chmod(binDir, 0o755)
+	entries, err := os.ReadDir(binDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		// #nosec G302 -- system-wide FFmpeg executables must be readable and executable by non-root users
+		_ = os.Chmod(filepath.Join(binDir, entry.Name()), 0o755)
 	}
 }

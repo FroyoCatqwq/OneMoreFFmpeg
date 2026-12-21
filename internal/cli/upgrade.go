@@ -56,7 +56,8 @@ func upgradeCommand() *urfave.Command {
 			if err := app.ValidateHostProvider(cmd.String("provider")); err != nil {
 				return err
 			}
-			dataRoot, err := paths.DataRoot()
+			systemScope := cmd.Bool("system")
+			dataRoot, err := paths.DataRootForScope(systemScope)
 			if err != nil {
 				return err
 			}
@@ -96,7 +97,7 @@ func upgradeCommand() *urfave.Command {
 
 			var downloadDir string
 			if strings.TrimSpace(cmd.String("artifact")) == "" {
-				downloadDir, err = paths.DownloadsDir()
+				downloadDir, err = paths.DownloadsDirForScope(systemScope)
 				if err != nil {
 					return err
 				}

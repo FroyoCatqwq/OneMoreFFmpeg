@@ -2,12 +2,9 @@
 
 OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支）。
 
-- **当前稳定版**：`v1.3.5`
-- **最新预览版（`master`）**：`v1.4.0-pre11`
+- **当前稳定版**：`v1.4.0`
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 
-> **大功能冻结公告**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，大特性与大功能正式冻结；接下来专注于反复测试、安全加固与 Bug 修复。
->
 > **⚠️ v1.3 及更早版本升级/重装到 v1.4 必读**：不仅要卸载旧版，还**必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`），再重新安装 `v1.4`。
 
 文档按详略分为两类：
@@ -45,6 +42,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | [`reference/PLATFORM_ENVIRONMENT.md`](reference/PLATFORM_ENVIRONMENT.md) | Windows 注册表/硬链接与 Linux/macOS Shell RC 平台细则 |
 | [`reference/SYSTEM_REQUIREMENTS.md`](reference/SYSTEM_REQUIREMENTS.md) | 四平台运行基线、权限模型与事务锁 |
 | [`reference/TESTED_ENVIRONMENTS.md`](reference/TESTED_ENVIRONMENTS.md) | 实测可用系统环境清单（真机/虚拟机/CI 回归与边界免责声明） |
+| [`reference/PVE_OPENEULER_22_TEST_REPORT.md`](reference/PVE_OPENEULER_22_TEST_REPORT.md) | PVE openEuler 22.03 虚拟机全链路实测与复测审计报告 |
 | [`reference/VERSIONING.md`](reference/VERSIONING.md) | SemVer 版本规范与发布核查清单 |
 | [`reference/man/one-more-ffmpeg.1`](reference/man/one-more-ffmpeg.1) | Linux / macOS `man` 手册页 |
 
@@ -69,7 +67,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 
 - 总索引：[`releases/CHANGELOG.md`](releases/CHANGELOG.md)
 - 目录浏览：[`releases/`](releases/)
-- 当前活跃系列：[`v1.4.x 预览版`](releases/prerelease/1.4/CHANGELOG.md) · [`v1.3.x 稳定版`](releases/stable/1.3/CHANGELOG.md)
+- 当前活跃系列：[`v1.4.x 稳定版`](releases/stable/1.4/CHANGELOG.md) · [`v1.4.x 预览演进`](releases/prerelease/1.4/CHANGELOG.md)
 
 ## 6. 历史与归档文档（`archive/`）
 

@@ -1,6 +1,6 @@
 # CLI 契约参考（v1.4 / 契约 v2 现行）
 
-> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0-pre10` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 >
 > **历史 v1 归档**：旧版 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**；
 > 完整 `v1.3.x` 契约文档归档保留于 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/CONTRACT_SCHEMA.md`](schemas/CONTRACT_SCHEMA.md)。
@@ -13,11 +13,19 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 
 | `--output-format` | 说明 | 适用场景 |
 |---|---|---|
-| `text`（默认） | 人类可读文本；支持 `--compact` 紧凑无空行输出与 `--raw` 原始表 | 交互终端、管道文本过滤 |
-| `json` | 单对象契约 v2 信封（`omf.<domain>/v2` / `omf.error/v2`） | 外部脚本、`jq`、CI、跨语言集成 |
-| `ndjson` | 逐行流式帧（`omf.stream/v2`：`meta` → `item*` → `end`/`error`） | 大列表流式消费、低内存管道 |
+| `text`（默认） | 人类可读文本；可叠加 `--compact`（去空行/去多余缩进）与 `--raw`（原始表） | 交互终端、`rg`/`grep`/`awk`/`cut`/`head`/`less` 文本管道 |
+| `json` | 单行紧凑单对象契约 v2 信封（`omf.<domain>/v2` / `omf.error/v2`） | **`jq`、`jid`、`fx`**、外部脚本、CI、跨语言集成 |
+| `ndjson` | 逐行流式帧（`omf.stream/v2`：`meta` → `item*` → `end`/`error`） | **`jq -c`、`jid`**、大列表流式消费、低内存管道 |
 | `cbor` | RFC 8949 确定性 CBOR 单对象信封 | 高性能跨进程/本地服务序列化 |
 | `cbor-seq` | RFC 8742 CBOR Sequence 流式帧 | 高性能流式二进制管道 |
+
+> **`--output-format` vs `--compact` vs `--detail` 职责边界（切勿混淆）**：
+>
+> | 参数 | 作用对象 | 行为说明 | 典型外部工具 |
+> |---|---|---|---|
+> | `--output-format json\|ndjson` | **输出序列化格式** | 输出单行紧凑结构化 JSON / NDJSON（本身即无缩进紧凑格式，无需再加 `--compact`） | `jq`、`jid`、`fx`、Python/Go/JS 脚本、CI |
+> | `--compact` | **仅限 `text` 人类模式** | 去除空白行并压缩行内多余缩进，生成紧凑的按行文本；在 `json`/`ndjson`/`cbor`/`cbor-seq` 模式下为 **no-op（不生效）** | `rg`（ripgrep）、`grep`、`awk`、`cut`、`head`、`less` |
+> | `--detail compact\|standard\|full` | **数据字段丰度** | 控制返回字段集大小（默认 `compact`），对 `text` 与结构化格式均生效，与 `--compact` 正交 | 任何需要精简或全量字段的消费方 |
 
 关键约束：
 
@@ -40,7 +48,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
   "detail": "compact",
   "data": {
     "name": "OneMoreFFmpeg",
-    "version": "1.4.0-pre4",
+    "version": "1.4.0",
     "os": "linux",
     "arch": "amd64"
   }
@@ -162,14 +170,14 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 
 | 参数 | 默认值 | 说明 |
 |---|---|---|
-| `--output-format <FMT>` | `text` | `text\|json\|ndjson\|cbor\|cbor-seq`（`omf.*/v2`） |
-| `--detail <LEVEL>` | `compact` | `compact\|standard\|full` |
+| `--output-format <FMT>` | `text` | `text`（默认人类可读）\| `json\|ndjson`（单行紧凑 JSON，供 `jq`/`jid`/`fx`/脚本使用）\| `cbor\|cbor-seq`（二进制，`omf.*/v2`） |
+| `--detail <LEVEL>` | `compact` | 字段丰度投影：`compact\|standard\|full`（控制返回字段集，与 `--compact` 正交） |
 | `--where <EXPR>` | 无 | `[EXPERIMENTAL, LOCAL-ONLY]` 动态 `expr-lang` 过滤（支持 `json\|ndjson\|cbor\|cbor-seq`；RPC 请用请求体 `where`） |
 | `--limit <N>` | `0`（不限） | 列表/流式输出最大条数 |
 | `--cursor <TOKEN>` | 无 | 分页游标 |
 | `--output-file <FILE>` | stdout | 原子写入目标文件（推荐用于 `cbor`/`cbor-seq`，仅限本机命令） |
 | `--no-cache` | `false` | 跳过本地能力与预检缓存 |
-| `--compact` | `false` | 人类模式紧凑无空行输出 |
+| `--compact` | `false` | **仅限 `text` 模式**：去空行、压缩进的按行紧凑文本，供 `rg`/`grep`/`awk`/`cut`/`head`/`less` 管道使用；在 `json`/`ndjson`/`cbor` 下不生效（对接 `jq`/`jid` 请用 `--output-format json\|ndjson`） |
 | `--raw` | `false` | 包含 FFmpeg 原始输出字段 / 原生未展开表 |
 | `--proxy <URL>` | 自动识别 | HTTP/HTTPS/SOCKS5/SOCKS5H 代理；Windows/macOS 自动识别 OS 系统代理，Linux 仅读取标准环境变量 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`（`OMF_NO_SYSTEM_PROXY=1` 禁用 OS 系统代理） |
 | `--github-mirror <MODE>` | `auto` | `auto`（直连失败回退动态镜像池）\| `fast`（优先动态测速最快节点）\| `off`（仅直连）\| 自定义 `https://` 前缀；支持 `ONE_MORE_FFMPEG_GITHUB_MIRROR` |

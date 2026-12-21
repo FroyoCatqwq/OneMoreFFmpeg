@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.0-pre10` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
+> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.0` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
 >
 > **原则**：默认只读、显式写入、先备份后修改、可回滚；不做包管理器识别与共存逻辑。
 
@@ -11,7 +11,6 @@
 | `PATH` | 让 `ffmpeg` 在 shell 中可见 | 仅显式 `env set` |
 | `ONE_MORE_FFMPEG_DIR` | 本项目首选 trio 根目录 | 仅显式 `env set` |
 | `FFMPEG_DIR` | 通用 FFmpeg 根目录 | 可选写入，需显式 |
-| `GITHUB_TOKEN` / `GH_TOKEN` | GitHub API 可选 token | 只读，不持久化 |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` / `NO_PROXY` | 网络代理（含 HTTP/HTTPS/SOCKS5/SOCKS5H） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_PROXY` / `ONE_MORE_FFMPEG_GITHUB_MIRROR` | 代理与 GitHub 镜像加速设置（优先于标准代理环境变量） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_GITHUB_API` / `ONE_MORE_FFMPEG_CA_PATH` | 自定义 GitHub API 端点（仅允许 HTTPS 或 loopback HTTP）与私有 CA 证书路径 | 只读，不持久化 |
@@ -35,9 +34,10 @@ Windows 环境变量名不区分大小写：`env status` 按规范名（`FFMPEG_
 
 所有下载、缓存、安装、journal 与默认配置都位于同一个 data root，解析顺序固定：
 
-1. `ONE_MORE_FFMPEG_HOME`：必须为绝对路径，相对路径直接 `OMF-E7007`，不做“相对当前目录”猜测；
+1. `ONE_MORE_FFMPEG_HOME`：必须为绝对路径，相对路径直接 `OMF-E7007`，不做“相对当前目录”猜测（显式设置时优先于用户级与 `--system` 默认值）；
 2. Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；
-3. Linux / macOS：`$XDG_DATA_HOME/onemoreffmpeg`（仅接受绝对路径），否则 `~/.local/share/onemoreffmpeg`。
+3. Linux / macOS（系统级 `--system`）：`/usr/local/share/onemoreffmpeg`（遵循 FHS 规范；已发布的 `<data-root>`、`apps/`、目标版本目录、`bin/` 与 FFmpeg 三件套权限统一设为 `0755`，以便非 root 用户直接通过 `/usr/local/bin/ffmpeg` 执行与校验，而 `tmp/`、`journal/`、`quarantine/` 等运维目录仍保持 `0750`；绝不修改 `/root` 权限）；
+4. Linux / macOS（用户级默认）：`$XDG_DATA_HOME/onemoreffmpeg`（仅接受绝对路径），否则 `~/.local/share/onemoreffmpeg`。
 
 目录布局：
 
@@ -252,7 +252,27 @@ Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / poin
 
 ---
 
-## 7. 明确禁止
+## 7. 严格 Shell 探测与不支持 `cmd` / `sh` 的原因
+
+`completion detect` / `completion install` 仅支持 **5 种交互式 Shell 白名单**：`bash`、`zsh`、`fish`、`pwsh`（PowerShell 7+）与 `powershell`（Windows PowerShell 5.1）。
+
+### 7.1 严格探测顺序
+
+1. **祖先进程树优先且严格裁决**：从最近父进程向上遍历（最多 8 跳），对进程名剥离登录 Shell 前缀 `-`（如 `-bash`、`-sh`）与 `.exe` 后缀进行分类。**命中第一个已知 Shell 进程即直接裁决**：若当前正运行在 `cmd.exe` 或 `sh`/`dash`/`ash` 内（即便上层祖先是 `pwsh` 或 `bash`），立即返回 `OMF-E7005` 拒绝，绝不静默跳过并向上误判。
+2. **环境变量兜底**：仅当祖先进程链中未识别出任何已知 Shell 时，才依次检查 `FISH_VERSION`、`ZSH_VERSION`、`BASH_VERSION`、`POWERSHELL_DISTRIBUTION_CHANNEL`、`PSModulePath`（Windows PowerShell 5.1 要求包含用户态 `\Documents\WindowsPowerShell\` 前缀，避免被 `cmd.exe` 继承的系统级 `PSModulePath` 误判）、`$SHELL` 与 Windows `ComSpec`。
+
+### 7.2 为什么不支持 `cmd`（`cmd.exe`）与 POSIX `sh`
+
+| Shell | 拒绝策略 | 技术原因 |
+|---|---|---|
+| **`cmd` (`cmd.exe`)** | 明确拒绝（`OMF-E7005`） | 1. **无原生可编程补全与标准用户 rc/profile 机制**：`cmd.exe` 不提供类似 `complete` / `Register-ArgumentCompleter` 的动态补全注册接口，也不存在可靠的跨环境启动 profile 钩子（Windows PATH 持久化通过注册表 `HKCU\Environment` 完成）。<br>2. **元字符与引号解析脆弱**：`cmd.exe` 对 `\|`、`&`、`%`、`^` 存在二次展开风险，容易截断含管道/表达式的 FFmpeg 与 `--where` 参数。<br>3. **已有原生替代**：现代 Windows 内置 Windows PowerShell 5.1，并可安装 PowerShell 7（`pwsh`）。 |
+| **POSIX `sh`（含 `dash` / `ash`）** | 明确拒绝（`OMF-E7005`） | 1. **无动态补全 API**：POSIX `sh` 规范不包含可编程补全（无 `complete` / `compdef`），无法驱动动态子命令、标志与值补全。<br>2. **交互式启动文件加载不一致**：非登录交互式 `sh` 在不同发行版默认不加载 `~/.profile`，仅依赖非标准的 `ENV` 变量，无法保证受管配置块的可靠加载与幂等卸载。<br>3. **软链 POSIX 模式陷阱**：在 openEuler / RHEL 等系统中 `/bin/sh` 常软链到 `bash`，但以 `sh` 名义启动时会切入 POSIX 严格模式（禁用数组与可编程补全），必须按进程名严格拒绝而非误判为 `bash`。 |
+
+> **说明**：Linux 下 `env set` 生成的受管 shim 脚本（`~/.local/bin/ffmpeg` 等）仅使用 `#!/bin/sh` 做最轻量的 `exec` 转发，不涉及交互式补全或 Shell 扩展特性，与上述交互式 Shell 支持边界互不冲突。
+
+---
+
+## 8. 明确禁止
 
 - 静默修改 PATH；
 - 静默覆盖 `FFMPEG_DIR`；
@@ -262,4 +282,5 @@ Windows 注册表、UAC、`REG_EXPAND_SZ`、`WM_SETTINGCHANGE`、junction / poin
 - 覆盖正在运行的 Windows exe；
 - 把 nonfree 路径写进公开 CI 的默认环境变量；
 - 没有 dry-run 就执行 env set；
+- 读取或透传 `GITHUB_TOKEN` / `GH_TOKEN`（GitHub API 请求保持匿名，限流时返回 `OMF-E3006` 提示用户稍后重试）；
 - 当前阶段为包管理器写专门兼容逻辑。

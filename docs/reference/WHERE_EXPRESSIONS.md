@@ -1,4 +1,4 @@
-# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0-pre10）
+# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.0）
 
 > **[EXPERIMENTAL / 实验性功能]**
 > `--where`（基于 `expr-lang/expr`）当前标记为**实验性功能**，在经过充分真实场景测试并稳定后才会转正。

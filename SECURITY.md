@@ -1,10 +1,9 @@
 # 安全政策
 
 > **当前受支持版本**：
-> - 稳定版：`v1.3.5`（当前受支持稳定分支 `stable`）
-> - 预览版：`v1.4.0-pre11`（`master` 分支，特性冻结期，安全修复同步合入）
+> - 稳定版：`v1.4.0`（当前受支持稳定分支 `stable` / `master`）
 >
-> 安全修复遵循 SemVer，合入 PATCH 或必要时 MAJOR 版本；`v1.3.4` 及更早版本已停止支持。
+> 安全修复遵循 SemVer，合入 PATCH 或必要时 MAJOR 版本；`v1.3.x` 及更早版本已停止支持。
 
 ## 报告漏洞
 
@@ -17,13 +16,14 @@
 
 OneMoreFFmpeg 是本机 CLI 与本地服务工具，安全边界如下（细则见 [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) 与 [`SYSTEM_REQUIREMENTS.md`](docs/reference/SYSTEM_REQUIREMENTS.md)）：
 
-- **数据目录信任**：`<data-root>` 为用户私有目录（目录权限 `0750`、状态文件 `0600`），应由操作系统权限保护，切勿置于共享可写目录。
+- **数据目录信任**：用户级 `<data-root>` 为私有目录（目录权限 `0750`、状态文件 `0600`）；POSIX `--system` 默认使用 `/usr/local/share/onemoreffmpeg`（发布链路 `0755` 供多用户只读执行，私有元数据目录 `tmp`/`journal`/`quarantine`/`backups` 保持 `0750`），切勿置于共享可写目录。
 - **变更安全（Dry-Run、提权边界与事务锁）**：
   - 常规写入命令（`install` / `uninstall` / `env` / `provider add` / `journal rollback` / `update`）默认 dry-run，需显式 `--apply`；
   - 覆盖系统级 FFmpeg（`--overwrite-system-ffmpeg`）需同时显式传参、具备管理员/root 权限并开启 `--apply`，覆盖前强制备份并写入 journal；
   - 写入操作通过 `<data-root>/.transaction.lock` 串行互斥，`selfupdate` 使用独立 `.update.lock`。
 - **网络与校验**：
   - 所有下载强制 SHA-256 校验及大小/重定向上限；控制平面 API 强制 HTTPS，自定义 URL 禁止跨重定向 `https -> http` 降级；
+  - 绝不读取或透传 `GITHUB_TOKEN` / `GH_TOKEN`，GitHub API 始终保持匿名请求（限流时返回 `OMF-E3006`）；
   - 自定义 URL 安全边界见 [`CUSTOM_URL_SPEC.md`](docs/reference/CUSTOM_URL_SPEC.md)。
 - **解压与受管文件防护**：
   - 解压拒绝绝对路径、`..`、符号链接与保留名，并限制条目数、体积与压缩比；
@@ -39,4 +39,4 @@ OneMoreFFmpeg 是本机 CLI 与本地服务工具，安全边界如下（细则�
 ## 已知限制
 
 - `journal` 为 `<data-root>` 下的明文 JSON 文件，未签名/加密，回滚前会做严格路径与身份白名单校验，但目录本身需依赖系统权限保护。
-- `--json` 模式下错误信封与成功信封均输出到 `stdout`，日志输出到 `stderr`；调用方应按 `schema` 字段解析。
+- `--output-format json`（及 `ndjson` / `cbor` / `cbor-seq`）模式下错误信封与成功信封均输出到 `stdout`，日志输出到 `stderr`；调用方应按 `schema` 字段解析。

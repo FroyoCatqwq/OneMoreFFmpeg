@@ -65,13 +65,14 @@ func installCommand() *urfave.Command {
 }
 
 func installRelease(ctx context.Context, cmd *urfave.Command, release model.Release) error {
-	dataRoot, err := paths.DataRoot()
+	systemScope := cmd.Bool("system")
+	dataRoot, err := paths.DataRootForScope(systemScope)
 	if err != nil {
 		return err
 	}
 	var downloadDir string
 	if strings.TrimSpace(cmd.String("artifact")) == "" {
-		downloadDir, err = paths.DownloadsDir()
+		downloadDir, err = paths.DownloadsDirForScope(systemScope)
 		if err != nil {
 			return err
 		}
@@ -188,7 +189,7 @@ func preflightInstallFlags(cmd *urfave.Command) error {
 	if err := app.ValidateTrackFlag(cmd.String("track")); err != nil {
 		return err
 	}
-	dataRoot, err := paths.DataRoot()
+	dataRoot, err := paths.DataRootForScope(cmd.Bool("system"))
 	if err != nil {
 		return err
 	}

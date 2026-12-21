@@ -15,6 +15,14 @@ func resolveCapabilitiesRequest(ctx context.Context, cmd *urfave.Command, comman
 	if err != nil {
 		return engine.CapabilitiesRequest{}, err
 	}
+	noCache := boolFlagInChain(cmd, "no-cache")
+	refresh := boolFlagInChain(cmd, "refresh")
+	cacheDir := strings.TrimSpace(stringFlagInChain(cmd, "cache-dir"))
+	detectOptions.NoCache = noCache || refresh
+	detectOptions.WriteCache = !detectOptions.NoCache
+	if cacheDir != "" {
+		detectOptions.CacheDir = cacheDir
+	}
 	dir := stringFlagInChain(cmd, "dir")
 	ffmpegPath := stringFlagInChain(cmd, "ffmpeg")
 	id := stringFlagInChain(cmd, "installation-id")
@@ -31,9 +39,9 @@ func resolveCapabilitiesRequest(ctx context.Context, cmd *urfave.Command, comman
 	}
 	return engine.CapabilitiesRequest{
 		Installation:   &installation,
-		Refresh:        boolFlagInChain(cmd, "refresh"),
-		NoCache:        boolFlagInChain(cmd, "no-cache"),
-		CacheDir:       stringFlagInChain(cmd, "cache-dir"),
+		Refresh:        refresh,
+		NoCache:        noCache,
+		CacheDir:       cacheDir,
 		CommandTimeout: commandTimeout,
 		IncludeRaw:     rawEnabled(cmd),
 	}, nil

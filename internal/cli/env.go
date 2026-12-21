@@ -119,7 +119,7 @@ func envWriteCommand(name, usage string) *urfave.Command {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
 			}
-			root, err := paths.DataRoot()
+			root, err := paths.DataRootForScope(cmd.Bool("system"))
 			if err != nil {
 				return err
 			}

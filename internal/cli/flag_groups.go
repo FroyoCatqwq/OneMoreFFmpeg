@@ -125,14 +125,14 @@ func GlobalOutputFlags() FlagGroup {
 		category: "Output & Filtering",
 		factory: func() []urfave.Flag {
 			return []urfave.Flag{
-				&urfave.StringFlag{Name: "output-format", Usage: "output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson|cbor|cbor-seq across compact|standard|full)"},
-				&urfave.StringFlag{Name: "detail", Usage: "projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)"},
+				&urfave.StringFlag{Name: "output-format", Usage: "output format: text (default human) | json|ndjson (compact machine JSON for jq, jid, fx, scripts & CI) | cbor|cbor-seq (binary); --where requires json|ndjson|cbor|cbor-seq"},
+				&urfave.StringFlag{Name: "detail", Usage: "field richness level: compact|standard|full (default: compact; controls which fields are returned, distinct from --compact)"},
 				&urfave.StringFlag{Name: "where", Usage: "[EXPERIMENTAL, LOCAL-ONLY] expr-lang predicate filter over structured output (json|ndjson|cbor|cbor-seq; for RPC use the request payload \"where\" field)"},
 				&urfave.IntFlag{Name: "limit", Usage: "maximum items to return for list/stream outputs"},
 				&urfave.StringFlag{Name: "cursor", Usage: "pagination cursor for list/stream outputs"},
 				&urfave.StringFlag{Name: "output-file", Usage: "write local CLI output atomically to file (recommended for binary cbor/cbor-seq; local-only)"},
 				&urfave.BoolFlag{Name: "no-cache", Usage: "bypass local probe and capability caches (do not read or write cache)"},
-				&urfave.BoolFlag{Name: "compact", Usage: "emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)"},
+				&urfave.BoolFlag{Name: "compact", Usage: "text-only: strip blank lines & extra indentation for line-oriented text tools (rg, grep, awk, cut, head, less); no-op on json/ndjson/cbor (for jq/jid use --output-format json|ndjson)"},
 				&urfave.BoolFlag{Name: "raw", Usage: "include raw FFmpeg output fields (omitted by default)"},
 			}
 		},

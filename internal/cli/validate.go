@@ -28,6 +28,11 @@ func validateCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
+			// validate is an authoritative real-time integrity check: never read or
+			// write probe cache so binary corruption, DLL breakage, or permission
+			// changes are detected immediately.
+			opts.NoCache = true
+			opts.WriteCache = false
 			dir := strings.TrimSpace(cmd.String("dir"))
 			ffmpegPath := strings.TrimSpace(cmd.String("ffmpeg"))
 			id := strings.TrimSpace(cmd.String("installation-id"))

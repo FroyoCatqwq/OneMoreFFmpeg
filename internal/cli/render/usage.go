@@ -10,14 +10,17 @@ const detailedUsage = `OneMoreFFmpeg - detailed usage
 BASICS & STRUCTURED OUTPUT (v2)
   one-more-ffmpeg <command>               concise human-readable output (default)
   one-more-ffmpeg --output-format FMT <cmd>
-                                          v2 structured output pipeline: text|json|ndjson|cbor|cbor-seq
+                                          v2 output format: text (default human) | json|ndjson (compact machine JSON for
+                                          jq, jid, fx, scripts & CI) | cbor|cbor-seq (binary)
                                           (omf.*/v2; --detail compact|standard|full; --limit N; --cursor C; --output-file FILE)
   one-more-ffmpeg --output-format json|ndjson|cbor|cbor-seq [--detail compact|standard|full] --where EXPR <cmd>
                                           [EXPERIMENTAL, LOCAL-ONLY] expr-lang predicate filter over structured output
                                           (for RPC calls, pass "where" inside the RPC request payload instead of --where;
-                                          use --detail or pipe to jq for field projection; supports truthy checks like
+                                          use --detail or pipe to jq/jid for field projection; supports truthy checks like
                                           verify_commands, pipes |, ?., ??, and any/all/filter/map)
-  one-more-ffmpeg --compact <command>     dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut)
+  one-more-ffmpeg --compact <command>     text-only: strip blank lines & extra indentation for line-oriented text tools
+                                          (rg, grep, awk, cut, head, less); no-op under --output-format json|ndjson|cbor
+                                          (for jq/jid use --output-format json or ndjson; distinct from --detail compact)
   one-more-ffmpeg --raw <command>         include raw FFmpeg output fields (omitted by default;
                                           pix-fmts/sample-fmts/layouts always render full tables:
                                           explained by default, or FFmpeg native raw table with --raw)

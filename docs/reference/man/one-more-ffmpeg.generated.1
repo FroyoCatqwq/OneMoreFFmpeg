@@ -2,18 +2,13 @@
 .TH one-more-ffmpeg 1
 
 .SH NAME
-.PP
-one-more-ffmpeg - Manage FFmpeg discovery, download, installation and environment
+one-more-ffmpeg \- Manage FFmpeg discovery, download, installation and environment
 
 
 .SH SYNOPSIS
-.PP
 one-more-ffmpeg
 
-.PP
-.RS
-
-.nf
+.EX
 [--compact]
 [--cursor]=[value]
 [--detail]=[value]
@@ -28,32 +23,24 @@ one-more-ffmpeg
 [--quiet]
 [--raw]
 [--where]=[value]
-
-.fi
-.RE
+.EE
 
 .PP
 \fBUsage\fP:
 
-.PP
-.RS
-
-.nf
+.EX
 one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
-
-.fi
-.RE
+.EE
 
 
 .SH GLOBAL OPTIONS
-.PP
-\fB--compact\fP: emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut) (default: false)
+\fB--compact\fP: text-only: strip blank lines & extra indentation for line-oriented text tools (rg, grep, awk, cut, head, less); no-op on json/ndjson/cbor (for jq/jid use --output-format json|ndjson) (default: false)
 
 .PP
 \fB--cursor\fP="": pagination cursor for list/stream outputs
 
 .PP
-\fB--detail\fP="": projection detail level: compact|standard|full (default: compact; all levels supported with experimental --where)
+\fB--detail\fP="": field richness level: compact|standard|full (default: compact; controls which fields are returned, distinct from --compact)
 
 .PP
 \fB--github-mirror\fP="": GitHub download acceleration: auto (default: direct + dynamic mirror pool), fast (probe mirror pool first), off, or https:// mirror URL(s)
@@ -74,7 +61,7 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 \fB--output-file\fP="": write local CLI output atomically to file (recommended for binary cbor/cbor-seq; local-only)
 
 .PP
-\fB--output-format\fP="": output format: text|json|ndjson|cbor|cbor-seq (experimental --where supports json|ndjson|cbor|cbor-seq across compact|standard|full)
+\fB--output-format\fP="": output format: text (default human) | json|ndjson (compact machine JSON for jq, jid, fx, scripts & CI) | cbor|cbor-seq (binary); --where requires json|ndjson|cbor|cbor-seq
 
 .PP
 \fB--proxy\fP="": HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)
@@ -91,11 +78,9 @@ one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
 
 .SH COMMANDS
 .SH version
-.PP
 show build and runtime information
 
 .SH detect
-.PP
 discover existing FFmpeg trio installations (read-only)
 
 .PP
@@ -141,7 +126,6 @@ discover existing FFmpeg trio installations (read-only)
 \fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
 
 .SH validate
-.PP
 validate one FFmpeg installation (read-only)
 
 .PP
@@ -166,7 +150,6 @@ validate one FFmpeg installation (read-only)
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
 
 .SH capabilities
-.PP
 query FFmpeg capabilities from a detected or specified installation
 
 .PP
@@ -209,7 +192,6 @@ query FFmpeg capabilities from a detected or specified installation
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS all
-.PP
 run all FFmpeg capability probes
 
 .PP
@@ -240,7 +222,6 @@ run all FFmpeg capability probes
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS list
-.PP
 query one capability list: formats|muxers|demuxers|devices|decoders|encoders|codecs|filters|hwaccels|protocols|bsfs|pixel_formats|channel_layouts|sample_formats|buildconf
 
 .PP
@@ -277,7 +258,6 @@ query one capability list: formats|muxers|demuxers|devices|decoders|encoders|cod
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS topic, help-topic
-.PP
 query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, encoder=libx264, filter=scale)
 
 .PP
@@ -314,7 +294,6 @@ query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, en
 \fB--topic\fP="": help topic: basic|common|long|full|formats|format=|decoder=|encoder=|filter=|muxer=|demuxer=|bsf=|protocol=|common-args=-|common-args=[-|-]
 
 .SS options, common
-.PP
 query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 
 .PP
@@ -351,7 +330,6 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 \fB--scope\fP="": common option scope: basic|long|full (default: long)
 
 .SS common-args
-.PP
 query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
 
 .PP
@@ -385,7 +363,6 @@ query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS inspect, expr
-.PP
 inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480)
 
 .PP
@@ -416,7 +393,6 @@ inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS batch
-.PP
 run multiple capability queries in one command (lists, topics, options, common-args, inspect, all)
 
 .PP
@@ -474,7 +450,6 @@ run multiple capability queries in one command (lists, topics, options, common-a
 \fB--topic\fP="": comma-separated help topic(s) (repeatable, e.g. encoder=libx264,decoder=wmv3)
 
 .SS check-args, check
-.PP
 validate full or partial FFmpeg command(s) via capabilities + live dry-run probe, with fix suggestions (concurrent)
 
 .PP
@@ -514,7 +489,6 @@ validate full or partial FFmpeg command(s) via capabilities + live dry-run probe
 \fB--static-only\fP: skip live FFmpeg dry-run probe and run static capability analysis only (default: false)
 
 .SS encoders
-.PP
 list supported encoders
 
 .PP
@@ -551,7 +525,6 @@ list supported encoders
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS decoders
-.PP
 list supported decoders
 
 .PP
@@ -588,7 +561,6 @@ list supported decoders
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS codecs
-.PP
 list supported codecs
 
 .PP
@@ -625,7 +597,6 @@ list supported codecs
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS filters
-.PP
 list supported filters
 
 .PP
@@ -662,7 +633,6 @@ list supported filters
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS formats
-.PP
 list supported file formats (muxers and demuxers)
 
 .PP
@@ -699,7 +669,6 @@ list supported file formats (muxers and demuxers)
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS muxers
-.PP
 list supported muxers
 
 .PP
@@ -736,7 +705,6 @@ list supported muxers
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS demuxers
-.PP
 list supported demuxers
 
 .PP
@@ -773,7 +741,6 @@ list supported demuxers
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS devices
-.PP
 list supported devices
 
 .PP
@@ -810,7 +777,6 @@ list supported devices
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS hwaccels
-.PP
 list supported hardware acceleration methods
 
 .PP
@@ -847,7 +813,6 @@ list supported hardware acceleration methods
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS protocols
-.PP
 list supported protocols
 
 .PP
@@ -884,7 +849,6 @@ list supported protocols
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS bsfs
-.PP
 list supported bitstream filters
 
 .PP
@@ -921,7 +885,6 @@ list supported bitstream filters
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS pix-fmts, pixel-formats, pixel_formats
-.PP
 list supported pixel formats
 
 .PP
@@ -958,7 +921,6 @@ list supported pixel formats
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS layouts, channel-layouts, channel_layouts
-.PP
 list supported channel layouts
 
 .PP
@@ -995,7 +957,6 @@ list supported channel layouts
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS sample-fmts, sample-formats, sample_formats
-.PP
 list supported sample formats
 
 .PP
@@ -1032,7 +993,6 @@ list supported sample formats
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SS buildconf
-.PP
 list FFmpeg build configuration flags
 
 .PP
@@ -1069,7 +1029,6 @@ list FFmpeg build configuration flags
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .SH hardware
-.PP
 probe host CPU/SIMD, memory, GPUs (discrete vs integrated), and acceleration runtimes
 
 .PP
@@ -1079,7 +1038,6 @@ probe host CPU/SIMD, memory, GPUs (discrete vs integrated), and acceleration run
 \fB--no-runtime-probe\fP: skip dynamic NVML/CUDA/VAAPI/Vulkan shared-library probes (default: false)
 
 .SH preflight
-.PP
 run short-chain FFmpeg probes (declared vs runnable) and output format compatibility checks
 
 .PP
@@ -1170,15 +1128,12 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 \fB--verify-play\fP: additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary) (default: false)
 
 .SH provider
-.PP
 inspect and register FFmpeg release providers
 
 .SS list
-.PP
 list registered custom providers (offline)
 
 .SS add
-.PP
 register a custom direct-asset provider
 
 .PP
@@ -1209,7 +1164,6 @@ register a custom direct-asset provider
 \fB--url\fP="": https asset url
 
 .SH resolve
-.PP
 resolve one provider release into a pinned asset
 
 .PP
@@ -1234,7 +1188,6 @@ resolve one provider release into a pinned asset
 \fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
 
 .SH download
-.PP
 download and verify one pinned asset
 
 .PP
@@ -1274,7 +1227,6 @@ download and verify one pinned asset
 \fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
 
 .SH install
-.PP
 extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dry-run by default)
 
 .PP
@@ -1344,15 +1296,12 @@ extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dr
 \fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
 
 .SH env
-.PP
 inspect or update managed environment and PATH
 
 .SS status
-.PP
 show current pointer, PATH and key variables
 
 .SS set
-.PP
 add current/bin to user PATH and set FFmpeg variables
 
 .PP
@@ -1374,7 +1323,6 @@ add current/bin to user PATH and set FFmpeg variables
 \fB--system\fP: write system scope (HKLM / /usr/local/bin + /etc/profile.d); requires elevation (default: false)
 
 .SS unset
-.PP
 remove managed PATH entries and variables
 
 .PP
@@ -1396,7 +1344,6 @@ remove managed PATH entries and variables
 \fB--system\fP: write system scope (HKLM / /usr/local/bin + /etc/profile.d); requires elevation (default: false)
 
 .SS rollback
-.PP
 restore the previous env state from a journal id
 
 .PP
@@ -1406,14 +1353,12 @@ restore the previous env state from a journal id
 \fB--journal\fP="": journal id
 
 .SH doctor
-.PP
 check current pointer, trio, PATH and journals (read-only)
 
 .PP
 \fB--strict\fP: exit non-zero (OMF-E6006) when the report is unhealthy (default: false)
 
 .SH uninstall
-.PP
 remove one managed installation (defaults to current or sole install; dry-run by default)
 
 .PP
@@ -1444,7 +1389,6 @@ remove one managed installation (defaults to current or sole install; dry-run by
 \fB--unset-env\fP: also unset managed PATH, variables and shims (skipped when another current install remains) (default: false)
 
 .SH upgrade
-.PP
 upgrade managed FFmpeg to the latest release (deletes old version unless --save-old)
 
 .PP
@@ -1523,7 +1467,6 @@ upgrade managed FFmpeg to the latest release (deletes old version unless --save-
 \fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
 
 .SH one-key-install-ffmpeg, one-install, one-key-install
-.PP
 resolve, download, install FFmpeg and configure environment in one command
 
 .PP
@@ -1590,7 +1533,6 @@ resolve, download, install FFmpeg and configure environment in one command
 \fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
 
 .SH one-key-uninstall-ffmpeg, one-uninstall, one-key-uninstall
-.PP
 unset environment and uninstall the active managed FFmpeg in one command
 
 .PP
@@ -1624,15 +1566,12 @@ unset environment and uninstall the active managed FFmpeg in one command
 \fB--system\fP: remove system environment scope (requires elevation) (default: false)
 
 .SH journal
-.PP
 inspect and roll back install/environment transactions
 
 .SS list
-.PP
 list transaction journals
 
 .SS rollback
-.PP
 roll back one install/uninstall/env transaction
 
 .PP
@@ -1642,7 +1581,6 @@ roll back one install/uninstall/env transaction
 \fB--journal\fP="": journal id
 
 .SH update
-.PP
 check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 .PP
@@ -1664,7 +1602,6 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 \fB--recover\fP: recover from a self-update interrupted by a crash (default: false)
 
 .SH serve
-.PP
 [EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (Named Pipe / UDS), plaintext HTTP/h2c, or TLS 1.3 HTTP/3+HTTP/2+HTTP/1.1 (Linux & Windows; macOS is client-only)
 
 .PP
@@ -1704,7 +1641,6 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 \fB--tls-self-signed\fP: generate an ephemeral self-signed ECDSA P-256 TLS 1.3 certificate for https:// testing (default: false)
 
 .SH client
-.PP
 [EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (H3->H2->H1.1)
 
 .PP
@@ -1729,15 +1665,12 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 \fB--tls-insecure-skip-verify\fP: skip TLS certificate verification (development self-signed testing only) (default: false)
 
 .SS ping
-.PP
 Check server health, negotiated protocol, and metadata via /omf.v2.Service/Ping
 
 .SS methods
-.PP
 List Connect-RPC v2 procedures exported by the server
 
 .SS call
-.PP
 Invoke any unary Connect-RPC v2 procedure by name, alias, or full path
 
 .PP
@@ -1747,18 +1680,15 @@ Invoke any unary Connect-RPC v2 procedure by name, alias, or full path
 \fB--params-file\fP="": read JSON object request payload from a UTF-8 file (recommended on PowerShell to avoid quote stripping)
 
 .SS exec
-.PP
 Execute a OneMoreFFmpeg command on the server (pass args after --)
 
 .PP
 \fB--stream\fP: server-stream live NDJSON frames over /omf.v2.Service/ExecStream (default: false)
 
 .SH mcp
-.PP
 [EXPERIMENTAL] Read-only Model Context Protocol (MCP) server for AI assistants
 
 .SS serve
-.PP
 [EXPERIMENTAL] Run read-only MCP server over stdio (JSON-RPC 2.0 NDJSON; stdout is protocol-only)
 
 .PP

@@ -597,6 +597,24 @@
 
 ---
 
+## v1.4.0 — 正式版发布：探针缓存加速、零 Token 透传、Linux 跨用户 FHS 权限与 PVE 实机闭环
+
+### 遇到的艰难与问题
+1. **1-vCPU 环境下 `detect` / `capabilities` 重复冷启动耗时高**：在 PVE openEuler 22.03 单核 VM 上冷探测耗时约 4 秒；同时必须严守缓存边界——`validate` / `preflight` / `doctor` 等实时校验命令绝不能缓存，否则会掩盖二进制损坏或运行环境变更。
+2. **`root` 执行 `one-install --system` 后普通用户无权访问 FFmpeg**：初测在 openEuler 22.03 上发现 `root` 默认落盘 `/root/.local/share/onemoreffmpeg`，而 `/root` 权限为 `0550 root:root`，导致 `/usr/local/bin/ffmpeg` shim 对 `omf_nosudo` 直接报 `Permission denied`。
+3. **PVE 复测抓出 `client` 侧 CBOR / CBOR-Seq 输出漏网之鱼**：`client call`、`client ping` 与 `client exec` 在 `--output-format cbor` / `cbor-seq` 下曾直接回退输出 JSON（首字节 `0x7b`），未真正编码为 RFC 8949 / RFC 8742 二进制。
+4. **Shell 探测边界与 `--output-format` / `--compact` 易混淆**：部分环境下 `/bin/sh` 软链指向 `bash` 或存在 `cmd`，需要严格进程树识别并明确拒绝 `sh`/`cmd`；同时 `--output-format`（协议）、`--detail`（语义档位）与 `--compact`（面向 `jq`/`jid` 的单行紧凑 JSON）在帮助文案与文档中需要清晰区分。
+
+### 怎么修的
+- **分层缓存与实时边界**：新增 `internal/feature/detect/probe_cache.go`（按二进制指纹与 `mtime` 校验防击穿，纯只读冷探测零写入），实测单核 VM 上 `detect` 热查加速 **192×**、`capabilities` 加速 **71×**；`validate`/`preflight`/`doctor` 保持实时执行并支持 `--no-cache` 强制绕过。
+- **Linux/POSIX `--system` FHS 权限闭环**：`internal/infra/paths` 将 POSIX `--system` 默认根目录调整至 `/usr/local/share/onemoreffmpeg`（`ONE_MORE_FFMPEG_HOME` 仍优先覆盖），发布链路自动设为 `0755`、私有元数据目录保持 `0750`、绝不修改 `/root` 权限；在 openEuler 22.03 上验证 `omf_nosudo` 跨用户运行全命令 100% 通过。
+- **全面移除 `GITHUB_TOKEN` / `GH_TOKEN` 透传、收紧 Shell 探测并修复 `client` CBOR/CBOR-Seq**：彻底删除 GitHub Token 环境变量读取逻辑（限流提示 `OMF-E3006` 稍后重试）；严格拒绝 `cmd`/`sh` 返回 `OMF-E7005`；修复 `internal/cli/client.go` 的 `writeClientJSONOrCBOR` 同时覆盖 `cbor` 与 `cbor-seq` 并复用至 `emitRawJSON`；更新帮助文案、重新生成 `CLI_REFERENCE.md` / man 页并完成全站文档审计对齐至 `v1.4.0` 正式版。
+
+### 想骂 / 看啥不爽
+- **真机 / 虚拟机复测永远值回票价**：单元测试全绿不代表多用户 Linux 权限和管道二进制流没坑——PVE 单核 openEuler VM 一轮三账号实测直接挖出 `/root` `0550` 跨用户权限问题，第二轮复测又顺手把 `client call --output-format cbor-seq` 吐 JSON 的暗雷踩爆，发 `v1.4.0` 正式版心里踏实多了！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

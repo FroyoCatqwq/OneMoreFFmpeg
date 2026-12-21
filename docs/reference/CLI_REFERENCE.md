@@ -20,14 +20,14 @@ Manage FFmpeg discovery, download, installation and environment。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--output-format` | — | output format: text\|json\|ndjson\|cbor\|cbor-seq (experimental --where supports json\|ndjson\|cbor\|cbor-seq across compact\|standard\|full) |
-| `--detail` | — | projection detail level: compact\|standard\|full (default: compact; all levels supported with experimental --where) |
+| `--output-format` | — | output format: text (default human) \| json\|ndjson (compact machine JSON for jq, jid, fx, scripts & CI) \| cbor\|cbor-seq (binary); --where requires json\|ndjson\|cbor\|cbor-seq |
+| `--detail` | — | field richness level: compact\|standard\|full (default: compact; controls which fields are returned, distinct from --compact) |
 | `--where` | — | [EXPERIMENTAL, LOCAL-ONLY] expr-lang predicate filter over structured output (json\|ndjson\|cbor\|cbor-seq; for RPC use the request payload "where" field) |
 | `--limit` | — | maximum items to return for list/stream outputs |
 | `--cursor` | — | pagination cursor for list/stream outputs |
 | `--output-file` | — | write local CLI output atomically to file (recommended for binary cbor/cbor-seq; local-only) |
 | `--no-cache` | — | bypass local probe and capability caches (do not read or write cache) |
-| `--compact` | — | emit dense, line-oriented output for external tools (jq, head, less, rg, grep, awk, cut) |
+| `--compact` | — | text-only: strip blank lines & extra indentation for line-oriented text tools (rg, grep, awk, cut, head, less); no-op on json/ndjson/cbor (for jq/jid use --output-format json\|ndjson) |
 | `--raw` | — | include raw FFmpeg output fields (omitted by default) |
 
 ### 网络与镜像（Network & Mirror）

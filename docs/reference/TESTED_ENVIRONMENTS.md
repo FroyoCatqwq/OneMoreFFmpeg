@@ -1,6 +1,6 @@
 # 已测试系统环境
 
-> **文档定位**：记录实际测试过且确认基本可用的操作系统与架构组合 · **最近更新**：`v1.4.0-pre11`（`2026-12-20`）
+> **文档定位**：记录实际测试过且确认基本可用的操作系统与架构组合 · **最近更新**：`v1.4.0`（`2026-12-21`）
 >
 > **免责声明**：列入本文档的系统环境均经过实际运行与核心功能验证，**至少能够正常安装与使用，但不保证在所有机器配置下 100% 无任何问题**。诸如定制 SELinux/AppArmor 策略、企业代理/防火墙拦截、特定显卡驱动异常、精简容器缺少系统库或极低磁盘/内存空间等边缘场景，仍可能出现个案问题。
 >
@@ -15,8 +15,9 @@
 | 操作系统 / 发行版 | 架构 | 内核 / 运行库 / 硬件规格 | 验证版本 | 已验证范围 | 备注 |
 |---|---|---|---|---|---|
 | **openEuler 20.03 (LTS-SP4)** | `linux/amd64` | Kernel `4.19.90` · `glibc 2.28` · `x86-64-v2`（2 vCPU / 1475 MiB RAM / `ext4` / `firewalld` 开启） | `v1.4.0-pre11` | 静态二进制启动、动态镜像与安装、`--overwrite-system-ffmpeg --dry-run`、`--where`（JSON/NDJSON/CBOR/CBOR-Seq）、`capabilities`（`list`/`topic`/`common-args`/`check-args` 沙箱）、`preflight`、`hardware`、Connect-RPC v2（UDS `0700`/`0600` + JSON/CBOR + 安全拦截）、MCP stdio（7 个只读工具） | **Linux 最低基线实测**（刚好卡在 `glibc 2.28` 与 `x86-64-v2` 下限） |
-| **Windows 11（x64）** | `windows/amd64` | Windows 11 Pro for Workstations（x64） | `v1.4.0-pre11` | 全量 `go test`、`golangci-lint`、本地 CLI、`HKCU` 环境变量与 Junction/硬链接、`serve`/`client`、`mcp serve`、安装/升级/卸载与事务回滚 | 日常开发与完整回归主环境 |
-| **Arch Linux（WSL2）** | `linux/amd64` | WSL2 Linux 内核 · 滚动最新 `glibc` | `v1.4.0-pre10` / `pre11` | `go test -race` 竞态检测、POSIX Shell RC（bash/zsh/fish）注入与回滚、UDS 权限校验 | Linux 竞态与 POSIX 行为回归环境 |
+| **openEuler 22.03 (LTS-SP4)** | `linux/amd64` | Kernel `5.10.0` · `glibc 2.34` · `x86-64-v2`（1 vCPU `Nehalem` / 1536 MiB RAM / PVE VM） | `v1.4.0` | 三类账号（无 `sudo` / 有 `sudo` / `root`）零基础 `one-install`、`root --system` 落盘 `/usr/local/share/onemoreffmpeg` 后 `omf_nosudo` 跨用户访问、严格 Shell 探测（`bash` 通过、`sh` 拒绝）、缓存冷热加速、`validate`/`capabilities`/`preflight`/`update`（零 Token 透传）、Connect-RPC v2（UDS JSON/CBOR/NDJSON/CBOR-Seq + `where`）、MCP stdio（7 工具）、`one-uninstall --system --purge` | 详细命令审计见 [`PVE_OPENEULER_22_TEST_REPORT.md`](PVE_OPENEULER_22_TEST_REPORT.md) |
+| **Windows 11（x64）** | `windows/amd64` | Windows 11 Pro for Workstations（x64） | `v1.4.0` | 全量 48 包 `go test`、`golangci-lint`（0 issues）、本地 CLI、`HKCU` 环境变量与 Junction/硬链接、`serve`/`client`（JSON/CBOR/NDJSON/CBOR-Seq + `where`）、`mcp serve`、安装/升级/卸载与事务回滚 | 日常开发与完整回归主环境 |
+| **Arch Linux（WSL2）** | `linux/amd64` | WSL2 Linux 内核 · 滚动最新 `glibc` | `v1.4.0` | `go test -race` 竞态检测、POSIX `--system` FHS 权限单测、Shell RC（bash/zsh/fish）注入与回滚、UDS 权限校验 | Linux 竞态与 POSIX 行为回归环境 |
 
 ---
 

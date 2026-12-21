@@ -4,13 +4,10 @@
 
 集 FFmpeg **发现校验、动态镜像测速下载、版本化安装、多 Shell 环境/补全管理、19 项能力探测（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检、Connect-RPC v2 远程服务与 MCP AI 代理工具**于一体。
 
-- **当前稳定版**：`v1.3.5`（`stable` 分支）
-- **最新预览版**：`v1.4.0-pre11`（`master` 分支 · **大功能冻结**）
+- **当前稳定版**：`v1.4.0`（`stable` / `master` 分支）
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 - **下载与变更**：[GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) · [版本变更总索引](docs/releases/CHANGELOG.md)
 
-> **大功能冻结公告（Feature Freeze）**：自 **`v1.4.0-pre10`** 起至 **`v1.4.0` 正式版**，大特性与大功能正式冻结；后续 `v1.4.0-pre*` 预览版专注于反复实机测试、安全漏洞与 Bug 修复及文档打磨。
->
 > **⚠️ `v1.3` 及更早版本升级/重装到 `v1.4` 必读**：`v1.4` 包含不兼容的契约、配置与缓存变更。从 `v1.3.x` 或更早版本升级或重新安装到 `v1.4` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`；若设置了 `ONE_MORE_FFMPEG_HOME` 则删除对应目录），再重新安装 `v1.4`。详见 [`MIGRATION.md`](docs/guides/MIGRATION.md)。
 
 | 维度 | 说明 |
@@ -25,19 +22,19 @@
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.0-pre11` 为例，稳定版替换为 `v1.3.5`），校验 `SHA256SUMS.txt` 后执行一键安装：
+从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.0` 为例），校验 `SHA256SUMS.txt` 后执行一键安装：
 
 ```bash
 # Linux (amd64 / arm64) 或 macOS 14+ (darwin-arm64)
-chmod +x one-more-ffmpeg-v1.4.0-pre11-linux-amd64
-./one-more-ffmpeg-v1.4.0-pre11-linux-amd64 one-install --speed-test
-./one-more-ffmpeg-v1.4.0-pre11-linux-amd64 completion install
+chmod +x one-more-ffmpeg-v1.4.0-linux-amd64
+./one-more-ffmpeg-v1.4.0-linux-amd64 one-install --speed-test
+./one-more-ffmpeg-v1.4.0-linux-amd64 completion install
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / PowerShell 7+)
-.\one-more-ffmpeg-v1.4.0-pre11-windows-amd64.exe one-install --speed-test
-.\one-more-ffmpeg-v1.4.0-pre11-windows-amd64.exe completion install
+.\one-more-ffmpeg-v1.4.0-windows-amd64.exe one-install --speed-test
+.\one-more-ffmpeg-v1.4.0-windows-amd64.exe completion install
 ```
 
 **关闭当前终端并打开新终端**后，即可直接使用 `ffmpeg` 与 `one-more-ffmpeg`：
@@ -63,7 +60,7 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
   零硬编码镜像表，运行时动态解析 Hiwiki（Brotli 解压）与 Akams（Next.js chunk）90+ 活节点并支持 jsDelivr；支持 `--speed-test` 128 KiB Range GET 实时吞吐优选、断点续传、SHA-256 校验、内核级 `os.OpenRoot` 安全解压与事务回滚。
   支持 `--overwrite-system-ffmpeg` 受控替换系统级三件套（强制 `--system --authorize-system` + 真实 Administrator/root 提权 + 受保护目录 `--force` + 自动备份回滚）。
 - **多 Shell 环境与动态补全（`env` / `completion` / `doctor` / `update`）**
-  Windows 自动配置 NTFS 硬链接别名与用户/系统 `PATH`；Linux/macOS 配置 `~/.local/bin` shim 与多 Shell 配置；内置 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 五种 Shell 实时动态补全（拒绝 `cmd`）。
+  Windows 自动配置 NTFS 硬链接别名与用户/系统 `PATH`；Linux/macOS 配置 `~/.local/bin` shim（`--system` 默认落盘 `/usr/local/share/onemoreffmpeg` 以支持跨用户访问）与多 Shell 配置；内置 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 五种 Shell 实时动态补全（严格拒绝 `cmd` 与 `/bin/sh`）。
 - **能力探测、硬件画像与短链预检（`capabilities` / `hardware` / `preflight`）**
   支持 19 项能力探测、15 类单列表、`options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
 - **Connect-RPC v2 与 AI 代理 MCP Stdio（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
@@ -85,7 +82,7 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
 | **完整手册（分功能）** | [`USAGE.md`](docs/guides/USAGE.md)：[安装升级环境](docs/guides/usage/INSTALL_UPGRADE_ENV.md) · [发现与渠道](docs/guides/usage/DETECT_AND_PROVIDERS.md) · [能力硬件预检](docs/guides/usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) · [契约/where/RPC/MCP](docs/guides/usage/CONTRACT_WHERE_RPC_MCP.md) | 按 4 大功能域拆分的详细参数与操作手册 |
 | **权威契约与参考** | [`CLI_REFERENCE.md`](docs/reference/CLI_REFERENCE.md) · [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md) · [`WHERE_EXPRESSIONS.md`](docs/reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`TESTED_ENVIRONMENTS.md`](docs/reference/TESTED_ENVIRONMENTS.md) | 自动生成全量参数、契约 v2、Connect-RPC v2、`--where`、错误码与已测试系统环境 |
 | **开发与架构** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`V14_TECH_DEEP_DIVE.md`](docs/development/V14_TECH_DEEP_DIVE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`TECHNICAL_NOTES.md`](docs/development/TECHNICAL_NOTES.md) | 51 包分层架构、v1.4 技术栈与工程决策、多平台测试指南 |
-| **版本日志** | [`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`v1.4.x 预览版`](docs/releases/prerelease/1.4/CHANGELOG.md) · [`v1.3.x 稳定版`](docs/releases/stable/1.3/CHANGELOG.md) | 按版本系列查阅正式版与预览版变更 |
+| **版本日志** | [`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md) · [`v1.4.x 稳定版`](docs/releases/stable/1.4/CHANGELOG.md) · [`v1.4.x 预览演进`](docs/releases/prerelease/1.4/CHANGELOG.md) | 按版本系列查阅正式版与预览版变更 |
 | **历史与归档** | [`docs/archive/README.md`](docs/archive/README.md) | 统一归档已退役 v1 Schema、`ADR-0001` / `ADR-0004` 与早期变更日志 |
 
 ---

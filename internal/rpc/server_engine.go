@@ -12,6 +12,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
+	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 )
 
 type engineRenderParams struct {
@@ -112,7 +113,9 @@ func (s *Server) tryResolveEngineNativeQuery(args []string, noCache bool) (strin
 		}, true
 	case "detect":
 		return "detect", func(ctx context.Context) (any, error) {
-			return s.cfg.Engine.Detect(ctx, engine.DetectRequest{})
+			return s.cfg.Engine.Detect(ctx, engine.DetectRequest{
+				Options: appdetect.Options{NoCache: noCache},
+			})
 		}, true
 	case "doctor":
 		return "doctor", func(ctx context.Context) (any, error) {

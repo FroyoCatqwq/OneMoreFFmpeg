@@ -1,6 +1,6 @@
 # 使用手册：契约 v2、动态过滤（`--where`）、RPC 与 MCP
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.0-pre10`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.0`
 
 本篇详述面向脚本、桌面端、后端服务与 AI 代理的全部机器集成能力：契约 v2 多格式输出、动态 `--where` 表达式过滤、Connect-RPC v2（`serve`/`client`）与 MCP Stdio（`mcp serve`）。
 
@@ -12,10 +12,15 @@
 
 | 格式 | 参数值 | 适用场景 |
 |---|---|---|
-| JSON | `--output-format json` | 单文档/列表标准结构化输出（`omf.*/v2` 信封） |
-| NDJSON | `--output-format ndjson` | 按行流式输出，适合管道与超大能力列表 |
+| JSON | `--output-format json` | 单行紧凑单文档/列表标准结构化输出（`omf.*/v2` 信封），直接对接 **`jq`、`jid`、`fx`** 与脚本 |
+| NDJSON | `--output-format ndjson` | 按行流式输出，适合 **`jq -c`、`jid`** 管道与超大能力列表 |
 | CBOR | `--output-format cbor` | 二进制同构契约，体积更小（TTY 下默认防刷屏保护） |
 | CBOR Sequence | `--output-format cbor-seq` | 二进制流式帧序列 |
+
+> **注意区分 `--output-format` 与 `--compact`**：
+> - 对接 **`jq`、`jid`、`fx`** 等 JSON 工具时，应使用 `--output-format json` 或 `--output-format ndjson`（输出本身已是单行紧凑 JSON，**不需要**也不受 `--compact` 影响）；
+> - `--compact` **仅作用于默认的 `text` 人类模式**，用于去除空白行与多余缩进，专供 **`rg`、`grep`、`awk`、`cut`、`head`、`less`** 等面向行文本的外部工具；
+> - `--detail compact|standard|full` 则控制**返回字段的丰富程度**，与 `--compact` 完全正交。
 
 常用输出控制全局参数：
 

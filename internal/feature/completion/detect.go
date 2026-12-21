@@ -41,16 +41,12 @@ func DetectShell(opts DetectOptions) (DetectResult, error) {
 		ancestors = readAncestorProcesses()
 	}
 
-	// 1. Inspect ancestor process names from closest parent upwards.
-	// On Windows, a `.cmd` shim launches `cmd.exe` in front of PowerShell/Bash,
-	// so keep scanning past an immediate `cmd.exe` if a supported shell sits above it.
-	sawWindowsCmd := false
+	// 1. Strict ancestor process inspection from closest parent upwards.
+	// The nearest recognized shell process is authoritative: running inside
+	// cmd.exe or POSIX sh (even when launched from pwsh/bash) is strictly
+	// rejected rather than silently falling through to a grandparent shell.
 	for _, proc := range ancestors {
 		if shell, recognized := classifyProcessName(proc); recognized {
-			if goos == "windows" && shell == "cmd" {
-				sawWindowsCmd = true
-				continue
-			}
 			canonical, err := NormalizeShell(shell)
 			if err != nil {
 				return DetectResult{}, err
@@ -58,13 +54,9 @@ func DetectShell(opts DetectOptions) (DetectResult, error) {
 			return DetectResult{Shell: canonical, Source: "process:" + proc}, nil
 		}
 	}
-	if sawWindowsCmd {
-		return DetectResult{}, apperrors.New(apperrors.E7005,
-			"unsupported shell \"cmd\": cmd is not supported; supported shells: bash, zsh, fish, pwsh, powershell").
-			WithDetails(map[string]any{"shell": "cmd", "source": "process:cmd.exe", "supported": SupportedShells()})
-	}
 
-	// 2. Fallback to shell-specific environment variables.
+	// 2. Fallback to shell-specific environment variables when ancestor process
+	// inspection yields no recognized shell.
 	if strings.TrimSpace(getenv("FISH_VERSION")) != "" {
 		return DetectResult{Shell: "fish", Source: "env:FISH_VERSION"}, nil
 	}
@@ -83,7 +75,10 @@ func DetectShell(opts DetectOptions) (DetectResult, error) {
 		if strings.Contains(lower, `\powershell\7`) || strings.Contains(lower, `\powershell\modules`) || strings.Contains(lower, `/powershell/`) {
 			return DetectResult{Shell: "pwsh", Source: "env:PSModulePath"}, nil
 		}
-		if goos == "windows" && strings.Contains(lower, `windowspowershell\v1.0`) {
+		// Require the user-scoped Documents\WindowsPowerShell prefix injected by
+		// Windows PowerShell 5.1 at startup; cmd.exe inherits only the system-wide
+		// WindowsPowerShell\v1.0 path and must not be misidentified as powershell.
+		if goos == "windows" && strings.Contains(lower, `\documents\windowspowershell\`) {
 			return DetectResult{Shell: "powershell", Source: "env:PSModulePath"}, nil
 		}
 	}
@@ -93,7 +88,7 @@ func DetectShell(opts DetectOptions) (DetectResult, error) {
 		canonical, err := NormalizeShell(base)
 		if err != nil {
 			return DetectResult{}, apperrors.New(apperrors.E7005,
-				fmt.Sprintf("detected unsupported shell %q from $SHELL; supported shells: bash, zsh, fish, pwsh, powershell (cmd is not supported)", base)).
+				fmt.Sprintf("detected unsupported shell %q from $SHELL; supported shells: bash, zsh, fish, pwsh, powershell (cmd and sh are not supported)", base)).
 				WithDetails(map[string]any{"shell": base, "source": "env:SHELL", "supported": SupportedShells()})
 		}
 		return DetectResult{Shell: canonical, Source: "env:SHELL"}, nil
@@ -101,7 +96,7 @@ func DetectShell(opts DetectOptions) (DetectResult, error) {
 
 	if goos == "windows" && strings.TrimSpace(getenv("ComSpec")) != "" && strings.EqualFold(filepath.Base(strings.TrimSpace(getenv("ComSpec"))), "cmd.exe") {
 		return DetectResult{}, apperrors.New(apperrors.E7005,
-			"detected unsupported shell \"cmd\" (from ComSpec); supported shells: bash, zsh, fish, pwsh, powershell").
+			"detected unsupported shell \"cmd\" (from ComSpec): cmd is not supported; supported shells: bash, zsh, fish, pwsh, powershell").
 			WithDetails(map[string]any{"shell": "cmd", "source": "env:ComSpec", "supported": SupportedShells()})
 	}
 
@@ -151,6 +146,7 @@ func readAncestorProcesses() []string {
 
 func classifyProcessName(raw string) (string, bool) {
 	base := strings.ToLower(strings.TrimSpace(filepath.Base(raw)))
+	base = strings.TrimPrefix(base, "-")
 	base = strings.TrimSuffix(base, ".exe")
 	switch base {
 	case "bash", "zsh", "fish", "pwsh", "powershell",

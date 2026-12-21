@@ -68,6 +68,23 @@ func TestResolveLinuxRequiresHome(t *testing.T) {
 	require.Equal(t, apperrors.E9003, typed.Code)
 }
 
+func TestResolveLinuxSystemScopeDefaultsToUsrLocalShare(t *testing.T) {
+	layout, err := resolveForScope("linux", "/root", true, stubEnv(map[string]string{
+		"XDG_DATA_HOME": "/root/.local/share",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, SystemDataRootPOSIX, layout.DataRoot)
+	require.Equal(t, filepath.Join(SystemDataRootPOSIX, "downloads"), layout.DownloadsDir)
+
+	// Explicit ONE_MORE_FFMPEG_HOME override still takes precedence over --system.
+	override := abs("opt", "omf-shared")
+	layoutOverride, err := resolveForScope("linux", "/root", true, stubEnv(map[string]string{
+		HomeEnv: override,
+	}))
+	require.NoError(t, err)
+	require.Equal(t, override, layoutOverride.DataRoot)
+}
+
 func TestResolveOverrideWins(t *testing.T) {
 	override := abs("srv", "omf")
 	layout, err := resolve("windows", "", stubEnv(map[string]string{

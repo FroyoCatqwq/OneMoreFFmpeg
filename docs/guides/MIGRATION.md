@@ -2,12 +2,12 @@
 
 数据目录布局、跨版本升级注意事项与异常恢复速查。
 
-- **适用版本**：`v1.3.x` / `v1.4.0-pre10`（大功能冻结）
+- **适用版本**：`v1.3.x` → `v1.4.0`
 - **相关参考**：[`VERSIONING.md`](../reference/VERSIONING.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
 
 ## 1. 数据目录布局
 
-优先级：`ONE_MORE_FFMPEG_HOME`（须绝对路径）→ Windows `LOCALAPPDATA/OneMoreFFmpeg` → Unix `XDG_DATA_HOME/onemoreffmpeg` 或 `~/.local/share/onemoreffmpeg`。
+优先级：`ONE_MORE_FFMPEG_HOME`（须绝对路径）→ POSIX `--system` 默认 `/usr/local/share/onemoreffmpeg` → Windows `LOCALAPPDATA/OneMoreFFmpeg` → Unix `XDG_DATA_HOME/onemoreffmpeg` 或 `~/.local/share/onemoreffmpeg`。
 
 ```text
 <data-root>/
@@ -18,7 +18,7 @@
 └─ providers.toml
 ```
 
-该目录布局在 `v0.6`–`v1.4.0-pre10` 保持兼容（其中 `cache/` 自 `v1.4.0-pre10` 起默认使用 `.json.zst` 透明压缩并兼容读取旧 `.json`）。
+该目录布局在 `v0.6`–`v1.4.0` 保持兼容（其中 `cache/` 自 `v1.4.0` 起默认使用 `.json.zst` 透明压缩并兼容读取旧 `.json`）。
 
 旧版 `config.toml`（`--config` / `-c`）已于 `v1.4.0-pre5` 移除，当前请使用 CLI 参数与环境变量。
 
@@ -44,17 +44,16 @@ ffmpeg -version && omf doctor
 1. 先运行 `omf one-uninstall`（或 `omf uninstall --unset-env --apply`）和 `omf completion uninstall`。
 2. 再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux / macOS）。
 
-## 3. `v1.3 → v1.4`（`v1.4.0-pre1` – `v1.4.0-pre10`）迁移要点
+## 3. `v1.3 → v1.4`（`v1.4.0` 正式版）迁移要点
 
-> **升级与冻结提醒（必读）**：
-> - **大功能冻结**：自 **`v1.4.0-pre10`** 起至正式版，大特性与大功能正式冻结，后续仅做测试与 Bug 修复；`stable` 分支仍停留在 `v1.3.5`。
-> - **彻底清理旧数据目录**：从 **`v1.3.x` 或更早版本**升级/重装到 `v1.4` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**，避免旧版 `config.toml`、旧版缓存或历史状态残留导致异常：
+> **升级提醒（必读）**：
+> - **彻底清理旧数据目录**：从 **`v1.3.x` 或更早版本**升级/重装到 `v1.4.0` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**，避免旧版 `config.toml`、旧版缓存或历史状态残留导致异常：
 >   1. 用旧版执行 `omf one-uninstall` 与 `omf completion uninstall`；
 >   2. **彻底删除数据目录**：Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux/macOS 删除 `~/.local/share/onemoreffmpeg`（或 `$XDG_DATA_HOME/onemoreffmpeg`），若设置了 `ONE_MORE_FFMPEG_HOME` 则删除对应目录；
->   3. 重新下载 `v1.4` 二进制并执行 `one-install` 与 `doctor`。
+>   3. 重新下载 `v1.4.0` 二进制并执行 `one-install` 与 `doctor`。
 
 - **重新安装与更新**
-  下载最新 `v1.4` 预览版对应平台二进制，或在已有版本上运行 `one-more-ffmpeg update --prerelease --apply`。
+  下载 `v1.4.0` 对应平台二进制，或在已有版本上运行 `one-more-ffmpeg update --apply`。
 - **移除项（Breaking）**
   - `v1.4.0-pre4` 移除旧版 `--json`（`onemoreffmpeg.result/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR`。
   - `v1.4.0-pre5` 暂时移除旧版 TOML 配置文件（`--config` / `-c` 与 `config.toml`），计划在未来版本重新设计。

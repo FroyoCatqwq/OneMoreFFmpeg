@@ -34,13 +34,13 @@ func TestSupportedShellsAndNormalize(t *testing.T) {
 		require.Equal(t, want, got, input)
 	}
 
-	for _, bad := range []string{"cmd", "cmd.exe", "CMD", "nu", "nushell", "elvish", "xonsh", "sh", "tcsh"} {
+	for _, bad := range []string{"cmd", "cmd.exe", "CMD", "nu", "nushell", "elvish", "xonsh", "sh", "dash", "ash", "-sh", "tcsh"} {
 		_, err := appcomp.NormalizeShell(bad)
 		require.Error(t, err, bad)
 		typed, ok := apperrors.As(err)
 		require.True(t, ok, bad)
 		require.Equal(t, apperrors.E7005, typed.Code, bad)
-		require.Contains(t, typed.Message, "cmd is not supported", bad)
+		require.Contains(t, typed.Message, "not supported", bad)
 	}
 
 	_, err := appcomp.NormalizeShell("   ")
@@ -82,14 +82,14 @@ func TestDetectShellProcessesAndFallback(t *testing.T) {
 			wantShell: "powershell",
 		},
 		{
-			name:      "windows .cmd shim inside pwsh 7",
-			opts:      appcomp.DetectOptions{GOOS: "windows", Ancestors: []string{"cmd.exe", "pwsh.exe"}},
-			wantShell: "pwsh",
+			name:    "windows cmd.exe inside pwsh 7 is strictly rejected",
+			opts:    appcomp.DetectOptions{GOOS: "windows", Ancestors: []string{"cmd.exe", "pwsh.exe"}},
+			wantErr: true,
 		},
 		{
-			name:      "windows .cmd shim inside powershell 5",
-			opts:      appcomp.DetectOptions{GOOS: "windows", Ancestors: []string{"cmd.exe", "powershell.exe"}},
-			wantShell: "powershell",
+			name:    "windows cmd.exe inside powershell 5 is strictly rejected",
+			opts:    appcomp.DetectOptions{GOOS: "windows", Ancestors: []string{"cmd.exe", "powershell.exe"}},
+			wantErr: true,
 		},
 		{
 			name:    "windows standalone cmd.exe is rejected",
@@ -104,6 +104,31 @@ func TestDetectShellProcessesAndFallback(t *testing.T) {
 		{
 			name:    "linux plain sh is rejected",
 			opts:    appcomp.DetectOptions{GOOS: "linux", Ancestors: []string{"sh"}},
+			wantErr: true,
+		},
+		{
+			name:    "linux sh inside bash is strictly rejected",
+			opts:    appcomp.DetectOptions{GOOS: "linux", Ancestors: []string{"sh", "bash"}},
+			wantErr: true,
+		},
+		{
+			name:    "linux login -sh is strictly rejected",
+			opts:    appcomp.DetectOptions{GOOS: "linux", Ancestors: []string{"-sh", "sshd"}},
+			wantErr: true,
+		},
+		{
+			name:      "linux login -bash is accepted",
+			opts:      appcomp.DetectOptions{GOOS: "linux", Ancestors: []string{"-bash", "sshd"}},
+			wantShell: "bash",
+		},
+		{
+			name:    "env SHELL=/bin/sh is strictly rejected",
+			opts:    appcomp.DetectOptions{GOOS: "linux", Ancestors: []string{}, Getenv: mapEnv(map[string]string{"SHELL": "/bin/sh"})},
+			wantErr: true,
+		},
+		{
+			name:    "windows system-only PSModulePath with ComSpec cmd.exe is rejected",
+			opts:    appcomp.DetectOptions{GOOS: "windows", Ancestors: []string{}, Getenv: mapEnv(map[string]string{"PSModulePath": `C:\Program Files\WindowsPowerShell\Modules;C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules`, "ComSpec": `C:\Windows\System32\cmd.exe`})},
 			wantErr: true,
 		},
 		{

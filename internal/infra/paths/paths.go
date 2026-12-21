@@ -15,6 +15,13 @@ import (
 // HomeEnv overrides the data root. It must be an absolute path.
 const HomeEnv = "ONE_MORE_FFMPEG_HOME"
 
+// SystemDataRootPOSIX is the default FHS data root used on POSIX platforms
+// (Linux/macOS) when --system is requested and ONE_MORE_FFMPEG_HOME is unset.
+// Storing system-wide installs under /usr/local/share instead of /root/.local/share
+// keeps /root strictly private (0550/0700) while allowing non-root users to
+// execute /usr/local/bin/ffmpeg shims.
+const SystemDataRootPOSIX = "/usr/local/share/onemoreffmpeg"
+
 // Layout is the resolved on-disk layout. All fields are absolute.
 type Layout struct {
 	DataRoot      string
@@ -23,18 +30,31 @@ type Layout struct {
 	ProvidersFile string
 }
 
-// Resolve returns the layout for the current process.
+// Resolve returns the layout for the current process (user scope).
 func Resolve() (Layout, error) {
+	return ResolveForScope(false)
+}
+
+// ResolveForScope returns the layout for the current process. When system is
+// true on POSIX platforms and ONE_MORE_FFMPEG_HOME is unset, the layout defaults
+// to SystemDataRootPOSIX (/usr/local/share/onemoreffmpeg).
+func ResolveForScope(system bool) (Layout, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		home = ""
 	}
-	return resolve(runtime.GOOS, home, os.Getenv)
+	return resolveForScope(runtime.GOOS, home, system, os.Getenv)
 }
 
-// DataRoot returns the root of the managed directory tree.
+// DataRoot returns the root of the managed directory tree (user scope).
 func DataRoot() (string, error) {
-	layout, err := Resolve()
+	return DataRootForScope(false)
+}
+
+// DataRootForScope returns the root of the managed directory tree for user or
+// system scope.
+func DataRootForScope(system bool) (string, error) {
+	layout, err := ResolveForScope(system)
 	if err != nil {
 		return "", err
 	}
@@ -50,9 +70,15 @@ func CacheDir() (string, error) {
 	return layout.CacheDir, nil
 }
 
-// DownloadsDir returns the directory for downloaded artifacts.
+// DownloadsDir returns the directory for downloaded artifacts (user scope).
 func DownloadsDir() (string, error) {
-	layout, err := Resolve()
+	return DownloadsDirForScope(false)
+}
+
+// DownloadsDirForScope returns the directory for downloaded artifacts for user
+// or system scope.
+func DownloadsDirForScope(system bool) (string, error) {
+	layout, err := ResolveForScope(system)
 	if err != nil {
 		return "", err
 	}
@@ -69,6 +95,10 @@ func ProvidersFile() (string, error) {
 }
 
 func resolve(goos, home string, getenv func(string) string) (Layout, error) {
+	return resolveForScope(goos, home, false, getenv)
+}
+
+func resolveForScope(goos, home string, system bool, getenv func(string) string) (Layout, error) {
 	if override := strings.TrimSpace(getenv(HomeEnv)); override != "" {
 		if !filepath.IsAbs(override) {
 			return Layout{}, apperrors.New(apperrors.E7007, "data root override must be an absolute path").WithDetails(map[string]any{"env": HomeEnv, "value": override})
@@ -83,6 +113,9 @@ func resolve(goos, home string, getenv func(string) string) (Layout, error) {
 		}
 		return layoutFor(filepath.Join(base, "OneMoreFFmpeg")), nil
 	default:
+		if system {
+			return layoutFor(SystemDataRootPOSIX), nil
+		}
 		if dataHome := strings.TrimSpace(getenv("XDG_DATA_HOME")); filepath.IsAbs(dataHome) {
 			return layoutFor(filepath.Join(dataHome, "onemoreffmpeg")), nil
 		}

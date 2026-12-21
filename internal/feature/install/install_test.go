@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -349,4 +350,41 @@ func TestInstallTarGzArchive(t *testing.T) {
 	require.NoError(t, err)
 	require.FileExists(t, filepath.Join(data.RootDir, "bin", filepath.Base(fake.FFmpegPath)))
 	require.FileExists(t, filepath.Join(data.RootDir, "install.json"))
+}
+
+func TestSystemInstallSetsWorldReadablePublishedDirsPOSIX(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX directory permission bits are only enforced on Unix")
+	}
+	fake := testutil.NewFakeFFmpeg(t)
+	enableFakeVersion(t)
+	archivePath, sha := buildArchive(t, fake)
+	rel := testRelease(sha)
+
+	// Start with a restrictive 0750 root (as created by lock.DataRoot).
+	root := filepath.Join(t.TempDir(), "system-root")
+	require.NoError(t, os.MkdirAll(root, 0o750))
+
+	data, err := install.Run(t.Context(), install.Options{
+		DataRoot:    root,
+		Release:     rel,
+		ArchivePath: archivePath,
+		Apply:       true,
+		System:      true,
+	})
+	require.NoError(t, err)
+
+	for _, dir := range []string{
+		root,
+		filepath.Join(root, "apps"),
+		data.RootDir,
+		filepath.Join(data.RootDir, "bin"),
+	} {
+		info, statErr := os.Stat(dir)
+		require.NoError(t, statErr)
+		require.Equal(t, os.FileMode(0o755), info.Mode().Perm(), "published system dir must be 0755: %s", dir)
+	}
+	ffInfo, err := os.Stat(filepath.Join(data.RootDir, "bin", filepath.Base(fake.FFmpegPath)))
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o755), ffInfo.Mode().Perm(), "system ffmpeg binary must be 0755")
 }

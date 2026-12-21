@@ -19,19 +19,25 @@ func TestCompletionScriptsAndUnsupportedShellRejection(t *testing.T) {
 		require.Contains(t, stdout.String(), "one-more-ffmpeg", shell)
 	}
 
-	// Unsupported shells (including cmd) must be rejected cleanly with E7005.
-	for _, bad := range [][]string{
-		{"completion", "cmd"},
-		{"completion", "nushell"},
-		{"completion", "elvish"},
-		{"completion", "install", "--shell", "cmd"},
-		{"completion", "install", "cmd"},
+	// Unsupported shells (including cmd and sh) must be rejected cleanly with E7005.
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"completion", "cmd"}, "cmd is not supported"},
+		{[]string{"completion", "sh"}, "sh is not supported"},
+		{[]string{"completion", "nushell"}, "cmd and sh are not supported"},
+		{[]string{"completion", "elvish"}, "cmd and sh are not supported"},
+		{[]string{"completion", "install", "--shell", "cmd"}, "cmd is not supported"},
+		{[]string{"completion", "install", "cmd"}, "cmd is not supported"},
+		{[]string{"completion", "install", "--shell", "sh"}, "sh is not supported"},
+		{[]string{"completion", "install", "sh"}, "sh is not supported"},
 	} {
-		opts, stdout, stderr := testOptions(bad...)
+		opts, stdout, stderr := testOptions(tc.args...)
 		code := appcli.Run(t.Context(), opts)
-		require.Equal(t, 2, code, "args=%v stdout=%s", bad, stdout.String())
-		require.Contains(t, stderr.String(), "OMF-E7005", bad)
-		require.Contains(t, stderr.String(), "cmd is not supported", bad)
+		require.Equal(t, 2, code, "args=%v stdout=%s", tc.args, stdout.String())
+		require.Contains(t, stderr.String(), "OMF-E7005", tc.args)
+		require.Contains(t, stderr.String(), tc.want, tc.args)
 	}
 
 	// --json is refused on completion commands to keep stdout JSON-only.

@@ -19,6 +19,15 @@ func (c *Core) resolveCapabilitiesOpts(ctx context.Context, req CapabilitiesRequ
 		if spec.CommandLabel == "" {
 			spec.CommandLabel = defaultLabel
 		}
+		if req.NoCache || req.Refresh {
+			spec.Detect.NoCache = true
+			spec.Detect.WriteCache = false
+		} else if !spec.Detect.NoCache {
+			spec.Detect.WriteCache = true
+		}
+		if req.CacheDir != "" && spec.Detect.CacheDir == "" {
+			spec.Detect.CacheDir = req.CacheDir
+		}
 		resolved, err := c.ResolveInstallation(ctx, spec)
 		if err != nil {
 			return capabilities.Options{}, err
@@ -161,6 +170,15 @@ func (c *Core) Preflight(ctx context.Context, req PreflightRequest) (model.Prefl
 		spec.RequireUsable = true
 		if spec.CommandLabel == "" {
 			spec.CommandLabel = "preflight"
+		}
+		if req.NoCache || req.Refresh {
+			spec.Detect.NoCache = true
+			spec.Detect.WriteCache = false
+		} else if !spec.Detect.NoCache {
+			spec.Detect.WriteCache = true
+		}
+		if req.CacheDir != "" && spec.Detect.CacheDir == "" {
+			spec.Detect.CacheDir = req.CacheDir
 		}
 		resolved, err := c.ResolveInstallation(ctx, spec)
 		if err != nil {

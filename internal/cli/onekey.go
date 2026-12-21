@@ -60,13 +60,14 @@ func oneKeyInstallCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			dataRoot, err := paths.DataRoot()
+			systemScope := cmd.Bool("system")
+			dataRoot, err := paths.DataRootForScope(systemScope)
 			if err != nil {
 				return err
 			}
 			var downloadDir string
 			if strings.TrimSpace(cmd.String("artifact")) == "" {
-				downloadDir, err = paths.DownloadsDir()
+				downloadDir, err = paths.DownloadsDirForScope(systemScope)
 				if err != nil {
 					return err
 				}
@@ -186,7 +187,7 @@ func oneKeyUninstallCommand() *urfave.Command {
 			if err := rejectExtraArgs(cmd); err != nil {
 				return err
 			}
-			dataRoot, err := paths.DataRoot()
+			dataRoot, err := paths.DataRootForScope(cmd.Bool("system"))
 			if err != nil {
 				return err
 			}

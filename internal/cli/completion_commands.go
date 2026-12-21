@@ -24,7 +24,7 @@ Supported shells ONLY:
   pwsh        PowerShell 7+
   powershell  Windows PowerShell 5.1
 
-Unsupported shells (including cmd) are explicitly rejected.
+Unsupported shells (including cmd and sh) are explicitly rejected.
 
 Examples:
   one-more-ffmpeg completion install             # auto-detect current shell and install

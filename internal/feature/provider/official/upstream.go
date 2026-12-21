@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"time"
 
 	gh "github.com/google/go-github/v93/github"
 
@@ -189,21 +190,36 @@ func classifyGitHubError(ctx context.Context, rules Rules, resp *gh.Response, er
 		base := apperrors.ContextError(ctxErr, apperrors.E3007, apperrors.E9004,
 			"upstream release fetch timed out", "context canceled")
 		if typed, ok := apperrors.As(base); ok && typed.Code == apperrors.E3007 {
-			return typed.WithDetails(map[string]any{"hint": "check network/proxy (--proxy) or set GITHUB_TOKEN / network.github_api"})
+			return typed.WithDetails(map[string]any{"hint": "Check your network or proxy (--proxy) and try again later."})
 		}
 		return base
 	}
 	if typed, ok := apperrors.As(err); ok {
 		return typed
 	}
-	if _, ok := errors.AsType[*gh.RateLimitError](err); ok {
-		return apperrors.New(apperrors.E3006, "upstream API rate limit exceeded").
-			WithDetails(map[string]any{"hint": "set GITHUB_TOKEN or GH_TOKEN to raise GitHub API rate limit"}).
+	if rlErr, ok := errors.AsType[*gh.RateLimitError](err); ok {
+		details := map[string]any{
+			"hint": "GitHub API rate limit reached; please wait a few minutes and try again later.",
+		}
+		if reset := rlErr.Rate.Reset.Time; !reset.IsZero() {
+			details["reset_at"] = reset.UTC().Format(time.RFC3339)
+			if wait := time.Until(reset).Round(time.Second); wait > 0 {
+				details["retry_after"] = wait.String()
+			}
+		}
+		return apperrors.New(apperrors.E3006, "GitHub API rate limit reached; please try again later").
+			WithDetails(details).
 			WithCause(err.Error())
 	}
-	if _, ok := errors.AsType[*gh.AbuseRateLimitError](err); ok {
-		return apperrors.New(apperrors.E3006, "upstream API rate limit exceeded").
-			WithDetails(map[string]any{"hint": "set GITHUB_TOKEN or GH_TOKEN to raise GitHub API rate limit"}).
+	if abuseErr, ok := errors.AsType[*gh.AbuseRateLimitError](err); ok {
+		details := map[string]any{
+			"hint": "GitHub API rate limit reached; please wait a moment and try again later.",
+		}
+		if abuseErr.RetryAfter != nil && *abuseErr.RetryAfter > 0 {
+			details["retry_after"] = abuseErr.RetryAfter.Round(time.Second).String()
+		}
+		return apperrors.New(apperrors.E3006, "GitHub API rate limit reached; please try again later").
+			WithDetails(details).
 			WithCause(err.Error())
 	}
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
@@ -211,6 +227,6 @@ func classifyGitHubError(ctx context.Context, rules Rules, resp *gh.Response, er
 			WithDetails(map[string]any{"tag": rules.Tag, "repo": rules.Owner + "/" + rules.Repo})
 	}
 	return apperrors.New(apperrors.E3007, "upstream release cannot be fetched").
-		WithDetails(map[string]any{"hint": "check network/proxy (--proxy), set GITHUB_TOKEN, or retry later"}).
+		WithDetails(map[string]any{"hint": "Check your network or proxy (--proxy) and try again later."}).
 		WithCause(err.Error())
 }

@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.4 技术栈、工程痛点与解决思路
 
-> **适用版本**：`v1.4.0-pre10`（大功能冻结，聚焦测试与 Bug 修复） · **Go 版本**：`1.27.5`（零 CGO）
+> **适用版本**：`v1.4.0` · **Go 版本**：`1.27.5`（零 CGO）
 
 本文梳理 OneMoreFFmpeg `v1.4` 现行架构的核心技术栈、第三方库选型与工程决策，重点说明每个设计背后的**真实痛点**、**解决思路**与**取舍边界**。
 
@@ -91,12 +91,31 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
   - 引入 `github.com/andybalholm/brotli` 解压 Hiwiki（`git.hiwiki.org/zh-CN/mirrors`）响应，结合 Akams（`github.akams.cn`）Next.js `/_next/static/chunks/*.js` 静态脚本解析，动态汇总 90+ 去重在线节点，并支持 jsDelivr 加速。
   - `download` / `install` / `one-install` / `upgrade` 新增 `--speed-test`，下载前执行 128 KiB Range GET 真实吞吐测速，自动选择最快可用镜像。
 
-### 5.2 L1 内存池 + L2 原子 Zstd 缓存
+### 5.2 L1 内存池 + L2 原子 Zstd 缓存与探测并发优化
 
-- **痛点**：全量 19 项 FFmpeg 能力 JSON 体积较大（数百 KB 至 MB 级），冷读磁盘与反序列化耗时高，且高频并发查询（如 RPC/MCP 场景）会反复解析磁盘文件。
+- **痛点**：
+  1. 全量 19 项 FFmpeg 能力 JSON 体积较大（数百 KB 至 MB 级），冷读磁盘与反序列化耗时高，且高频并发查询（如 RPC/MCP 场景）会反复解析磁盘文件。
+  2. 通过 `hyperfine 2.0.0` 全命令基准 profiling 定位到：`detect` / `validate` / `capabilities` / `preflight` 在定位目标 FFmpeg 时，每次都会串行执行 3 路大文件 SHA-256 与 4 路 FFmpeg 子进程（`-version` / `-L`），导致单次探测固定开销高达 **~505 ms（Windows 11） / ~320 ms（WSL2 Arch Linux）**，成为热路径最大瓶颈。
 - **解决思路**：
   - **L2 磁盘层**：`internal/infra/cache` 升级为原子 `.json.zst` 存储（`klauspost/compress/zstd`），实测压缩比约 **30×**，并设置 **64 MiB 解压炸弹上限**，同时兼容读取旧版未压缩 JSON。
   - **L1 内存层**：叠加 `maypok86/otter/v2` `cache.Pool`，热命中延迟较冷读提升约 **165–543×**，按 FFmpeg 二进制内容指纹自动失效。
+  - **探测冷路径并发 + 治理完善的 Stat 感知探测缓存（`internal/feature/detect/probe_cache.go`）**：
+    - 3 路 SHA-256 与 4 路 FFmpeg 子进程全部并发执行，使无缓存实时路径直接提速 **2.5×–2.9×**；
+    - L1（5m）+ L2（24h）探针缓存以 `(canonical_root, no_validate, stat+EvalSymlinks)` 为键实现二进制变更即时失效，叠加 `singleflight.Group` 防并发缓存击穿，禁止缓存 `unusable`/失败结果（零负缓存污染），且严格保证 `detect` 只读零写盘、`validate` / `--no-cache` / `--refresh` / `preflight` 实测执行 100% 绕过缓存（完整边界见 [`DETECTION_AND_VALIDATION.md`](../reference/DETECTION_AND_VALIDATION.md) 第 8.1 节）。
+- **实测基准对比（`hyperfine 2.0.0`，`--shell=none`，mean）**：
+
+| 命令场景 | Windows 11 优化前 | Windows 11 优化后 | 提升 | WSL2 Arch 优化前 | WSL2 Arch 优化后 | 提升 |
+|---|---:|---:|---:|---:|---:|---:|
+| `detect (json)` | 515.47 ms | 42.33 ms | **12.2× (-91.8%)** | 319.82 ms | 18.82 ms | **17.0× (-94.1%)** |
+| `validate (json)`（纯实时无缓存） | 503.18 ms | 174.23 ms | **2.9× (-65.4%)** | 314.56 ms | 112.61 ms | **2.8× (-64.2%)** |
+| `capabilities list encoders (warm)` | 505.51 ms | 43.53 ms | **11.6× (-91.4%)** | 322.47 ms | 20.67 ms | **15.6× (-93.6%)** |
+| `capabilities list encoders (--no-cache)` | 542.86 ms | 216.07 ms | **2.5× (-60.2%)** | 324.28 ms | 122.31 ms | **2.7× (-62.3%)** |
+| `capabilities topic libx264` | 510.02 ms | 43.27 ms | **11.8× (-91.5%)** | 320.98 ms | 20.78 ms | **15.4× (-93.5%)** |
+| `capabilities common-args -crf` | 525.12 ms | 63.02 ms | **8.3× (-88.0%)** | 336.99 ms | 37.50 ms | **9.0× (-88.9%)** |
+| `capabilities check-args` | 585.09 ms | 127.52 ms | **4.6× (-78.2%)** | 360.86 ms | 68.16 ms | **5.3× (-81.1%)** |
+| `preflight (libx264+aac+scale)` | 537.30 ms | 77.15 ms | **7.0× (-85.6%)** | 340.35 ms | 47.57 ms | **7.2× (-86.0%)** |
+| `client call Detect (json)` | 501.66 ms | 37.41 ms | **13.4× (-92.5%)** | 310.05 ms | 20.09 ms | **15.4× (-93.5%)** |
+| `mcp serve (init+list+detect)` | — | — | — | 332.69 ms | 42.48 ms | **7.8× (-87.2%)** |
 
 ---
 
@@ -123,10 +142,10 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 ---
 
-## 8. 核心工程决策备忘（v1.4.0-pre10 冻结基线）
+## 8. 核心工程决策备忘（v1.4.0 正式版基线）
 
-1. **大版本果断做减法**：移除旧版 `config.toml`、v1 `--json`/`--lae-compat` 与硬编码镜像列表，将历史 v1 Schema 与早期 ADR 归档至 `docs/archive/`，降低长期维护负担。
+1. **大版本果断做减法**：移除旧版 `config.toml`、v1 `--json`/`--lae-compat`、硬编码镜像列表与 `GITHUB_TOKEN`/`GH_TOKEN` 透传，将历史 v1 Schema 与早期 ADR 归档至 `docs/archive/`，降低长期维护负担。
 2. **代码是文档与测试的唯一真相源**：CLI 参考、Cog 指标总览与 E2E 命令树均从源码实时生成或自省，从根源消除漂移。
 3. **重库复用，轻手搓**：严格遵循“经常维护、持续更新、4–6 个月以上稳定 Release、零 CGO 优先”标准，把精力聚焦在契约、安全与跨平台边界。
-4. **自 `v1.4.0-pre10` 起大功能冻结**：直至 `v1.4.0` 正式版发布前不再新增大特性，集中精力进行 Windows / WSL2 / Linux / macOS 交叉测试、安全加固与 Bug 修复；所有踩坑持续记录在 [`DEVLOG_AND_RANTS.md`](DEVLOG_AND_RANTS.md)。
+4. **先冻结再多轮实机打磨转正**：自 `v1.4.0-pre10` 冻结大功能后，历经 Windows 11、WSL2 Arch Linux、openEuler 20.03（最低基线）与 openEuler 22.03（PVE VM 多用户跨权限 + RPC/MCP 复测）全链路验证，最终发布 `v1.4.0` 正式版；所有踩坑持续记录在 [`DEVLOG_AND_RANTS.md`](DEVLOG_AND_RANTS.md)。
 

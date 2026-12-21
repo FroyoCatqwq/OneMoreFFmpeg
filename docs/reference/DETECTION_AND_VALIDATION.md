@@ -1,6 +1,6 @@
 # FFmpeg 发现与可用性校验
 
-> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.0-pre10` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
+> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.0` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
 >
 > **原则**：先只读、显式扫描、结果可审计、不误删；不做包管理器识别。
 
@@ -228,6 +228,37 @@ rootKey(canonical(root_dir))     # canonical 解析 symlink；Windows 转小写
 | `degraded` | ffmpeg/ffprobe 可用，但 ffplay 缺失或某项 warning |
 | `unusable` | 无法启动、版本不一致、权限错误、损坏 |
 | `unknown` | 信息不足，需要进一步验证 |
+
+### 8.1 并发探测、缓存治理与实时边界
+
+单次完整校验包含 3 路二进制 SHA-256 计算与最多 4 个子进程（`ffmpeg`/`ffprobe`/`ffplay -version` 与 `ffmpeg -L`）。系统通过**并发冷探测 + 状态感知双层缓存**优化延迟，同时严格守护实时一致性与只读安全边界：
+
+1. **冷态/实时路径全并发**：3 路 `hashFile` 与 4 路 FFmpeg 子进程并发执行，即便在完全关闭缓存的场景下，单次实时校验耗时也能降低 60%–65%。
+2. **基于文件元数据的即时失效（Stat-Keyed Invalidation）**：
+   - 缓存键由 `schema`、`canonical_root`、`no_validate` 与三元组各二进制的实时 `os.Stat` + `filepath.EvalSymlinks` 元数据（`resolved_path|size|mtime_ns|mode`）共同生成；
+   - 只要二进制被替换、覆盖、修改权限、删除或符号链接指向发生变化，缓存键立即变更并触发实时重探，**无需等待 TTL 过期**。
+3. **缓存击穿（Cache Breakdown / Stampede）防护**：
+   - 进程内按缓存键接入 `golang.org/x/sync/singleflight.Group`；当 `serve` / `mcp` 等常驻服务在冷启动或二进制升级瞬间收到大量并发请求时，同一安装目录仅执行 **1 次** 真实哈希与子进程探测，其余并发请求共享结果；
+   - `singleflight` 内部使用 `context.WithoutCancel(ctx)`（仍受单子进程 `runner.Timeout` 严格约束），防止单个上游请求取消连带中止同 key 的共享探测；读取返回时深拷贝切片并按当次调用现场重算 `sources[]`，消除并发数据竞争与来源串话。
+4. **防负缓存污染（No Negative Caching）**：
+   - `unusable`、哈希读取失败或上下文取消/超时的探测结果**绝不写入 L1/L2 缓存**，避免临时权限故障、缺失 DLL 或环境抖动被长期锁定；环境恢复后下一次请求立即通过。
+5. **L1/L2 双层 TTL 与只读零写盘约束**：
+   - **L1（内存 `otter/v2`，TTL 5 分钟）**：常驻进程内自动生效，无任何磁盘 I/O；
+   - **L2（磁盘 `<cache-dir>/detect-probes/*.json.zst`，TTL 24 小时）**：仅由允许写缓存的命令（如 `capabilities` / `preflight`）在未传 `--no-cache` / `--refresh` 时写入；
+   - `detect` 默认 `WriteCache=false`，严格遵守**零磁盘写入**约束（缓存目录不存在时绝不创建目录，也不写任何文件；仅在目录与有效条目已存在时只读消费）。
+
+#### 实时场景与缓存策略边界表
+
+| 命令 / 场景 | 是否读探测缓存 | 是否写 L2 磁盘 | 设计原因 |
+|---|---|---|---|
+| `validate`（CLI / Engine / RPC） | **否（强制实时）** | **否** | 权威完整性与运行健康检查，必须实时捕获动态库损坏、权限变更或环境故障 |
+| 任意命令携带 `--no-cache` | **否（强制实时）** | **否** | 显式绕过所有探针与能力缓存，保证 100% 现场实测 |
+| `capabilities` / `preflight` 携带 `--refresh` | **否（强制实时）** | **否（探针）** | 强制跳过旧缓存并重新执行现场探测 |
+| `preflight` 10 帧真实编解码探测 | **否（始终实时）** | **否** | 驱动状态、GPU 显存、硬件上下文与音画输出属于运行时动态状态，绝不静态缓存 |
+| `doctor` / `hardware` 运行时探针 / `update` | **否（始终实时）** | **否** | 诊断、硬件状态与远端版本检查均依赖实时现场状态 |
+| 注入自定义 `runner.Env` 的调用 | **否（强制实时）** | **否** | 避免 `LD_LIBRARY_PATH` 等临时环境变量差异导致缓存错配 |
+| `detect`（默认） | 是（stat 键校验） | **否（严格只读）** | 保持 `detect` 零磁盘副作用，同时在常驻进程或已有 L2 缓存时显著提速 |
+| `capabilities` 目标解析（默认） | 是（stat 键校验） | 是（仅健康/降级） | 二进制本身不可变，配合 stat 键实现跨进程毫秒级热命中 |
 
 ---
 

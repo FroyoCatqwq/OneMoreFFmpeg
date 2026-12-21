@@ -67,6 +67,7 @@ func parseDetectOptionsInChain(cmd *urfave.Command, enforceTimeoutBudget bool) (
 	opts.NoEnv = boolFlagInChain(cmd, "no-env")
 	opts.NoCommon = boolFlagInChain(cmd, "no-common")
 	opts.NoValidate = boolFlagInChain(cmd, "no-validate")
+	opts.NoCache = boolFlagInChain(cmd, "no-cache")
 
 	if raw := strings.TrimSpace(stringFlagInChain(cmd, "max-depth")); raw != "" {
 		maxDepth, err := parseNonNegativeInt(raw, "max-depth")

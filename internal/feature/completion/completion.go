@@ -30,11 +30,12 @@ func SupportedShells() []string {
 // cmd, nu, elvish, xonsh, or sh are strictly rejected.
 func NormalizeShell(raw string) (string, error) {
 	key := strings.ToLower(strings.TrimSpace(raw))
+	key = strings.TrimPrefix(key, "-")
 	key = strings.TrimSuffix(key, ".exe")
 	switch key {
 	case "":
 		return "", apperrors.New(apperrors.E7001,
-			"shell is required; supported shells: bash, zsh, fish, pwsh, powershell (cmd is not supported)")
+			"shell is required; supported shells: bash, zsh, fish, pwsh, powershell (cmd and sh are not supported)")
 	case "bash":
 		return "bash", nil
 	case "zsh":
@@ -47,11 +48,15 @@ func NormalizeShell(raw string) (string, error) {
 		return "powershell", nil
 	case "cmd":
 		return "", apperrors.New(apperrors.E7005,
-			"unsupported shell \"cmd\": cmd is not supported; supported shells: bash, zsh, fish, pwsh, powershell").
+			"unsupported shell \"cmd\": cmd is not supported (no native completion or rc profile mechanism); supported shells: bash, zsh, fish, pwsh, powershell").
+			WithDetails(map[string]any{"shell": raw, "supported": supportedShells})
+	case "sh", "dash", "ash":
+		return "", apperrors.New(apperrors.E7005,
+			fmt.Sprintf("unsupported shell %q: POSIX sh is not supported (no programmable completion API or reliable interactive rc loading); supported shells: bash, zsh, fish, pwsh, powershell", key)).
 			WithDetails(map[string]any{"shell": raw, "supported": supportedShells})
 	default:
 		return "", apperrors.New(apperrors.E7005,
-			fmt.Sprintf("unsupported shell %q; supported shells: bash, zsh, fish, pwsh, powershell (cmd is not supported)", raw)).
+			fmt.Sprintf("unsupported shell %q; supported shells: bash, zsh, fish, pwsh, powershell (cmd and sh are not supported)", raw)).
 			WithDetails(map[string]any{"shell": raw, "supported": supportedShells})
 	}
 }

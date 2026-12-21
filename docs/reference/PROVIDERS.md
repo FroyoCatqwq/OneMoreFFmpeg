@@ -1,6 +1,6 @@
 # Provider、来源与 Release Pin
 
-> **文档定位**：内置渠道（`official` / `martin-riedl`）、自定义渠道与 Release Pin 规范 · **适用版本**：`v1.4.0-pre10` · **配套文档**：[`CUSTOM_URL_SPEC.md`](CUSTOM_URL_SPEC.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
+> **文档定位**：内置渠道（`official` / `martin-riedl`）、自定义渠道与 Release Pin 规范 · **适用版本**：`v1.4.0` · **配套文档**：[`CUSTOM_URL_SPEC.md`](CUSTOM_URL_SPEC.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`ERROR_CODES.md`](ERROR_CODES.md)
 >
 > Windows / Linux 默认 `official`（FFmpeg-Builds），macOS 14+ Apple Silicon 默认 `martin-riedl`，另支持用户自定义 URL。
 

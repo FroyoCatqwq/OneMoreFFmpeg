@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"os"
 	"runtime"
 	"strings"
 	"time"
@@ -114,10 +113,8 @@ func resolveReleaseForRequest(ctx context.Context, cmd *urfave.Command, raw prov
 			Target: raw.Target, Channel: raw.Channel, Variant: raw.Variant, Linkage: raw.Linkage,
 			Line: raw.ReleaseLine, AllowNonfree: raw.AllowNonfree,
 		}
-		token := cmp.Or(strings.TrimSpace(os.Getenv("GITHUB_TOKEN")), strings.TrimSpace(os.Getenv("GH_TOKEN")))
 		resolver := &official.Resolver{
 			HTTPClient:  hc,
-			Token:       token,
 			MaxAttempts: netCfg.MaxAttempts,
 			Now:         time.Now,
 		}

@@ -1,6 +1,6 @@
 # 平台环境变量与 current 指针细则
 
-> **文档定位**：Windows / Linux / macOS 环境变量写入与 `current` 指针实现细则 · **适用版本**：`v1.4.0-pre10` · **配套文档**：[`ENVIRONMENT.md`](ENVIRONMENT.md) · [`ERROR_CODES.md`](ERROR_CODES.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
+> **文档定位**：Windows / Linux / macOS 环境变量写入与 `current` 指针实现细则 · **适用版本**：`v1.4.0` · **配套文档**：[`ENVIRONMENT.md`](ENVIRONMENT.md) · [`ERROR_CODES.md`](ERROR_CODES.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
 ## 1. 目标
 
@@ -166,7 +166,7 @@ FFMPEG_DIR
 - 旧值写入 journal；
 - 变量值指向 `<data-root>/current` 或 `<data-root>/current/bin`；
 - 不写 token / 密码；
-- `GITHUB_TOKEN`、`HTTPS_PROXY`、`HTTP_PROXY` 只读。
+- 不读取也不透传 `GITHUB_TOKEN` / `GH_TOKEN`（GitHub API 始终匿名请求，遇到速率限制返回 `OMF-E3006` 提示稍后重试）；`HTTPS_PROXY`、`HTTP_PROXY` 只读。
 
 ---
 

@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.0-pre10`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.0`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
@@ -169,12 +169,13 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 
 ## 5. 缓存
 
-缓存路径：`<data-root>/cache/capabilities/`（Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）。
+缓存路径：`<data-root>/cache/capabilities/`（能力清单，Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）；配套的 FFmpeg 二进制元数据探针缓存位于 `<cache-dir>/detect-probes/`（L1 内存 5m + L2 `.json.zst` 24h，按 `os.Stat` + `EvalSymlinks` 实时失效，并由 `singleflight` 防止并发缓存击穿，详见 [`DETECTION_AND_VALIDATION.md`](DETECTION_AND_VALIDATION.md) 第 8.1 节）。
 
 - 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help-v2:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 v2 契约完全透明；旧缓存自动刷新）；
-- `--no-cache` 完全不读不写缓存；`--refresh` 忽略旧缓存并重写；
-- 父 context 取消/超时或全部命令失败、部分命令异常失败时不写入污染缓存；
-- 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存。
+- `--no-cache` 同时绕过探测缓存与能力缓存（完全不读不写）；`--refresh` 同样跳过旧探测缓存与能力缓存并重写最新能力结果；
+- 父 context 取消/超时、探测结果为 `unusable`、或全部/部分命令异常失败时不写入负缓存，防止缓存污染；
+- 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存；
+- `preflight` 的 10 帧短链真实编解码/硬件探测始终实时执行，绝不复用静态缓存结果。
 
 ---
 

@@ -11,9 +11,12 @@ import (
 	"strings"
 	"time"
 
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/rpc"
+	"github.com/fxamacker/cbor/v2"
 	urfave "github.com/urfave/cli/v3"
+
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/output"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/rpc"
 )
 
 const maxClientParamsBytes = 32 * 1024 * 1024 // 32 MiB
@@ -170,8 +173,7 @@ func clientCallCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.Writer, "%s\n", string(rawRes))
-			return err
+			return writeClientJSONOrCBOR(cmd, rawRes)
 		},
 	}
 }
@@ -277,17 +279,30 @@ func clientExecCommand() *urfave.Command {
 			}
 			defer c.Close()
 
-			rootFmt := strings.TrimSpace(cmd.Root().String("output-format"))
+			rootFmt := strings.ToLower(strings.TrimSpace(cmd.Root().String("output-format")))
+			rpcFmt := rootFmt
+			switch rpcFmt {
+			case "cbor":
+				rpcFmt = "json"
+			case "cbor-seq":
+				rpcFmt = "ndjson"
+			}
 			p := rpc.ExecParams{
 				Args:         remoteArgs,
-				OutputFormat: rootFmt,
+				OutputFormat: rpcFmt,
 				Detail:       strings.TrimSpace(cmd.Root().String("detail")),
 				Limit:        cmd.Root().Int("limit"),
 				Cursor:       strings.TrimSpace(cmd.Root().String("cursor")),
 				NoCache:      cmd.Root().Bool("no-cache"),
 			}
-			if cmd.Bool("stream") || rootFmt == "ndjson" {
+			if cmd.Bool("stream") || rootFmt == "ndjson" || rootFmt == "cbor-seq" {
+				if rootFmt == "cbor-seq" && output.IsTerminalOutput(cmd.Writer) {
+					return apperrors.New(apperrors.E1001, "refusing to write binary cbor-seq directly to an interactive terminal; pipe stdout to a consumer")
+				}
 				return c.ExecStream(ctx, p, func(line []byte) error {
+					if rootFmt == "cbor-seq" {
+						return writeClientCBORItem(cmd.Writer, line)
+					}
 					_, werr := fmt.Fprintf(cmd.Writer, "%s\n", string(line))
 					return werr
 				})
@@ -300,7 +315,7 @@ func clientExecCommand() *urfave.Command {
 				return err
 			}
 			if len(res.Payload) > 0 {
-				if _, werr := fmt.Fprintf(cmd.Writer, "%s\n", string(res.Payload)); werr != nil {
+				if werr := writeClientJSONOrCBOR(cmd, res.Payload); werr != nil {
 					return werr
 				}
 			} else if len(res.Frames) > 0 {
@@ -344,6 +359,35 @@ func newRPCClientFromCmd(cmd *urfave.Command) (*rpc.Client, error) {
 	})
 }
 
+func writeClientJSONOrCBOR(cmd *urfave.Command, rawJSON []byte) error {
+	rootFmt := strings.ToLower(strings.TrimSpace(cmd.Root().String("output-format")))
+	if rootFmt == "cbor" || rootFmt == "cbor-seq" {
+		if output.IsTerminalOutput(cmd.Writer) {
+			return apperrors.New(apperrors.E1001, fmt.Sprintf("refusing to write binary %s directly to an interactive terminal; pipe stdout to a consumer", rootFmt))
+		}
+		return writeClientCBORItem(cmd.Writer, rawJSON)
+	}
+	_, err := fmt.Fprintf(cmd.Writer, "%s\n", string(rawJSON))
+	return err
+}
+
+func writeClientCBORItem(w io.Writer, rawJSON []byte) error {
+	var v any
+	if err := json.Unmarshal(rawJSON, &v); err != nil {
+		return apperrors.New(apperrors.E9002, "failed to decode RPC JSON payload for CBOR output").WithCause(err.Error())
+	}
+	em, err := cbor.CanonicalEncOptions().EncMode()
+	if err != nil {
+		return err
+	}
+	encoded, err := em.Marshal(v)
+	if err != nil {
+		return apperrors.New(apperrors.E9002, "failed to encode RPC payload as CBOR").WithCause(err.Error())
+	}
+	_, err = w.Write(encoded)
+	return err
+}
+
 func rejectLocalOnlyRPCFlags(cmd *urfave.Command) error {
 	if whereExpr, ok := stringFlagFromChain(cmd, "where"); ok && whereExpr != "" {
 		return apperrors.New(apperrors.E7001,
@@ -361,6 +405,5 @@ func emitRawJSON(cmd *urfave.Command, v any) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(cmd.Writer, "%s\n", string(raw))
-	return err
+	return writeClientJSONOrCBOR(cmd, raw)
 }
