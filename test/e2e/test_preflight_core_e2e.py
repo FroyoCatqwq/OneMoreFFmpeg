@@ -8,12 +8,16 @@ pytestmark = pytest.mark.e2e
 
 
 def test_preflight_requires_explicit_targets(cli, fake_trio):
-    # Bare preflight and bare --format without encoders/--all must fail with OMF-E7001.
-    assert_error(
-        cli.run("preflight", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"),
-        "OMF-E7001",
-        2,
+    # Bare preflight defaults to scope=auto (hardware + common software baseline encoders).
+    auto_data = assert_result(
+        cli.run("preflight", "--dir", str(fake_trio), "--no-hardware", "--no-cache", "--output-format", "json", "--detail", "full"),
+        "preflight",
+        "onemoreffmpeg.preflight/v1",
     )
+    assert auto_data["scope"] == "auto"
+    assert auto_data["summary"]["total"] >= 1
+
+    # Bare --format without encoders/--all must still fail with OMF-E7001.
     assert_error(
         cli.run("preflight", "--dir", str(fake_trio), "--format", "mp4", "--output-format", "json", "--detail", "full"),
         "OMF-E7001",
@@ -128,7 +132,7 @@ def test_preflight_standalone_codecs_and_validation(cli, fake_trio):
 
     # Validation error cases.
     for args in (
-        ("--scope", "auto"),
+        ("--scope", "bogus"),
         ("--all", "--media-type", "bogus"),
         ("--codec", "libx264,aac"),
         ("--codecs", "flv+aac"),

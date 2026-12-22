@@ -137,6 +137,7 @@ func completeScopeFlagValues(cmd *urfave.Command, cmdName, inlinePrefix, prefix 
 		})
 	case "preflight":
 		printCompletionItemsWithInline(cmd, inlinePrefix, prefix, [][2]string{
+			{"auto", "default: hardware targets + common software baseline encoders"},
 			{"hardware", "all FFmpeg-declared hardware hwaccels and hardware encoders"},
 			{"all", "all declared non-experimental encoders (video/audio/image/subtitle) + hwaccels"},
 		})

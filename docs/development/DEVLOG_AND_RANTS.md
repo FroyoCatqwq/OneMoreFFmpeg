@@ -615,6 +615,23 @@
 
 ---
 
+## v1.4.1 — 修复 check-args 自相矛盾容器建议、新增 --verify-decode 解码回环与恢复 preflight auto 默认档
+
+### 遇到的艰难与问题
+1. **`check-args` 遇 `-c:v rv20 -f matroska` 竟反手推荐 `.mkv / -f matroska`**：旧版 `diagnoseProbeStderr` 对所有 `format_codec_mismatch` 写死了一句推荐 `.mkv / -f matroska`，遇到本来就在用 Matroska 却报错的编码器（如 RealVideo `rv20`）直接自相矛盾。
+2. **「封装退出码 0 但根本解不回来」的伪成功盲区**：像 `ffmpeg -i in.mp4 -c:v rv20 -f avi out.avi`，FFmpeg 编码写盘能退出 0，但 AVI 容器里缺合法 FourCC/extradata，真拿去解码直接崩；只看编码探针退出码会误判为 `valid=true`。
+3. **裸跑 `preflight` 返回 `OMF-E7001` 体验割裂**：实际用户和上层工具调用 `one-more-ffmpeg preflight` 或 Connect-RPC `Preflight{}` 时普遍期望零参数就能先跑出一份“硬件 + 常用软编基线”的快速体检，而且 `pkg/rpcclient.PreflightParams` 当时还缺了 `Scope` 和 `All` 字段。
+
+### 怎么修的
+- **动态容器建议引擎（`probe_verify.go`）**：提取显式 `-f <muxer>` 与输出后缀，建立常见编码器到原生容器的映射（`rv10`/`rv20`→`rm`、`wmv1`/`wmv2`→`asf`、`flv`→`flv` 等），遇到已是 Matroska 时绝不再推 `.mkv`，并自动生成替换 `-f` 与扩展名的 `suggested_command`；同时用 `decodeVerifyInput` 结构体收口参数数量，一次性通过 AST `code_health_test`（8 参数上限）门禁。
+- **可选两段式解码回环（`--verify-decode` / MCP `verify_decode`）**：编码探针退出 0 后对落盘临时文件追加 `ffmpeg -hide_banner -loglevel error -xerror -i <outFile> -f null -` 校验，拦截空文件与回读失败并产出 `decode_roundtrip_failed`；对 `null`/`md5`/`pcm_*` 等 sink 自动标 `skipped`，同步贯通 `contractv2` 与 `--where`（`decode_status` / `decode_duration_ms`）。
+- **按方案 B 恢复 `preflight --scope auto` 为零参数默认**：恢复 `auto` 预设（硬件全量 + 10 个常用软编基线，极简 FFmpeg 回退最多 4 个非实验编码器），缓存键升至 `preflight-v10`，保留裸 `--format <fmt>` 的 `OMF-E7001` 护栏，补齐 `pkg/rpcclient.PreflightParams` 的 `Scope`/`All` 与服务端安全校验，并在 Windows 11 与 WSL2 Arch Linux（`-race` + 真实 FFmpeg + E2E）双平台实测闭环。
+
+### 想骂 / 看啥不爽
+- **RealVideo `rv20` 塞进 AVI 能 exit 0 却解不出来，FFmpeg 真是“写的时候笑嘻嘻，读的时候报错急”！** 还好 `--verify-decode` 做成可选开关，既不拖慢默认静态+编码探针速度，又能在需要严格验证容器可播性时一抓一个准。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

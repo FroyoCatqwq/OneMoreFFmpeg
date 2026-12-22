@@ -2,7 +2,7 @@
 
 OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支）。
 
-- **当前稳定版**：`v1.4.0`
+- **当前稳定版**：`v1.4.1`
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 
 > **⚠️ v1.3 及更早版本升级/重装到 v1.4 必读**：不仅要卸载旧版，还**必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`），再重新安装 `v1.4`。

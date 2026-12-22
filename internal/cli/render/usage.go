@@ -68,11 +68,11 @@ DISCOVERY, CAPABILITIES & PREFLIGHT
   capabilities inspect <ffmpeg-expr...>   parse compound FFmpeg arguments & filter chains (alias: expr)
   capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--fail-fast]
                                           execute multiple capability queries concurrently
-  capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N]
-                                          validate full or partial FFmpeg commands concurrently (static + live dry-run)
+  capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--concurrency N]
+                                          validate full or partial FFmpeg commands concurrently (static + live dry-run [+ decode])
   hardware [--include-virtual] [--no-runtime-probe]
                                           probe host CPU/SIMD, memory, GPUs, and acceleration runtimes
-  preflight [--all | --scope hardware|all] [--media-type video,audio,image,subtitle]
+  preflight [--all | --scope auto|hardware|all] [--media-type video,audio,image,subtitle]
             [--codec E] [--codecs E1,E2|all] [--decoder D] [--hwaccel H] [--filter F]
             [--format FMT (--codec E|--codecs E1+E2,E3|--all)]
             [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub]

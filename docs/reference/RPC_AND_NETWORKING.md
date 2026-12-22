@@ -480,6 +480,8 @@ one-more-ffmpeg serve \
 
 ```json
 {
+  "scope": "auto",
+  "all": false,
   "format": "mp4",
   "codecs": "libx264+aac,libx265+aac",
   "input": "",
@@ -493,7 +495,7 @@ one-more-ffmpeg serve \
 }
 ```
 
-- `Preflight`（Unary）：全部探针完成后一次性返回 `ExecResult`（支持 `output_format: "json"` 或实验性 `"ndjson"`）。
+- `Preflight`（Unary）：全部探针完成后一次性返回 `ExecResult`（支持 `output_format: "json"` 或实验性 `"ndjson"`）。自 `v1.4.1` 起，空参数调用（`{}`）默认以 `scope: "auto"` 执行（探测本机硬件目标 + 常用软件编码基线），也支持显式传入 `scope: "auto" | "hardware" | "all"` 或 `all: true`；仅传 `format` 而不传 `codec`/`codecs`/`all` 仍返回 `OMF-E7001`。
 - `PreflightStream`（Server Stream）：每条探针或检查完成即推送一帧 `{"frame": <omf.stream/v2 帧>}`，适合实时渲染预检进度条。
 - `input` 安全限制：禁止传入 `http://`、`https://`、`file://`、`pipe:`、`concat:` 等网络或嵌套协议（防范 SSRF）。
 

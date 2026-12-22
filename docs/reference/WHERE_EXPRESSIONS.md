@@ -126,6 +126,9 @@ one-more-ffmpeg capabilities encoders --output-format ndjson --detail standard -
 one-more-ffmpeg hardware --output-format json --detail compact --where "vendor == 'nvidia' && dedicated_vram_mib >= 4096"
 one-more-ffmpeg hardware --output-format json --detail full --where "cpu.physical_cores >= 8 && 'AVX2' in cpu.simd && any(gpus, .vendor == 'nvidia')"
 
+# 3.5 capabilities check-args --verify-decode：按解码回环结果过滤
+one-more-ffmpeg capabilities check-args --verify-decode --cmd "ffmpeg -i in.mp4 -c:v rv20 -f avi out.avi" --cmd "ffmpeg -i in.mp4 -c:v libx264 -f mp4 out.mp4" --output-format json --detail standard --where "decode_status == 'failed'"
+
 # 4. 任意 v2 命令（如 version / env status / provider list / doctor）
 one-more-ffmpeg version --output-format json --detail compact --where "os == 'windows' && version startsWith '1.4'"
 one-more-ffmpeg provider list --output-format json --detail standard --where "'stable' in channels && (channels | len() >= 2)"

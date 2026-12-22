@@ -488,6 +488,9 @@ validate full or partial FFmpeg command(s) via capabilities + live dry-run probe
 .PP
 \fB--static-only\fP: skip live FFmpeg dry-run probe and run static capability analysis only (default: false)
 
+.PP
+\fB--verify-decode\fP: after live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i  -f null - (default: false)
+
 .SS encoders
 list supported encoders
 
@@ -1101,7 +1104,7 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
 .PP
-\fB--scope\fP="": optional preset scope: hardware (all declared hwaccels & HW encoders) | all (same as --all)
+\fB--scope\fP="": preset scope: auto (default when no targets given: hardware + common software baseline encoders) | hardware | all
 
 .PP
 \fB--smb-max-jitter-ms\fP="": maximum allowed SMB probe jitter in ms before forbidding SMB reads (default: 80, env: OMF_SMB_MAX_JITTER_MS) (default: 0)

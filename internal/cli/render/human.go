@@ -427,11 +427,15 @@ func renderCheckArgsHuman(
 	var b strings.Builder
 	fmt.Fprintf(&b, "check-args: %d/%d results (valid=%d, invalid=%d)\n", len(items), totalMatched, src.Valid, src.Invalid)
 	for _, r := range items {
+		decodePart := ""
+		if r.DecodeStatus != "" {
+			decodePart = " decode=" + r.DecodeStatus
+		}
 		if detail == contractv2.DetailCompact {
-			fmt.Fprintf(&b, "- [%d] valid=%t probe=%s %s\n", r.Index, r.Valid, r.ProbeStatus, r.Command)
+			fmt.Fprintf(&b, "- [%d] valid=%t probe=%s%s %s\n", r.Index, r.Valid, r.ProbeStatus, decodePart, r.Command)
 		} else {
-			fmt.Fprintf(&b, "- [%d] valid=%t static=%t probe=%s mode=%s %s\n",
-				r.Index, r.Valid, r.StaticValid, r.ProbeStatus, r.Mode, r.Command)
+			fmt.Fprintf(&b, "- [%d] valid=%t static=%t probe=%s%s mode=%s %s\n",
+				r.Index, r.Valid, r.StaticValid, r.ProbeStatus, decodePart, r.Mode, r.Command)
 		}
 	}
 	appendCursorFooter(&b, nextCursor)

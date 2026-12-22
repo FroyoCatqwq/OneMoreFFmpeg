@@ -10,9 +10,11 @@ import (
 )
 
 func TestValidateOptions(t *testing.T) {
-	// Bare preflight and bare --format are strictly rejected.
-	require.Error(t, ValidateOptions(Options{}))
-	require.Error(t, ValidateOptions(Options{Scope: "auto"}))
+	// Bare preflight defaults to scope=auto; bare --format still requires explicit encoders or --all.
+	require.NoError(t, ValidateOptions(Options{}))
+	require.NoError(t, ValidateOptions(Options{Scope: "auto"}))
+	require.Equal(t, "auto", resolveEffectiveScope(Options{}))
+	require.Equal(t, "auto", resolveEffectiveScope(Options{Scope: "auto"}))
 	require.Error(t, ValidateOptions(Options{Format: "mp4"}))
 	require.Error(t, ValidateOptions(Options{Format: "webp"}))
 

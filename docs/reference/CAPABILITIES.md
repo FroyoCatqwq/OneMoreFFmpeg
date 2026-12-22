@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.0`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.1`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
@@ -135,10 +135,11 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
     - 当误用 `,` 分隔滤镜选项（如 `yadif,crop=640:480,round=down` 或 `fps=15,round=down`）时同样自动联动反查并提示改用 `:`；
   - **组件与列表联动**：自动将 `-c:v`/`-vcodec` 路由至 `encoder=<v>`（未命中回退 `decoder=<v>`，特殊识别 `copy`）、`-f` 路由至 `format=<v>`、`-bsf:*` 路由至 `bsf=<v>`、`-pix_fmt`/`-hwaccel`/`-sample_fmt`/`-ch_layout` 路由至对应能力列表查询，
     其余通用参数回落 `common-args` 并校验枚举值。
-- **`capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N]`**（别名 `check`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-check-args/v1`，自 `v1.3.0-pre7` 新增，`v1.3.0-pre8` 出于安全考虑移除 `--file`）：
+- **`capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--concurrency N]`**（别名 `check`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-check-args/v1`，自 `v1.3.0-pre7` 新增，`v1.3.0-pre8` 出于安全考虑移除 `--file`，`v1.4.1` 新增 `--verify-decode` 与动态容器建议）：
   - 基于 `mvdan.cc/sh/v3`（禁用环境变量展开并兼容 Windows 路径）与 `alitto/pond/v2` 有界并发池，
     对完整或部分 FFmpeg 命令执行静态能力检查（未知参数模糊候选、输入/输出参数位置错放、滤镜链选项错误、编码器专属参数不兼容）+ 默认零副作用临时目录短链实测预检（`--static-only` 仅跑静态校验），
-    并自动生成修正后的 `suggested_command`。
+    并按编码器原生封装容器动态生成无自相矛盾的 `format_codec_mismatch` 建议与修正后的 `suggested_command`（例如 `rv20` 在 `-f matroska` 失败时不再反向推荐 `.mkv / -f matroska`，而是推荐 `-f rm` / `.rm`）。
+  - **`--verify-decode`（可选，v1.4.1 新增）**：在编码探针退出码为 0 后，自动追加第二段解码回环校验（`ffmpeg -hide_banner -loglevel error -xerror -i <outFile> -f null -`），捕获「封装成功但因缺失 FourCC/extradata 导致无法解码」的伪成功组合（如 `-c:v rv20 -f avi`），返回 `decode_status=failed` 与诊断码 `decode_roundtrip_failed`；对 `null`/`md5`/`pcm_*` 等不可解码 sink 封装器自动标记 `decode_status=skipped`。同步支持 MCP `verify_decode` 参数及 `--where` 字段 `decode_status` / `decode_duration_ms`。
 - **`capabilities batch [query...]`**（v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-batch/v1`）：
   - 覆盖全部能力查询种类，
     支持位置速写（`encoders,decoders`、`encoder=libx264,decoder=wmv3`、`[-bufsize|-crf]`、`"-vf yadif"`）、显式前缀（`list:`、`topic:`、`options:`、`common-args:`、`inspect:`、`all`）及可重复参数（`--list`、`--topic`、`--options`、`--common-args`、`--inspect`、`--all`），
@@ -226,4 +227,4 @@ one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --
 > **提示（静态声明 vs 运行时可运行）**：`capabilities` 反映 FFmpeg 二进制在编译期声明的能力清单；
 >
 > 若需验证硬件/软件编解码器、滤镜或输出格式组合在当前主机驱动与硬件下是否**真正可运行、正常出画/出声且字幕正常显示（软字幕与压制硬字幕）**，
-> 请使用正式一级命令 `one-more-ffmpeg hardware` 与 `one-more-ffmpeg preflight`（需显式指定 `--all`、`--scope hardware`、`--codec`/`--codecs` 或 `--format <fmt> --codec/--codecs/--all`，默认执行 10 帧高噪 YUY2/高音音频 + `ffprobe`/`ffmpeg` 真画/真声/字幕解码回环验证，支持 `--subtitle-mode` / `--subtitle-format` / `--verify-play` 与码率/分辨率/帧率/像素格式/色彩空间自适应约束，详见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`../guides/USAGE.md`](../guides/USAGE.md)）。
+> 请使用正式一级命令 `one-more-ffmpeg hardware` 与 `one-more-ffmpeg preflight`（自 `v1.4.1` 起零参数直接运行默认 `--scope auto`，探测全部硬件目标 + 常用软件编码基线；也可显式指定 `--all`、`--scope hardware|all`、`--codec`/`--codecs` 或 `--format <fmt> --codec/--codecs/--all`，默认执行 10 帧高噪 YUY2/高音音频 + `ffprobe`/`ffmpeg` 真画/真声/字幕解码回环验证，支持 `--subtitle-mode` / `--subtitle-format` / `--verify-play` 与码率/分辨率/帧率/像素格式/色彩空间自适应约束，详见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`../guides/USAGE.md`](../guides/USAGE.md)）。

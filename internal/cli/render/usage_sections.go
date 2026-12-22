@@ -118,11 +118,13 @@ var commandUsageSections = map[string]string{
         one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4"
       Flags: --dir, --ffmpeg, --installation-id, --cache-dir, --refresh, --no-cache, --match, --flags, --only, --help-topic
       v2 Schema: omf.capabilities/v2`,
-	"capabilities check-args": `  one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--concurrency N]
+	"capabilities check-args": `  one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--concurrency N]
       Alias: capabilities check
       Validate full or partial FFmpeg command(s) concurrently via static capability analysis + live FFmpeg dry-run probe.
+      --verify-decode  decode the dry-run output back to null to catch muxed-but-undecodable container/codec bugs
       Examples:
         one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4"
+        one-more-ffmpeg capabilities check-args --verify-decode --cmd "ffmpeg -i in.mp4 -c:v rv20 -f avi out.avi"
         one-more-ffmpeg capabilities check-args --static-only --cmd "-vf yadif,crop=640:480,round=down"
       v2 Schema: omf.capabilities/v2`,
 	"capabilities inspect": `  one-more-ffmpeg capabilities inspect <ffmpeg-expr...>
@@ -173,9 +175,10 @@ var commandUsageSections = map[string]string{
 	"preflight": `  one-more-ffmpeg preflight <targets> [flags]
       Run 10-frame short-chain FFmpeg probes (declared vs genuinely runnable)
       for video/audio/image/subtitle encoders, decoders, hwaccels, filters, and output format compatibility.
-      Explicit targets are REQUIRED (bare 'preflight' and bare 'preflight --format <fmt>' return OMF-E7001).
+      Bare 'preflight' defaults to --scope auto (hardware + common software baseline encoders).
+      Bare 'preflight --format <fmt>' without --codec/--codecs/--all still returns OMF-E7001.
       Key Flags:
-        --all | --scope hardware|all   probe all declared non-experimental encoders or hardware-only targets
+        --all | --scope auto|hardware|all  auto (default), hardware-only, or all declared non-experimental targets
         --media-type <types>           filter encoder media types: video, audio, image, subtitle
         --codec <enc> / --codecs <e1,e2|all>  specific encoder(s); use '+' with --format (e.g. libx264+aac)
         --format <fmt>                 output container/image format (MUST be paired with --codec/--codecs/--all)

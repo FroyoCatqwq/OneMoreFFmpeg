@@ -193,6 +193,7 @@ func validateCapabilitiesListParams(p CapabilitiesListParams) error {
 
 func validatePreflightParams(p PreflightParams) error {
 	for _, pair := range [][2]string{
+		{"scope", p.Scope},
 		{"format", p.Format},
 		{"codecs", p.Codecs},
 		{"installation_id", p.InstallationID},

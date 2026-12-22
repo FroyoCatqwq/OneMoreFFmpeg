@@ -26,7 +26,7 @@ func preflightFlags() []urfave.Flag {
 		CacheControlFlags(),
 	).WithCategory("Probe Targets",
 		&urfave.BoolFlag{Name: "all", Usage: "probe all declared non-experimental encoders (video, audio, image, subtitle) + hwaccels; with --format, probes all matching-media encoders"},
-		&urfave.StringFlag{Name: "scope", Usage: "optional preset scope: hardware (all declared hwaccels & HW encoders) | all (same as --all)"},
+		&urfave.StringFlag{Name: "scope", Usage: "preset scope: auto (default when no targets given: hardware + common software baseline encoders) | hardware | all"},
 		&urfave.StringSliceFlag{Name: "media-type", Usage: "filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle"},
 		&urfave.StringFlag{Name: "codec", Usage: "single real FFmpeg encoder to probe (video/audio/image/subtitle, e.g. h264_nvenc, h261, aac, png)"},
 		&urfave.StringSliceFlag{Name: "codecs", Aliases: []string{"encoder"}, Usage: "multiple real FFmpeg encoders (comma-separated or repeatable; supports '+' combos with --format and 'all')"},

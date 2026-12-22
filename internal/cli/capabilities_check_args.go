@@ -18,6 +18,7 @@ func capabilitiesCheckArgsFlags() []urfave.Flag {
 	return append(flags,
 		&urfave.StringSliceFlag{Name: "cmd", Usage: "FFmpeg command or argument snippet to check (repeatable for concurrent checking)"},
 		&urfave.BoolFlag{Name: "static-only", Usage: "skip live FFmpeg dry-run probe and run static capability analysis only"},
+		&urfave.BoolFlag{Name: "verify-decode", Usage: "after live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null -"},
 		&urfave.IntFlag{Name: "concurrency", Usage: "maximum concurrent command checks (default: min(CPU, 8))"},
 	)
 }
@@ -42,6 +43,7 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 				{`"-vf yadif,crop=640:480,fps=15:round=down"`, "check a partial filtergraph snippet"},
 				{"--cmd", "pass a command string (repeatable for concurrent checks)"},
 				{"--static-only", "run static capability check only without executing FFmpeg dry-run"},
+				{"--verify-decode", "run two-step encode + decode-back verification to catch container FourCC/extradata bugs"},
 				{"--concurrency", "maximum concurrent command checks"},
 			})
 		},
@@ -63,6 +65,7 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 			}
 			checkOpts := appcaps.CheckArgsOptions{
 				StaticOnly:   cmd.Bool("static-only"),
+				VerifyDecode: cmd.Bool("verify-decode"),
 				Concurrency:  concurrency,
 				ProbeTimeout: base.CommandTimeout,
 			}
@@ -144,6 +147,8 @@ func formatCapabilitiesCheckArgsHuman(data model.CapabilityCheckArgsData, includ
 	mode := "static+probe"
 	if data.StaticOnly {
 		mode = "static-only"
+	} else if data.VerifyDecode {
+		mode = "static+probe+decode"
 	}
 	fmt.Fprintf(&b, "check-args: total=%d valid=%d invalid=%d (mode=%s, concurrency=%d, installation=%s)\n",
 		data.Total, data.Valid, data.Invalid, mode, data.Concurrency, data.InstallationID)
@@ -157,8 +162,12 @@ func formatCapabilitiesCheckArgsHuman(data model.CapabilityCheckArgsData, includ
 		if r.ProbeDurationMs > 0 {
 			timing = fmt.Sprintf(", %dms", r.ProbeDurationMs)
 		}
-		fmt.Fprintf(&b, "\n[%d/%d] %s (%s, probe=%s%s): %s\n",
-			r.Index+1, data.Total, status, r.Mode, r.ProbeStatus, timing, r.Command)
+		decodeInfo := ""
+		if r.DecodeStatus != "" {
+			decodeInfo = ", decode=" + r.DecodeStatus
+		}
+		fmt.Fprintf(&b, "\n[%d/%d] %s (%s, probe=%s%s%s): %s\n",
+			r.Index+1, data.Total, status, r.Mode, r.ProbeStatus, decodeInfo, timing, r.Command)
 
 		for _, d := range r.Diagnostics {
 			tok := ""
@@ -181,6 +190,9 @@ func formatCapabilitiesCheckArgsHuman(data model.CapabilityCheckArgsData, includ
 		}
 		if includeRaw && r.RawProbeStderr != "" {
 			fmt.Fprintf(&b, "  probe_stderr:\n    %s\n", strings.ReplaceAll(strings.TrimSpace(r.RawProbeStderr), "\n", "\n    "))
+		}
+		if includeRaw && r.RawDecodeStderr != "" {
+			fmt.Fprintf(&b, "  decode_stderr:\n    %s\n", strings.ReplaceAll(strings.TrimSpace(r.RawDecodeStderr), "\n", "\n    "))
 		}
 	}
 	for _, w := range data.Warnings {

@@ -58,8 +58,11 @@ one-more-ffmpeg capabilities inspect encoder libx264
 # 一次请求批量查询多项主题
 one-more-ffmpeg capabilities batch --item encoder=libx264 --item filter=scale --output-format json
 
-# 静态诊断完整 FFmpeg 命令行（含参数拼写、值域与滤镜链检查）
+# 静态 + 短链实测诊断完整 FFmpeg 命令行（含参数拼写、值域与滤镜链检查）
 one-more-ffmpeg capabilities check-args -- -i in.mp4 -c:v libx264 -crf 23 -vf "scale=1920:-2" out.mp4
+
+# 追加解码回环校验（捕获如 rv20 + avi 这类写盘退出码为 0 但无法回读解码的组合）
+one-more-ffmpeg capabilities check-args --verify-decode -- -i in.mp4 -c:v rv20 -f avi out.avi
 ```
 
 ### 1.4 L1/L2 Zstd 缓存行为
@@ -90,8 +93,11 @@ one-more-ffmpeg hardware --output-format json --detail standard
 `preflight` 通过构造极短合成测试流实际运行 FFmpeg 编码/复用，并回环验证输出文件真正可播，支持视频/音频编码、封装格式、硬件加速、软硬字幕、封面图与 SMB2/3 路径门禁：
 
 ```bash
+# 零参数自动预检（默认 --scope auto：硬件目标 + 常用软编基线）
+one-more-ffmpeg preflight
+
 # 基础软编与封装可播性实测
-one-more-ffmpeg preflight --vcodec libx264 --acodec aac --format mp4
+one-more-ffmpeg preflight --codecs libx264+aac --format mp4
 
 # 结构化 JSON 输出（含探针耗时、实测命令与回环校验结论）
 one-more-ffmpeg preflight --vcodec libx264 --acodec aac --format mp4 --output-format json

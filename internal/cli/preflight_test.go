@@ -28,9 +28,21 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 
 	cacheDir := t.TempDir()
 
-	// 1. Bare preflight and bare --format must fail with OMF-E7001.
+	// 1a. Bare preflight defaults to scope=auto (hardware + software baseline).
+	{
+		var autoOut, autoErr bytes.Buffer
+		autoCode := cli.Run(t.Context(), cli.RunOptions{
+			Args:    []string{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--no-hardware", "--cache-dir", cacheDir, "--output-format", "json", "--detail", "full"},
+			Stdout:  &autoOut,
+			Stderr:  &autoErr,
+			Version: buildinfo.Info{Version: "1.4.1"},
+		})
+		require.Equal(t, 0, autoCode, autoErr.String())
+		require.Contains(t, autoOut.String(), `"scope":"auto"`)
+	}
+
+	// 1b. Bare --format without encoders/--all must still fail with OMF-E7001.
 	for _, missingArgs := range [][]string{
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--output-format", "json", "--detail", "full"},
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "mp4", "--output-format", "json", "--detail", "full"},
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--format", "webp", "--output-format", "json", "--detail", "full"},
 	} {
@@ -142,9 +154,9 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 	require.Contains(t, stdout.String(), "[video] flv + [audio] aac")
 	require.Contains(t, stdout.String(), "format_incompatible")
 
-	// 6. Validation errors: removed auto scope, invalid media-type, multi-value --codec, '+' without --format.
+	// 6. Validation errors: invalid scope, invalid media-type, multi-value --codec, '+' without --format.
 	for _, badArgs := range [][]string{
-		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--scope", "auto", "--output-format", "json", "--detail", "full"},
+		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--scope", "bogus", "--output-format", "json", "--detail", "full"},
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--all", "--media-type", "bogus", "--output-format", "json", "--detail", "full"},
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codec", "h264_nvenc,aac", "--output-format", "json", "--detail", "full"},
 		{"one-more-ffmpeg", "preflight", "--dir", fake.Dir, "--codecs", "flv+aac", "--output-format", "json", "--detail", "full"},
@@ -168,7 +180,8 @@ func TestPreflightCommandCLIModesAndValidation(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"one-more-ffmpeg", "preflight", "--scope", "", "--generate-shell-completion"}, "hardware:"},
+		{[]string{"one-more-ffmpeg", "preflight", "--scope", "", "--generate-shell-completion"}, "auto:"},
+		{[]string{"one-more-ffmpeg", "preflight", "--scope", "h", "--generate-shell-completion"}, "hardware:"},
 		{[]string{"one-more-ffmpeg", "preflight", "--media-type", "v", "--generate-shell-completion"}, "video:"},
 		{[]string{"one-more-ffmpeg", "preflight", "--format", "j", "--generate-shell-completion"}, "jpg:"},
 		{[]string{"one-more-ffmpeg", "preflight", "--codec", "h264_", "--generate-shell-completion"}, "h264_nvenc:"},

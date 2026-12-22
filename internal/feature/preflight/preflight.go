@@ -28,7 +28,7 @@ const (
 	defaultWaitDelay    = 500 * time.Millisecond
 	defaultMaxOutput    = 512 << 10
 	preflightCacheTTL   = 10 * time.Minute
-	preflightCacheVer   = "preflight-v9"
+	preflightCacheVer   = "preflight-v10"
 )
 
 var (
@@ -40,7 +40,7 @@ var (
 type Options struct {
 	Installation     model.Installation
 	All              bool     // --all: probe all declared non-experimental encoders (+ hwaccels, or all matching encoders for --format)
-	Scope            string   // optional preset scope: hardware | all
+	Scope            string   // optional preset scope: auto (default when empty) | hardware | all
 	MediaTypes       []string // --media-type: video | audio | image | subtitle (comma-separated or repeatable)
 	Codec            string   // single real FFmpeg encoder (--codec)
 	Codecs           []string // multiple real FFmpeg encoders / '+' combos / 'all' (--codecs or alias --encoder)

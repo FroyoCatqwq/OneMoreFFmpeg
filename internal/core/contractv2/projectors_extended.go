@@ -264,6 +264,7 @@ type CheckArgsResultView struct {
 	Valid            bool                        `json:"valid" cbor:"valid"`
 	StaticValid      bool                        `json:"static_valid" cbor:"static_valid"`
 	ProbeStatus      string                      `json:"probe_status" cbor:"probe_status"`
+	DecodeStatus     string                      `json:"decode_status,omitzero" cbor:"decode_status,omitempty"`
 	Diagnostics      []model.CheckArgsDiagnostic `json:"diagnostics,omitzero" cbor:"diagnostics,omitempty"`
 	Mode             string                      `json:"mode,omitzero" cbor:"mode,omitempty"`
 	SuggestedCommand string                      `json:"suggested_command,omitzero" cbor:"suggested_command,omitempty"`
@@ -271,40 +272,51 @@ type CheckArgsResultView struct {
 	ProbeStderr      string                      `json:"probe_stderr,omitzero" cbor:"probe_stderr,omitempty"`
 	ProbeCommand     string                      `json:"probe_command,omitzero" cbor:"probe_command,omitempty"`
 	RawProbeStderr   string                      `json:"raw_probe_stderr,omitzero" cbor:"raw_probe_stderr,omitempty"`
+	DecodeDurationMs int64                       `json:"decode_duration_ms,omitzero" cbor:"decode_duration_ms,omitempty"`
+	DecodeStderr     string                      `json:"decode_stderr,omitzero" cbor:"decode_stderr,omitempty"`
+	DecodeCommand    string                      `json:"decode_command,omitzero" cbor:"decode_command,omitempty"`
+	RawDecodeStderr  string                      `json:"raw_decode_stderr,omitzero" cbor:"raw_decode_stderr,omitempty"`
 }
 
 // FilterEnv exposes canonical wire field names for --where filtering on check-args results.
 func (v CheckArgsResultView) FilterEnv() map[string]any {
 	return map[string]any{
-		"index":             v.Index,
-		"command":           v.Command,
-		"valid":             v.Valid,
-		"static_valid":      v.StaticValid,
-		"probe_status":      v.ProbeStatus,
-		"mode":              v.Mode,
-		"probe_duration_ms": v.ProbeDurationMs,
+		"index":              v.Index,
+		"command":            v.Command,
+		"valid":              v.Valid,
+		"static_valid":       v.StaticValid,
+		"probe_status":       v.ProbeStatus,
+		"decode_status":      v.DecodeStatus,
+		"mode":               v.Mode,
+		"probe_duration_ms":  v.ProbeDurationMs,
+		"decode_duration_ms": v.DecodeDurationMs,
 	}
 }
 
 // ProjectCheckArgsResult projects one CheckArgsCommandResult according to DetailLevel.
 func ProjectCheckArgsResult(r model.CheckArgsCommandResult, level DetailLevel) CheckArgsResultView {
 	rv := CheckArgsResultView{
-		Index:       r.Index,
-		Command:     r.Command,
-		Valid:       r.Valid,
-		StaticValid: r.StaticValid,
-		ProbeStatus: r.ProbeStatus,
-		Diagnostics: slices.Clone(r.Diagnostics),
+		Index:        r.Index,
+		Command:      r.Command,
+		Valid:        r.Valid,
+		StaticValid:  r.StaticValid,
+		ProbeStatus:  r.ProbeStatus,
+		DecodeStatus: r.DecodeStatus,
+		Diagnostics:  slices.Clone(r.Diagnostics),
 	}
 	if level != DetailCompact && level != "" {
 		rv.Mode = r.Mode
 		rv.SuggestedCommand = r.SuggestedCommand
 		rv.ProbeDurationMs = r.ProbeDurationMs
 		rv.ProbeStderr = r.ProbeStderr
+		rv.DecodeDurationMs = r.DecodeDurationMs
+		rv.DecodeStderr = r.DecodeStderr
 	}
 	if level == DetailFull {
 		rv.ProbeCommand = r.ProbeCommand
 		rv.RawProbeStderr = truncateString(r.RawProbeStderr, MaxFullRawStderrBytes)
+		rv.DecodeCommand = r.DecodeCommand
+		rv.RawDecodeStderr = truncateString(r.RawDecodeStderr, MaxFullRawStderrBytes)
 	}
 	return rv
 }
@@ -314,6 +326,7 @@ type CapabilityCheckArgsView struct {
 	Total          int                   `json:"total" cbor:"total"`
 	Valid          int                   `json:"valid" cbor:"valid"`
 	Invalid        int                   `json:"invalid" cbor:"invalid"`
+	VerifyDecode   bool                  `json:"verify_decode,omitzero" cbor:"verify_decode,omitempty"`
 	Results        []CheckArgsResultView `json:"results" cbor:"results"`
 	InstallationID string                `json:"installation_id,omitzero" cbor:"installation_id,omitempty"`
 	Fingerprint    string                `json:"fingerprint,omitzero" cbor:"fingerprint,omitempty"`
@@ -328,10 +341,11 @@ func ProjectCapabilityCheckArgs(src model.CapabilityCheckArgsData, level DetailL
 		results = append(results, ProjectCheckArgsResult(r, level))
 	}
 	view := CapabilityCheckArgsView{
-		Total:   src.Total,
-		Valid:   src.Valid,
-		Invalid: src.Invalid,
-		Results: results,
+		Total:        src.Total,
+		Valid:        src.Valid,
+		Invalid:      src.Invalid,
+		VerifyDecode: src.VerifyDecode,
+		Results:      results,
 	}
 	if level != DetailCompact && level != "" {
 		view.InstallationID = src.InstallationID

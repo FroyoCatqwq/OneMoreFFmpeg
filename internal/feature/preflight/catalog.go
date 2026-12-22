@@ -250,7 +250,7 @@ func requiredCapabilityKinds(scope string, opts Options) []string {
 			kinds = append(kinds, "muxers", "encoders", "filters")
 		}
 		return kinds
-	case "hardware", "all":
+	case "auto", "hardware", "all":
 		kinds := []string{"encoders", "hwaccels", "filters"}
 		if strings.TrimSpace(opts.Format) != "" {
 			kinds = append(kinds, "muxers")

@@ -37,12 +37,13 @@ type CapabilitiesTopicInput struct {
 
 // CapabilitiesCheckArgsInput validates one or more FFmpeg command strings.
 type CapabilitiesCheckArgsInput struct {
-	Commands    []string `json:"commands" jsonschema:"Non-empty list of 1 to 16 full or partial FFmpeg commands to validate (e.g. 'ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4')"`
-	StaticOnly  bool     `json:"static_only,omitempty" jsonschema:"Run static capability/syntax analysis only without launching a live FFmpeg dry-run probe"`
-	Concurrency int      `json:"concurrency,omitempty" jsonschema:"Maximum concurrent command checks (1 to 8)"`
-	NoCache     bool     `json:"no_cache,omitempty" jsonschema:"Bypass capability caches during validation"`
-	Detail      string   `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
-	Where       string   `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter over check results"`
+	Commands     []string `json:"commands" jsonschema:"Non-empty list of 1 to 16 full or partial FFmpeg commands to validate (e.g. 'ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4')"`
+	StaticOnly   bool     `json:"static_only,omitempty" jsonschema:"Run static capability/syntax analysis only without launching a live FFmpeg dry-run probe"`
+	VerifyDecode bool     `json:"verify_decode,omitempty" jsonschema:"After live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null -"`
+	Concurrency  int      `json:"concurrency,omitempty" jsonschema:"Maximum concurrent command checks (1 to 8)"`
+	NoCache      bool     `json:"no_cache,omitempty" jsonschema:"Bypass capability caches during validation"`
+	Detail       string   `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
+	Where        string   `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter over check results"`
 	TargetInput
 }
 
@@ -208,8 +209,9 @@ func (s *Server) handleCapabilitiesCheckArgs(
 		},
 		Commands: cleaned,
 		Options: capabilities.CheckArgsOptions{
-			StaticOnly:  in.StaticOnly,
-			Concurrency: concurrency,
+			StaticOnly:   in.StaticOnly,
+			VerifyDecode: in.VerifyDecode,
+			Concurrency:  concurrency,
 		},
 	})
 	if err != nil {

@@ -1,6 +1,7 @@
-# Bare preflight without targets must be rejected.
-! exec preflight-run -cache-dir $WORK/cache
-stderr 'OMF-E7001'
+# Bare preflight without targets defaults to scope=auto.
+exec preflight-run -cache-dir $WORK/cache
+stdout 'scope=auto cache_hit=false'
+stdout 'check libx264=supported'
 
 # Software encoder probe succeeds and populates cache.
 exec preflight-run -codec libx264 -cache-dir $WORK/cache

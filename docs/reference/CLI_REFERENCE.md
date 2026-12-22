@@ -194,6 +194,7 @@ validate full or partial FFmpeg command(s) via capabilities + live dry-run probe
 | --- | --- | --- |
 | `--cmd` | — | FFmpeg command or argument snippet to check (repeatable for concurrent checking) |
 | `--static-only` | — | skip live FFmpeg dry-run probe and run static capability analysis only |
+| `--verify-decode` | — | after live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null - |
 | `--concurrency` | — | maximum concurrent command checks (default: min(CPU, 8)) |
 
 #### `capabilities encoders`
@@ -317,7 +318,7 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 | `--cache-dir` | 缓存控制 | — | capability cache directory |
 | `--refresh` | 缓存控制 | — | ignore existing capability cache |
 | `--all` | 探测目标 | — | probe all declared non-experimental encoders (video, audio, image, subtitle) + hwaccels; with --format, probes all matching-media encoders |
-| `--scope` | 探测目标 | — | optional preset scope: hardware (all declared hwaccels & HW encoders) \| all (same as --all) |
+| `--scope` | 探测目标 | — | preset scope: auto (default when no targets given: hardware + common software baseline encoders) \| hardware \| all |
 | `--media-type` | 探测目标 | — | filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle |
 | `--codec` | 探测目标 | — | single real FFmpeg encoder to probe (video/audio/image/subtitle, e.g. h264_nvenc, h261, aac, png) |
 | `--codecs`, `--encoder` | 探测目标 | — | multiple real FFmpeg encoders (comma-separated or repeatable; supports '+' combos with --format and 'all') |

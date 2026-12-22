@@ -25,6 +25,7 @@ const (
 // Options configures `capabilities check-args`.
 type Options struct {
 	StaticOnly   bool
+	VerifyDecode bool
 	Concurrency  int
 	ProbeTimeout time.Duration
 }
@@ -159,6 +160,7 @@ func Run(ctx context.Context, backend Backend, req Request) (model.CapabilityChe
 		InstallationID: req.Installation.ID,
 		Fingerprint:    cat.fingerprint,
 		StaticOnly:     req.Options.StaticOnly,
+		VerifyDecode:   req.Options.VerifyDecode && !req.Options.StaticOnly,
 		Concurrency:    concurrency,
 		Total:          len(results),
 		Valid:          validCount,
@@ -219,12 +221,17 @@ func checkSingleCommand(
 		if probeTimeout <= 0 {
 			probeTimeout = req.CommandTimeout
 		}
-		outcome := runLiveProbe(ctx, req.Runner, req.Installation.FFmpeg, probeTimeout, parsed, cat)
+		outcome := runLiveProbe(ctx, req.Runner, req.Installation.FFmpeg, probeTimeout, req.Options.VerifyDecode, parsed, cat)
 		res.ProbeStatus = outcome.Status
 		res.ProbeCommand = outcome.ProbeCommand
 		res.ProbeDurationMs = outcome.DurationMs
 		res.ProbeStderr = outcome.StderrSummary
 		res.RawProbeStderr = outcome.RawStderr
+		res.DecodeStatus = outcome.DecodeStatus
+		res.DecodeCommand = outcome.DecodeCommand
+		res.DecodeDurationMs = outcome.DecodeDurationMs
+		res.DecodeStderr = outcome.DecodeStderr
+		res.RawDecodeStderr = outcome.RawDecodeStderr
 		if len(outcome.Diagnostics) > 0 {
 			res.Diagnostics = append(res.Diagnostics, outcome.Diagnostics...)
 		}

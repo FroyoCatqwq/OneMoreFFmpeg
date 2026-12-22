@@ -13,10 +13,10 @@ func ValidateOptions(opts Options) error {
 	scope := strings.ToLower(strings.TrimSpace(opts.Scope))
 	if scope != "" {
 		switch scope {
-		case "hardware", "all":
+		case "auto", "hardware", "all":
 		default:
-			return apperrors.New(apperrors.E7005, "invalid preflight scope (expected hardware or all; bare auto scope was removed — use --all or explicit targets)").
-				WithDetails(map[string]any{"scope": opts.Scope, "allowed": []string{"hardware", "all"}})
+			return apperrors.New(apperrors.E7005, "invalid preflight scope (expected auto, hardware, or all)").
+				WithDetails(map[string]any{"scope": opts.Scope, "allowed": []string{"auto", "hardware", "all"}})
 		}
 	}
 
@@ -104,27 +104,8 @@ func ValidateOptions(opts Options) error {
 		return err
 	}
 
-	// Require explicit targets: bare `one-more-ffmpeg preflight` is rejected.
-	hasTargets := opts.All ||
-		scope != "" ||
-		len(requestedEncoders(opts)) > 0 ||
-		len(opts.Decoders) > 0 ||
-		len(opts.HWAccels) > 0 ||
-		len(opts.Filters) > 0 ||
-		hasFormat
-	if !hasTargets {
-		return apperrors.New(apperrors.E7001,
-			"preflight requires explicit targets (use --all, --scope hardware, --codec, --codecs, --decoder, --hwaccel, --filter, or --format with --codec/--codecs/--all)").
-			WithDetails(map[string]any{
-				"examples": []string{
-					"one-more-ffmpeg preflight --all",
-					"one-more-ffmpeg preflight --all --media-type video,audio",
-					"one-more-ffmpeg preflight --codec h264_nvenc",
-					"one-more-ffmpeg preflight --format mp4 --codecs libx264+aac,mpeg1video+mp2",
-					"one-more-ffmpeg preflight --format mp4 --all",
-				},
-			})
-	}
+	// Bare `one-more-ffmpeg preflight` (no explicit targets) defaults to scope=auto
+	// (hardware backends & HW encoders + common software baseline encoders).
 
 	// Require explicit encoder(s) or --all when --format is specified.
 	if hasFormat && !opts.All && scope != "all" && len(requestedEncoders(opts)) == 0 {
@@ -160,8 +141,9 @@ func resolveEffectiveScope(opts Options) string {
 	explicit := strings.ToLower(strings.TrimSpace(opts.Scope))
 	hasFormat := strings.TrimSpace(opts.Format) != ""
 	hasOtherTargets := len(opts.Decoders) > 0 || len(opts.HWAccels) > 0 || len(opts.Filters) > 0
+	hasEncoders := len(requestedEncoders(opts)) > 0
 
-	if hasFormat && !hasOtherTargets && explicit != "hardware" {
+	if hasFormat && !hasOtherTargets && explicit != "hardware" && explicit != "auto" {
 		return "format"
 	}
 	if opts.All || explicit == "all" {
@@ -169,6 +151,12 @@ func resolveEffectiveScope(opts Options) string {
 	}
 	if explicit == "hardware" {
 		return "hardware"
+	}
+	if explicit == "auto" {
+		return "auto"
+	}
+	if !hasEncoders && !hasOtherTargets && !hasFormat {
+		return "auto"
 	}
 	return "targeted"
 }

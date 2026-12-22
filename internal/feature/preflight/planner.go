@@ -63,6 +63,58 @@ func planProbeTasks(scope string, opts Options, declared declaredCatalog, hw *mo
 		}
 		return tasks
 
+	case "auto":
+		if len(allowedMedia) == 0 {
+			for _, hwName := range sortedKeys(declared.hwaccels) {
+				add(probeTask{Kind: "hwaccel", Name: hwName, MediaType: "hardware", Backend: hwName})
+			}
+		}
+		for _, enc := range allDeclaredHWEncoders(declared, allowedMedia) {
+			add(probeTask{
+				Kind:        "encoder",
+				Name:        enc,
+				MediaType:   declared.encoderMediaType(enc),
+				CodecFamily: declared.encoderCodecFamily(enc),
+				Backend:     inferBackend(enc),
+			})
+		}
+		for _, enc := range autoBaselineSoftwareEncoders(declared, allowedMedia) {
+			add(probeTask{
+				Kind:        "encoder",
+				Name:        enc,
+				MediaType:   declared.encoderMediaType(enc),
+				CodecFamily: declared.encoderCodecFamily(enc),
+				Backend:     inferBackend(enc),
+			})
+		}
+		for _, enc := range expandRequestedEncoders(requestedEncoders(opts), declared, allowedMedia) {
+			add(probeTask{
+				Kind:        "encoder",
+				Name:        enc,
+				MediaType:   declared.encoderMediaType(enc),
+				CodecFamily: declared.encoderCodecFamily(enc),
+				Backend:     inferBackend(enc),
+			})
+		}
+		for _, dec := range opts.Decoders {
+			add(probeTask{
+				Kind:        "decoder",
+				Name:        dec,
+				MediaType:   declared.decoderMediaType(dec),
+				CodecFamily: declared.decoderCodecFamily(dec),
+				Backend:     inferBackend(dec),
+			})
+		}
+		for _, flt := range opts.Filters {
+			add(probeTask{
+				Kind:      "filter",
+				Name:      flt,
+				MediaType: declared.filterMediaType(flt),
+				Backend:   inferBackend(flt),
+			})
+		}
+		return tasks
+
 	case "hardware":
 		for _, hwName := range sortedKeys(declared.hwaccels) {
 			add(probeTask{Kind: "hwaccel", Name: hwName, MediaType: "hardware", Backend: hwName})
@@ -137,6 +189,44 @@ func expandRequestedEncoders(tokens []string, declared declaredCatalog, allowedM
 			continue
 		}
 		out = appendUnique(out, tok)
+	}
+	return out
+}
+
+var defaultAutoSoftwareBaselineEncoders = []string{
+	"libx264",
+	"libx265",
+	"libvpx-vp9",
+	"libsvtav1",
+	"mjpeg",
+	"aac",
+	"libmp3lame",
+	"libopus",
+	"flac",
+	"png",
+}
+
+func autoBaselineSoftwareEncoders(declared declaredCatalog, allowedMedia []string) []string {
+	var out []string
+	for _, name := range defaultAutoSoftwareBaselineEncoders {
+		if _, ok := declared.encoders[name]; !ok {
+			continue
+		}
+		if declared.isExperimentalEncoder(name) {
+			continue
+		}
+		if len(allowedMedia) > 0 && !slices.Contains(allowedMedia, declared.encoderMediaType(name)) {
+			continue
+		}
+		out = appendUnique(out, name)
+	}
+	if len(out) == 0 && len(allDeclaredHWEncoders(declared, allowedMedia)) == 0 {
+		for _, name := range allNonExperimentalEncoders(declared, allowedMedia) {
+			out = appendUnique(out, name)
+			if len(out) >= 4 {
+				break
+			}
+		}
 	}
 	return out
 }

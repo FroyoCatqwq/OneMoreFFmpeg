@@ -13,7 +13,7 @@ const maxMCPTargetItems = 64
 // PreflightInput configures short-chain FFmpeg capability and container probes.
 type PreflightInput struct {
 	All            bool     `json:"all,omitempty" jsonschema:"Probe all declared non-experimental encoders"`
-	Scope          string   `json:"scope,omitempty" jsonschema:"Probe scope preset: hardware or all"`
+	Scope          string   `json:"scope,omitempty" jsonschema:"Probe scope preset: auto (default when no targets are given: hardware + common software baseline encoders), hardware, or all"`
 	MediaTypes     []string `json:"media_types,omitempty" jsonschema:"Filter encoder media types: video, audio, image, subtitle"`
 	Codec          string   `json:"codec,omitempty" jsonschema:"Single encoder name to probe (e.g. libx264 or h264_nvenc)"`
 	Codecs         []string `json:"codecs,omitempty" jsonschema:"List of encoders or '+' combinations for --format (e.g. ['libx264+aac'])"`
@@ -41,7 +41,7 @@ func (s *Server) registerPreflightTools() {
 	sdkmcp.AddTool(s.sdk, &sdkmcp.Tool{
 		Name:        "ffmpeg_preflight",
 		Title:       "Run FFmpeg Short-Chain Preflight Probes",
-		Description: "Run 10-frame short-chain FFmpeg probes to verify which encoders, decoders, hwaccels, filters, and container formats actually work on this machine (declared vs genuinely runnable). Explicit targets are required (e.g. scope='hardware', codec='libx264', or format='mp4' + codecs=['libx264+aac']).",
+		Description: "Run 10-frame short-chain FFmpeg probes to verify which encoders, decoders, hwaccels, filters, and container formats actually work on this machine (declared vs genuinely runnable). Calling without explicit targets defaults to scope='auto' (hardware backends/encoders + common software baseline encoders); format probes still require codec, codecs, or all.",
 		Annotations: readOnlyAnnotations("Run FFmpeg Short-Chain Preflight Probes", false),
 	}, s.handlePreflight)
 }

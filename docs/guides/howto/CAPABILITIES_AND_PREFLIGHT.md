@@ -48,6 +48,9 @@ one-more-ffmpeg capabilities topic filter=scale
 
 ```bash
 one-more-ffmpeg capabilities check-args -- -i input.mp4 -c:v libx264 -crf 23 -c:a aac output.mp4
+
+# 需要排查「封装成功但无法解码」的伪成功容器/编码组合时，附加 --verify-decode 做回环解码校验
+one-more-ffmpeg capabilities check-args --verify-decode -- -i input.mp4 -c:v rv20 -f avi out.avi
 ```
 
 也可以做单项深度分析（`inspect`）或批量查询（`batch`）：
@@ -75,8 +78,11 @@ one-more-ffmpeg hardware --output-format json --detail compact
 静态看能力还不够放心？`preflight` 会自动生成极短测试流，实际跑一遍目标封装格式、视频/音频编码、硬件加速、软硬字幕或封面图，再回环验证输出文件真正可播：
 
 ```bash
+# 零参数自动预检（默认 --scope auto：探测硬件目标 + 常用软编基线）
+one-more-ffmpeg preflight
+
 # 实测 H.264 + AAC 输出到 MP4 是否全链路可用
-one-more-ffmpeg preflight --vcodec libx264 --acodec aac --format mp4
+one-more-ffmpeg preflight --codecs libx264+aac --format mp4
 
 # 以结构化 JSON 输出，方便脚本判断
 one-more-ffmpeg preflight --vcodec libx264 --acodec aac --format mp4 --output-format json

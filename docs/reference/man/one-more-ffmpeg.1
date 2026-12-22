@@ -102,7 +102,7 @@ and
 or
 .B check-args
 (concurrent static + live dry-run validation of full or partial FFmpeg commands with actionable fix suggestions via
-.BR "--cmd" ", " "--static-only" ", " "--concurrency" )
+.BR "--cmd" ", " "--static-only" ", " "--verify-decode" ", " "--concurrency" )
 subcommands.
 Flags are decoded into complete readable FFmpeg legend labels, indented enum/flag option values are parsed into
 .BR values ,
@@ -216,16 +216,18 @@ exits 1 with OMF-E6006 (report in details.report) when unhealthy.
 .B hardware [--include-virtual] [--no-runtime-probe] [--output-format json]
 Probe host CPU/SIMD, platform baseline, memory, GPUs (discrete vs integrated vs virtual, with confidence/evidence/source metadata; Windows uses WDDM D3DKMT to classify IDDCX indirect/display-only adapters and deduplicates by physical PCI BDF/LUID), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan/VideoToolbox runtimes.
 .TP
-.B preflight (--all | --scope hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)) [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--status STATUSES] [--tag TAGS] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--output-format json]
+.B preflight [--all | --scope auto|hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)] [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--status STATUSES] [--tag TAGS] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--output-format json]
 Run 10-frame noisy YUY2 video / 0.4s 1760Hz audio short-chain FFmpeg probes (or optional
 .B --input
 local / mounted authenticated SMB2-3 share media with adaptive chunked staging; SMB1, guest/anonymous, and unmounted smb:// URLs are forbidden) verifying declared vs runnable encoders (with inline [video]/[audio]/[image]/[subtitle] tags), decoders, hwaccels, filters, audio containers with embedded cover art (attached_pic such as flac+mjpeg, mp3+png), and truly playable output format compatibility via ffprobe + ffmpeg full decode round-trip (blackdetect video check, volumedetect audio check, soft/burn-in subtitle verification across SRT/ASS/VTT/mov_text/HDMV PGS/DVD dvdsub/DVB dvbsub, and optional headless ffplay playback with
 .B --verify-play
 ). Bare
 .B preflight
-and bare
+defaults to
+.B --scope auto
+(all declared hardware targets plus common software baseline encoders); bare
 .B --format
-are rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers, adapts probes for bitrate/resolution/fps/pixel-format/color-space/bitmap-subtitle constraints (h261, h263, mpeg1video, mpeg2video, libvvenc, libx264rgb, prores_ks, dvvideo, dnxhd, libopenh264, g723_1, libopencore_amrnb, sbc, ac3, dvdsub, etc.), immediately cleans per-probe temporary files, and emits stderr wait reminders after 2s (use
+without encoder targets is still rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers, adapts probes for bitrate/resolution/fps/pixel-format/color-space/bitmap-subtitle constraints (h261, h263, mpeg1video, mpeg2video, libvvenc, libx264rgb, prores_ks, dvvideo, dnxhd, libopenh264, g723_1, libopencore_amrnb, sbc, ac3, dvdsub, etc.), immediately cleans per-probe temporary files, and emits stderr wait reminders after 2s (use
 .B --log-level info
 or
 .B debug

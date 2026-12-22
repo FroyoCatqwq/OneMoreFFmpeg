@@ -250,6 +250,8 @@ func preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
 			RequireUsable:  true,
 			CommandLabel:   "preflight",
 		},
+		All:     p.All,
+		Scope:   strings.TrimSpace(p.Scope),
 		Format:  strings.TrimSpace(p.Format),
 		Codecs:  codecs,
 		Input:   strings.TrimSpace(p.Input),
@@ -259,6 +261,12 @@ func preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
 
 func preflightCLIArgs(p PreflightParams) []string {
 	args := []string{"preflight"}
+	if p.All {
+		args = append(args, "--all")
+	}
+	if scope := strings.TrimSpace(p.Scope); scope != "" {
+		args = append(args, "--scope", scope)
+	}
 	if p.Format != "" {
 		args = append(args, "--format", p.Format)
 	}

@@ -27,6 +27,11 @@ type CheckArgsCommandResult struct {
 	ProbeDurationMs  int64                 `json:"probe_duration_ms,omitempty"`
 	ProbeStderr      string                `json:"probe_stderr,omitempty"`
 	RawProbeStderr   string                `json:"raw_probe_stderr,omitempty"`
+	DecodeStatus     string                `json:"decode_status,omitempty"` // passed | failed | skipped
+	DecodeCommand    string                `json:"decode_command,omitempty"`
+	DecodeDurationMs int64                 `json:"decode_duration_ms,omitempty"`
+	DecodeStderr     string                `json:"decode_stderr,omitempty"`
+	RawDecodeStderr  string                `json:"raw_decode_stderr,omitempty"`
 	Diagnostics      []CheckArgsDiagnostic `json:"diagnostics"`
 	SuggestedCommand string                `json:"suggested_command,omitempty"`
 	CacheHit         bool                  `json:"cache_hit,omitempty"`
@@ -44,6 +49,7 @@ func (r CheckArgsCommandResult) Normalize() CheckArgsCommandResult {
 func (r CheckArgsCommandResult) StripRaw() CheckArgsCommandResult {
 	r = r.Normalize()
 	r.RawProbeStderr = ""
+	r.RawDecodeStderr = ""
 	return r
 }
 
@@ -53,6 +59,7 @@ type CapabilityCheckArgsData struct {
 	InstallationID string                   `json:"installation_id"`
 	Fingerprint    string                   `json:"fingerprint"`
 	StaticOnly     bool                     `json:"static_only,omitempty"`
+	VerifyDecode   bool                     `json:"verify_decode,omitempty"`
 	Concurrency    int                      `json:"concurrency"`
 	Total          int                      `json:"total"`
 	Valid          int                      `json:"valid"`

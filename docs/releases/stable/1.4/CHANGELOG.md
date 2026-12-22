@@ -2,6 +2,29 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.1] — 2026-12-22
+
+`v1.4.1` 维护与行为改进版：修复 `capabilities check-args` 在 Matroska 封装不兼容时自相矛盾地推荐 `.mkv / -f matroska` 的缺陷，新增可选解码回环验证 `--verify-decode`（覆盖 CLI / 契约 v2 / `--where` / MCP），并按方案 B 恢复 `preflight` 零参数默认 `--scope auto`（含 Connect-RPC `PreflightParams` 补齐 `scope` 与 `all` 字段）。
+
+### Breaking Changes
+
+- **恢复 `preflight` 零参数默认 `--scope auto`**：直接执行 `one-more-ffmpeg preflight`、Connect-RPC 空参数 `Preflight{}` 或 MCP `ffmpeg_preflight` `{}` 不再返回 `OMF-E7001`，而是默认按 `scope=auto` 探测全部 FFmpeg 声明的硬件加速/硬件编码器及常用软件编码基线（`libx264`、`libx265`、`libvpx-vp9`、`libsvtav1`、`mjpeg`、`aac`、`libmp3lame`、`libopus`、`flac`、`png`；极简构建自动回退为最多 4 个非实验编码器）。`preflight` 缓存版本同步升至 `preflight-v10`。单独传入 `--format <fmt>` 而不提供 `--codec`/`--codecs`/`--all` 仍返回 `OMF-E7001`。
+
+### Added
+
+- **`capabilities check-args --verify-decode` 解码回环验证**：
+  - 在编码探针退出码为 0 后，自动对临时输出文件执行第二段严格解码回环探针（`ffmpeg -hide_banner -loglevel error -xerror -i <outFile> -f null -`），精准捕获「封装写盘成功但缺失 FourCC/extradata 导致无法回读解码」的伪成功组合（例如 `-c:v rv20 -f avi`）及空输出文件，输出诊断码 `decode_roundtrip_failed`、原生容器修正建议与 `suggested_command`；
+  - 对 `null`、`md5`、`framemd5`、`crc`、`hash`、`tee`、`pcm_*` 等不可解码 sink 封装器自动标记 `decode_status=skipped`；
+  - 完整贯穿 `model.CapabilityCheckArgsData`、`contractv2` 投影视图、`--where` 过滤环境（`decode_status` / `decode_duration_ms`）、人类视图及 MCP `ffmpeg_capabilities_check_args`（`verify_decode` 参数）。
+- **Connect-RPC `PreflightParams` 新增 `scope` 与 `all` 字段**：`pkg/rpcclient.PreflightParams`、服务端 `server_connect.go` 与安全校验 `server_security.go` 全面支持 `scope: "auto"|"hardware"|"all"` 及 `all: true`。
+
+### Fixed
+
+- **修复 `capabilities check-args` 容器/编码不兼容建议自相矛盾（`format_codec_mismatch`）**：
+  - 提取命令中显式 `-f <muxer>` 与输出扩展名，当失败命令本身已使用 Matroska（`-f matroska` / `.mkv`）时不再反向推荐 `.mkv / -f matroska`；
+  - 内置常见编码器原生容器映射（如 `rv10`/`rv20` → `-f rm`/`.rm`、`wmv1`/`wmv2` → `-f asf`/`.asf`、`flv` → `-f flv`/`.flv` 等），同时填充 `diagnostic.token` 并生成可直接替换 `-f` 与输出扩展名的 `suggested_command`；
+  - 扩展匹配 FFmpeg `does not yet support muxing` 类封装报错信息。
+
 ## [1.4.0] — 2026-12-21
 
 `v1.4.0` 正式版：全面切换至 **Data Contract v2（`omf.*/v2`）** 与 **Go 1.27 `encoding/json/v2`**，引入多格式输出（JSON / NDJSON / CBOR / CBOR-Seq）、`--where` 动态表达式过滤、Connect-RPC v2 本地/HTTPS（TLS 1.3 HTTP/3→H2→H1.1）远程服务与 `pkg/rpcclient`、全平台 MCP stdio AI 工具、L1/L2 Zstd 能力缓存、实时探针缓存失效、全动态镜像池测速下载、受控系统三件套覆盖以及多用户 Linux FHS `--system` 权限隔离。

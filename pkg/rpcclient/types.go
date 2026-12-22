@@ -137,6 +137,8 @@ type SimpleQueryParams struct {
 
 // PreflightParams are parameters for Preflight and PreflightStream procedures.
 type PreflightParams struct {
+	All            bool   `json:"all,omitempty"`
+	Scope          string `json:"scope,omitempty"`
 	Format         string `json:"format,omitempty"`
 	Codecs         string `json:"codecs,omitempty"`
 	Input          string `json:"input,omitempty"`

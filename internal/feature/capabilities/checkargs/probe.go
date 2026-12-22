@@ -21,6 +21,11 @@ type probeOutcome struct {
 	DurationMs       int64
 	StderrSummary    string
 	RawStderr        string
+	DecodeStatus     string // "" | passed | failed | skipped
+	DecodeCommand    string
+	DecodeDurationMs int64
+	DecodeStderr     string
+	RawDecodeStderr  string
 	Diagnostics      []model.CheckArgsDiagnostic
 	SuggestedReplace map[int]string
 }
@@ -30,6 +35,7 @@ func runLiveProbe(
 	baseRunner ffexec.Runner,
 	ffmpeg string,
 	timeout time.Duration,
+	verifyDecode bool,
 	parsed *ParsedCommand,
 	cat *catalog,
 ) probeOutcome {
@@ -49,7 +55,7 @@ func runLiveProbe(
 	}
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 
-	probeArgs, outExt := buildDryRunProbeArgs(parsed, tmpDir)
+	probeArgs, outExt, outFile, explicitMuxer, muxValTokIdx := buildDryRunProbeArgs(parsed, tmpDir)
 	runner := baseRunner
 	if runner.Timeout <= 0 || timeout < runner.Timeout {
 		runner.Timeout = timeout
@@ -57,6 +63,20 @@ func runLiveProbe(
 	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, "check-args-probe"), ffmpeg, probeArgs...)
 	probeCmdStr := ffexec.FormatCommand(ffmpeg, probeArgs)
 	if runErr == nil && res.ExitCode == 0 {
+		if verifyDecode {
+			return runDecodeVerifyProbe(ctx, decodeVerifyInput{
+				runner:           runner,
+				ffmpeg:           ffmpeg,
+				timeout:          timeout,
+				parsed:           parsed,
+				outFile:          outFile,
+				explicitMuxer:    explicitMuxer,
+				outExt:           outExt,
+				muxValTokIdx:     muxValTokIdx,
+				encodeCmd:        probeCmdStr,
+				encodeDurationMs: res.DurationMs,
+			})
+		}
 		return probeOutcome{
 			Status:       "passed",
 			ProbeCommand: probeCmdStr,
@@ -69,7 +89,7 @@ func runLiveProbe(
 		rawErr = runErr.Error()
 	}
 	summary := summarizeProbeStderr(rawErr)
-	diags, suggReplaces := diagnoseProbeStderr(rawErr, parsed, outExt, cat)
+	diags, suggReplaces := diagnoseProbeStderr(rawErr, parsed, explicitMuxer, outExt, muxValTokIdx, cat)
 	return probeOutcome{
 		Status:           "failed",
 		ProbeCommand:     probeCmdStr,
@@ -81,7 +101,7 @@ func runLiveProbe(
 	}
 }
 
-func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, string) {
+func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, string, string, string, int) {
 	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
 
 	for _, opt := range parsed.globalOpts {
@@ -174,19 +194,19 @@ func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, strin
 	if len(parsed.outputs) > 0 {
 		outExt = strings.ToLower(filepath.Ext(parsed.outputs[0]))
 	}
+	explicitMuxer, muxValTokIdx := extractExplicitMuxer(parsed)
+	outFile := ""
 	switch {
 	case hasExplicitFormat:
-		outFile := filepath.Join(tmpDir, "probe-out"+outExt)
-		if outExt == "" {
-			outFile = filepath.Join(tmpDir, "probe-out.bin")
-		}
+		outFile = filepath.Join(tmpDir, "probe-out"+probeFileExtForMuxer(explicitMuxer, outExt))
 		args = append(args, outFile)
 	case outExt != "" && len(outExt) <= 8 && !strings.ContainsAny(outExt, `\/:*?"<>|`):
-		args = append(args, filepath.Join(tmpDir, "probe-out"+outExt))
+		outFile = filepath.Join(tmpDir, "probe-out"+outExt)
+		args = append(args, outFile)
 	default:
 		args = append(args, "-f", "null", "-")
 	}
-	return args, outExt
+	return args, outExt, outFile, explicitMuxer, muxValTokIdx
 }
 
 func summarizeProbeStderr(stderr string) string {
@@ -219,7 +239,8 @@ func summarizeProbeStderr(stderr string) string {
 func diagnoseProbeStderr(
 	stderr string,
 	parsed *ParsedCommand,
-	outExt string,
+	explicitMuxer, outExt string,
+	muxValTokIdx int,
 	cat *catalog,
 ) ([]model.CheckArgsDiagnostic, map[int]string) {
 	lower := strings.ToLower(stderr)
@@ -229,22 +250,17 @@ func diagnoseProbeStderr(
 	case strings.Contains(lower, "could not find tag for codec") ||
 		strings.Contains(lower, "codec not currently supported in container") ||
 		strings.Contains(lower, "only vp8 or vp9 or av1 video") ||
+		strings.Contains(lower, "does not yet support muxing") ||
 		strings.Contains(lower, "could not write header"):
-		sugg := "Choose a container format compatible with the selected codec(s) (e.g. .mkv / -f matroska), or switch to a codec supported by " + emptyOr(outExt, "the target container") + " (e.g. -c:v libx264 -c:a aac for .mp4)."
-		if outExt == ".mp4" && parsed.hasOutputEncoder("flv") {
-			sugg = "FLV1 (-c:v flv) is not supported in MP4 containers; change output extension to .flv (-f flv) or switch video encoder to -c:v libx264."
-			if parsed.lastOutputTokIdx >= 0 {
-				replaces[parsed.lastOutputTokIdx] = strings.TrimSuffix(parsed.outputs[0], filepath.Ext(parsed.outputs[0])) + ".flv"
-			}
-		}
+		sugg, suggReplaces := suggestFormatCodecMismatch(parsed, explicitMuxer, outExt, muxValTokIdx)
 		return []model.CheckArgsDiagnostic{{
 			Severity:   "error",
 			Code:       "format_codec_mismatch",
-			Token:      outExt,
+			Token:      currentContainerToken(explicitMuxer, outExt),
 			Message:    "Container/codec combination rejected by FFmpeg muxer: " + summarizeProbeStderr(stderr),
 			Suggestion: sugg,
 			DocsURL:    ffmpegFormatsDocsURL,
-		}}, replaces
+		}}, suggReplaces
 
 	case strings.Contains(lower, "valid sizes are") || strings.Contains(lower, "not valid for the h.261") || strings.Contains(lower, "not valid for the h.263"):
 		return []model.CheckArgsDiagnostic{{
