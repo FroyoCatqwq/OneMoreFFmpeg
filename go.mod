@@ -13,7 +13,7 @@ require (
 	github.com/dustin/go-humanize v1.1.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/expr-lang/expr v1.18.2
-	github.com/failsafe-go/failsafe-go v0.9.8
+	github.com/failsafe-go/failsafe-go v0.9.9
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/gkampitakis/go-snaps v0.5.26
@@ -29,7 +29,7 @@ require (
 	github.com/klauspost/cpuid/v2 v2.4.2
 	github.com/lmittmann/tint v1.2.1
 	github.com/mattn/go-isatty v0.0.24
-	github.com/mattn/go-shellwords v1.0.17
+	github.com/mattn/go-shellwords v1.0.18
 	github.com/maypok86/otter/v2 v2.4.0
 	github.com/moby/sys/mountinfo v0.8.0
 	github.com/moby/sys/sequential v0.8.0
@@ -43,11 +43,11 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/shirou/gopsutil/v4 v4.26.11
 	github.com/stretchr/testify v1.12.1
-	github.com/tidwall/pretty v1.3.1
+	github.com/tidwall/pretty v1.3.2
 	github.com/ulikunitz/xz v0.5.18
 	github.com/urfave/cli-docs/v3 v3.2.0
-	github.com/urfave/cli/v3 v3.16.0
-	github.com/vbauerster/mpb/v8 v8.17.0
+	github.com/urfave/cli/v3 v3.16.2
+	github.com/vbauerster/mpb/v8 v8.17.1
 	golang.org/x/mod v0.44.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sync v0.25.0
@@ -63,7 +63,7 @@ require (
 	github.com/antchfx/xpath v1.4.1 // indirect
 	github.com/asticode/go-astikit v0.59.0 // indirect
 	github.com/asticode/go-astits v1.17.0 // indirect
-	github.com/bits-and-blooms/bitset v1.30.0 // indirect
+	github.com/bits-and-blooms/bitset v1.30.1 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/coder/websocket v1.8.17 // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
@@ -79,7 +79,7 @@ require (
 	github.com/kr/text v0.2.0 // indirect
 	github.com/lufia/plan9stats v0.0.0-20261101121723-be84dd9509a0 // indirect
 	github.com/maruel/natural v1.3.0 // indirect
-	github.com/mattn/go-runewidth v0.0.33 // indirect
+	github.com/mattn/go-runewidth v0.0.34 // indirect
 	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect

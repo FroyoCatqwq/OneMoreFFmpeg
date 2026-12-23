@@ -24,7 +24,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/ebitengine/purego` | `v0.11.3` | Apache-2.0 | `third_party/licenses/github.com_ebitengine_purego.txt` |
 | `github.com/expr-lang/expr` | `v1.18.2` | MIT | `third_party/licenses/github.com_expr-lang_expr.txt` |
-| `github.com/failsafe-go/failsafe-go` | `v0.9.8` | MIT | `third_party/licenses/github.com_failsafe-go_failsafe-go.txt` |
+| `github.com/failsafe-go/failsafe-go` | `v0.9.9` | MIT | `third_party/licenses/github.com_failsafe-go_failsafe-go.txt` |
 | `github.com/fxamacker/cbor/v2` | `v2.10.0` | MIT | `third_party/licenses/github.com_fxamacker_cbor_v2.txt` |
 | `github.com/gabriel-vasile/mimetype` | `v1.4.17` | MIT | `third_party/licenses/github.com_gabriel-vasile_mimetype.txt` |
 | `github.com/gkampitakis/go-snaps` | `v0.5.26` | MIT | `third_party/licenses/github.com_gkampitakis_go-snaps.txt` |
@@ -39,7 +39,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/klauspost/cpuid/v2` | `v2.4.2` | MIT | `third_party/licenses/github.com_klauspost_cpuid_v2.txt` |
 | `github.com/lmittmann/tint` | `v1.2.1` | MIT | `third_party/licenses/github.com_lmittmann_tint.txt` |
 | `github.com/mattn/go-isatty` | `v0.0.24` | MIT | `third_party/licenses/github.com_mattn_go-isatty.txt` |
-| `github.com/mattn/go-shellwords` | `v1.0.17` | MIT | `third_party/licenses/github.com_mattn_go-shellwords.txt` |
+| `github.com/mattn/go-shellwords` | `v1.0.18` | MIT | `third_party/licenses/github.com_mattn_go-shellwords.txt` |
 | `github.com/maypok86/otter/v2` | `v2.4.0` | Apache-2.0 | `third_party/licenses/github.com_maypok86_otter_v2.txt` |
 | `github.com/moby/sys/mountinfo` | `v0.8.0` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_mountinfo.txt` |
 | `github.com/moby/sys/sequential` | `v0.8.0` | Apache-2.0 | `third_party/licenses/github.com_moby_sys_sequential.txt` |
@@ -53,11 +53,11 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/santhosh-tekuri/jsonschema/v6` | `v6.0.3` | Apache-2.0 | `third_party/licenses/github.com_santhosh-tekuri_jsonschema_v6.txt` |
 | `github.com/shirou/gopsutil/v4` | `v4.26.11` | BSD-3-Clause | `third_party/licenses/github.com_shirou_gopsutil_v4.txt` |
 | `github.com/stretchr/testify` | `v1.12.1` | MIT | `third_party/licenses/github.com_stretchr_testify.txt` |
-| `github.com/tidwall/pretty` | `v1.3.1` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
+| `github.com/tidwall/pretty` | `v1.3.2` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
 | `github.com/ulikunitz/xz` | `v0.5.18` | BSD-3-Clause | `third_party/licenses/github.com_ulikunitz_xz.txt` |
 | `github.com/urfave/cli-docs/v3` | `v3.2.0` | MIT | `third_party/licenses/github.com_urfave_cli-docs_v3.txt` |
-| `github.com/urfave/cli/v3` | `v3.16.0` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |
-| `github.com/vbauerster/mpb/v8` | `v8.17.0` | Unlicense | `third_party/licenses/github.com_vbauerster_mpb_v8.txt` |
+| `github.com/urfave/cli/v3` | `v3.16.2` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |
+| `github.com/vbauerster/mpb/v8` | `v8.17.1` | Unlicense | `third_party/licenses/github.com_vbauerster_mpb_v8.txt` |
 | `golang.org/x/mod` | `v0.44.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_mod.txt` |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sync.txt` |
 | `golang.org/x/sys` | `v0.51.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sys.txt` |
