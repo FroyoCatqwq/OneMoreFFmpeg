@@ -1,0 +1,8 @@
+# actionlint v1.7.12 (2026-03-30) predates GitHub Actions' newer GA runner labels
+# listed in https://github.com/actions/runner-images. Register them here until
+# upstream actionlint includes them in its built-in label table.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm
+    - xcode-27

@@ -33,7 +33,7 @@ env:
 jobs:
   lint:
     name: static analysis gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
@@ -162,7 +162,7 @@ jobs:
 
   quality:
     name: go tests & supply-chain
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
@@ -210,19 +210,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - os: windows-2025
             binary: dist/one-more-ffmpeg-windows-amd64.exe
             goos: windows
             goarch: amd64
-          - os: ubuntu-latest
+          - os: ubuntu-26.04
             binary: dist/one-more-ffmpeg-linux-amd64
             goos: linux
             goarch: amd64
-          - os: ubuntu-24.04-arm
+          - os: ubuntu-26.04-arm
             binary: dist/one-more-ffmpeg-linux-arm64
             goos: linux
             goarch: arm64
-          - os: macos-15
+          - os: xcode-27
             binary: dist/one-more-ffmpeg-darwin-arm64
             goos: darwin
             goarch: arm64
@@ -303,7 +303,7 @@ jobs:
 
   linux-server:
     name: configured Linux server
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: quality
     if: github.event_name == 'workflow_dispatch' && inputs.run_remote_linux
     env:
