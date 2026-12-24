@@ -272,7 +272,7 @@ Windows/Linux 可用
 - zip slip / tar escape 测试；
 - PATH rollback 测试；
 - 真机集成：官方 `official`（FFmpeg-Builds）与自定义 URL（direct / directory）各至少一次；
-- CI 4 平台矩阵（`windows-latest` / `ubuntu-latest` / `ubuntu-24.04-arm` / `macos-15`）+ Go 1.27.x；
+- CI 4 平台矩阵（`windows-2025` / `ubuntu-26.04` / `ubuntu-26.04-arm` / `xcode-27`）+ Go 1.27.x；
 
   发布前必须按 [`VERSIONING.md`](../reference/VERSIONING.md) §2.1 执行全量文档对齐核查。
 

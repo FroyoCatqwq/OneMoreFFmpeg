@@ -47,7 +47,7 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 - **`.github/workflows/e2e.yml`（`quality-e2e`）**
   - `lint`：`gofmt`、`go vet`、`actionlint`、`goreleaser check`、`golangci-lint`（含 `gosec`）。
   - `quality`：`gotestsum` 运行全量 `go test -count=1 ./...`（含 `testscript`）、`govulncheck`、fuzz 短跑。
-  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 **37 个** pytest 模块与 Robot Framework。
+  - `e2e`（4 平台矩阵：`windows-2025`、`ubuntu-26.04`、`ubuntu-26.04-arm`、`xcode-27`）：运行全部 **37 个** pytest 模块与 Robot Framework。
   - Windows 额外执行真实 HKCU 注册表测试（`OMF_E2E_REAL_ENV=1`）与硬链接管道字符实测。
   - Linux 与 macOS 额外执行 Bats 测试。
 - **`.github/workflows/release.yml`**

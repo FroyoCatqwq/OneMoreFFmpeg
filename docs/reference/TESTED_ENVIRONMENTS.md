@@ -27,10 +27,10 @@
 
 | CI Runner / 系统 | 架构 | 自动验证内容 |
 |---|---|---|
-| **Ubuntu Latest**（`ubuntu-latest`） | `linux/amd64` | 全量 Go 单元测试、契约测试、代码健康门禁、`golangci-lint`、Bats E2E、Docker 容器下载故障注入测试与 Release 产物校验 |
-| **Ubuntu 24.04 ARM64**（`ubuntu-24.04-arm`） | `linux/arm64` | 原生 ARM64 Go 单元测试 + Bats E2E 全链路回归 |
-| **Windows Latest**（`windows-latest`） | `windows/amd64` | 原生 Windows 单元测试 + 真实 `HKCU` 环境变量读写与回滚 E2E |
-| **macOS 15 Sequoia**（`macos-15`） | `darwin/arm64` | 原生 Apple Silicon Go 单元测试 + Bats E2E 全链路回归 |
+| **Ubuntu 26.04 LTS**（`ubuntu-26.04`） | `linux/amd64` | 全量 Go 单元测试、契约测试、代码健康门禁、`golangci-lint`、Bats E2E、Docker 容器下载故障注入测试与 Release 产物校验 |
+| **Ubuntu 26.04 ARM64**（`ubuntu-26.04-arm`） | `linux/arm64` | 原生 ARM64 Go 单元测试 + Bats E2E 全链路回归 |
+| **Windows Server 2025**（`windows-2025`） | `windows/amd64` | 原生 Windows 单元测试 + 真实 `HKCU` 环境变量读写与回滚 E2E |
+| **macOS 27 / Xcode 27**（`xcode-27`） | `darwin/arm64` | 原生 Apple Silicon Go 单元测试 + Bats E2E 全链路回归 |
 
 ---
 

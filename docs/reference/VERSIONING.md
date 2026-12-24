@@ -19,7 +19,7 @@
 
 1. **质量与测试门禁**：依次完成 `gofmt -w .`、`mise run quality`（`vet` / `golangci-lint` 含 `gosec` / `test` / `fuzz`）、
    `govulncheck`、
-   4 平台原生 E2E（`windows-latest` / `ubuntu-latest` / `ubuntu-24.04-arm` / `macos-15`；`pytest` / Robot / Bats）与 Docker 全新环境验证；
+   4 平台原生 E2E（`windows-2025` / `ubuntu-26.04` / `ubuntu-26.04-arm` / `xcode-27`；`pytest` / Robot / Bats）与 Docker 全新环境验证；
 2. **文档对齐核查**：对照下方 §2.1 核对文档、man 页、JSON Schema、golden 示例与依赖清单；
 3. **更新变更日志**：按通道与版本系列更新 `docs/releases/CHANGELOG.md`、对应 `docs/releases/{stable|prerelease}/<X.Y>/CHANGELOG.md`（GitHub Release 说明由工作流直接从此处按 `## [<version>]` 自动抽取，无需维护逐版本 `release-*.md`），
    以及本文件 §5 与 [`DEVLOG_AND_RANTS.md`](../development/DEVLOG_AND_RANTS.md)；
