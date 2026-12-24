@@ -19,8 +19,8 @@ import (
 func (s *Server) newConnectServer() *connect.Server {
 	srv := connect.NewServer()
 	srv.Register(
-		registerUnary(rpcclient.SpecPing, s, func(_ context.Context, _ *PingRequest) (*PingResult, error) {
-			p := s.pingPayload("")
+		registerUnary(rpcclient.SpecPing, s, func(ctx context.Context, _ *PingRequest) (*PingResult, error) {
+			p := s.pingPayload(httpProtoFromContext(ctx))
 			return &p, nil
 		}),
 		registerUnary(rpcclient.SpecMethods, s, func(_ context.Context, _ *MethodsRequest) (*MethodsResult, error) {

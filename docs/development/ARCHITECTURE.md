@@ -1,7 +1,7 @@
 # OneMoreFFmpeg 系统架构
 
 - **文档定位**：现行系统架构、分层边界与不变量约束
-- **适用版本**：`v1.4.2`
+- **适用版本**：`v1.4.3`
 - **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio，共 **51 个 Go Package**）
 
 ---

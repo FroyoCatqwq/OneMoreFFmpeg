@@ -1,6 +1,6 @@
 # 使用手册：契约 v2、动态过滤（`--where`）、RPC 与 MCP
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.2`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.3`
 
 本篇详述面向脚本、桌面端、后端服务与 AI 代理的全部机器集成能力：契约 v2 多格式输出、动态 `--where` 表达式过滤、Connect-RPC v2（`serve`/`client`）与 MCP Stdio（`mcp serve`）。
 

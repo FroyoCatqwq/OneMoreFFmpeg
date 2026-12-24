@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/json/v2"
 	"net/http"
@@ -11,6 +12,41 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
+
+type httpProtoContextKey struct{}
+
+func normalizedWireHTTPProto(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	switch r.ProtoMajor {
+	case 3:
+		return "h3"
+	case 2:
+		if r.TLS != nil {
+			return "h2"
+		}
+		return "h2c"
+	case 1:
+		return "http/1.1"
+	default:
+		return r.Proto
+	}
+}
+
+func withHTTPProto(ctx context.Context, proto string) context.Context {
+	if proto == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, httpProtoContextKey{}, proto)
+}
+
+func httpProtoFromContext(ctx context.Context) string {
+	if v, ok := ctx.Value(httpProtoContextKey{}).(string); ok {
+		return v
+	}
+	return ""
+}
 
 const http11DeprecationWarning = `299 - "OMF-W1009: HTTP/1.1 RPC transport is deprecated and will be removed in a future release; migrate to HTTP/3 (QUIC), HTTP/2, or h2c"`
 
@@ -99,7 +135,7 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 		if r.Body != nil && s.cfg.MaxBodyBytes > 0 {
 			r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes)
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(withHTTPProto(r.Context(), normalizedWireHTTPProto(r))))
 	})
 }
 

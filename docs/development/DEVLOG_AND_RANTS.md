@@ -649,6 +649,23 @@
 
 ---
 
+## v1.4.3 — Connect-RPC v2 17 接口扩容、Bearer 鉴权、MCP 12 工具全对齐与跨 OS 双向全链路验证
+
+### 遇到的艰难与问题
+1. **下游调用 `pkg/rpcclient` 发现多处“补齐后才丝滑”的缺口**：原先 Connect-RPC v2 仅暴露 11 个接口，下游（如 CodecPilot）调 `validate`/`topic`/`common-args`/`inspect`/`batch`/`check-args` 仍需绕道 `Exec`；且 `Ping` 接口直接传空字符串给 `pingPayload("")`，导致外部 RPC 客户端拿到空的 `http_protocol` 字段（而 `/healthz` 是有值的）。
+2. **MCP stdio 仅有 7 个工具，AI Agent 查 `version`/`validate`/`common-args`/`inspect`/`batch` 能力不对称**：大模型在复杂命令排错时无法通过一次 `ffmpeg_capabilities_batch` 并发查完多组能力，也无法做只读 `ffmpeg_validate`。
+3. **跨 OS（Win11 ↔ WSL2）双向压测中的实机细节**：宿主机同时存在两份 FFmpeg（官方受管 + PATH 历史版）时，未指定 `installation_id` 会严格触发 `OMF-E7001` 消歧提示；`--disable-http1` 下如果客户端未开启 H2 ALPN，TLS 握手即被直接拒绝，验证了协议封锁确实生效。
+
+### 怎么修的
+- **Connect-RPC v2 扩至 17 接口 + Bearer 鉴权 + 公开 SDK 增强**：补齐 6 个引擎直驱强类型接口与全量参数透传，落地常量时间 Bearer Token 鉴权（`--auth-token` / `OMF_RPC_TOKEN`，`/healthz` 保持免鉴权并暴露 `auth_required`）与 `X-Request-Id` 透传/生成，在 `server_http.go` 中间件透传 `r.Proto` 修复 `/omf.v2.Service/Ping` 的 `http_protocol` 回传，并为 `pkg/rpcclient` 补齐 `WaitReadyFile`、泛型 `DecodeData[T]`/`DecodeEnvelope[T]`/`DecodeStreamFrame`、`StreamRawNDJSON` 与 `OnDeprecation`。
+- **MCP stdio 扩至 12 严格只读工具**：新增 `ffmpeg_version`、`ffmpeg_validate`、`ffmpeg_capabilities_common_args`、`ffmpeg_capabilities_inspect`、`ffmpeg_capabilities_batch`，补齐 `no_cache`/`refresh`/`limit`/`cursor` 与 `static_only` 下 `verify_decode` 护栏，增加严格控制字符与上限校验（batch `<=32`、inspect `<=64`）和 `FuzzMCPToolInputValidation`。
+- **端到端实机验证**：独立外部 Go 模块模拟下游调用 + 真实 Python/Go MCP SDK 客户端接入，跑通 Windows 11 ↔ WSL2 Arch Linux（含 `-race` 服务端 0 竞态）8 组双向跨 OS 全协议场景、本地 Pipe/UDS `0600`、221 项 pytest E2E、14 项 Robot、5 项 Bats 与四平台交叉编译。
+
+### 想骂 / 看啥不爽
+- **`/healthz` 乖乖传了 `r.Proto`，偏偏 `/omf.v2.Service/Ping` 顺手传了个 `""`！** 要不是写了个独立的外部下游模拟器直接盯 `PingResult.HTTPProtocol`，光靠 CLI 里的兜底回退（`res.HTTPProtocol = c.NegotiatedProtocol()`）根本看不出服务端回传漏了这个字段！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

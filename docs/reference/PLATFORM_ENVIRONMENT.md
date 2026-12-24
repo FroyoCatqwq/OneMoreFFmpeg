@@ -1,6 +1,6 @@
 # 平台环境变量与 current 指针细则
 
-> **文档定位**：Windows / Linux / macOS 环境变量写入与 `current` 指针实现细则 · **适用版本**：`v1.4.2` · **配套文档**：[`ENVIRONMENT.md`](ENVIRONMENT.md) · [`ERROR_CODES.md`](ERROR_CODES.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
+> **文档定位**：Windows / Linux / macOS 环境变量写入与 `current` 指针实现细则 · **适用版本**：`v1.4.3` · **配套文档**：[`ENVIRONMENT.md`](ENVIRONMENT.md) · [`ERROR_CODES.md`](ERROR_CODES.md) · [`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 
 ## 1. 目标
 

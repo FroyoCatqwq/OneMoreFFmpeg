@@ -2,7 +2,7 @@
 
 下游程序调用 OneMoreFFmpeg CLI 与实验性 Connect-RPC v2 服务的契约速查。
 
-- **适用版本**：`v1.4.2`（契约 v2，21 个一级命令 / 57 个可见命令）
+- **适用版本**：`v1.4.3`（契约 v2，21 个一级命令 / 57 个可见命令）
 - **详细规范**：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](../reference/ERROR_CODES.md) · [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)
 
 下游项目应通过 **CLI 可执行文件**、**Connect-RPC v2 网络接口（`[EXPERIMENTAL]`）**、**只读 MCP stdio 服务（`one-more-ffmpeg mcp serve`，`[EXPERIMENTAL]`）** 或公开 Go 客户端包 **`pkg/rpcclient`（`[EXPERIMENTAL]`）** 集成，不要直接 import `internal/*`。

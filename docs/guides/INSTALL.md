@@ -2,7 +2,7 @@
 
 下载、校验与自更新快速入口。
 
-- **当前稳定版**：`v1.4.2`
+- **当前稳定版**：`v1.4.3`
 - **下载与变更**：[GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) · [`更新日志`](../releases/CHANGELOG.md)
 
 所有产物由 GitHub Actions 以 `CGO_ENABLED=0`（`GOAMD64=v2` / `GOARM64=v8.0`）静态编译。
@@ -32,36 +32,36 @@
 
 如需搭配 `jq`、`jid` 或 `ripgrep`（`rg`）做管道二次处理，请自行安装并加入系统 `PATH`。
 
-## 2. 下载与安装（以 `v1.4.2` 为例）
+## 2. 下载与安装（以 `v1.4.3` 为例）
 
 ### Windows（PowerShell）
 
 ```powershell
 # 1. 校验哈希（与 SHA256SUMS.txt 比对）
-Get-FileHash .\one-more-ffmpeg-v1.4.2-windows-amd64.exe -Algorithm SHA256
+Get-FileHash .\one-more-ffmpeg-v1.4.3-windows-amd64.exe -Algorithm SHA256
 
 # 2. 一键安装 FFmpeg 并自动配置用户 PATH
-.\one-more-ffmpeg-v1.4.2-windows-amd64.exe one-install
+.\one-more-ffmpeg-v1.4.3-windows-amd64.exe one-install
 
 # 3. 可选：为 pwsh / powershell 安装动态补全（不支持 cmd）
-.\one-more-ffmpeg-v1.4.2-windows-amd64.exe completion install
+.\one-more-ffmpeg-v1.4.3-windows-amd64.exe completion install
 
 # 4. 可选：下载前真实测速选优动态镜像，或使用自定义代理
-.\one-more-ffmpeg-v1.4.2-windows-amd64.exe one-install --speed-test
-.\one-more-ffmpeg-v1.4.2-windows-amd64.exe --proxy socks5://127.0.0.1:1080 one-install
+.\one-more-ffmpeg-v1.4.3-windows-amd64.exe one-install --speed-test
+.\one-more-ffmpeg-v1.4.3-windows-amd64.exe --proxy socks5://127.0.0.1:1080 one-install
 ```
 
 ### Linux（`amd64` / `arm64`）
 
 ```bash
 # ARM64 请将 linux-amd64 替换为 linux-arm64
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.2/one-more-ffmpeg-v1.4.2-linux-amd64
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.2/SHA256SUMS.txt
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.3/one-more-ffmpeg-v1.4.3-linux-amd64
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.3/SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
-chmod +x one-more-ffmpeg-v1.4.2-linux-amd64
+chmod +x one-more-ffmpeg-v1.4.3-linux-amd64
 
-./one-more-ffmpeg-v1.4.2-linux-amd64 one-install --speed-test
-./one-more-ffmpeg-v1.4.2-linux-amd64 completion install
+./one-more-ffmpeg-v1.4.3-linux-amd64 one-install --speed-test
+./one-more-ffmpeg-v1.4.3-linux-amd64 completion install
 ```
 
 如需离线 man 页，可下载 `.tar.gz` 解压后运行 `man ./man/one-more-ffmpeg.1`。
@@ -69,18 +69,18 @@ chmod +x one-more-ffmpeg-v1.4.2-linux-amd64
 ### macOS Apple Silicon（macOS 14+）
 
 ```bash
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.2/one-more-ffmpeg-v1.4.2-darwin-arm64
-curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.2/SHA256SUMS.txt
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.3/one-more-ffmpeg-v1.4.3-darwin-arm64
+curl -LO https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases/download/v1.4.3/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-chmod +x one-more-ffmpeg-v1.4.2-darwin-arm64
+chmod +x one-more-ffmpeg-v1.4.3-darwin-arm64
 
 # 默认使用 martin-riedl GPLv3 渠道；可加 --track stable 安装稳定版
-./one-more-ffmpeg-v1.4.2-darwin-arm64 one-install
+./one-more-ffmpeg-v1.4.3-darwin-arm64 one-install
 ```
 
 > **Gatekeeper 提示**：macOS 产物使用 Go 默认 ad-hoc 签名。
 > 通过 `curl` 或 `update --apply` 下载可直接运行；若由浏览器下载，首次运行前需执行：
-> `xattr -d com.apple.quarantine ./one-more-ffmpeg-v1.4.2-darwin-arm64`
+> `xattr -d com.apple.quarantine ./one-more-ffmpeg-v1.4.3-darwin-arm64`
 
 ## 3. 校验与自更新
 

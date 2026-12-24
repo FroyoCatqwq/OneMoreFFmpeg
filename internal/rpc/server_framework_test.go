@@ -181,6 +181,7 @@ func TestRPCFrameworkDownstreamSimulation(t *testing.T) {
 		ping, perr := cl.Ping(t.Context())
 		require.NoError(t, perr, codec)
 		require.True(t, ping.OK && ping.AuthRequired, codec)
+		require.Contains(t, []string{"h3", "h2", "h2c", "http/1.1"}, ping.HTTPProtocol, codec)
 
 		methods, merr := cl.Methods(t.Context())
 		require.NoError(t, merr, codec)

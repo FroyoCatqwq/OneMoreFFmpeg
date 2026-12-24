@@ -2,6 +2,33 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.3] — 2026-12-24
+
+`v1.4.3` Connect-RPC v2 框架扩容与 MCP 全能力对齐正式版：将 Connect-RPC v2 服务端与零内部依赖公开 SDK `pkg/rpcclient` 从 11 个扩展至 **17 个强类型接口**（补齐全部能力查询/检查/实时校验接口与完整参数透传），新增常量时间 **Bearer Token 鉴权（`--auth-token` / `OMF_RPC_TOKEN`）**、**`X-Request-Id`** 链路追踪与 `PingResult.HTTPProtocol` 协议回传，同时将 **MCP stdio 只读服务端从 7 个对齐扩展至 12 个严格只读工具**并加固输入校验与模糊测试。
+
+### Added
+
+- **Connect-RPC v2 框架扩展至 17 个强类型 Procedure（`d9df21c`）**：
+  - `/omf.v2.Service/*` 新增 6 个由 `internal/engine.Service` 直驱的一元强类型接口（均同步支持原始 `Accept: application/x-ndjson` 直出流）：`Validate`、`CapabilitiesTopic`、`CapabilitiesCommonArgs`、`CapabilitiesInspect`、`CapabilitiesBatch`、`CapabilitiesCheckArgs`（连同原有 11 个接口共 15 一元 + 2 服务端流 `ExecStream` / `PreflightStream`）；
+  - 补全 `SimpleQueryParams`（`limit` / `cursor` / `include_virtual` / `skip_runtime_probe` / `no_validate` / `strict`）、`CapabilitiesListParams`（`match` / `flags` / `refresh`）与 `PreflightParams`（`codec` / `media_types` / `decoders` / `hwaccels` / `filters` / `subtitle_*` / `status_filters` / `tag_filters` / `verify_play` / `skip_hardware` / `refresh` / `limit` / `cursor`）全量参数透传与安全校验。
+- **可选常量时间 Bearer Token 鉴权与 `X-Request-Id` 追踪**：
+  - `serve` 与 `client` 新增 `--auth-token`（推荐通过环境变量 `OMF_RPC_TOKEN` 传入，避免 Shell 历史泄露），对全部 `/omf.v2.Service/*`（含原始 NDJSON 直出流）强制执行常量时间校验（未授权返回 HTTP `401 unauthenticated`），同时保持 `GET/HEAD /healthz` 免鉴权并暴露 `auth_required` 字段以便负载均衡与 QUIC/h2c 探活；
+  - 新增 `X-Request-Id` 请求追踪头透传与自动生成（`omf-<hex>-<seq>`），并同步更新 CORS 允许/暴露头清单。
+- **零内部依赖公开 Go SDK `pkg/rpcclient` 能力增强**：
+  - 新增 6 个对应强类型客户端方法（`Validate` / `CapabilitiesTopic` / `CapabilitiesCommonArgs` / `CapabilitiesInspect` / `CapabilitiesBatch` / `CapabilitiesCheckArgs`）；
+  - 新增 `WaitReadyFile`（原子轮询 `--ready-file`）、泛型解码器 `Envelope[T]` / `DecodeEnvelope[T]` / `DecodeData[T]` / `DecodeStreamFrame` / `ErrorPayload`、`StreamRawNDJSON`（`iter.Seq2` 原生流式消费）、`AuthToken` / 自定义 `Headers` / `OnDeprecation` 回调与 `LastDeprecationWarning()`。
+- **只读 MCP stdio 服务端扩展至 12 个工具并实现全能力对齐（`1542953`）**：
+  - 在原有 7 个工具基础上新增 5 个严格只读工具（全部声明 `ReadOnlyHint=true`、`DestructiveHint=false`、`IdempotentHint=true`、`OpenWorldHint=false`）：`ffmpeg_version`、`ffmpeg_validate`、`ffmpeg_capabilities_common_args`、`ffmpeg_capabilities_inspect`、`ffmpeg_capabilities_batch`；
+  - 补齐现有工具参数：`ffmpeg_detect` 新增 `no_cache`；`ffmpeg_capabilities_check_args` 新增 `refresh` / `limit` / `cursor` 与 `static_only` 下自动关闭 `verify_decode` 护栏；
+  - 强化全工具输入边界校验（拒绝控制字符、参数长度上限 `4096`、`where` 上限 `1024`、批量 `<=32`、inspect `<=64`、`check-args` `<=16`）并新增 `FuzzMCPToolInputValidation`。
+
+### Changed & Fixed
+
+- **修复 `/omf.v2.Service/Ping` 返回的 `http_protocol` 字段恒为空的问题**：在 HTTP 中间件将服务端实际观测到的协议规范化为标准短标识（`h3` / `h2` / `h2c` / `http/1.1`）并写入请求上下文透传至 `PingResult.HTTPProtocol`，外部 `pkg/rpcclient` 与 Connect-ES 调用方无需客户端侧回填即可直接读取实际协商协议。
+- **模块化拆分与下游全链路验证**：
+  - 拆分 `internal/cli/client_io.go`、`internal/rpc/server_typed_handlers.go`、`internal/rpc/server_typed_helpers.go`、`internal/mcp/tools_capabilities_ext.go`，全仓严格守住单文件 `<= 450` 行门禁；
+  - 新增 `TestRPCFrameworkDownstreamSimulation`（32 并发压力回归 + 401 槽位防泄漏验证）、扩展 `FuzzRPCRequestDecodeAndDispatch` 与 Python MCP/RPC E2E；完成 Windows 11 ↔ WSL2 Arch Linux（含 `-race` 服务端 0 竞态）8 组双向跨 OS 全协议（`https://` CA 信任 / 严格 `h3://`·`quic://` / 严格 `h2c://` / HTTP/1.1 `OMF-W1009` / Bearer 401 / 三线编码 `json`·`cbor`·`ndjson` / 原始 NDJSON 流）、本地 Named Pipe & Linux UDS `0600`、真实 Python & Go MCP SDK 12 工具接入、221 项 pytest E2E、14 项 Robot、5 项 Bats、Sybil 文档示例与 Zensical 构建全量验证。
+
 ## [1.4.2] — 2026-12-24
 
 `v1.4.2` 网络协议与 NDJSON 增强正式版：完善 Connect-RPC v2 对 **NDJSON 线编码与原生 `Accept: application/x-ndjson` 直出流**的端到端支持，强化 **QUIC / HTTP/3 与 `h2c`**（新增 `h3://`/`quic://`/`h2c://` 严格端点、本机 IPC 与明文默认优先 `h2c`），正式将 **HTTP/1.1 RPC 传输标记为弃用（`OMF-W1009`，将在未来版本移除）**，同步全量升级 Go/Python 依赖并完成 Windows 11 ↔ WSL2 Arch Linux（含 `-race` 竞态检测）双向高并发实机压测与文档勘误。

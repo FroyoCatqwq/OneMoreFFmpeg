@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 完整使用手册（USAGE）
 
-> **文档定位**：按功能域拆分的正式与进阶使用手册 · **适用版本**：`v1.4.2`
+> **文档定位**：按功能域拆分的正式与进阶使用手册 · **适用版本**：`v1.4.3`
 > **快捷帮助**：`one-more-ffmpeg --usage` · `one-more-ffmpeg <cmd> --usage` · `man ./docs/reference/man/one-more-ffmpeg.1`
 
 > **⚠️ 从 `v1.3` 或更早版本升级/重装到 `v1.4` 提醒**：
