@@ -1,6 +1,6 @@
 # 上手教程：安装、镜像测速、环境与排错
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.0`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.2`
 
 本篇带你完成 FFmpeg 安装、国内网络加速测速、多 Shell PATH 配置、受控系统级覆盖与常见排错。
 
@@ -13,8 +13,8 @@
 ### Linux / macOS
 
 ```bash
-chmod +x one-more-ffmpeg-v1.4.0-linux-amd64
-alias omf=./one-more-ffmpeg-v1.4.0-linux-amd64
+chmod +x one-more-ffmpeg-v1.4.2-linux-amd64
+alias omf=./one-more-ffmpeg-v1.4.2-linux-amd64
 
 # 1) 一键安装（国内网络建议加 --speed-test 自动测速优选动态镜像）
 omf one-install --speed-test
@@ -30,7 +30,7 @@ one-more-ffmpeg doctor
 ### Windows（PowerShell）
 
 ```powershell
-Rename-Item .\one-more-ffmpeg-v1.4.0-windows-amd64.exe omf.exe
+Rename-Item .\one-more-ffmpeg-v1.4.2-windows-amd64.exe omf.exe
 
 # 1) 一键安装（支持 --speed-test 自动测速优选镜像）
 .\omf.exe one-install --speed-test
@@ -75,7 +75,7 @@ one-more-ffmpeg one-install --speed-test
 # 方式 B：显式指定代理（支持 http / https / socks5 / socks5h）
 one-more-ffmpeg --proxy socks5://127.0.0.1:1080 one-install
 
-# 方式 C：指定镜像策略（auto 默认失败自动切源 / fast 优先动态镜像池 / direct 仅直连）
+# 方式 C：指定镜像策略（auto 默认失败自动切源 / fast 优先动态镜像池 / off 仅直连）
 one-more-ffmpeg --github-mirror fast one-install
 ```
 

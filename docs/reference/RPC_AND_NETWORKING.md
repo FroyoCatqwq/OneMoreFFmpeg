@@ -22,11 +22,11 @@ flowchart LR
     end
 
     subgraph Transport["传输层选择与自动回退"]
-        T1["本机 IPC: Named Pipe / Unix Socket"]
+        T1["本机 IPC (h2c 优先): Named Pipe / Unix Socket 0600"]
         T2["HTTPS TLS 1.3: 1.5s GET /healthz QUIC 探活"]
-        T3["HTTP/3 (UDP QUIC)"]
-        T4["TCP HTTP/2 (ALPN h2) -> HTTP/1.1"]
-        T5["明文 HTTP (--insecure-http): h2c / HTTP/1.1"]
+        T3["HTTP/3 (UDP QUIC) / 严格 h3:// · quic://"]
+        T4["TCP HTTP/2 (ALPN h2) -> HTTP/1.1 [已弃用 OMF-W1009]"]
+        T5["明文 (--insecure-http): h2c 优先 / 严格 h2c://"]
         T2 -->|"UDP 可达"| T3
         T2 -->|"UDP 黑洞/禁 H3"| T4
     end
@@ -147,17 +147,17 @@ one-more-ffmpeg serve \
   --tls-self-signed \
   --tls-ca-out ./omf-ca.pem
 
-# 终端 2：携带 --tls-ca 校验并自动协商 HTTP/3 -> HTTP/2 -> HTTP/1.1
+# 终端 2：携带 --tls-ca 校验并自动协商 HTTP/3 -> HTTP/2（HTTP/1.1 已弃用）
 one-more-ffmpeg client \
   --endpoint https://127.0.0.1:9455 \
   --tls-ca ./omf-ca.pem \
   ping
 
-# 使用紧凑 CBOR 线编码查询硬件画像
+# 使用严格 QUIC/HTTP/3 端点与 NDJSON 线编码查询硬件画像
 one-more-ffmpeg client \
-  --endpoint https://127.0.0.1:9455 \
+  --endpoint quic://127.0.0.1:9455 \
   --tls-ca ./omf-ca.pem \
-  --rpc-codec cbor \
+  --rpc-codec ndjson \
   call Hardware --params '{"detail":"standard"}'
 ```
 
@@ -184,7 +184,7 @@ one-more-ffmpeg serve \
 
 防火墙放行要求：
 
-- **必开 TCP 端口**（如 `9455/tcp`）：承载 TLS 1.3 HTTP/2 与 HTTP/1.1。
+- **必开 TCP 端口**（如 `9455/tcp`）：承载 TLS 1.3 HTTP/2（若使用严格 `h3://`/`quic://` 则无需 TCP 端口；HTTP/1.1 已弃用，建议加 `--disable-http1` 关闭）。
 - **可选开 UDP 端口**（如 `9455/udp`）：承载 QUIC HTTP/3；若内网策略仅允许 TCP，客户端将在 `1.5s` 探活后自动无感降级到 TCP HTTP/2，也可直接在服务端/客户端传 `--disable-http3` 跳过探活。
 
 ### 场景 D：macOS 客户端连接远端 Linux / Windows 服务端
@@ -210,11 +210,11 @@ one-more-ffmpeg --detail standard --limit 10 \
 明文 `http://` 默认被拒绝（返回 `OMF-E1001`），必须显式传入 `--insecure-http` 或设置 `OMF_INSECURE_HTTP=1`：
 
 ```bash
-# 服务端（支持 HTTP/1.1 + h2c，启动时会打印 OMF-W1008 告警）
-one-more-ffmpeg serve --listen http://127.0.0.1:18080 --insecure-http
+# 服务端（默认优先 h2c；启动打印 OMF-W1008；使用 h2c:// 可严格禁用已弃用的 HTTP/1.1）
+one-more-ffmpeg serve --listen h2c://127.0.0.1:18080 --insecure-http
 
-# 客户端调用
-one-more-ffmpeg client --endpoint http://127.0.0.1:18080 ping
+# 客户端调用（自动走 h2c）
+one-more-ffmpeg client --endpoint h2c://127.0.0.1:18080 ping
 ```
 
 ---
@@ -338,16 +338,17 @@ one-more-ffmpeg serve \
 ```
 
 - **请求头**：
-    - `Content-Type: application/connect+json`（或 `application/connect+cbor`）
+    - `Content-Type: application/connect+json`、`application/connect+cbor` 或 `application/connect+ndjson`
     - `Connect-Protocol-Version: 1`
-- **请求体**：发送 **1 帧**，其中 `Flags = 0x00`（不压缩）或 `0x01`（gzip 压缩），`Length` 为请求 JSON/CBOR 字节长度，`Payload` 为 `ExecParams` 或 `PreflightParams`。
+- **请求体**：发送 **1 帧**，其中 `Flags = 0x00`（不压缩）或 `0x01`（gzip 压缩），`Length` 为请求 JSON/CBOR/NDJSON 字节长度，`Payload` 为 `ExecParams` 或 `PreflightParams`。
 - **响应体**：服务端连续推送多帧：
     - **数据帧（`Flags = 0x00` 或 `0x01`）**：解压后为 `StreamFrameMessage` 对象 `{"frame": <契约 v2 StreamFrame>}`，其中 `frame` 即为标准的 `omf.stream/v2` 帧（`type` 为 `meta` / `item` / `end` / `error`）。
     - **结束帧（`Flags = 0x02` 或 `0x03`，EndStreamResponse）**：标志流正常或异常结束。成功时载荷为 `{}`；异常时载荷为 `{"error": {"code": "...", "message": "..."}}`。
 
-### 5.4 JSON 与 CBOR 编解码安全上限
+### 5.4 JSON、CBOR 与 NDJSON 编解码安全上限
 
 - **JSON**：Go `encoding/json/v2`，空输入视为空对象。
+- **NDJSON**：`CodecNDJSON`（`application/ndjson` / `application/connect+ndjson`）基于 `encoding/json/v2` 输出换行结尾 JSON；原始 `Accept: application/x-ndjson` 响应逐帧调用 `json.MarshalWrite` + `http.Flusher` 即时刷盘，支持受限 `Content-Encoding: gzip` 解压（超过 `MaxBodyBytes` 返回 `413 resource_exhausted`）与 `Connect-Timeout-Ms` 超时夹紧。
 - **CBOR**：`fxamacker/cbor/v2` Core Deterministic 编码；解码端强制启用：
     - 拒绝重复键（`DupMapKeyEnforcedAPF`）
     - 最大嵌套层级：`32`
@@ -355,15 +356,18 @@ one-more-ffmpeg serve \
     - 单 Map 最大键值对数：`65,536`
     - 客户端编解码器读缓冲硬上限：`32 MiB`（服务端单请求体硬上限：`4 MiB`）
 
-### 5.5 TLS 1.3 HTTP/3 → HTTP/2 → HTTP/1.1 自动回退状态机
+### 5.5 协议协商与自动回退状态机（HTTP/3 · HTTP/2 · h2c · 弃用 HTTP/1.1）
 
 `pkg/rpcclient.FallbackRoundTripper` 保证高可用且绝不破坏幂等性：
 
-1. **首次连接幂等探活（`sync.Once`）**：对 `https://` 端点，若未传 `--disable-http3` 且未设 `OMF_DISABLE_HTTP3=1`，发起 `1.5s` 超时的 `GET /healthz`（QUIC）。
-2. **成功走 HTTP/3**：收到 `2xx–4xx` 响应后，后续全部 Unary 与 Streaming 请求优先走 HTTP/3（QUIC），`NegotiatedProtocol()` 返回 `"h3"`。
-3. **自动降级**：若 UDP 被防火墙/NAT 静默丢弃（UDP 黑洞）或服务端未开 HTTP/3，探活在 `1.5s` 内超时并永久切换至 TCP TLS 1.3：
-    - 默认 ALPN 优先协商 `h2`（HTTP/2），服务端禁 H2 或客户端传 `--disable-http2` 时自动协商 `http/1.1`。
-4. **绝不重放非幂等 POST**：若运行中途 QUIC 断连，客户端只会将传输层降级为 TCP（供后续请求使用），仅对幂等 `GET`/`HEAD` 自动重试，**绝不**静默重放正在传输中的 `POST` 请求体。
+1. **严格端点直通**：`h3://` / `quic://` 直接锁定 QUIC HTTP/3（不建立/不回退 TCP）；`h2c://` 直接锁定明文 HTTP/2（不回退 HTTP/1.1）。
+2. **首次连接幂等探活（`sync.Once`）**：
+    - 对 `https://` 端点，若未传 `--disable-http3` 且未设 `OMF_DISABLE_HTTP3=1`，发起 `1.5s` 超时的 `GET /healthz`（QUIC，`KeepAlivePeriod: 15s`、`MaxIdleTimeout: 45s`）；
+    - 对明文 `http://` 与本机 IPC（Named Pipe / UDS），首次探活优先协商 **`h2c`**（明文 HTTP/2）。
+3. **自动降级与 HTTP/1.1 弃用告警（`OMF-W1009`）**：
+    - `https://` 遇 UDP 黑洞或服务端未开 HTTP/3 时，在 `1.5s` 内切换至 TCP TLS 1.3 HTTP/2（`h2`）；
+    - 仅在服务端未启用 HTTP/2/`h2c` 或客户端显式传 `--disable-http2`（且未传 `--disable-http1`）时才降级至已弃用的 `http/1.1`，并触发 `Deprecation: true` / `Warning: 299 - "OMF-W1009: ..."` / `X-OMF-Deprecated-Protocol: http/1.1` 与客户端 `stderr` 告警。
+4. **绝不重放非幂等 POST**：若运行中途 QUIC 或 `h2c` 断连，客户端只会将传输层降级（供后续请求使用），仅对幂等 `GET`/`HEAD` 自动重试，**绝不**静默重放正在传输中的 `POST` 请求体。
 5. **抑制 QUIC 缓冲区告警**：客户端包初始化时若未显式设置 `QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING`，默认设为 `"true"`，避免容器/默认 Linux 内核参数下 stderr 刷屏。
 
 ---
@@ -398,13 +402,14 @@ one-more-ffmpeg serve \
   "ok": true,
   "status": "ready",
   "protocol": "omf.rpc/v2",
-  "version": "1.4.0",
+  "version": "1.4.2",
   "transport": "https",
   "endpoint": "https://127.0.0.1:9455",
   "protocols": ["h3", "h2", "http/1.1"],
-  "codecs": ["json", "cbor"],
+  "deprecated_protocols": ["http/1.1"],
+  "codecs": ["json", "cbor", "ndjson"],
   "http_protocol": "HTTP/3.0",
-  "server_time": "2026-12-20T08:05:12Z"
+  "server_time": "2026-12-24T08:05:12Z"
 }
 ```
 
@@ -675,19 +680,20 @@ import (
 )
 
 func main() {
-	// 1. 解析端点（支持 local / pipe:// / unix:// / https:// / http://）
+	// 1. 解析端点（支持 local / pipe:// / unix:// / https:// / h3:// / quic:// / h2c:// / http://）
 	//    使用 "local" 时第二个参数传入数据目录；网络端点可传空字符串。
 	ep, err := rpcclient.ParseEndpoint("https://127.0.0.1:9455", "")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	// 2. 构建 Connect-RPC v2 客户端（TLS 1.3 + H3->H2->H1.1 自动回退 + CBOR + 瞬断重试）
+	// 2. 构建 Connect-RPC v2 客户端（TLS 1.3 + H3->H2 自动回退 + 禁用已弃用 HTTP/1.1 + CBOR/NDJSON + 瞬断重试）
 	client, err := rpcclient.New(rpcclient.Config{
 		Endpoint:      ep,
 		Timeout:       15 * time.Second,
 		Codec:         rpcclient.CodecCBOR, // 可选 rpcclient.CodecJSON（默认）、rpcclient.CodecCBOR 或 rpcclient.CodecNDJSON
 		CAFile:        "./omf-ca.pem",      // 生产使用系统根证书时留空即可
+		DisableHTTP1:  true,                // 禁用已弃用的 HTTP/1.1 回退
 		MaxRetries:    2,                   // 仅对传输层瞬断 / CodeUnavailable 做指数退避重试
 		RetryDelay:    50 * time.Millisecond,
 		MaxRetryDelay: 400 * time.Millisecond,
@@ -700,7 +706,7 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	// 3. Ping 并查看最终协商协议（"h3" / "h2" / "http/1.1" / "pipe" / "unix"）
+	// 3. Ping 并查看最终协商协议（"h3" / "h2" / "h2c" / "pipe" / "unix"；"http/1.1" 已弃用）
 	pong, err := client.Ping(ctx)
 	if err != nil {
 		log.Fatal(err)

@@ -47,7 +47,7 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 - **`.github/workflows/e2e.yml`（`quality-e2e`）**
   - `lint`：`gofmt`、`go vet`、`actionlint`、`goreleaser check`、`golangci-lint`（含 `gosec`）。
   - `quality`：`gotestsum` 运行全量 `go test -count=1 ./...`（含 `testscript`）、`govulncheck`、fuzz 短跑。
-  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 **36 个** pytest 模块与 Robot Framework。
+  - `e2e`（4 平台矩阵：`windows-latest`、`ubuntu-latest`、`ubuntu-24.04-arm`、`macos-15`）：运行全部 **37 个** pytest 模块与 Robot Framework。
   - Windows 额外执行真实 HKCU 注册表测试（`OMF_E2E_REAL_ENV=1`）与硬链接管道字符实测。
   - Linux 与 macOS 额外执行 Bats 测试。
 - **`.github/workflows/release.yml`**
@@ -62,20 +62,20 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 
 `Dockerfile` 基于 `golang:1.27-bookworm` 从零安装 `uv` 与 Python 3.15，不挂载任何宿主数据目录。
 
-容器内完整运行 `go test`、全部 36 个 pytest 模块、Robot 与 Bats。
+容器内完整运行 `go test`、全部 37 个 pytest 模块、Robot 与 Bats。
 
 注意：不要在 compose 中将 `/tmp` 挂载为 `noexec` 的 tmpfs，否则会导致 `go test` 失败。
 
 ## 5. 测试覆盖范围
 
-### Python E2E（`test/e2e/`，共 36 个 `test_*.py`）
+### Python E2E（`test/e2e/`，共 37 个 `test_*.py`）
 
 - **契约与核心命令**：`version`、错误信封、契约 v2（`omf.*/v2`）、`detect`、`validate`、`doctor`、`env`、`journal`、`provider`、`update`、`completion`。
 - **能力探测与预检**：19 项能力、`inspect` / `batch` / `check-args`、`hardware`（含 WDDM GPU 去重）、`preflight`（格式/编码器/字幕/封面图/缓存）。
 - **动态属性测试与全量参数覆盖（`test_dynamic_pbt_faker_e2e.py`）**：实时读取 `omf-docgen -mode cli-tree`，用 `Hypothesis` + `Faker` 递归生成随机 `--where` AST 与全量命令/参数组合，覆盖全部可见命令与参数槽位。
 - **`[EXPERIMENTAL]` Connect-RPC v2、MCP stdio、TLS 1.3 HTTP/3 与故障注入**：
   - 涉及模块：`test_rpc_server_client_e2e.py`、`test_rpc_concurrency_e2e.py`、`test_rpc_network_and_probing_e2e.py`、`test_rpc_fault_injection_e2e.py`、`test_rpc_security_and_ux_e2e.py`、`test_mcp_e2e.py`、`test_stress_e2e.py`。
-  - 覆盖范围：本地 IPC（Named Pipe / UDS）、TLS 1.3 自签证书与 `h3`→`h2`→`http/1.1` 自动回退、JSON/原生 CBOR 双编码、MCP stdio 7 工具协议与安全防护、`--insecure-http` 与 `OMF-W1008`、CORS、405/501 边界、服务端流式（`ExecStream` / `PreflightStream`）、24+ 并发背压、高延迟（500ms RTT）、100% UDP 黑洞丢包强制回退、流式半截断断连、macOS 客户端限制，以及 `capabilities common-args` / `check-args` / `preflight` 专项矩阵。
+  - 覆盖范围：本地 IPC（Named Pipe / UDS `0600`，`h2c` 优先）、TLS 1.3 自签证书与 `h3`→`h2` 自动回退、严格 `h3://`/`quic://`/`h2c://` 与 `--disable-http1`、HTTP/1.1 弃用告警（`OMF-W1009` + `Deprecation`/`Warning`/`X-OMF-Deprecated-Protocol` 头）、JSON/原生 CBOR/NDJSON 三线编码与原始 `Accept: application/x-ndjson` 直出流、MCP stdio 7 工具协议与安全防护、`--insecure-http` 与 `OMF-W1008`、CORS、405/501 边界、服务端流式（`ExecStream` / `PreflightStream`）、24+ 并发背压、高延迟（500ms RTT）、100% UDP 黑洞丢包强制回退、流式半截断断连、macOS 客户端限制，以及 `capabilities common-args` / `check-args --verify-decode` / `preflight --scope auto` 专项矩阵。
 - **平台、文档与管道回归**：Windows NTFS 硬链接 `|` 参数直传、`jq` / `ripgrep` 断管处理、`syrupy` 快照、`pyfakefs` 回归与 `sybil` 文档代码块测试（`test_docs_sybil_e2e.py`）。
 
 ### Go 单元与集成测试
@@ -83,13 +83,13 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - `internal/cli/flag_groups_test.go`：校验 Go 1.27 `iter.Seq` 参数分组、禁止子命令遮蔽根级全局参数、以及 `--deep-scan` 等探测参数仅属于 `detect`。
 - `internal/cli/where_pbt_gen_test.go` & `internal/cli/all_commands_flags_pbt_test.go` & `internal/cli/dynamic_cli_pbt_test.go`：基于 `rapid` 的零硬编码递归 `--where` AST 生成器、全量命令/参数 100% 覆盖与集合代数属性测试。
 - `internal/core/contractv2/filter_dynamic_pbt_test.go`：底层过滤引擎的 `rapid` 属性测试。
-- `internal/rpc/server_{client,concurrency,pbt,protocol_edge,stress,tls_http3,faults,security,cbor_wire}_test.go` & `pkg/rpcclient/{client,raw_payload}_test.go`：
-  覆盖 Connect-RPC v2 全量 Procedure、`connectinprocess` 进程内测试、TLS 1.3 H3→H2→H1.1 回退、JSON/原生 CBOR `RawPayload` 编解码、只读安全白名单（含 UNC/SMB/CIFS 拦截）、并发背压与恶劣网络故障注入（100% UDP 黑洞、20% 丢包抖动、400ms 延迟超时恢复、TCP RST `failsafe-go` 重试、流式中断槽位回收）。
+- `internal/rpc/server_{client,concurrency,pbt,protocol_edge,stress,tls_http3,faults,security,cbor_wire,v142_protocols}_test.go` & `pkg/rpcclient/{client,raw_payload}_test.go`：
+  覆盖 Connect-RPC v2 全量 Procedure、`connectinprocess` 进程内测试、TLS 1.3 `h3://`/`quic://` 与 `h2c://` 严格协议、HTTP/1.1 弃用告警与 `--disable-http1`、JSON/原生 CBOR `RawPayload`/NDJSON 三线编码、原始 `Accept: application/x-ndjson`（含 gzip 与 413 限流）、只读安全白名单（含 UNC/SMB/CIFS 拦截）、并发背压与恶劣网络故障注入（100% UDP 黑洞、20% 丢包抖动、400ms 延迟超时恢复、TCP RST `failsafe-go` 重试、流式中断槽位回收）。
 - `internal/mcp/{server,security_and_cache}_test.go` & `internal/cli/mcp_integration_test.go`：内存传输（`mcp.NewInMemoryTransports`）并发 L1 缓存复用与 7 个只读 MCP 工具安全边界验证。
 - `internal/infra/cache/{zstd,bench}_test.go` & `internal/feature/{capabilities,preflight}/cache_l1_test.go`：L2 Zstd 透明压缩、64 MiB 解压炸弹拦截与 L1 `otter/v2` `cache.Pool` 并发读写基准。
 - `internal/infra/netpolicy/mirror_speedtest_test.go` & `internal/feature/install/system_overwrite_test.go`：Hiwiki Brotli 解码、Akams Next.js 动态 Chunk 解析、128 KiB Range 真实吞吐测速、以及 `--overwrite-system-ffmpeg` 提权/受保护目录/自动备份回滚测试。
 - `internal/core/contracts/{architecture_boundary,code_health,license_sync}_test.go` & `cmd/omf-docgen/main_test.go`：Go AST 分层依赖边界守卫（51 个包）、代码可维护性门禁（单文件 `<=450` 行、零棘轮）、51 个直接依赖许可证一致性校验与文档生成器单测。
-- **WSL2 Arch Linux `-race` 与跨 OS 双向实机联调**：常规在 WSL2 Arch Linux 执行 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态），并实测 Windows Server ↔ Linux Client 与 Linux Server ↔ Windows Client 双向 TLS 1.3 H3/H2/H1.1、明文 h2c 及 JSON/CBOR 并发互通。
+- **WSL2 Arch Linux `-race` 与跨 OS 双向实机联调**：常规在 WSL2 Arch Linux 执行 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态），并实测 Windows Server ↔ Linux Client 与 Linux Server ↔ Windows Client 双向 32 并发 TLS 1.3 `h3://`/`quic://`/H2、明文 `h2c://`、UDS `0600` 及 JSON/CBOR/NDJSON 并发互通。
 - Go Fuzz（共 11 个目标）：含 `FuzzDynamicWhereExpression` 与 `FuzzRPCRequestDecodeAndDispatch`。
 - `cmd/one-more-ffmpeg/testdata/*.txtar`：`testscript` 端到端脚本测试。
 
@@ -103,8 +103,8 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 |---|---|---|
 | 根级全局参数 | 14 个 | 每次随机组合校验，且强制禁止子命令重复定义 |
 | 可见命令 / 子命令 | 57 个 | Go 遍历 `urfave/cli` 命令树；Python 实时解析 `omf-docgen -mode cli-tree` |
-| 子命令参数槽位 | 482 个 | 按类型自动生成合法值 + 边界/混沌值 |
-| 总参数槽位覆盖率 | **496 / 496（100%）** | 新增任何命令或参数会自动纳入测试 |
+| 子命令参数槽位 | 485 个 | 按类型自动生成合法值 + 边界/混沌值 |
+| 总参数槽位覆盖率 | **499 / 499（100%）** | 新增任何命令或参数会自动纳入测试 |
 
 ### 输入示例
 
@@ -114,13 +114,13 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 
 ```text
 # 合法随机 AST（从真实输出字段动态构造，非硬编码）
-!(codec == "libx264") && (media_type == "video" || name ~= "h26")
-(available == true) && !(priority < 2)
-(category == "encoder" && name ^= "lib") || (category == "decoder")
+!(name == 'libx264') && (media_type == 'video' || name contains 'h26')
+(ok == true) && !(exit_code != 0)
+(kind == 'encoder' && name startsWith 'lib') || (kind == 'decoder')
 
 # 畸形语法混沌输入（验证返回规范错误信封，绝不 panic 或返回 E9001）
-name == "h264" && (
-((codec ~= "[unclosed") || )
+name == 'h264' && (
+((name matches '[unclosed') || )
 ! && == 123
 ```
 
@@ -130,10 +130,10 @@ name == "h264" && (
 
 ```text
 # 自动生成的合法参数组合样例
-one-more-ffmpeg --format json --no-color capabilities encoders --where '(name ^= "lib")' --limit 10
-one-more-ffmpeg --format ndjson hardware --where '!(vendor == "unknown")'
-one-more-ffmpeg --format json env status --where '(managed == true) || (managed == false)'
-one-more-ffmpeg --format json preflight --encoder libx264 --format-name mp4
+one-more-ffmpeg --output-format json capabilities encoders --where "name startsWith 'lib'" --limit 10
+one-more-ffmpeg --output-format ndjson hardware --where "!(vendor == 'unknown')"
+one-more-ffmpeg --output-format json env status --where "path_contains_current || !path_contains_current"
+one-more-ffmpeg --output-format json preflight --codecs libx264 --format mp4
 ```
 
 ### 真实测试输出
@@ -181,7 +181,7 @@ test/e2e/test_dynamic_pbt_faker_e2e.py::test_dynamic_hardware_and_version_docume
 ### 实际测试效果
 
 - **数学不变量校验**：对 5 个列表命令（`capabilities encoders/decoders/formats/filters`、`provider list`）与 7 个文档命令（`version`、`hardware`、`preflight`、`validate`、`env status`、`doctor`、`journal list`）持续验证补集定律（`where(P) ∪ where(!P) == 全集` 且交集为空）、交换律与幂等性。
-- **双格式强等价**：同一随机 `--where` 表达式分别以 `--format json` 和 `--format ndjson` 执行，忽略跨秒时间戳等易变字段后，数据内容必须完全一致。
+- **双格式强等价**：同一随机 `--where` 表达式分别以 `--output-format json` 和 `--output-format ndjson` 执行，忽略跨秒时间戳等易变字段后，数据内容必须完全一致。
 - **反脆弱与防回归**：任何随机/畸形输入都不得触发进程 panic 或 `E9001` 未知内部错误；同时在 CI 中拦截“子命令误重定义全局参数”和“探测参数泄漏到其他命令”两类架构回归。
 
 ## 7. 隔离规则

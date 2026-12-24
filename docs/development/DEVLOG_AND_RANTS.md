@@ -632,6 +632,23 @@
 
 ---
 
+## v1.4.2 — NDJSON RPC 全链路、QUIC/HTTP/3/h2c 强化、HTTP/1.1 正式弃用与双向 32 并发压测
+
+### 遇到的艰难与问题
+1. **RPC 侧 NDJSON 线编码与原生流缺位，且 `DecodeStream` 暗藏整包读取**：原先 Connect-RPC v2 仅注册了 `json` / `cbor` 两种线编码，外部 HTTP 调用方无法通过 `Accept: application/x-ndjson` 直接消费逐帧刷盘的原始 NDJSON 流；同时 `contractv2.DecodeStream(FormatNDJSON)` 内部用了 `io.ReadAll`，并非真正增量解码。
+2. **明文 `http://` 与本机 IPC 实际落回 HTTP/1.1，且严格协议端点丢失前缀**：未拆出独立 `h2c` 传输时 Go 客户端默认走 HTTP/1.1；引入 `quic://` / `h3://` / `h2c://` 后，`--ready-file` 一度硬编码输出 `https://`/`http://`，丢失严格协议前缀。
+3. **两处潜伏的跨平台测试陷阱**：WSL2 宿主机挂了 `HTTPS_PROXY` 时，Go 标准库 `http.ProxyFromEnvironment` 的全局 `sync.Once` 缓存污染了 `ALL_PROXY` 测试；宿主机装有两份 FFmpeg 时，`test_where_experimental_e2e.py` 未传 `--installation-id` 触发 `OMF-E7001`。
+
+### 怎么修的
+- **NDJSON 端到端补全**：在 `pkg/rpcclient` 新增 `CodecNDJSON`（`application/ndjson` / `application/connect+ndjson`），在 `internal/rpc/server_ndjson.go` 落地 `Accept: application/x-ndjson` 逐帧 `json.MarshalWrite` + `http.Flusher` 直出流（含受限 gzip 解压、413 限流、`Connect-Timeout-Ms` 与 `ExecStream` 非零退出兜底错误帧），并将 `contractv2.DecodeStream(FormatNDJSON)` 改为 `bufio.Reader` 增量解码。
+- **QUIC / HTTP/3 / `h2c` 强化与 HTTP/1.1 弃用（`OMF-W1009`）**：新增 `h3://` / `quic://` / `h2c://` 严格端点并保留绑定前缀；拆分 `server_listen.go`、`transport_h2c.go`、`transport_tls.go` 使全仓文件保持 `< 450` 行；明文与本机 IPC 优先协商 `h2c`；为 HTTP/1.1 注册 `OMF-W1009` 警告码、标准 `Deprecation`/`Warning`/`X-OMF-Deprecated-Protocol` 响应头与 `--disable-http1` 开关。
+- **依赖升级、根因修复与全量双端验证**：升级 `go-pretty/v6 v6.10.0`、`tidwall/pretty v1.4.0`、`rumdl>=0.4.4`、`hypothesis>=6.177.4`；将 `netpolicy.ProxyFromEnvironment` 切换至 `httpproxy.FromEnvironment()` 消除全局缓存污染；完成 Windows 11 ↔ WSL2 Arch Linux 双向 32 并发风暴压测（`h3` 最高 `840.8 req/s`、`h2c` `769.2 req/s`、`-race` 0 竞态）、51 包单测、5 项 Fuzz、17 模块 Python E2E（102 passed）与全站文档逐篇审计。
+
+### 想骂 / 看啥不爽
+- **Go 标准库 `http.ProxyFromEnvironment` 的隐藏 `sync.Once` 真是经典老坑**：单测里明明用 `t.Setenv("HTTPS_PROXY", "")` 清了环境，结果只要进程启动时宿主机带了代理变量，整个测试进程都会死死记住旧代理，换 `x/net/http/httpproxy` 才算彻底清爽！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

@@ -1,6 +1,6 @@
 # CLI 契约参考（v1.4 / 契约 v2 现行）
 
-> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.0` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.2` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 >
 > **历史 v1 归档**：旧版 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**；
 > 完整 `v1.3.x` 契约文档归档保留于 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/CONTRACT_SCHEMA.md`](schemas/CONTRACT_SCHEMA.md)。
@@ -130,8 +130,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `preflight` | `preflight` | `omf.preflight/v2` | 10 帧短链实测预检（`declared` vs `runnable`）与往返校验（只读） |
 | `doctor` | `doctor` | `omf.doctor/v2` | 安装、环境与事务健康诊断（`--strict` 不健康返回 `OMF-E6006`） |
 | `provider list` | `provider.list` | `omf.provider/v2` | 列出内置与自定义下载源（离线只读） |
-| `provider add` | `provider.add` | `omf.provider/v2` | 注册自定义 direct/directory 源（默认 dry-run，`--apply` 落盘） |
-| `provider remove` | `provider.remove` | `omf.provider/v2` | 移除自定义源（默认 dry-run，`--apply` 落盘） |
+| `provider add` | `provider.add` | `omf.provider/v2` | 注册自定义 direct/directory 源（默认 dry-run，`--apply` 落盘至 `providers.toml`） |
 | `resolve` | `resolve` | `omf.release/v2` | 解析上游/自定义发布元数据与资产清单（含 SHA-256 锁定） |
 | `download` | `download` | `omf.artifact/v2` | HTTP Range 续传、动态镜像池故障切换与 SHA-256 校验下载 |
 | `install` | `install` | `omf.install/v2` | 受管目录原子安装、三件套校验与事务记录（默认 dry-run） |
@@ -148,6 +147,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `update` | `update` | `omf.update/v2` | 检查或应用 OneMoreFFmpeg 自身更新（默认 dry-run，`--apply` 原子替换，`--recover` 崩溃恢复） |
 | `serve` | `serve` | `omf.server/v2`（Connect-RPC v2 `omf.rpc/v2`） | `[EXPERIMENTAL]` 启动本地 IPC（Windows Named Pipe / Linux UDS `0600`，优先 `h2c`）、TLS 1.3（`https://` HTTP/3 → HTTP/2、`h3://`/`quic://` 严格 QUIC）或明文 `h2c://`/`http://` Connect-RPC v2 服务端（`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 原始流式输出，11 个 `/omf.v2.Service/*` Procedure；HTTP/1.1 已弃用 `OMF-W1009`，支持 `--disable-http1`；明文 TCP 须显式 `--insecure-http` 并输出 `OMF-W1008`；macOS 仅作为客户端，不支持 `serve`） |
 | `client` (`ping` / `methods` / `call` / `exec`) | `client.*` | 透传远端 `omf.*/v2` 或 `omf.server/v2` | `[EXPERIMENTAL]` 通过本地 IPC（`h2c`）、`https://` / `h3://` / `quic://`（HTTP/3 → HTTP/2）或 `h2c://` / `http://`（优先 `h2c`）连接运行中的 Connect-RPC v2 `serve` 实例，支持 `--rpc-codec json\|cbor\|ndjson`、`--disable-http1`、`--params-file` / `--params -`（HTTP/1.1 协商触发 `OMF-W1009` 弃用告警；Windows / Linux / macOS 全平台支持） |
+| `mcp serve` | `mcp.serve` | MCP JSON-RPC 2.0 NDJSON（stdout 协议专用） | `[EXPERIMENTAL]` 启动严格只读 MCP stdio 服务端，暴露 7 个 FFmpeg 诊断工具（拒绝 `--output-format`/`--where`/`--output-file`） |
 | `completion` | — | 纯文本（不支持结构化输出） | 生成/安装 `bash`/`zsh`/`fish`/`pwsh`/`powershell` 动态补全（拒绝 `cmd`） |
 
 > 完整子命令参数表由代码自动生成，见 [`CLI_REFERENCE.md`](CLI_REFERENCE.md)。

@@ -1,6 +1,6 @@
 # 使用手册：安装、升级、环境与事务管理
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.0`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.2`
 
 本篇详述 FFmpeg 安装、升级、卸载、动态镜像测速、受控系统级覆盖、多 Shell 环境/补全、事务回滚与 CLI 自更新的完整参数与操作习惯。
 
@@ -32,7 +32,7 @@ one-more-ffmpeg one-uninstall
 |---|---|---|
 | `install` | dry-run（需 `--apply`） | `--release <json>`、`--artifact <file>`、`--no-env`、`--speed-test`、`--overwrite-system-ffmpeg` |
 | `upgrade` | 直接执行（可 `--check` / `--dry-run`） | `--track daily\|stable`、`--save-old`、`--speed-test`、`--overwrite-system-ffmpeg` |
-| `uninstall` | dry-run（需 `--apply`） | `--installation-id <id>`、`--all` |
+| `uninstall` | dry-run（需 `--apply`） | `--current`、`--installation-id <id>`、`--root <dir>`、`--unset-env`、`--purge` |
 
 ```bash
 # 分步安装
@@ -55,7 +55,7 @@ one-more-ffmpeg uninstall --installation-id <inst-id> --apply
 ## 3. 动态镜像站发现、代理与实时测速
 
 - **零硬编码动态镜像池**：运行时从 Hiwiki（Brotli 压缩响应）与 Akams（Next.js 静态 chunk）动态拉取在线镜像节点，并支持 jsDelivr 静态加速。
-- **镜像策略（`--github-mirror`）**：`auto`（默认，直连失败自动回退镜像池）、`fast`（优先镜像池）、`direct`（仅直连）。
+- **镜像策略（`--github-mirror`）**：`auto`（默认，直连失败自动回退镜像池）、`fast`（优先镜像池）、`off`（仅直连）。
 - **下载前实测排序（`--speed-test`）**：适用于 `download` / `install` / `one-install` / `upgrade`，执行 128 KiB Range GET 真实吞吐测速并自动选用最快节点。
 - **代理与重试**：支持 `--proxy`（HTTP/HTTPS/SOCKS5/SOCKS5H）及系统代理自动识别；内置 `go-retryablehttp` 幂等 `GET`/`HEAD` 指数退避重试。
 

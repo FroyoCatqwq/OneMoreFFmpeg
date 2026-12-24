@@ -1,6 +1,6 @@
 # 使用手册：能力探测、硬件画像与短链预检
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.0`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.2`
 
 本篇详述 `capabilities` 全部子命令、L1/L2 Zstd 缓存控制、零 CGO 硬件画像（`hardware`）与短链实测预检（`preflight`）。
 
@@ -52,11 +52,11 @@ one-more-ffmpeg capabilities topic filter=scale
 ### 1.3 深度剖析（`inspect`）、批量查询（`batch`）与命令行诊断（`check-args`）
 
 ```bash
-# 单项深度剖析（汇总标志、私有选项与帮助文本）
-one-more-ffmpeg capabilities inspect encoder libx264
+# 复合参数与滤镜链深度剖析
+one-more-ffmpeg capabilities inspect -- -c:v libx264 -vf "yadif,crop=640:480"
 
 # 一次请求批量查询多项主题
-one-more-ffmpeg capabilities batch --item encoder=libx264 --item filter=scale --output-format json
+one-more-ffmpeg capabilities batch --topic encoder=libx264 --topic filter=scale --output-format json
 
 # 静态 + 短链实测诊断完整 FFmpeg 命令行（含参数拼写、值域与滤镜链检查）
 one-more-ffmpeg capabilities check-args -- -i in.mp4 -c:v libx264 -crf 23 -vf "scale=1920:-2" out.mp4
@@ -100,7 +100,7 @@ one-more-ffmpeg preflight
 one-more-ffmpeg preflight --codecs libx264+aac --format mp4
 
 # 结构化 JSON 输出（含探针耗时、实测命令与回环校验结论）
-one-more-ffmpeg preflight --vcodec libx264 --acodec aac --format mp4 --output-format json
+one-more-ffmpeg preflight --codecs libx264+aac --format mp4 --output-format json
 
 # 查看完整预检参数（含硬件加速、字幕、封面图与 SMB 选项）
 one-more-ffmpeg preflight --help

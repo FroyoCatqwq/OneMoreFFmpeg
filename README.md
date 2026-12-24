@@ -14,7 +14,7 @@
 |---|---|
 | **支持平台** | Windows 10 1809+ (`amd64`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
 | **下载渠道与加速** | Windows/Linux 默认 `official`（FFmpeg-Builds，`daily` / `--track stable`）；macOS 默认 `martin-riedl`；支持自定义 URL/目录模式、全动态镜像池（Hiwiki Brotli + Akams Next.js + jsDelivr）与 `--speed-test` 实时测速 |
-| **CLI 与契约 v2** | 26 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
+| **CLI 与契约 v2** | 21 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
 | **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（本地 IPC `h2c` + TLS 1.3 `h3://`/`quic://` HTTP/3 → HTTP/2 + 明文 `h2c://` + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流；HTTP/1.1 已弃用 `OMF-W1009`；macOS 仅客户端）；`mcp serve` 提供全平台 7 个只读 stdio MCP 工具 |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
 

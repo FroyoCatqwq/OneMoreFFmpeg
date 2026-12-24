@@ -1,6 +1,6 @@
 # 错误码注册表（v1.4 / 契约 v2）
 
-> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.0`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
+> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.2`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
 >
 > **原则**：错误码稳定、不可复用、不可静默改语义，统一用于 CLI 结构化输出（`json`/`ndjson`/`cbor`/`cbor-seq`）与日志 `code` 字段。
 

@@ -2,7 +2,7 @@
 
 OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支）。
 
-- **当前稳定版**：`v1.4.1`
+- **当前稳定版**：`v1.4.2`
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 
 > **⚠️ v1.3 及更早版本升级/重装到 v1.4 必读**：不仅要卸载旧版，还**必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`），再重新安装 `v1.4`。
@@ -29,9 +29,9 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | 文档 | 权威范围 |
 |---|---|
 | [`reference/CLI_REFERENCE.md`](reference/CLI_REFERENCE.md) | 全量 CLI 命令与参数参考（由 `omf-docgen` 自动生成） |
-| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：26 个一级命令与契约 v2（`omf.*/v2`） |
-| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 Connect-RPC v2 专篇（`serve`/`client`、`pkg/rpcclient`、TLS 1.3 H3→H2→H1.1、CBOR、流式与容错） |
-| [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `[EXPERIMENTAL]` `--where` 全命令动态 JSON/NDJSON 过滤语法 |
+| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：21 个一级命令 / 57 个可见命令与契约 v2（`omf.*/v2`） |
+| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 Connect-RPC v2 专篇（`serve`/`client`、`pkg/rpcclient`、QUIC/HTTP/3→HTTP/2、`h2c://`、`json`/`cbor`/`ndjson` 三线编码、原始 NDJSON 直出流与 HTTP/1.1 弃用 `OMF-W1009`） |
+| [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `[EXPERIMENTAL]` `--where` 全命令动态 `json`/`ndjson`/`cbor`/`cbor-seq` 过滤语法 |
 | [`reference/schemas/`](reference/schemas/README.md) | 契约 v2 JSON Schema / CDDL / 向量，及历史 v1 归档目录 |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码（`OMF-E*`）、警告码（`OMF-W*`）与退出码映射 |
 | [`reference/CAPABILITIES.md`](reference/CAPABILITIES.md) | 19 项能力探测、标志、格式别名与 `inspect` / `batch` / `check-args` |

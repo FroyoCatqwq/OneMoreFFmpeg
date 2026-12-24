@@ -1,6 +1,6 @@
 # 使用手册：发现校验、下载与渠道管理
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.0`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.2`
 
 本篇详述本机 FFmpeg 发现与校验（`detect` / `validate`）、版本解析（`resolve`）、归档下载（`download`）与自定义来源管理（`provider`）。
 
@@ -57,25 +57,26 @@ one-more-ffmpeg provider list --output-format json
 自定义渠道保存在 `<DataRoot>/providers.toml`，默认 dry-run，加 `--apply` 生效：
 
 ```bash
-# 直链模式（固定单个归档 URL，可选 --sha256-url 或 --sha256）
+# 直链模式（固定单个归档 URL，必须传 --sha256，可选 --checksums-url）
 one-more-ffmpeg provider add \
-  --name internal-direct \
+  --id internal-direct \
   --mode direct \
   --url https://mirror.example.com/ffmpeg/ffmpeg-linux64-gpl.tar.xz \
+  --sha256 <64-hex-sha256> \
   --apply
 
-# 目录模式（静态文件服务器自动索引平台包与校验文件）
+# 目录模式（静态文件服务器自动索引平台包与 checksum.sha256；--name 指定产物前缀）
 one-more-ffmpeg provider add \
-  --name internal-dir \
+  --id internal-dir \
   --mode directory \
+  --name ffmpeg \
   --url https://mirror.example.com/ffmpeg-builds/ \
+  --license-hint gpl \
   --apply
 ```
 
-### 3.3 删除自定义渠道
+### 3.3 修改或清理自定义渠道
 
-```bash
-one-more-ffmpeg provider remove --name internal-direct --apply
-```
+自定义渠道配置位于 `<DataRoot>/providers.toml`，可直接编辑或删除其中的 `[[providers]]` 条目后运行 `one-more-ffmpeg provider list` 验证。
 
 > 详细规则见：[发现与校验参考](../../reference/DETECTION_AND_VALIDATION.md) · [内置渠道参考](../../reference/PROVIDERS.md) · [自定义 URL 规范](../../reference/CUSTOM_URL_SPEC.md) · [静态服务器部署样例](../../deployment/README.md)

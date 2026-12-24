@@ -1,6 +1,6 @@
 # 上手教程：能力查询、参数诊断与预检（Preflight）
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.0`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.2`
 
 装好 FFmpeg 之后，你可以直接把 OneMoreFFmpeg 当作**随身 FFmpeg 百科与命令质检员**，快速确认编码器、滤镜、参数写法、本机硬件加速与短链可播性。
 
@@ -53,11 +53,11 @@ one-more-ffmpeg capabilities check-args -- -i input.mp4 -c:v libx264 -crf 23 -c:
 one-more-ffmpeg capabilities check-args --verify-decode -- -i input.mp4 -c:v rv20 -f avi out.avi
 ```
 
-也可以做单项深度分析（`inspect`）或批量查询（`batch`）：
+也可以对复合参数/滤镜表达式做深度解析（`inspect`）或一次批量查询多项主题（`batch`）：
 
 ```bash
-one-more-ffmpeg capabilities inspect encoder libx264
-one-more-ffmpeg capabilities batch --item encoder=libx264 --item filter=scale
+one-more-ffmpeg capabilities inspect -- -c:v libx264 -vf "yadif,crop=640:480"
+one-more-ffmpeg capabilities batch --topic encoder=libx264 --topic filter=scale
 ```
 
 ---
@@ -85,7 +85,7 @@ one-more-ffmpeg preflight
 one-more-ffmpeg preflight --codecs libx264+aac --format mp4
 
 # 以结构化 JSON 输出，方便脚本判断
-one-more-ffmpeg preflight --vcodec libx264 --acodec aac --format mp4 --output-format json
+one-more-ffmpeg preflight --codecs libx264+aac --format mp4 --output-format json
 ```
 
 > 完整进阶用法见：[能力、硬件画像与预检手册](../usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) · [能力探测权威参考](../../reference/CAPABILITIES.md)

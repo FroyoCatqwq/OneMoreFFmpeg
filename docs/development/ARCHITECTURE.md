@@ -1,7 +1,7 @@
 # OneMoreFFmpeg 系统架构
 
 - **文档定位**：现行系统架构、分层边界与不变量约束
-- **适用版本**：`v1.4.0`
+- **适用版本**：`v1.4.2`
 - **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio，共 **51 个 Go Package**）
 
 ---
@@ -16,7 +16,7 @@ OneMoreFFmpeg 以 **CLI 可执行文件**、**`[EXPERIMENTAL]` Connect-RPC v2 �
 - 管理 `current` 指针、多 Shell PATH/shim 与事务日志回滚；
 - 采集 19 项 FFmpeg 能力（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检与健康诊断；
 - 检查并原子执行 CLI 自更新；
-- 通过 `serve` / `client` / `pkg/rpcclient` 提供跨进程、跨机器的 Connect-RPC v2（JSON/CBOR + TLS 1.3 H3→H2→H1.1）服务（macOS 仅客户端），并通过 `mcp serve` 向 AI 客户端提供 7 个只读诊断工具。
+- 通过 `serve` / `client` / `pkg/rpcclient` 提供跨进程、跨机器的 Connect-RPC v2（`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 直出流 + 本机 IPC `h2c` + TLS 1.3 `h3://`/`quic://` HTTP/3 → HTTP/2 + 明文 `h2c://`；HTTP/1.1 已弃用 `OMF-W1009`；macOS 仅客户端）服务，并通过 `mcp serve` 向 AI 客户端提供 7 个只读诊断工具。
 
 **`internal/*` 是内部实现，不承诺稳定 Go SDK 或 C ABI**；仅 `pkg/rpcclient` 为零 `internal/` 依赖的实验性公开客户端包。
 
@@ -37,12 +37,12 @@ cmd/
 ├─ one-more-ffmpeg                      # 薄进程入口（signal.NotifyContext + buildinfo）
 └─ omf-docgen                           # 自动文档与动态 CLI 命令树生成器
 pkg/
-└─ rpcclient                            # [EXPERIMENTAL] 零 internal 依赖的 Connect-RPC v2 客户端（JSON/CBOR + TLS 1.3 H3→H2→H1.1）
+└─ rpcclient                            # [EXPERIMENTAL] 零 internal 依赖的 Connect-RPC v2 客户端（JSON/CBOR/NDJSON + QUIC H3/H2/h2c）
 internal/
 ├─ cli                                  # 命令树、FlagGroup 参数解析、契约 v2 输出与管道断管保护
 │  ├─ render                            # 表格与人类可读视图渲染
 │  └─ compcatalog                       # 动态补全元数据目录
-├─ rpc                                  # [EXPERIMENTAL] 本地 IPC（Named Pipe/UDS）+ TLS 1.3 H3/H2/H1.1 + HTTP/h2c 服务端
+├─ rpc                                  # [EXPERIMENTAL] 本地 IPC（Named Pipe/UDS h2c）+ TLS 1.3 H3/H2 + h2c + 原始 NDJSON 服务端（server_listen/server_ndjson 解耦）
 ├─ mcp                                  # MCP stdio 服务端（7 个只读 FFmpeg 诊断工具，复用 engine.Service）
 ├─ engine                               # 核心业务引擎（Service 接口与实现，隔离 CLI/RPC/MCP 与底层 feature）
 │  └─ enginetest                        # 独立测试桩（仅测试用）
@@ -110,7 +110,7 @@ internal/
 |---|---|---|
 | `cli` / `cli/render` / `cli/compcatalog` | 命令树（`FlagGroup`）、参数校验、契约 v2 输出与人类可读视图 | 只读探测调用 `engine.Service`；跨模块写事务调用 `internal/app` |
 | `engine` / `engine/enginetest` | 统一只读核心引擎（`version` / `hardware` / `detect` / `doctor` / `capabilities` / `preflight`） | 隔离入口层与底层 feature，零传输层依赖 |
-| `rpc` / `pkg/rpcclient` | `[EXPERIMENTAL]` Connect-RPC v2 服务端与公开客户端（JSON/CBOR `RawPayload` + TLS 1.3 H3→H2→H1.1） | macOS 仅客户端；只读 Procedure 直调 `engine.Service` |
+| `rpc` / `pkg/rpcclient` | `[EXPERIMENTAL]` Connect-RPC v2 服务端与公开客户端（JSON/CBOR/NDJSON 三线编码 + 原始 NDJSON 直出流 + QUIC H3/H2/`h2c` + HTTP/1.1 弃用 `OMF-W1009`） | macOS 仅客户端；只读 Procedure 直调 `engine.Service` |
 | `mcp` | MCP stdio 服务端（7 个只读工具） | 仅暴露只读诊断能力，复用 `engine.Service` |
 | `app` | `install` / `uninstall` / `upgrade` / `onekey` / `env` / `journal` 跨模块写事务 | 唯一持有 `lock.DataRoot`；负责轨道互斥与系统覆盖权限门禁 |
 | `feature/*` | 各独立业务领域（发现、能力、硬件、预检、渠道、下载、解压、安装、环境、日志、体检、自更新） | 保持单一领域职责；子包按语义独立拆分 |
@@ -213,8 +213,8 @@ CGO_ENABLED=0 GOARM64=v8.0 GOOS=darwin GOARCH=arm64 go build ./...
 
 自动化验证体系包括：
 
-- **Go 侧**：全仓单元测试、`-race` 竞态检查、AST 架构边界守卫、57 个可见命令 / 496 个参数槽位 100% 动态 PBT、11 个 Fuzz 目标及恶劣网络故障注入；
-- **Python E2E 侧**：36 个黑盒测试模块（含动态 `--where` AST PBT、RPC 故障注入、Sybil 文档命令实跑与四平台 CI 矩阵），详见 [`E2E_TESTING.md`](E2E_TESTING.md)。
+- **Go 侧**：全仓单元测试、`-race` 竞态检查、AST 架构边界守卫、57 个可见命令 / 499 个参数槽位 100% 动态 PBT、11 个 Fuzz 目标及恶劣网络故障注入；
+- **Python E2E 侧**：37 个黑盒测试模块（含动态 `--where` AST PBT、RPC 故障注入、Sybil 文档命令实跑与四平台 CI 矩阵），详见 [`E2E_TESTING.md`](E2E_TESTING.md)。
 
 ---
 
