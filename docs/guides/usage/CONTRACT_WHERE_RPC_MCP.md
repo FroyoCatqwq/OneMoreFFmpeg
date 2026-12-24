@@ -59,7 +59,7 @@ one-more-ffmpeg capabilities --only formats \
 
 ## 3. Connect-RPC v2 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`）
 
-- **协议与传输**：基于 `connectrpc.com/connect/v2`（11 个 `/omf.v2.Service/*` Procedure，支持 Unary + Server-Streaming、`json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码，以及 `Accept: application/x-ndjson` 原始流式响应）。
+- **协议与传输**：基于 `connectrpc.com/connect/v2`（17 个 `/omf.v2.Service/*` Procedure，支持 Unary + Server-Streaming、`json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始流式响应，以及可选 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`）。
 - **本机 IPC**：Windows 使用 Named Pipe，Linux 使用 Unix Domain Socket（`0600` 权限，默认监听零端口占用，优先走 `h2c`）。
 - **跨机器 HTTPS / QUIC / h2c**：强制 TLS 1.3，支持 `https://`（HTTP/3 → HTTP/2 自动回退）、严格 `h3://` / `quic://`（纯 UDP QUIC HTTP/3）与明文 `h2c://`（须配合服务端 `--insecure-http`）。HTTP/1.1 传输已标记弃用（`OMF-W1009`），可用 `--disable-http1` 立即关闭。
 - **平台边界**：Windows / Linux（含 WSL2）支持完整服务端与客户端；macOS 仅支持客户端。

@@ -17,7 +17,8 @@
 | `OMF_DISABLE_HTTP3` | 设为 `1`/`true` 时禁用直连 HTTPS 下载及 `[EXPERIMENTAL]` `serve`/`client` 的 HTTP/3（QUIC）监听/探测，直接走 TCP HTTP/2 | 只读，不持久化 |
 | `OMF_SMB_MAX_RTT_MS` / `OMF_SMB_MAX_JITTER_MS` / `OMF_SMB_MIN_MBPS` | 覆盖 `preflight --input` 的 SMB2/SMB3 网络健康门禁阈值 | 只读，不持久化 |
 | `OMF_RPC_ENDPOINT` | `[EXPERIMENTAL]` 覆盖 `client` 默认连接的 Connect-RPC v2 端点（支持 `local` / `pipe://` / `unix://` / `https://` / `h3://` / `quic://` / `h2c://` / `http://`） | 只读，不持久化 |
-| `OMF_INSECURE_HTTP` | 设为 `1`/`true` 时允许 `serve` 启动明文 TCP HTTP/`h2c://` 监听（等效 `--insecure-http`，输出 `OMF-W1008` 安全告警；当前版本无加密且无鉴权） | 只读，不持久化 |
+| `OMF_RPC_TOKEN` | `[EXPERIMENTAL]` 为 `serve` / `client` 配置 Bearer Token 鉴权（等价 `--auth-token`，保护 `/omf.v2.Service/*`） | 只读，不持久化 |
+| `OMF_INSECURE_HTTP` | 设为 `1`/`true` 时允许 `serve` 启动明文 TCP HTTP/`h2c://` 监听（等效 `--insecure-http`，输出 `OMF-W1008` 安全告警；无 TLS 加密，未配 `OMF_RPC_TOKEN`/`--auth-token` 时无鉴权） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_HOME` | data root 覆盖 | 只读，本项目不写 |
 
 覆盖本项目管理的两个变量（旧值写入 journal 供回滚），不触碰其它变量。

@@ -34,10 +34,13 @@ type Config struct {
 	DisableHTTP3       bool
 	DisableHTTP2       bool
 	DisableHTTP1       bool
-	MaxRetries         int           // transient transport retry count for unary RPCs (0 = disabled)
-	RetryDelay         time.Duration // base backoff delay when MaxRetries > 0
-	MaxRetryDelay      time.Duration // max backoff delay when MaxRetries > 0
-	HTTPClient         *http.Client  // optional custom HTTP client (overrides default transport)
+	AuthToken          string                      // optional Bearer token sent via Authorization header
+	Headers            map[string]string           // optional extra HTTP headers sent on every request
+	OnDeprecation      func(proto, warning string) // optional callback invoked when server returns deprecation headers
+	MaxRetries         int                         // transient transport retry count for unary RPCs (0 = disabled)
+	RetryDelay         time.Duration               // base backoff delay when MaxRetries > 0
+	MaxRetryDelay      time.Duration               // max backoff delay when MaxRetries > 0
+	HTTPClient         *http.Client                // optional custom HTTP client (overrides default transport)
 	ConnectTransport   connect.Transport
 }
 
@@ -47,6 +50,7 @@ type Client struct {
 	ep          Endpoint
 	http        *http.Client
 	fallback    *FallbackRoundTripper
+	headerRT    *headerRoundTripper
 	connect     *connect.Client
 	retryPolicy retrypolicy.RetryPolicy[any]
 }
@@ -74,6 +78,7 @@ func New(cfg Config) (*Client, error) {
 
 	var hc *http.Client
 	var fb *FallbackRoundTripper
+	var hdrRT *headerRoundTripper
 	tr := cfg.ConnectTransport
 	if tr == nil {
 		hc = cfg.HTTPClient
@@ -91,7 +96,12 @@ func New(cfg Config) (*Client, error) {
 			if err != nil {
 				return nil, err
 			}
+		} else {
+			cp := *hc
+			hc = &cp
 		}
+		hdrRT = wrapHeaderRoundTripper(hc.Transport, cfg.AuthToken, cfg.Headers, cfg.OnDeprecation)
+		hc.Transport = hdrRT
 		tr = connecthttp.NewTransport(
 			hc,
 			cfg.Endpoint.BaseURL,
@@ -129,6 +139,7 @@ func New(cfg Config) (*Client, error) {
 		ep:          cfg.Endpoint,
 		http:        hc,
 		fallback:    fb,
+		headerRT:    hdrRT,
 		connect:     connect.NewClient(tr),
 		retryPolicy: rp,
 	}, nil

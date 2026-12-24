@@ -53,12 +53,31 @@ func FuzzRPCRequestDecodeAndDispatch(f *testing.F) {
 	h := srv.Handler()
 
 	f.Fuzz(func(t *testing.T, payload []byte) {
-		req := httptest.NewRequest(http.MethodPost, rpcclient.SpecExec.Procedure, bytes.NewReader(payload))
+		procs := []string{
+			rpcclient.SpecExec.Procedure,
+			rpcclient.SpecValidate.Procedure,
+			rpcclient.SpecCapabilitiesTopic.Procedure,
+			rpcclient.SpecCapabilitiesCommonArgs.Procedure,
+			rpcclient.SpecCapabilitiesInspect.Procedure,
+			rpcclient.SpecCapabilitiesBatch.Procedure,
+			rpcclient.SpecCapabilitiesCheckArgs.Procedure,
+		}
+		proc := procs[0]
+		if len(payload) > 0 {
+			proc = procs[int(payload[0])%len(procs)]
+		}
+		req := httptest.NewRequest(http.MethodPost, proc, bytes.NewReader(payload))
 		req.Header.Set("Content-Type", "application/json")
+		if len(payload)%2 == 1 {
+			req.Header.Set("Accept", "application/x-ndjson")
+		}
+		req.Header.Set("X-Request-Id", string(payload))
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code == 0 {
 			t.Fatalf("expected non-zero HTTP status code")
 		}
+		_ = hasValidBearerToken(string(payload), []byte("fuzz-secret"))
+		_ = isValidRequestID(string(payload))
 	})
 }

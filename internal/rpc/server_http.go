@@ -31,7 +31,7 @@ func (s *Server) newHTTPHandler() http.Handler {
 		connecthttp.WithCompressors(connectgzip.New()),
 		connecthttp.WithReadMaxBytes(int(s.cfg.MaxBodyBytes)),
 	)
-	return s.withMiddleware(s.withRawNDJSON(mux))
+	return s.withMiddleware(s.withAuth(s.withRawNDJSON(mux)))
 }
 
 func (s *Server) newHTTPServer(handler http.Handler, tlsCfg *tls.Config) *http.Server {
@@ -86,10 +86,12 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 			w.Header().Set("X-OMF-Deprecated-Protocol", "http/1.1")
 		}
 
+		reqID := resolveRequestID(r)
+		w.Header().Set("X-Request-Id", reqID)
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding")
-		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id")
+		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-Request-Id")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -128,6 +130,7 @@ func (s *Server) pingPayload(httpProto string) PingResult {
 		Protocols:           protos,
 		DeprecatedProtocols: deprecatedProtocolsFor(protos),
 		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		AuthRequired:        s.cfg.AuthToken != "",
 		HTTPProtocol:        httpProto,
 		ServerTime:          time.Now().UTC().Format(time.RFC3339),
 	}

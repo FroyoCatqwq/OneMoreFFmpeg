@@ -58,6 +58,10 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				Name:  "disable-http1",
 				Usage: "disable deprecated HTTP/1.1 listener (serve HTTP/3 + HTTP/2 or h2c only)",
 			},
+			&urfave.StringFlag{
+				Name:  "auth-token",
+				Usage: "require Bearer token authentication on /omf.v2.Service/* (prefer env OMF_RPC_TOKEN to avoid shell history exposure)",
+			},
 			&urfave.IntFlag{
 				Name:  "max-concurrent",
 				Value: 16,
@@ -117,6 +121,11 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				})
 			}
 
+			authToken := strings.TrimSpace(cmd.String("auth-token"))
+			if authToken == "" {
+				authToken = strings.TrimSpace(os.Getenv("OMF_RPC_TOKEN"))
+			}
+
 			srv, err := rpc.NewServer(rpc.ServerConfig{
 				Listen:         cmd.String("listen"),
 				InsecureHTTP:   insecureHTTP,
@@ -127,6 +136,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				DisableHTTP3:   cmd.Bool("disable-http3"),
 				DisableHTTP2:   cmd.Bool("disable-http2"),
 				DisableHTTP1:   cmd.Bool("disable-http1"),
+				AuthToken:      authToken,
 				MaxConcurrent:  cmd.Int("max-concurrent"),
 				RequestTimeout: reqTimeout,
 				IdleTimeout:    idleTimeout,

@@ -1,0 +1,94 @@
+package rpcclient
+
+// ValidateParams are parameters for /omf.v2.Service/Validate.
+type ValidateParams struct {
+	InstallationID string `json:"installation_id,omitempty"`
+	Dir            string `json:"dir,omitempty"`
+	FFmpeg         string `json:"ffmpeg,omitempty"`
+	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string `json:"detail,omitempty"`
+	Where          string `json:"where,omitempty"`
+	Limit          int    `json:"limit,omitempty"`
+	Cursor         string `json:"cursor,omitempty"`
+}
+
+// CapabilitiesTopicParams are parameters for /omf.v2.Service/CapabilitiesTopic.
+type CapabilitiesTopicParams struct {
+	Topic          string `json:"topic"`
+	Match          string `json:"match,omitempty"`
+	InstallationID string `json:"installation_id,omitempty"`
+	Dir            string `json:"dir,omitempty"`
+	FFmpeg         string `json:"ffmpeg,omitempty"`
+	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string `json:"detail,omitempty"`
+	Where          string `json:"where,omitempty"`
+	Refresh        bool   `json:"refresh,omitempty"`
+	NoCache        bool   `json:"no_cache,omitempty"`
+}
+
+// CapabilitiesCommonArgsParams are parameters for /omf.v2.Service/CapabilitiesCommonArgs.
+type CapabilitiesCommonArgsParams struct {
+	Arg            string `json:"arg"`
+	ScopeTopic     string `json:"scope_topic,omitempty"`
+	InstallationID string `json:"installation_id,omitempty"`
+	Dir            string `json:"dir,omitempty"`
+	FFmpeg         string `json:"ffmpeg,omitempty"`
+	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string `json:"detail,omitempty"`
+	Where          string `json:"where,omitempty"`
+	Refresh        bool   `json:"refresh,omitempty"`
+	NoCache        bool   `json:"no_cache,omitempty"`
+}
+
+// CapabilitiesInspectParams are parameters for /omf.v2.Service/CapabilitiesInspect.
+type CapabilitiesInspectParams struct {
+	Args           []string `json:"args"`
+	InstallationID string   `json:"installation_id,omitempty"`
+	Dir            string   `json:"dir,omitempty"`
+	FFmpeg         string   `json:"ffmpeg,omitempty"`
+	OutputFormat   string   `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string   `json:"detail,omitempty"`
+	Where          string   `json:"where,omitempty"`
+	Refresh        bool     `json:"refresh,omitempty"`
+	NoCache        bool     `json:"no_cache,omitempty"`
+}
+
+// CapabilitiesBatchParams are parameters for /omf.v2.Service/CapabilitiesBatch.
+type CapabilitiesBatchParams struct {
+	Queries        []string `json:"queries,omitempty"`
+	Lists          []string `json:"lists,omitempty"`
+	Topics         []string `json:"topics,omitempty"`
+	Options        []string `json:"options,omitempty"`
+	CommonArgs     []string `json:"common_args,omitempty"`
+	Inspect        []string `json:"inspect,omitempty"`
+	All            bool     `json:"all,omitempty"`
+	Match          string   `json:"match,omitempty"`
+	Flags          string   `json:"flags,omitempty"`
+	FailFast       bool     `json:"fail_fast,omitempty"`
+	InstallationID string   `json:"installation_id,omitempty"`
+	Dir            string   `json:"dir,omitempty"`
+	FFmpeg         string   `json:"ffmpeg,omitempty"`
+	OutputFormat   string   `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string   `json:"detail,omitempty"`
+	Where          string   `json:"where,omitempty"`
+	Refresh        bool     `json:"refresh,omitempty"`
+	NoCache        bool     `json:"no_cache,omitempty"`
+}
+
+// CapabilitiesCheckArgsParams are parameters for /omf.v2.Service/CapabilitiesCheckArgs.
+type CapabilitiesCheckArgsParams struct {
+	Commands       []string `json:"commands"`
+	StaticOnly     bool     `json:"static_only,omitempty"`
+	VerifyDecode   bool     `json:"verify_decode,omitempty"`
+	Concurrency    int      `json:"concurrency,omitempty"`
+	InstallationID string   `json:"installation_id,omitempty"`
+	Dir            string   `json:"dir,omitempty"`
+	FFmpeg         string   `json:"ffmpeg,omitempty"`
+	OutputFormat   string   `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string   `json:"detail,omitempty"`
+	Where          string   `json:"where,omitempty"`
+	Limit          int      `json:"limit,omitempty"`
+	Cursor         string   `json:"cursor,omitempty"`
+	Refresh        bool     `json:"refresh,omitempty"`
+	NoCache        bool     `json:"no_cache,omitempty"`
+}

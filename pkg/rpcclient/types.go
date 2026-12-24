@@ -47,6 +47,7 @@ type ReadyInfo struct {
 	Protocols           []string      `json:"protocols,omitempty"`
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
 	Codecs              []string      `json:"codecs,omitempty"`
+	AuthRequired        bool          `json:"auth_required,omitempty"`
 	TLSFingerprint      string        `json:"tls_sha256,omitempty"`
 	PID                 int           `json:"pid"`
 	StartedAt           string        `json:"started_at"`
@@ -66,6 +67,7 @@ type PingResult struct {
 	Protocols           []string      `json:"protocols,omitempty"`
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
 	Codecs              []string      `json:"codecs,omitempty"`
+	AuthRequired        bool          `json:"auth_required,omitempty"`
 	HTTPProtocol        string        `json:"http_protocol,omitempty"`
 	ServerTime          string        `json:"server_time"`
 }
@@ -119,6 +121,8 @@ type StreamFrameMessage struct {
 // CapabilitiesListParams are parameters for /omf.v2.Service/CapabilitiesList.
 type CapabilitiesListParams struct {
 	Kind           string `json:"kind,omitempty"`
+	Match          string `json:"match,omitempty"`
+	Flags          string `json:"flags,omitempty"`
 	InstallationID string `json:"installation_id,omitempty"`
 	Dir            string `json:"dir,omitempty"`
 	FFmpeg         string `json:"ffmpeg,omitempty"`
@@ -127,31 +131,52 @@ type CapabilitiesListParams struct {
 	Where          string `json:"where,omitempty"`
 	Limit          int    `json:"limit,omitempty"`
 	Cursor         string `json:"cursor,omitempty"`
+	Refresh        bool   `json:"refresh,omitempty"`
 	NoCache        bool   `json:"no_cache,omitempty"`
 }
 
 // SimpleQueryParams are parameters for Version, Hardware, Detect, and Doctor procedures.
 type SimpleQueryParams struct {
-	OutputFormat string `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
-	Detail       string `json:"detail,omitempty"`
-	Where        string `json:"where,omitempty"`
-	NoCache      bool   `json:"no_cache,omitempty"`
+	OutputFormat     string `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
+	Detail           string `json:"detail,omitempty"`
+	Where            string `json:"where,omitempty"`
+	Limit            int    `json:"limit,omitempty"`
+	Cursor           string `json:"cursor,omitempty"`
+	NoCache          bool   `json:"no_cache,omitempty"`
+	IncludeVirtual   bool   `json:"include_virtual,omitempty"`    // Hardware: include virtual/software GPUs
+	SkipRuntimeProbe bool   `json:"skip_runtime_probe,omitempty"` // Hardware: skip NVML/CUDA/VAAPI/Vulkan probes
+	NoValidate       bool   `json:"no_validate,omitempty"`        // Detect: skip validation probes
+	Strict           bool   `json:"strict,omitempty"`             // Doctor: return OMF-E6006 when unhealthy
 }
 
 // PreflightParams are parameters for Preflight and PreflightStream procedures.
 type PreflightParams struct {
-	All            bool   `json:"all,omitempty"`
-	Scope          string `json:"scope,omitempty"`
-	Format         string `json:"format,omitempty"`
-	Codecs         string `json:"codecs,omitempty"`
-	Input          string `json:"input,omitempty"`
-	InstallationID string `json:"installation_id,omitempty"`
-	Dir            string `json:"dir,omitempty"`
-	FFmpeg         string `json:"ffmpeg,omitempty"`
-	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
-	Detail         string `json:"detail,omitempty"`
-	Where          string `json:"where,omitempty"`
-	NoCache        bool   `json:"no_cache,omitempty"`
+	All            bool     `json:"all,omitempty"`
+	Scope          string   `json:"scope,omitempty"`
+	MediaTypes     []string `json:"media_types,omitempty"`
+	Codec          string   `json:"codec,omitempty"`
+	Codecs         string   `json:"codecs,omitempty"`
+	Decoders       []string `json:"decoders,omitempty"`
+	HWAccels       []string `json:"hwaccels,omitempty"`
+	Filters        []string `json:"filters,omitempty"`
+	Format         string   `json:"format,omitempty"`
+	SubtitleMode   string   `json:"subtitle_mode,omitempty"`
+	SubtitleFormat string   `json:"subtitle_format,omitempty"`
+	Input          string   `json:"input,omitempty"`
+	StatusFilters  []string `json:"status_filters,omitempty"`
+	TagFilters     []string `json:"tag_filters,omitempty"`
+	VerifyPlay     bool     `json:"verify_play,omitempty"`
+	SkipHardware   bool     `json:"skip_hardware,omitempty"`
+	InstallationID string   `json:"installation_id,omitempty"`
+	Dir            string   `json:"dir,omitempty"`
+	FFmpeg         string   `json:"ffmpeg,omitempty"`
+	OutputFormat   string   `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
+	Detail         string   `json:"detail,omitempty"`
+	Where          string   `json:"where,omitempty"`
+	Limit          int      `json:"limit,omitempty"`
+	Cursor         string   `json:"cursor,omitempty"`
+	Refresh        bool     `json:"refresh,omitempty"`
+	NoCache        bool     `json:"no_cache,omitempty"`
 }
 
 // WireError represents a Connect-RPC v2 error returned by the remote server.

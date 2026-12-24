@@ -376,3 +376,93 @@ def test_strict_quic_h2c_and_disable_http1_e2e(cli, tmp_path: Path) -> None:
             env=env,
         )
         assert r_tcp_fail.returncode != 0, "expected TCP-only client to fail against strict quic:// server"
+
+
+@pytest.mark.skipif(platform.system() == "Darwin", reason="serve is client-only on macOS")
+def test_rpc_bearer_auth_all_17_procedures_and_raw_ndjson_e2e(cli, fake_trio: Path, tmp_path: Path) -> None:
+    """Verify --auth-token / OMF_RPC_TOKEN enforcement, X-Request-Id, and all 17 Connect-RPC v2 procedures."""
+    token = "omf-e2e-bearer-token-v142"
+    with running_rpc_server(
+        cli._binary,
+        tmp_path,
+        listen="http://127.0.0.1:0",
+        insecure_http=True,
+        extra_args=["--auth-token", token],
+        ready_name="auth-ready.json",
+    ) as (info, _proc, env):
+        assert info.get("auth_required") is True
+        ep = info["endpoint"]
+
+        # 1. Missing token is rejected by CLI client and direct HTTP (401); /healthz stays unauthenticated.
+        r_unauth = run_cli(cli._binary, ["client", "--endpoint", ep, "ping"], env=env)
+        assert r_unauth.returncode != 0, "expected unauthenticated client ping to fail"
+
+        with httpx.Client(base_url=ep, timeout=10.0, trust_env=False) as hc:
+            hz = hc.get("/healthz", headers={"X-Request-Id": "e2e-req-123"})
+            assert hz.status_code == 200
+            assert hz.json().get("auth_required") is True
+            assert hz.headers.get("x-request-id") == "e2e-req-123"
+
+            raw_unauth = hc.post(
+                f"{CONNECT_SVC}/Validate",
+                json={"dir": str(fake_trio)},
+                headers={"Content-Type": "application/json", "Accept": "application/x-ndjson"},
+            )
+            assert raw_unauth.status_code == 401
+            assert "unauthenticated" in raw_unauth.text
+
+            raw_ok = hc.post(
+                f"{CONNECT_SVC}/CapabilitiesCheckArgs",
+                json={"commands": ["ffmpeg -i in.mp4 -c:v libx264 out.mp4"], "static_only": True, "dir": str(fake_trio)},
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                    "Accept": "application/x-ndjson",
+                },
+            )
+            assert raw_ok.status_code == 200, raw_ok.text
+            frames = [json.loads(line) for line in raw_ok.text.splitlines() if line.strip()]
+            assert frames[0]["type"] == "meta" and frames[-1]["type"] == "end"
+
+        # 2. Authenticated CLI client via OMF_RPC_TOKEN negotiates h2c, lists all 17 methods, and invokes new typed procedures.
+        auth_env = env.copy()
+        auth_env["OMF_RPC_TOKEN"] = token
+        r_ping = run_cli(cli._binary, ["--output-format", "json", "client", "--endpoint", ep, "ping"], env=auth_env)
+        assert r_ping.returncode == 0, r_ping.stderr
+        assert json.loads(r_ping.stdout) == IsPartialDict(ok=True, auth_required=True, http_protocol="h2c")
+
+        r_methods = run_cli(cli._binary, ["--output-format", "json", "client", "--endpoint", ep, "methods"], env=auth_env)
+        assert r_methods.returncode == 0, r_methods.stderr
+        methods = json.loads(r_methods.stdout)["methods"]
+        assert len(methods) == 17
+        method_names = {m["name"] for m in methods}
+        assert {
+            "omf.validate",
+            "omf.capabilities.topic",
+            "omf.capabilities.common_args",
+            "omf.capabilities.inspect",
+            "omf.capabilities.batch",
+            "omf.capabilities.check_args",
+        }.issubset(method_names)
+
+        for proc, payload in [
+            ("/omf.v2.Service/Validate", {"dir": str(fake_trio), "detail": "compact"}),
+            ("/omf.v2.Service/CapabilitiesTopic", {"topic": "long", "dir": str(fake_trio)}),
+            ("/omf.v2.Service/CapabilitiesCommonArgs", {"arg": "-crf", "dir": str(fake_trio)}),
+            ("/omf.v2.Service/CapabilitiesInspect", {"args": ["-c:v", "libx264"], "dir": str(fake_trio)}),
+            ("/omf.v2.Service/CapabilitiesBatch", {"lists": ["encoders"], "dir": str(fake_trio)}),
+            ("/omf.v2.Service/CapabilitiesCheckArgs", {"commands": ["ffmpeg -i in.mp4 -c:v libx264 out.mp4"], "static_only": True, "dir": str(fake_trio)}),
+        ]:
+            r_call = subprocess.run(
+                [str(cli._binary), "client", "--endpoint", ep, "--rpc-codec", "ndjson", "call", proc, "--params", "-"],
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=auth_env,
+                timeout=20,
+                check=False,
+            )
+            assert r_call.returncode == 0, f"{proc} failed: {r_call.stderr}\n{r_call.stdout}"
+            body = json.loads(r_call.stdout)
+            assert body["exit_code"] == 0, f"{proc}: {body}"

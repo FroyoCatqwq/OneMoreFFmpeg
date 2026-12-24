@@ -45,6 +45,7 @@ type ServerConfig struct {
 	DisableHTTP3   bool
 	DisableHTTP2   bool
 	DisableHTTP1   bool
+	AuthToken      string
 	MaxConcurrent  int
 	RequestTimeout time.Duration
 	IdleTimeout    time.Duration
@@ -117,6 +118,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 			return nil, apperrors.New(apperrors.E7005, "cannot disable both HTTP/2 (h2c) and HTTP/1.1 on local IPC listener")
 		}
 	}
+	cfg.AuthToken = strings.TrimSpace(cfg.AuthToken)
 	if cfg.MaxConcurrent <= 0 {
 		cfg.MaxConcurrent = defaultMaxConcurrent
 	}
@@ -285,6 +287,7 @@ func (s *Server) writeReadyFile(bound string) error {
 		Protocols:           protos,
 		DeprecatedProtocols: deprecatedProtocolsFor(protos),
 		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		AuthRequired:        s.cfg.AuthToken != "",
 		TLSFingerprint:      fp,
 		PID:                 os.Getpid(),
 		StartedAt:           time.Now().UTC().Format(time.RFC3339),
@@ -345,6 +348,10 @@ func (s *Server) emitStartupNotices() {
 		_, _ = fmt.Fprintf(s.cfg.Stderr,
 			"DEPRECATION WARNING [OMF-W1009]: HTTP/1.1 RPC transport is deprecated and will be removed in a future release; prefer HTTP/3 (QUIC), HTTP/2, or h2c (pass --disable-http1 to disable HTTP/1.1 now).\n")
 	}
-	_, _ = fmt.Fprintf(s.cfg.Stderr, "one-more-ffmpeg serve ready: endpoint=%s transport=%s protocol=%s http=%s codecs=json,cbor,ndjson\n",
-		bound, s.ep.Kind, ProtocolVersion, strings.Join(protos, ","))
+	authMode := "none"
+	if s.cfg.AuthToken != "" {
+		authMode = "bearer"
+	}
+	_, _ = fmt.Fprintf(s.cfg.Stderr, "one-more-ffmpeg serve ready: endpoint=%s transport=%s protocol=%s http=%s codecs=json,cbor,ndjson auth=%s\n",
+		bound, s.ep.Kind, ProtocolVersion, strings.Join(protos, ","), authMode)
 }

@@ -617,6 +617,7 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 | `--disable-http3` | — | disable UDP/QUIC HTTP/3 listener on https:// server (serve TCP HTTP/2 only) |
 | `--disable-http2` | — | [DEPRECATED] disable HTTP/2 (and h2c) listener (forces deprecated HTTP/1.1; will be removed in a future release) |
 | `--disable-http1` | — | disable deprecated HTTP/1.1 listener (serve HTTP/3 + HTTP/2 or h2c only) |
+| `--auth-token` | — | require Bearer token authentication on /omf.v2.Service/* (prefer env OMF_RPC_TOKEN to avoid shell history exposure) |
 | `--max-concurrent` | `16` | maximum concurrent RPC requests |
 | `--request-timeout` | `60s` | per-request execution timeout (Go duration, e.g. 30s, 2m) |
 | `--idle-timeout` | — | optional auto-shutdown after inactivity (Go duration, e.g. 5m; disabled when empty) |
@@ -631,6 +632,7 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 | `--endpoint` | `local` | server endpoint: local, unix:///path, pipe://name, https://host:port, h3://host:port, quic://host:port, h2c://host:port, or http://host:port (env: OMF_RPC_ENDPOINT) |
 | `--timeout` | `30s` | client request timeout (Go duration, e.g. 10s, 1m) |
 | `--rpc-codec` | `json` | Connect-RPC v2 wire codec: json (default), cbor, or ndjson |
+| `--auth-token` | — | Bearer token sent via Authorization header (prefer env OMF_RPC_TOKEN to avoid shell history exposure) |
 | `--tls-ca` | — | path to PEM CA certificate file to trust for https:// server |
 | `--tls-insecure-skip-verify` | — | skip TLS certificate verification (development self-signed testing only) |
 | `--disable-http3` | — | disable HTTP/3 (QUIC) and connect over TCP HTTP/2 |

@@ -73,7 +73,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 - **独立核心引擎（`internal/engine`）**：抽离 `engine.Service` 接口与 `engine/enginetest` 测试桩，并用 AST 门禁 `architecture_boundary_test.go` 锁定依赖方向，让 CLI、RPC 与 MCP 共享同一套强类型只读探测/预检/诊断引擎。
 - **Connect-RPC v2（`[EXPERIMENTAL]`，`internal/rpc` + `pkg/rpcclient`）**：
-  - 基于 `connectrpc.com/connect/v2` 提供 11 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码，以及 `Accept: application/x-ndjson` 原始逐帧刷盘直出流。
+  - 基于 `connectrpc.com/connect/v2` 提供 17 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始逐帧刷盘直出流，以及可选 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id` 追踪。
   - `https://` 强制 TLS 1.3，服务端双栈监听 QUIC HTTP/3（`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2，并支持严格 `h3://` / `quic://` 与 `h2c://` 端点；本机 IPC 与明文 `http://` 默认优先协商 `h2c`；HTTP/1.1 已标记弃用（`OMF-W1009`，支持 `--disable-http1`）。
   - 服务端聚焦 Windows（Named Pipe + HTTPS/QUIC/h2c）与 Linux（UDS `0600` + HTTPS/QUIC/h2c），已完成 Windows ↔ WSL2 Arch Linux 双向 32 并发 `-race` 风暴实测；macOS 明确定位为客户端专用。
 - **MCP Stdio 服务端（`internal/mcp`，`one-more-ffmpeg mcp serve`）**：

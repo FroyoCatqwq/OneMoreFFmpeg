@@ -1,0 +1,45 @@
+package rpcclient
+
+import (
+	"bytes"
+	"context"
+	jsonv2 "encoding/json/v2"
+	"fmt"
+	"os"
+	"time"
+)
+
+// WaitReadyFile polls path until one-more-ffmpeg serve atomically writes a valid
+// ReadyInfo JSON document with a non-empty Endpoint, or ctx is canceled.
+func WaitReadyFile(ctx context.Context, path string) (ReadyInfo, error) {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		if info, ok := tryReadReadyFile(path); ok {
+			return info, nil
+		}
+		select {
+		case <-ctx.Done():
+			return ReadyInfo{}, fmt.Errorf("waiting for ready file %s: %w", path, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
+
+func tryReadReadyFile(path string) (ReadyInfo, bool) {
+	// #nosec G304 -- caller-specified --ready-file path for managed serve lifecycle
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return ReadyInfo{}, false
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return ReadyInfo{}, false
+	}
+	var info ReadyInfo
+	if err := jsonv2.Unmarshal(trimmed, &info); err != nil || info.Endpoint == "" {
+		return ReadyInfo{}, false
+	}
+	return info, true
+}

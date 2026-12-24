@@ -209,3 +209,42 @@ func TestTransportOptionConflictsAndUnsupportedCodec(t *testing.T) {
 	_, err = rpcclient.New(rpcclient.Config{Endpoint: epHTTP, Codec: "msgpack"})
 	require.Error(t, err)
 }
+
+func TestDecodeHelpersAndAll17Specs(t *testing.T) {
+	catalog := rpcclient.MethodCatalog()
+	require.Len(t, catalog, 17)
+	for _, m := range catalog {
+		s1, ok1 := rpcclient.ResolveSpec(m.Procedure)
+		require.True(t, ok1, m.Procedure)
+		require.Equal(t, m.Procedure, s1.Procedure)
+		s2, ok2 := rpcclient.ResolveSpec(m.Name)
+		require.True(t, ok2, m.Name)
+		require.Equal(t, m.Procedure, s2.Procedure)
+	}
+
+	okRes := &rpcclient.ExecResult{
+		ExitCode: 0,
+		Format:   "json",
+		Payload:  rpcclient.RawPayload(`{"schema":"omf.version/v2","ok":true,"command":"version","data":{"name":"OneMoreFFmpeg","version":"1.4.2"}}`),
+	}
+	got, err := rpcclient.DecodeData[map[string]string](okRes)
+	require.NoError(t, err)
+	require.Equal(t, "1.4.2", got["version"])
+
+	errRes := &rpcclient.ExecResult{
+		ExitCode: 2,
+		Format:   "json",
+		Payload:  rpcclient.RawPayload(`{"schema":"omf.error/v2","ok":false,"command":"validate","error":{"code":"OMF-E7001","message":"bad input","cause":"missing dir"}}`),
+	}
+	_, err = rpcclient.DecodeData[map[string]any](errRes)
+	require.Error(t, err)
+	var ep *rpcclient.ErrorPayload
+	require.ErrorAs(t, err, &ep)
+	require.Equal(t, "OMF-E7001", ep.Code)
+	require.Contains(t, ep.Error(), "missing dir")
+
+	frame, err := rpcclient.DecodeStreamFrame([]byte(`{"type":"meta","seq":1,"schema":"omf.version/v2","command":"version"}`))
+	require.NoError(t, err)
+	require.Equal(t, "meta", frame.Type)
+	require.Equal(t, uint64(1), frame.Seq)
+}

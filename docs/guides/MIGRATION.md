@@ -71,8 +71,8 @@ ffmpeg -version && omf doctor
   - 支持所有 v2 命令的 `json` / `ndjson` / `cbor` / `cbor-seq` 输出与全部三档 `--detail`（默认 `compact`）。
   - 详细语法与排错见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)。
 - **`[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 升级至 Connect-RPC v2（`omf.rpc/v2`，Breaking）**
-  - 原 `v1.4.0-pre5` 的 JSON-RPC 2.0（`omf.rpc/v1`，`/rpc`、`/stream`）已替换为 **Connect-RPC v2**（`/omf.v2.Service/*`，共 11 个 Unary / Server-Streaming Procedure），原生支持 `json` / `cbor` / `ndjson` 三线编码与 `Accept: application/x-ndjson` 原始流式响应。
-  - Windows / Linux 支持本地 IPC（Named Pipe / UDS `0600`，优先 `h2c`）、**TLS 1.3（HTTP/3 → HTTP/2 自动回退，严格 `h3://`/`quic://`）** 与明文 `h2c://`/`http://`（需 `--insecure-http`，无鉴权，禁止公网暴露；HTTP/1.1 已弃用 `OMF-W1009`）；macOS 仅作为 `client` 使用。
+  - 原 `v1.4.0-pre5` 的 JSON-RPC 2.0（`omf.rpc/v1`，`/rpc`、`/stream`）已替换为 **Connect-RPC v2**（`/omf.v2.Service/*`，共 17 个 Unary / Server-Streaming Procedure），原生支持 `json` / `cbor` / `ndjson` 三线编码与 `Accept: application/x-ndjson` 原始流式响应。
+  - Windows / Linux 支持本地 IPC（Named Pipe / UDS `0600`，优先 `h2c`）、**TLS 1.3（HTTP/3 → HTTP/2 自动回退，严格 `h3://`/`quic://`）** 与明文 `h2c://`/`http://`（需 `--insecure-http`，支持 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权，禁止公网裸露；HTTP/1.1 已弃用 `OMF-W1009`）；macOS 仅作为 `client` 使用。
   - 新增公开实验性 Go 客户端包 `pkg/rpcclient`。详情见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)。
 - **可选外部工具**
   - `jq`、`jid` 与 `ripgrep`（`rg`）不再内置下载器；如需使用，请自行安装并加入 `PATH`。

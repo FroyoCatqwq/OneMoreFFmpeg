@@ -168,6 +168,9 @@ func validateSimpleQueryParams(p SimpleQueryParams) error {
 	if err := validateControlFree("detail", p.Detail, 64); err != nil {
 		return err
 	}
+	if err := validateControlFree("cursor", p.Cursor, 256); err != nil {
+		return err
+	}
 	if err := validateControlFree("where", p.Where, maxRPCWhereExprLen); err != nil {
 		return err
 	}
@@ -177,6 +180,8 @@ func validateSimpleQueryParams(p SimpleQueryParams) error {
 func validateCapabilitiesListParams(p CapabilitiesListParams) error {
 	for _, pair := range [][2]string{
 		{"kind", p.Kind},
+		{"match", p.Match},
+		{"flags", p.Flags},
 		{"installation_id", p.InstallationID},
 		{"dir", p.Dir},
 		{"ffmpeg", p.FFmpeg},
@@ -194,15 +199,34 @@ func validateCapabilitiesListParams(p CapabilitiesListParams) error {
 func validatePreflightParams(p PreflightParams) error {
 	for _, pair := range [][2]string{
 		{"scope", p.Scope},
+		{"codec", p.Codec},
 		{"format", p.Format},
 		{"codecs", p.Codecs},
+		{"subtitle_mode", p.SubtitleMode},
+		{"subtitle_format", p.SubtitleFormat},
 		{"installation_id", p.InstallationID},
 		{"dir", p.Dir},
 		{"ffmpeg", p.FFmpeg},
 		{"detail", p.Detail},
+		{"cursor", p.Cursor},
 		{"output_format", p.OutputFormat},
 	} {
 		if err := validateControlFree(pair[0], pair[1], maxRPCParamStrLen); err != nil {
+			return err
+		}
+	}
+	for _, sl := range []struct {
+		name string
+		vals []string
+	}{
+		{"media_types", p.MediaTypes},
+		{"decoders", p.Decoders},
+		{"hwaccels", p.HWAccels},
+		{"filters", p.Filters},
+		{"status_filters", p.StatusFilters},
+		{"tag_filters", p.TagFilters},
+	} {
+		if err := validateStringSlice(sl.name, sl.vals, maxRPCBatchItems, maxRPCParamStrLen); err != nil {
 			return err
 		}
 	}

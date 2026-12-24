@@ -3,9 +3,9 @@
 > **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.2`**）。
 > Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 自动回退，严格 `h3://`/`quic://`）、明文 `h2c://`、JSON/CBOR/NDJSON 三线编码、原始 `Accept: application/x-ndjson` 直出流以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段。
 > **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
-> **安全提示**：当前版本尚未内置身份认证（Token / mTLS），请仅在本机 IPC 或受信任内网环境中使用，切勿直接将明文或未鉴权端口暴露至公网。
+> **安全提示**：支持通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权（跨机/内网暴露时强烈建议同时开启 TLS 1.3 + Bearer Token；切勿直接将明文或未鉴权端口暴露至公网）。
 
-本文提供 OneMoreFFmpeg 网络通信的完整实操手册，涵盖**架构与协议协商、5 种连接拓扑、服务端启动与配置、Connect-RPC v2 底层报文与流式封包、11 个 Procedure 完整接口契约、6 种语言/工具调用实战、安全限流边界与常见排错方案**。
+本文提供 OneMoreFFmpeg 网络通信的完整实操手册，涵盖**架构与协议协商、5 种连接拓扑、服务端启动与配置、Connect-RPC v2 底层报文与流式封包、17 个 Procedure 完整接口契约、6 种语言/工具调用实战、鉴权/限流安全边界与常见排错方案**。
 
 ---
 
@@ -234,6 +234,7 @@ one-more-ffmpeg client --endpoint h2c://127.0.0.1:18080 ping
 | `--disable-http3` | bool | `false` | 关闭 `https://` 上的 UDP/QUIC HTTP/3 监听（等价环境变量 `OMF_DISABLE_HTTP3=1`） |
 | `--disable-http1` | bool | `false` | 立即禁用已弃用的 HTTP/1.1 监听（仅开放 HTTP/3 + HTTP/2 或 `h2c`） |
 | `--disable-http2` | bool | `false` | `[DEPRECATED]` 关闭 HTTP/2（及 `h2c`），强制仅保留已弃用的 HTTP/1.1（将在未来版本移除） |
+| `--auth-token` | string | 空 | 开启 Bearer Token 鉴权（保护 `/omf.v2.Service/*`，推荐改用环境变量 `OMF_RPC_TOKEN` 避免命令历史泄露；`/healthz` 免鉴权） |
 | `--max-concurrent` | int | `16` | 最大并发请求数（信号量限流，超出后排队直至获得槽位或上下文取消） |
 | `--request-timeout` | duration | `60s` | 服务端单次请求执行超时上限（Go duration，如 `30s`、`2m`） |
 | `--idle-timeout` | duration | 空（禁用） | 空闲无活动自动优雅退出时长（如 `5m`），适合按需拉起的桌面端伴随进程 |
@@ -292,8 +293,8 @@ one-more-ffmpeg serve \
 
 - `Access-Control-Allow-Origin: *`
 - `Access-Control-Allow-Methods: GET, POST, OPTIONS`
-- `Access-Control-Allow-Headers: Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding`
-- `Access-Control-Expose-Headers: Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol`
+- `Access-Control-Allow-Headers: Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id`
+- `Access-Control-Expose-Headers: Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-Request-Id`
 
 ### 5.2 Connect Unary 报文规范
 
@@ -372,7 +373,7 @@ one-more-ffmpeg serve \
 
 ---
 
-## 6. 11 个 Connect-RPC v2 Procedure 全量契约
+## 6. 17 个 Connect-RPC v2 Procedure 全量契约
 
 客户端（`one-more-ffmpeg client call` 与 `rpcclient.ResolveSpec`）对每个 Procedure 同时接受 **完整路径**、**短名**（大小写不敏感的简写）与 **点分别名**。
 
@@ -380,14 +381,20 @@ one-more-ffmpeg serve \
 
 | 点分别名 | 短名 | 完整 Connect Procedure 路径 | 类型 | 只读 | 执行路径 |
 |---|---|---|---|---|---|
-| `omf.ping` | `Ping` | `/omf.v2.Service/Ping` | Unary | 是 | 服务端直出元信息 |
-| `omf.methods` | `Methods` | `/omf.v2.Service/Methods` | Unary | 是 | 返回全部 11 个方法目录 |
+| `omf.ping` | `Ping` | `/omf.v2.Service/Ping` | Unary | 是 | 服务端直出元信息（含 `auth_required`） |
+| `omf.methods` | `Methods` | `/omf.v2.Service/Methods` | Unary | 是 | 返回全部 17 个方法目录 |
 | `omf.version` | `Version` | `/omf.v2.Service/Version` | Unary | 是 | 直调 `internal/engine` |
-| `omf.hardware` | `Hardware` | `/omf.v2.Service/Hardware` | Unary | 是 | 直调 `internal/engine` |
-| `omf.detect` | `Detect` | `/omf.v2.Service/Detect` | Unary | 是 | 直调 `internal/engine` |
-| `omf.doctor` | `Doctor` | `/omf.v2.Service/Doctor` | Unary | 是 | 直调 `internal/engine` |
-| `omf.capabilities.list` | `CapabilitiesList` | `/omf.v2.Service/CapabilitiesList` | Unary | 是 | 直调 `internal/engine` |
-| `omf.preflight` | `Preflight` | `/omf.v2.Service/Preflight` | Unary | 是 | 直调 `internal/engine` |
+| `omf.hardware` | `Hardware` | `/omf.v2.Service/Hardware` | Unary | 是 | 直调 `internal/engine`（支持 `include_virtual` / `skip_runtime_probe`） |
+| `omf.detect` | `Detect` | `/omf.v2.Service/Detect` | Unary | 是 | 直调 `internal/engine`（支持 `no_validate`） |
+| `omf.doctor` | `Doctor` | `/omf.v2.Service/Doctor` | Unary | 是 | 直调 `internal/engine`（支持 `strict`） |
+| `omf.validate` | `Validate` | `/omf.v2.Service/Validate` | Unary | 是 | 直调 `internal/engine` 实时三件套校验 |
+| `omf.capabilities.list` | `CapabilitiesList` | `/omf.v2.Service/CapabilitiesList` | Unary | 是 | 直调 `internal/engine`（支持 `match` / `flags` / `refresh` / 分页） |
+| `omf.capabilities.topic` | `CapabilitiesTopic` | `/omf.v2.Service/CapabilitiesTopic` | Unary | 是 | 直调 `internal/engine`（查询编码器/滤镜/复用器帮助主题） |
+| `omf.capabilities.common_args` | `CapabilitiesCommonArgs` | `/omf.v2.Service/CapabilitiesCommonArgs` | Unary | 是 | 直调 `internal/engine`（查询 FFmpeg 常用参数定义与别名） |
+| `omf.capabilities.inspect` | `CapabilitiesInspect` | `/omf.v2.Service/CapabilitiesInspect` | Unary | 是 | 直调 `internal/engine`（解析复合参数与滤镜链） |
+| `omf.capabilities.batch` | `CapabilitiesBatch` | `/omf.v2.Service/CapabilitiesBatch` | Unary | 是 | 直调 `internal/engine`（单请求并发批量查询多项能力） |
+| `omf.capabilities.check_args` | `CapabilitiesCheckArgs` | `/omf.v2.Service/CapabilitiesCheckArgs` | Unary | 是 | 直调 `internal/engine`（静态/短链/可选 `verify_decode` 命令诊断） |
+| `omf.preflight` | `Preflight` | `/omf.v2.Service/Preflight` | Unary | 是 | 直调 `internal/engine`（支持全量过滤与 `scope`/`verify_play`/`skip_hardware`） |
 | `omf.preflight.stream` | `PreflightStream` | `/omf.v2.Service/PreflightStream` | Server Stream | 是 | 直调 `internal/engine` 流式推帧 |
 | `omf.exec` | `Exec` | `/omf.v2.Service/Exec` | Unary | 否 | 引擎直调或进程内 CLI 管线 |
 | `omf.exec.stream` | `ExecStream` | `/omf.v2.Service/ExecStream` | Server Stream | 否 | 进程内 CLI NDJSON 逐帧推送 |
@@ -596,6 +603,7 @@ Connect-Protocol-Version: 1
 | `--endpoint` | `local` | 服务端端点（未显式传参时回退读取 `OMF_RPC_ENDPOINT`） |
 | `--timeout` | `30s` | 客户端总请求超时（Go duration） |
 | `--rpc-codec` | `json` | Connect-RPC v2 线编码：`json`（默认）、`cbor` 或 `ndjson`（已与 `preflight --codec` 彻底隔离） |
+| `--auth-token` | 空 | Bearer Token（回退读取 `OMF_RPC_TOKEN`，推荐通过环境变量传递） |
 | `--tls-ca` | 空 | 信任的自定义/自签 PEM CA 证书路径 |
 | `--tls-insecure-skip-verify` | `false` | 跳过证书校验（仅限本地临时自签调试） |
 | `--disable-http3` | `false` | 禁用 QUIC HTTP/3，直接走 TCP HTTP/2 |
@@ -615,7 +623,7 @@ Connect-Protocol-Version: 1
 one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem ping
 one-more-ffmpeg --output-format json client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem ping
 
-# 2) 列出服务端全部 11 个 Procedure
+# 2) 列出服务端全部 17 个 Procedure
 one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem methods
 
 # 3) 使用 CBOR 线编码直接调用强类型 Procedure（支持短名、点分别名、完整路径；支持实验性 ndjson）
@@ -941,7 +949,9 @@ $res.payload | ConvertTo-Json -Depth 6
 
 ### 8.1 安全策略与反向代理建议
 
-- **无内置鉴权**：当前实验阶段不提供 Bearer Token 或 mTLS；如需跨不可信网络访问，请在前端放置 **Caddy / Nginx / Tailscale** 提供 TLS 终止与鉴权（例如 Basic Auth / Bearer Token / mTLS），并将 OneMoreFFmpeg `serve` 仅绑定在 `127.0.0.1` 或本机 UDS。
+- **可选 Bearer Token 鉴权与请求追踪**：
+    - 通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间（`subtle.ConstantTimeCompare`）Bearer 鉴权，自动保护全部 `/omf.v2.Service/*`（包括 Connect Unary/Streaming 与原始 `Accept: application/x-ndjson`），未授权统一返回 `401 Unauthorized` + `WWW-Authenticate: Bearer realm="omf.rpc/v2"`；`GET/HEAD /healthz` 保持免鉴权便于探活。
+    - 全请求支持 `X-Request-Id` 透传或自动生成，便于跨进程/跨机器日志关联；公网/多租户场景仍建议前置 **Caddy / Nginx / Tailscale** 提供 TLS 终止与 mTLS/细粒度访问控制。
 - **防命令注入与滥用**：
     - `Exec` / `ExecStream` 仅开放**只读查询白名单**（`version`/`detect`/`validate`/`capabilities`/`hardware`/`preflight`/`doctor`），禁止 `install`/`uninstall`/`upgrade`/`update`/`download`/`env`/`journal`/`provider`/`completion` 以及递归 `serve`/`client` 和前导标志绕过。
     - 禁止单/双横杠危险标志（`--output-file`/`-output-file`/`--output`/`--cache-dir`/`--proxy`/`--github-mirror`/`--scan`/`--roots`/`--recursive`/`--help`/`--usage`/`--generate-shell-completion`）与控制字符（NUL/CR/LF）。
@@ -957,6 +967,7 @@ $res.payload | ConvertTo-Json -Depth 6
 | 环境变量 | 适用角色 | 说明 |
 |---|---|---|
 | `OMF_RPC_ENDPOINT` | `client` | 未显式传 `--endpoint` 时的默认目标端点 |
+| `OMF_RPC_TOKEN` | `serve` & `client` | 可选 Bearer 鉴权令牌（等价 `--auth-token`，推荐用环境变量传递避免进入命令历史） |
 | `OMF_INSECURE_HTTP` | `serve` | 设为 `1`/`true` 等价于 `--insecure-http` |
 | `OMF_DISABLE_HTTP3` | `serve` & `client` | 设为 `1`/`true` 禁用 UDP/QUIC HTTP/3，直接走 TCP HTTP/2 → HTTP/1.1 |
 | `QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING` | `serve` & `client` | `pkg/rpcclient` 默认自动设为 `true` 以静默 Linux/容器 UDP 缓冲区告警 |

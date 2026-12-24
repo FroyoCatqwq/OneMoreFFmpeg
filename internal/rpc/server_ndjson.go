@@ -161,6 +161,15 @@ func (s *Server) dispatchRawNDJSON(ctx context.Context, path string, trimmed []b
 		res, err := s.invokeSimpleQuery(ctx, cmdName, p)
 		return emitExecResultOrErr(res, err, sendFrame)
 
+	case rpcclient.SpecValidate.Procedure:
+		var p ValidateParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeValidate(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
 	case rpcclient.SpecCapabilitiesList.Procedure:
 		var p CapabilitiesListParams
 		if err := decodeOptionalJSON(trimmed, &p); err != nil {
@@ -168,6 +177,51 @@ func (s *Server) dispatchRawNDJSON(ctx context.Context, path string, trimmed []b
 		}
 		p.OutputFormat = "ndjson"
 		res, err := s.invokeCapabilitiesList(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
+	case rpcclient.SpecCapabilitiesTopic.Procedure:
+		var p CapabilitiesTopicParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeCapabilitiesTopic(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
+	case rpcclient.SpecCapabilitiesCommonArgs.Procedure:
+		var p CapabilitiesCommonArgsParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeCapabilitiesCommonArgs(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
+	case rpcclient.SpecCapabilitiesInspect.Procedure:
+		var p CapabilitiesInspectParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeCapabilitiesInspect(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
+	case rpcclient.SpecCapabilitiesBatch.Procedure:
+		var p CapabilitiesBatchParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeCapabilitiesBatch(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
+	case rpcclient.SpecCapabilitiesCheckArgs.Procedure:
+		var p CapabilitiesCheckArgsParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeCapabilitiesCheckArgs(ctx, p)
 		return emitExecResultOrErr(res, err, sendFrame)
 
 	case rpcclient.SpecPreflight.Procedure:

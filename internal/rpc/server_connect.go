@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
+	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
 
@@ -40,8 +41,26 @@ func (s *Server) newConnectServer() *connect.Server {
 		registerUnary(rpcclient.SpecDoctor, s, func(ctx context.Context, req *SimpleQueryParams) (*ExecResult, error) {
 			return s.invokeSimpleQuery(ctx, "doctor", *req)
 		}),
+		registerUnary(rpcclient.SpecValidate, s, func(ctx context.Context, req *ValidateParams) (*ExecResult, error) {
+			return s.invokeValidate(ctx, *req)
+		}),
 		registerUnary(rpcclient.SpecCapabilitiesList, s, func(ctx context.Context, req *CapabilitiesListParams) (*ExecResult, error) {
 			return s.invokeCapabilitiesList(ctx, *req)
+		}),
+		registerUnary(rpcclient.SpecCapabilitiesTopic, s, func(ctx context.Context, req *CapabilitiesTopicParams) (*ExecResult, error) {
+			return s.invokeCapabilitiesTopic(ctx, *req)
+		}),
+		registerUnary(rpcclient.SpecCapabilitiesCommonArgs, s, func(ctx context.Context, req *CapabilitiesCommonArgsParams) (*ExecResult, error) {
+			return s.invokeCapabilitiesCommonArgs(ctx, *req)
+		}),
+		registerUnary(rpcclient.SpecCapabilitiesInspect, s, func(ctx context.Context, req *CapabilitiesInspectParams) (*ExecResult, error) {
+			return s.invokeCapabilitiesInspect(ctx, *req)
+		}),
+		registerUnary(rpcclient.SpecCapabilitiesBatch, s, func(ctx context.Context, req *CapabilitiesBatchParams) (*ExecResult, error) {
+			return s.invokeCapabilitiesBatch(ctx, *req)
+		}),
+		registerUnary(rpcclient.SpecCapabilitiesCheckArgs, s, func(ctx context.Context, req *CapabilitiesCheckArgsParams) (*ExecResult, error) {
+			return s.invokeCapabilitiesCheckArgs(ctx, *req)
 		}),
 		registerUnary(rpcclient.SpecPreflight, s, func(ctx context.Context, req *PreflightParams) (*ExecResult, error) {
 			return s.invokePreflight(ctx, *req)
@@ -126,19 +145,65 @@ func (s *Server) invokeSimpleQuery(ctx context.Context, cmdName string, p Simple
 	if err != nil {
 		return nil, err
 	}
-	if _, fn, ok := s.tryResolveEngineNativeQuery([]string{cmdName}, p.NoCache); ok {
-		return s.executeEngineQuery(ctx, engineRenderParams{
-			Command: cmdName,
-			Format:  format,
-			Detail:  p.Detail,
-			Where:   p.Where,
-		}, fn)
+	if s.cfg.Engine != nil {
+		var fn func(context.Context) (any, error)
+		switch cmdName {
+		case "version":
+			fn = func(execCtx context.Context) (any, error) { return s.cfg.Engine.Version(execCtx) }
+		case "hardware":
+			fn = func(execCtx context.Context) (any, error) {
+				return s.cfg.Engine.Hardware(execCtx, engine.HardwareRequest{
+					IncludeVirtual:   p.IncludeVirtual,
+					SkipRuntimeProbe: p.SkipRuntimeProbe,
+				})
+			}
+		case "detect":
+			fn = func(execCtx context.Context) (any, error) {
+				return s.cfg.Engine.Detect(execCtx, engine.DetectRequest{
+					Options: appdetect.Options{NoCache: p.NoCache, NoValidate: p.NoValidate},
+				})
+			}
+		case "doctor":
+			fn = func(execCtx context.Context) (any, error) {
+				return s.cfg.Engine.Doctor(execCtx, engine.DoctorRequest{Strict: p.Strict})
+			}
+		}
+		if fn != nil {
+			return s.executeEngineQuery(ctx, engineRenderParams{
+				Command: cmdName,
+				Format:  format,
+				Detail:  p.Detail,
+				Where:   p.Where,
+				Limit:   p.Limit,
+				Cursor:  p.Cursor,
+			}, fn)
+		}
+	}
+	args := []string{cmdName}
+	switch cmdName {
+	case "hardware":
+		if p.IncludeVirtual {
+			args = append(args, "--include-virtual")
+		}
+		if p.SkipRuntimeProbe {
+			args = append(args, "--no-runtime-probe")
+		}
+	case "detect":
+		if p.NoValidate {
+			args = append(args, "--no-validate")
+		}
+	case "doctor":
+		if p.Strict {
+			args = append(args, "--strict")
+		}
 	}
 	return s.executeCommand(ctx, ExecParams{
-		Args:         []string{cmdName},
+		Args:         args,
 		OutputFormat: format,
 		Detail:       p.Detail,
 		Where:        p.Where,
+		Limit:        p.Limit,
+		Cursor:       p.Cursor,
 		NoCache:      p.NoCache,
 	})
 }
@@ -153,13 +218,7 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 	}
 	if s.cfg.Engine != nil {
 		kind := strings.TrimSpace(p.Kind)
-		target := engine.TargetSpec{
-			InstallationID: strings.TrimSpace(p.InstallationID),
-			Dir:            strings.TrimSpace(p.Dir),
-			FFmpegPath:     strings.TrimSpace(p.FFmpeg),
-			RequireUsable:  true,
-			CommandLabel:   "capabilities",
-		}
+		target := targetSpecFromRPC(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities")
 		if kind == "" {
 			return s.executeEngineQuery(ctx, engineRenderParams{
 				Command: "capabilities",
@@ -171,6 +230,7 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 			}, func(execCtx context.Context) (any, error) {
 				return s.cfg.Engine.CapabilitiesAll(execCtx, engine.CapabilitiesRequest{
 					Target:  target,
+					Refresh: p.Refresh,
 					NoCache: p.NoCache,
 				})
 			})
@@ -187,9 +247,12 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 			return s.cfg.Engine.CapabilitiesList(execCtx, engine.CapabilitiesListRequest{
 				Base: engine.CapabilitiesRequest{
 					Target:  target,
+					Refresh: p.Refresh,
 					NoCache: p.NoCache,
 				},
-				Kind: kind,
+				Kind:        kind,
+				Match:       strings.TrimSpace(p.Match),
+				FlagsFilter: strings.TrimSpace(p.Flags),
 			})
 		})
 	}
@@ -197,15 +260,16 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 	if kind := strings.TrimSpace(p.Kind); kind != "" {
 		args = append(args, kind)
 	}
-	if id := strings.TrimSpace(p.InstallationID); id != "" {
-		args = append(args, "--installation-id", id)
+	if m := strings.TrimSpace(p.Match); m != "" {
+		args = append(args, "--match", m)
 	}
-	if p.Dir != "" {
-		args = append(args, "--dir", p.Dir)
+	if fl := strings.TrimSpace(p.Flags); fl != "" {
+		args = append(args, "--flags", fl)
 	}
-	if p.FFmpeg != "" {
-		args = append(args, "--ffmpeg", p.FFmpeg)
+	if p.Refresh {
+		args = append(args, "--refresh")
 	}
+	args = appendTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
 	})
@@ -225,67 +289,16 @@ func (s *Server) invokePreflight(ctx context.Context, p PreflightParams) (*ExecR
 			Format:  format,
 			Detail:  p.Detail,
 			Where:   p.Where,
+			Limit:   p.Limit,
+			Cursor:  p.Cursor,
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.Preflight(execCtx, preflightRequestFromParams(p))
 		})
 	}
 	args := preflightCLIArgs(p)
 	return s.executeCommand(ctx, ExecParams{
-		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
+		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
 	})
-}
-
-func preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
-	var codecs []string
-	for part := range strings.SplitSeq(p.Codecs, ",") {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			codecs = append(codecs, trimmed)
-		}
-	}
-	return engine.PreflightRequest{
-		Target: engine.TargetSpec{
-			InstallationID: strings.TrimSpace(p.InstallationID),
-			Dir:            strings.TrimSpace(p.Dir),
-			FFmpegPath:     strings.TrimSpace(p.FFmpeg),
-			RequireUsable:  true,
-			CommandLabel:   "preflight",
-		},
-		All:     p.All,
-		Scope:   strings.TrimSpace(p.Scope),
-		Format:  strings.TrimSpace(p.Format),
-		Codecs:  codecs,
-		Input:   strings.TrimSpace(p.Input),
-		NoCache: p.NoCache,
-	}
-}
-
-func preflightCLIArgs(p PreflightParams) []string {
-	args := []string{"preflight"}
-	if p.All {
-		args = append(args, "--all")
-	}
-	if scope := strings.TrimSpace(p.Scope); scope != "" {
-		args = append(args, "--scope", scope)
-	}
-	if p.Format != "" {
-		args = append(args, "--format", p.Format)
-	}
-	if p.Codecs != "" {
-		args = append(args, "--codecs", p.Codecs)
-	}
-	if p.Input != "" {
-		args = append(args, "--input", p.Input)
-	}
-	if id := strings.TrimSpace(p.InstallationID); id != "" {
-		args = append(args, "--installation-id", id)
-	}
-	if p.Dir != "" {
-		args = append(args, "--dir", p.Dir)
-	}
-	if p.FFmpeg != "" {
-		args = append(args, "--ffmpeg", p.FFmpeg)
-	}
-	return args
 }
 
 func (s *Server) buildCLIArgs(p ExecParams, defaultFormat string) ([]string, string, error) {

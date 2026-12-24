@@ -40,7 +40,7 @@ var takesValue = map[string]bool{
 	"--listen": true, "--max-concurrent": true,
 	"--request-timeout": true, "--idle-timeout": true, "--ready-file": true,
 	"--tls-cert": true, "--tls-key": true, "--tls-ca-out": true, "--tls-ca": true,
-	"--endpoint": true, "--rpc-codec": true, "--params": true, "--params-file": true,
+	"--endpoint": true, "--rpc-codec": true, "--auth-token": true, "--params": true, "--params-file": true,
 }
 
 func isHelpToken(arg string) bool {

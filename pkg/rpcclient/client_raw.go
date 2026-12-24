@@ -60,8 +60,20 @@ func newRequestTarget(spec connect.Spec) any {
 		return &MethodsRequest{}
 	case SpecVersion.Procedure, SpecHardware.Procedure, SpecDetect.Procedure, SpecDoctor.Procedure:
 		return &SimpleQueryParams{}
+	case SpecValidate.Procedure:
+		return &ValidateParams{}
 	case SpecCapabilitiesList.Procedure:
 		return &CapabilitiesListParams{}
+	case SpecCapabilitiesTopic.Procedure:
+		return &CapabilitiesTopicParams{}
+	case SpecCapabilitiesCommonArgs.Procedure:
+		return &CapabilitiesCommonArgsParams{}
+	case SpecCapabilitiesInspect.Procedure:
+		return &CapabilitiesInspectParams{}
+	case SpecCapabilitiesBatch.Procedure:
+		return &CapabilitiesBatchParams{}
+	case SpecCapabilitiesCheckArgs.Procedure:
+		return &CapabilitiesCheckArgsParams{}
 	case SpecPreflight.Procedure:
 		return &PreflightParams{}
 	case SpecExec.Procedure:
@@ -81,7 +93,13 @@ func newResponseTarget(spec connect.Spec) any {
 		SpecHardware.Procedure,
 		SpecDetect.Procedure,
 		SpecDoctor.Procedure,
+		SpecValidate.Procedure,
 		SpecCapabilitiesList.Procedure,
+		SpecCapabilitiesTopic.Procedure,
+		SpecCapabilitiesCommonArgs.Procedure,
+		SpecCapabilitiesInspect.Procedure,
+		SpecCapabilitiesBatch.Procedure,
+		SpecCapabilitiesCheckArgs.Procedure,
 		SpecPreflight.Procedure,
 		SpecExec.Procedure:
 		return &ExecResult{}

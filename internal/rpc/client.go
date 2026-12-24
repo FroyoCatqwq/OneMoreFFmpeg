@@ -31,6 +31,9 @@ type ClientConfig struct {
 	DisableHTTP3       bool
 	DisableHTTP2       bool
 	DisableHTTP1       bool
+	AuthToken          string
+	Headers            map[string]string
+	OnDeprecation      func(proto, warning string)
 	MaxRetries         int
 	RetryDelay         time.Duration
 }
@@ -55,6 +58,9 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 		DisableHTTP3:       cfg.DisableHTTP3,
 		DisableHTTP2:       cfg.DisableHTTP2,
 		DisableHTTP1:       cfg.DisableHTTP1,
+		AuthToken:          cfg.AuthToken,
+		Headers:            cfg.Headers,
+		OnDeprecation:      cfg.OnDeprecation,
 		MaxRetries:         cfg.MaxRetries,
 		RetryDelay:         cfg.RetryDelay,
 	})
@@ -114,8 +120,38 @@ func (c *Client) Doctor(ctx context.Context, p SimpleQueryParams) (*ExecResult, 
 	return res, wrapClientErr(err)
 }
 
+func (c *Client) Validate(ctx context.Context, p ValidateParams) (*ExecResult, error) {
+	res, err := c.inner.Validate(ctx, p)
+	return res, wrapClientErr(err)
+}
+
 func (c *Client) CapabilitiesList(ctx context.Context, p CapabilitiesListParams) (*ExecResult, error) {
 	res, err := c.inner.CapabilitiesList(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) CapabilitiesTopic(ctx context.Context, p CapabilitiesTopicParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesTopic(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) CapabilitiesCommonArgs(ctx context.Context, p CapabilitiesCommonArgsParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesCommonArgs(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) CapabilitiesInspect(ctx context.Context, p CapabilitiesInspectParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesInspect(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) CapabilitiesBatch(ctx context.Context, p CapabilitiesBatchParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesBatch(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) CapabilitiesCheckArgs(ctx context.Context, p CapabilitiesCheckArgsParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesCheckArgs(ctx, p)
 	return res, wrapClientErr(err)
 }
 
@@ -155,6 +191,23 @@ func (c *Client) PreflightStream(ctx context.Context, p PreflightParams) iter.Se
 			}
 		}
 	}
+}
+
+func (c *Client) StreamRawNDJSON(ctx context.Context, method string, params any) iter.Seq2[[]byte, error] {
+	return func(yield func([]byte, error) bool) {
+		for line, err := range c.inner.StreamRawNDJSON(ctx, method, params) {
+			if !yield(line, wrapClientErr(err)) {
+				return
+			}
+		}
+	}
+}
+
+func (c *Client) LastDeprecationWarning() string {
+	if c.inner == nil {
+		return ""
+	}
+	return c.inner.LastDeprecationWarning()
 }
 
 func wrapClientErr(err error) error {

@@ -40,8 +40,38 @@ var (
 		StreamType:       connect.StreamTypeUnary,
 		IdempotencyLevel: connect.IdempotencyNoSideEffects,
 	}
+	SpecValidate = connect.Spec{
+		Procedure:        ServicePrefix + "Validate",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
 	SpecCapabilitiesList = connect.Spec{
 		Procedure:        ServicePrefix + "CapabilitiesList",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
+	SpecCapabilitiesTopic = connect.Spec{
+		Procedure:        ServicePrefix + "CapabilitiesTopic",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
+	SpecCapabilitiesCommonArgs = connect.Spec{
+		Procedure:        ServicePrefix + "CapabilitiesCommonArgs",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
+	SpecCapabilitiesInspect = connect.Spec{
+		Procedure:        ServicePrefix + "CapabilitiesInspect",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
+	SpecCapabilitiesBatch = connect.Spec{
+		Procedure:        ServicePrefix + "CapabilitiesBatch",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
+	SpecCapabilitiesCheckArgs = connect.Spec{
+		Procedure:        ServicePrefix + "CapabilitiesCheckArgs",
 		StreamType:       connect.StreamTypeUnary,
 		IdempotencyLevel: connect.IdempotencyNoSideEffects,
 	}
@@ -84,8 +114,20 @@ func ResolveSpec(nameOrProcedure string) (connect.Spec, bool) {
 		return SpecDetect, true
 	case SpecDoctor.Procedure, "Doctor", "doctor", "omf.doctor":
 		return SpecDoctor, true
+	case SpecValidate.Procedure, "Validate", "validate", "omf.validate":
+		return SpecValidate, true
 	case SpecCapabilitiesList.Procedure, "CapabilitiesList", "capabilities.list", "omf.capabilities.list":
 		return SpecCapabilitiesList, true
+	case SpecCapabilitiesTopic.Procedure, "CapabilitiesTopic", "capabilities.topic", "omf.capabilities.topic":
+		return SpecCapabilitiesTopic, true
+	case SpecCapabilitiesCommonArgs.Procedure, "CapabilitiesCommonArgs", "capabilities.common_args", "capabilities.common-args", "omf.capabilities.common_args":
+		return SpecCapabilitiesCommonArgs, true
+	case SpecCapabilitiesInspect.Procedure, "CapabilitiesInspect", "capabilities.inspect", "omf.capabilities.inspect":
+		return SpecCapabilitiesInspect, true
+	case SpecCapabilitiesBatch.Procedure, "CapabilitiesBatch", "capabilities.batch", "omf.capabilities.batch":
+		return SpecCapabilitiesBatch, true
+	case SpecCapabilitiesCheckArgs.Procedure, "CapabilitiesCheckArgs", "capabilities.check_args", "capabilities.check-args", "omf.capabilities.check_args":
+		return SpecCapabilitiesCheckArgs, true
 	case SpecPreflight.Procedure, "Preflight", "preflight", "omf.preflight":
 		return SpecPreflight, true
 	case SpecExec.Procedure, "Exec", "exec", "omf.exec":
@@ -113,7 +155,13 @@ func MethodCatalog() []MethodInfo {
 		{Name: "omf.hardware", Procedure: SpecHardware.Procedure, Description: "Query detected CPU/GPU/RAM hardware profile", ReadOnly: true},
 		{Name: "omf.detect", Procedure: SpecDetect.Procedure, Description: "Discover installed FFmpeg builds", ReadOnly: true},
 		{Name: "omf.doctor", Procedure: SpecDoctor.Procedure, Description: "Run environment and installation health diagnostics", ReadOnly: true},
+		{Name: "omf.validate", Procedure: SpecValidate.Procedure, Description: "Validate an FFmpeg/ffprobe/ffplay installation in real time", ReadOnly: true},
 		{Name: "omf.capabilities.list", Procedure: SpecCapabilitiesList.Procedure, Description: "Query FFmpeg capability list (encoders, decoders, filters, etc.)", ReadOnly: true},
+		{Name: "omf.capabilities.topic", Procedure: SpecCapabilitiesTopic.Procedure, Description: "Query FFmpeg help topic or common option documentation", ReadOnly: true},
+		{Name: "omf.capabilities.common_args", Procedure: SpecCapabilitiesCommonArgs.Procedure, Description: "Look up FFmpeg CLI argument definitions and aliases", ReadOnly: true},
+		{Name: "omf.capabilities.inspect", Procedure: SpecCapabilitiesInspect.Procedure, Description: "Inspect compound FFmpeg argument expressions and filter chains", ReadOnly: true},
+		{Name: "omf.capabilities.batch", Procedure: SpecCapabilitiesBatch.Procedure, Description: "Execute multiple FFmpeg capability queries concurrently", ReadOnly: true},
+		{Name: "omf.capabilities.check_args", Procedure: SpecCapabilitiesCheckArgs.Procedure, Description: "Validate FFmpeg command lines (static, dry-run, and optional decode round-trip)", ReadOnly: true},
 		{Name: "omf.preflight", Procedure: SpecPreflight.Procedure, Description: "Run FFmpeg preflight compatibility checks", ReadOnly: true},
 		{Name: "omf.preflight.stream", Procedure: SpecPreflightStream.Procedure, Description: "Server-stream FFmpeg preflight checks and format probes", ReadOnly: true, Streaming: true},
 	}

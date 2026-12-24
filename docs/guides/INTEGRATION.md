@@ -70,11 +70,12 @@ update --output-format json --detail full                                   # 5.
 - **线编码、原始 NDJSON 流与容错**：
   - 原生支持 `json`（默认）、`cbor`（`--rpc-codec cbor`）与 `ndjson`（`--rpc-codec ndjson`）三种 Connect-RPC v2 线编码，支持 `gzip` 压缩与 `failsafe-go` 幂等重试；
   - 对非 Connect 流式 POST 请求携带 `Accept: application/x-ndjson` 可直接接收逐行刷盘的原始 `omf.stream/v2` NDJSON 流（支持 `Content-Encoding: gzip` 与 `Connect-Timeout-Ms`）。
-- **开放访问与安全提醒**：
-  - 当前版本**无鉴权**，并开启 Connect 标准 CORS 头，允许任意外部客户端或跨机器访问。
-  - **切勿将无鉴权服务直接暴露在公网上**（Token / mTLS 鉴权将在后续版本补充）。
+- **鉴权、追踪与安全提醒**：
+  - 支持通过 `--auth-token` / `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权与 `X-Request-Id` 请求追踪，并开启 Connect 标准 CORS 头；
+  - 跨不可信网络部署请务必启用 TLS 1.3 + Bearer Token 或前置反向代理，**切勿将未鉴权或明文端口直接暴露在公网上**。
 - **平台边界**：
   - `serve` 仅支持 Windows 与 Linux；macOS 仅作为 `client` 使用（在 macOS 执行 `serve` 返回 `OMF-E1001`）。
-- **核心端点**：
-  - `GET /healthz`：健康检查与协议清单。
-  - `POST /omf.v2.Service/*`：11 个 Connect-RPC v2 Procedure（9 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`/`Doctor`/`CapabilitiesList`/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`）。
+- **核心端点与 SDK**：
+  - `GET /healthz`：免鉴权健康检查、协议清单与 `auth_required` 状态。
+  - `POST /omf.v2.Service/*`：17 个 Connect-RPC v2 Procedure（15 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`/`Doctor`/`Validate`/`CapabilitiesList`/`CapabilitiesTopic`/`CapabilitiesCommonArgs`/`CapabilitiesInspect`/`CapabilitiesBatch`/`CapabilitiesCheckArgs`/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`）。
+  - 公开 Go 客户端包 `pkg/rpcclient` 内置 `WaitReadyFile`、泛型 `DecodeData[T]` / `DecodeEnvelope[T]` / `DecodeStreamFrame`、`StreamRawNDJSON`、`AuthToken` 与 `OnDeprecation` 回调。

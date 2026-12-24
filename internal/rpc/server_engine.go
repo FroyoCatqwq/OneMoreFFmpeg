@@ -206,6 +206,8 @@ func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send fu
 			Args:    preflightCLIArgs(p),
 			Detail:  p.Detail,
 			Where:   p.Where,
+			Limit:   p.Limit,
+			Cursor:  p.Cursor,
 			NoCache: p.NoCache,
 		}, send)
 	}
@@ -223,6 +225,8 @@ func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send fu
 		Detail:    p.Detail,
 		DetailSet: strings.TrimSpace(p.Detail) != "",
 		Where:     p.Where,
+		Limit:     p.Limit,
+		Cursor:    p.Cursor,
 	})
 }
 
