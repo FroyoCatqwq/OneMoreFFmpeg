@@ -329,8 +329,9 @@ var commandUsageSections = map[string]string{
       client exec [--stream] -- <args...>                      Execute a read-only OneMoreFFmpeg command remotely (unary or server-streaming)`,
 	"mcp": `  one-more-ffmpeg mcp serve [--request-timeout 60s]
       [EXPERIMENTAL] Run a strictly read-only Model Context Protocol (MCP) server over stdio (JSON-RPC 2.0 NDJSON).
-      Tools: ffmpeg_detect, ffmpeg_hardware_profile, ffmpeg_doctor, ffmpeg_capabilities_list,
-             ffmpeg_capabilities_topic, ffmpeg_capabilities_check_args, ffmpeg_preflight.
+      Tools (12): ffmpeg_version, ffmpeg_detect, ffmpeg_validate, ffmpeg_hardware_profile, ffmpeg_doctor,
+                  ffmpeg_capabilities_list, ffmpeg_capabilities_topic, ffmpeg_capabilities_common_args,
+                  ffmpeg_capabilities_inspect, ffmpeg_capabilities_batch, ffmpeg_capabilities_check_args, ffmpeg_preflight.
       Stdout is reserved exclusively for MCP JSON-RPC frames; all optional debug logs go to stderr.`,
 	"mcp serve": `  one-more-ffmpeg mcp serve [--request-timeout 60s]
       [EXPERIMENTAL] Start the read-only MCP stdio server for AI assistants (Claude Desktop, Cursor, Antigravity, etc.).

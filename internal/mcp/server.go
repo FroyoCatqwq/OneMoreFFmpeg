@@ -22,7 +22,7 @@ import (
 const (
 	defaultRequestTimeout = 60 * time.Second
 
-	serverInstructions = "OneMoreFFmpeg read-only MCP server for FFmpeg installation discovery, host hardware/GPU profiling, diagnostics, capability lookup, command dry-run validation, and short-chain preflight probing. All tools are strictly read-only and never install, uninstall, modify PATH/environment, or write outside temporary probe directories. Tool outputs use OneMoreFFmpeg Data Contract v2 (omf.*/v2) and default to detail='compact' to conserve context tokens; pass detail='standard' or 'full', or use match/flags/where/limit/cursor to narrow large lists."
+	serverInstructions = "OneMoreFFmpeg read-only MCP server exposing 12 strictly read-only tools for CLI version info, FFmpeg installation discovery & real-time trio validation, host hardware/GPU profiling, environment diagnostics, capability listing/topic/common-args/inspect/batch lookup, sandboxed command validation (with optional decode round-trip verification), and short-chain preflight probing. All tools never install, uninstall, modify PATH/environment, or write outside temporary probe directories. Tool outputs use OneMoreFFmpeg Data Contract v2 (omf.*/v2) and default to detail='compact' to conserve context tokens; pass detail='standard' or 'full', or use match/flags/where/limit/cursor to narrow large lists."
 )
 
 // Config configures a read-only OneMoreFFmpeg MCP server instance.
@@ -43,7 +43,7 @@ type Server struct {
 	maxLineLength  int
 }
 
-// NewServer constructs a read-only MCP server with all 7 read-only FFmpeg tools
+// NewServer constructs a read-only MCP server with all 12 read-only FFmpeg tools
 // registered.
 func NewServer(cfg Config) (*Server, error) {
 	eng := cfg.Engine
@@ -84,6 +84,7 @@ func NewServer(cfg Config) (*Server, error) {
 	}
 	srv.registerCoreTools()
 	srv.registerCapabilitiesTools()
+	srv.registerCapabilitiesExtendedTools()
 	srv.registerPreflightTools()
 	return srv, nil
 }

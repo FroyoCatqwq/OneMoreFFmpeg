@@ -82,17 +82,22 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
 
 ## 4. AI 代理集成：MCP Stdio（`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，通过 stdio 暴露 7 个严格只读工具（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存）：
+`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，通过 stdio 暴露 12 个严格只读工具（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存）：
 
 | 工具名 | 能力说明 |
 |---|---|
-| `ffmpeg_detect` | 发现并校验本机 FFmpeg 三件套 |
+| `ffmpeg_version` | 查询 OneMoreFFmpeg 版本、Go 工具链与运行平台元数据 |
+| `ffmpeg_detect` | 发现并校验本机 FFmpeg 三件套（支持 `no_cache`） |
+| `ffmpeg_validate` | 实时校验指定或自动发现的 FFmpeg 三件套健康度 |
 | `ffmpeg_hardware_profile` | 获取零 CGO 本机 CPU/GPU 硬件画像 |
 | `ffmpeg_doctor` | 运行本机 FFmpeg 与数据目录健康检查 |
-| `ffmpeg_capabilities_list` | 查询 15 类能力列表（支持关键字与标志过滤） |
+| `ffmpeg_capabilities_list` | 查询 15 类能力列表（支持关键字、标志与分页过滤） |
 | `ffmpeg_capabilities_topic` | 查询指定编码器/滤镜/复用器/协议帮助 |
-| `ffmpeg_capabilities_check_args` | 静态诊断 FFmpeg 命令行与滤镜链 |
-| `ffmpeg_preflight` | 执行短链实测预检并验证输出可播性 |
+| `ffmpeg_capabilities_common_args` | 查询 FFmpeg 常用参数定义、流限定符与别名 |
+| `ffmpeg_capabilities_inspect` | 解析复合 FFmpeg 参数与滤镜链表达式 |
+| `ffmpeg_capabilities_batch` | 单次并发批量查询最多 32 项能力（lists/topics/options/common_args/inspect/all） |
+| `ffmpeg_capabilities_check_args` | 静态 + 短链 + 可选 `verify_decode` 诊断 FFmpeg 命令行 |
+| `ffmpeg_preflight` | 执行短链实测预检并验证输出可播性（默认 `scope="auto"`） |
 
 在任意支持 MCP Stdio 的客户端配置中填入：
 

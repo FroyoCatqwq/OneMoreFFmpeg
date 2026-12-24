@@ -12,11 +12,16 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 EXPECTED_TOOLS = {
+    "ffmpeg_version",
     "ffmpeg_detect",
+    "ffmpeg_validate",
     "ffmpeg_hardware_profile",
     "ffmpeg_doctor",
     "ffmpeg_capabilities_list",
     "ffmpeg_capabilities_topic",
+    "ffmpeg_capabilities_common_args",
+    "ffmpeg_capabilities_inspect",
+    "ffmpeg_capabilities_batch",
     "ffmpeg_capabilities_check_args",
     "ffmpeg_preflight",
 }
@@ -67,8 +72,15 @@ def test_mcp_stdio_sdk_initialize_list_and_all_tools(binary: Path, fake_trio: Pa
                     assert tool.annotations.idempotent_hint is True
                     assert tool.annotations.open_world_hint is False
 
-                # 1. ffmpeg_detect (defaults to compact)
-                det = await session.call_tool("ffmpeg_detect", {"dir": str(fake_trio)})
+                # 1. ffmpeg_version
+                ver = await session.call_tool("ffmpeg_version", {"detail": "full"})
+                assert not ver.is_error
+                ver_env = _decode_tool_json(ver)
+                assert ver_env["schema"] == "omf.version/v2"
+                assert ver_env["ok"] is True
+
+                # 2. ffmpeg_detect (defaults to compact)
+                det = await session.call_tool("ffmpeg_detect", {"dir": str(fake_trio), "no_cache": True})
                 assert not det.is_error
                 assert det.structured_content is not None
                 det_env = _decode_tool_json(det)
@@ -76,6 +88,13 @@ def test_mcp_stdio_sdk_initialize_list_and_all_tools(binary: Path, fake_trio: Pa
                 assert det_env["ok"] is True
                 assert det_env["detail"] == "compact"
                 assert det_env["data"]["count"] >= 1
+
+                # 3. ffmpeg_validate
+                val = await session.call_tool("ffmpeg_validate", {"dir": str(fake_trio)})
+                assert not val.is_error
+                val_env = _decode_tool_json(val)
+                assert val_env["schema"] == "omf.validate/v2"
+                assert val_env["ok"] is True
 
                 # 2. ffmpeg_hardware_profile
                 hw = await session.call_tool("ffmpeg_hardware_profile", {"skip_runtime_probe": True})
@@ -122,6 +141,37 @@ def test_mcp_stdio_sdk_initialize_list_and_all_tools(binary: Path, fake_trio: Pa
                 topic_env = _decode_tool_json(topic)
                 assert topic_env["schema"] == "omf.capabilities/v2"
                 assert topic_env["data"]["topic"] == "encoder=libx264"
+
+                # 5b. ffmpeg_capabilities_common_args
+                ca = await session.call_tool(
+                    "ffmpeg_capabilities_common_args",
+                    {"arg": "-crf", "ffmpeg": str(ffmpeg_bin)},
+                )
+                assert not ca.is_error
+                ca_env = _decode_tool_json(ca)
+                assert ca_env["schema"] == "omf.capabilities/v2"
+                assert ca_env["ok"] is True
+
+                # 5c. ffmpeg_capabilities_inspect
+                insp = await session.call_tool(
+                    "ffmpeg_capabilities_inspect",
+                    {"args": ["-c:v", "libx264"], "ffmpeg": str(ffmpeg_bin)},
+                )
+                assert not insp.is_error
+                insp_env = _decode_tool_json(insp)
+                assert insp_env["schema"] == "omf.capabilities/v2"
+                assert insp_env["ok"] is True
+
+                # 5d. ffmpeg_capabilities_batch
+                bat = await session.call_tool(
+                    "ffmpeg_capabilities_batch",
+                    {"lists": ["encoders"], "topics": ["encoder=libx264"], "ffmpeg": str(ffmpeg_bin)},
+                )
+                assert not bat.is_error
+                bat_env = _decode_tool_json(bat)
+                assert bat_env["schema"] == "omf.capabilities/v2"
+                assert bat_env["ok"] is True
+                assert bat_env["data"]["total"] == 2
 
                 # 6. ffmpeg_capabilities_check_args (blocks dangerous options)
                 chk = await session.call_tool(

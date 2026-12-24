@@ -15,7 +15,7 @@
 | **支持平台** | Windows 10 1809+ (`amd64`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
 | **下载渠道与加速** | Windows/Linux 默认 `official`（FFmpeg-Builds，`daily` / `--track stable`）；macOS 默认 `martin-riedl`；支持自定义 URL/目录模式、全动态镜像池（Hiwiki Brotli + Akams Next.js + jsDelivr）与 `--speed-test` 实时测速 |
 | **CLI 与契约 v2** | 21 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
-| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（本地 IPC `h2c` + TLS 1.3 `h3://`/`quic://` HTTP/3 → HTTP/2 + 明文 `h2c://` + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流；HTTP/1.1 已弃用 `OMF-W1009`；macOS 仅客户端）；`mcp serve` 提供全平台 7 个只读 stdio MCP 工具 |
+| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（17 个 Procedure、本地 IPC `h2c` + TLS 1.3 `h3://`/`quic://` HTTP/3 → HTTP/2 + 明文 `h2c://` + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 + 可选 Bearer 鉴权；HTTP/1.1 已弃用 `OMF-W1009`；macOS 仅客户端）；`mcp serve` 提供全平台 12 个严格只读 stdio MCP 工具 |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
 
 ---
@@ -66,7 +66,7 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
   支持 19 项能力探测、15 类单列表、`options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
 - **Connect-RPC v2 与 AI 代理 MCP Stdio（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
   Windows / Linux 支持本机 IPC（`h2c` over Named Pipe / UDS）、TLS 1.3（`h3://`/`quic://` QUIC HTTP/3 → HTTP/2 遇 UDP 黑洞 1.5s 无感回退）、明文 `h2c://` 与 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码及 `Accept: application/x-ndjson` 原始流式响应（HTTP/1.1 已标记弃用 `OMF-W1009`；macOS 仅作为客户端）。
-  `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 7 个严格只读 FFmpeg 诊断工具。
+  `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 12 个严格只读 FFmpeg 诊断工具。
 - **明确的安全边界**
   常规写命令默认 dry-run（需显式 `--apply`），全局写事务由 `internal/app` 单点锁串行化；不接管第三方包管理器（Scoop / winget / apt），无 GUI。
 

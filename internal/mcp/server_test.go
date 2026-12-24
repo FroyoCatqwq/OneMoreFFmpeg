@@ -61,13 +61,18 @@ func TestListToolsAreStrictlyReadOnly(t *testing.T) {
 	require.NoError(t, err)
 
 	expected := map[string]bool{
-		"ffmpeg_detect":                  false,
-		"ffmpeg_hardware_profile":        false,
-		"ffmpeg_doctor":                  false,
-		"ffmpeg_capabilities_list":       false,
-		"ffmpeg_capabilities_topic":      false,
-		"ffmpeg_capabilities_check_args": false,
-		"ffmpeg_preflight":               false,
+		"ffmpeg_version":                  false,
+		"ffmpeg_detect":                   false,
+		"ffmpeg_validate":                 false,
+		"ffmpeg_hardware_profile":         false,
+		"ffmpeg_doctor":                   false,
+		"ffmpeg_capabilities_list":        false,
+		"ffmpeg_capabilities_topic":       false,
+		"ffmpeg_capabilities_common_args": false,
+		"ffmpeg_capabilities_inspect":     false,
+		"ffmpeg_capabilities_batch":       false,
+		"ffmpeg_capabilities_check_args":  false,
+		"ffmpeg_preflight":                false,
 	}
 	require.Len(t, listRes.Tools, len(expected))
 
@@ -91,7 +96,7 @@ func TestListToolsAreStrictlyReadOnly(t *testing.T) {
 	}
 }
 
-func TestAllSevenToolsOverInMemoryTransport(t *testing.T) {
+func TestAllTwelveToolsOverInMemoryTransport(t *testing.T) {
 	stub := enginetest.NewStub()
 	stub.OnCapabilitiesList = func(_ context.Context, req engine.CapabilitiesListRequest) (model.CapabilityListData, error) {
 		return model.CapabilityListData{
@@ -113,6 +118,34 @@ func TestAllSevenToolsOverInMemoryTransport(t *testing.T) {
 			Options: []model.HelpOption{
 				{Name: "crf", Type: "float", Description: "Select the quality for constant quality mode"},
 			},
+		}, nil
+	}
+	stub.OnCapabilitiesCommonArg = func(_ context.Context, req engine.CapabilitiesCommonArgRequest) (model.CapabilityHelpData, error) {
+		return model.CapabilityHelpData{
+			Schema:         model.CapabilityHelpSchema,
+			InstallationID: "inst-stub-1",
+			Topic:          "common-args:" + req.RawArg,
+			Found:          true,
+			Options: []model.HelpOption{
+				{Name: "crf", Type: "float", Description: "Constant rate factor"},
+			},
+		}, nil
+	}
+	stub.OnCapabilitiesInspect = func(_ context.Context, req engine.CapabilitiesInspectRequest) (model.CapabilityInspectData, error) {
+		return model.CapabilityInspectData{
+			Schema:         model.CapabilityInspectSchema,
+			InstallationID: "inst-stub-1",
+			Expression:     "-c:v libx264",
+			Found:          true,
+			Items:          []model.InspectItem{{Kind: "option", Raw: "-c:v", Found: true}},
+		}, nil
+	}
+	stub.OnCapabilitiesBatch = func(_ context.Context, req engine.CapabilitiesBatchRequest) (model.CapabilityBatchData, error) {
+		return model.CapabilityBatchData{
+			Schema:         model.CapabilityBatchSchema,
+			InstallationID: "inst-stub-1",
+			Total:          len(req.Specs),
+			Succeeded:      len(req.Specs),
 		}, nil
 	}
 	stub.OnCapabilitiesCheckArgs = func(_ context.Context, req engine.CapabilitiesCheckArgsRequest) (model.CapabilityCheckArgsData, error) {
@@ -137,11 +170,25 @@ func TestAllSevenToolsOverInMemoryTransport(t *testing.T) {
 		checkDataField string
 	}{
 		{
+			name:           "ffmpeg_version",
+			args:           map[string]any{"detail": "full"},
+			wantSchema:     "omf.version/v2",
+			wantDetail:     "full",
+			checkDataField: "version",
+		},
+		{
 			name:           "ffmpeg_detect",
-			args:           map[string]any{"where": "status == 'healthy'"},
+			args:           map[string]any{"where": "status == 'healthy'", "no_cache": true},
 			wantSchema:     "omf.detect/v2",
 			wantDetail:     "compact",
 			checkDataField: "installations",
+		},
+		{
+			name:           "ffmpeg_validate",
+			args:           map[string]any{"detail": "standard"},
+			wantSchema:     "omf.validate/v2",
+			wantDetail:     "standard",
+			checkDataField: "status",
 		},
 		{
 			name:           "ffmpeg_hardware_profile",
@@ -172,8 +219,29 @@ func TestAllSevenToolsOverInMemoryTransport(t *testing.T) {
 			checkDataField: "topic",
 		},
 		{
+			name:           "ffmpeg_capabilities_common_args",
+			args:           map[string]any{"arg": "-crf", "scope_topic": "encoder=libx264"},
+			wantSchema:     "omf.capabilities/v2",
+			wantDetail:     "compact",
+			checkDataField: "found",
+		},
+		{
+			name:           "ffmpeg_capabilities_inspect",
+			args:           map[string]any{"args": []string{"-c:v", "libx264"}},
+			wantSchema:     "omf.capabilities/v2",
+			wantDetail:     "compact",
+			checkDataField: "found",
+		},
+		{
+			name:           "ffmpeg_capabilities_batch",
+			args:           map[string]any{"lists": []string{"encoders"}, "topics": []string{"encoder=libx264"}},
+			wantSchema:     "omf.capabilities/v2",
+			wantDetail:     "compact",
+			checkDataField: "total",
+		},
+		{
 			name:           "ffmpeg_capabilities_check_args",
-			args:           map[string]any{"commands": []string{"ffmpeg -i in.mp4 -c:v libx264 out.mp4"}, "static_only": true},
+			args:           map[string]any{"commands": []string{"ffmpeg -i in.mp4 -c:v libx264 out.mp4"}, "static_only": true, "verify_decode": true},
 			wantSchema:     "omf.capabilities/v2",
 			wantDetail:     "compact",
 			checkDataField: "results",

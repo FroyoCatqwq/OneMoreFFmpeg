@@ -82,6 +82,28 @@ func TestSecurityBlocksDangerousInputsAndSchemes(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Equal(t, "OMF-E1001", decodeToolEnvelope(t, res)["error"].(map[string]any)["code"])
 
+	// Empty/malformed inputs for new tools (common_args, inspect, batch, validate) must fail before hitting engine.
+	newToolBadCases := []struct {
+		name string
+		args map[string]any
+	}{
+		{"ffmpeg_capabilities_common_args", map[string]any{"arg": "   "}},
+		{"ffmpeg_capabilities_common_args", map[string]any{"arg": "-crf\n"}},
+		{"ffmpeg_capabilities_inspect", map[string]any{"args": []string{}}},
+		{"ffmpeg_capabilities_inspect", map[string]any{"args": []string{"-c:v", "libx264\r"}}},
+		{"ffmpeg_capabilities_batch", map[string]any{}},
+		{"ffmpeg_capabilities_batch", map[string]any{"lists": []string{"invalid_kind_xyz"}}},
+		{"ffmpeg_validate", map[string]any{"dir": "/bad\npath"}},
+	}
+	for _, tc := range newToolBadCases {
+		badRes, berr := session.CallTool(t.Context(), &sdkmcp.CallToolParams{
+			Name:      tc.name,
+			Arguments: tc.args,
+		})
+		require.NoError(t, berr, tc.name)
+		assert.True(t, badRes.IsError, "tool %s args=%v must fail", tc.name, tc.args)
+	}
+
 	// Engine should never have been invoked for any blocked input.
 	assert.Zero(t, stub.Calls.Load(), "blocked inputs must fail before calling engine")
 }

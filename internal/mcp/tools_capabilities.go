@@ -42,8 +42,11 @@ type CapabilitiesCheckArgsInput struct {
 	VerifyDecode bool     `json:"verify_decode,omitempty" jsonschema:"After live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null -"`
 	Concurrency  int      `json:"concurrency,omitempty" jsonschema:"Maximum concurrent command checks (1 to 8)"`
 	NoCache      bool     `json:"no_cache,omitempty" jsonschema:"Bypass capability caches during validation"`
+	Refresh      bool     `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg capabilities and updating the cache"`
 	Detail       string   `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
 	Where        string   `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter over check results"`
+	Limit        int      `json:"limit,omitempty" jsonschema:"Optional maximum number of results to return"`
+	Cursor       string   `json:"cursor,omitempty" jsonschema:"Optional pagination cursor from a previous response"`
 	TargetInput
 }
 
@@ -194,6 +197,8 @@ func (s *Server) handleCapabilitiesCheckArgs(
 		Command: "capabilities",
 		Detail:  in.Detail,
 		Where:   in.Where,
+		Limit:   in.Limit,
+		Cursor:  in.Cursor,
 	}
 	if err := q.validate(); err != nil {
 		return toolErrorResult("capabilities", err)
@@ -205,12 +210,13 @@ func (s *Server) handleCapabilitiesCheckArgs(
 	data, err := s.eng.CapabilitiesCheckArgs(execCtx, engine.CapabilitiesCheckArgsRequest{
 		Base: engine.CapabilitiesRequest{
 			Target:  in.toTargetSpec("capabilities check-args"),
+			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
 		Commands: cleaned,
 		Options: capabilities.CheckArgsOptions{
 			StaticOnly:   in.StaticOnly,
-			VerifyDecode: in.VerifyDecode,
+			VerifyDecode: in.VerifyDecode && !in.StaticOnly,
 			Concurrency:  concurrency,
 		},
 	})

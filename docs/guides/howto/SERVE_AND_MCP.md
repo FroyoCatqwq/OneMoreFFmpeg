@@ -5,7 +5,7 @@
 除了在终端里敲命令，OneMoreFFmpeg 还支持两种高频集成模式：
 
 1. **Connect-RPC v2 服务（`serve` / `client`，`[EXPERIMENTAL]`）**：常驻服务，免去重复拉起子进程开销，支持本机 IPC（`h2c`）、严格 `h2c://` / `h3://` / `quic://` 与跨机器 TLS 1.3（HTTP/3 → HTTP/2，HTTP/1.1 已弃用 `OMF-W1009`）。
-2. **MCP Stdio 服务（`mcp serve`）**：让 Claude Desktop、Cursor、Gemini CLI 等 AI 客户端直接调用本机 7 个只读 FFmpeg 诊断工具。
+2. **MCP Stdio 服务（`mcp serve`）**：让 Claude Desktop、Cursor、Gemini CLI 等 AI 客户端直接调用本机 12 个只读 FFmpeg 诊断工具。
 
 ---
 
@@ -71,15 +71,20 @@ one-more-ffmpeg --output-format json client \
 
 ## 3. 接入 AI 代理（MCP Stdio：`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 通过标准输入输出（stdio）暴露 **7 个严格只读工具**，绝不修改本机文件或 PATH：
+`one-more-ffmpeg mcp serve` 通过标准输入输出（stdio）暴露 **12 个严格只读工具**，绝不修改本机文件或 PATH：
 
-- `ffmpeg_detect`（发现本机 FFmpeg）
+- `ffmpeg_version`（OneMoreFFmpeg 版本与运行平台信息）
+- `ffmpeg_detect`（发现本机 FFmpeg，支持 `no_cache` 实时探测）
+- `ffmpeg_validate`（实时校验 FFmpeg/ffprobe/ffplay 三件套完整性与版本一致性）
 - `ffmpeg_hardware_profile`（主机硬件画像）
 - `ffmpeg_doctor`（健康体检）
 - `ffmpeg_capabilities_list`（15 类能力列表）
 - `ffmpeg_capabilities_topic`（单编码器/滤镜/复用器帮助）
-- `ffmpeg_capabilities_check_args`（FFmpeg 命令行静态诊断）
-- `ffmpeg_preflight`（短链实测预检）
+- `ffmpeg_capabilities_common_args`（精确查询 FFmpeg 常用参数定义与别名）
+- `ffmpeg_capabilities_inspect`（深度剖析复合参数与滤镜链）
+- `ffmpeg_capabilities_batch`（单次并发批量查询最多 32 项能力）
+- `ffmpeg_capabilities_check_args`（FFmpeg 命令行静态 + 短链 + 可选 `verify_decode` 诊断）
+- `ffmpeg_preflight`（短链实测预检，零参数默认 `scope="auto"`）
 
 ### 在 Claude Desktop / Cursor / MCP 客户端中配置
 

@@ -17,6 +17,8 @@ const (
 	maxMCPParamStrLen   = 4096
 	maxMCPWhereExprLen  = 1024
 	maxMCPCheckCommands = 16
+	maxMCPBatchItems    = 32
+	maxMCPInspectArgs   = 64
 	maxMCPLimit         = 5000
 )
 

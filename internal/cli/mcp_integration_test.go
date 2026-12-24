@@ -92,7 +92,7 @@ func TestCLIMCPServeStdioRoundTrip(t *testing.T) {
 
 	tools, err := session.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	require.Len(t, tools.Tools, 7)
+	require.Len(t, tools.Tools, 12)
 
 	res, err := session.CallTool(t.Context(), &sdkmcp.CallToolParams{
 		Name:      "ffmpeg_detect",
@@ -109,6 +109,19 @@ func TestCLIMCPServeStdioRoundTrip(t *testing.T) {
 	assert.Equal(t, "omf.detect/v2", env["schema"])
 	assert.Equal(t, true, env["ok"])
 	assert.Equal(t, "compact", env["detail"])
+
+	verRes, err := session.CallTool(t.Context(), &sdkmcp.CallToolParams{
+		Name:      "ffmpeg_version",
+		Arguments: map[string]any{},
+	})
+	require.NoError(t, err)
+	require.False(t, verRes.IsError)
+	verTC, ok := verRes.Content[0].(*sdkmcp.TextContent)
+	require.True(t, ok)
+	var verEnv map[string]any
+	require.NoError(t, json.Unmarshal([]byte(verTC.Text), &verEnv))
+	assert.Equal(t, "omf.version/v2", verEnv["schema"])
+	assert.Equal(t, true, verEnv["ok"])
 
 	require.NoError(t, session.Close())
 	exitCode := <-exitCh

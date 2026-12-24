@@ -147,7 +147,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `update` | `update` | `omf.update/v2` | 检查或应用 OneMoreFFmpeg 自身更新（默认 dry-run，`--apply` 原子替换，`--recover` 崩溃恢复） |
 | `serve` | `serve` | `omf.server/v2`（Connect-RPC v2 `omf.rpc/v2`） | `[EXPERIMENTAL]` 启动本地 IPC（Windows Named Pipe / Linux UDS `0600`，优先 `h2c`）、TLS 1.3（`https://` HTTP/3 → HTTP/2、`h3://`/`quic://` 严格 QUIC）或明文 `h2c://`/`http://` Connect-RPC v2 服务端（`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 原始流式输出，17 个 `/omf.v2.Service/*` Procedure，支持 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`；HTTP/1.1 已弃用 `OMF-W1009`，支持 `--disable-http1`；明文 TCP 须显式 `--insecure-http` 并输出 `OMF-W1008`；macOS 仅作为客户端，不支持 `serve`） |
 | `client` (`ping` / `methods` / `call` / `exec`) | `client.*` | 透传远端 `omf.*/v2` 或 `omf.server/v2` | `[EXPERIMENTAL]` 通过本地 IPC（`h2c`）、`https://` / `h3://` / `quic://`（HTTP/3 → HTTP/2）或 `h2c://` / `http://`（优先 `h2c`）连接运行中的 Connect-RPC v2 `serve` 实例，支持 `--rpc-codec json\|cbor\|ndjson`、`--auth-token`/`OMF_RPC_TOKEN`、`--disable-http1`、`--params-file` / `--params -`（HTTP/1.1 协商触发 `OMF-W1009` 弃用告警；Windows / Linux / macOS 全平台支持） |
-| `mcp serve` | `mcp.serve` | MCP JSON-RPC 2.0 NDJSON（stdout 协议专用） | `[EXPERIMENTAL]` 启动严格只读 MCP stdio 服务端，暴露 7 个 FFmpeg 诊断工具（拒绝 `--output-format`/`--where`/`--output-file`） |
+| `mcp serve` | `mcp.serve` | MCP JSON-RPC 2.0 NDJSON（stdout 协议专用） | `[EXPERIMENTAL]` 启动严格只读 MCP stdio 服务端，暴露 12 个 FFmpeg 诊断工具（拒绝 `--output-format`/`--where`/`--output-file`） |
 | `completion` | — | 纯文本（不支持结构化输出） | 生成/安装 `bash`/`zsh`/`fish`/`pwsh`/`powershell` 动态补全（拒绝 `cmd`） |
 
 > 完整子命令参数表由代码自动生成，见 [`CLI_REFERENCE.md`](CLI_REFERENCE.md)。
