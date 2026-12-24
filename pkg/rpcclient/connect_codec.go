@@ -18,6 +18,8 @@ const (
 	CodecJSON = "json"
 	// CodecCBOR selects deterministic binary CBOR wire encoding.
 	CodecCBOR = "cbor"
+	// CodecNDJSON selects newline-delimited JSON wire encoding via Go encoding/json/v2.
+	CodecNDJSON = "ndjson"
 
 	maxCodecReadBytes    = 32 * 1024 * 1024 // 32 MiB
 	maxCBORNestedLevels  = 32
@@ -129,9 +131,45 @@ func (CBORCodec) UnmarshalRead(_ context.Context, src io.Reader, msg any) error 
 	return nil
 }
 
-// ConnectCodecs returns the built-in pure-Go Connect-RPC v2 codecs (JSON + CBOR).
+// NDJSONCodec implements connect.Codec using newline-delimited JSON (application/ndjson
+// and application/connect+ndjson) via Go's encoding/json/v2.
+type NDJSONCodec struct{}
+
+func (NDJSONCodec) Name() string { return CodecNDJSON }
+
+func (NDJSONCodec) MarshalWrite(_ context.Context, dst io.Writer, msg any) error {
+	raw, err := json.Marshal(msg)
+	if err != nil {
+		return fmt.Errorf("marshal connect ndjson: %w", err)
+	}
+	out := make([]byte, 0, len(raw)+1)
+	out = append(out, raw...)
+	out = append(out, '\n')
+	_, err = dst.Write(out)
+	return err
+}
+
+func (NDJSONCodec) UnmarshalRead(_ context.Context, src io.Reader, msg any) error {
+	raw, err := io.ReadAll(io.LimitReader(src, maxCodecReadBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(raw) > maxCodecReadBytes {
+		return fmt.Errorf("connect ndjson payload exceeds %d bytes", maxCodecReadBytes)
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(trimmed, msg); err != nil {
+		return fmt.Errorf("unmarshal connect ndjson: %w", err)
+	}
+	return nil
+}
+
+// ConnectCodecs returns the built-in pure-Go Connect-RPC v2 codecs (JSON + CBOR + NDJSON).
 func ConnectCodecs() []connect.Codec {
-	return []connect.Codec{JSONCodec{}, CBORCodec{}}
+	return []connect.Codec{JSONCodec{}, CBORCodec{}, NDJSONCodec{}}
 }
 
 // JSONCopy copies a pure-Go Connect-RPC v2 message via encoding/json/v2 for

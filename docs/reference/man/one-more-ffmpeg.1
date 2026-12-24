@@ -1,329 +1,1704 @@
-.TH ONE-MORE-FFMPEG 1 "2026-12-20" "OneMoreFFmpeg v1.4.0-pre9" "User Commands"
+.nh
+.TH one-more-ffmpeg 1
+
 .SH NAME
-one-more-ffmpeg \- discover, download, install and inspect FFmpeg builds
+one-more-ffmpeg \- Manage FFmpeg discovery, download, installation and environment
+
+
 .SH SYNOPSIS
-.B one-more-ffmpeg
-.RI [ --output-format " text|json|ndjson|cbor|cbor-seq" ]
-.RI [ --detail " compact|standard|full" ]
-.RI [ --where " EXPR (EXPERIMENTAL, LOCAL-ONLY)" ]
-.RI [ --limit " N" ]
-.RI [ --cursor " C" ]
-.RI [ --output-file " PATH" ]
-.RI [ --compact ]
-.RI [ --raw ]
-.RI [ --proxy " URL" ]
-.RI [ --github-mirror " MODE" ]
-.RI [ --log-level " LEVEL" ]
-.RI [ --quiet ]
-.RI COMMAND
-.RI [ OPTIONS ]
-.br
-.B one-more-ffmpeg
-.RI [ COMMAND ]
-.B --usage
-|
-.B --in-detail-usage
-.SH DESCRIPTION
-OneMoreFFmpeg is a CLI-first FFmpeg manager. Human-readable output is the
-default; stdout contains a v2 JSON/NDJSON/CBOR payload when
-.B --output-format
-is used, and diagnostics go to stderr.
-.B --where
-is
-.B [EXPERIMENTAL, LOCAL-ONLY]
-and dynamically filters the actual serialized JSON/NDJSON/CBOR/CBOR-Seq payload across
-.BR compact ,
-.BR standard ,
-and
-.B full
-detail levels (including nested subfields, truthy expressions, and extended expr-lang syntax). Executed
-.BR ffmpeg ,
-.B ffprobe
-and
-.B ffplay
-command lines stay hidden by default; enable logging with
-.B --log-level info|debug|trace
-to print reproducible commands to stderr (never under
-.BR --quiet ).
-Regular write commands are
-dry-run by default and require
-.B --apply
-to change files;
-.BR upgrade ,
-one-key commands, and
-.B completion install|update|uninstall
-apply by default (use
-.B --dry-run
-to preview, or
-.B --check
-for
-.BR upgrade );
-download and capability cache writes are immediate.
-.SH CONFIGURATION
-Configuration is controlled via CLI flags and environment variables (precedence: CLI flags > environment variables > built-in defaults). Legacy TOML configuration file support
-.RB ( --config / -c " and " config.toml )
-was removed in v1.4.0-pre5 and will be redesigned in a future version.
-The program prints nothing on start-up and writes no marker files. The data root
-is controlled by
-.B ONE_MORE_FFMPEG_HOME
-and defaults to ~/.local/share/onemoreffmpeg on Linux and macOS (and %LOCALAPPDATA%\\OneMoreFFmpeg on Windows). --usage / --in-detail-usage prints
-the built-in guide (scoped to COMMAND when specified, or full overview when omitted).
---help COMMAND and COMMAND --help likewise show help scoped to that command.
+one-more-ffmpeg
+
+.EX
+[--compact]
+[--cursor]=[value]
+[--detail]=[value]
+[--github-mirror]=[value]
+[--in-detail-usage|--usage]
+[--limit]=[value]
+[--log-level]=[value]
+[--no-cache]
+[--output-file]=[value]
+[--output-format]=[value]
+[--proxy]=[value]
+[--quiet]
+[--raw]
+[--where]=[value]
+.EE
+
+.PP
+\fBUsage\fP:
+
+.EX
+one-more-ffmpeg [GLOBAL OPTIONS] [command [COMMAND OPTIONS]] [ARGUMENTS...]
+.EE
+
+
+.SH GLOBAL OPTIONS
+\fB--compact\fP: text-only: strip blank lines & extra indentation for line-oriented text tools (rg, grep, awk, cut, head, less); no-op on json/ndjson/cbor (for jq/jid use --output-format json|ndjson) (default: false)
+
+.PP
+\fB--cursor\fP="": pagination cursor for list/stream outputs
+
+.PP
+\fB--detail\fP="": field richness level: compact|standard|full (default: compact; controls which fields are returned, distinct from --compact)
+
+.PP
+\fB--github-mirror\fP="": GitHub download acceleration: auto (default: direct + dynamic mirror pool), fast (probe mirror pool first), off, or https:// mirror URL(s)
+
+.PP
+\fB--in-detail-usage, --usage\fP: print the detailed usage guide (global, or scoped to a top-level command) (default: false)
+
+.PP
+\fB--limit\fP="": maximum items to return for list/stream outputs (default: 0)
+
+.PP
+\fB--log-level\fP="": error|warn|info|debug|trace
+
+.PP
+\fB--no-cache\fP: bypass local probe and capability caches (do not read or write cache) (default: false)
+
+.PP
+\fB--output-file\fP="": write local CLI output atomically to file (recommended for binary cbor/cbor-seq; local-only)
+
+.PP
+\fB--output-format\fP="": output format: text (default human) | json|ndjson (compact machine JSON for jq, jid, fx, scripts & CI) | cbor|cbor-seq (binary); --where requires json|ndjson|cbor|cbor-seq
+
+.PP
+\fB--proxy\fP="": HTTP/HTTPS/SOCKS5 proxy URL (auto-detects OS system proxy on Windows/macOS and HTTP_PROXY/HTTPS_PROXY/ALL_PROXY on Linux)
+
+.PP
+\fB--quiet\fP: only log errors (default: false)
+
+.PP
+\fB--raw\fP: include raw FFmpeg output fields (omitted by default) (default: false)
+
+.PP
+\fB--where\fP="": [EXPERIMENTAL, LOCAL-ONLY] expr-lang predicate filter over structured output (json|ndjson|cbor|cbor-seq; for RPC use the request payload "where" field)
+
+
 .SH COMMANDS
-.TP
-.B version --output-format json
-Show build and runtime information.
-.TP
-.B detect --output-format json
-Discover FFmpeg installations.
-.TP
-.B validate [--dir DIR | --ffmpeg EXE | --installation-id ID] [--output-format json]
-Validate one installation (auto-discovers when omitted); always returns a report in data.status.
-.TP
-.B capabilities [all | KIND | list KIND | options [basic|long|full] | common-args <-arg | [-args1|-args2] | [-args1,-args2]> | topic TOPIC | inspect EXPR... | batch QUERY... | check-args CMD...] [--dir DIR | --ffmpeg EXE | --installation-id ID] [--only KIND] [--help-topic TOPIC] [--scope SCOPE] [--match Q] [--flags F] [--raw] [--output-format json]
-Run all 19 capability probes, one list with
-.B KIND
-(formats, encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, muxers, demuxers, devices, pix-fmts/pixel_formats, layouts/channel_layouts, sample-fmts/sample_formats, buildconf), common FFmpeg CLI options via
-.B options
-.RB ( "basic" , " long" , " full" ),
-one or a bracketed list of dashed FFmpeg arguments via
-.B common-args
-.RB ( "-bufsize" , " -s" , " [-bufsize|-crf]" , " [-bufsize,-crf]" , " -c:v" , " -b:v" , " -ac" , " -vf" , " ..." ),
-one help topic
-.RB ( "basic" , " common" , " long" , " full" , " formats" , " format=mp4" , " encoder=libopenh264" , " filter=scale" , " muxer=mp4" , " common-args=-bufsize" , " common-args=[-bufsize|-crf]" , " common-args=[-bufsize,-crf]" , " ..." ),
-or the
-.B inspect
-(compound FFmpeg arguments and filter chains such as
-.BR "-vf yadif,crop=640:480,fps=15:round=down" )
-and
-.B batch
-(concurrent multi-capability queries such as
-.BR "encoders,decoders encoder=libx264,decoder=wmv3" ),
-or
-.B check-args
-(concurrent static + live dry-run validation of full or partial FFmpeg commands with actionable fix suggestions via
-.BR "--cmd" ", " "--static-only" ", " "--verify-decode" ", " "--concurrency" )
-subcommands.
-Flags are decoded into complete readable FFmpeg legend labels, indented enum/flag option values are parsed into
-.BR values ,
-.B formats --match
-expands common container/image/media extension aliases (such as mkv, jpg, png, jxl, ts, wmv, rmvb, vtt, pgs) with muxer/codec hints,
-.B --flags
-supports comma-separated AND filtering across readable labels, single-letter shorthands, filter I/O topologies (Video, Audio, V->V), pixel bit depths (8-8-8, 10bit), and sample/layout traits,
-and official ffmpeg.org documentation links (JSON
-.BR docs_url )
-automatically include component anchors such as
-.BR #libopenh264 .
---cache-dir, --no-cache and --refresh apply to full, single-list, options, and topic probes.
-.TP
-.B provider list|add ...
-List the built-in official and martin-riedl providers alongside registered custom providers, or
-register your own direct/directory provider with
-.B provider add --id ID --url URL [--sha256 HEX] [--mode direct|directory]
-.RI ( http " and " https " are accepted for user-supplied mirrors)."
-provider add is dry-run by default and needs
-.BR --apply .
-.TP
-.B resolve [--provider ID] [--track daily|stable] [--target T] [--variant V] [--linkage L] [--release-line LINE] [--allow-nonfree] --output-format json
-Resolve a provider release into a pinned release record. Defaults to
-.B official
-(FFmpeg-Builds, win64/linux64/linuxarm64) on Windows/Linux and
-.B martin-riedl
-(https://ffmpeg.martin-riedl.de/, GPLv3 static macos-arm64; optional on Linux with
-.BR --allow-nonfree )
-on macOS 14+ Apple Silicon.
-.B --track stable
-(experimental) resolves upstream stable lines (such as n9.1 / 9.1); daily and stable
-builds can be switched between but cannot coexist. Registered custom providers support
-direct URL pins or directory-mode resolution.
-.TP
-.B download --release FILE --output-format json
-Download and verify the pinned asset (and any companion archives for multi-archive releases). FILE may be UTF-8 or UTF-16 JSON.
-.TP
-.B install --release FILE [--track daily|stable] [--apply] [--no-env] [--emit-trio-lock] [--output-format json]
-Extract into a versioned directory, validate the trio, switch current, and
-configure PATH/env (pass
-.B --no-env
-to skip environment setup; dry-run by default). Validates host OS/arch target compatibility (OMF-E3003) and rejects opposing daily/stable tracks before download (OMF-E7001; use
-.B upgrade --track
-to switch tracks).
-.TP
-.B uninstall [--root DIR | --current | --installation-id ID | --release FILE | --provider P --release-tag TAG] [--unset-env] [--purge] [--apply] --output-format json
-Move a managed installation into quarantine (or permanently delete with
-.BR --purge );
-defaults to the active
-.B current
-pointer or sole managed installation when no locator is provided.
-.B --installation-id
-accepts IDs reported by both
-.B detect
-and
-.B install
-and supports dynamic shell completion. Reversible via journal rollback unless
-.B --purge
-is used. Pass
-.B --unset-env
-to also remove managed PATH/variables/shims (automatically skipped when removing
-a non-current installation while another active current remains).
-.TP
-.B upgrade [--track daily|stable] [--release-line LINE] [--save-old] [--dry-run | --check] [--force] [--no-env] [--output-format json]
-Upgrade the managed FFmpeg installation to the latest release (applies by
-default; inherits provider, track, variant, linkage, and target from the active
-installation unless overridden). Installs, validates, and switches
-.B current
-before permanently deleting the previous version directory; pass
-.B --save-old
-to retain the previous version side by side on the same track (forbidden when
-switching between opposing daily and stable tracks).
-.TP
-.B one-key-install-ffmpeg [--provider ID] [--track daily|stable] [--release-line LINE] [--dry-run] [--no-env] [--emit-trio-lock] [--output-format json]
-Resolve, download, install FFmpeg and configure environment in a
-single command (aliases:
-.BR one-install ,
-.BR one-key-install ;
-applies by default unless
-.B --dry-run
-is specified).
-.TP
-.B one-key-uninstall-ffmpeg [--root DIR|--installation-id ID] [--dry-run] [--no-env] [--purge] [--output-format json]
-Unset managed environment settings and quarantine (or permanently delete with
-.BR --purge )
-the active or
-sole managed installation (aliases:
-.BR one-uninstall ,
-.BR one-key-uninstall ;
-applies by default unless
-.B --dry-run
-is specified).
-.TP
-.B env status|set|unset|rollback
-Inspect or update PATH/variables/shims. All modifying env subcommands are
-dry-run by default and need
-.BR --apply .
-.B --system
-writes system scope (HKLM on Windows, /usr/local/bin + /etc/profile.d on Linux)
-and requires elevation: root/Administrator proceeds directly. When not elevated,
-.B --authorize-system
-only permits a dry-run preview; --apply still requires a truly elevated process
-(OMF-E6003 otherwise). Consent cannot grant elevation. The tool never elevates itself.
-.TP
-.B doctor --output-format json [--strict]
-Check data root, current pointer, trio, PATH and pending journals. By default
-exits 0 with a report; scripts must read healthy.
-.B --strict
-exits 1 with OMF-E6006 (report in details.report) when unhealthy.
-.TP
-.B hardware [--include-virtual] [--no-runtime-probe] [--output-format json]
-Probe host CPU/SIMD, platform baseline, memory, GPUs (discrete vs integrated vs virtual, with confidence/evidence/source metadata; Windows uses WDDM D3DKMT to classify IDDCX indirect/display-only adapters and deduplicates by physical PCI BDF/LUID), Linux render-node permissions, and dynamic NVML/CUDA/VAAPI/Vulkan/VideoToolbox runtimes.
-.TP
-.B preflight [--all | --scope auto|hardware|all | --codec E | --codecs E1,E2 | --decoder D | --hwaccel H | --filter F | --format FMT (--codec E | --codecs E1+E2,E3 | --all)] [--media-type video,audio,image,subtitle] [--subtitle-mode soft|burn|both|none] [--subtitle-format auto|srt|ass|vtt|pgs|dvdsub|dvbsub] [--input PATH] [--chunk-size-mib N] [--status STATUSES] [--tag TAGS] [--verify-play] [--no-hardware] [--refresh|--no-cache] [--raw] [--output-format json]
-Run 10-frame noisy YUY2 video / 0.4s 1760Hz audio short-chain FFmpeg probes (or optional
-.B --input
-local / mounted authenticated SMB2-3 share media with adaptive chunked staging; SMB1, guest/anonymous, and unmounted smb:// URLs are forbidden) verifying declared vs runnable encoders (with inline [video]/[audio]/[image]/[subtitle] tags), decoders, hwaccels, filters, audio containers with embedded cover art (attached_pic such as flac+mjpeg, mp3+png), and truly playable output format compatibility via ffprobe + ffmpeg full decode round-trip (blackdetect video check, volumedetect audio check, soft/burn-in subtitle verification across SRT/ASS/VTT/mov_text/HDMV PGS/DVD dvdsub/DVB dvbsub, and optional headless ffplay playback with
-.B --verify-play
-). Bare
-.B preflight
-defaults to
-.B --scope auto
-(all declared hardware targets plus common software baseline encoders); bare
-.B --format
-without encoder targets is still rejected (OMF-E7001). Resolves common image/container extensions (e.g. jpg, png, bmp, mkv, ts) via FFmpeg muxers, adapts probes for bitrate/resolution/fps/pixel-format/color-space/bitmap-subtitle constraints (h261, h263, mpeg1video, mpeg2video, libvvenc, libx264rgb, prores_ks, dvvideo, dnxhd, libopenh264, g723_1, libopencore_amrnb, sbc, ac3, dvdsub, etc.), immediately cleans per-probe temporary files, and emits stderr wait reminders after 2s (use
-.B --log-level info
-or
-.B debug
-for full system/ffmpeg/ffprobe/ffplay command traces).
-.TP
-.B update [--check] [--apply] [--recover] [--prerelease] [--channel stable|prerelease] [--no-completion-refresh] [--output-format json]
-Check for CLI self-update releases (strictly read-only dry-run by default; prints changelog and release-notes links; stable builds check stable releases by default while prerelease builds automatically follow prerelease and stable releases unless
-.B --channel stable
-is passed; pass
-.B --prerelease
-or
-.B --channel prerelease
-to include preview releases),
-atomically replace the current executable with
-.B --apply
-(automatically refreshing any already-installed shell completion hooks unless
-.B --no-completion-refresh
-is set, and syncing the managed Windows NTFS one-more-ffmpeg.exe hardlink alias while cleaning legacy .cmd shims),
-or recover from an interrupted update with
-.B --recover
-under its per-executable update lock.
-.TP
-.B journal list|rollback
-List transactions or roll back install, uninstall and env transactions.
-journal rollback is dry-run by default and needs
-.BR --apply .
-The journal id is validated even in dry-run: an unknown or malformed id exits 1 with OMF-E6005; an already rolled-back or non-applicable record exits 2 with OMF-E7001. env rollback only accepts env transactions.
-.TP
-.B completion [bash|zsh|fish|pwsh|powershell | install | update | uninstall | detect]
-Generate dynamic shell completion scripts, auto-detect the active shell and install an idempotent completion hook, or refresh all already-installed shell completion hooks with
-.B completion update
-(alias:
-.BR refresh ).
-Supported shells only:
-.BR bash ", " zsh ", " fish ", " pwsh " (PowerShell 7+), and " powershell " (Windows PowerShell 5.1); "
-.B cmd
-and other shells are rejected (OMF-E7005). Pass
-.B --dry-run
-to preview install/uninstall changes, or
-.B --shell
-/
-.B --path
-to override detection and target rc/profile path. Plain-text output only; refuses
-.BR --output-format json .
-.TP
-.B serve [--listen ENDPOINT] [--tls-cert FILE --tls-key FILE | --tls-self-signed [--tls-ca-out FILE]] [--insecure-http] [--disable-http3] [--disable-http2] [--max-concurrent N] [--request-timeout DUR] [--idle-timeout DUR] [--ready-file PATH]
-.B [EXPERIMENTAL]
-Run a Connect-RPC v2 (omf.rpc/v2) server over local IPC (Windows Named Pipe / Linux UDS), TLS 1.3 dual-stack HTTP/3 + HTTP/2 + HTTP/1.1, or plaintext HTTP/1.1+h2c (requires
-.B --insecure-http
-or
-.B OMF_INSECURE_HTTP=1
-). Supports JSON and CBOR codecs, gzip compression, CORS, 11 /omf.v2.Service/* procedures (unary and server-streaming), and GET /healthz. Supported on Windows and Linux only; macOS is client-only (OMF-E1001). No built-in authentication yet; do not expose directly on the public internet.
-.TP
-.B client [--endpoint ENDPOINT] [--timeout DUR] [--rpc-codec json|cbor] [--tls-ca FILE] [--tls-insecure-skip-verify] [--disable-http3] [--disable-http2] ping|methods|call|exec
-.B [EXPERIMENTAL]
-Call a running Connect-RPC v2 server over local IPC, HTTP, or HTTPS with automatic TLS 1.3 HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback. Global flags (--output-format, --detail, --limit, --cursor, --no-cache) must precede
-.B client
-and are forwarded for
-.B exec
-(--stream enables live server-streaming via /omf.v2.Service/ExecStream). Local-only flags (--where, --output-file) are rejected on serve/client; pass "where" and optional "output_format" ("json"|"ndjson") in the RPC payload (use --params-file or --params - on PowerShell).
-.SH SAFETY
-nonfree builds require
-.BR --allow-nonfree .
-uninstall never removes unmanaged directories and quarantines managed ones.
-Windows uses a directory junction for current, falling back to a directory
-symlink (developer mode / sudo / gsudo) then a pointer file; Linux uses a
-symlink. env writes are journaled with pending state and can be rolled back.
-env set writes HKCU environment and a managed native NTFS one-more-ffmpeg.exe hardlink alias (falling back to .cmd on non-NTFS) on Windows, and shims plus ~/.profile, ~/.bashrc,
-~/.zshrc, ~/.zprofile and ~/.config/fish/conf.d/onemoreffmpeg.fish on Linux and macOS;
-new terminals are required to see the new PATH.
-provider add uses a cross-process lock around read-modify-write. install,
-uninstall, upgrade, one-key commands, env writes and journal rollback hold a
-global data-root transaction lock
-(.transaction.lock); a busy lock exits 1 with OMF-E6009.
-.SH FILES
-.TP
-.I ONE_MORE_FFMPEG_HOME/providers.toml
-Custom providers.
-.TP
-.I ONE_MORE_FFMPEG_HOME/apps
-Versioned installations.
-.TP
-.I ONE_MORE_FFMPEG_HOME/journal
-Transaction records.
-.TP
-.I ONE_MORE_FFMPEG_HOME/quarantine
-Uninstalled installations awaiting rollback or cleanup.
-.TP
-.I ONE_MORE_FFMPEG_HOME/downloads
-Verified downloaded archives.
-.TP
-.I ONE_MORE_FFMPEG_HOME/cache
-Cached capability inspection entries.
-.SH EXIT STATUS
-0 success, 1 runtime error, 2 usage/config/contract error, 130 canceled.
-.SH SEE ALSO
-.BR ffmpeg (1),
-.BR ffprobe (1),
-docs/guides/USAGE.md, docs/reference/RPC_AND_NETWORKING.md, docs/reference/WHERE_EXPRESSIONS.md, docs/development/E2E_TESTING.md.
+.SH version
+show build and runtime information
+
+.SH detect
+discover existing FFmpeg trio installations (read-only)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--include-network\fP: include network Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
+
+.PP
+\fB--max-depth\fP="": maximum scan depth (default: 8)
+
+.PP
+\fB--max-files\fP="": maximum files visited per scan (default: 200000)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--no-validate\fP: skip running ffmpeg validation commands (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--recursive\fP: recursively scan --dir for ffmpeg-like binaries (default: false)
+
+.PP
+\fB--roots\fP="": comma-separated scan roots; requires --scan
+
+.PP
+\fB--scan\fP: explicitly scan configured/default roots (default: false)
+
+.PP
+\fB--timeout\fP="": discovery/scan budget in seconds (detect only requires >= --probe-timeout) (default: 10)
+
+.SH validate
+validate one FFmpeg installation (read-only)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--installation-id\fP="": validate a previously detected installation id
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.SH capabilities
+query FFmpeg capabilities from a detected or specified installation
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--help-topic\fP="": query only one FFmpeg help topic: basic|common|long|full|formats|format=|decoder=|encoder=|filter=|muxer=|demuxer=|bsf=|protocol=|common-args=-|common-args=[-|-]
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter list entries or help options by case-insensitive substring
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--only\fP="": run and output only one list: formats|muxers|demuxers|devices|decoders|encoders|codecs|filters|hwaccels|protocols|bsfs|pixel_formats|channel_layouts|sample_formats|buildconf
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS all
+run all FFmpeg capability probes
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS list
+query one capability list: formats|muxers|demuxers|devices|decoders|encoders|codecs|filters|hwaccels|protocols|bsfs|pixel_formats|channel_layouts|sample_formats|buildconf
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS topic, help-topic
+query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, encoder=libx264, filter=scale)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--topic\fP="": help topic: basic|common|long|full|formats|format=|decoder=|encoder=|filter=|muxer=|demuxer=|bsf=|protocol=|common-args=-|common-args=[-|-]
+
+.SS options, common
+query and parse common FFmpeg CLI options (basic, long, or full; default: long)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--scope\fP="": common option scope: basic|long|full (default: long)
+
+.SS common-args
+query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--help-topic, --topic\fP="": limit parameter lookup to a specific FFmpeg help topic (e.g. encoder=libx264, format=mp4, formats, long, full)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS inspect, expr
+inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS batch
+run multiple capability queries in one command (lists, topics, options, common-args, inspect, all)
+
+.PP
+\fB--all\fP: include the full capability set probe in the batch (default: false)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--common-args\fP="": common-args query expression (repeatable, e.g. -crf or [-bufsize|-crf])
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--fail-fast\fP: abort the batch on the first failing item instead of collecting per-item errors (default: false)
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter list entries in the batch by readable flag text or FFmpeg flag code
+
+.PP
+\fB--inspect\fP="": compound FFmpeg argument/filter expression to inspect (repeatable, e.g. "-vf yadif,crop=640:480")
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--list\fP="": comma-separated capability list kind(s) (repeatable, e.g. encoders,decoders)
+
+.PP
+\fB--match\fP="": filter list/topic/options entries in the batch by case-insensitive substring
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--options\fP="": comma-separated option scope(s): basic|long|full (repeatable)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--topic\fP="": comma-separated help topic(s) (repeatable, e.g. encoder=libx264,decoder=wmv3)
+
+.SS check-args, check
+validate full or partial FFmpeg command(s) via capabilities + live dry-run probe, with fix suggestions (concurrent)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--cmd\fP="": FFmpeg command or argument snippet to check (repeatable for concurrent checking)
+
+.PP
+\fB--concurrency\fP="": maximum concurrent command checks (default: min(CPU, 8)) (default: 0)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--static-only\fP: skip live FFmpeg dry-run probe and run static capability analysis only (default: false)
+
+.PP
+\fB--verify-decode\fP: after live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i  -f null - (default: false)
+
+.SS encoders
+list supported encoders
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS decoders
+list supported decoders
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS codecs
+list supported codecs
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS filters
+list supported filters
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS formats
+list supported file formats (muxers and demuxers)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS muxers
+list supported muxers
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS demuxers
+list supported demuxers
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS devices
+list supported devices
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS hwaccels
+list supported hardware acceleration methods
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS protocols
+list supported protocols
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS bsfs
+list supported bitstream filters
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS pix-fmts, pixel-formats, pixel_formats
+list supported pixel formats
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS layouts, channel-layouts, channel_layouts
+list supported channel layouts
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS sample-fmts, sample-formats, sample_formats
+list supported sample formats
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SS buildconf
+list FFmpeg build configuration flags
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--flags\fP="": filter entries by comma-separated AND flags/attributes (e.g. Video,Timeline, V->V, I,O,8-8-8, hardware, lossless, planar)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--match\fP="": filter entries by case-insensitive substring (name or description)
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.SH hardware
+probe host CPU/SIMD, memory, GPUs (discrete vs integrated), and acceleration runtimes
+
+.PP
+\fB--include-virtual\fP: include virtual/software renderers (e.g. Microsoft Basic Render Driver, llvmpipe) (default: false)
+
+.PP
+\fB--no-runtime-probe\fP: skip dynamic NVML/CUDA/VAAPI/Vulkan shared-library probes (default: false)
+
+.SH preflight
+run short-chain FFmpeg probes (declared vs runnable) and output format compatibility checks
+
+.PP
+\fB--all\fP: probe all declared non-experimental encoders (video, audio, image, subtitle) + hwaccels; with --format, probes all matching-media encoders (default: false)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--chunk-size-mib\fP="": chunk size in MiB for SMB/large input staged reads (default: 4) (default: 4)
+
+.PP
+\fB--codec\fP="": single real FFmpeg encoder to probe (video/audio/image/subtitle, e.g. h264_nvenc, h261, aac, png)
+
+.PP
+\fB--codecs, --encoder\fP="": multiple real FFmpeg encoders (comma-separated or repeatable; supports '+' combos with --format and 'all')
+
+.PP
+\fB--decoder\fP="": targeted decoder name(s) to probe (repeatable or comma-separated)
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--filter\fP="": targeted filter name(s) to probe (repeatable or comma-separated)
+
+.PP
+\fB--format\fP="": output container/format or image extension (e.g. mp4, matroska, webm, webp, jpg, png, mp3, srt); requires --codec/--codecs/--all
+
+.PP
+\fB--hwaccel\fP="": targeted hwaccel backend(s) to probe (repeatable or comma-separated)
+
+.PP
+\fB--input\fP="": optional local or authenticated SMB2/SMB3 media file (mapped drive or Windows UNC; SMB1 and unmounted smb:// are rejected)
+
+.PP
+\fB--installation-id\fP="": preflight target installation id
+
+.PP
+\fB--media-type\fP="": filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-hardware\fP: skip host hardware probing before running short-chain FFmpeg checks (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
+.PP
+\fB--scope\fP="": preset scope: auto (default when no targets given: hardware + common software baseline encoders) | hardware | all
+
+.PP
+\fB--smb-max-jitter-ms\fP="": maximum allowed SMB probe jitter in ms before forbidding SMB reads (default: 80, env: OMF_SMB_MAX_JITTER_MS) (default: 0)
+
+.PP
+\fB--smb-max-rtt-ms\fP="": maximum allowed SMB P95 probe latency in ms before forbidding SMB reads (default: 150, env: OMF_SMB_MAX_RTT_MS) (default: 0)
+
+.PP
+\fB--smb-min-mbps\fP="": minimum required SMB probe read throughput in MiB/s (default: 5, env: OMF_SMB_MIN_MBPS) (default: 0)
+
+.PP
+\fB--status\fP="": filter results by status (comma-separated or repeatable): supported, verified, declared_but_failed, not_declared, skipped
+
+.PP
+\fB--subtitle-format\fP="": synthetic subtitle fixture format: auto (default) | srt | ass | vtt | pgs | dvdsub | dvbsub
+
+.PP
+\fB--subtitle-mode\fP="": subtitle verification mode for format probes: soft (default) | burn | both | none
+
+.PP
+\fB--tag\fP="": filter results by tag (comma-separated or repeatable): hwaccel, video, audio, image, subtitle, decoder, filter, encoder, format
+
+.PP
+\fB--verify-play\fP: additionally verify muxed format outputs with headless ffplay playback (requires ffplay binary) (default: false)
+
+.SH provider
+inspect and register FFmpeg release providers
+
+.SS list
+list registered custom providers (offline)
+
+.SS add
+register a custom direct-asset provider
+
+.PP
+\fB--apply\fP: actually write providers.toml (default is dry-run) (default: false)
+
+.PP
+\fB--checksums-url\fP="": optional https checksums url
+
+.PP
+\fB--dry-run\fP: force a preview without writing providers.toml (default: false)
+
+.PP
+\fB--id\fP="": provider id (lowercase)
+
+.PP
+\fB--license-hint\fP="": gpl|lgpl|nonfree|custom
+
+.PP
+\fB--mode\fP="": direct (default, --sha256 required) | directory (URL base, checksum.sha256 + naming convention) (default: direct)
+
+.PP
+\fB--name\fP="": software name in artifact file names (directory mode, e.g. ffmpeg)
+
+.PP
+\fB--sha256\fP="": asset sha256 pin (64 hex)
+
+.PP
+\fB--url\fP="": https asset url
+
+.SH resolve
+resolve one provider release into a pinned asset
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH download
+download and verify one pinned asset
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--dir\fP="": download directory (absolute)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--max-bytes\fP="": per-asset size limit (default: 0)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH install
+extract a downloaded archive and configure PATH for ffmpeg & one-more-ffmpeg (dry-run by default)
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--apply\fP: actually install and configure PATH/env (default is dry-run) (default: false)
+
+.PP
+\fB--artifact\fP="": downloaded archive path (absolute)
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--emit-trio-lock\fP: write ffmpeg-trio.lock inside the install directory (default: false)
+
+.PP
+\fB--force\fP: replace an existing install directory (default: false)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--no-current\fP: do not update the current pointer (also skips env updates) (default: false)
+
+.PP
+\fB--no-env\fP: skip PATH, variable, shim and shell rc updates (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during environment setup (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profiles on POSIX (default: false)
+
+.PP
+\fB--no-variables\fP: do not set ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--overwrite-system-ffmpeg\fP: replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) (default: false)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
+
+.PP
+\fB--system\fP: write system-level environment scope (requires Administrator/root) (default: false)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH env
+inspect or update managed environment and PATH
+
+.SS status
+show current pointer, PATH and key variables
+
+.SS set
+add current/bin to user PATH and set FFmpeg variables
+
+.PP
+\fB--apply\fP: actually write (default is dry-run) (default: false)
+
+.PP
+\fB--authorize-system\fP: explicit user consent for system scope when not already elevated (default: false)
+
+.PP
+\fB--no-path\fP: do not touch PATH (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not touch ~/.profile (Linux) (default: false)
+
+.PP
+\fB--no-variables\fP: do not touch FFmpeg variables (default: false)
+
+.PP
+\fB--system\fP: write system scope (HKLM / /usr/local/bin + /etc/profile.d); requires elevation (default: false)
+
+.SS unset
+remove managed PATH entries and variables
+
+.PP
+\fB--apply\fP: actually write (default is dry-run) (default: false)
+
+.PP
+\fB--authorize-system\fP: explicit user consent for system scope when not already elevated (default: false)
+
+.PP
+\fB--no-path\fP: do not touch PATH (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not touch ~/.profile (Linux) (default: false)
+
+.PP
+\fB--no-variables\fP: do not touch FFmpeg variables (default: false)
+
+.PP
+\fB--system\fP: write system scope (HKLM / /usr/local/bin + /etc/profile.d); requires elevation (default: false)
+
+.SS rollback
+restore the previous env state from a journal id
+
+.PP
+\fB--apply\fP: actually roll back (default is dry-run) (default: false)
+
+.PP
+\fB--journal\fP="": journal id
+
+.SH doctor
+check current pointer, trio, PATH and journals (read-only)
+
+.PP
+\fB--strict\fP: exit non-zero (OMF-E6006) when the report is unhealthy (default: false)
+
+.SH uninstall
+remove one managed installation (defaults to current or sole install; dry-run by default)
+
+.PP
+\fB--apply\fP: actually delete (default is dry-run) (default: false)
+
+.PP
+\fB--current\fP: uninstall the active current installation (default: false)
+
+.PP
+\fB--installation-id\fP="": installation_id reported by detect or install
+
+.PP
+\fB--provider\fP="": provider id (with --release-tag)
+
+.PP
+\fB--purge\fP: permanently delete the installation instead of moving it to quarantine (cannot be rolled back) (default: false)
+
+.PP
+\fB--release\fP="": release JSON used to locate the install directory
+
+.PP
+\fB--release-tag\fP="": release tag (with --provider)
+
+.PP
+\fB--root\fP="": installation root under /apps
+
+.PP
+\fB--unset-env\fP: also unset managed PATH, variables and shims (skipped when another current install remains) (default: false)
+
+.SH upgrade
+upgrade managed FFmpeg to the latest release (deletes old version unless --save-old)
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--artifact\fP="": downloaded archive path (absolute)
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--check\fP: only check whether a newer FFmpeg release is available (no changes) (default: false)
+
+.PP
+\fB--dry-run\fP: preview upgrade without downloading, installing, or deleting the previous version (default: false)
+
+.PP
+\fB--emit-trio-lock\fP: write ffmpeg-trio.lock inside the new install directory (default: false)
+
+.PP
+\fB--force\fP: reinstall even if the latest release matches the current asset sha256 (default: false)
+
+.PP
+\fB--installation-id\fP="": installation_id (from detect or install) to upgrade from
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--no-env\fP: skip PATH, variable, shim and shell rc refresh (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during environment refresh (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profile on Unix (default: false)
+
+.PP
+\fB--no-variables\fP: do not update ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--overwrite-system-ffmpeg\fP: replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) (default: false)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips online resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--root\fP="": explicit managed installation root to upgrade from (defaults to current or sole install)
+
+.PP
+\fB--save-old\fP: keep the previous FFmpeg installation directory instead of deleting it (default: false)
+
+.PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
+
+.PP
+\fB--system\fP: write system environment scope (requires elevation) (default: false)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH one-key-install-ffmpeg, one-install, one-key-install
+resolve, download, install FFmpeg and configure environment in one command
+
+.PP
+\fB--allow-nonfree\fP: accept nonfree binaries (local use only) (default: false)
+
+.PP
+\fB--artifact\fP="": downloaded archive path (absolute)
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--dry-run\fP: preview changes without downloading, installing, or modifying environment (default: false)
+
+.PP
+\fB--emit-trio-lock\fP: write ffmpeg-trio.lock inside the install directory (default: false)
+
+.PP
+\fB--force\fP: replace an existing install directory (default: false)
+
+.PP
+\fB--linkage\fP="": static|shared (default: static)
+
+.PP
+\fB--min-speed\fP="": minimum sustained speed in KiB/s before switching mirror (default 512; 0 disables) (default: 0)
+
+.PP
+\fB--no-env\fP: skip PATH, variable, shim and shell rc updates (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during environment setup (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profile on Unix (default: false)
+
+.PP
+\fB--no-variables\fP: do not set ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--overwrite-system-ffmpeg\fP: replace system-level ffmpeg/ffprobe/ffplay binaries after backup (requires --system --authorize-system and Administrator/root) (default: false)
+
+.PP
+\fB--provider\fP="": provider id: official (Windows/Linux default), martin-riedl (macOS default, optional on Linux with --allow-nonfree), or custom id
+
+.PP
+\fB--release\fP="": offline release JSON (skips resolve)
+
+.PP
+\fB--release-line\fP="": release line: master (daily default), stable (latest nX.Y, experimental), or explicit version (e.g. n9.1 / 9.1)
+
+.PP
+\fB--speed-test\fP: probe live GitHub mirrors and direct connection by real download throughput before downloading (default: false)
+
+.PP
+\fB--system\fP: write system environment scope (requires elevation) (default: false)
+
+.PP
+\fB--target\fP="": win64|linux64|linuxarm64|macos-arm64 (install/upgrade require current host platform; resolve/download allow cross-platform)
+
+.PP
+\fB--track\fP="": release track: daily (default) | stable (experimental; mutually exclusive with daily; switch via upgrade --track)
+
+.PP
+\fB--variant\fP="": gpl|lgpl|nonfree (default: gpl)
+
+.SH one-key-uninstall-ffmpeg, one-uninstall, one-key-uninstall
+unset environment and uninstall the active managed FFmpeg in one command
+
+.PP
+\fB--authorize-system\fP: permit system-scope dry-run preview when not elevated (default: false)
+
+.PP
+\fB--dry-run\fP: preview environment cleanup and uninstall without modifying files (default: false)
+
+.PP
+\fB--installation-id\fP="": installation_id reported by detect or install
+
+.PP
+\fB--no-env\fP: skip removing PATH, variables, shims and shell rc entries (default: false)
+
+.PP
+\fB--no-path\fP: do not modify PATH during cleanup (default: false)
+
+.PP
+\fB--no-shell-rc\fP: do not update shell profile on Unix (default: false)
+
+.PP
+\fB--no-variables\fP: do not unset ONE_MORE\fIFFMPEG\fP* variables (default: false)
+
+.PP
+\fB--purge\fP: permanently delete the installation instead of moving it to quarantine (cannot be rolled back) (default: false)
+
+.PP
+\fB--root\fP="": explicit installation root under /apps (defaults to current or sole install)
+
+.PP
+\fB--system\fP: remove system environment scope (requires elevation) (default: false)
+
+.SH journal
+inspect and roll back install/environment transactions
+
+.SS list
+list transaction journals
+
+.SS rollback
+roll back one install/uninstall/env transaction
+
+.PP
+\fB--apply\fP: actually roll back (default is dry-run) (default: false)
+
+.PP
+\fB--journal\fP="": journal id
+
+.SH update
+check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
+
+.PP
+\fB--apply\fP: actually download and install the update (default: false)
+
+.PP
+\fB--channel\fP="": release channel: stable or prerelease (default: auto; stable builds follow stable, prerelease builds follow prerelease+stable)
+
+.PP
+\fB--check\fP: only check for updates without applying (default) (default: false)
+
+.PP
+\fB--no-completion-refresh\fP: skip automatic refresh of installed shell completions after --apply (default: false)
+
+.PP
+\fB--prerelease\fP: include preview/prerelease builds (e.g. v1.2.14-pre1) alongside stable releases (default: false)
+
+.PP
+\fB--recover\fP: recover from a self-update interrupted by a crash (default: false)
+
+.SH serve
+[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (h2c over Named Pipe / UDS), plaintext h2c (HTTP/1.1 deprecated), or TLS 1.3 HTTP/3 (QUIC)+HTTP/2 (Linux & Windows; macOS is client-only)
+
+.PP
+\fB--disable-http1\fP: disable deprecated HTTP/1.1 listener (serve HTTP/3 + HTTP/2 or h2c only) (default: false)
+
+.PP
+\fB--disable-http2\fP: [DEPRECATED] disable HTTP/2 (and h2c) listener (forces deprecated HTTP/1.1; will be removed in a future release) (default: false)
+
+.PP
+\fB--disable-http3\fP: disable UDP/QUIC HTTP/3 listener on https:// server (serve TCP HTTP/2 only) (default: false)
+
+.PP
+\fB--idle-timeout\fP="": optional auto-shutdown after inactivity (Go duration, e.g. 5m; disabled when empty)
+
+.PP
+\fB--insecure-http\fP: explicitly allow plaintext HTTP TCP server (development/LAN testing only; DO NOT expose on public internet) (default: false)
+
+.PP
+\fB--listen\fP="": listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 H3+H2), h3://host:port|quic://host:port (strict QUIC H3), h2c://host:port (strict plaintext H2), or http://host:port (requires --insecure-http) (default: local)
+
+.PP
+\fB--max-concurrent\fP="": maximum concurrent RPC requests (default: 16)
+
+.PP
+\fB--ready-file\fP="": atomically write JSON readiness metadata (endpoint, pid, transport, protocols, codecs) once bound
+
+.PP
+\fB--request-timeout\fP="": per-request execution timeout (Go duration, e.g. 30s, 2m) (default: 60s)
+
+.PP
+\fB--tls-ca-out\fP="": write generated self-signed PEM certificate to this path so clients can trust it via --tls-ca
+
+.PP
+\fB--tls-cert\fP="": path to PEM TLS certificate file for https:// server
+
+.PP
+\fB--tls-key\fP="": path to PEM TLS private key file for https:// server
+
+.PP
+\fB--tls-self-signed\fP: generate an ephemeral self-signed ECDSA P-256 TLS 1.3 certificate for https:// testing (default: false)
+
+.SH client
+[EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC (h2c), h2c/HTTP, or TLS 1.3 QUIC/HTTP/3 -> HTTP/2
+
+.PP
+\fB--disable-http1\fP: disable deprecated HTTP/1.1 fallback (strictly require HTTP/3, HTTP/2, or h2c) (default: false)
+
+.PP
+\fB--disable-http2\fP: [DEPRECATED] disable HTTP/2 / h2c (forces deprecated HTTP/1.1 fallback; will be removed in a future release) (default: false)
+
+.PP
+\fB--disable-http3\fP: disable HTTP/3 (QUIC) and connect over TCP HTTP/2 (default: false)
+
+.PP
+\fB--endpoint\fP="": server endpoint: local, unix:///path, pipe://name, https://host:port, h3://host:port, quic://host:port, h2c://host:port, or http://host:port (env: OMF_RPC_ENDPOINT) (default: local)
+
+.PP
+\fB--rpc-codec\fP="": Connect-RPC v2 wire codec: json (default), cbor, or ndjson (default: json)
+
+.PP
+\fB--timeout\fP="": client request timeout (Go duration, e.g. 10s, 1m) (default: 30s)
+
+.PP
+\fB--tls-ca\fP="": path to PEM CA certificate file to trust for https:// server
+
+.PP
+\fB--tls-insecure-skip-verify\fP: skip TLS certificate verification (development self-signed testing only) (default: false)
+
+.SS ping
+Check server health, negotiated protocol, and metadata via /omf.v2.Service/Ping
+
+.SS methods
+List Connect-RPC v2 procedures exported by the server
+
+.SS call
+Invoke any unary Connect-RPC v2 procedure by name, alias, or full path
+
+.PP
+\fB--params\fP="": JSON object passed as request payload, or '-' to read JSON from stdin (on PowerShell prefer --params-file or stdin)
+
+.PP
+\fB--params-file\fP="": read JSON object request payload from a UTF-8 file (recommended on PowerShell to avoid quote stripping)
+
+.SS exec
+Execute a OneMoreFFmpeg command on the server (pass args after --)
+
+.PP
+\fB--stream\fP: server-stream live NDJSON frames over /omf.v2.Service/ExecStream (default: false)
+
+.SH mcp
+[EXPERIMENTAL] Read-only Model Context Protocol (MCP) server for AI assistants
+
+.SS serve
+[EXPERIMENTAL] Run read-only MCP server over stdio (JSON-RPC 2.0 NDJSON; stdout is protocol-only)
+
+.PP
+\fB--request-timeout\fP="": per-tool execution timeout (Go duration, e.g. 30s, 2m) (default: 60s)

@@ -4,4 +4,4 @@ cogapp>=3.6.1
 jsonschema-markdown>=2026.11.0
 sybil>=10.2.0
 pytest>=9.2.0
-rumdl>=0.4.3
+rumdl>=0.4.4

@@ -52,7 +52,7 @@ update --output-format json --detail full                                   # 5.
 - **编码格式**：支持 `json`、`ndjson`、`cbor`、`cbor-seq`。
   流式帧按 `meta` → `item*` → `end` / `error`（`seq >= 1`）输出。
 - **投影与分页**：通过 `--detail compact|standard|full` 控制字段密度，`--limit` + `--cursor` 分页。
-- **实验性过滤（`--where`）**：适用于所有 v2 命令的 `json` / `ndjson` 与全部三档 `--detail`。
+- **实验性过滤（`--where`）**：适用于所有 v2 命令的 `json` / `ndjson` / `cbor` / `cbor-seq` 与全部三档 `--detail`。
   按实际输出 JSON 字段树动态匹配，支持嵌套字段、非布尔真值与 `expr-lang` 扩展语法。
   完整示例见 [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)。
 - **落盘与终端保护**：`--output-file <path>` 原子写文件（仅限本机命令）；向 TTY 直接输出 `cbor` / `cbor-seq` 会返回 `OMF-E1001`。
@@ -63,11 +63,13 @@ update --output-format json --detail full                                   # 5.
 `one-more-ffmpeg serve`、`one-more-ffmpeg client` 与公开 Go 包 `pkg/rpcclient` 提供实验性常驻 Connect-RPC v2 能力，适合外部程序、跨用户服务或跨机器客户端调用（完整规范见 [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)）：
 
 - **传输方式与自动回退**：
-  - **本地 IPC（默认）**：Windows Named Pipe（跨用户可读写）/ Linux Unix Domain Socket（`0o666`）。
-  - **TLS 1.3 HTTPS（`[EXPERIMENTAL]`）**：支持 `--tls-cert/--tls-key` 或开发自签 `--tls-self-signed --tls-ca-out`，服务端同时开放 UDP/QUIC（HTTP/3）与 TCP（HTTP/2 + HTTP/1.1），客户端自动执行 **HTTP/3 → HTTP/2 → HTTP/1.1** 回退。
-  - **明文 HTTP/1.1+h2c**：需显式传 `--insecure-http` 才能开启（触发 `OMF-W1008` 安全告警）。
-- **线编码与容错**：
-  - 原生支持 `json`（默认）与 `cbor`（`--rpc-codec cbor`）两种 Connect-RPC v2 线编码，支持 `gzip` 压缩与 `failsafe-go` 幂等重试。
+  - **本地 IPC（默认）**：Windows Named Pipe（跨用户可读写）/ Linux Unix Domain Socket（文件 `0o600`、目录 `0o700`），默认优先协商 `h2c`。
+  - **TLS 1.3 HTTPS / QUIC（`[EXPERIMENTAL]`）**：支持 `--tls-cert/--tls-key` 或开发自签 `--tls-self-signed --tls-ca-out`，默认开放 UDP/QUIC（HTTP/3）与 TCP HTTP/2，客户端自动执行 **HTTP/3 → HTTP/2** 回退；支持 `h3://host:port` 与 `quic://host:port` 严格 QUIC/HTTP/3 端点。
+  - **明文 `h2c://` 与 `http://`**：须在服务端显式传 `--insecure-http` 才能开启（触发 `OMF-W1008` 安全告警）；明文 `http://` 默认优先协商 `h2c`，`h2c://` 严格禁用 HTTP/1.1。
+  - **HTTP/1.1 弃用声明（`OMF-W1009`）**：HTTP/1.1 RPC 传输已标记为弃用并将在未来版本移除（可通过 `--disable-http1` 立即关闭）；HTTP/1.1 响应携带 `Deprecation: true`、`Warning` 与 `X-OMF-Deprecated-Protocol: http/1.1`。
+- **线编码、原始 NDJSON 流与容错**：
+  - 原生支持 `json`（默认）、`cbor`（`--rpc-codec cbor`）与 `ndjson`（`--rpc-codec ndjson`）三种 Connect-RPC v2 线编码，支持 `gzip` 压缩与 `failsafe-go` 幂等重试；
+  - 对非 Connect 流式 POST 请求携带 `Accept: application/x-ndjson` 可直接接收逐行刷盘的原始 `omf.stream/v2` NDJSON 流（支持 `Content-Encoding: gzip` 与 `Connect-Timeout-Ms`）。
 - **开放访问与安全提醒**：
   - 当前版本**无鉴权**，并开启 Connect 标准 CORS 头，允许任意外部客户端或跨机器访问。
   - **切勿将无鉴权服务直接暴露在公网上**（Token / mTLS 鉴权将在后续版本补充）。

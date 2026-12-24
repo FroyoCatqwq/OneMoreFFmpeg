@@ -148,7 +148,7 @@ func safeFlagValue(
 		case "params-file":
 			return "", true
 		case "rpc-codec":
-			return rapid.SampledFrom([]string{"json", "cbor"}).Draw(rt, cmdKey+"_"+name), true
+			return rapid.SampledFrom([]string{"json", "cbor", "ndjson"}).Draw(rt, cmdKey+"_"+name), true
 		case "help-topic", "topic":
 			return "long", true
 		case "scope":

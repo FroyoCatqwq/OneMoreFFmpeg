@@ -1,10 +1,10 @@
 # 上手教程：远程服务（Serve / Client）与 AI 代理接入（MCP）
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.0`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.2`
 
 除了在终端里敲命令，OneMoreFFmpeg 还支持两种高频集成模式：
 
-1. **Connect-RPC v2 服务（`serve` / `client`，`[EXPERIMENTAL]`）**：常驻服务，免去重复拉起子进程开销，支持本机 IPC 与跨机器 TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1）。
+1. **Connect-RPC v2 服务（`serve` / `client`，`[EXPERIMENTAL]`）**：常驻服务，免去重复拉起子进程开销，支持本机 IPC（`h2c`）、严格 `h2c://` / `h3://` / `quic://` 与跨机器 TLS 1.3（HTTP/3 → HTTP/2，HTTP/1.1 已弃用 `OMF-W1009`）。
 2. **MCP Stdio 服务（`mcp serve`）**：让 Claude Desktop、Cursor、Gemini CLI 等 AI 客户端直接调用本机 7 个只读 FFmpeg 诊断工具。
 
 ---
@@ -16,50 +16,56 @@
 ### 启动服务端
 
 ```bash
-# 默认监听本机 IPC（Linux: Unix Domain Socket；Windows: Named Pipe），不占用 TCP 端口
+# 默认监听本机 IPC（Linux: Unix Domain Socket 0600；Windows: Named Pipe），优先走 h2c，不占用 TCP 端口
 one-more-ffmpeg serve
 ```
 
 ### 在另一个终端用 `client` 调用
 
 ```bash
-# 探活与查看版本
-one-more-ffmpeg client version
+# 探活与查看协商协议
+one-more-ffmpeg client ping
 
-# 查询远端/本机服务发现的 FFmpeg 与硬件画像
-one-more-ffmpeg client detect
-one-more-ffmpeg client hardware
+# 查询远端/本机服务发现的 FFmpeg、版本与硬件画像
+one-more-ffmpeg --output-format json client exec -- version
+one-more-ffmpeg --output-format json client exec -- detect
+one-more-ffmpeg --output-format json client exec -- hardware
 
-# 结合 --where 表达式过滤编码器（JSON / CBOR 双线编码）
-one-more-ffmpeg client capabilities --only encoders --output-format json
+# 使用 NDJSON 或 CBOR 线编码实时流式查询编码器（过滤请写入 RPC 请求体 "where"）
+one-more-ffmpeg --output-format ndjson --detail standard --limit 5 \
+  client --rpc-codec ndjson exec --stream -- capabilities encoders
 ```
 
 ---
 
-## 2. 跨机器加密通信（TLS 1.3 + HTTP/3 自动回退）
+## 2. 跨机器加密通信（TLS 1.3 + QUIC HTTP/3 自动回退）
 
 以「Windows 启动服务端、Linux/WSL2 或 macOS 作为客户端」为例：
 
 ### 服务端（一键生成自签证书并导出 CA）
 
 ```powershell
+# 跨机请绑定具体局域网 IP（使自签证书 SAN 包含该 IP），可加 --disable-http1 禁用已弃用的 HTTP/1.1
 one-more-ffmpeg serve `
-  --listen https://0.0.0.0:8443 `
+  --listen https://<server-ip>:8443 `
   --tls-self-signed `
-  --tls-ca-out .\omf-ca.pem
+  --tls-ca-out .\omf-ca.pem `
+  --disable-http1
 ```
 
 ### 客户端（指定 CA 与服务端地址）
 
 ```bash
-# 客户端会自动先探测 HTTP/3 (QUIC)，若网络屏蔽 UDP 则在 1.5s 内无感回退 HTTP/2 / HTTP/1.1
-one-more-ffmpeg client \
+# 客户端会自动先探测 HTTP/3 (QUIC)，若网络屏蔽 UDP 则在 1.5s 内无感回退 HTTP/2
+# 也可用 h3://<server-ip>:8443 或 quic://<server-ip>:8443 强制严格 QUIC/HTTP/3
+one-more-ffmpeg --output-format json client \
   --endpoint https://<server-ip>:8443 \
   --tls-ca ./omf-ca.pem \
-  hardware --output-format json
+  --rpc-codec cbor \
+  exec -- hardware
 ```
 
-> 若仅在受信内网调试明文 `http://`，服务端与客户端均须显式传 `--insecure-http`（并触发 `OMF-W1008` 告警）。
+> 若仅在受信内网调试明文 `h2c://` 或 `http://`，**服务端**须显式传 `--insecure-http`（并触发 `OMF-W1008` 告警；客户端无需该标志，且明文默认优先协商 `h2c`）。
 
 ---
 

@@ -2,7 +2,6 @@ package rpc
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -23,8 +22,6 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/fsatomic"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
-	"github.com/quic-go/quic-go"
-	"github.com/quic-go/quic-go/http3"
 )
 
 const (
@@ -47,6 +44,7 @@ type ServerConfig struct {
 	TLSCAOut       string
 	DisableHTTP3   bool
 	DisableHTTP2   bool
+	DisableHTTP1   bool
 	MaxConcurrent  int
 	RequestTimeout time.Duration
 	IdleTimeout    time.Duration
@@ -98,6 +96,25 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		}
 		if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
 			return nil, apperrors.New(apperrors.E7001, "both --tls-cert and --tls-key must be specified together")
+		}
+		if ep.ForceProtocol == "h3" && (cfg.DisableHTTP3 || isServerHTTP3Disabled()) {
+			return nil, apperrors.New(apperrors.E7005, "h3:///quic:// listener conflicts with --disable-http3 / OMF_DISABLE_HTTP3")
+		}
+		if cfg.DisableHTTP3 && cfg.DisableHTTP2 && cfg.DisableHTTP1 {
+			return nil, apperrors.New(apperrors.E7005, "cannot disable HTTP/3, HTTP/2, and HTTP/1.1 simultaneously")
+		}
+	}
+	if ep.Kind == TransportHTTP {
+		if ep.ForceProtocol == "h2c" && cfg.DisableHTTP2 {
+			return nil, apperrors.New(apperrors.E7005, "h2c:// listener conflicts with --disable-http2")
+		}
+		if cfg.DisableHTTP2 && (cfg.DisableHTTP1 || ep.ForceProtocol == "h2c") {
+			return nil, apperrors.New(apperrors.E7005, "cannot disable both HTTP/2 (h2c) and HTTP/1.1 on plaintext TCP listener")
+		}
+	}
+	if ep.Kind == TransportPipe || ep.Kind == TransportUnix {
+		if cfg.DisableHTTP2 && cfg.DisableHTTP1 {
+			return nil, apperrors.New(apperrors.E7005, "cannot disable both HTTP/2 (h2c) and HTTP/1.1 on local IPC listener")
 		}
 	}
 	if cfg.MaxConcurrent <= 0 {
@@ -160,98 +177,51 @@ func (s *Server) releaseSlot() {
 	<-s.sem
 }
 
+func (s *Server) setTLSFingerprint(fp string) {
+	s.stateMu.Lock()
+	s.tlsFingerprint = fp
+	s.stateMu.Unlock()
+}
+
 // Serve binds the listener(s), emits startup/security notices, optionally writes
 // --ready-file, and serves until ctx is cancelled or idle timeout fires.
 func (s *Server) Serve(ctx context.Context) error {
-	ln, bound, cleanup, err := ListenEndpoint(s.ep)
+	listeners, err := s.setupListeners()
 	if err != nil {
 		return err
 	}
-	defer cleanup()
-
-	var (
-		tcpTLS  *tls.Config
-		h3Srv   *http3.Server
-		udpConn net.PacketConn
-		protos  []string
-	)
-
-	switch s.ep.Kind {
-	case TransportHTTPS:
-		baseTLS, fp, tlsErr := resolveServerTLSConfig(s.cfg, ln.Addr().String())
-		if tlsErr != nil {
-			_ = ln.Close()
-			return tlsErr
+	defer func() {
+		if listeners.cleanup != nil {
+			listeners.cleanup()
 		}
-		s.stateMu.Lock()
-		s.tlsFingerprint = fp
-		s.stateMu.Unlock()
-
-		tcpTLS = baseTLS.Clone()
-		if s.cfg.DisableHTTP2 {
-			tcpTLS.NextProtos = []string{"http/1.1"}
-			protos = []string{"http/1.1"}
-		} else {
-			tcpTLS.NextProtos = []string{"h2", "http/1.1"}
-			protos = []string{"h2", "http/1.1"}
-		}
-
-		if !s.cfg.DisableHTTP3 && !isServerHTTP3Disabled() {
-			ln, bound, udpConn, err = bindDualStackUDP(s.ep, ln, bound)
-			if err == nil && udpConn != nil {
-				if tcpAddr, ok := ln.Addr().(*net.TCPAddr); ok {
-					h3TLS := http3.ConfigureTLSConfig(baseTLS.Clone())
-					h3Srv = &http3.Server{
-						Port:              tcpAddr.Port,
-						TLSConfig:         h3TLS,
-						ReadHeaderTimeout: defaultReadHeaderTime,
-						QUICConfig: &quic.Config{
-							MaxIdleTimeout: 30 * time.Second,
-						},
-					}
-					protos = append([]string{"h3"}, protos...)
-				}
-			} else if err != nil {
-				_, _ = fmt.Fprintf(s.cfg.Stderr, "warning: HTTP/3 UDP listener on %s unavailable (%v); serving TCP %s\n",
-					ln.Addr().String(), err, strings.Join(protos, "/"))
-			}
-		}
-		ln = tls.NewListener(ln, tcpTLS)
-
-	case TransportHTTP:
-		if s.cfg.DisableHTTP2 {
-			protos = []string{"http/1.1"}
-		} else {
-			protos = []string{"h2c", "http/1.1"}
-		}
-	case TransportPipe:
-		protos = []string{"http/1.1"}
-	case TransportUnix:
-		protos = []string{"http/1.1"}
-	}
+	}()
 
 	s.stateMu.Lock()
-	s.boundEndpoint = bound
-	s.activeProtos = protos
-	if h3Srv != nil {
-		s.h3HeaderSetter = h3Srv.SetQUICHeaders
+	s.boundEndpoint = listeners.bound
+	s.activeProtos = listeners.protos
+	if listeners.h3Srv != nil {
+		s.h3HeaderSetter = listeners.h3Srv.SetQUICHeaders
 	}
 	s.stateMu.Unlock()
 
 	handler := s.newHTTPHandler()
-	if h3Srv != nil {
-		h3Srv.Handler = handler
+	if listeners.h3Srv != nil {
+		listeners.h3Srv.Handler = handler
 	}
-	httpSrv := s.newHTTPServer(handler, tcpTLS)
+	var httpSrv *http.Server
+	if listeners.ln != nil {
+		httpSrv = s.newHTTPServer(handler, listeners.tcpTLS)
+	}
+	if httpSrv == nil && listeners.h3Srv == nil {
+		listeners.closeAll()
+		return apperrors.New(apperrors.E9001, "no active RPC listeners configured")
+	}
 
 	s.emitStartupNotices()
 
 	if s.cfg.ReadyFile != "" {
-		if err := s.writeReadyFile(bound); err != nil {
-			_ = ln.Close()
-			if udpConn != nil {
-				_ = udpConn.Close()
-			}
+		if err := s.writeReadyFile(listeners.bound); err != nil {
+			listeners.closeAll()
 			return err
 		}
 		defer func() { _ = os.Remove(s.cfg.ReadyFile) }()
@@ -259,19 +229,20 @@ func (s *Server) Serve(ctx context.Context) error {
 
 	serveCtx, cancelServe := context.WithCancel(ctx)
 	defer cancelServe()
-
 	s.startIdleWatcher(serveCtx, cancelServe)
 
 	errCh := make(chan error, 2)
 	var serveWG sync.WaitGroup
-	serveWG.Go(func() {
-		if err := httpSrv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-		}
-	})
-	if h3Srv != nil && udpConn != nil {
+	if httpSrv != nil && listeners.ln != nil {
 		serveWG.Go(func() {
-			if err := h3Srv.Serve(udpConn); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
+			if err := httpSrv.Serve(listeners.ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- err
+			}
+		})
+	}
+	if listeners.h3Srv != nil && listeners.udpConn != nil {
+		serveWG.Go(func() {
+			if err := listeners.h3Srv.Serve(listeners.udpConn); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
 				errCh <- err
 			}
 		})
@@ -286,13 +257,15 @@ func (s *Server) Serve(ctx context.Context) error {
 
 	shutCtx, cancelShut := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelShut()
-	_ = httpSrv.Shutdown(shutCtx)
-	if h3Srv != nil {
-		_ = h3Srv.Shutdown(shutCtx)
-		_ = h3Srv.Close()
+	if httpSrv != nil {
+		_ = httpSrv.Shutdown(shutCtx)
 	}
-	if udpConn != nil {
-		_ = udpConn.Close()
+	if listeners.h3Srv != nil {
+		_ = listeners.h3Srv.Shutdown(shutCtx)
+		_ = listeners.h3Srv.Close()
+	}
+	if listeners.udpConn != nil {
+		_ = listeners.udpConn.Close()
 	}
 	serveWG.Wait()
 	return serveErr
@@ -305,15 +278,16 @@ func (s *Server) writeReadyFile(bound string) error {
 	s.stateMu.RUnlock()
 
 	ready := ReadyInfo{
-		Protocol:       ProtocolVersion,
-		Version:        s.cfg.Version.Version,
-		Transport:      s.ep.Kind,
-		Endpoint:       bound,
-		Protocols:      protos,
-		Codecs:         []string{rpcclient.CodecJSON, rpcclient.CodecCBOR},
-		TLSFingerprint: fp,
-		PID:            os.Getpid(),
-		StartedAt:      time.Now().UTC().Format(time.RFC3339),
+		Protocol:            ProtocolVersion,
+		Version:             s.cfg.Version.Version,
+		Transport:           s.ep.Kind,
+		Endpoint:            bound,
+		Protocols:           protos,
+		DeprecatedProtocols: deprecatedProtocolsFor(protos),
+		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		TLSFingerprint:      fp,
+		PID:                 os.Getpid(),
+		StartedAt:           time.Now().UTC().Format(time.RFC3339),
 	}
 	raw, err := json.Marshal(ready, jsontext.WithIndent("  "))
 	if err != nil {
@@ -367,41 +341,10 @@ func (s *Server) emitStartupNotices() {
 				bound)
 		}
 	}
-	_, _ = fmt.Fprintf(s.cfg.Stderr, "one-more-ffmpeg serve ready: endpoint=%s transport=%s protocol=%s http=%s codecs=json,cbor\n",
+	if len(deprecatedProtocolsFor(protos)) > 0 {
+		_, _ = fmt.Fprintf(s.cfg.Stderr,
+			"DEPRECATION WARNING [OMF-W1009]: HTTP/1.1 RPC transport is deprecated and will be removed in a future release; prefer HTTP/3 (QUIC), HTTP/2, or h2c (pass --disable-http1 to disable HTTP/1.1 now).\n")
+	}
+	_, _ = fmt.Fprintf(s.cfg.Stderr, "one-more-ffmpeg serve ready: endpoint=%s transport=%s protocol=%s http=%s codecs=json,cbor,ndjson\n",
 		bound, s.ep.Kind, ProtocolVersion, strings.Join(protos, ","))
-}
-
-func isServerHTTP3Disabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("OMF_DISABLE_HTTP3")))
-	return v == "1" || v == "true" || v == "yes" || v == "on"
-}
-
-// bindDualStackUDP binds a UDP socket matching ln's TCP address. When the user
-// requested an ephemeral port (:0) and the first chosen port's UDP side is already
-// occupied or excluded (e.g. Windows Hyper-V UDP excluded port ranges), it binds
-// UDP :0 first so the OS picks an available UDP port, then binds TCP on that
-// exact port (retrying up to 16 times).
-func bindDualStackUDP(ep Endpoint, ln net.Listener, bound string) (net.Listener, string, net.PacketConn, error) {
-	if pc, err := net.ListenPacket("udp", ln.Addr().String()); err == nil {
-		return ln, bound, pc, nil
-	} else if !strings.HasSuffix(ep.Address, ":0") {
-		return ln, bound, nil, err
-	}
-	var lastErr error
-	for range 16 {
-		pc, uerr := net.ListenPacket("udp", ep.Address)
-		if uerr != nil {
-			lastErr = uerr
-			continue
-		}
-		udpAddr := pc.LocalAddr().String()
-		nextLn, lerr := net.Listen("tcp", udpAddr)
-		if lerr == nil {
-			_ = ln.Close()
-			return nextLn, "https://" + nextLn.Addr().String(), pc, nil
-		}
-		lastErr = lerr
-		_ = pc.Close()
-	}
-	return ln, bound, nil, lastErr
 }

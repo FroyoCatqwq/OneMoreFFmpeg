@@ -112,8 +112,15 @@ def test_where_preflight_verify_commands_truthy_and_subfields(
 
     # 2. If real FFmpeg is installed on the host, verify full verify_commands truthy & nested subfield queries.
     detect_res = cli.run("detect", "--output-format", "json", "--detail", "compact")
-    if detect_res.returncode != 0 or not _parse_json_envelope(detect_res.stdout)["data"].get("found"):
+    if detect_res.returncode != 0:
         return
+    detect_data = _parse_json_envelope(detect_res.stdout)["data"]
+    installations = detect_data.get("installations") or []
+    if not detect_data.get("found") or not installations:
+        return
+    healthy = [inst for inst in installations if inst.get("status") == "healthy" and inst.get("id")]
+    target_inst = healthy[0] if healthy else installations[0]
+    target_args = ["--installation-id", target_inst["id"]] if target_inst.get("id") else []
 
     exprs = [
         "verify_commands",
@@ -126,6 +133,7 @@ def test_where_preflight_verify_commands_truthy_and_subfields(
     for expr in exprs:
         res = cli.run(
             "preflight",
+            *target_args,
             "--codecs",
             "h263p+libmp3lame",
             "--format",

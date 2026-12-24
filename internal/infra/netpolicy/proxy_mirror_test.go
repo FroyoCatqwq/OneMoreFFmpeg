@@ -51,6 +51,8 @@ func TestProxyFromEnvironmentSupportsAllProxyAndNoProxy(t *testing.T) {
 	t.Setenv("http_proxy", "")
 	t.Setenv("HTTPS_PROXY", "")
 	t.Setenv("https_proxy", "")
+	t.Setenv("all_proxy", "")
+	t.Setenv("no_proxy", "")
 	t.Setenv("ALL_PROXY", "socks5://127.0.0.1:1080")
 	t.Setenv("NO_PROXY", "internal.local,*.corp.example,10.0.0.0/8")
 

@@ -3,7 +3,6 @@ package rpcclient
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"fmt"
 	"io"
 	"net"
@@ -29,7 +28,7 @@ func init() {
 	}
 }
 
-// TransportOptions configures TLS 1.3 and HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback.
+// TransportOptions configures TLS 1.3, QUIC/HTTP/3, HTTP/2, h2c, and deprecated HTTP/1.1 fallback.
 type TransportOptions struct {
 	Timeout            time.Duration
 	TLSConfig          *tls.Config
@@ -37,22 +36,30 @@ type TransportOptions struct {
 	InsecureSkipVerify bool
 	DisableHTTP3       bool
 	DisableHTTP2       bool
+	DisableHTTP1       bool
 }
 
-// FallbackRoundTripper implements automatic HTTP/3 -> HTTP/2 -> HTTP/1.1
-// protocol selection for HTTPS endpoints without ever replaying non-idempotent
-// POST bodies mid-stream.
+// FallbackRoundTripper implements automatic protocol selection:
+//   - HTTPS: HTTP/3 (QUIC) -> HTTP/2 -> HTTP/1.1 (deprecated; skipped when DisableHTTP1 or ForceProtocol=="h3").
+//   - Plaintext HTTP: h2c (unencrypted HTTP/2) -> HTTP/1.1 (deprecated; skipped when DisableHTTP1 or ForceProtocol=="h2c").
+//
+// Non-idempotent POST bodies are never replayed mid-stream.
 type FallbackRoundTripper struct {
-	baseURL string
-	tcp     *http.Transport
-	h3      *http3.Transport
+	baseURL    string
+	isHTTPS    bool
+	forceProto string
+	tcp        *http.Transport // HTTPS TCP (h2/h1.1) or plaintext HTTP/1.1 fallback
+	h2c        *http.Transport // plaintext prior-knowledge h2c transport
+	h3         *http3.Transport
 
 	mu          sync.RWMutex
 	probeOnce   sync.Once
 	useH3       bool
+	useH2C      bool
 	lastProto   string
 	h3Disabled  bool
 	h2Disabled  bool
+	h1Disabled  bool
 	initialized bool
 }
 
@@ -62,9 +69,20 @@ func NewHTTPClientForEndpoint(ep Endpoint, timeout time.Duration) (*http.Client,
 	return hc, err
 }
 
+func defaultClientQUICConfig() *quic.Config {
+	return &quic.Config{
+		HandshakeIdleTimeout:  defaultH3ProbeTimeout,
+		MaxIdleTimeout:        45 * time.Second,
+		KeepAlivePeriod:       15 * time.Second,
+		MaxIncomingStreams:    256,
+		MaxIncomingUniStreams: 128,
+		Allow0RTT:             false,
+	}
+}
+
 // NewHTTPClientWithOptions constructs an *http.Client and optional FallbackRoundTripper
-// supporting Named Pipe, Unix Domain Socket, plaintext HTTP/1.1+h2c, and TLS 1.3
-// with automatic HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback.
+// supporting Named Pipe (h2c), Unix Domain Socket (h2c), plaintext h2c -> HTTP/1.1 (deprecated),
+// and TLS 1.3 with automatic HTTP/3 (QUIC) -> HTTP/2 -> HTTP/1.1 (deprecated) fallback.
 func NewHTTPClientWithOptions(ep Endpoint, opts TransportOptions) (*http.Client, *FallbackRoundTripper, error) {
 	timeout := opts.Timeout
 	if timeout <= 0 {
@@ -72,41 +90,42 @@ func NewHTTPClientWithOptions(ep Endpoint, opts TransportOptions) (*http.Client,
 	}
 	switch ep.Kind {
 	case TransportPipe, TransportUnix:
-		tr, err := newLocalTransport(ep)
-		if err != nil {
-			return nil, nil, err
-		}
-		return &http.Client{Transport: tr, Timeout: timeout}, nil, nil
+		return newLocalIPCClient(ep, opts, timeout)
 
 	case TransportHTTP:
-		dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-		protocols := new(http.Protocols)
-		protocols.SetHTTP1(true)
-		if !opts.DisableHTTP2 {
-			protocols.SetUnencryptedHTTP2(true)
-		}
-		tr := &http.Transport{
-			DialContext:         dialer.DialContext,
-			MaxIdleConns:        32,
-			MaxIdleConnsPerHost: 16,
-			IdleConnTimeout:     30 * time.Second,
-			Protocols:           protocols,
-		}
-		return &http.Client{Transport: tr, Timeout: timeout}, nil, nil
+		return newPlaintextHTTPClient(ep, opts, timeout)
 
 	case TransportHTTPS:
-		tlsCfg, err := buildClientTLSConfig(opts)
-		if err != nil {
-			return nil, nil, err
-		}
+		return newHTTPSClient(ep, opts, timeout)
+
+	default:
+		return nil, nil, fmt.Errorf("unsupported transport %q", ep.Kind)
+	}
+}
+
+func newHTTPSClient(ep Endpoint, opts TransportOptions, timeout time.Duration) (*http.Client, *FallbackRoundTripper, error) {
+	tlsCfg, err := buildClientTLSConfig(opts)
+	if err != nil {
+		return nil, nil, err
+	}
+	forceH3 := ep.ForceProtocol == "h3"
+	h3Disabled := opts.DisableHTTP3 || isEnvHTTP3Disabled()
+	if forceH3 && h3Disabled {
+		return nil, nil, fmt.Errorf("QUIC/HTTP/3 endpoint %s conflicts with --disable-http3 / OMF_DISABLE_HTTP3", ep.Raw)
+	}
+
+	var tcpTr *http.Transport
+	if !forceH3 && (!opts.DisableHTTP2 || !opts.DisableHTTP1) {
 		dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 		tcpTLS := tlsCfg.Clone()
 		tcpProtocols := new(http.Protocols)
-		tcpProtocols.SetHTTP1(true)
+		if !opts.DisableHTTP1 {
+			tcpProtocols.SetHTTP1(true)
+		}
 		if !opts.DisableHTTP2 {
 			tcpProtocols.SetHTTP2(true)
 		}
-		tcpTr := &http.Transport{
+		tcpTr = &http.Transport{
 			DialContext:         dialer.DialContext,
 			TLSClientConfig:     tcpTLS,
 			ForceAttemptHTTP2:   !opts.DisableHTTP2,
@@ -115,74 +134,109 @@ func NewHTTPClientWithOptions(ep Endpoint, opts TransportOptions) (*http.Client,
 			MaxIdleConnsPerHost: 16,
 			IdleConnTimeout:     30 * time.Second,
 		}
-
-		h3Disabled := opts.DisableHTTP3 || isEnvHTTP3Disabled()
-		var h3Tr *http3.Transport
-		if !h3Disabled {
-			h3TLS := tlsCfg.Clone()
-			h3Tr = &http3.Transport{
-				TLSClientConfig: h3TLS,
-				QUICConfig: &quic.Config{
-					HandshakeIdleTimeout: defaultH3ProbeTimeout,
-					MaxIdleTimeout:       30 * time.Second,
-				},
-			}
-		}
-
-		fb := &FallbackRoundTripper{
-			baseURL:    ep.BaseURL,
-			tcp:        tcpTr,
-			h3:         h3Tr,
-			h3Disabled: h3Disabled,
-			h2Disabled: opts.DisableHTTP2,
-		}
-		return &http.Client{Transport: fb, Timeout: timeout}, fb, nil
-
-	default:
-		return nil, nil, fmt.Errorf("unsupported transport %q", ep.Kind)
 	}
+
+	var h3Tr *http3.Transport
+	if !h3Disabled {
+		h3TLS := tlsCfg.Clone()
+		h3Tr = &http3.Transport{
+			TLSClientConfig: h3TLS,
+			QUICConfig:      defaultClientQUICConfig(),
+		}
+	}
+	if h3Tr == nil && tcpTr == nil {
+		return nil, nil, fmt.Errorf("no transport protocols enabled for %s (HTTP/3, HTTP/2, and HTTP/1.1 are all disabled)", ep.Raw)
+	}
+
+	fb := &FallbackRoundTripper{
+		baseURL:    ep.BaseURL,
+		isHTTPS:    true,
+		forceProto: ep.ForceProtocol,
+		tcp:        tcpTr,
+		h3:         h3Tr,
+		h3Disabled: h3Disabled,
+		h2Disabled: opts.DisableHTTP2,
+		h1Disabled: opts.DisableHTTP1,
+	}
+	if forceH3 || tcpTr == nil {
+		fb.useH3 = true
+		fb.lastProto = "h3"
+	}
+	return &http.Client{Transport: fb, Timeout: timeout}, fb, nil
 }
 
 func (f *FallbackRoundTripper) negotiate(ctx context.Context) {
 	f.probeOnce.Do(func() {
 		f.mu.Lock()
 		f.initialized = true
-		if f.h3Disabled || f.h3 == nil {
-			f.useH3 = false
+		if f.forceProto == "h3" || (f.isHTTPS && f.tcp == nil) {
+			f.useH3 = f.h3 != nil
+			f.mu.Unlock()
+			return
+		}
+		if f.forceProto == "h2c" || (!f.isHTTPS && f.tcp == nil) {
+			f.useH2C = f.h2c != nil
+			f.mu.Unlock()
+			return
+		}
+		if f.isHTTPS {
+			if f.h3Disabled || f.h3 == nil {
+				f.useH3 = false
+				f.mu.Unlock()
+				return
+			}
+			f.mu.Unlock()
+			f.probeTransport(ctx, f.h3, true, "h3")
+			return
+		}
+		if f.h2Disabled || f.h2c == nil {
+			f.useH2C = false
 			f.mu.Unlock()
 			return
 		}
 		f.mu.Unlock()
-
-		probeCtx, cancel := context.WithTimeout(ctx, defaultH3ProbeTimeout)
-		defer cancel()
-		probeReq, err := http.NewRequestWithContext(probeCtx, http.MethodGet, f.baseURL+"/healthz", nil)
-		if err != nil {
-			return
-		}
-		resp, err := f.h3.RoundTrip(probeReq)
-		if err != nil {
-			f.mu.Lock()
-			f.useH3 = false
-			f.mu.Unlock()
-			return
-		}
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
-		_ = resp.Body.Close()
-		if resp.StatusCode >= 200 && resp.StatusCode < 500 {
-			f.mu.Lock()
-			f.useH3 = true
-			f.lastProto = "h3"
-			f.mu.Unlock()
-		}
+		f.probeTransport(ctx, f.h2c, false, "h2c")
 	})
+}
+
+func (f *FallbackRoundTripper) probeTransport(ctx context.Context, rt http.RoundTripper, isH3 bool, protoName string) {
+	probeCtx, cancel := context.WithTimeout(ctx, defaultH3ProbeTimeout)
+	defer cancel()
+	probeReq, err := http.NewRequestWithContext(probeCtx, http.MethodGet, f.baseURL+"/healthz", nil)
+	if err != nil {
+		return
+	}
+	resp, err := rt.RoundTrip(probeReq)
+	if err != nil {
+		f.mu.Lock()
+		if isH3 {
+			f.useH3 = false
+		} else {
+			f.useH2C = false
+		}
+		f.mu.Unlock()
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
+	_ = resp.Body.Close()
+	if resp.StatusCode >= 200 && resp.StatusCode < 500 {
+		f.mu.Lock()
+		if isH3 {
+			f.useH3 = true
+		} else {
+			f.useH2C = true
+		}
+		f.lastProto = protoName
+		f.mu.Unlock()
+	}
 }
 
 func (f *FallbackRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	f.negotiate(req.Context())
 
 	f.mu.RLock()
-	tryH3 := f.useH3 && f.h3 != nil
+	tryH3 := f.isHTTPS && f.useH3 && f.h3 != nil
+	tryH2C := !f.isHTTPS && f.useH2C && f.h2c != nil
 	f.mu.RUnlock()
 
 	if tryH3 {
@@ -191,19 +245,35 @@ func (f *FallbackRoundTripper) RoundTrip(req *http.Request) (*http.Response, err
 			f.recordProto("h3")
 			return resp, nil
 		}
-		// Never replay non-idempotent POST bodies mid-stream; only demote and retry
-		// idempotent GET/HEAD requests on QUIC transport errors.
-		if req.Context().Err() != nil {
+		if f.tcp == nil || req.Context().Err() != nil {
 			return nil, err
 		}
 		method := strings.ToUpper(strings.TrimSpace(req.Method))
+		f.demotePrimary()
 		if method != http.MethodGet && method != http.MethodHead {
-			f.demoteH3()
 			return nil, err
 		}
-		f.demoteH3()
 	}
 
+	if tryH2C {
+		resp, err := f.h2c.RoundTrip(req)
+		if err == nil {
+			f.recordProto("h2c")
+			return resp, nil
+		}
+		if f.tcp == nil || req.Context().Err() != nil {
+			return nil, err
+		}
+		method := strings.ToUpper(strings.TrimSpace(req.Method))
+		f.demotePrimary()
+		if method != http.MethodGet && method != http.MethodHead {
+			return nil, err
+		}
+	}
+
+	if f.tcp == nil {
+		return nil, fmt.Errorf("no fallback TCP transport configured for %s", f.baseURL)
+	}
 	resp, err := f.tcp.RoundTrip(req)
 	if err != nil {
 		return nil, err
@@ -212,9 +282,13 @@ func (f *FallbackRoundTripper) RoundTrip(req *http.Request) (*http.Response, err
 	return resp, nil
 }
 
-func (f *FallbackRoundTripper) demoteH3() {
+func (f *FallbackRoundTripper) demotePrimary() {
 	f.mu.Lock()
-	f.useH3 = false
+	if f.isHTTPS {
+		f.useH3 = false
+	} else {
+		f.useH2C = false
+	}
 	f.mu.Unlock()
 }
 
@@ -227,7 +301,7 @@ func (f *FallbackRoundTripper) recordProto(proto string) {
 	f.mu.Unlock()
 }
 
-// NegotiatedProtocol returns the latest active wire protocol ("h3", "h2", or "http/1.1").
+// NegotiatedProtocol returns the latest active wire protocol ("h3", "h2", "h2c", or "http/1.1").
 func (f *FallbackRoundTripper) NegotiatedProtocol() string {
 	if f == nil {
 		return ""
@@ -237,18 +311,27 @@ func (f *FallbackRoundTripper) NegotiatedProtocol() string {
 	if f.lastProto != "" {
 		return f.lastProto
 	}
-	if f.useH3 {
-		return "h3"
+	if f.isHTTPS {
+		if f.useH3 {
+			return "h3"
+		}
+		if f.h2Disabled {
+			return "http/1.1"
+		}
+		return "h2"
 	}
-	if f.h2Disabled {
-		return "http/1.1"
+	if f.useH2C || !f.h2Disabled {
+		return "h2c"
 	}
-	return "h2"
+	return "http/1.1"
 }
 
 func (f *FallbackRoundTripper) CloseIdleConnections() {
 	if f.tcp != nil {
 		f.tcp.CloseIdleConnections()
+	}
+	if f.h2c != nil {
+		f.h2c.CloseIdleConnections()
 	}
 	if f.h3 != nil {
 		f.h3.CloseIdleConnections()
@@ -259,59 +342,10 @@ func (f *FallbackRoundTripper) Close() {
 	if f.tcp != nil {
 		f.tcp.CloseIdleConnections()
 	}
+	if f.h2c != nil {
+		f.h2c.CloseIdleConnections()
+	}
 	if f.h3 != nil {
 		_ = f.h3.Close()
 	}
-}
-
-func normalizeHTTPProto(proto string) string {
-	switch strings.ToUpper(strings.TrimSpace(proto)) {
-	case "HTTP/3.0", "HTTP/3":
-		return "h3"
-	case "HTTP/2.0", "HTTP/2":
-		return "h2"
-	case "HTTP/1.1":
-		return "http/1.1"
-	default:
-		return strings.ToLower(strings.TrimSpace(proto))
-	}
-}
-
-func buildClientTLSConfig(opts TransportOptions) (*tls.Config, error) {
-	var cfg *tls.Config
-	if opts.TLSConfig != nil {
-		cfg = opts.TLSConfig.Clone()
-	} else {
-		cfg = &tls.Config{}
-	}
-	if cfg.MinVersion < tls.VersionTLS13 {
-		cfg.MinVersion = tls.VersionTLS13
-	}
-	if opts.InsecureSkipVerify {
-		cfg.InsecureSkipVerify = true //nolint:gosec // Explicit caller opt-in (--tls-insecure-skip-verify) for local self-signed testing.
-	}
-	if caFile := strings.TrimSpace(opts.CAFile); caFile != "" {
-		// #nosec G304 -- loads user-configured TLS CA certificate for RPC client
-		pemBytes, err := os.ReadFile(caFile)
-		if err != nil {
-			return nil, fmt.Errorf("read CA certificate %s: %w", caFile, err)
-		}
-		pool := cfg.RootCAs
-		if pool == nil {
-			pool, _ = x509.SystemCertPool()
-			if pool == nil {
-				pool = x509.NewCertPool()
-			}
-		}
-		if !pool.AppendCertsFromPEM(pemBytes) {
-			return nil, fmt.Errorf("parse PEM CA certificate %s failed", caFile)
-		}
-		cfg.RootCAs = pool
-	}
-	return cfg, nil
-}
-
-func isEnvHTTP3Disabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv(envDisableHTTP3)))
-	return v == "1" || v == "true" || v == "yes" || v == "on"
 }

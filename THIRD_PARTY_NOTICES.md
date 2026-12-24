@@ -34,7 +34,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/hashicorp/go-retryablehttp` | `v0.7.8` | MPL-2.0 | `third_party/licenses/github.com_hashicorp_go-retryablehttp.txt` |
 | `github.com/jarcoal/httpmock` | `v1.4.2` | MIT | `third_party/licenses/github.com_jarcoal_httpmock.txt` |
 | `github.com/jaypipes/ghw` | `v0.27.0` | Apache-2.0 | `third_party/licenses/github.com_jaypipes_ghw.txt` |
-| `github.com/jedib0t/go-pretty/v6` | `v6.9.6` | MIT | `third_party/licenses/github.com_jedib0t_go-pretty_v6.txt` |
+| `github.com/jedib0t/go-pretty/v6` | `v6.10.0` | MIT | `third_party/licenses/github.com_jedib0t_go-pretty_v6.txt` |
 | `github.com/klauspost/compress` | `v1.21.0` | BSD-3-Clause | `third_party/licenses/github.com_klauspost_compress.txt` |
 | `github.com/klauspost/cpuid/v2` | `v2.4.2` | MIT | `third_party/licenses/github.com_klauspost_cpuid_v2.txt` |
 | `github.com/lmittmann/tint` | `v1.2.1` | MIT | `third_party/licenses/github.com_lmittmann_tint.txt` |
@@ -53,7 +53,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/santhosh-tekuri/jsonschema/v6` | `v6.0.3` | Apache-2.0 | `third_party/licenses/github.com_santhosh-tekuri_jsonschema_v6.txt` |
 | `github.com/shirou/gopsutil/v4` | `v4.26.11` | BSD-3-Clause | `third_party/licenses/github.com_shirou_gopsutil_v4.txt` |
 | `github.com/stretchr/testify` | `v1.12.1` | MIT | `third_party/licenses/github.com_stretchr_testify.txt` |
-| `github.com/tidwall/pretty` | `v1.3.2` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
+| `github.com/tidwall/pretty` | `v1.4.0` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
 | `github.com/ulikunitz/xz` | `v0.5.18` | BSD-3-Clause | `third_party/licenses/github.com_ulikunitz_xz.txt` |
 | `github.com/urfave/cli-docs/v3` | `v3.2.0` | MIT | `third_party/licenses/github.com_urfave_cli-docs_v3.txt` |
 | `github.com/urfave/cli/v3` | `v3.16.2` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |

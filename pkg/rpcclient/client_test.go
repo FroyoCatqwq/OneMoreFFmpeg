@@ -27,21 +27,48 @@ func TestParseEndpointAndCodecs(t *testing.T) {
 	require.Equal(t, rpcclient.TransportHTTPS, httpsEP.Kind)
 	require.True(t, httpsEP.IsLoopback)
 	require.Equal(t, "https://127.0.0.1:9455", httpsEP.BaseURL)
+	require.Empty(t, httpsEP.ForceProtocol)
+
+	for _, tc := range []struct {
+		raw        string
+		wantKind   rpcclient.TransportKind
+		wantBase   string
+		wantForce  string
+		wantLoopbk bool
+	}{
+		{"h3://127.0.0.1:8443", rpcclient.TransportHTTPS, "https://127.0.0.1:8443", "h3", true},
+		{"quic://127.0.0.1:8443", rpcclient.TransportHTTPS, "https://127.0.0.1:8443", "h3", true},
+		{"h2c://127.0.0.1:9998", rpcclient.TransportHTTP, "http://127.0.0.1:9998", "h2c", true},
+		{"quic://192.168.1.20:8443", rpcclient.TransportHTTPS, "https://192.168.1.20:8443", "h3", false},
+	} {
+		parsed, perr := rpcclient.ParseEndpoint(tc.raw, "")
+		require.NoError(t, perr, tc.raw)
+		require.Equal(t, tc.wantKind, parsed.Kind, tc.raw)
+		require.Equal(t, tc.wantBase, parsed.BaseURL, tc.raw)
+		require.Equal(t, tc.wantForce, parsed.ForceProtocol, tc.raw)
+		require.Equal(t, tc.raw, parsed.Raw, tc.raw)
+		require.Equal(t, tc.wantLoopbk, parsed.IsLoopback, tc.raw)
+	}
 
 	local := rpcclient.DefaultLocalEndpoint(t.TempDir())
 	require.True(t, local.IsLoopback)
 	require.NotEmpty(t, local.Address)
 
-	// Verify both pure-Go JSON and CBOR Connect-RPC v2 codecs round-trip cleanly.
+	// Verify pure-Go JSON, CBOR, and NDJSON Connect-RPC v2 codecs round-trip cleanly.
 	sample := rpcclient.ExecResult{
 		ExitCode:   0,
 		Format:     "json",
 		Payload:    rpcclient.RawPayload(`{"ok":true,"schema":"omf.version/v2"}`),
 		DurationMS: 7,
 	}
-	for _, codec := range rpcclient.ConnectCodecs() {
+	codecs := rpcclient.ConnectCodecs()
+	require.Len(t, codecs, 3)
+	for _, codec := range codecs {
 		var buf bytes.Buffer
 		require.NoError(t, codec.MarshalWrite(t.Context(), &buf, &sample), codec.Name())
+		if codec.Name() == rpcclient.CodecNDJSON {
+			require.True(t, bytes.HasSuffix(buf.Bytes(), []byte("\n")), "ndjson codec must terminate with newline")
+		}
 		var decoded rpcclient.ExecResult
 		require.NoError(t, codec.UnmarshalRead(t.Context(), &buf, &decoded), codec.Name())
 		require.Equal(t, sample.ExitCode, decoded.ExitCode, codec.Name())
@@ -133,7 +160,7 @@ func TestClientStreamFramesIteratorEarlyBreak(t *testing.T) {
 
 	ep, err := rpcclient.ParseEndpoint(srv.URL, "")
 	require.NoError(t, err)
-	for _, codecName := range []string{rpcclient.CodecJSON, rpcclient.CodecCBOR} {
+	for _, codecName := range []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON} {
 		client, err := rpcclient.New(rpcclient.Config{
 			Endpoint: ep,
 			Codec:    codecName,
@@ -152,4 +179,33 @@ func TestClientStreamFramesIteratorEarlyBreak(t *testing.T) {
 		client.Close()
 		require.Len(t, collected, 2, codecName)
 	}
+}
+
+func TestTransportOptionConflictsAndUnsupportedCodec(t *testing.T) {
+	epH3, err := rpcclient.ParseEndpoint("h3://127.0.0.1:8443", "")
+	require.NoError(t, err)
+	_, err = rpcclient.New(rpcclient.Config{Endpoint: epH3, DisableHTTP3: true})
+	require.Error(t, err)
+
+	epHTTPS, err := rpcclient.ParseEndpoint("https://127.0.0.1:8443", "")
+	require.NoError(t, err)
+	_, err = rpcclient.New(rpcclient.Config{Endpoint: epHTTPS, DisableHTTP3: true, DisableHTTP2: true, DisableHTTP1: true})
+	require.Error(t, err)
+
+	epH2C, err := rpcclient.ParseEndpoint("h2c://127.0.0.1:9998", "")
+	require.NoError(t, err)
+	_, err = rpcclient.New(rpcclient.Config{Endpoint: epH2C, DisableHTTP2: true})
+	require.Error(t, err)
+
+	epHTTP, err := rpcclient.ParseEndpoint("http://127.0.0.1:9998", "")
+	require.NoError(t, err)
+	_, err = rpcclient.New(rpcclient.Config{Endpoint: epHTTP, DisableHTTP2: true, DisableHTTP1: true})
+	require.Error(t, err)
+
+	localEP := rpcclient.DefaultLocalEndpoint(t.TempDir())
+	_, err = rpcclient.New(rpcclient.Config{Endpoint: localEP, DisableHTTP2: true, DisableHTTP1: true})
+	require.Error(t, err)
+
+	_, err = rpcclient.New(rpcclient.Config{Endpoint: epHTTP, Codec: "msgpack"})
+	require.Error(t, err)
 }

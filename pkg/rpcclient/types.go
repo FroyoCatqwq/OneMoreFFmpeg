@@ -28,26 +28,28 @@ const (
 	TransportHTTPS TransportKind = "https"
 )
 
-// Endpoint is a parsed local IPC or remote HTTP/HTTPS endpoint.
+// Endpoint is a parsed local IPC or remote HTTP/HTTPS/QUIC/H2C endpoint.
 type Endpoint struct {
-	Kind       TransportKind
-	Raw        string
-	Address    string // pipe path (\\.\pipe\...), unix socket path, or host:port
-	BaseURL    string // HTTP(S) base URL used by net/http.Client
-	IsLoopback bool
+	Kind          TransportKind
+	Raw           string
+	Address       string // pipe path (\\.\pipe\...), unix socket path, or host:port
+	BaseURL       string // HTTP(S) base URL used by net/http.Client
+	IsLoopback    bool
+	ForceProtocol string // optional strict wire protocol ("h3" for h3:///quic://, "h2c" for h2c://)
 }
 
 // ReadyInfo is written atomically to --ready-file once the server listener is ready.
 type ReadyInfo struct {
-	Protocol       string        `json:"protocol"`
-	Version        string        `json:"version"`
-	Transport      TransportKind `json:"transport"`
-	Endpoint       string        `json:"endpoint"`
-	Protocols      []string      `json:"protocols,omitempty"`
-	Codecs         []string      `json:"codecs,omitempty"`
-	TLSFingerprint string        `json:"tls_sha256,omitempty"`
-	PID            int           `json:"pid"`
-	StartedAt      string        `json:"started_at"`
+	Protocol            string        `json:"protocol"`
+	Version             string        `json:"version"`
+	Transport           TransportKind `json:"transport"`
+	Endpoint            string        `json:"endpoint"`
+	Protocols           []string      `json:"protocols,omitempty"`
+	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
+	Codecs              []string      `json:"codecs,omitempty"`
+	TLSFingerprint      string        `json:"tls_sha256,omitempty"`
+	PID                 int           `json:"pid"`
+	StartedAt           string        `json:"started_at"`
 }
 
 // PingRequest is the request message for /omf.v2.Service/Ping.
@@ -55,16 +57,17 @@ type PingRequest struct{}
 
 // PingResult is returned by /omf.v2.Service/Ping and GET /healthz.
 type PingResult struct {
-	OK           bool          `json:"ok"`
-	Status       string        `json:"status"`
-	Protocol     string        `json:"protocol"`
-	Version      string        `json:"version"`
-	Transport    TransportKind `json:"transport"`
-	Endpoint     string        `json:"endpoint"`
-	Protocols    []string      `json:"protocols,omitempty"`
-	Codecs       []string      `json:"codecs,omitempty"`
-	HTTPProtocol string        `json:"http_protocol,omitempty"`
-	ServerTime   string        `json:"server_time"`
+	OK                  bool          `json:"ok"`
+	Status              string        `json:"status"`
+	Protocol            string        `json:"protocol"`
+	Version             string        `json:"version"`
+	Transport           TransportKind `json:"transport"`
+	Endpoint            string        `json:"endpoint"`
+	Protocols           []string      `json:"protocols,omitempty"`
+	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
+	Codecs              []string      `json:"codecs,omitempty"`
+	HTTPProtocol        string        `json:"http_protocol,omitempty"`
+	ServerTime          string        `json:"server_time"`
 }
 
 // MethodsRequest is the request message for /omf.v2.Service/Methods.

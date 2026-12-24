@@ -90,8 +90,12 @@ func WrapHTTP3Fallback(base *http.Transport, timeout time.Duration) http.RoundTr
 		h3: &http3.Transport{
 			TLSClientConfig: tlsCfg,
 			QUICConfig: &quic.Config{
-				HandshakeIdleTimeout: handshake,
-				MaxIdleTimeout:       30 * time.Second,
+				HandshakeIdleTimeout:  handshake,
+				MaxIdleTimeout:        45 * time.Second,
+				KeepAlivePeriod:       15 * time.Second,
+				MaxIncomingStreams:    128,
+				MaxIncomingUniStreams: 64,
+				Allow0RTT:             false,
 			},
 		},
 		failedHosts: make(map[string]struct{}),

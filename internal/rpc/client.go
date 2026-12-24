@@ -24,12 +24,13 @@ type Client struct {
 type ClientConfig struct {
 	Endpoint           string
 	Timeout            time.Duration
-	Codec              string // "json" (default) or "cbor"
+	Codec              string // "json" (default), "cbor", or "ndjson"
 	TLSConfig          *tls.Config
 	CAFile             string
 	InsecureSkipVerify bool
 	DisableHTTP3       bool
 	DisableHTTP2       bool
+	DisableHTTP1       bool
 	MaxRetries         int
 	RetryDelay         time.Duration
 }
@@ -53,6 +54,7 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 		InsecureSkipVerify: cfg.InsecureSkipVerify,
 		DisableHTTP3:       cfg.DisableHTTP3,
 		DisableHTTP2:       cfg.DisableHTTP2,
+		DisableHTTP1:       cfg.DisableHTTP1,
 		MaxRetries:         cfg.MaxRetries,
 		RetryDelay:         cfg.RetryDelay,
 	})

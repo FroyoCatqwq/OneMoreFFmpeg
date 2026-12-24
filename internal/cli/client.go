@@ -26,7 +26,7 @@ func clientCommand() *urfave.Command {
 		&urfave.StringFlag{
 			Name:  "endpoint",
 			Value: "local",
-			Usage: "server endpoint: local, unix:///path, pipe://name, https://host:port, or http://host:port (env: OMF_RPC_ENDPOINT)",
+			Usage: "server endpoint: local, unix:///path, pipe://name, https://host:port, h3://host:port, quic://host:port, h2c://host:port, or http://host:port (env: OMF_RPC_ENDPOINT)",
 		},
 		&urfave.StringFlag{
 			Name:  "timeout",
@@ -36,7 +36,7 @@ func clientCommand() *urfave.Command {
 		&urfave.StringFlag{
 			Name:  "rpc-codec",
 			Value: "json",
-			Usage: "Connect-RPC v2 wire codec: json (default) or cbor",
+			Usage: "Connect-RPC v2 wire codec: json (default), cbor, or ndjson",
 		},
 		&urfave.StringFlag{
 			Name:  "tls-ca",
@@ -48,17 +48,21 @@ func clientCommand() *urfave.Command {
 		},
 		&urfave.BoolFlag{
 			Name:  "disable-http3",
-			Usage: "disable HTTP/3 (QUIC) and connect over TCP HTTP/2 -> HTTP/1.1",
+			Usage: "disable HTTP/3 (QUIC) and connect over TCP HTTP/2",
 		},
 		&urfave.BoolFlag{
 			Name:  "disable-http2",
-			Usage: "disable HTTP/2 (connect over HTTP/1.1 only when HTTP/3 is unavailable)",
+			Usage: "[DEPRECATED] disable HTTP/2 / h2c (forces deprecated HTTP/1.1 fallback; will be removed in a future release)",
+		},
+		&urfave.BoolFlag{
+			Name:  "disable-http1",
+			Usage: "disable deprecated HTTP/1.1 fallback (strictly require HTTP/3, HTTP/2, or h2c)",
 		},
 	}
 
 	return &urfave.Command{
 		Name:  "client",
-		Usage: "[EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (H3->H2->H1.1)",
+		Usage: "[EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC (h2c), h2c/HTTP, or TLS 1.3 QUIC/HTTP/3 -> HTTP/2",
 		Flags: commonFlags,
 		Commands: []*urfave.Command{
 			clientPingCommand(),
@@ -89,6 +93,7 @@ func clientPingCommand() *urfave.Command {
 			if res.HTTPProtocol == "" {
 				res.HTTPProtocol = c.NegotiatedProtocol()
 			}
+			warnIfDeprecatedHTTP11(ctx, c)
 			if _, wantV2 := wantsV2OutputFormat(cmd.Root().Args().Slice()); wantV2 || cmd.Root().String("output-format") != "" {
 				return emitRawJSON(cmd, res)
 			}
@@ -173,6 +178,7 @@ func clientCallCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
+			warnIfDeprecatedHTTP11(ctx, c)
 			return writeClientJSONOrCBOR(cmd, rawRes)
 		},
 	}
@@ -320,6 +326,12 @@ func clientExecCommand() *urfave.Command {
 				}
 			} else if len(res.Frames) > 0 {
 				for _, f := range res.Frames {
+					if rootFmt == "cbor-seq" {
+						if werr := writeClientCBORItem(cmd.Writer, f); werr != nil {
+							return werr
+						}
+						continue
+					}
 					if _, werr := fmt.Fprintf(cmd.Writer, "%s\n", string(f)); werr != nil {
 						return werr
 					}
@@ -329,6 +341,7 @@ func clientExecCommand() *urfave.Command {
 					return werr
 				}
 			}
+			warnIfDeprecatedHTTP11(ctx, c)
 			if res.ExitCode != 0 {
 				return apperrors.New(apperrors.E1001, fmt.Sprintf("remote command exited with code %d", res.ExitCode))
 			}
@@ -356,7 +369,16 @@ func newRPCClientFromCmd(cmd *urfave.Command) (*rpc.Client, error) {
 		InsecureSkipVerify: cmd.Bool("tls-insecure-skip-verify"),
 		DisableHTTP3:       cmd.Bool("disable-http3"),
 		DisableHTTP2:       cmd.Bool("disable-http2"),
+		DisableHTTP1:       cmd.Bool("disable-http1"),
 	})
+}
+
+func warnIfDeprecatedHTTP11(ctx context.Context, c *rpc.Client) {
+	if c == nil || c.NegotiatedProtocol() != "http/1.1" {
+		return
+	}
+	_, _ = fmt.Fprintln(stderrFrom(ctx),
+		"DEPRECATION WARNING [OMF-W1009]: negotiated deprecated HTTP/1.1 RPC transport (will be removed in a future release); migrate server/client to HTTP/3 (QUIC), HTTP/2, or h2c")
 }
 
 func writeClientJSONOrCBOR(cmd *urfave.Command, rawJSON []byte) error {
@@ -376,7 +398,7 @@ func writeClientCBORItem(w io.Writer, rawJSON []byte) error {
 	if err := json.Unmarshal(rawJSON, &v); err != nil {
 		return apperrors.New(apperrors.E9002, "failed to decode RPC JSON payload for CBOR output").WithCause(err.Error())
 	}
-	em, err := cbor.CanonicalEncOptions().EncMode()
+	em, err := cbor.CoreDetEncOptions().EncMode()
 	if err != nil {
 		return err
 	}

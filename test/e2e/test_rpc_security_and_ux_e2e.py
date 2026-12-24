@@ -174,15 +174,16 @@ def test_rpc_security_injection_and_dangerous_commands_blocked_e2e(cli, fake_tri
 
 
 def test_rpc_completion_isolation_and_preflight_codec_preserved_e2e(cli) -> None:
-    """Verify --rpc-codec completes json/cbor while preflight --codec still completes FFmpeg encoders."""
+    """Verify --rpc-codec completes json/cbor/ndjson while preflight --codec still completes FFmpeg encoders."""
     r_rpc = cli.run("client", "--rpc-codec", "", "--generate-shell-completion")
     assert r_rpc.returncode == 0, r_rpc.stderr
-    assert "json:" in r_rpc.stdout and "cbor:" in r_rpc.stdout
+    assert "json:" in r_rpc.stdout and "cbor:" in r_rpc.stdout and "ndjson:" in r_rpc.stdout
     assert "h264_nvenc:" not in r_rpc.stdout and "aac:" not in r_rpc.stdout
 
     r_call_flags = cli.run("client", "call", "--", "--generate-shell-completion")
     assert r_call_flags.returncode == 0, r_call_flags.stderr
     assert "--rpc-codec:" in r_call_flags.stdout
+    assert "--disable-http1:" in r_call_flags.stdout
     assert "--params-file:" in r_call_flags.stdout
     assert "--where:" not in r_call_flags.stdout
     assert "--output-file:" not in r_call_flags.stdout

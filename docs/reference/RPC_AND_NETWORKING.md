@@ -1,7 +1,8 @@
 # 网络通信与 Connect-RPC v2 详细指南（实验性）
 
-> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 `v1.4.0`）。
-> Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 自动回退）、CBOR 二进制线编码以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段，细节可能随后续预览版调整。
+> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.2`**）。
+> Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 自动回退，严格 `h3://`/`quic://`）、明文 `h2c://`、JSON/CBOR/NDJSON 三线编码、原始 `Accept: application/x-ndjson` 直出流以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段。
+> **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
 > **安全提示**：当前版本尚未内置身份认证（Token / mTLS），请仅在本机 IPC 或受信任内网环境中使用，切勿直接将明文或未鉴权端口暴露至公网。
 
 本文提供 OneMoreFFmpeg 网络通信的完整实操手册，涵盖**架构与协议协商、5 种连接拓扑、服务端启动与配置、Connect-RPC v2 底层报文与流式封包、11 个 Procedure 完整接口契约、6 种语言/工具调用实战、安全限流边界与常见排错方案**。
@@ -53,10 +54,14 @@ flowchart LR
 核心设计特点：
 
 - **纯 Go 泛型 Connect-RPC v2**：路径规范为 `/omf.v2.Service/<Method>`，无 Protobuf 代码生成依赖，原生支持 **Unary（一元）** 与 **Server-Streaming（服务端流式）**，并保留 `GET /healthz` 轻量健康检查。
-- **双线编码（Codec）+ Gzip 压缩**：
+- **三线编码（Codec）+ 原始 NDJSON 直出流 + Gzip 压缩**：
     - `json`（默认，Go `encoding/json/v2`）：任何 HTTP 客户端与 `curl` 零门槛直调。
-    - `cbor`（`fxamacker/cbor/v2` Core Deterministic CBOR + `RawPayload` 原生映射/数组/64 位整型编码，告别 `bstr` 二次 JSON 解析）：紧凑二进制编码，适合高频结构化调用；同时支持 `gzip` 压缩。
-- **TLS 1.3 多协议自动回退**：`https://` 强制 TLS 1.3，服务端双栈监听 UDP/QUIC（HTTP/3）与 TCP（HTTP/2 + HTTP/1.1）并下发 `Alt-Svc` 响应头；客户端通过 `1.5s` 只读 `GET /healthz` 探活 QUIC，遇 UDP 黑洞自动回退至 TCP HTTP/2 → HTTP/1.1，**绝不重放非幂等 POST 请求**。
+    - `cbor`（`fxamacker/cbor/v2` Core Deterministic CBOR + `RawPayload` 原生映射/数组/64 位整型编码，告别 `bstr` 二次 JSON 解析）：紧凑二进制编码，适合高频结构化调用。
+    - `ndjson`（`--rpc-codec ndjson`，`application/ndjson` / `application/connect+ndjson`）：换行分隔 JSON 线编码；此外对非 Connect 流式 POST 请求携带 `Accept: application/x-ndjson` 可直接接收逐行刷盘的原始 `omf.stream/v2` NDJSON 流（支持 `Content-Encoding: gzip` 与 `Connect-Timeout-Ms`）。
+- **QUIC / HTTP/3、HTTP/2 与 `h2c` 优先（HTTP/1.1 弃用 `OMF-W1009`）**：
+    - `https://` 强制 TLS 1.3，服务端双栈监听 UDP/QUIC（HTTP/3，`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2 并下发 `Alt-Svc` 响应头；`h3://` / `quic://` 直接启动严格 UDP-only QUIC/HTTP/3。
+    - 明文 `http://` 与本机 IPC（Named Pipe / UDS）均优先协商 **`h2c`**（明文 HTTP/2）；`h2c://` 严格禁用 HTTP/1.1。
+    - HTTP/1.1 请求会收到标准弃用头 `Deprecation: true`、`Warning: 299 - "OMF-W1009: ..."` 与 `X-OMF-Deprecated-Protocol: http/1.1`，服务端与 CLI 客户端均向 `stderr` 输出 `OMF-W1009` 告警。
 - **内置 CORS 支持**：服务端对所有 HTTP 端点返回标准 CORS 头（含 `Connect-Protocol-Version`、`Connect-Timeout-Ms`、`Content-Encoding`、`Alt-Svc`），浏览器前端与本地 Web 工具可直接跨域调用。
 
 ---
@@ -87,13 +92,15 @@ flowchart LR
 | `https://127.0.0.1:9455` | `https` | 环回 TLS 1.3 + HTTP/3 + HTTP/2 + HTTP/1.1 |
 | `https://192.168.1.20:9455` / `https://0.0.0.0:9455` | `https` | 局域网 / 全网卡 TLS 1.3（跨机建议显式绑定局域网 IP 或配齐 SAN 证书） |
 | `https://127.0.0.1:0` | `https` | 随机空闲端口（推荐配合 `--ready-file`；Windows 自动采用 UDP-first 绑定避开 Hyper-V 排除端口） |
-| `http://127.0.0.1:9455` 或 `127.0.0.1:9455` | `http` | 明文环回 HTTP/1.1 + h2c（服务端必须传 `--insecure-http` 或设 `OMF_INSECURE_HTTP=1`） |
+| `h3://127.0.0.1:9455` / `quic://127.0.0.1:9455` | `https` | 严格 TLS 1.3 QUIC/HTTP/3（服务端纯 UDP 监听，客户端不回退 TCP/HTTP/1.1；`--ready-file` 保留原始前缀） |
+| `h2c://127.0.0.1:9455` | `http` | 严格明文 HTTP/2（`h2c`，拒绝已弃用的 HTTP/1.1；服务端须传 `--insecure-http`；`--ready-file` 保留 `h2c://`） |
+| `http://127.0.0.1:9455` 或 `127.0.0.1:9455` | `http` | 明文环回 `h2c` 优先（HTTP/1.1 回退已弃用 `OMF-W1009`；服务端须传 `--insecure-http` 或设 `OMF_INSECURE_HTTP=1`） |
 | `http://0.0.0.0:9455` | `http` | 明文全网卡监听（必须传 `--insecure-http`，启动打印 `OMF-W1008` 安全告警） |
 
 ### 2.3 本机默认 IPC 路径与跨用户权限
 
-- **Windows Named Pipe**：对规范化小写后的 `DataRoot` 计算 SHA-256，取前 8 字节十六进制构成 `\\.\pipe\one-more-ffmpeg-<16hex>`；管道安全描述符 SDDL 为 `D:P(A;;GA;;;OW)(A;;GA;;;SY)(A;;GRGW;;;AU)`，允许同机已认证用户读写连接。
-- **Linux UDS**：默认落在 `<DataRoot>/omf.sock`，文件权限 `0666`；若需跨 Linux 用户访问，请将 socket 置于公共目录（如 `unix:///tmp/omf.sock`），并确保父目录对调用方具有 `x` 遍历权限。
+- **Windows Named Pipe**：对规范化小写后的 `DataRoot` 计算 SHA-256，取前 8 字节十六进制构成 `\\.\pipe\one-more-ffmpeg-<16hex>`；管道安全描述符 SDDL 为 `D:P(A;;GA;;;OW)(A;;GA;;;SY)(A;;GRGW;;;AU)`，允许同机已认证用户读写连接，默认优先使用 `h2c`。
+- **Linux UDS**：默认落在 `<DataRoot>/omf.sock`，socket 文件权限为 **`0600`**、父目录权限为 **`0700`**（仅限当前用户进程访问），默认优先使用 `h2c`；如需自定义路径，请显式传 `unix:///path/to/omf.sock`。
 
 ---
 
@@ -218,14 +225,15 @@ one-more-ffmpeg client --endpoint http://127.0.0.1:18080 ping
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `--listen` | string | `local` | 监听端点：`local`、`unix:///path`、`pipe://name`、`https://host:port`、`http://host:port` |
-| `--insecure-http` | bool | `false` | 显式允许明文 HTTP 监听（等价环境变量 `OMF_INSECURE_HTTP=1`） |
+| `--listen` | string | `local` | 监听端点：`local`、`unix:///path`、`pipe://name`、`https://host:port`、`h3://host:port`、`quic://host:port`、`h2c://host:port`、`http://host:port` |
+| `--insecure-http` | bool | `false` | 显式允许明文 HTTP/h2c 监听（等价环境变量 `OMF_INSECURE_HTTP=1`） |
 | `--tls-cert` | string | 空 | `https://` PEM 证书文件路径（必须与 `--tls-key` 成对提供） |
 | `--tls-key` | string | 空 | `https://` PEM 私钥文件路径（必须与 `--tls-cert` 成对提供） |
 | `--tls-self-signed` | bool | `false` | 自动生成 7 天有效内存自签 ECDSA P-256 TLS 1.3 证书 |
 | `--tls-ca-out` | string | 空 | 搭配 `--tls-self-signed` 将自签证书原子写入文件，供客户端 `--tls-ca` 信任 |
 | `--disable-http3` | bool | `false` | 关闭 `https://` 上的 UDP/QUIC HTTP/3 监听（等价环境变量 `OMF_DISABLE_HTTP3=1`） |
-| `--disable-http2` | bool | `false` | 关闭 TCP HTTP/2（及明文 h2c），仅保留 HTTP/1.1 |
+| `--disable-http1` | bool | `false` | 立即禁用已弃用的 HTTP/1.1 监听（仅开放 HTTP/3 + HTTP/2 或 `h2c`） |
+| `--disable-http2` | bool | `false` | `[DEPRECATED]` 关闭 HTTP/2（及 `h2c`），强制仅保留已弃用的 HTTP/1.1（将在未来版本移除） |
 | `--max-concurrent` | int | `16` | 最大并发请求数（信号量限流，超出后排队直至获得槽位或上下文取消） |
 | `--request-timeout` | duration | `60s` | 服务端单次请求执行超时上限（Go duration，如 `30s`、`2m`） |
 | `--idle-timeout` | duration | 空（禁用） | 空闲无活动自动优雅退出时长（如 `5m`），适合按需拉起的桌面端伴随进程 |
@@ -249,14 +257,15 @@ one-more-ffmpeg serve \
 ```json
 {
   "protocol": "omf.rpc/v2",
-  "version": "1.4.0",
+  "version": "1.4.2",
   "transport": "https",
   "endpoint": "https://127.0.0.1:54321",
   "protocols": ["h3", "h2", "http/1.1"],
-  "codecs": ["json", "cbor"],
+  "deprecated_protocols": ["http/1.1"],
+  "codecs": ["json", "cbor", "ndjson"],
   "tls_sha256": "a1b2c3d4e5f6...",
   "pid": 12345,
-  "started_at": "2026-12-20T08:00:00Z"
+  "started_at": "2026-12-24T08:00:00Z"
 }
 ```
 
@@ -273,9 +282,10 @@ one-more-ffmpeg serve \
 
 | 路径 | HTTP 方法 | Content-Type | 用途 |
 |---|---|---|---|
-| `/healthz` | `GET` / `HEAD` | 响应 `application/json` | 轻量健康检查、返回服务元信息与当前 `http_protocol`；也是客户端 QUIC 探活目标 |
-| `/omf.v2.Service/<Unary>` | `POST` | 请求/响应 `application/json` 或 `application/cbor` | Connect-RPC v2 一元调用（支持 `Content-Encoding: gzip`） |
-| `/omf.v2.Service/<Stream>` | `POST` | 请求/响应 `application/connect+json` 或 `application/connect+cbor` | Connect-RPC v2 服务端流式帧推送 |
+| `/healthz` | `GET` / `HEAD` | 响应 `application/json` | 轻量健康检查、返回服务元信息、协议列表（含 `deprecated_protocols`）与当前 `http_protocol`；也是客户端 QUIC / h2c 探活目标 |
+| `/omf.v2.Service/<Unary>` | `POST` | 请求/响应 `application/json`、`application/cbor` 或 `application/ndjson` | Connect-RPC v2 一元调用（支持 `Content-Encoding: gzip`） |
+| `/omf.v2.Service/<Stream>` | `POST` | 请求/响应 `application/connect+json`、`application/connect+cbor` 或 `application/connect+ndjson` | Connect-RPC v2 服务端流式帧推送 |
+| `/omf.v2.Service/<Query\|Stream>` | `POST` | 请求 `application/json` + `Accept: application/x-ndjson` | 原始 NDJSON 逐帧刷盘直出（无需 5 字节 Connect 二进制封包，支持 `Content-Encoding: gzip` 与 `Connect-Timeout-Ms`） |
 | 任意路径 | `OPTIONS` | `204 No Content` | CORS 预检响应 |
 
 默认 CORS 响应头：
@@ -283,7 +293,7 @@ one-more-ffmpeg serve \
 - `Access-Control-Allow-Origin: *`
 - `Access-Control-Allow-Methods: GET, POST, OPTIONS`
 - `Access-Control-Allow-Headers: Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding`
-- `Access-Control-Expose-Headers: Connect-Protocol-Version, Content-Encoding, Alt-Svc`
+- `Access-Control-Expose-Headers: Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol`
 
 ### 5.2 Connect Unary 报文规范
 
@@ -496,7 +506,7 @@ one-more-ffmpeg serve \
 ```
 
 - `Preflight`（Unary）：全部探针完成后一次性返回 `ExecResult`（支持 `output_format: "json"` 或实验性 `"ndjson"`）。自 `v1.4.1` 起，空参数调用（`{}`）默认以 `scope: "auto"` 执行（探测本机硬件目标 + 常用软件编码基线），也支持显式传入 `scope: "auto" | "hardware" | "all"` 或 `all: true`；仅传 `format` 而不传 `codec`/`codecs`/`all` 仍返回 `OMF-E7001`。
-- `PreflightStream`（Server Stream）：每条探针或检查完成即推送一帧 `{"frame": <omf.stream/v2 帧>}`，适合实时渲染预检进度条。
+- `PreflightStream`（Server Stream）：调用 `internal/engine` 执行预检后，按 `omf.stream/v2` 契约逐帧下发 `meta` / `item*` / `end`（Connect 流式为 `{"frame": <omf.stream/v2 帧>}`，带 `Accept: application/x-ndjson` 时直出原始 NDJSON 行）。
 - `input` 安全限制：禁止传入 `http://`、`https://`、`file://`、`pipe:`、`concat:` 等网络或嵌套协议（防范 SSRF）。
 
 ### 6.8 `Exec` 与 `ExecStream`（`ExecParams`）
@@ -580,11 +590,12 @@ Connect-Protocol-Version: 1
 |---|---|---|
 | `--endpoint` | `local` | 服务端端点（未显式传参时回退读取 `OMF_RPC_ENDPOINT`） |
 | `--timeout` | `30s` | 客户端总请求超时（Go duration） |
-| `--rpc-codec` | `json` | Connect-RPC v2 线编码：`json` 或 `cbor`（已与 `preflight --codec` 彻底隔离） |
+| `--rpc-codec` | `json` | Connect-RPC v2 线编码：`json`（默认）、`cbor` 或 `ndjson`（已与 `preflight --codec` 彻底隔离） |
 | `--tls-ca` | 空 | 信任的自定义/自签 PEM CA 证书路径 |
 | `--tls-insecure-skip-verify` | `false` | 跳过证书校验（仅限本地临时自签调试） |
-| `--disable-http3` | `false` | 禁用 QUIC HTTP/3，直接走 TCP HTTP/2 → HTTP/1.1 |
-| `--disable-http2` | `false` | 禁用 HTTP/2（HTTP/3 不可用时仅走 HTTP/1.1） |
+| `--disable-http3` | `false` | 禁用 QUIC HTTP/3，直接走 TCP HTTP/2 |
+| `--disable-http1` | `false` | 禁用已弃用的 HTTP/1.1 回退（强制要求 HTTP/3、HTTP/2 或 `h2c`） |
+| `--disable-http2` | `false` | `[DEPRECATED]` 禁用 HTTP/2 / `h2c`（强制回退至已弃用的 HTTP/1.1，触发 `OMF-W1009`） |
 | `--params`（`call` 子命令） | 空 | 内联 JSON 请求体，或传 `-` 从 stdin 管道读取 JSON |
 | `--params-file`（`call` 子命令） | 空 | 从 UTF-8 JSON 文件读取请求体（自动剥离 PowerShell UTF-8 BOM） |
 
@@ -675,7 +686,7 @@ func main() {
 	client, err := rpcclient.New(rpcclient.Config{
 		Endpoint:      ep,
 		Timeout:       15 * time.Second,
-		Codec:         rpcclient.CodecCBOR, // 可选 rpcclient.CodecJSON（默认）或 rpcclient.CodecCBOR
+		Codec:         rpcclient.CodecCBOR, // 可选 rpcclient.CodecJSON（默认）、rpcclient.CodecCBOR 或 rpcclient.CodecNDJSON
 		CAFile:        "./omf-ca.pem",      // 生产使用系统根证书时留空即可
 		MaxRetries:    2,                   // 仅对传输层瞬断 / CodeUnavailable 做指数退避重试
 		RetryDelay:    50 * time.Millisecond,
@@ -752,6 +763,12 @@ curl -sS --unix-socket /tmp/omf-shared.sock \
   -H 'Content-Type: application/json' \
   -H 'Connect-Protocol-Version: 1' \
   -d '{"detail":"compact"}' | jq '.payload'
+
+# 6) 使用原始 Accept: application/x-ndjson 直出流（无需 Connect 5 字节封包）
+curl -sS --cacert ./omf-ca.pem https://127.0.0.1:9455/omf.v2.Service/Hardware \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/x-ndjson' \
+  -d '{"detail":"standard"}'
 ```
 
 ### 7.4 Python（`httpx`）同步、CBOR 与流式帧解析
@@ -963,5 +980,5 @@ $res.payload | ConvertTo-Json -Depth 6
 - 外部程序集成规范：[`INTEGRATION.md`](../guides/INTEGRATION.md)
 - 契约 v2（`omf.*/v2`）与流式帧规范：[`CLI_SCHEMA.md`](CLI_SCHEMA.md)
 - `--where` 动态过滤语法：[`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)
-- 错误码与警告码注册表（含 `OMF-W1008`）：[`ERROR_CODES.md`](ERROR_CODES.md)
+- 错误码与警告码注册表（含 `OMF-W1008` / `OMF-W1009`）：[`ERROR_CODES.md`](ERROR_CODES.md)
 - 恶劣网络故障注入与双端验证细节：[`E2E_TESTING.md`](../development/E2E_TESTING.md)

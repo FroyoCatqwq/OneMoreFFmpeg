@@ -4,7 +4,7 @@
 
 集 FFmpeg **发现校验、动态镜像测速下载、版本化安装、多 Shell 环境/补全管理、19 项能力探测（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检、Connect-RPC v2 远程服务与 MCP AI 代理工具**于一体。
 
-- **当前稳定版**：`v1.4.1`（`stable` / `master` 分支）
+- **当前稳定版**：`v1.4.2`（`stable` / `master` 分支）
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 - **下载与变更**：[GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) · [版本变更总索引](docs/releases/CHANGELOG.md)
 
@@ -15,26 +15,26 @@
 | **支持平台** | Windows 10 1809+ (`amd64`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
 | **下载渠道与加速** | Windows/Linux 默认 `official`（FFmpeg-Builds，`daily` / `--track stable`）；macOS 默认 `martin-riedl`；支持自定义 URL/目录模式、全动态镜像池（Hiwiki Brotli + Akams Next.js + jsDelivr）与 `--speed-test` 实时测速 |
 | **CLI 与契约 v2** | 26 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
-| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（本地 IPC + TLS 1.3 HTTP/3→H2→H1.1 + 原生 CBOR，macOS 仅客户端）；`mcp serve` 提供全平台 7 个只读 stdio MCP 工具 |
+| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（本地 IPC `h2c` + TLS 1.3 `h3://`/`quic://` HTTP/3 → HTTP/2 + 明文 `h2c://` + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流；HTTP/1.1 已弃用 `OMF-W1009`；macOS 仅客户端）；`mcp serve` 提供全平台 7 个只读 stdio MCP 工具 |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
 
 ---
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.1` 为例），校验 `SHA256SUMS.txt` 后执行一键安装：
+从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.2` 为例），校验 `SHA256SUMS.txt` 后执行一键安装：
 
 ```bash
 # Linux (amd64 / arm64) 或 macOS 14+ (darwin-arm64)
-chmod +x one-more-ffmpeg-v1.4.1-linux-amd64
-./one-more-ffmpeg-v1.4.1-linux-amd64 one-install --speed-test
-./one-more-ffmpeg-v1.4.1-linux-amd64 completion install
+chmod +x one-more-ffmpeg-v1.4.2-linux-amd64
+./one-more-ffmpeg-v1.4.2-linux-amd64 one-install --speed-test
+./one-more-ffmpeg-v1.4.2-linux-amd64 completion install
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / PowerShell 7+)
-.\one-more-ffmpeg-v1.4.1-windows-amd64.exe one-install --speed-test
-.\one-more-ffmpeg-v1.4.1-windows-amd64.exe completion install
+.\one-more-ffmpeg-v1.4.2-windows-amd64.exe one-install --speed-test
+.\one-more-ffmpeg-v1.4.2-windows-amd64.exe completion install
 ```
 
 **关闭当前终端并打开新终端**后，即可直接使用 `ffmpeg` 与 `one-more-ffmpeg`：
@@ -65,7 +65,7 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
 - **能力探测、硬件画像与短链预检（`capabilities` / `hardware` / `preflight`）**
   支持 19 项能力探测、15 类单列表、`options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
 - **Connect-RPC v2 与 AI 代理 MCP Stdio（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
-  Windows / Linux 支持本机 IPC（Named Pipe / UDS）、TLS 1.3（HTTP/3 → HTTP/2 → HTTP/1.1 遇 UDP 黑洞 1.5s 无感回退）与 JSON / 原生 CBOR `RawPayload` 双线编码（macOS 仅作为客户端）。
+  Windows / Linux 支持本机 IPC（`h2c` over Named Pipe / UDS）、TLS 1.3（`h3://`/`quic://` QUIC HTTP/3 → HTTP/2 遇 UDP 黑洞 1.5s 无感回退）、明文 `h2c://` 与 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码及 `Accept: application/x-ndjson` 原始流式响应（HTTP/1.1 已标记弃用 `OMF-W1009`；macOS 仅作为客户端）。
   `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 7 个严格只读 FFmpeg 诊断工具。
 - **明确的安全边界**
   常规写命令默认 dry-run（需显式 `--apply`），全局写事务由 `internal/app` 单点锁串行化；不接管第三方包管理器（Scoop / winget / apt），无 GUI。

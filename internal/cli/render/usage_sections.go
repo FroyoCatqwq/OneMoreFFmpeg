@@ -307,19 +307,19 @@ var commandUsageSections = map[string]string{
       --no-completion-refresh   skip automatic shell completion refresh after --apply
       --recover                 recover from an interrupted update
       v2 Schema: omf.update/v2`,
-	"serve": `  one-more-ffmpeg serve [--listen local|unix://...|pipe://...|https://host:port|http://host:port] [--insecure-http]
+	"serve": `  one-more-ffmpeg serve [--listen local|unix://...|pipe://...|https://host:port|h3://host:port|quic://host:port|h2c://host:port|http://host:port] [--insecure-http]
                         [--tls-cert PATH --tls-key PATH | --tls-self-signed [--tls-ca-out PATH]]
-                        [--disable-http3] [--disable-http2]
+                        [--disable-http3] [--disable-http1] [--disable-http2]
                         [--max-concurrent N] [--request-timeout 60s] [--idle-timeout DURATION] [--ready-file PATH]
-      [EXPERIMENTAL] Start the Connect-RPC v2 server over local IPC (Named Pipe / Unix socket), plaintext HTTP/1.1+h2c,
-      or TLS 1.3 HTTP/3 (QUIC) + HTTP/2 + HTTP/1.1 (Linux & Windows; macOS is client-only).
+      [EXPERIMENTAL] Start the Connect-RPC v2 server over local IPC (h2c over Named Pipe / Unix socket), plaintext h2c,
+      or TLS 1.3 HTTP/3 (QUIC) + HTTP/2 (Linux & Windows; macOS is client-only). HTTP/1.1 is DEPRECATED (OMF-W1009).
       Plaintext TCP HTTP requires --insecure-http (or OMF_INSECURE_HTTP=1) and must NOT be exposed on the public internet.
-      Endpoints: POST /omf.v2.Service/* (Connect-RPC v2 unary & server-streaming, JSON/CBOR), GET /healthz.
+      Endpoints: POST /omf.v2.Service/* (Connect-RPC v2 unary & server-streaming, JSON/CBOR/NDJSON + Accept: application/x-ndjson), GET /healthz.
       Protocol: omf.rpc/v2`,
-	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|https://host:port|http://host:port] [--timeout 30s]
-                         [--rpc-codec json|cbor] [--tls-ca PATH] [--tls-insecure-skip-verify]
-                         [--disable-http3] [--disable-http2] <ping|methods|call|exec>
-      [EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC, HTTP, or HTTPS (automatic H3->H2->H1.1 fallback; Windows, Linux, and macOS).
+	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|https://host:port|h3://host:port|quic://host:port|h2c://host:port|http://host:port] [--timeout 30s]
+                         [--rpc-codec json|cbor|ndjson] [--tls-ca PATH] [--tls-insecure-skip-verify]
+                         [--disable-http3] [--disable-http1] [--disable-http2] <ping|methods|call|exec>
+      [EXPERIMENTAL] Call a running OneMoreFFmpeg Connect-RPC v2 server over local IPC (h2c), h2c/HTTP, or HTTPS (H3->H2; HTTP/1.1 deprecated; Windows, Linux, and macOS).
       Note: --where and --output-file are local-only; pass "where" / "output_format" inside the RPC payload.
       On PowerShell, prefer --params-file, stdin (--params -), or API tools like Postman / resterm to avoid quote stripping.
       client ping                                              Check server health, negotiated HTTP protocol, and metadata

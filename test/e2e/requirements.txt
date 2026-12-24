@@ -38,7 +38,7 @@ pip-audit>=2.10.1
 
 # Randomized test data generation & data analysis (paired with stdlib secrets/random.SystemRandom)
 Faker>=40.83.0
-hypothesis>=6.177.3
+hypothesis>=6.177.4
 mimesis>=23.0.0
 polyfactory>=3.5.0
 polars>=2.2.0

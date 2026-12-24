@@ -19,12 +19,12 @@ import (
 func serveCommand(version buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
 		Name:  "serve",
-		Usage: "[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (Named Pipe / UDS), plaintext HTTP/h2c, or TLS 1.3 HTTP/3+HTTP/2+HTTP/1.1 (Linux & Windows; macOS is client-only)",
+		Usage: "[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (h2c over Named Pipe / UDS), plaintext h2c (HTTP/1.1 deprecated), or TLS 1.3 HTTP/3 (QUIC)+HTTP/2 (Linux & Windows; macOS is client-only)",
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{
 				Name:  "listen",
 				Value: "local",
-				Usage: "listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 + H3/H2/H1.1), or http://host:port (requires --insecure-http)",
+				Usage: "listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 H3+H2), h3://host:port|quic://host:port (strict QUIC H3), h2c://host:port (strict plaintext H2), or http://host:port (requires --insecure-http)",
 			},
 			&urfave.BoolFlag{
 				Name:  "insecure-http",
@@ -48,11 +48,15 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 			},
 			&urfave.BoolFlag{
 				Name:  "disable-http3",
-				Usage: "disable UDP/QUIC HTTP/3 listener on https:// server (serve TCP HTTP/2 + HTTP/1.1 only)",
+				Usage: "disable UDP/QUIC HTTP/3 listener on https:// server (serve TCP HTTP/2 only)",
 			},
 			&urfave.BoolFlag{
 				Name:  "disable-http2",
-				Usage: "disable HTTP/2 (and h2c) listener (serve HTTP/1.1 only on TCP)",
+				Usage: "[DEPRECATED] disable HTTP/2 (and h2c) listener (forces deprecated HTTP/1.1; will be removed in a future release)",
+			},
+			&urfave.BoolFlag{
+				Name:  "disable-http1",
+				Usage: "disable deprecated HTTP/1.1 listener (serve HTTP/3 + HTTP/2 or h2c only)",
 			},
 			&urfave.IntFlag{
 				Name:  "max-concurrent",
@@ -122,6 +126,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				TLSCAOut:       strings.TrimSpace(cmd.String("tls-ca-out")),
 				DisableHTTP3:   cmd.Bool("disable-http3"),
 				DisableHTTP2:   cmd.Bool("disable-http2"),
+				DisableHTTP1:   cmd.Bool("disable-http1"),
 				MaxConcurrent:  cmd.Int("max-concurrent"),
 				RequestTimeout: reqTimeout,
 				IdleTimeout:    idleTimeout,

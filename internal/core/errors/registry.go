@@ -93,6 +93,7 @@ const (
 	W1006 Code = "OMF-W1006"
 	W1007 Code = "OMF-W1007"
 	W1008 Code = "OMF-W1008"
+	W1009 Code = "OMF-W1009"
 )
 
 type Entry struct {
@@ -190,6 +191,7 @@ var codeInfo = map[Code]struct {
 	W1006: {"NONFREE_BINARY", "nonfree binary compliance warning"},
 	W1007: {"CACHE_WRITE_FAILED", "cache write failed"},
 	W1008: {"INSECURE_PLAINTEXT_HTTP", "plaintext HTTP RPC server running without TLS encryption"},
+	W1009: {"DEPRECATED_HTTP11", "HTTP/1.1 RPC transport is deprecated and will be removed in a future release; migrate to HTTP/3 (QUIC), HTTP/2, or h2c"},
 }
 
 func exitFor(code Code) int {

@@ -47,8 +47,8 @@ func WriteHuman(target io.Writer, command string, data any, fallbackHuman string
 
 	if opts.Where != "" {
 		return apperrors.New(apperrors.E1001,
-			"experimental --where requires --output-format json or ndjson (not text mode)").
-			WithCause("in human text mode, use --match, --flags, --status, or external jq/rg instead; for --where pass --output-format json or ndjson")
+			"experimental --where requires --output-format json, ndjson, cbor, or cbor-seq (not text mode)").
+			WithCause("in human text mode, use --match, --flags, --status, or external jq/rg instead; for --where pass --output-format json, ndjson, cbor, or cbor-seq")
 	}
 
 	rendered, err := RenderHuman(command, data, fallbackHuman, detail, nil, opts.Limit, opts.Cursor, opts.DetailSet)

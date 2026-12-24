@@ -4,12 +4,22 @@ import (
 	"crypto/tls"
 	"encoding/json/v2"
 	"net/http"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect/v2/connectgzip"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
+
+const http11DeprecationWarning = `299 - "OMF-W1009: HTTP/1.1 RPC transport is deprecated and will be removed in a future release; migrate to HTTP/3 (QUIC), HTTP/2, or h2c"`
+
+func deprecatedProtocolsFor(protos []string) []string {
+	if slices.Contains(protos, "http/1.1") {
+		return []string{"http/1.1"}
+	}
+	return nil
+}
 
 func (s *Server) newHTTPHandler() http.Handler {
 	mux := http.NewServeMux()
@@ -21,21 +31,35 @@ func (s *Server) newHTTPHandler() http.Handler {
 		connecthttp.WithCompressors(connectgzip.New()),
 		connecthttp.WithReadMaxBytes(int(s.cfg.MaxBodyBytes)),
 	)
-	return s.withMiddleware(mux)
+	return s.withMiddleware(s.withRawNDJSON(mux))
 }
 
 func (s *Server) newHTTPServer(handler http.Handler, tlsCfg *tls.Config) *http.Server {
 	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
 	switch s.ep.Kind {
 	case TransportHTTPS:
-		if !s.cfg.DisableHTTP2 {
+		if !s.cfg.DisableHTTP1 && s.ep.ForceProtocol != "h3" {
+			protocols.SetHTTP1(true)
+		}
+		if !s.cfg.DisableHTTP2 && s.ep.ForceProtocol != "h3" {
 			protocols.SetHTTP2(true)
 		}
 	case TransportHTTP:
+		if !s.cfg.DisableHTTP1 && s.ep.ForceProtocol != "h2c" {
+			protocols.SetHTTP1(true)
+		}
 		if !s.cfg.DisableHTTP2 {
 			protocols.SetUnencryptedHTTP2(true)
 		}
+	case TransportPipe, TransportUnix:
+		if !s.cfg.DisableHTTP2 {
+			protocols.SetUnencryptedHTTP2(true)
+		}
+		if !s.cfg.DisableHTTP1 {
+			protocols.SetHTTP1(true)
+		}
+	default:
+		protocols.SetHTTP1(true)
 	}
 
 	return &http.Server{
@@ -56,11 +80,16 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 		if setQUIC != nil && r.ProtoMajor < 3 {
 			_ = setQUIC(w.Header())
 		}
+		if r.ProtoMajor == 1 {
+			w.Header().Set("Deprecation", "true")
+			w.Header().Set("Warning", http11DeprecationWarning)
+			w.Header().Set("X-OMF-Deprecated-Protocol", "http/1.1")
+		}
 
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding")
-		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc")
+		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -90,15 +119,16 @@ func (s *Server) pingPayload(httpProto string) PingResult {
 	s.stateMu.RUnlock()
 
 	return PingResult{
-		OK:           true,
-		Status:       "ready",
-		Protocol:     ProtocolVersion,
-		Version:      s.cfg.Version.Version,
-		Transport:    s.ep.Kind,
-		Endpoint:     bound,
-		Protocols:    protos,
-		Codecs:       []string{rpcclient.CodecJSON, rpcclient.CodecCBOR},
-		HTTPProtocol: httpProto,
-		ServerTime:   time.Now().UTC().Format(time.RFC3339),
+		OK:                  true,
+		Status:              "ready",
+		Protocol:            ProtocolVersion,
+		Version:             s.cfg.Version.Version,
+		Transport:           s.ep.Kind,
+		Endpoint:            bound,
+		Protocols:           protos,
+		DeprecatedProtocols: deprecatedProtocolsFor(protos),
+		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		HTTPProtocol:        httpProto,
+		ServerTime:          time.Now().UTC().Format(time.RFC3339),
 	}
 }

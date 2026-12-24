@@ -183,8 +183,18 @@ func (s *Server) streamCommand(ctx context.Context, p ExecParams, send func([]by
 
 	lw := &lineStreamWriter{send: send}
 	var stderr bytes.Buffer
-	_ = s.cfg.Executor(execCtx, cliArgs, lw, &stderr)
-	return lw.Flush()
+	exitCode := s.cfg.Executor(execCtx, cliArgs, lw, &stderr)
+	if ferr := lw.Flush(); ferr != nil {
+		return ferr
+	}
+	if exitCode != 0 && lw.emitted == 0 {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = "remote command exited non-zero without emitting stream frames"
+		}
+		return sendEngineErrorFrame(send, p.Args[0], apperrors.New(apperrors.E1007, msg))
+	}
+	return nil
 }
 
 func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send func([]byte) error) error {
@@ -238,9 +248,10 @@ func sendRenderedFrames(send func([]byte) error, opts contractv2.RenderOptions) 
 }
 
 type lineStreamWriter struct {
-	send func([]byte) error
-	buf  bytes.Buffer
-	err  error
+	send    func([]byte) error
+	buf     bytes.Buffer
+	emitted int
+	err     error
 }
 
 func (w *lineStreamWriter) Write(p []byte) (int, error) {
@@ -263,6 +274,7 @@ func (w *lineStreamWriter) Write(p []byte) (int, error) {
 			w.err = err
 			return 0, err
 		}
+		w.emitted++
 	}
 	return len(p), nil
 }
@@ -276,7 +288,11 @@ func (w *lineStreamWriter) Flush() error {
 	if len(rem) == 0 {
 		return nil
 	}
-	return w.send(rem)
+	if err := w.send(rem); err != nil {
+		return err
+	}
+	w.emitted++
+	return nil
 }
 
 func wrapEngineRenderErr(err error, whereKey string) error {

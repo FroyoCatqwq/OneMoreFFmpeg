@@ -118,7 +118,7 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
         assert r_local_exec.returncode == 0, r_local_exec.stderr
         assert parse_json(r_local_exec.stdout) == direct_env
 
-        for codec in ("json", "cbor"):
+        for codec in ("json", "cbor", "ndjson"):
             r_http_exec = run_cli(
                 omf_bin,
                 ["--detail", "full", "client", "--endpoint", http_info["endpoint"], "--rpc-codec", codec, "exec", "--", "version"],
@@ -127,9 +127,21 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
             assert r_http_exec.returncode == 0, r_http_exec.stderr
             assert parse_json(r_http_exec.stdout) == direct_env
 
+        # Plaintext HTTP default negotiates h2c; forcing --disable-http2 emits OMF-W1009 deprecation warning.
+        r_h2c_ping = run_cli(
+            omf_bin,
+            ["--output-format", "json", "client", "--endpoint", http_info["endpoint"], "--rpc-codec", "ndjson", "ping"],
+            env=env,
+        )
+        assert r_h2c_ping.returncode == 0, r_h2c_ping.stderr
+        h2c_ping_data = json.loads(r_h2c_ping.stdout)
+        assert h2c_ping_data == IsPartialDict(ok=True, http_protocol="h2c")
+        assert "ndjson" in h2c_ping_data["codecs"]
+        assert "http/1.1" in h2c_ping_data["deprecated_protocols"]
+
         r_stream = run_cli(
             omf_bin,
-            ["--detail", "standard", "client", "--endpoint", http_info["endpoint"], "--rpc-codec", "cbor", "exec", "--stream", "--", "version"],
+            ["--detail", "standard", "client", "--endpoint", http_info["endpoint"], "--rpc-codec", "ndjson", "exec", "--stream", "--", "version"],
             env=env,
         )
         assert r_stream.returncode == 0, r_stream.stderr
@@ -145,6 +157,21 @@ def test_local_ipc_and_plaintext_http_e2e_parity(cli, tmp_path: Path) -> None:
             hz = hc.get("/healthz")
             assert hz.status_code == 200
             assert hz.json() == IsPartialDict(ok=True, status="ready", protocol="omf.rpc/v2")
+            assert hz.headers.get("deprecation") == "true"
+            assert hz.headers.get("x-omf-deprecated-protocol") == "http/1.1"
+            assert "OMF-W1009" in hz.headers.get("warning", "")
+
+            # Direct raw NDJSON streaming via Accept: application/x-ndjson
+            raw_nd = hc.post(
+                f"{CONNECT_SVC}/Version",
+                json={"detail": "compact"},
+                headers={"Content-Type": "application/json", "Accept": "application/x-ndjson"},
+            )
+            assert raw_nd.status_code == 200, raw_nd.text
+            assert "application/x-ndjson" in raw_nd.headers.get("content-type", "")
+            raw_nd_frames = [json.loads(line) for line in raw_nd.text.splitlines() if line.strip()]
+            assert raw_nd_frames[0]["type"] == "meta"
+            assert raw_nd_frames[-1]["type"] == "end"
 
             ver = hc.post(f"{CONNECT_SVC}/Version", json={"detail": "compact"}, headers=CONNECT_UNARY_HEADERS)
             assert ver.status_code == 200
@@ -261,6 +288,7 @@ def test_tls13_http3_cbor_and_protocol_fallback_e2e(cli, tmp_path: Path) -> None
         )
         assert r_h1.returncode == 0, r_h1.stderr
         assert json.loads(r_h1.stdout) == IsPartialDict(ok=True, http_protocol="http/1.1")
+        assert "OMF-W1009" in r_h1.stderr
 
         # Direct CBOR unary + streaming verification over TLS 1.3 confirms native CBOR maps (dict, not bytes).
         tls_ctx = ssl.create_default_context(cafile=str(ca_path))
@@ -284,3 +312,67 @@ def test_tls13_http3_cbor_and_protocol_fallback_e2e(cli, tmp_path: Path) -> None
             tls_frames = decode_connect_cbor_stream_frames(tls_stream.content)
             assert tls_frames[0]["type"] == "meta"
             assert tls_frames[-1]["type"] == "end"
+
+
+@pytest.mark.skipif(platform.system() == "Darwin", reason="serve is client-only on macOS")
+def test_strict_quic_h2c_and_disable_http1_e2e(cli, tmp_path: Path) -> None:
+    """Verify strict quic:///h3://, strict h2c://, and --disable-http1 reject deprecated HTTP/1.1."""
+    # 1. Strict h2c:// server preserves h2c:// endpoint and rejects HTTP/1.1-only clients.
+    with running_rpc_server(
+        cli._binary,
+        tmp_path,
+        listen="h2c://127.0.0.1:0",
+        insecure_http=True,
+        ready_name="strict-h2c-ready.json",
+    ) as (h2c_info, _proc, env):
+        assert h2c_info["endpoint"].startswith("h2c://")
+        assert h2c_info["protocols"] == ["h2c"]
+        assert not h2c_info.get("deprecated_protocols")
+
+        r_ok = run_cli(
+            cli._binary,
+            ["--output-format", "json", "client", "--endpoint", h2c_info["endpoint"], "--rpc-codec", "ndjson", "ping"],
+            env=env,
+        )
+        assert r_ok.returncode == 0, r_ok.stderr
+        assert json.loads(r_ok.stdout) == IsPartialDict(ok=True, http_protocol="h2c")
+
+        plain_ep = h2c_info["endpoint"].replace("h2c://", "http://", 1)
+        r_h1_fail = run_cli(
+            cli._binary,
+            ["client", "--endpoint", plain_ep, "--disable-http2", "ping"],
+            env=env,
+        )
+        assert r_h1_fail.returncode != 0, "expected HTTP/1.1 client to fail against strict h2c:// server"
+
+    # 2. Strict quic:// server preserves quic:// endpoint, accepts h3:///quic://, and rejects TCP-only clients.
+    ca_path = tmp_path / "strict-quic-ca.pem"
+    with running_rpc_server(
+        cli._binary,
+        tmp_path,
+        listen="quic://127.0.0.1:0",
+        insecure_http=False,
+        extra_args=["--tls-self-signed", "--tls-ca-out", str(ca_path)],
+        ready_name="strict-quic-ready.json",
+    ) as (q_info, _proc, env):
+        assert q_info["endpoint"].startswith("quic://")
+        assert q_info["protocols"] == ["h3"]
+        assert not q_info.get("deprecated_protocols")
+
+        for scheme in ("quic://", "h3://"):
+            ep = q_info["endpoint"].replace("quic://", scheme, 1)
+            r_q = run_cli(
+                cli._binary,
+                ["--output-format", "json", "client", "--endpoint", ep, "--tls-ca", str(ca_path), "--rpc-codec", "ndjson", "ping"],
+                env=env,
+            )
+            assert r_q.returncode == 0, f"{scheme}: {r_q.stderr}"
+            assert json.loads(r_q.stdout) == IsPartialDict(ok=True, http_protocol="h3")
+
+        https_ep = q_info["endpoint"].replace("quic://", "https://", 1)
+        r_tcp_fail = run_cli(
+            cli._binary,
+            ["client", "--endpoint", https_ep, "--tls-ca", str(ca_path), "--disable-http3", "ping"],
+            env=env,
+        )
+        assert r_tcp_fail.returncode != 0, "expected TCP-only client to fail against strict quic:// server"

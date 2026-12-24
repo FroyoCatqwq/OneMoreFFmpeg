@@ -65,15 +65,24 @@ func ParseEndpoint(raw, localDataRoot string) (Endpoint, error) {
 		}, nil
 
 	case strings.HasPrefix(lower, "https://"):
-		return parseNetworkEndpoint(raw, trimmed, "https", TransportHTTPS)
+		return parseNetworkEndpoint(raw, trimmed, "https", TransportHTTPS, "")
+
+	case strings.HasPrefix(lower, "h3://"):
+		return parseNetworkEndpoint(raw, "https://"+trimmed[len("h3://"):], "https", TransportHTTPS, "h3")
+
+	case strings.HasPrefix(lower, "quic://"):
+		return parseNetworkEndpoint(raw, "https://"+trimmed[len("quic://"):], "https", TransportHTTPS, "h3")
 
 	case strings.HasPrefix(lower, "http://"):
-		return parseNetworkEndpoint(raw, trimmed, "http", TransportHTTP)
+		return parseNetworkEndpoint(raw, trimmed, "http", TransportHTTP, "")
+
+	case strings.HasPrefix(lower, "h2c://"):
+		return parseNetworkEndpoint(raw, "http://"+trimmed[len("h2c://"):], "http", TransportHTTP, "h2c")
 
 	default:
 		host, port, err := net.SplitHostPort(trimmed)
 		if err != nil || port == "" {
-			return Endpoint{}, fmt.Errorf("unsupported endpoint %q (expected local, unix://..., pipe://..., https://host:port, or http://host:port)", raw)
+			return Endpoint{}, fmt.Errorf("unsupported endpoint %q (expected local, unix://..., pipe://..., https://host:port, h3://host:port, quic://host:port, h2c://host:port, or http://host:port)", raw)
 		}
 		addr := net.JoinHostPort(host, port)
 		return Endpoint{
@@ -86,7 +95,7 @@ func ParseEndpoint(raw, localDataRoot string) (Endpoint, error) {
 	}
 }
 
-func parseNetworkEndpoint(raw, trimmed, scheme string, kind TransportKind) (Endpoint, error) {
+func parseNetworkEndpoint(raw, trimmed, scheme string, kind TransportKind, forceProto string) (Endpoint, error) {
 	u, err := url.Parse(trimmed)
 	if err != nil || u.Host == "" {
 		return Endpoint{}, fmt.Errorf("invalid %s endpoint %q", scheme, raw)
@@ -100,11 +109,12 @@ func parseNetworkEndpoint(raw, trimmed, scheme string, kind TransportKind) (Endp
 	}
 	addr := net.JoinHostPort(host, port)
 	return Endpoint{
-		Kind:       kind,
-		Raw:        trimmed,
-		Address:    addr,
-		BaseURL:    scheme + "://" + addr,
-		IsLoopback: IsLoopbackHost(host),
+		Kind:          kind,
+		Raw:           strings.TrimSpace(raw),
+		Address:       addr,
+		BaseURL:       scheme + "://" + addr,
+		IsLoopback:    IsLoopbackHost(host),
+		ForceProtocol: forceProto,
 	}, nil
 }
 

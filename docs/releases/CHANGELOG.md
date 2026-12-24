@@ -2,7 +2,7 @@
 
 > 本项目遵循 [Semantic Versioning 2.0.0](../reference/VERSIONING.md)，格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 >
-> **当前稳定版**：`v1.4.1`（2026-12-22） · **分支策略**：`stable` 承载稳定发布版，`master` 承载最新开发与预览版。
+> **当前稳定版**：`v1.4.2`（2026-12-24） · **分支策略**：`stable` 承载稳定发布版，`master` 承载最新开发与预览版。
 
 所有版本记录按 **通道（`stable/` / `prerelease/`）** 与 **版本系列（`1.4` / `1.3` / `1.2` / `1.1` / `1.0`）** 分开存放；
 
@@ -12,7 +12,7 @@
 
 | 版本系列 | 状态 | 变更日志（单一入口） | 系列主线摘要 |
 |---|---|---|---|
-| **1.4.x** | 当前稳定（`v1.4.1`） | [`stable/1.4/CHANGELOG.md`](stable/1.4/CHANGELOG.md) | 契约 v2（`omf.*/v2`、JSON/NDJSON/CBOR/CBOR-Seq）、全仓 `encoding/json/v2`、`--where` 动态过滤、Connect-RPC v2（IPC / TLS 1.3 H3→H2→H1.1 / CBOR）、MCP stdio 7 只读工具、L1/L2 Zstd 缓存与探针缓存、全动态镜像池与 `--speed-test`、`--overwrite-system-ffmpeg`、Linux FHS `--system` 跨用户权限隔离 |
+| **1.4.x** | 当前稳定（`v1.4.2`） | [`stable/1.4/CHANGELOG.md`](stable/1.4/CHANGELOG.md) | 契约 v2（`omf.*/v2`、JSON/NDJSON/CBOR/CBOR-Seq）、全仓 `encoding/json/v2`、`--where` 动态过滤、Connect-RPC v2（本地 IPC `h2c` / TLS 1.3 `h3://`/`quic://` / 明文 `h2c://` / `json`·`cbor`·`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 / HTTP/1.1 弃用 `OMF-W1009`）、MCP stdio 7 只读工具、L1/L2 Zstd 缓存与探针缓存、全动态镜像池与 `--speed-test`、`--overwrite-system-ffmpeg`、Linux FHS `--system` 跨用户权限隔离 |
 | **1.3.x** | 历史稳定（`v1.3.0` – `v1.3.5`） | [`stable/1.3/CHANGELOG.md`](stable/1.3/CHANGELOG.md) | `hardware` / `preflight` 转正、四平台支持（含 `linux/arm64` 与 macOS Apple Silicon）、`martin-riedl` 渠道、`daily`/`stable` 轨道互斥、WDDM GPU 去重、Windows 原生 NTFS 硬链接别名与安全加固、v1.4 架构收敛与依赖升级基线 |
 | **1.2.x** | 历史稳定（`v1.2.0` – `v1.2.14`） | [`stable/1.2/CHANGELOG.md`](stable/1.2/CHANGELOG.md) | Go 1.27 模块化重构、`one-install`/`one-uninstall`、代理与镜像回退、19 项能力与 `inspect`/`batch`、5-Shell 动态补全、`upgrade`、GoReleaser v2 + Syft SBOM |
 | **1.1.x** | 历史稳定（`v1.1.0` – `v1.1.2`） | [`stable/1.1/CHANGELOG.md`](stable/1.1/CHANGELOG.md) | `update` 自更新与进度条、默认 `official` 渠道、自定义 URL 目录模式 |

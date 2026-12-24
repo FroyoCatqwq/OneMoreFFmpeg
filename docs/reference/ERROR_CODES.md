@@ -247,6 +247,7 @@ OMF-Wxxxx  警告码（不导致命令失败）
 | `OMF-W1006` | `NONFREE_BINARY` | 使用 nonfree 资产，需合规提示 |
 | `OMF-W1007` | `CACHE_WRITE_FAILED` | 能力缓存写入失败，本次结果仍返回 |
 | `OMF-W1008` | `INSECURE_PLAINTEXT_HTTP` | `serve` 以明文 HTTP 模式运行（无 TLS 加密且无鉴权；非回环监听时会输出高优先级安全告警，禁止直接暴露于公网） |
+| `OMF-W1009` | `DEPRECATED_HTTP11` | HTTP/1.1 RPC 传输协议已标记为弃用，将在未来版本中移除；请迁移至 HTTP/3（QUIC）、HTTP/2 或 h2c（可通过 `--disable-http1` 立即关闭 HTTP/1.1） |
 
 警告码不改变退出码；写入 `warnings[]`。
 

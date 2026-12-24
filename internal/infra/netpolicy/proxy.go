@@ -11,6 +11,7 @@ import (
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"golang.org/x/net/http/httpproxy"
 )
 
 // ValidateProxyURL validates an optional proxy URL. Empty input means "use
@@ -39,12 +40,12 @@ func ValidateProxyURL(raw string) (*url.URL, error) {
 // all_proxy fallback (commonly set to socks5:// or socks5h:// on Linux/macOS/Windows)
 // while respecting NO_PROXY / no_proxy and skipping loopback hosts.
 func ProxyFromEnvironment(req *http.Request) (*url.URL, error) {
-	u, err := http.ProxyFromEnvironment(req)
-	if err != nil || u != nil {
-		return u, err
-	}
 	if req == nil || req.URL == nil {
 		return nil, nil
+	}
+	u, err := httpproxy.FromEnvironment().ProxyFunc()(req.URL)
+	if err != nil || u != nil {
+		return u, err
 	}
 	host := req.URL.Hostname()
 	if host == "" || IsLoopbackHost(host) {

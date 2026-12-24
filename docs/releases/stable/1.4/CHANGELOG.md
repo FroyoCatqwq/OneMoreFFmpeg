@@ -2,6 +2,44 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.2] — 2026-12-24
+
+`v1.4.2` 网络协议与 NDJSON 增强正式版：完善 Connect-RPC v2 对 **NDJSON 线编码与原生 `Accept: application/x-ndjson` 直出流**的端到端支持，强化 **QUIC / HTTP/3 与 `h2c`**（新增 `h3://`/`quic://`/`h2c://` 严格端点、本机 IPC 与明文默认优先 `h2c`），正式将 **HTTP/1.1 RPC 传输标记为弃用（`OMF-W1009`，将在未来版本移除）**，同步全量升级 Go/Python 依赖并完成 Windows 11 ↔ WSL2 Arch Linux（含 `-race` 竞态检测）双向高并发实机压测与文档勘误。
+
+### Added
+
+- **完整 NDJSON 编解码与 RPC 传输/直出流支持**：
+  - Connect-RPC v2 新增 **`ndjson` 线编码**（`rpcclient.CodecNDJSON`，支持 `application/ndjson` 与 `application/connect+ndjson`），注册至 `ConnectCodecs()`、`/healthz`、`Ping`、`ReadyInfo` 及 CLI `--rpc-codec json|cbor|ndjson` 与动态补全；
+  - 新增原始 NDJSON 流式直出层（`internal/rpc/server_ndjson.go`）：对 `/omf.v2.Service/*` 发送 `Accept: application/x-ndjson` 可直接接收每帧 `http.Flusher` 即时刷盘的 `omf.stream/v2` 换行 JSON 流（无需 5 字节 Connect 二进制包头），内置 `Content-Encoding: gzip` 受限解压、超限 `413 resource_exhausted` 防护与 `Connect-Timeout-Ms` 超时夹紧；
+  - `contractv2.DecodeStream(FormatNDJSON)` 从整包 `io.ReadAll` 重写为 `bufio.Reader` 真正逐行增量流式解码。
+- **强化 QUIC / HTTP/3 与 `h2c` 协议支持**：
+  - 新增显式严格协议端点前缀 **`h3://host:port`**、**`quic://host:port`**（严格 TLS 1.3 QUIC/HTTP/3，服务端纯 UDP 监听不占 TCP 端口、客户端不回退 TCP）与 **`h2c://host:port`**（严格明文 HTTP/2，拒绝 HTTP/1.1），`--ready-file` 与启动日志完整保留原始协议前缀；
+  - 修复明文 `http://` 与本机 IPC（Windows Named Pipe / Linux UDS）客户端原先默认落回 HTTP/1.1 的问题，改为优先探测并协商 **`h2c`**（兼容旧版或 `--disable-http2` 守护进程时自动平滑回退）；
+  - 统一优化服务端、RPC 客户端与下载层的 QUIC 参数（`KeepAlivePeriod: 15s`、`MaxIdleTimeout: 45s`、`MaxIncomingStreams: 256`、`MaxIncomingUniStreams: 128`、`Allow0RTT: false`）。
+- **新增 `--disable-http1` 开关（`serve` 与 `client`）**：支持立即禁用已弃用的 HTTP/1.1 协议，强制只允许 HTTP/3、HTTP/2 或 `h2c`。
+
+### Deprecated
+
+- **HTTP/1.1 RPC 传输正式标记为弃用（`OMF-W1009`，将在未来版本中移除）**：
+  - 注册新警告码 **`OMF-W1009`**（`DEPRECATED_HTTP11`），并在 `ReadyInfo` 与 `PingResult` 中输出 `deprecated_protocols: ["http/1.1"]`；
+  - 服务端对 HTTP/1.1 请求自动附带标准弃用头 `Deprecation: true`、`Warning: 299 - "OMF-W1009: ..."` 与 `X-OMF-Deprecated-Protocol: http/1.1`（同步加入 CORS `Access-Control-Expose-Headers`），服务端启动与 CLI `client` 协商到 `http/1.1` 时向 `stderr` 打印 `OMF-W1009` 告警；
+  - `--disable-http2` 标记为 `[DEPRECATED]`。
+
+### Changed & Fixed
+
+- **架构模块化重构与边界修复**：
+  - 将 `internal/rpc/server.go` 拆出 `internal/rpc/server_listen.go`（`server.go` 精简至 350 行），将 `pkg/rpcclient/transport_http3.go` 拆出 `transport_h2c.go` 与 `transport_tls.go`，严格遵守单文件 `<= 450` 行可维护性门禁；
+  - 修复 `ExecStream` 命中 CLI 执行器非零退出且零帧输出时静默断流的问题，现自动补发结构化 `OMF-E1007` 错误帧；
+  - 统一 `internal/cli/client.go` 的 `writeClientCBORItem` 为 `cbor.CoreDetEncOptions()`（与 `contractv2`/`pkg/rpcclient` 对齐）并补齐 `res.Frames` 的 `cbor-seq` 编码分支；
+  - 修复 `internal/infra/netpolicy/proxy.go` 中 `http.ProxyFromEnvironment` 全局 `sync.Once` 缓存导致动态环境变量与测试隔离失效的问题（切换为 `httpproxy.FromEnvironment()`）；
+  - 修复 `internal/cli/render/human.go` 滞后的 `--where` 格式报错提示（补全 `cbor` / `cbor-seq`）。
+- **依赖升级与合规同步**：
+  - 升级 Go 依赖：`github.com/jedib0t/go-pretty/v6` (`v6.9.6 -> v6.10.0`)、`github.com/tidwall/pretty` (`v1.3.2 -> v1.4.0`) 及间接依赖（`bitset`、`ciinfo`、`natural`、`go-diff`、`gjson`/`match`/`sjson`），同步更新 `THIRD_PARTY_NOTICES.md`；
+  - 升级 Python 工具链下限：`rumdl>=0.4.4`、`hypothesis>=6.177.4`。
+- **文档全面审校与多平台验证**：
+  - 修正 `SERVE_AND_MCP.md`、`CONTRACT_WHERE_RPC_MCP.md`、`INTEGRATION.md`、`RPC_AND_NETWORKING.md`、`CLI_SCHEMA.md`、`ERROR_CODES.md` 中的历史示例与 Linux UDS 权限（`0o600`）偏差，同步刷新 `omf-docgen`（`CLI_REFERENCE.md`、`man/one-more-ffmpeg.1`）与 `AUTOGEN_SUMMARY.md`；
+  - 完成 Windows 11 ↔ WSL2 Arch Linux（`-race` 竞态检测 0 数据竞态）双向 32 并发全协议风暴压测、全量 Go 单测/Fuzz/四平台交叉编译与 Python E2E 回归验证。
+
 ## [1.4.1] — 2026-12-22
 
 `v1.4.1` 维护与行为改进版：修复 `capabilities check-args` 在 Matroska 封装不兼容时自相矛盾地推荐 `.mkv / -f matroska` 的缺陷，新增可选解码回环验证 `--verify-decode`（覆盖 CLI / 契约 v2 / `--where` / MCP），并按方案 B 恢复 `preflight` 零参数默认 `--scope auto`（含 Connect-RPC `PreflightParams` 补齐 `scope` 与 `all` 字段）。

@@ -138,8 +138,36 @@ func TestCLIServeAndClientIntegrationUsesInjectedEngine(t *testing.T) {
 		require.Contains(t, be.String(), "local-only", "args=%v stderr=%s", badArgs, be.String())
 	}
 
-	// 5. Completion isolation: --rpc-codec returns json/cbor (never FFmpeg codecs),
-	//    and client/serve hide --where and --output-file.
+	// 5. Verify --rpc-codec ndjson (call + exec --stream) and HTTP/1.1 deprecation warning on --disable-http2.
+	var ndCallOut, ndCallErr bytes.Buffer
+	ndCallCode := cli.Run(t.Context(), cli.RunOptions{
+		Args: []string{
+			"one-more-ffmpeg", "client", "--endpoint", ready.Endpoint, "--rpc-codec", "ndjson",
+			"call", "/omf.v2.Service/Version", "--params", `{"detail":"compact","output_format":"ndjson"}`,
+		},
+		Stdout:  &ndCallOut,
+		Stderr:  &ndCallErr,
+		Version: stub.BuildInfo(),
+	})
+	require.Equal(t, 0, ndCallCode, "stderr=%s", ndCallErr.String())
+	var ndCallRes map[string]any
+	require.NoError(t, json.Unmarshal(ndCallOut.Bytes(), &ndCallRes))
+	require.Equal(t, "ndjson", ndCallRes["format"])
+
+	var h1PingOut, h1PingErr bytes.Buffer
+	h1Code := cli.Run(t.Context(), cli.RunOptions{
+		Args: []string{
+			"one-more-ffmpeg", "client", "--endpoint", ready.Endpoint, "--disable-http2", "ping",
+		},
+		Stdout:  &h1PingOut,
+		Stderr:  &h1PingErr,
+		Version: stub.BuildInfo(),
+	})
+	require.Equal(t, 0, h1Code, "stderr=%s", h1PingErr.String())
+	require.Contains(t, h1PingErr.String(), "OMF-W1009")
+
+	// 6. Completion isolation: --rpc-codec returns json/cbor/ndjson (never FFmpeg codecs),
+	//    --listen/--endpoint expose h3:///quic:///h2c://, and client/serve hide --where and --output-file.
 	var compOut bytes.Buffer
 	require.Equal(t, 0, cli.Run(t.Context(), cli.RunOptions{
 		Args:   []string{"one-more-ffmpeg", "client", "--rpc-codec", "", "--generate-shell-completion"},
@@ -148,8 +176,19 @@ func TestCLIServeAndClientIntegrationUsesInjectedEngine(t *testing.T) {
 	}))
 	require.Contains(t, compOut.String(), "json:")
 	require.Contains(t, compOut.String(), "cbor:")
+	require.Contains(t, compOut.String(), "ndjson:")
 	require.NotContains(t, compOut.String(), "h264_nvenc:")
 	require.NotContains(t, compOut.String(), "aac:")
+
+	compOut.Reset()
+	require.Equal(t, 0, cli.Run(t.Context(), cli.RunOptions{
+		Args:   []string{"one-more-ffmpeg", "serve", "--listen", "", "--generate-shell-completion"},
+		Stdout: &compOut,
+		Stderr: &bytes.Buffer{},
+	}))
+	require.Contains(t, compOut.String(), `h3\://`)
+	require.Contains(t, compOut.String(), `quic\://`)
+	require.Contains(t, compOut.String(), `h2c\://`)
 
 	compOut.Reset()
 	require.Equal(t, 0, cli.Run(t.Context(), cli.RunOptions{
@@ -158,6 +197,7 @@ func TestCLIServeAndClientIntegrationUsesInjectedEngine(t *testing.T) {
 		Stderr: &bytes.Buffer{},
 	}))
 	require.Contains(t, compOut.String(), "--rpc-codec:")
+	require.Contains(t, compOut.String(), "--disable-http1:")
 	require.Contains(t, compOut.String(), "--params-file:")
 	require.NotContains(t, compOut.String(), "--where:")
 	require.NotContains(t, compOut.String(), "--output-file:")

@@ -1,6 +1,7 @@
 package contractv2
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json/v2"
 	"errors"
@@ -155,22 +156,25 @@ func DecodeStream(r io.Reader, format WireFormat) iter.Seq2[StreamFrame, error] 
 	return func(yield func(StreamFrame, error) bool) {
 		switch format {
 		case FormatNDJSON:
-			raw, err := io.ReadAll(r)
-			if err != nil {
-				yield(StreamFrame{}, err)
-				return
-			}
-			for line := range bytes.SplitSeq(raw, []byte{'\n'}) {
-				trimmed := bytes.TrimSpace(line)
-				if len(trimmed) == 0 {
-					continue
-				}
-				var frame StreamFrame
-				if err := json.Unmarshal(trimmed, &frame); err != nil {
-					yield(StreamFrame{}, fmt.Errorf("decode ndjson frame: %w", err))
+			br := bufio.NewReaderSize(r, 64*1024)
+			for {
+				line, err := br.ReadBytes('\n')
+				if err != nil && !errors.Is(err, io.EOF) {
+					yield(StreamFrame{}, fmt.Errorf("read ndjson stream: %w", err))
 					return
 				}
-				if !yield(frame, nil) {
+				trimmed := bytes.TrimSpace(line)
+				if len(trimmed) > 0 {
+					var frame StreamFrame
+					if uerr := json.Unmarshal(trimmed, &frame); uerr != nil {
+						yield(StreamFrame{}, fmt.Errorf("decode ndjson frame: %w", uerr))
+						return
+					}
+					if !yield(frame, nil) {
+						return
+					}
+				}
+				if errors.Is(err, io.EOF) {
 					return
 				}
 			}

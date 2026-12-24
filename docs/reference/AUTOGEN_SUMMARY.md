@@ -88,6 +88,7 @@ cog.out(out)
 | `OMF-W1006` | `NONFREE_BINARY` | 警告 | `0` | nonfree binary compliance warning |
 | `OMF-W1007` | `CACHE_WRITE_FAILED` | 警告 | `0` | cache write failed |
 | `OMF-W1008` | `INSECURE_PLAINTEXT_HTTP` | 警告 | `0` | plaintext HTTP RPC server running without TLS encryption |
+| `OMF-W1009` | `DEPRECATED_HTTP11` | 警告 | `0` | HTTP/1.1 RPC transport is deprecated and will be removed in a future release; migrate to HTTP/3 (QUIC), HTTP/2, or h2c |
 <!-- [[[end]]] -->
 
 ## 2. Data Contract v2 契约标识符清单（源：`internal/core/contractv2/schema.go`）

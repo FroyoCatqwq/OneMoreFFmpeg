@@ -15,11 +15,12 @@ func TestStaticFlagCatalogIntegrity(t *testing.T) {
 	require.NotEmpty(t, compcatalog.CodecItems)
 	require.NotEmpty(t, compcatalog.HelpTopicItems)
 
-	// --rpc-codec must strictly expose wire codecs (json, cbor), never FFmpeg encoders.
+	// --rpc-codec must strictly expose wire codecs (json, cbor, ndjson), never FFmpeg encoders.
 	rpcCodecs := compcatalog.StaticFlagValues["--rpc-codec"]
-	require.Len(t, rpcCodecs, 2)
+	require.Len(t, rpcCodecs, 3)
 	require.Equal(t, "json", rpcCodecs[0][0])
 	require.Equal(t, "cbor", rpcCodecs[1][0])
+	require.Equal(t, "ndjson", rpcCodecs[2][0])
 
 	for flag, items := range compcatalog.StaticFlagValues {
 		require.NotEmpty(t, items, "flag %s has empty completion items", flag)

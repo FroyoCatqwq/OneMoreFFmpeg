@@ -27,12 +27,13 @@ var _ API = (*Client)(nil)
 type Config struct {
 	Endpoint           Endpoint
 	Timeout            time.Duration
-	Codec              string // "json" (default) or "cbor"
+	Codec              string // "json" (default), "cbor", or "ndjson"
 	TLSConfig          *tls.Config
 	CAFile             string
 	InsecureSkipVerify bool
 	DisableHTTP3       bool
 	DisableHTTP2       bool
+	DisableHTTP1       bool
 	MaxRetries         int           // transient transport retry count for unary RPCs (0 = disabled)
 	RetryDelay         time.Duration // base backoff delay when MaxRetries > 0
 	MaxRetryDelay      time.Duration // max backoff delay when MaxRetries > 0
@@ -67,8 +68,8 @@ func New(cfg Config) (*Client, error) {
 	if codecName == "" {
 		codecName = CodecJSON
 	}
-	if codecName != CodecJSON && codecName != CodecCBOR {
-		return nil, fmt.Errorf("unsupported Connect-RPC codec %q (use %q or %q)", codecName, CodecJSON, CodecCBOR)
+	if codecName != CodecJSON && codecName != CodecCBOR && codecName != CodecNDJSON {
+		return nil, fmt.Errorf("unsupported Connect-RPC codec %q (use %q, %q, or %q)", codecName, CodecJSON, CodecCBOR, CodecNDJSON)
 	}
 
 	var hc *http.Client
@@ -85,6 +86,7 @@ func New(cfg Config) (*Client, error) {
 				InsecureSkipVerify: cfg.InsecureSkipVerify,
 				DisableHTTP3:       cfg.DisableHTTP3,
 				DisableHTTP2:       cfg.DisableHTTP2,
+				DisableHTTP1:       cfg.DisableHTTP1,
 			})
 			if err != nil {
 				return nil, err
@@ -132,21 +134,21 @@ func New(cfg Config) (*Client, error) {
 	}, nil
 }
 
-// NegotiatedProtocol returns the active wire protocol ("h3", "h2", "http/1.1", "pipe", "unix").
+// NegotiatedProtocol returns the active wire protocol ("h3", "h2", "h2c", "http/1.1", "pipe", "unix").
 func (c *Client) NegotiatedProtocol() string {
-	if c.fallback != nil {
-		return c.fallback.NegotiatedProtocol()
-	}
 	switch c.ep.Kind {
 	case TransportPipe:
 		return "pipe"
 	case TransportUnix:
 		return "unix"
-	case TransportHTTP:
-		return "http/1.1"
-	default:
-		return string(c.ep.Kind)
 	}
+	if c.fallback != nil {
+		return c.fallback.NegotiatedProtocol()
+	}
+	if c.ep.Kind == TransportHTTP {
+		return "h2c"
+	}
+	return string(c.ep.Kind)
 }
 
 // Close releases idle HTTP and QUIC/HTTP3 connections held by the client.

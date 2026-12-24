@@ -3,7 +3,9 @@ package contractv2_test
 import (
 	"bytes"
 	"encoding/json/v2"
+	"io"
 	"testing"
+	"time"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 )
@@ -149,6 +151,55 @@ func TestStreamNDJSONAndCBORSeqWithExprFilter(t *testing.T) {
 		if end.Type != contractv2.FrameEnd || end.Count != 2 || end.Cursor != "cursor-next-1" || end.ExitCode == nil || *end.ExitCode != 0 {
 			t.Fatalf("format %s: unexpected end frame %+v", format, end)
 		}
+	}
+}
+
+func TestDecodeStreamNDJSONIsTrulyIncremental(t *testing.T) {
+	t.Parallel()
+
+	pr, pw := io.Pipe()
+	defer func() { _ = pr.Close() }()
+
+	gotFirst := make(chan contractv2.StreamFrame, 1)
+	done := make(chan error, 1)
+	go func() {
+		var count int
+		for frame, err := range contractv2.DecodeStream(pr, contractv2.FormatNDJSON) {
+			if err != nil {
+				done <- err
+				return
+			}
+			count++
+			if count == 1 {
+				gotFirst <- frame
+			}
+		}
+		if count != 2 {
+			done <- io.ErrUnexpectedEOF
+			return
+		}
+		done <- nil
+	}()
+
+	// Write frame 1 WITHOUT closing the pipe; incremental DecodeStream must yield immediately.
+	if _, err := io.WriteString(pw, `{"type":"meta","seq":1,"schema":"omf.version/v2","command":"version","detail":"compact"}`+"\n"); err != nil {
+		t.Fatalf("write frame 1: %v", err)
+	}
+	select {
+	case f := <-gotFirst:
+		if f.Type != contractv2.FrameMeta || f.Seq != 1 {
+			t.Fatalf("unexpected first incremental frame: %+v", f)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("DecodeStream(FormatNDJSON) blocked waiting for EOF instead of yielding frame 1 incrementally")
+	}
+
+	if _, err := io.WriteString(pw, `{"type":"end","seq":2,"count":0,"exit_code":0}`+"\n"); err != nil {
+		t.Fatalf("write frame 2: %v", err)
+	}
+	_ = pw.Close()
+	if err := <-done; err != nil {
+		t.Fatalf("incremental DecodeStream finished with error: %v", err)
 	}
 }
 
