@@ -5,6 +5,8 @@
 > **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
 > **安全提示**：支持通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权（跨机/内网暴露时强烈建议同时开启 TLS 1.3 + Bearer Token；切勿直接将明文或未鉴权端口暴露至公网）。
 
+> **想更快上手？** 如果你想直接看通俗版的「用 Hurl / oha / Restish / Resterm / Postman 调接口 + 全部 17 个接口参数与返回示例 + Wireshark 抓包」，推荐先看入门篇：[用第三方 HTTP 工具调用 Connect-RPC v2](../guides/howto/RPC_CLIENT_TOOLS.md)。
+
 本文提供 OneMoreFFmpeg 网络通信的完整实操手册，涵盖**架构与协议协商、5 种连接拓扑、服务端启动与配置、Connect-RPC v2 底层报文与流式封包、17 个 Procedure 完整接口契约、6 种语言/工具调用实战、鉴权/限流安全边界与常见排错方案**。
 
 ---

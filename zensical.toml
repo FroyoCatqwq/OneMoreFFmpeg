@@ -19,6 +19,7 @@ nav = [
       { "下载渠道（Provider）上手" = "guides/howto/PROVIDERS.md" },
       { "能力查询、诊断与预检" = "guides/howto/CAPABILITIES_AND_PREFLIGHT.md" },
       { "远程服务（Serve）与 AI（MCP）" = "guides/howto/SERVE_AND_MCP.md" },
+      { "第三方 HTTP 工具调用 RPC 实战" = "guides/howto/RPC_CLIENT_TOOLS.md" },
     ] },
     { "完整使用手册（分功能）" = [
       { "手册总览（USAGE）" = "guides/USAGE.md" },

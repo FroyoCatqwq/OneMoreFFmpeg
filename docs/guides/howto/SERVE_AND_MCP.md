@@ -101,4 +101,6 @@ one-more-ffmpeg --output-format json client \
 
 配置完成后，你就可以直接问 AI：“帮我检查这台电脑的 FFmpeg 能不能用 NVENC 压 AV1，顺便校验一下我这条转码命令有没有参数错误。”
 
+> 想直接用 **Hurl、oha、Restish、Resterm、Postman** 等第三方 HTTP 工具调用 RPC、查看 17 个接口参数示例与 Wireshark 抓包？请看专门的入门实操篇：[用第三方 HTTP 工具调用 Connect-RPC v2](RPC_CLIENT_TOOLS.md)。
+>
 > 完整协议与排错指南见：[契约、过滤、RPC 与 MCP 手册](../usage/CONTRACT_WHERE_RPC_MCP.md) · [网络通信与 Connect-RPC v2 权威参考](../../reference/RPC_AND_NETWORKING.md)

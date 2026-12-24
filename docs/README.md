@@ -21,7 +21,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | [`guides/INSTALL.md`](guides/INSTALL.md) | 简明 | 四平台二进制下载、SHA-256 校验与自更新 |
 | [`guides/INTEGRATION.md`](guides/INTEGRATION.md) | 简明 | 外部程序调用 CLI 契约 v2 与 Connect-RPC v2（`[EXPERIMENTAL]`）规范 |
 | [`guides/MIGRATION.md`](guides/MIGRATION.md) | 简明 | 版本升级、目录布局与事务回滚速查 |
-| [`guides/HOWTO.md`](guides/HOWTO.md) | 详细（分主题） | 零基础教程总览与 4 篇专题上手（[安装与环境](guides/howto/INSTALL_AND_ENV.md) · [渠道 Provider](guides/howto/PROVIDERS.md) · [能力与预检](guides/howto/CAPABILITIES_AND_PREFLIGHT.md) · [Serve 与 MCP](guides/howto/SERVE_AND_MCP.md)） |
+| [`guides/HOWTO.md`](guides/HOWTO.md) | 详细（分主题） | 零基础教程总览与 5 篇专题上手（[安装与环境](guides/howto/INSTALL_AND_ENV.md) · [渠道 Provider](guides/howto/PROVIDERS.md) · [能力与预检](guides/howto/CAPABILITIES_AND_PREFLIGHT.md) · [Serve 与 MCP](guides/howto/SERVE_AND_MCP.md) · [第三方工具调 RPC](guides/howto/RPC_CLIENT_TOOLS.md)） |
 | [`guides/USAGE.md`](guides/USAGE.md) | 详细（分功能） | 完整使用手册总览与 4 篇功能手册（[安装升级环境](guides/usage/INSTALL_UPGRADE_ENV.md) · [发现与渠道](guides/usage/DETECT_AND_PROVIDERS.md) · [能力硬件预检](guides/usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) · [契约/where/RPC/MCP](guides/usage/CONTRACT_WHERE_RPC_MCP.md)） |
 
 ## 2. 权威契约与参考（`reference/`）

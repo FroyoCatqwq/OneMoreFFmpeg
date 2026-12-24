@@ -18,7 +18,7 @@
 
 ## 2. 按主题分步上手
 
-本指南已按常见场景拆分为 4 篇短小精悍的专题教程，按需直接点击阅读：
+本指南已按常见场景拆分为 5 篇短小精悍的专题教程，按需直接点击阅读：
 
 | 专题教程 | 适合解决什么问题 | 核心命令 |
 |---|---|---|
@@ -26,6 +26,7 @@
 | [**2. 下载渠道（Provider）与自定义来源**](howto/PROVIDERS.md) | 了解内置 `official` / `martin-riedl`、切换 `daily`/`stable` 轨道、接入内网自托管镜像 | `provider list\|add` / `resolve` |
 | [**3. 能力查询、参数诊断与预检**](howto/CAPABILITIES_AND_PREFLIGHT.md) | 查编码器/滤镜/参数、静态体检 FFmpeg 命令、探测本机 GPU 硬件加速、实测短链可播性 | `capabilities` / `check-args` / `hardware` / `preflight` |
 | [**4. 远程服务（Serve/Client）与 AI 代理（MCP）**](howto/SERVE_AND_MCP.md) | 启动本机 IPC 或跨机器 TLS 1.3 RPC 服务、把本机 FFmpeg 能力接入 Claude / Cursor 等 AI 工具 | `serve` / `client` / `mcp serve` |
+| [**5. 用第三方 HTTP 工具调用 Connect-RPC v2**](howto/RPC_CLIENT_TOOLS.md) | 用 Hurl、oha、Restish、Resterm、Postman 调 `h2c`/`h2`、看懂 JSON/CBOR/NDJSON 返回、速查 17 个接口参数与 Wireshark 抓包 | `hurl` / `oha` / `restish` / `resterm` / `Postman` |
 
 ---
 
