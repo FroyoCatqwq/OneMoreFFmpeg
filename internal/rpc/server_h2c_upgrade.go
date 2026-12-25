@@ -88,7 +88,7 @@ type h2cUpgradeBridge struct {
 	srv *http.Server
 }
 
-func newH2CUpgradeBridge(handler http.Handler, addr net.Addr) *h2cUpgradeBridge {
+func newH2CUpgradeBridge(handler http.Handler, addr net.Addr, baseCtx context.Context) *h2cUpgradeBridge {
 	protos := new(http.Protocols)
 	protos.SetUnencryptedHTTP2(true)
 	ln := newChanListener(addr)
@@ -98,6 +98,7 @@ func newH2CUpgradeBridge(handler http.Handler, addr net.Addr) *h2cUpgradeBridge 
 			Handler:           handler,
 			Protocols:         protos,
 			ReadHeaderTimeout: defaultReadHeaderTime,
+			BaseContext:       func(net.Listener) context.Context { return baseCtx },
 		},
 	}
 }

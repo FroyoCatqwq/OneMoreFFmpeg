@@ -22,7 +22,6 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/fsatomic"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
-	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
 
 const (
@@ -37,25 +36,32 @@ const (
 // (Named Pipe / Unix Domain Socket), plaintext HTTP/1.1+h2c, or TLS 1.3
 // dual-stack HTTP/3 + HTTP/2 + HTTP/1.1.
 type ServerConfig struct {
-	Listen         string
-	InsecureHTTP   bool
-	TLSCertFile    string
-	TLSKeyFile     string
-	TLSSelfSigned  bool
-	TLSCAOut       string
-	DisableHTTP3   bool
-	DisableHTTP2   bool
-	DisableHTTP1   bool
-	AuthToken      string
-	MaxConcurrent  int
-	RequestTimeout time.Duration
-	IdleTimeout    time.Duration
-	MaxBodyBytes   int64
-	ReadyFile      string
-	Version        buildinfo.Info
-	Engine         engine.Service
-	Executor       CommandExecutor
-	Stderr         io.Writer
+	Listen          string
+	InsecureHTTP    bool
+	TLSCertFile     string
+	TLSKeyFile      string
+	TLSSelfSigned   bool
+	TLSCAOut        string
+	DisableHTTP3    bool
+	DisableHTTP2    bool
+	DisableHTTP1    bool
+	AuthToken       string
+	MaxConcurrent   int
+	RequestTimeout  time.Duration
+	IdleTimeout     time.Duration
+	MaxBodyBytes    int64
+	ReadyFile       string
+	Version         buildinfo.Info
+	Engine          engine.Service
+	Executor        CommandExecutor
+	Stderr          io.Writer
+	DisableRPC      bool
+	MCPHandler      http.Handler
+	MCPPath         string
+	MCPStateless    bool
+	MCPJSONResponse bool
+	MCPAllowedHosts []string
+	MCPAuthHandled  bool
 }
 
 // Server serves Connect-RPC v2 (/omf.v2.Service/*) with JSON and CBOR codecs,
@@ -82,8 +88,18 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		return nil, apperrors.New(apperrors.E1001,
 			"one-more-ffmpeg serve is not supported on macOS (client-only platform); run serve on Linux or Windows and connect with one-more-ffmpeg client")
 	}
-	if cfg.Engine == nil && cfg.Executor == nil {
+	if cfg.DisableRPC && cfg.MCPHandler == nil {
+		return nil, apperrors.New(apperrors.E9001, "server requires MCPHandler when DisableRPC is set")
+	}
+	if !cfg.DisableRPC && cfg.Engine == nil && cfg.Executor == nil {
 		return nil, apperrors.New(apperrors.E9001, "rpc server requires a non-nil Engine or CommandExecutor")
+	}
+	if cfg.MCPHandler != nil {
+		normPath, err := normalizeMCPPath(cfg.MCPPath)
+		if err != nil {
+			return nil, err
+		}
+		cfg.MCPPath = normPath
 	}
 	ep, err := ParseEndpoint(cfg.Listen)
 	if err != nil {
@@ -139,7 +155,9 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		ep:  ep,
 		sem: make(chan struct{}, cfg.MaxConcurrent),
 	}
-	s.connectSrv = s.newConnectServer()
+	if !cfg.DisableRPC {
+		s.connectSrv = s.newConnectServer()
+	}
 	s.touchActivity()
 	return s, nil
 }
@@ -210,10 +228,13 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	s.stateMu.Unlock()
 
+	serveCtx, cancelServe := context.WithCancel(ctx)
+	defer cancelServe()
+
 	innerHandler := s.newInnerHTTPHandler()
 	var h2cBridge *h2cUpgradeBridge
 	if listeners.ln != nil && s.supportsH2CUpgrade() {
-		h2cBridge = newH2CUpgradeBridge(innerHandler, listeners.ln.Addr())
+		h2cBridge = newH2CUpgradeBridge(innerHandler, listeners.ln.Addr(), serveCtx)
 		s.stateMu.Lock()
 		s.h2cBridge = h2cBridge
 		s.stateMu.Unlock()
@@ -225,6 +246,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	var httpSrv *http.Server
 	if listeners.ln != nil {
 		httpSrv = s.newHTTPServer(handler, listeners.tcpTLS)
+		httpSrv.BaseContext = func(net.Listener) context.Context { return serveCtx }
 	}
 	if httpSrv == nil && listeners.h3Srv == nil {
 		listeners.closeAll()
@@ -241,8 +263,6 @@ func (s *Server) Serve(ctx context.Context) error {
 		defer func() { _ = os.Remove(s.cfg.ReadyFile) }()
 	}
 
-	serveCtx, cancelServe := context.WithCancel(ctx)
-	defer cancelServe()
 	s.startIdleWatcher(serveCtx, cancelServe)
 
 	errCh := make(chan error, 3)
@@ -303,15 +323,17 @@ func (s *Server) writeReadyFile(bound string) error {
 	s.stateMu.RUnlock()
 
 	ready := ReadyInfo{
-		Protocol:            ProtocolVersion,
+		Protocol:            s.activeProtocolVersion(),
 		Version:             s.cfg.Version.Version,
 		Transport:           s.ep.Kind,
 		Endpoint:            bound,
 		HTTPURL:             httpURL,
+		MCPURL:              s.mcpURL(httpURL),
+		MCPMode:             s.mcpMode(),
 		Protocols:           protos,
-		DeprecatedProtocols: deprecatedProtocolsFor(protos),
+		DeprecatedProtocols: s.activeDeprecatedProtocols(protos),
 		H2CUpgrade:          s.supportsH2CUpgrade(),
-		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		Codecs:              s.activeCodecs(),
 		Features:            s.serverFeatures(protos),
 		SIMDBaseline:        simd.ActiveProfile().Baseline,
 		AuthRequired:        s.cfg.AuthToken != "",
@@ -374,6 +396,10 @@ func (s *Server) emitStartupNotices() {
 				"WARNING [OMF-W1008]: Running plaintext HTTP server on %s (development/testing mode; no TLS encryption and no authentication).\n",
 				bound)
 		}
+	}
+	if s.cfg.DisableRPC && s.cfg.MCPHandler != nil {
+		s.emitMCPStartupNotices(bound, httpURL, protos)
+		return
 	}
 	if len(deprecatedProtocolsFor(protos)) > 0 {
 		_, _ = fmt.Fprintf(s.cfg.Stderr,

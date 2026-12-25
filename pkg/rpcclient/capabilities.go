@@ -15,6 +15,8 @@ type ServerCapabilities struct {
 	Protocol            string
 	Endpoint            string
 	HTTPURL             string
+	MCPURL              string
+	MCPMode             string
 	HTTPProtocol        string
 	SIMDBaseline        string
 	H2CUpgrade          bool
@@ -50,13 +52,28 @@ func (s *ServerCapabilities) HasMethod(nameOrProcedure string) bool {
 }
 
 // HasFeature reports whether the remote server advertises a given capability
-// token (e.g. "h2c-upgrade", "raw-ndjson", "unified-prefixes", "bearer-auth").
+// token (e.g. "h2c-upgrade", "raw-ndjson", "unified-prefixes", "bearer-auth",
+// "mcp-streamable-http").
 func (s *ServerCapabilities) HasFeature(feature string) bool {
 	if s == nil {
 		return false
 	}
 	_, ok := s.featureSet[strings.ToLower(strings.TrimSpace(feature))]
 	return ok
+}
+
+// SupportsMCP reports whether the server advertises an MCP Streamable HTTP endpoint.
+func (s *ServerCapabilities) SupportsMCP() bool {
+	if s == nil {
+		return false
+	}
+	return s.MCPURL != "" || s.HasFeature("mcp-streamable-http")
+}
+
+// IsMCPOnly reports whether the server runs in pure MCP Streamable HTTP mode
+// without exposing Connect-RPC procedures.
+func (s *ServerCapabilities) IsMCPOnly() bool {
+	return s != nil && s.Protocol == MCPProtocolVersion
 }
 
 // DiscoverCapabilities returns the cached remote server capability snapshot,
@@ -118,6 +135,8 @@ func buildServerCapabilities(ping *PingResult, methods []MethodInfo) *ServerCapa
 		caps.Protocol = ping.Protocol
 		caps.Endpoint = ping.Endpoint
 		caps.HTTPURL = ping.HTTPURL
+		caps.MCPURL = ping.MCPURL
+		caps.MCPMode = ping.MCPMode
 		caps.HTTPProtocol = ping.HTTPProtocol
 		caps.SIMDBaseline = ping.SIMDBaseline
 		caps.H2CUpgrade = ping.H2CUpgrade

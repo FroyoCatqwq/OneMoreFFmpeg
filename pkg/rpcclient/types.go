@@ -18,6 +18,10 @@ import (
 // ProtocolVersion identifies the Connect-RPC v2 wire protocol supported by OneMoreFFmpeg.
 const ProtocolVersion = "omf.rpc/v2"
 
+// MCPProtocolVersion identifies OneMoreFFmpeg's pure read-only MCP Streamable HTTP mode
+// (started via `one-more-ffmpeg mcp serve --listen ...`, with Connect-RPC disabled).
+const MCPProtocolVersion = "omf.mcp/streamable-http"
+
 // TransportKind identifies the underlying listener/dialer transport.
 type TransportKind string
 
@@ -97,6 +101,8 @@ type ReadyInfo struct {
 	Transport           TransportKind `json:"transport"`
 	Endpoint            string        `json:"endpoint"`
 	HTTPURL             string        `json:"http_url,omitempty"`
+	MCPURL              string        `json:"mcp_url,omitempty"`
+	MCPMode             string        `json:"mcp_mode,omitempty"`
 	Protocols           []string      `json:"protocols,omitempty"`
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
 	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
@@ -107,6 +113,12 @@ type ReadyInfo struct {
 	TLSFingerprint      string        `json:"tls_sha256,omitempty"`
 	PID                 int           `json:"pid"`
 	StartedAt           string        `json:"started_at"`
+}
+
+// IsMCPOnly reports whether this server runs in pure read-only MCP Streamable
+// HTTP mode (Connect-RPC /omf.v2.Service/* procedures disabled).
+func (r ReadyInfo) IsMCPOnly() bool {
+	return r.Protocol == MCPProtocolVersion
 }
 
 // PingRequest is the request message for /omf.v2.Service/Ping.
@@ -121,6 +133,8 @@ type PingResult struct {
 	Transport           TransportKind `json:"transport"`
 	Endpoint            string        `json:"endpoint"`
 	HTTPURL             string        `json:"http_url,omitempty"`
+	MCPURL              string        `json:"mcp_url,omitempty"`
+	MCPMode             string        `json:"mcp_mode,omitempty"`
 	Protocols           []string      `json:"protocols,omitempty"`
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
 	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
@@ -130,6 +144,12 @@ type PingResult struct {
 	AuthRequired        bool          `json:"auth_required,omitempty"`
 	HTTPProtocol        string        `json:"http_protocol,omitempty"`
 	ServerTime          string        `json:"server_time"`
+}
+
+// IsMCPOnly reports whether the probed server runs in pure read-only MCP
+// Streamable HTTP mode (Connect-RPC /omf.v2.Service/* procedures disabled).
+func (p PingResult) IsMCPOnly() bool {
+	return p.Protocol == MCPProtocolVersion
 }
 
 // MethodsRequest is the request message for /omf.v2.Service/Methods.

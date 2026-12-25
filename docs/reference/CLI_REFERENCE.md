@@ -670,13 +670,33 @@ Execute a OneMoreFFmpeg command on the server (pass args after --)
 
 ### `mcp`
 
-[EXPERIMENTAL] Read-only Model Context Protocol (MCP) server for AI assistants
+[EXPERIMENTAL] Read-only Model Context Protocol (MCP) server for AI assistants (stdio or Streamable HTTP)
 
 #### `mcp serve`
 
-[EXPERIMENTAL] Run read-only MCP server over stdio (JSON-RPC 2.0 NDJSON; stdout is protocol-only)
+[EXPERIMENTAL] Run read-only MCP server over stdio (default) or Streamable HTTP (--listen, pure read-only without Connect-RPC)
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--request-timeout` | `60s` | per-tool execution timeout (Go duration, e.g. 30s, 2m) |
+| `--listen` | — | enable pure read-only MCP Streamable HTTP on this endpoint (empty = stdio): local, unix:///path, pipe://name, https://host:port, quic://host:port, or http://host:port (requires --insecure-http) |
+| `--mcp-path` | `/mcp` | HTTP route path for MCP Streamable HTTP (default: /mcp; requires --listen) |
+| `--stateless` | — | run MCP Streamable HTTP in stateless mode without Mcp-Session-Id (SEP-2567; requires --listen) |
+| `--response-format` | `sse` | MCP Streamable HTTP POST response format: sse (text/event-stream, default) or json (application/json; requires --listen) |
+| `--session-timeout` | `30m` | idle timeout for stateful MCP HTTP sessions (Go duration, e.g. 30m, 1h; requires --listen) |
+| `--stream-keepalive` | `15s` | SSE keep-alive comment interval for long tool calls behind reverse proxies/ngrok/frp (Go duration; requires --listen) |
+| `--allowed-hosts` | — | comma-separated Host header allowlist for reverse proxies/tunnels (e.g. '*.ngrok-free.app,mcp.example.com' or '*'; loopback always allowed; requires --listen) |
+| `--trusted-origins` | — | comma-separated trusted browser Origins for Cross-Origin Protection (e.g. 'http://localhost:6274'; requires --listen) |
+| `--insecure-http` | — | explicitly allow plaintext http:// MCP Streamable HTTP listener (for localhost behind ngrok/frp or LAN testing; requires --listen) |
+| `--tls-cert` | — | path to PEM TLS certificate file for https:// MCP listener (requires --listen) |
+| `--tls-key` | — | path to PEM TLS private key file for https:// MCP listener (requires --listen) |
+| `--tls-self-signed` | — | generate an ephemeral self-signed ECDSA P-256 TLS 1.3 certificate for https:// MCP testing (requires --listen) |
+| `--tls-ca-out` | — | write generated self-signed PEM certificate to this path (requires --listen) |
+| `--disable-http3` | — | disable UDP/QUIC HTTP/3 listener on https:// MCP server (requires --listen) |
+| `--disable-http2` | — | disable HTTP/2 (and h2c) listener on MCP HTTP server (requires --listen) |
+| `--disable-http1` | — | disable HTTP/1.1 listener on MCP HTTP server (requires --listen) |
+| `--auth-token` | — | require Bearer token authentication on MCP Streamable HTTP (prefer env OMF_MCP_TOKEN or OMF_RPC_TOKEN; requires --listen) |
+| `--max-concurrent` | `16` | maximum concurrent MCP HTTP POST tool executions (requires --listen) |
+| `--idle-timeout` | — | optional auto-shutdown after HTTP inactivity (Go duration, e.g. 10m; requires --listen) |
+| `--ready-file` | — | atomically write JSON readiness metadata (endpoint, mcp_url, mcp_mode, pid, auth_required) once bound (requires --listen) |
 

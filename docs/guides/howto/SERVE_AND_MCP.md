@@ -1,11 +1,11 @@
 # 上手教程：远程服务（Serve / Client）与 AI 代理接入（MCP）
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.4`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.5`
 
 除了在终端里敲命令，OneMoreFFmpeg 还支持两种高频集成模式：
 
 1. **Connect-RPC v2 服务（`serve` / `client`，`[EXPERIMENTAL]`）**：常驻服务，免去重复拉起子进程开销，统一规范前缀为 **`https://`**（TLS 1.3 HTTP/3 → HTTP/2）、**`quic://`**（严格 QUIC HTTP/3）与 **`http://`**（默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级，纯 HTTP/1.1 保留但已弃用 `OMF-W1009`；旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`）。
-2. **MCP Stdio 服务（`mcp serve`）**：让 Claude Desktop、Cursor、Gemini CLI 等 AI 客户端直接调用本机 12 个只读 FFmpeg 诊断工具。
+2. **只读 MCP 服务（`mcp serve`）**：支持本机 **stdio**（默认）与 **纯只读 Streamable HTTP**（传入 `--listen` 时开启，不暴露 Connect-RPC），让 Claude Desktop、Cursor、Gemini CLI 或通过 `ngrok`/`frp` 接入的远程 AI 客户端直接调用 12 个只读 FFmpeg 诊断工具与 3 个只读资源。
 
 ---
 
@@ -69,9 +69,12 @@ one-more-ffmpeg --output-format json client \
 
 ---
 
-## 3. 接入 AI 代理（MCP Stdio：`mcp serve`）
+## 3. 接入 AI 代理（MCP Stdio & Streamable HTTP：`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 通过标准输入输出（stdio）暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**，绝不修改本机文件或 PATH：
+`one-more-ffmpeg mcp serve` 暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**，绝不修改本机文件或 PATH，且**绝不暴露 Connect-RPC（`/omf.v2.Service/*`）**：
+
+- **默认 stdio 模式**（不传 `--listen`）：供本机 AI 客户端以子进程方式拉起，stdout 仅输出 JSON-RPC 2.0 NDJSON 帧。
+- **纯只读 Streamable HTTP 模式**（传入 `--listen`）：基于官方 `modelcontextprotocol/go-sdk` 的 `StreamableHTTPHandler`，默认 Stateful（`Mcp-Session-Id`，30 分钟空闲回收）+ SSE 保活（`--stream-keepalive 15s`）+ 断连取消传播，可选 `--stateless` 与 `--response-format json`；支持与 `ngrok`、`frp`、Cloudflare Tunnel 等用户自建隧道软件无缝对接。
 
 **12 个只读工具**：
 
@@ -108,6 +111,27 @@ one-more-ffmpeg --output-format json client \
 ```
 
 配置完成后，你就可以直接问 AI：“帮我检查这台电脑的 FFmpeg 能不能用 NVENC 压 AV1，顺便校验一下我这条转码命令有没有参数错误。”
+
+### 远程接入：纯只读 MCP Streamable HTTP（配合 `ngrok` / `frp`）
+
+```bash
+# 1. 启动纯只读 MCP Streamable HTTP（默认绑定 /mcp，不暴露 Connect-RPC；强烈建议配置 OMF_MCP_TOKEN）
+OMF_MCP_TOKEN="replace-with-strong-secret" \
+one-more-ffmpeg mcp serve \
+  --listen http://127.0.0.1:8080 \
+  --insecure-http \
+  --allowed-hosts "*.ngrok-free.app,mcp.example.com"
+
+# 2. 由用户自行使用 ngrok / frp 对外映射（两种方式均可）：
+ngrok http 8080
+# 或者不传 --allowed-hosts，直接让 ngrok 重写 Host 头：
+# ngrok http 8080 --host-header=localhost:8080
+```
+
+- **局域网/直连 TLS 1.3**：直接传 `--listen https://0.0.0.0:8443 --tls-self-signed --tls-ca-out ./omf-ca.pem --auth-token ...`（支持 HTTP/3、HTTP/2 与 HTTP/1.1）。
+- **无状态与 JSON 响应**：对不支持长连接 SSE 或多实例网关的场景，可加 `--stateless --response-format json`；需要放行 MCP Inspector 等浏览器客户端时加 `--trusted-origins http://localhost:6274`。
+- **安全护栏（`OMF-W1011`）**：若在非回环地址或配置了 `--allowed-hosts` 时未设置 `--auth-token` / `OMF_MCP_TOKEN`，服务会输出 `SECURITY WARNING [OMF-W1011]` 提醒并允许启动；生产或公网隧道场景请务必配置强 Bearer Token。
+- **新手完整实操**：想看带图解、Windows PowerShell / Linux bash 双平台命令、`ngrok` 两种避坑做法、`frpc.toml` / Nginx 配置、MCP Inspector 调试和 401/403 报错速查表，请看专门的零基础指南：[MCP Streamable HTTP 与 ngrok/frp 实战指南](MCP_STREAMABLE_HTTP_GUIDE.md)。
 
 > 想直接用 **Hurl、oha、Restish、Resterm、Postman** 等第三方 HTTP 工具调用 RPC、查看 17 个接口参数示例与 Wireshark 抓包？请看专门的入门实操篇：[用第三方 HTTP 工具调用 Connect-RPC v2](RPC_CLIENT_TOOLS.md)。
 >

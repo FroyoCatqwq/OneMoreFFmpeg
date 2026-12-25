@@ -249,6 +249,7 @@ OMF-Wxxxx  警告码（不导致命令失败）
 | `OMF-W1008` | `INSECURE_PLAINTEXT_HTTP` | `serve` 以明文 HTTP 模式运行（无 TLS 加密且无鉴权；非回环监听时会输出高优先级安全告警，禁止直接暴露于公网） |
 | `OMF-W1009` | `DEPRECATED_HTTP11` | HTTP/1.1 RPC 传输协议已标记为弃用，将在未来版本中移除；请迁移至 HTTP/3（QUIC）、HTTP/2 或 h2c（明文 `http://` 支持 RFC 7540 `Upgrade: h2c` 自动升级；可通过 `--disable-http1` 立即关闭 HTTP/1.1） |
 | `OMF-W1010` | `DEPRECATED_RPC_PREFIX` | 使用了已弃用的 RPC 端点前缀别名（`h3://` / `h2://` / `h2c://`），已自动归一化为规范前缀 `https://`、`quic://` 或 `http://` |
+| `OMF-W1011` | `UNAUTHENTICATED_MCP_HTTP` | MCP Streamable HTTP 服务在非回环地址或配置了 `--allowed-hosts`（如 `ngrok`/`frp` 隧道域名）的情况下未启用 Bearer Token 鉴权（`--auth-token` / `OMF_MCP_TOKEN`） |
 
 警告码不改变退出码；写入 `warnings[]`。
 

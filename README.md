@@ -4,7 +4,7 @@
 
 集 FFmpeg **发现校验、动态镜像测速下载、版本化安装、多 Shell 环境/补全管理、19 项能力探测（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检、Connect-RPC v2 远程服务与 MCP AI 代理工具**于一体。
 
-- **当前稳定版**：`v1.4.4`（`stable` / `master` 分支）
+- **当前稳定版**：`v1.4.5`（`stable` / `master` 分支）
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 - **下载与变更**：[GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) · [版本变更总索引](docs/releases/CHANGELOG.md)
 
@@ -15,26 +15,26 @@
 | **支持平台** | Windows 10 1809+ (`amd64`，强制 `x86-64-v2 + AVX`) · Linux `amd64`（强制 `x86-64-v2 + AVX`） / `arm64` (`glibc >= 2.28`，`ARMv8.0-A + NEON`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
 | **下载渠道与加速** | Windows/Linux 默认 `official`（FFmpeg-Builds，`daily` / `--track stable`）；macOS 默认 `martin-riedl`；支持自定义 URL/目录模式、全动态镜像池（Hiwiki Brotli + Akams Next.js + jsDelivr）与 `--speed-test` 实时测速 |
 | **CLI 与契约 v2** | 21 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
-| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（17 个 Procedure、本地 IPC `h2c` + 统一规范前缀 `https://` / `quic://` / `http://` 与标准 `http_url`、明文默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 + 可选 Bearer 鉴权 + SHA-256 指纹固定与动态能力发现；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅客户端）；`mcp serve` 提供全平台 12 个严格只读 stdio MCP 工具与 3 个只读 MCP 资源 |
+| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（17 个 Procedure、本地 IPC `h2c` + 统一规范前缀 `https://` / `quic://` / `http://` 与标准 `http_url`、明文默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 + 可选 Bearer 鉴权 + SHA-256 指纹固定与动态能力发现；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅客户端）；`mcp serve` 提供全平台 12 个严格只读 MCP 工具与 3 个只读 MCP 资源，默认 stdio，支持 `--listen` 纯只读 Streamable HTTP（Stateful/Stateless、SSE/JSON、Bearer Auth、`--allowed-hosts` 适配 `ngrok`/`frp`，绝不暴露 Connect-RPC） |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
 
 ---
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.4` 为例），校验 `SHA256SUMS.txt` 后执行一键安装：
+从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.5` 为例），校验 `SHA256SUMS.txt` 后执行一键安装：
 
 ```bash
 # Linux (amd64 / arm64) 或 macOS 14+ (darwin-arm64)
-chmod +x one-more-ffmpeg-v1.4.4-linux-amd64
-./one-more-ffmpeg-v1.4.4-linux-amd64 one-install --speed-test
-./one-more-ffmpeg-v1.4.4-linux-amd64 completion install
+chmod +x one-more-ffmpeg-v1.4.5-linux-amd64
+./one-more-ffmpeg-v1.4.5-linux-amd64 one-install --speed-test
+./one-more-ffmpeg-v1.4.5-linux-amd64 completion install
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / PowerShell 7+)
-.\one-more-ffmpeg-v1.4.4-windows-amd64.exe one-install --speed-test
-.\one-more-ffmpeg-v1.4.4-windows-amd64.exe completion install
+.\one-more-ffmpeg-v1.4.5-windows-amd64.exe one-install --speed-test
+.\one-more-ffmpeg-v1.4.5-windows-amd64.exe completion install
 ```
 
 **关闭当前终端并打开新终端**后，即可直接使用 `ffmpeg` 与 `one-more-ffmpeg`：
@@ -64,9 +64,9 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
   Windows 自动配置 NTFS 硬链接别名与用户/系统 `PATH`；Linux/macOS 配置 `~/.local/bin` shim（`--system` 默认落盘 `/usr/local/share/onemoreffmpeg` 以支持跨用户访问）与多 Shell 配置；内置 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 五种 Shell 实时动态补全（严格拒绝 `cmd` 与 `/bin/sh`）。
 - **能力探测、硬件画像与短链预检（`capabilities` / `hardware` / `preflight`）**
   支持 19 项能力探测、15 类单列表、`options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
-- **Connect-RPC v2 与 AI 代理 MCP Stdio（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
+- **Connect-RPC v2 与 AI 代理 MCP Stdio / Streamable HTTP（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
   Windows / Linux 支持本机 IPC（`h2c` over Named Pipe / UDS）、统一规范前缀 `https://`（TLS 1.3 QUIC HTTP/3 → HTTP/2，遇 UDP 黑洞 1.5s 无感回退）、`quic://`（严格 QUIC HTTP/3）与明文 `http://`（默认 `h2c` + 自动 RFC 7540 HTTP/1.1 `Upgrade: h2c` 升级，保留 HTTP/1.1 兼容并提示 `OMF-W1009`；对外 `ReadyInfo`/`PingResult` 附带标准 `http_url` 便于 Postman/浏览器直连），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码与 `Accept: application/x-ndjson` 原始流（旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅作为客户端）。
-  `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 12 个严格只读 FFmpeg 诊断工具与 3 个只读 MCP 资源（`omf://server/info`、`omf://hardware/profile`、`omf://doctor/status`）。
+  `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 12 个严格只读 FFmpeg 诊断工具与 3 个只读 MCP 资源（`omf://server/info`、`omf://hardware/profile`、`omf://doctor/status`），默认 stdio 模式，传入 `--listen` 可启用纯只读 **MCP Streamable HTTP**（不暴露 Connect-RPC，默认 Stateful + SSE 保活 + `http.CrossOriginProtection`，支持 `--allowed-hosts` 与 Bearer Token 配合 `ngrok`/`frp` 等隧道工具使用）。
 - **明确的安全边界**
   常规写命令默认 dry-run（需显式 `--apply`），全局写事务由 `internal/app` 单点锁串行化；不接管第三方包管理器（Scoop / winget / apt），无 GUI。
 
@@ -79,7 +79,7 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
 | 分类 | 入口 | 说明 |
 |---|---|---|
 | **快速安装与迁移** | [`INSTALL.md`](docs/guides/INSTALL.md) · [`MIGRATION.md`](docs/guides/MIGRATION.md) · [`INTEGRATION.md`](docs/guides/INTEGRATION.md) | 四平台下载校验、v1.3→v1.4 清理迁移与外部集成规范 |
-| **零基础教程（分主题）** | [`HOWTO.md`](docs/guides/HOWTO.md)：[安装与环境](docs/guides/howto/INSTALL_AND_ENV.md) · [渠道 Provider](docs/guides/howto/PROVIDERS.md) · [能力与预检](docs/guides/howto/CAPABILITIES_AND_PREFLIGHT.md) · [Serve 与 MCP](docs/guides/howto/SERVE_AND_MCP.md) | 拆分为 4 篇短小聚焦的场景上手教程 |
+| **零基础教程（分主题）** | [`HOWTO.md`](docs/guides/HOWTO.md)：[安装与环境](docs/guides/howto/INSTALL_AND_ENV.md) · [渠道 Provider](docs/guides/howto/PROVIDERS.md) · [能力与预检](docs/guides/howto/CAPABILITIES_AND_PREFLIGHT.md) · [Serve 与 MCP](docs/guides/howto/SERVE_AND_MCP.md) · [MCP Streamable HTTP（ngrok/frp）](docs/guides/howto/MCP_STREAMABLE_HTTP_GUIDE.md) | 拆分为 6 篇短小聚焦的场景上手教程 |
 | **完整手册（分功能）** | [`USAGE.md`](docs/guides/USAGE.md)：[安装升级环境](docs/guides/usage/INSTALL_UPGRADE_ENV.md) · [发现与渠道](docs/guides/usage/DETECT_AND_PROVIDERS.md) · [能力硬件预检](docs/guides/usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) · [契约/where/RPC/MCP](docs/guides/usage/CONTRACT_WHERE_RPC_MCP.md) | 按 4 大功能域拆分的详细参数与操作手册 |
 | **权威契约与参考** | [`CLI_REFERENCE.md`](docs/reference/CLI_REFERENCE.md) · [`CLI_SCHEMA.md`](docs/reference/CLI_SCHEMA.md) · [`RPC_AND_NETWORKING.md`](docs/reference/RPC_AND_NETWORKING.md) · [`WHERE_EXPRESSIONS.md`](docs/reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](docs/reference/ERROR_CODES.md) · [`TESTED_ENVIRONMENTS.md`](docs/reference/TESTED_ENVIRONMENTS.md) | 自动生成全量参数、契约 v2、Connect-RPC v2、`--where`、错误码与已测试系统环境 |
 | **开发与架构** | [`ARCHITECTURE.md`](docs/development/ARCHITECTURE.md) · [`V14_TECH_DEEP_DIVE.md`](docs/development/V14_TECH_DEEP_DIVE.md) · [`E2E_TESTING.md`](docs/development/E2E_TESTING.md) · [`TECHNICAL_NOTES.md`](docs/development/TECHNICAL_NOTES.md) | 52 包分层架构、v1.4 技术栈与工程决策、多平台测试指南 |

@@ -330,14 +330,21 @@ var commandUsageSections = map[string]string{
       client methods                                           List all 17 supported Connect-RPC v2 procedures
       client call <method> [--params JSON|- | --params-file F] Invoke any Connect-RPC v2 unary procedure (e.g. /omf.v2.Service/Hardware)
       client exec [--stream] -- <args...>                      Execute a read-only OneMoreFFmpeg command remotely (unary or server-streaming)`,
-	"mcp": `  one-more-ffmpeg mcp serve [--request-timeout 60s]
-      [EXPERIMENTAL] Run a strictly read-only Model Context Protocol (MCP) server over stdio (JSON-RPC 2.0 NDJSON).
+	"mcp": `  one-more-ffmpeg mcp serve [--request-timeout 60s] [--listen http://127.0.0.1:8080 --insecure-http | https://host:port ...]
+      [EXPERIMENTAL] Run a strictly read-only Model Context Protocol (MCP) server over stdio (default) or pure Streamable HTTP (--listen).
       Tools (12): ffmpeg_version, ffmpeg_detect, ffmpeg_validate, ffmpeg_hardware_profile, ffmpeg_doctor,
                   ffmpeg_capabilities_list, ffmpeg_capabilities_topic, ffmpeg_capabilities_common_args,
                   ffmpeg_capabilities_inspect, ffmpeg_capabilities_batch, ffmpeg_capabilities_check_args, ffmpeg_preflight.
-      Stdout is reserved exclusively for MCP JSON-RPC frames; all optional debug logs go to stderr.`,
+      Resources (3): omf://server/info, omf://hardware/profile, omf://doctor/status.
+      Connect-RPC (/omf.v2.Service/*) is NEVER exposed by mcp serve.`,
 	"mcp serve": `  one-more-ffmpeg mcp serve [--request-timeout 60s]
-      [EXPERIMENTAL] Start the read-only MCP stdio server for AI assistants (Claude Desktop, Cursor, Antigravity, etc.).
-      Shares a single in-process L1 otter cache across tool calls and defaults tool payloads to detail='compact'.
-      Mutating operations (install, uninstall, upgrade, env, rollback, provider edits) are never exposed.`,
+                            [--listen local|unix://...|pipe://...|https://host:port|quic://host:port|http://host:port]
+                            [--mcp-path /mcp] [--stateless] [--response-format sse|json] [--session-timeout 30m] [--stream-keepalive 15s]
+                            [--allowed-hosts HOSTS] [--trusted-origins ORIGINS] [--auth-token TOKEN]
+                            [--insecure-http] [--tls-cert PATH --tls-key PATH | --tls-self-signed [--tls-ca-out PATH]]
+                            [--max-concurrent 16] [--idle-timeout DURATION] [--ready-file PATH]
+      [EXPERIMENTAL] Start the read-only MCP server over stdio (default when --listen is omitted) or Streamable HTTP (--listen).
+      Streamable HTTP defaults to stateful mode (Mcp-Session-Id, 30m idle timeout) with SSE keep-alive for ngrok/frp/proxies.
+      For ngrok/frp tunnels, pass --allowed-hosts (e.g. '*.ngrok-free.app') or rewrite Host to localhost, and set --auth-token / OMF_MCP_TOKEN.
+      Mutating operations (install, uninstall, upgrade, env, rollback, provider edits) and Connect-RPC endpoints are never exposed.`,
 }

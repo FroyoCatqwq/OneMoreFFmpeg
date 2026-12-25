@@ -1,6 +1,6 @@
 [project]
 site_name = "OneMoreFFmpeg 文档中心"
-site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.4.4 稳定版）"
+site_description = "OneMoreFFmpeg 跨平台 FFmpeg 工具链管理器中文文档（v1.4.5 稳定版）"
 site_url = "https://froyocatqwq.github.io/OneMoreFFmpeg/"
 repo_url = "https://github.com/FroyoCatqwq/OneMoreFFmpeg"
 repo_name = "FroyoCatqwq/OneMoreFFmpeg"
@@ -19,6 +19,7 @@ nav = [
       { "下载渠道（Provider）上手" = "guides/howto/PROVIDERS.md" },
       { "能力查询、诊断与预检" = "guides/howto/CAPABILITIES_AND_PREFLIGHT.md" },
       { "远程服务（Serve）与 AI（MCP）" = "guides/howto/SERVE_AND_MCP.md" },
+      { "MCP Streamable HTTP 与 ngrok/frp 实战" = "guides/howto/MCP_STREAMABLE_HTTP_GUIDE.md" },
       { "第三方 HTTP 工具调用 RPC 实战" = "guides/howto/RPC_CLIENT_TOOLS.md" },
     ] },
     { "完整使用手册（分功能）" = [

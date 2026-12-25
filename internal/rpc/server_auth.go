@@ -59,6 +59,10 @@ func (s *Server) withAuth(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if s.cfg.MCPAuthHandled && s.isMCPRequest(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if !hasValidBearerToken(r.Header.Get("Authorization"), expected) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="omf.rpc/v2"`)
 			if wantsRawNDJSONResponse(r) {

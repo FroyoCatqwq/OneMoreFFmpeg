@@ -2,6 +2,31 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.5] — 2026-12-26
+
+`v1.4.5` 纯只读 **MCP Streamable HTTP** 正式版：为 `one-more-ffmpeg mcp serve` 新增标准 **MCP Streamable HTTP** 网络传输（传入 `--listen` 时开启，不传时保持 100% 兼容的 stdio 模式），严格隔离、**绝不暴露 Connect-RPC 端点**（`serve` 命令亦默认关闭 `/mcp`），原生适配用户自建 `ngrok` / `frp` / Cloudflare Tunnel / Nginx 反向代理与局域网 TLS 1.3；同步将零内部依赖公开 Go 客户端包 `pkg/rpcclient` 对齐至 `v1.4.5`，并新增零基础 MCP Streamable HTTP 实战指南。
+
+### Added
+
+- **纯只读 MCP Streamable HTTP 服务端（`internal/mcp/streamable_http.go`、`internal/rpc/server_mcp.go`、`internal/cli/mcp.go`）**：
+  - 基于官方 `github.com/modelcontextprotocol/go-sdk v1.9.1`（`mcp.NewStreamableHTTPHandler` 与 `auth.RequireBearerToken`）与 Go 1.27 标准库 `http.NewCrossOriginProtection()`，复用 `internal/rpc.Server` 统一传输底座（支持 `https://` TLS 1.3 HTTP/3 + HTTP/2、`quic://`、`http://` `h2c` + RFC 7540 `Upgrade: h2c` 及本机 IPC），且以 `DisableRPC: true` 严格关闭 `/omf.v2.Service/*`（固定返回 `404`）；
+  - **默认 Stateful + 完整模式开关**：默认启用标准 `Mcp-Session-Id` 有状态会话（`--session-timeout 30m` 空闲自动回收）与 SSE 响应（`--stream-keepalive 15s` 防隧道空闲断连、`X-Accel-Buffering: no` 防反代缓冲、`PropagateRequestCancellation: true` 断连立即终止 FFmpeg 探测），同时提供 `--stateless`（SEP-2567）、`--response-format sse|json` 与 `--mcp-path`（默认 `/mcp`）；
+  - **开箱适配 `ngrok` / `frp` 与安全防护**：提供 `--allowed-hosts`（支持精确域名、通配符子域 `*.ngrok-free.app` 与 `*`，回环地址恒放行）解决默认 DNS Rebinding 保护拦截隧道 `Host` 头的问题；提供 `--trusted-origins` 按需放行 MCP Inspector 等浏览器工具；鉴权依次读取 `--auth-token` → `OMF_MCP_TOKEN` → `OMF_RPC_TOKEN` 并输出 RFC 6750 `WWW-Authenticate: Bearer realm="omf.mcp"`；对 `POST` 工具执行单独并发限流（`--max-concurrent`）而不阻塞长连接 `GET` SSE 与 `DELETE` 会话释放；
+  - 新增警告码 **`OMF-W1011`**（`UNAUTHENTICATED_MCP_HTTP`）：在非回环地址监听或配置了 `--allowed-hosts` 且未启用 Bearer Token 时输出安全告警并允许启动；在 stdio 模式下误传 HTTP 专属参数立即以 `OMF-E7001` 快速失败。
+- **公开 Go SDK `pkg/rpcclient` 对齐 `v1.4.5`**：
+  - 导出常量 `MCPProtocolVersion`（`"omf.mcp/streamable-http"`）与哨兵错误 `ErrMCPOnlyEndpoint`；
+  - `ReadyInfo`、`PingResult` 与 `ServerCapabilities` 新增 `MCPURL` / `MCPMode` 字段及 `IsMCPOnly()` / `SupportsMCP()` 辅助方法；`NewFromReadyFile` 检测到纯 MCP ready-file 时返回 `ErrMCPOnlyEndpoint` 及完整 `ReadyInfo` 避免误调 Connect-RPC；
+  - 新增 `Client.Healthz(ctx)` 与 `ProbeHealthz(ctx, cfg)`，支持跨 IPC / `http://` / `https://` / `quic://`（含 CA 与 `ExpectedTLSFingerprint`）一键探测服务端协议与 MCP 发现元数据。
+- **零基础中文指南与文档全量同步**：
+  - 新增 [`docs/guides/howto/MCP_STREAMABLE_HTTP_GUIDE.md`](../../../guides/howto/MCP_STREAMABLE_HTTP_GUIDE.md)（带拓扑图、Windows PowerShell & Linux bash 命令、`ngrok` 双解法、`frpc.toml` + Nginx 反代配置、MCP Inspector 调试、局域网 TLS 1.3 及 401/403/404/405 报错速查表）；
+  - 同步更新 `README.md`、`docs/README.md`、`zensical.toml`、`HOWTO.md`、`SERVE_AND_MCP.md`、`CONTRACT_WHERE_RPC_MCP.md`、`INTEGRATION.md`、`CLI_SCHEMA.md`、`ERROR_CODES.md`、`TESTED_ENVIRONMENTS.md`（新增 Debian 12.15 实测记录）及 `omf-docgen`/`cog` 自动生成参考文档。
+
+### Changed & Fixed
+
+- **长连接 SSE 优雅关停加速（`internal/rpc/server.go`、`server_h2c_upgrade.go`）**：将 `http.Server.BaseContext` 与 `h2cUpgradeBridge` 绑定至 `serveCtx`，收到 `SIGINT`/`SIGTERM` 时所有活跃 SSE 连接立即收到上下文取消并毫秒级退出，消除原先 5 秒 `Shutdown` 等待；
+- **CORS 响应头扩展与告警隔离**：CORS 放行方法新增 `DELETE`，允许/暴露头新增 `Mcp-Session-Id`、`MCP-Protocol-Version` 与 `Last-Event-ID`；纯 MCP HTTP 模式下不再发射针对 RPC 的 `OMF-W1009` HTTP/1.1 弃用头；
+- **三平台与跨机全量实测**：在 **Windows 11**、**WSL2 Arch Linux** 与 **Debian 12.15 虚拟机**（52/52 包 `go test -race` 0 竞态、官方 Python `mcp` SDK 6 组套件、真实 FFmpeg 全套只读工具、Homebrew `curl 8.24.0` HTTPS HTTP/3 + HTTP/2 + `h2c` + RFC 7540 `Upgrade: h2c`、`oha` 2,000 请求 32 并发 100% 200 OK @ 9,180 req/s / RSS 46 MB / 7 FD、以及 Windows 11 → Debian 12.15 跨机 TLS 1.3 + `ngrok` Host 实测）全部通过。
+
 ## [1.4.4] — 2026-12-25
 
 `v1.4.4` 统一 RPC 协议前缀、HTTP/1.1 → `h2c` 自动升级与全栈 `x86-64-v2 + AVX` 强制 SIMD 正式版：将对外 Connect-RPC v2 网络前缀统一收敛为 Postman/浏览器友好的标准 **`https://`**、严格 QUIC **`quic://`** 与明文 **`http://`**（旧 `h3://`/`h2://`/`h2c://` 保留为自动归一化并输出 `OMF-W1010` 的弃用别名），新增基于 Go 1.27 原生 `net/http`（零弃用依赖）的 **RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换**（同时保留纯 HTTP/1.1 兼容与 `OMF-W1009` 告警）；全面强制 **`x86-64-v2 + AVX`** 编译与启动硬门禁（ARM64 保持 `GOARM64=v8.0` + NEON），并开启 Go `1.27.5` 原生 **`GOEXPERIMENT=simd`（`simd/archsimd`）**、精简 Plan 9 SSE4.2/AVX 汇编内核与持续维护的 **`bytedance/sonic v1.16.0`** SIMD JSON 引擎加速热路径。

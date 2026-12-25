@@ -2,10 +2,10 @@
 
 下游程序调用 OneMoreFFmpeg CLI 与实验性 Connect-RPC v2 服务的契约速查。
 
-- **适用版本**：`v1.4.4`（契约 v2，21 个一级命令 / 57 个可见命令）
+- **适用版本**：`v1.4.5`（契约 v2，21 个一级命令 / 57 个可见命令）
 - **详细规范**：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](../reference/ERROR_CODES.md) · [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)
 
-下游项目应通过 **CLI 可执行文件**、**Connect-RPC v2 网络接口（`[EXPERIMENTAL]`）**、**只读 MCP stdio 服务（`one-more-ffmpeg mcp serve`，`[EXPERIMENTAL]`）** 或公开 Go 客户端包 **`pkg/rpcclient`（`[EXPERIMENTAL]`）** 集成，不要直接 import `internal/*`。
+下游项目应通过 **CLI 可执行文件**、**Connect-RPC v2 网络接口（`[EXPERIMENTAL]`）**、**只读 MCP 服务（`one-more-ffmpeg mcp serve`，支持 stdio 与 `--listen` 纯只读 Streamable HTTP，`[EXPERIMENTAL]`）** 或公开 Go 客户端包 **`pkg/rpcclient`（`[EXPERIMENTAL]`）** 集成，不要直接 import `internal/*`。
 
 可运行示例见 [`examples/external-caller/`](../../examples/external-caller/)：
 
@@ -78,4 +78,4 @@ update --output-format json --detail full                                   # 5.
 - **核心端点与 SDK**：
   - `GET /healthz`：免鉴权健康检查、协议清单与 `auth_required` 状态。
   - `POST /omf.v2.Service/*`：17 个 Connect-RPC v2 Procedure（15 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`/`Doctor`/`Validate`/`CapabilitiesList`/`CapabilitiesTopic`/`CapabilitiesCommonArgs`/`CapabilitiesInspect`/`CapabilitiesBatch`/`CapabilitiesCheckArgs`/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`）。
-  - 公开 Go 客户端包 `pkg/rpcclient`（零 `internal/` 依赖）内置 `TypedCaller` 解耦接口、`WaitReadyFile` / `NewFromReadyFile`、`DiscoverCapabilities` / `SupportsMethod` / `SupportsFeature` 动态版本适配、`ExpectedTLSFingerprint` SHA-256 证书指纹固定、泛型 `DecodeData[T]` / `DecodeEnvelope[T]` / `DecodeStreamFrame`、`StreamRawNDJSON`、`AuthToken`、`OnDeprecation`（`OMF-W1009`）与 `OnDeprecatedPrefix`（`OMF-W1010`）回调。
+  - 公开 Go 客户端包 `pkg/rpcclient`（零 `internal/` 依赖）内置 `TypedCaller` 解耦接口、`WaitReadyFile` / `NewFromReadyFile`（自动识别纯 MCP ready-file 并返回 `ErrMCPOnlyEndpoint` + `ReadyInfo.MCPURL`）、`Client.Healthz` / `ProbeHealthz`（支持同时探测 `omf.rpc/v2` 与纯只读 `omf.mcp/streamable-http` 的 `/healthz`）、`DiscoverCapabilities` / `SupportsMethod` / `SupportsFeature` / `SupportsMCP` 动态版本适配、`ExpectedTLSFingerprint` SHA-256 证书指纹固定、泛型 `DecodeData[T]` / `DecodeEnvelope[T]` / `DecodeStreamFrame`、`StreamRawNDJSON`、`AuthToken`、`OnDeprecation`（`OMF-W1009`）与 `OnDeprecatedPrefix`（`OMF-W1010`）回调。

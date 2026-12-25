@@ -80,9 +80,12 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
 
 ---
 
-## 4. AI 代理集成：MCP Stdio（`mcp serve`）
+## 4. AI 代理集成：MCP Stdio 与 Streamable HTTP（`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，通过 stdio 暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存）：
+`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存；**绝不暴露 Connect-RPC 端点**，`serve` 命令默认也关闭 MCP）：
+
+- **Stdio 模式（默认）**：不传 `--listen` 时运行于标准输入输出。
+- **纯只读 Streamable HTTP 模式（`--listen`）**：监听 `http://`（需 `--insecure-http`）、`https://`（TLS 1.3 H3/H2）、`quic://` 或本机 IPC；默认 Stateful（`Mcp-Session-Id`，`--session-timeout 30m`）+ SSE 保活（`--stream-keepalive 15s`）+ 代理防缓冲响应头（`X-Accel-Buffering: no`）+ Go 1.27 `http.CrossOriginProtection`；支持 `--stateless`、`--response-format sse|json`、`--mcp-path /mcp`、`--allowed-hosts`（适配 `ngrok`/`frp` 等隧道域名）、`--trusted-origins`、`--auth-token`（或 `OMF_MCP_TOKEN`/`OMF_RPC_TOKEN`）与 `--ready-file`（输出 `mcp_url` / `mcp_mode`）。未设 Token 且对非回环或 `--allowed-hosts` 开放时会输出安全警告 `OMF-W1011` 并允许启动。
 
 | 工具名 | 能力说明 |
 |---|---|
@@ -118,6 +121,15 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
     }
   }
 }
+```
+
+或在需要远程/隧道接入（`ngrok` / `frp` / Cloudflare Tunnel）时以纯只读 Streamable HTTP 模式启动：
+
+```bash
+OMF_MCP_TOKEN="your-secret" one-more-ffmpeg mcp serve \
+  --listen http://127.0.0.1:8080 --insecure-http \
+  --allowed-hosts "*.ngrok-free.app,mcp.example.com" \
+  --trusted-origins "http://localhost:6274"
 ```
 
 > 外部程序集成规范见 [`INTEGRATION.md`](../INTEGRATION.md) · 契约 Schema 见 [`CLI_SCHEMA.md`](../../reference/CLI_SCHEMA.md) · 错误码见 [`ERROR_CODES.md`](../../reference/ERROR_CODES.md)

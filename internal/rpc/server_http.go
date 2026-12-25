@@ -58,6 +58,13 @@ func deprecatedProtocolsFor(protos []string) []string {
 	return nil
 }
 
+func (s *Server) activeDeprecatedProtocols(protos []string) []string {
+	if s.cfg.DisableRPC && s.cfg.MCPHandler != nil {
+		return nil
+	}
+	return deprecatedProtocolsFor(protos)
+}
+
 func (s *Server) newHTTPHandler() http.Handler {
 	return s.withH2CUpgrade(s.newInnerHTTPHandler())
 }
@@ -65,14 +72,23 @@ func (s *Server) newHTTPHandler() http.Handler {
 func (s *Server) newInnerHTTPHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.handleHealthz)
-	connecthttp.Mount(
-		mux,
-		s.connectSrv,
-		connecthttp.WithCodecs(rpcclient.ConnectCodecs()...),
-		connecthttp.WithCompressors(connectgzip.New()),
-		connecthttp.WithReadMaxBytes(int(s.cfg.MaxBodyBytes)),
-	)
-	return s.withMiddleware(s.withAuth(s.withRawNDJSON(mux)))
+	if !s.cfg.DisableRPC && s.connectSrv != nil {
+		connecthttp.Mount(
+			mux,
+			s.connectSrv,
+			connecthttp.WithCodecs(rpcclient.ConnectCodecs()...),
+			connecthttp.WithCompressors(connectgzip.New()),
+			connecthttp.WithReadMaxBytes(int(s.cfg.MaxBodyBytes)),
+		)
+	}
+	if s.cfg.MCPHandler != nil {
+		mux.Handle(s.mcpPath(), s.cfg.MCPHandler)
+	}
+	var h http.Handler = mux
+	if !s.cfg.DisableRPC {
+		h = s.withRawNDJSON(h)
+	}
+	return s.withMiddleware(s.withAuth(h))
 }
 
 func (s *Server) newHTTPServer(handler http.Handler, tlsCfg *tls.Config) *http.Server {
@@ -121,7 +137,8 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 		if setQUIC != nil && r.ProtoMajor < 3 {
 			_ = setQUIC(w.Header())
 		}
-		if r.ProtoMajor == 1 {
+		isMCP := s.isMCPRequest(r)
+		if r.ProtoMajor == 1 && !s.cfg.DisableRPC && !isMCP {
 			w.Header().Set("Deprecation", "true")
 			w.Header().Set("Warning", http11DeprecationWarning)
 			w.Header().Set("X-OMF-Deprecated-Protocol", "http/1.1")
@@ -133,19 +150,19 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 
 		reqID := resolveRequestID(r)
 		w.Header().Set("X-Request-Id", reqID)
-		w.Header().Set("X-OMF-Protocol-Version", ProtocolVersion)
+		w.Header().Set("X-OMF-Protocol-Version", s.activeProtocolVersion())
 		if ver := s.cfg.Version.Version; ver != "" {
 			w.Header().Set("X-OMF-Server-Version", ver)
 		}
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id")
-		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-OMF-H2C-Upgrade, X-OMF-Protocol-Version, X-OMF-Server-Version, Upgrade, X-Request-Id")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID")
+		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-OMF-H2C-Upgrade, X-OMF-Protocol-Version, X-OMF-Server-Version, Upgrade, X-Request-Id, Mcp-Session-Id, MCP-Protocol-Version")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		if r.Body != nil && s.cfg.MaxBodyBytes > 0 {
+		if r.Body != nil && s.cfg.MaxBodyBytes > 0 && !isMCP {
 			r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes)
 		}
 		next.ServeHTTP(w, r.WithContext(withHTTPProto(r.Context(), normalizedWireHTTPProto(r))))
@@ -164,15 +181,28 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) serverFeatures(protos []string) []string {
-	feats := []string{
-		"typed-rpc-v2",
-		"raw-ndjson",
-		"unified-prefixes",
-		"cbor-raw",
-		"ndjson-codec",
-		"bearer-auth",
-		"simd-baseline",
+	var feats []string
+	if !s.cfg.DisableRPC {
+		feats = append(feats,
+			"typed-rpc-v2",
+			"raw-ndjson",
+			"unified-prefixes",
+			"cbor-raw",
+			"ndjson-codec",
+		)
 	}
+	if s.cfg.MCPHandler != nil {
+		feats = append(feats, "mcp-streamable-http", "mcp-read-only")
+		if s.cfg.MCPStateless {
+			feats = append(feats, "mcp-stateless")
+		} else {
+			feats = append(feats, "mcp-stateful")
+		}
+		if s.cfg.MCPJSONResponse {
+			feats = append(feats, "mcp-json-response")
+		}
+	}
+	feats = append(feats, "bearer-auth", "simd-baseline")
 	if s.supportsH2CUpgrade() {
 		feats = append(feats, "h2c-upgrade")
 	}
@@ -192,15 +222,17 @@ func (s *Server) pingPayload(httpProto string) PingResult {
 	return PingResult{
 		OK:                  true,
 		Status:              "ready",
-		Protocol:            ProtocolVersion,
+		Protocol:            s.activeProtocolVersion(),
 		Version:             s.cfg.Version.Version,
 		Transport:           s.ep.Kind,
 		Endpoint:            bound,
 		HTTPURL:             httpURL,
+		MCPURL:              s.mcpURL(httpURL),
+		MCPMode:             s.mcpMode(),
 		Protocols:           protos,
-		DeprecatedProtocols: deprecatedProtocolsFor(protos),
+		DeprecatedProtocols: s.activeDeprecatedProtocols(protos),
 		H2CUpgrade:          s.supportsH2CUpgrade(),
-		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		Codecs:              s.activeCodecs(),
 		Features:            s.serverFeatures(protos),
 		SIMDBaseline:        simd.ActiveProfile().Baseline,
 		AuthRequired:        s.cfg.AuthToken != "",
