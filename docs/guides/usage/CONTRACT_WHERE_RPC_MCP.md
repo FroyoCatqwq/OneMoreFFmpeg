@@ -76,13 +76,13 @@ one-more-ffmpeg client --endpoint https://192.168.1.10:8443 --tls-ca ./omf-ca.pe
 one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443 --tls-ca ./omf-ca.pem --rpc-codec cbor exec -- hardware
 ```
 
-外部 Go 程序可直接导入零 `internal/` 依赖的公开客户端包 `github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient`。详见 [`RPC_AND_NETWORKING.md`](../../reference/RPC_AND_NETWORKING.md)。
+外部 Go 程序可直接导入零 `internal/` 依赖的公开客户端包 `github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient`（支持 `DiscoverCapabilities` 动态能力发现、`TypedCaller`、`ExpectedTLSFingerprint` SHA-256 指纹固定与 `NewFromReadyFile`）。详见 [`RPC_AND_NETWORKING.md`](../../reference/RPC_AND_NETWORKING.md)。
 
 ---
 
 ## 4. AI 代理集成：MCP Stdio（`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，通过 stdio 暴露 12 个严格只读工具（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存）：
+`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，通过 stdio 暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存）：
 
 | 工具名 | 能力说明 |
 |---|---|
@@ -98,6 +98,14 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
 | `ffmpeg_capabilities_batch` | 单次并发批量查询最多 32 项能力（lists/topics/options/common_args/inspect/all） |
 | `ffmpeg_capabilities_check_args` | 静态 + 短链 + 可选 `verify_decode` 诊断 FFmpeg 命令行 |
 | `ffmpeg_preflight` | 执行短链实测预检并验证输出可播性（默认 `scope="auto"`） |
+
+**只读 MCP 资源（Resources）**：
+
+| 资源 URI | 内容说明 |
+|---|---|
+| `omf://server/info` | 服务端版本、Go 工具链、`simd_baseline` 与工具元数据 JSON |
+| `omf://hardware/profile` | 本机 CPU/SIMD、GPU 与加速运行时紧凑画像 JSON |
+| `omf://doctor/status` | 环境与安装健康检查诊断 JSON |
 
 在任意支持 MCP Stdio 的客户端配置中填入：
 

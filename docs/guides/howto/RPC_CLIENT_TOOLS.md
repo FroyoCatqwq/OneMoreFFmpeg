@@ -2,7 +2,7 @@
 
 > **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.4`（实验性功能 `[EXPERIMENTAL]`）
 >
-> **阅读建议**：如果你觉得 [《网络通信与 Connect-RPC v2 详细指南》](../../reference/RPC_AND_NETWORKING.md) 偏底层架构，本篇直接以局域网实测服务器 **`10.55.19.120:9999`**（openEuler 24.03 LTS-SP4 + `OneMoreFFmpeg v1.4.3`）为例，手把手教你用 **Hurl、oha、Restish、Resterm、Postman** 等常见工具完成调用，并一次性讲清楚**能选什么协议、能发什么参数、返回长什么样、常见坑怎么避开**。
+> **阅读建议**：如果你觉得 [《网络通信与 Connect-RPC v2 详细指南》](../../reference/RPC_AND_NETWORKING.md) 偏底层架构，本篇直接以局域网实测服务器 **`10.55.19.120:9999`**（`OneMoreFFmpeg v1.4.4`）为例，手把手教你用 **Hurl、oha、Restish、Resterm、Postman** 等常见工具完成调用，并一次性讲清楚**能选什么协议、能发什么参数、返回长什么样、常见坑怎么避开**。
 
 ---
 
@@ -291,7 +291,7 @@ oha -n 200 -c 10 -p 4 --http2 -m POST \
   "server_time": "2026-12-25T05:01:36Z",
   "status": "ready",
   "transport": "https",
-  "version": "1.4.3"
+  "version": "1.4.4"
 }
 ```
 
@@ -485,7 +485,7 @@ curl --http2-prior-knowledge -i -X POST \
        "detail": "compact",
        "data": {
          "name": "OneMoreFFmpeg",
-         "version": "1.4.3",
+         "version": "1.4.4",
          "os": "linux",
          "arch": "amd64"
        }
@@ -497,7 +497,7 @@ curl --http2-prior-knowledge -i -X POST \
 3. **2 个流式接口（`ExecStream`、`PreflightStream`）**：使用 `Accept: application/x-ndjson` 时，逐行返回 `omf.stream/v2` 帧（实测 `10.55.19.120` 响应）：
    ```json
    {"command":"version","detail":"compact","schema":"omf.version/v2","seq":1,"type":"meta"}
-   {"item":{"arch":"amd64","name":"OneMoreFFmpeg","os":"linux","version":"1.4.3"},"seq":2,"type":"item"}
+   {"item":{"arch":"amd64","name":"OneMoreFFmpeg","os":"linux","version":"1.4.4"},"seq":2,"type":"item"}
    {"count":1,"exit_code":0,"seq":3,"type":"end"}
    ```
 

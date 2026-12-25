@@ -260,15 +260,20 @@ one-more-ffmpeg serve \
 ```json
 {
   "protocol": "omf.rpc/v2",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "transport": "https",
   "endpoint": "https://127.0.0.1:54321",
+  "http_url": "https://127.0.0.1:54321",
   "protocols": ["h3", "h2", "http/1.1"],
   "deprecated_protocols": ["http/1.1"],
+  "h2c_upgrade": false,
   "codecs": ["json", "cbor", "ndjson"],
+  "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "bearer-auth", "simd-baseline", "http3"],
+  "simd_baseline": "x86-64-v2+avx",
+  "auth_required": false,
   "tls_sha256": "a1b2c3d4e5f6...",
   "pid": 12345,
-  "started_at": "2026-12-24T08:00:00Z"
+  "started_at": "2026-12-25T08:00:00Z"
 }
 ```
 

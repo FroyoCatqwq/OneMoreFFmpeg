@@ -1,10 +1,10 @@
 # 已测试系统环境
 
-> **文档定位**：记录实际测试过且确认基本可用的操作系统与架构组合 · **最近更新**：`v1.4.4`（`2026-12-24`）
+> **文档定位**：记录实际测试过且确认基本可用的操作系统与架构组合 · **最近更新**：`v1.4.4`（`2026-12-25`）
 >
 > **免责声明**：列入本文档的系统环境均经过实际运行与核心功能验证，**至少能够正常安装与使用，但不保证在所有机器配置下 100% 无任何问题**。诸如定制 SELinux/AppArmor 策略、企业代理/防火墙拦截、特定显卡驱动异常、精简容器缺少系统库或极低磁盘/内存空间等边缘场景，仍可能出现个案问题。
 >
-> 编译期与启动期的**最低平台硬基线**（如 `x86-64-v2`、`glibc >= 2.28`、Windows 10 1809+、macOS 14.0+ Apple Silicon）请参见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
+> 编译期与启动期的**最低平台硬基线**（如 `x86-64-v2 + AVX`、`glibc >= 2.28`、Windows 10 1809+、macOS 14.0+ Apple Silicon）请参见 [`SYSTEM_REQUIREMENTS.md`](SYSTEM_REQUIREMENTS.md)。
 
 ---
 
@@ -16,8 +16,9 @@
 |---|---|---|---|---|---|
 | **openEuler 20.03 (LTS-SP4)** | `linux/amd64` | Kernel `4.19.90` · `glibc 2.28` · `x86-64-v2`（2 vCPU / 1475 MiB RAM / `ext4` / `firewalld` 开启） | `v1.4.0-pre11` | 静态二进制启动、动态镜像与安装、`--overwrite-system-ffmpeg --dry-run`、`--where`（JSON/NDJSON/CBOR/CBOR-Seq）、`capabilities`（`list`/`topic`/`common-args`/`check-args` 沙箱）、`preflight`、`hardware`、Connect-RPC v2（UDS `0700`/`0600` + JSON/CBOR + 安全拦截）、MCP stdio（7 个只读工具） | **Linux 最低基线实测**（刚好卡在 `glibc 2.28` 与 `x86-64-v2` 下限） |
 | **openEuler 22.03 (LTS-SP4)** | `linux/amd64` | Kernel `5.10.0` · `glibc 2.34` · `x86-64-v2`（1 vCPU `Nehalem` / 1536 MiB RAM / PVE VM） | `v1.4.0` | 三类账号（无 `sudo` / 有 `sudo` / `root`）零基础 `one-install`、`root --system` 落盘 `/usr/local/share/onemoreffmpeg` 后 `omf_nosudo` 跨用户访问、严格 Shell 探测（`bash` 通过、`sh` 拒绝）、缓存冷热加速、`validate`/`capabilities`/`preflight`/`update`（零 Token 透传）、Connect-RPC v2（UDS JSON/CBOR/NDJSON/CBOR-Seq + `where`）、MCP stdio（7 工具）、`one-uninstall --system --purge` | 详细命令审计见 [`PVE_OPENEULER_22_TEST_REPORT.md`](PVE_OPENEULER_22_TEST_REPORT.md) |
-| **Windows 11（x64）** | `windows/amd64` | Windows 11 Pro for Workstations（x64） | `v1.4.4` | 全量 51 包 `go test`、`govulncheck`（0 漏洞）、RPC/MCP Fuzz、全量 Python E2E（221 passed）、14 项 Robot、Sybil 文档与 Zensical 构建、下游模拟 `pkg/rpcclient` 全 17 接口与 Bearer 401 验证（Named Pipe `h2c` / TLS 1.3 `h3://`/`quic://` / `h2c://` / `json`·`cbor`·`ndjson` / 原始 NDJSON / `OMF-W1009` / `--disable-http1`）、真实 Python MCP SDK 12 工具接入 | 日常开发与完整回归主环境 |
-| **Arch Linux（WSL2）** | `linux/amd64` | WSL2 Linux 7.3 内核 · 滚动最新 `glibc` | `v1.4.4` | 全仓 `go vet` + 核心/RPC/MCP/CLI `-race`（0 竞态）+ 全量 51 包 `go test`、Windows ↔ WSL2 8 组双向跨 OS 全协议压测（含 `-race` 服务端 0 竞态、CA 证书信任、`h3`/`quic`/`h2c`/`http1.1`、Bearer 鉴权与 CLI 互调）、UDS `0600`、5 项 Bats 冒烟、真实 Go MCP SDK 12 工具接入 `-race` 服务端 | Linux 竞态、跨 OS 双向压测与 POSIX 行为回归环境 |
+| **Ubuntu 22.04.5 LTS** | `linux/amd64` | Kernel `5.15.0` · `glibc 2.35` · Intel Core i5-4690K Haswell（2 vCPU `x86-64-v3 + AVX/AVX2`，无 AVX-512 / 1.9 GiB RAM） | `v1.4.4` | 全仓 52 包 `go test -race`（0 竞态）、Haswell SIMD 实测基准（`CountByte` 22.98 GB/s / `CRC32C` 9.27 GB/s）、全量 E2E（222 pytest + 6 snapshots + 14 Robot + 5 Bats）、真实 `one-install --speed-test` + `capabilities`/`preflight` + 12 MCP 工具与 3 MCP 资源实测、Windows 11 ↔ Ubuntu 跨机局域网全协议测试（TLS 1.3 `https://` H3/H2、SHA-256 指纹固定、`quic://`/`h3://`、`http://` `h2c` 与 RFC 7540 `101 Switching Protocols`、`http/1.1` `OMF-W1009`、480 并发混合 RPC + 4,000 次 `oha` 8,406–13,200 req/s 压测、下游 CodecPilot 全链路实测） | **v1.4.4 跨机局域网与 Haswell SIMD 全量压测实证环境** |
+| **Windows 11（x64）** | `windows/amd64` | Windows 11 Pro for Workstations（x64） | `v1.4.4` | 全量 52 包 `go test`、`govulncheck`（0 漏洞）、RPC/MCP Fuzz、全量 Python E2E（222 passed）、14 项 Robot、Sybil 文档与 Zensical 构建、下游 `CodecPilot` + `pkg/rpcclient` 全 17 接口、动态能力发现、SHA-256 证书固定、Bearer 401 验证与 12 工具 + 3 资源 MCP 实测 | 日常开发与完整回归主环境 |
+| **Arch Linux（WSL2）** | `linux/amd64` | WSL2 Linux 7.3 内核 · 滚动最新 `glibc` | `v1.4.4` | 全仓 `go vet` + 核心/RPC/MCP/CLI `-race`（0 竞态）+ 全量 52 包 `go test`、Windows ↔ WSL2 跨 OS 全协议压测、`curl/8.24.0 --http2` RFC 7540 `101 Switching Protocols` → `h2c` 实测、UDS `0600`、5 项 Bats 冒烟、真实 Go MCP SDK 接入 `-race` 服务端 | Linux 竞态、RFC 7540 `Upgrade: h2c` 与 POSIX 行为回归环境 |
 
 ---
 
