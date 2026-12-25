@@ -1,6 +1,6 @@
 # 网络通信与 Connect-RPC v2 详细指南（实验性）
 
-> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.3`**）。
+> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.4`**）。
 > Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 自动回退，严格 `h3://`/`quic://`）、明文 `h2c://`、JSON/CBOR/NDJSON 三线编码、原始 `Accept: application/x-ndjson` 直出流以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段。
 > **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
 > **安全提示**：支持通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权（跨机/内网暴露时强烈建议同时开启 TLS 1.3 + Bearer Token；切勿直接将明文或未鉴权端口暴露至公网）。
@@ -62,8 +62,8 @@ flowchart LR
     - `ndjson`（`--rpc-codec ndjson`，`application/ndjson` / `application/connect+ndjson`）：换行分隔 JSON 线编码；此外对非 Connect 流式 POST 请求携带 `Accept: application/x-ndjson` 可直接接收逐行刷盘的原始 `omf.stream/v2` NDJSON 流（支持 `Content-Encoding: gzip` 与 `Connect-Timeout-Ms`）。
 - **QUIC / HTTP/3、HTTP/2 与 `h2c` 优先（HTTP/1.1 弃用 `OMF-W1009`）**：
     - `https://` 强制 TLS 1.3，服务端双栈监听 UDP/QUIC（HTTP/3，`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2 并下发 `Alt-Svc` 响应头；`h3://` / `quic://` 直接启动严格 UDP-only QUIC/HTTP/3。
-    - 明文 `http://` 与本机 IPC（Named Pipe / UDS）均优先协商 **`h2c`**（明文 HTTP/2）；`h2c://` 严格禁用 HTTP/1.1。
-    - HTTP/1.1 请求会收到标准弃用头 `Deprecation: true`、`Warning: 299 - "OMF-W1009: ..."` 与 `X-OMF-Deprecated-Protocol: http/1.1`，服务端与 CLI 客户端均向 `stderr` 输出 `OMF-W1009` 告警。
+    - 明文 `http://` 与本机 IPC（Named Pipe / UDS）均默认优先协商 **`h2c`**（明文 HTTP/2），并原生支持 **RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动协议升级**（如 `curl --http2 http://...` 自动回 `101 Switching Protocols` 切至 `h2c`）；
+    - 纯 HTTP/1.1 请求（无 Upgrade 头，如 Postman / `curl --http1.1`）继续保留支持，返回标准弃用头 `Deprecation: true`、`Warning: 299 - "OMF-W1009: ..."`、`X-OMF-Deprecated-Protocol: http/1.1` 以及 `Upgrade: h2c` / `X-OMF-H2C-Upgrade: supported` 提示头，服务端与 CLI 客户端向 `stderr` 输出 `OMF-W1009` 告警。
 - **内置 CORS 支持**：服务端对所有 HTTP 端点返回标准 CORS 头（含 `Connect-Protocol-Version`、`Connect-Timeout-Ms`、`Content-Encoding`、`Alt-Svc`），浏览器前端与本地 Web 工具可直接跨域调用。
 
 ---
@@ -94,10 +94,10 @@ flowchart LR
 | `https://127.0.0.1:9455` | `https` | 环回 TLS 1.3 + HTTP/3 + HTTP/2 + HTTP/1.1 |
 | `https://192.168.1.20:9455` / `https://0.0.0.0:9455` | `https` | 局域网 / 全网卡 TLS 1.3（跨机建议显式绑定局域网 IP 或配齐 SAN 证书） |
 | `https://127.0.0.1:0` | `https` | 随机空闲端口（推荐配合 `--ready-file`；Windows 自动采用 UDP-first 绑定避开 Hyper-V 排除端口） |
-| `h3://127.0.0.1:9455` / `quic://127.0.0.1:9455` | `https` | 严格 TLS 1.3 QUIC/HTTP/3（服务端纯 UDP 监听，客户端不回退 TCP/HTTP/1.1；`--ready-file` 保留原始前缀） |
-| `h2c://127.0.0.1:9455` | `http` | 严格明文 HTTP/2（`h2c`，拒绝已弃用的 HTTP/1.1；服务端须传 `--insecure-http`；`--ready-file` 保留 `h2c://`） |
-| `http://127.0.0.1:9455` 或 `127.0.0.1:9455` | `http` | 明文环回 `h2c` 优先（HTTP/1.1 回退已弃用 `OMF-W1009`；服务端须传 `--insecure-http` 或设 `OMF_INSECURE_HTTP=1`） |
+| `quic://127.0.0.1:9455` | `https` | 严格 TLS 1.3 QUIC/HTTP/3 规范前缀（服务端纯 UDP 监听，客户端不回退 TCP/HTTP/1.1；`--ready-file` 输出 `endpoint: "quic://..."` 与 Postman/浏览器友好 `http_url: "https://..."`） |
+| `http://127.0.0.1:9455` 或 `127.0.0.1:9455` | `http` | 规范明文前缀：默认优先 `h2c` + 自动升级 HTTP/1.1 `Upgrade: h2c`（纯 HTTP/1.1 保留兼容但已弃用 `OMF-W1009`；服务端须传 `--insecure-http` 或设 `OMF_INSECURE_HTTP=1`；加 `--disable-http1` 可锁定严格 `h2c`） |
 | `http://0.0.0.0:9455` | `http` | 明文全网卡监听（必须传 `--insecure-http`，启动打印 `OMF-W1008` 安全告警） |
+| `h3://` / `h2://` / `h2c://`（**弃用输入别名**） | `https` / `http` | `v1.4.4` 起分别自动归一化为 `quic://`、`https://`、`http://`（`h2c://` 仍保持严格禁用 HTTP/1.1）并输出 `OMF-W1010` 迁移告警 |
 
 ### 2.3 本机默认 IPC 路径与跨用户权限
 
@@ -363,7 +363,7 @@ one-more-ffmpeg serve \
 
 `pkg/rpcclient.FallbackRoundTripper` 保证高可用且绝不破坏幂等性：
 
-1. **严格端点直通**：`h3://` / `quic://` 直接锁定 QUIC HTTP/3（不建立/不回退 TCP）；`h2c://` 直接锁定明文 HTTP/2（不回退 HTTP/1.1）。
+1. **规范前缀与严格端点**：加密标准端点统一用 `https://`（支持 H3/H2/弃用 HTTP/1.1），严格 QUIC 统一用 `quic://`（直接锁定 QUIC HTTP/3 不回退 TCP），明文统一用 `http://`（默认优先 `h2c` 并支持 RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级；加 `--disable-http1` 锁定纯 `h2c`）；旧别名 `h3://` / `h2://` / `h2c://` 自动归一化并提示 `OMF-W1010`。
 2. **首次连接幂等探活（`sync.Once`）**：
     - 对 `https://` 端点，若未传 `--disable-http3` 且未设 `OMF_DISABLE_HTTP3=1`，发起 `1.5s` 超时的 `GET /healthz`（QUIC，`KeepAlivePeriod: 15s`、`MaxIdleTimeout: 45s`）；
     - 对明文 `http://` 与本机 IPC（Named Pipe / UDS），首次探活优先协商 **`h2c`**（明文 HTTP/2）。
@@ -411,14 +411,15 @@ one-more-ffmpeg serve \
   "ok": true,
   "status": "ready",
   "protocol": "omf.rpc/v2",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "transport": "https",
   "endpoint": "https://127.0.0.1:9455",
+  "http_url": "https://127.0.0.1:9455",
   "protocols": ["h3", "h2", "http/1.1"],
   "deprecated_protocols": ["http/1.1"],
   "codecs": ["json", "cbor", "ndjson"],
-  "http_protocol": "HTTP/3.0",
-  "server_time": "2026-12-24T08:05:12Z"
+  "http_protocol": "h3",
+  "server_time": "2026-12-25T08:05:12Z"
 }
 ```
 

@@ -74,6 +74,15 @@ func loadClientCallParams(ctx context.Context, cmd *urfave.Command) (any, error)
 	return jsontext.Value(payload), nil
 }
 
+func warnIfDeprecatedPrefix(ctx context.Context, c *rpc.Client) {
+	if c == nil {
+		return
+	}
+	if notice := c.Endpoint().DeprecationNotice(); notice != "" {
+		_, _ = fmt.Fprintln(stderrFrom(ctx), notice)
+	}
+}
+
 func warnIfDeprecatedHTTP11(ctx context.Context, c *rpc.Client) {
 	if c == nil {
 		return

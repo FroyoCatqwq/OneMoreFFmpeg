@@ -145,6 +145,14 @@ func New(cfg Config) (*Client, error) {
 	}, nil
 }
 
+// Endpoint returns the parsed and normalized endpoint metadata for this client.
+func (c *Client) Endpoint() Endpoint {
+	if c == nil {
+		return Endpoint{}
+	}
+	return c.ep
+}
+
 // NegotiatedProtocol returns the active wire protocol ("h3", "h2", "h2c", "http/1.1", "pipe", "unix").
 func (c *Client) NegotiatedProtocol() string {
 	switch c.ep.Kind {

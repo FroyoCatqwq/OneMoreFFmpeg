@@ -2,7 +2,7 @@
 
 OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支）。
 
-- **当前稳定版**：`v1.4.3`
+- **当前稳定版**：`v1.4.4`
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 
 > **⚠️ v1.3 及更早版本升级/重装到 v1.4 必读**：不仅要卸载旧版，还**必须彻底删除 OneMoreFFmpeg 数据目录**（Windows：`%LOCALAPPDATA%\OneMoreFFmpeg`；Linux/macOS：`~/.local/share/onemoreffmpeg` 或 `$XDG_DATA_HOME/onemoreffmpeg`），再重新安装 `v1.4`。
@@ -30,7 +30,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 |---|---|
 | [`reference/CLI_REFERENCE.md`](reference/CLI_REFERENCE.md) | 全量 CLI 命令与参数参考（由 `omf-docgen` 自动生成） |
 | [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：21 个一级命令 / 57 个可见命令与契约 v2（`omf.*/v2`） |
-| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 Connect-RPC v2 专篇（`serve`/`client`、`pkg/rpcclient`、QUIC/HTTP/3→HTTP/2、`h2c://`、`json`/`cbor`/`ndjson` 三线编码、原始 NDJSON 直出流与 HTTP/1.1 弃用 `OMF-W1009`） |
+| [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 Connect-RPC v2 专篇（`serve`/`client`、`pkg/rpcclient`、统一前缀 `https://`/`quic://`/`http://` 与 `http_url`、HTTP/1.1 `Upgrade: h2c` 自动升级、`json`/`cbor`/`ndjson` 三线编码、原始 NDJSON 直出流与 `OMF-W1009`/`OMF-W1010`） |
 | [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `[EXPERIMENTAL]` `--where` 全命令动态 `json`/`ndjson`/`cbor`/`cbor-seq` 过滤语法 |
 | [`reference/schemas/`](reference/schemas/README.md) | 契约 v2 JSON Schema / CDDL / 向量，及历史 v1 归档目录 |
 | [`reference/ERROR_CODES.md`](reference/ERROR_CODES.md) | 错误码（`OMF-E*`）、警告码（`OMF-W*`）与退出码映射 |
@@ -54,7 +54,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 
 | 文档 | 用途 |
 |---|---|
-| [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块分层、51 个 Go Package 依赖边界（含 `internal/engine` / `internal/mcp` / `pkg/rpcclient`）与 AST 门禁 |
+| [`development/ARCHITECTURE.md`](development/ARCHITECTURE.md) | 模块分层、52 个 Go Package 依赖边界（含 `internal/engine` / `internal/infra/simd` / `internal/mcp` / `pkg/rpcclient`）与 AST 门禁 |
 | [`development/V14_TECH_DEEP_DIVE.md`](development/V14_TECH_DEEP_DIVE.md) | `v1.4` 新版技术栈、工程痛点、测试方法与架构决策复盘 |
 | [`development/TECHNICAL_NOTES.md`](development/TECHNICAL_NOTES.md) | 并发模型、安全防护与工程取舍 |
 | [`development/E2E_TESTING.md`](development/E2E_TESTING.md) | 本地、WSL2、Docker 与 CI 四平台测试指南 |

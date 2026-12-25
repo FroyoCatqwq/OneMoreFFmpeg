@@ -10,6 +10,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -99,11 +100,8 @@ func validateControlFree(field, s string, maxLen int) error {
 	if len(s) > maxLen {
 		return apperrors.New(apperrors.E1001, fmt.Sprintf("%s exceeds maximum length (%d bytes)", field, maxLen))
 	}
-	for i := range len(s) {
-		b := s[i]
-		if b == 0 || b == '\r' || b == '\n' {
-			return apperrors.New(apperrors.E1001, fmt.Sprintf("%s contains disallowed control characters", field))
-		}
+	if simd.HasControlOrNewlineString(s) {
+		return apperrors.New(apperrors.E1001, fmt.Sprintf("%s contains disallowed control characters", field))
 	}
 	return nil
 }

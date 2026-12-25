@@ -18,6 +18,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/journal"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/ffexec"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/platform"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 )
 
 const defaultProbeTimeout = 5 * time.Second
@@ -43,6 +44,9 @@ func Run(ctx context.Context, opts Options) (model.DoctorData, error) {
 	baselineDetail := fmt.Sprintf("%s/%s", baseline.OS, baseline.Arch)
 	if baseline.X64Level > 0 {
 		baselineDetail += fmt.Sprintf(" x86-64-v%d", baseline.X64Level)
+		if baseline.HasAVX {
+			baselineDetail += "+avx"
+		}
 	}
 	if baseline.Detected != "" {
 		baselineDetail += " (" + baseline.Detected + ")"
@@ -54,6 +58,12 @@ func Run(ctx context.Context, opts Options) (model.DoctorData, error) {
 		Name:   "platform_baseline",
 		OK:     baseline.Supported,
 		Detail: baselineDetail,
+	})
+	simdProf := simd.ActiveProfile()
+	checks = append(checks, model.Check{
+		Name:   "simd_acceleration",
+		OK:     simd.RequireSupported() == nil,
+		Detail: fmt.Sprintf("baseline=%s json=%s kernels=%s", simdProf.Baseline, simdProf.JSONEngine, strings.Join(simdProf.ActiveKernels, ",")),
 	})
 
 	dataRootOK := dirExists(opts.DataRoot)

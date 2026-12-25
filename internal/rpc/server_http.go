@@ -58,6 +58,10 @@ func deprecatedProtocolsFor(protos []string) []string {
 }
 
 func (s *Server) newHTTPHandler() http.Handler {
+	return s.withH2CUpgrade(s.newInnerHTTPHandler())
+}
+
+func (s *Server) newInnerHTTPHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.handleHealthz)
 	connecthttp.Mount(
@@ -120,6 +124,10 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 			w.Header().Set("Deprecation", "true")
 			w.Header().Set("Warning", http11DeprecationWarning)
 			w.Header().Set("X-OMF-Deprecated-Protocol", "http/1.1")
+			if s.supportsH2CUpgrade() {
+				w.Header().Set("Upgrade", "h2c")
+				w.Header().Set("X-OMF-H2C-Upgrade", "supported")
+			}
 		}
 
 		reqID := resolveRequestID(r)
@@ -127,7 +135,7 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id")
-		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-Request-Id")
+		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-OMF-H2C-Upgrade, Upgrade, X-Request-Id")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -153,6 +161,7 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 func (s *Server) pingPayload(httpProto string) PingResult {
 	s.stateMu.RLock()
 	bound := s.boundEndpoint
+	httpURL := s.boundHTTPURL
 	protos := append([]string(nil), s.activeProtos...)
 	s.stateMu.RUnlock()
 
@@ -163,8 +172,10 @@ func (s *Server) pingPayload(httpProto string) PingResult {
 		Version:             s.cfg.Version.Version,
 		Transport:           s.ep.Kind,
 		Endpoint:            bound,
+		HTTPURL:             httpURL,
 		Protocols:           protos,
 		DeprecatedProtocols: deprecatedProtocolsFor(protos),
+		H2CUpgrade:          s.supportsH2CUpgrade(),
 		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
 		AuthRequired:        s.cfg.AuthToken != "",
 		HTTPProtocol:        httpProto,

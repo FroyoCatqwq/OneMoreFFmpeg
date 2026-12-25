@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.4 技术栈、工程痛点与解决思路
 
-> **适用版本**：`v1.4.3` · **Go 版本**：`1.27.5`（零 CGO）
+> **适用版本**：`v1.4.4` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
 
 本文梳理 OneMoreFFmpeg `v1.4` 现行架构的核心技术栈、第三方库选型与工程决策，重点说明每个设计背后的**真实痛点**、**解决思路**与**取舍边界**。
 
@@ -10,14 +10,14 @@
 
 OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python 黑盒 E2E / PBT 测试**双层架构。
 
-依赖选型原则：**经常维护、持续更新、具备 4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目**，全仓当前共 **51 个 Go Package** 与 **51 个直接依赖**，生产代码已 **100% 迁移至 Go 1.27 `encoding/json/v2`**。
+依赖选型原则：**经常维护、持续更新、具备 4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目**，全仓当前共 **52 个 Go Package** 与 **52 个直接依赖**，对外契约 100% 使用 Go 1.27 `encoding/json/v2`，内部高频热路径协同启用 Go 1.27 `simd/archsimd`（`GOEXPERIMENT=simd`）、Plan 9 SSE4.2/AVX 汇编与 `bytedance/sonic v1.16.0` SIMD JSON。
 
 | 领域 | 核心技术 / 库 | 作用 |
 |---|---|---|
-| 语言与标准库 | Go `1.27.5`（`encoding/json/v2`、`iter.Seq`、`os.OpenRoot`、`t.Context()`） | 核心逻辑、v2 JSON 编解码、惰性迭代、内核级解压沙箱 |
+| 语言与标准库 | Go `1.27.5`（`encoding/json/v2`、`simd/archsimd`、`iter.Seq`、`os.OpenRoot`、`t.Context()`） | 核心逻辑、v2 JSON、原生 AVX/AVX2/NEON SIMD 向量内建、惰性迭代、内核级解压沙箱 |
 | CLI 与文档生成 | `urfave/cli/v3`、`urfave/cli-docs/v3`、自研 `omf-docgen` | 21 个一级命令 / 57 个可见命令树解析、补全与去重 CLI 文档生成 |
 | 契约与动态过滤 | `expr-lang/expr`、`fxamacker/cbor/v2`、`jsonschema/v6` | `--where` 表达式引擎、JSON/NDJSON/CBOR/CBOR-Seq 契约与 Schema 校验 |
-| RPC 与 AI 代理 | `connectrpc.com/connect/v2`、`quic-go`、`failsafe-go`、`go-winio`、`modelcontextprotocol/go-sdk` | `[EXPERIMENTAL]` Connect-RPC v2（17 个 Procedure + QUIC H3/H2/`h2c` + JSON/CBOR/NDJSON 三线编码 + 原始 NDJSON 直出流 + Bearer 鉴权 + HTTP/1.1 弃用 `OMF-W1009`）与 MCP stdio 12 个只读工具 |
+| RPC 与 AI 代理 | `connectrpc.com/connect/v2`、`quic-go`、`failsafe-go`、`go-winio`、`modelcontextprotocol/go-sdk` | `[EXPERIMENTAL]` Connect-RPC v2（17 个 Procedure + 统一前缀 `https://`/`quic://`/`http://` 与 `http_url` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级 + JSON/CBOR/NDJSON 三线编码 + 原始 NDJSON 直出流 + Bearer 鉴权 + `OMF-W1009`/`OMF-W1010`）与 MCP stdio 12 个只读工具 |
 | 网络与动态镜像 | `hashicorp/go-retryablehttp`、`andybalholm/brotli`、`goquery`、`htmlquery` | 幂等指数退避重试、Hiwiki Brotli 解压、Akams Next.js chunk 动态节点发现与 `--speed-test` |
 | 并发、缓存与文件安全 | `alitto/pond/v2`、`maypok86/otter/v2`、`klauspost/compress/zstd`、`gofrs/flock` | 协程池、L1 内存缓存 + L2 原子 `.json.zst` 磁盘缓存、跨进程文件锁 |
 | 零 CGO 硬件探测 | `jaypipes/ghw`、`shirou/gopsutil/v4`、`klauspost/cpuid/v2`、`ebitengine/purego` | 四平台 CPU/GPU/内存/磁盘探测与运行库无 CGO 加载 |
@@ -142,7 +142,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 ---
 
-## 8. 核心工程决策备忘（v1.4.3 正式版基线）
+## 8. 核心工程决策备忘（v1.4.4 正式版基线）
 
 1. **大版本果断做减法**：移除旧版 `config.toml`、v1 `--json`/`--lae-compat`、硬编码镜像列表与 `GITHUB_TOKEN`/`GH_TOKEN` 透传，将历史 v1 Schema 与早期 ADR 归档至 `docs/archive/`，降低长期维护负担。
 2. **代码是文档与测试的唯一真相源**：CLI 参考、Cog 指标总览与 E2E 命令树均从源码实时生成或自省，从根源消除漂移。

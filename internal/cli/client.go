@@ -19,7 +19,7 @@ func clientCommand() *urfave.Command {
 		&urfave.StringFlag{
 			Name:  "endpoint",
 			Value: "local",
-			Usage: "server endpoint: local, unix:///path, pipe://name, https://host:port, h3://host:port, quic://host:port, h2c://host:port, or http://host:port (env: OMF_RPC_ENDPOINT)",
+			Usage: "server endpoint: local, unix:///path, pipe://name, https://host:port, quic://host:port, or http://host:port (env: OMF_RPC_ENDPOINT; legacy aliases h3://, h2://, h2c:// normalized with OMF-W1010)",
 		},
 		&urfave.StringFlag{
 			Name:  "timeout",
@@ -78,7 +78,7 @@ func clientPingCommand() *urfave.Command {
 			if err := rejectLocalOnlyRPCFlags(cmd); err != nil {
 				return err
 			}
-			c, err := newRPCClientFromCmd(cmd)
+			c, err := newRPCClientFromCmd(ctx, cmd)
 			if err != nil {
 				return err
 			}
@@ -94,8 +94,12 @@ func clientPingCommand() *urfave.Command {
 			if _, wantV2 := wantsV2OutputFormat(cmd.Root().Args().Slice()); wantV2 || cmd.Root().String("output-format") != "" {
 				return emitRawJSON(cmd, res)
 			}
-			_, err = fmt.Fprintf(cmd.Writer, "status: %s\nendpoint: %s\ntransport: %s\nprotocol: %s\nhttp: %s\nversion: %s\n",
-				res.Status, res.Endpoint, res.Transport, res.Protocol, res.HTTPProtocol, res.Version)
+			httpURLLine := ""
+			if res.HTTPURL != "" {
+				httpURLLine = fmt.Sprintf("http_url: %s\n", res.HTTPURL)
+			}
+			_, err = fmt.Fprintf(cmd.Writer, "status: %s\nendpoint: %s\n%stransport: %s\nprotocol: %s\nhttp: %s\nversion: %s\n",
+				res.Status, res.Endpoint, httpURLLine, res.Transport, res.Protocol, res.HTTPProtocol, res.Version)
 			return err
 		},
 	}
@@ -109,7 +113,7 @@ func clientMethodsCommand() *urfave.Command {
 			if err := rejectLocalOnlyRPCFlags(cmd); err != nil {
 				return err
 			}
-			c, err := newRPCClientFromCmd(cmd)
+			c, err := newRPCClientFromCmd(ctx, cmd)
 			if err != nil {
 				return err
 			}
@@ -166,7 +170,7 @@ func clientCallCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			c, err := newRPCClientFromCmd(cmd)
+			c, err := newRPCClientFromCmd(ctx, cmd)
 			if err != nil {
 				return err
 			}
@@ -222,7 +226,7 @@ func clientExecCommand() *urfave.Command {
 			if len(remoteArgs) == 0 {
 				return apperrors.New(apperrors.E7001, "client exec requires remote command arguments (e.g. client exec -- version)")
 			}
-			c, err := newRPCClientFromCmd(cmd)
+			c, err := newRPCClientFromCmd(ctx, cmd)
 			if err != nil {
 				return err
 			}
@@ -293,7 +297,7 @@ func clientExecCommand() *urfave.Command {
 	}
 }
 
-func newRPCClientFromCmd(cmd *urfave.Command) (*rpc.Client, error) {
+func newRPCClientFromCmd(ctx context.Context, cmd *urfave.Command) (*rpc.Client, error) {
 	endpoint := strings.TrimSpace(cmd.String("endpoint"))
 	if !cmd.IsSet("endpoint") {
 		if envEP := strings.TrimSpace(os.Getenv("OMF_RPC_ENDPOINT")); envEP != "" {
@@ -308,7 +312,7 @@ func newRPCClientFromCmd(cmd *urfave.Command) (*rpc.Client, error) {
 	if err != nil {
 		return nil, apperrors.New(apperrors.E7005, "invalid --timeout: "+err.Error())
 	}
-	return rpc.NewClient(rpc.ClientConfig{
+	cl, err := rpc.NewClient(rpc.ClientConfig{
 		Endpoint:           endpoint,
 		Timeout:            timeout,
 		Codec:              strings.TrimSpace(cmd.String("rpc-codec")),
@@ -319,4 +323,9 @@ func newRPCClientFromCmd(cmd *urfave.Command) (*rpc.Client, error) {
 		DisableHTTP2:       cmd.Bool("disable-http2"),
 		DisableHTTP1:       cmd.Bool("disable-http1"),
 	})
+	if err != nil {
+		return nil, err
+	}
+	warnIfDeprecatedPrefix(ctx, cl)
+	return cl, nil
 }

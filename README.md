@@ -4,7 +4,7 @@
 
 集 FFmpeg **发现校验、动态镜像测速下载、版本化安装、多 Shell 环境/补全管理、19 项能力探测（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检、Connect-RPC v2 远程服务与 MCP AI 代理工具**于一体。
 
-- **当前稳定版**：`v1.4.3`（`stable` / `master` 分支）
+- **当前稳定版**：`v1.4.4`（`stable` / `master` 分支）
 - **在线文档站**：<https://froyocatqwq.github.io/OneMoreFFmpeg/>
 - **下载与变更**：[GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) · [版本变更总索引](docs/releases/CHANGELOG.md)
 
@@ -12,29 +12,29 @@
 
 | 维度 | 说明 |
 |---|---|
-| **支持平台** | Windows 10 1809+ (`amd64`) · Linux `amd64` / `arm64` (`glibc >= 2.28`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
+| **支持平台** | Windows 10 1809+ (`amd64`，强制 `x86-64-v2 + AVX`) · Linux `amd64`（强制 `x86-64-v2 + AVX`） / `arm64` (`glibc >= 2.28`，`ARMv8.0-A + NEON`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
 | **下载渠道与加速** | Windows/Linux 默认 `official`（FFmpeg-Builds，`daily` / `--track stable`）；macOS 默认 `martin-riedl`；支持自定义 URL/目录模式、全动态镜像池（Hiwiki Brotli + Akams Next.js + jsDelivr）与 `--speed-test` 实时测速 |
 | **CLI 与契约 v2** | 21 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
-| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（17 个 Procedure、本地 IPC `h2c` + TLS 1.3 `h3://`/`quic://` HTTP/3 → HTTP/2 + 明文 `h2c://` + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 + 可选 Bearer 鉴权；HTTP/1.1 已弃用 `OMF-W1009`；macOS 仅客户端）；`mcp serve` 提供全平台 12 个严格只读 stdio MCP 工具 |
+| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（17 个 Procedure、本地 IPC `h2c` + 统一规范前缀 `https://` / `quic://` / `http://` 与标准 `http_url`、明文默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 + 可选 Bearer 鉴权；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅客户端）；`mcp serve` 提供全平台 12 个严格只读 stdio MCP 工具 |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
 
 ---
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.3` 为例），校验 `SHA256SUMS.txt` 后执行一键安装：
+从 [GitHub Releases](https://github.com/FroyoCatqwq/OneMoreFFmpeg/releases) 下载对应平台的裸二进制（以 `v1.4.4` 为例），校验 `SHA256SUMS.txt` 后执行一键安装：
 
 ```bash
 # Linux (amd64 / arm64) 或 macOS 14+ (darwin-arm64)
-chmod +x one-more-ffmpeg-v1.4.3-linux-amd64
-./one-more-ffmpeg-v1.4.3-linux-amd64 one-install --speed-test
-./one-more-ffmpeg-v1.4.3-linux-amd64 completion install
+chmod +x one-more-ffmpeg-v1.4.4-linux-amd64
+./one-more-ffmpeg-v1.4.4-linux-amd64 one-install --speed-test
+./one-more-ffmpeg-v1.4.4-linux-amd64 completion install
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / PowerShell 7+)
-.\one-more-ffmpeg-v1.4.3-windows-amd64.exe one-install --speed-test
-.\one-more-ffmpeg-v1.4.3-windows-amd64.exe completion install
+.\one-more-ffmpeg-v1.4.4-windows-amd64.exe one-install --speed-test
+.\one-more-ffmpeg-v1.4.4-windows-amd64.exe completion install
 ```
 
 **关闭当前终端并打开新终端**后，即可直接使用 `ffmpeg` 与 `one-more-ffmpeg`：
@@ -65,7 +65,7 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
 - **能力探测、硬件画像与短链预检（`capabilities` / `hardware` / `preflight`）**
   支持 19 项能力探测、15 类单列表、`options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
 - **Connect-RPC v2 与 AI 代理 MCP Stdio（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
-  Windows / Linux 支持本机 IPC（`h2c` over Named Pipe / UDS）、TLS 1.3（`h3://`/`quic://` QUIC HTTP/3 → HTTP/2 遇 UDP 黑洞 1.5s 无感回退）、明文 `h2c://` 与 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码及 `Accept: application/x-ndjson` 原始流式响应（HTTP/1.1 已标记弃用 `OMF-W1009`；macOS 仅作为客户端）。
+  Windows / Linux 支持本机 IPC（`h2c` over Named Pipe / UDS）、统一规范前缀 `https://`（TLS 1.3 QUIC HTTP/3 → HTTP/2，遇 UDP 黑洞 1.5s 无感回退）、`quic://`（严格 QUIC HTTP/3）与明文 `http://`（默认 `h2c` + 自动 RFC 7540 HTTP/1.1 `Upgrade: h2c` 升级，保留 HTTP/1.1 兼容并提示 `OMF-W1009`；对外 `ReadyInfo`/`PingResult` 附带标准 `http_url` 便于 Postman/浏览器直连），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码与 `Accept: application/x-ndjson` 原始流（旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅作为客户端）。
   `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 12 个严格只读 FFmpeg 诊断工具。
 - **明确的安全边界**
   常规写命令默认 dry-run（需显式 `--apply`），全局写事务由 `internal/app` 单点锁串行化；不接管第三方包管理器（Scoop / winget / apt），无 GUI。
@@ -98,7 +98,7 @@ mise run quality
 mise run e2e-all
 ```
 
-四平台零 CGO 静态编译（`CGO_ENABLED=0`）：`amd64` 使用 `GOAMD64=v2`，`arm64` 使用 `GOARM64=v8.0`。依赖选型遵循“经常维护、持续更新、4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目”。
+四平台零 CGO 静态编译（`CGO_ENABLED=0`、`GOEXPERIMENT=simd`）：`amd64` 强制 `GOAMD64=v2`（启动期硬校验 **`x86-64-v2 + AVX`**，无此指令集的 CPU 无法编译与启动），`arm64` 使用 `GOARM64=v8.0`（NEON）。依赖选型遵循“经常维护、持续更新、4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目”。
 
 ---
 

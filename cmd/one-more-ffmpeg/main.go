@@ -9,6 +9,7 @@ import (
 
 	appcli "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
+	_ "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 )
 
 var (

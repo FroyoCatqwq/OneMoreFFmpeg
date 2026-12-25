@@ -143,7 +143,9 @@ func TestStrictH2CAndQUICEndpointsAndDisableHTTP1(t *testing.T) {
 		info := waitReadyFile(t, readyPath)
 		require.Equal(t, []string{"h2c"}, info.Protocols)
 		require.Empty(t, info.DeprecatedProtocols)
-		require.True(t, strings.HasPrefix(info.Endpoint, "h2c://"), "expected h2c:// endpoint, got %s", info.Endpoint)
+		require.True(t, strings.HasPrefix(info.Endpoint, "http://"), "expected normalized http:// endpoint, got %s", info.Endpoint)
+		require.Equal(t, info.Endpoint, info.HTTPURL)
+		require.Contains(t, stderrBuf.String(), "OMF-W1010")
 		require.NotContains(t, stderrBuf.String(), "OMF-W1009")
 
 		cl, err := rpc.NewClient(rpc.ClientConfig{Endpoint: info.Endpoint, Codec: rpcclient.CodecCBOR})
@@ -183,6 +185,7 @@ func TestStrictH2CAndQUICEndpointsAndDisableHTTP1(t *testing.T) {
 		require.Equal(t, []string{"h3"}, info.Protocols)
 		require.Empty(t, info.DeprecatedProtocols)
 		require.True(t, strings.HasPrefix(info.Endpoint, "quic://"), "expected quic:// endpoint, got %s", info.Endpoint)
+		require.True(t, strings.HasPrefix(info.HTTPURL, "https://"), "expected https:// http_url, got %s", info.HTTPURL)
 
 		for _, scheme := range []string{"h3://", "quic://"} {
 			ep := strings.Replace(info.Endpoint, "quic://", scheme, 1)

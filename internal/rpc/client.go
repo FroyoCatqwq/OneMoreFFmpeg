@@ -70,6 +70,14 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 	return &Client{inner: inner}, nil
 }
 
+// Endpoint returns the parsed and normalized endpoint metadata for this client.
+func (c *Client) Endpoint() Endpoint {
+	if c.inner == nil {
+		return Endpoint{}
+	}
+	return c.inner.Endpoint()
+}
+
 // NegotiatedProtocol returns the active wire protocol ("h3", "h2", "http/1.1", "pipe", "unix").
 func (c *Client) NegotiatedProtocol() string {
 	if c.inner == nil {

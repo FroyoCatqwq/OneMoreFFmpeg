@@ -1,8 +1,8 @@
 # OneMoreFFmpeg 系统架构
 
 - **文档定位**：现行系统架构、分层边界与不变量约束
-- **适用版本**：`v1.4.3`
-- **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio，共 **51 个 Go Package**）
+- **适用版本**：`v1.4.4`
+- **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio + 强制 `x86-64-v2 + AVX` SIMD，共 **52 个 Go Package**）
 
 ---
 
@@ -16,7 +16,7 @@ OneMoreFFmpeg 以 **CLI 可执行文件**、**`[EXPERIMENTAL]` Connect-RPC v2 �
 - 管理 `current` 指针、多 Shell PATH/shim 与事务日志回滚；
 - 采集 19 项 FFmpeg 能力（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检与健康诊断；
 - 检查并原子执行 CLI 自更新；
-- 通过 `serve` / `client` / `pkg/rpcclient` 提供跨进程、跨机器的 Connect-RPC v2（17 个 Procedure、`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 直出流 + 本机 IPC `h2c` + TLS 1.3 `h3://`/`quic://` HTTP/3 → HTTP/2 + 明文 `h2c://` + 可选 Bearer 鉴权；HTTP/1.1 已弃用 `OMF-W1009`；macOS 仅客户端）服务，并通过 `mcp serve` 向 AI 客户端提供 12 个只读诊断工具。
+- 通过 `serve` / `client` / `pkg/rpcclient` 提供跨进程、跨机器的 Connect-RPC v2（17 个 Procedure、`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 直出流 + 本机 IPC `h2c` + 统一前缀 `https://` / `quic://` / `http://` 与 `http_url` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + 可选 Bearer 鉴权；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`；macOS 仅客户端）服务，并通过 `mcp serve` 向 AI 客户端提供 12 个只读诊断工具。
 
 **`internal/*` 是内部实现，不承诺稳定 Go SDK 或 C ABI**；仅 `pkg/rpcclient` 为零 `internal/` 依赖的实验性公开客户端包。
 
@@ -30,7 +30,7 @@ OneMoreFFmpeg 以 **CLI 可执行文件**、**`[EXPERIMENTAL]` Connect-RPC v2 �
 
 ---
 
-## 2. 目录与分层结构（51 个 Go Package）
+## 2. 目录与分层结构（52 个 Go Package）
 
 ```text
 cmd/
@@ -79,7 +79,8 @@ internal/
 │  ├─ netpolicy                         # Strict/Custom URL 校验、重定向防降级与 retryablehttp 幂等重试
 │  ├─ output                            # encoding/json/v2、go-pretty 表格与 mpb/v8 进度条
 │  ├─ paths                             # DataRoot、cache、downloads、backups 等统一路径计算
-│  └─ platform                          # Windows/Linux/macOS 权限（IsElevated）、链接与环境变量适配
+│  ├─ platform                          # Windows/Linux/macOS 权限（IsElevated）、x86-64-v2+AVX 基线、链接与环境变量适配
+│  └─ simd                              # 零内部依赖 SIMD 基线门禁（GOAMD64=v2 + AVX + GOEXPERIMENT=simd）与 archsimd/Plan9/sonic 内核
 ├─ core/
 │  ├─ buildinfo                         # 编译注入的版本、commit 与构建时间
 │  ├─ contracts                         # 契约注册表与 AST 架构边界门禁
@@ -182,14 +183,14 @@ internal/
 
 依赖准入遵循简洁明确的标准：**经常维护、持续更新、具备 4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目**。
 
-当前 `go.mod` 基于 `go 1.27.5`，包含 **51 个直接依赖**（完整模块与许可证清单见 `go.mod` 与 `THIRD_PARTY_NOTICES.md`，由 `TestThirdPartyNoticesMatchesGoMod` 自动核验）。
+当前 `go.mod` 基于 `go 1.27.5`，包含 **52 个直接依赖**（完整模块与许可证清单见 `go.mod` 与 `THIRD_PARTY_NOTICES.md`，由 `TestThirdPartyNoticesMatchesGoMod` 自动核验）。
 
 主要领域落点：
 
 | 领域 | 核心依赖 |
 |---|---|
 | CLI / Shell / TOML | `urfave/cli/v3`、`mattn/go-shellwords`、`mvdan.cc/sh/v3`、`pelletier/go-toml/v2` |
-| 契约 / 过滤 / 校验 | Go `encoding/json/v2`、`fxamacker/cbor/v2`、`expr-lang/expr`、`santhosh-tekuri/jsonschema/v6` |
+| 契约 / 过滤 / 校验 | Go `encoding/json/v2`、`bytedance/sonic`（热路径 SIMD JSON）、`fxamacker/cbor/v2`、`expr-lang/expr`、`santhosh-tekuri/jsonschema/v6` |
 | RPC / MCP / 网络 | `connectrpc.com/connect/v2`、`quic-go/quic-go`、`failsafe-go`、`modelcontextprotocol/go-sdk`、`go-retryablehttp`、`go-github/v93`、`andybalholm/brotli`、`goquery`、`htmlquery` |
 | 并发 / 缓存 / 文件锁 | `alitto/pond/v2`、`maypok86/otter/v2`、`klauspost/compress`、`ulikunitz/xz`、`gofrs/flock` |
 | 硬件与系统基线 | `ghw`、`gopsutil/v4`、`cpuid/v2`、`purego`、`go-winio`、`moby/sys/*` |
@@ -203,12 +204,12 @@ internal/
 
 ```bash
 gofmt -w <changed-go-files>
-go test -race ./...
-go vet ./...
-CGO_ENABLED=0 GOAMD64=v2 GOOS=windows GOARCH=amd64 go build ./...
-CGO_ENABLED=0 GOAMD64=v2 GOOS=linux GOARCH=amd64 go build ./...
-CGO_ENABLED=0 GOARM64=v8.0 GOOS=linux GOARCH=arm64 go build ./...
-CGO_ENABLED=0 GOARM64=v8.0 GOOS=darwin GOARCH=arm64 go build ./...
+GOAMD64=v2 GOEXPERIMENT=simd go test -race ./...
+GOAMD64=v2 GOEXPERIMENT=simd go vet ./...
+CGO_ENABLED=0 GOAMD64=v2 GOEXPERIMENT=simd GOOS=windows GOARCH=amd64 go build ./...
+CGO_ENABLED=0 GOAMD64=v2 GOEXPERIMENT=simd GOOS=linux GOARCH=amd64 go build ./...
+CGO_ENABLED=0 GOARM64=v8.0 GOEXPERIMENT=simd GOOS=linux GOARCH=arm64 go build ./...
+CGO_ENABLED=0 GOARM64=v8.0 GOEXPERIMENT=simd GOOS=darwin GOARCH=arm64 go build ./...
 ```
 
 自动化验证体系包括：

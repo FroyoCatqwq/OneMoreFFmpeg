@@ -65,9 +65,11 @@ type Server struct {
 	ep             Endpoint
 	connectSrv     *connect.Server
 	boundEndpoint  string
+	boundHTTPURL   string
 	activeProtos   []string
 	tlsFingerprint string
 	h3HeaderSetter func(http.Header) error
+	h2cBridge      *h2cUpgradeBridge
 	sem            chan struct{}
 	lastActivity   atomic.Int64
 	stateMu        sync.RWMutex
@@ -200,15 +202,24 @@ func (s *Server) Serve(ctx context.Context) error {
 
 	s.stateMu.Lock()
 	s.boundEndpoint = listeners.bound
+	s.boundHTTPURL = listeners.httpURL
 	s.activeProtos = listeners.protos
 	if listeners.h3Srv != nil {
 		s.h3HeaderSetter = listeners.h3Srv.SetQUICHeaders
 	}
 	s.stateMu.Unlock()
 
-	handler := s.newHTTPHandler()
+	innerHandler := s.newInnerHTTPHandler()
+	var h2cBridge *h2cUpgradeBridge
+	if listeners.ln != nil && s.supportsH2CUpgrade() {
+		h2cBridge = newH2CUpgradeBridge(innerHandler, listeners.ln.Addr())
+		s.stateMu.Lock()
+		s.h2cBridge = h2cBridge
+		s.stateMu.Unlock()
+	}
+	handler := s.withH2CUpgrade(innerHandler)
 	if listeners.h3Srv != nil {
-		listeners.h3Srv.Handler = handler
+		listeners.h3Srv.Handler = innerHandler
 	}
 	var httpSrv *http.Server
 	if listeners.ln != nil {
@@ -233,8 +244,15 @@ func (s *Server) Serve(ctx context.Context) error {
 	defer cancelServe()
 	s.startIdleWatcher(serveCtx, cancelServe)
 
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 3)
 	var serveWG sync.WaitGroup
+	if h2cBridge != nil {
+		serveWG.Go(func() {
+			if err := h2cBridge.serve(); err != nil {
+				errCh <- err
+			}
+		})
+	}
 	if httpSrv != nil && listeners.ln != nil {
 		serveWG.Go(func() {
 			if err := httpSrv.Serve(listeners.ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -262,6 +280,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	if httpSrv != nil {
 		_ = httpSrv.Shutdown(shutCtx)
 	}
+	if h2cBridge != nil {
+		h2cBridge.shutdown(shutCtx)
+	}
 	if listeners.h3Srv != nil {
 		_ = listeners.h3Srv.Shutdown(shutCtx)
 		_ = listeners.h3Srv.Close()
@@ -275,6 +296,7 @@ func (s *Server) Serve(ctx context.Context) error {
 
 func (s *Server) writeReadyFile(bound string) error {
 	s.stateMu.RLock()
+	httpURL := s.boundHTTPURL
 	protos := append([]string(nil), s.activeProtos...)
 	fp := s.tlsFingerprint
 	s.stateMu.RUnlock()
@@ -284,8 +306,10 @@ func (s *Server) writeReadyFile(bound string) error {
 		Version:             s.cfg.Version.Version,
 		Transport:           s.ep.Kind,
 		Endpoint:            bound,
+		HTTPURL:             httpURL,
 		Protocols:           protos,
 		DeprecatedProtocols: deprecatedProtocolsFor(protos),
+		H2CUpgrade:          s.supportsH2CUpgrade(),
 		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
 		AuthRequired:        s.cfg.AuthToken != "",
 		TLSFingerprint:      fp,
@@ -328,9 +352,13 @@ func (s *Server) startIdleWatcher(ctx context.Context, cancel context.CancelFunc
 func (s *Server) emitStartupNotices() {
 	s.stateMu.RLock()
 	bound := s.boundEndpoint
+	httpURL := s.boundHTTPURL
 	protos := append([]string(nil), s.activeProtos...)
 	s.stateMu.RUnlock()
 
+	if notice := s.ep.DeprecationNotice(); notice != "" {
+		_, _ = fmt.Fprintln(s.cfg.Stderr, notice)
+	}
 	if s.ep.Kind == TransportHTTP {
 		if !s.ep.IsLoopback {
 			_, _ = fmt.Fprintf(s.cfg.Stderr,
@@ -346,12 +374,16 @@ func (s *Server) emitStartupNotices() {
 	}
 	if len(deprecatedProtocolsFor(protos)) > 0 {
 		_, _ = fmt.Fprintf(s.cfg.Stderr,
-			"DEPRECATION WARNING [OMF-W1009]: HTTP/1.1 RPC transport is deprecated and will be removed in a future release; prefer HTTP/3 (QUIC), HTTP/2, or h2c (pass --disable-http1 to disable HTTP/1.1 now).\n")
+			"DEPRECATION WARNING [OMF-W1009]: HTTP/1.1 RPC transport is deprecated and will be removed in a future release; prefer HTTP/3 (QUIC), HTTP/2, or h2c (HTTP/1.1 Upgrade: h2c auto-upgrade is active; pass --disable-http1 to disable HTTP/1.1 now).\n")
 	}
 	authMode := "none"
 	if s.cfg.AuthToken != "" {
 		authMode = "bearer"
 	}
-	_, _ = fmt.Fprintf(s.cfg.Stderr, "one-more-ffmpeg serve ready: endpoint=%s transport=%s protocol=%s http=%s codecs=json,cbor,ndjson auth=%s\n",
-		bound, s.ep.Kind, ProtocolVersion, strings.Join(protos, ","), authMode)
+	urlPart := ""
+	if httpURL != "" {
+		urlPart = " http_url=" + httpURL
+	}
+	_, _ = fmt.Fprintf(s.cfg.Stderr, "one-more-ffmpeg serve ready: endpoint=%s%s transport=%s protocol=%s http=%s codecs=json,cbor,ndjson auth=%s\n",
+		bound, urlPart, s.ep.Kind, ProtocolVersion, strings.Join(protos, ","), authMode)
 }

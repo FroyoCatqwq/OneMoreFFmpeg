@@ -604,11 +604,11 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 ### `serve`
 
-[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (h2c over Named Pipe / UDS), plaintext h2c (HTTP/1.1 deprecated), or TLS 1.3 HTTP/3 (QUIC)+HTTP/2 (Linux & Windows; macOS is client-only)
+[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (h2c over Named Pipe / UDS), plaintext http:// (h2c default + HTTP/1.1 Upgrade: h2c; HTTP/1.1 deprecated), or TLS 1.3 https:// / quic:// (Linux & Windows; macOS is client-only)
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--listen` | `local` | listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 H3+H2), h3://host:port\|quic://host:port (strict QUIC H3), h2c://host:port (strict plaintext H2), or http://host:port (requires --insecure-http) |
+| `--listen` | `local` | listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 H3+H2), quic://host:port (strict QUIC H3), or http://host:port (h2c default + HTTP/1.1 Upgrade: h2c; requires --insecure-http; legacy aliases h3://, h2://, h2c:// normalized with OMF-W1010) |
 | `--insecure-http` | — | explicitly allow plaintext HTTP TCP server (development/LAN testing only; DO NOT expose on public internet) |
 | `--tls-cert` | — | path to PEM TLS certificate file for https:// server |
 | `--tls-key` | — | path to PEM TLS private key file for https:// server |
@@ -629,7 +629,7 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--endpoint` | `local` | server endpoint: local, unix:///path, pipe://name, https://host:port, h3://host:port, quic://host:port, h2c://host:port, or http://host:port (env: OMF_RPC_ENDPOINT) |
+| `--endpoint` | `local` | server endpoint: local, unix:///path, pipe://name, https://host:port, quic://host:port, or http://host:port (env: OMF_RPC_ENDPOINT; legacy aliases h3://, h2://, h2c:// normalized with OMF-W1010) |
 | `--timeout` | `30s` | client request timeout (Go duration, e.g. 10s, 1m) |
 | `--rpc-codec` | `json` | Connect-RPC v2 wire codec: json (default), cbor, or ndjson |
 | `--auth-token` | — | Bearer token sent via Authorization header (prefer env OMF_RPC_TOKEN to avoid shell history exposure) |

@@ -30,22 +30,33 @@ func TestParseEndpointAndCodecs(t *testing.T) {
 	require.Empty(t, httpsEP.ForceProtocol)
 
 	for _, tc := range []struct {
-		raw        string
-		wantKind   rpcclient.TransportKind
-		wantBase   string
-		wantForce  string
-		wantLoopbk bool
+		raw            string
+		wantKind       rpcclient.TransportKind
+		wantBase       string
+		wantForce      string
+		wantCanonical  string
+		wantDeprecated string
+		wantLoopbk     bool
 	}{
-		{"h3://127.0.0.1:8443", rpcclient.TransportHTTPS, "https://127.0.0.1:8443", "h3", true},
-		{"quic://127.0.0.1:8443", rpcclient.TransportHTTPS, "https://127.0.0.1:8443", "h3", true},
-		{"h2c://127.0.0.1:9998", rpcclient.TransportHTTP, "http://127.0.0.1:9998", "h2c", true},
-		{"quic://192.168.1.20:8443", rpcclient.TransportHTTPS, "https://192.168.1.20:8443", "h3", false},
+		{"h3://127.0.0.1:8443", rpcclient.TransportHTTPS, "https://127.0.0.1:8443", "h3", "quic://127.0.0.1:8443", "h3://", true},
+		{"h2://127.0.0.1:8443", rpcclient.TransportHTTPS, "https://127.0.0.1:8443", "", "https://127.0.0.1:8443", "h2://", true},
+		{"quic://127.0.0.1:8443", rpcclient.TransportHTTPS, "https://127.0.0.1:8443", "h3", "quic://127.0.0.1:8443", "", true},
+		{"h2c://127.0.0.1:9998", rpcclient.TransportHTTP, "http://127.0.0.1:9998", "h2c", "http://127.0.0.1:9998", "h2c://", true},
+		{"quic://192.168.1.20:8443", rpcclient.TransportHTTPS, "https://192.168.1.20:8443", "h3", "quic://192.168.1.20:8443", "", false},
 	} {
 		parsed, perr := rpcclient.ParseEndpoint(tc.raw, "")
 		require.NoError(t, perr, tc.raw)
 		require.Equal(t, tc.wantKind, parsed.Kind, tc.raw)
 		require.Equal(t, tc.wantBase, parsed.BaseURL, tc.raw)
+		require.Equal(t, tc.wantBase, parsed.HTTPURL(), tc.raw)
 		require.Equal(t, tc.wantForce, parsed.ForceProtocol, tc.raw)
+		require.Equal(t, tc.wantCanonical, parsed.CanonicalEndpoint(), tc.raw)
+		require.Equal(t, tc.wantDeprecated, parsed.DeprecatedPrefix, tc.raw)
+		if tc.wantDeprecated != "" {
+			require.Contains(t, parsed.DeprecationNotice(), "OMF-W1010", tc.raw)
+		} else {
+			require.Empty(t, parsed.DeprecationNotice(), tc.raw)
+		}
 		require.Equal(t, tc.raw, parsed.Raw, tc.raw)
 		require.Equal(t, tc.wantLoopbk, parsed.IsLoopback, tc.raw)
 	}

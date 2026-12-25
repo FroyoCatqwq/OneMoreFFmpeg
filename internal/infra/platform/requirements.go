@@ -20,8 +20,10 @@ const (
 	MinWindowsBuild uint32 = 17763
 	// MinMacOSVersion enforces macOS 14 Sonoma on Apple Silicon (darwin/arm64).
 	MinMacOSVersion = "14.0"
-	// MinX64Level enforces x86-64-v2 microarchitecture (SSE4.2 / POPCNT / SSSE3 / CMPXCHG16B).
+	// MinX64Level enforces x86-64-v2 microarchitecture (SSE4.2 / POPCNT / SSSE3 / CMPXCHG16B) paired with AVX.
 	MinX64Level = 2
+	// RequireAMD64AVX enforces AVX + OSXSAVE on top of x86-64-v2 on amd64 hosts.
+	RequireAMD64AVX = true
 )
 
 // BaselineInfo summarizes host platform requirements checked at startup and
@@ -30,6 +32,8 @@ type BaselineInfo struct {
 	OS           string
 	Arch         string
 	X64Level     int
+	HasAVX       bool
+	SIMDBaseline string
 	GlibcVersion string
 	LibcKind     string // "glibc" | "musl" | ""
 	WindowsMajor uint32
@@ -68,18 +72,26 @@ func CheckRuntimeBaseline() error {
 func EvaluateBaseline(info BaselineInfo) error {
 	if info.Arch == "386" || info.Arch == "i386" {
 		return apperrors.New(apperrors.E1004,
-			"32-bit x86 (i386) architecture is no longer supported; use 64-bit amd64 (x86-64-v2+)").
+			"32-bit x86 (i386) architecture is no longer supported; use 64-bit amd64 (x86-64-v2 + AVX)").
 			WithDetails(map[string]any{
-				"requirement": "amd64 (x86-64-v2+)",
+				"requirement": "amd64 (x86-64-v2 + AVX)",
 				"detected":    info.Arch,
 			})
 	}
 	if info.Arch == "amd64" && info.X64Level > 0 && info.X64Level < MinX64Level {
 		return apperrors.New(apperrors.E1004,
-			fmt.Sprintf("unsupported CPU microarchitecture x86-64-v%d; x86-64-v2 or newer is required", info.X64Level)).
+			fmt.Sprintf("unsupported CPU microarchitecture x86-64-v%d; x86-64-v2 + AVX or newer is required", info.X64Level)).
 			WithDetails(map[string]any{
-				"requirement": "x86-64-v2",
+				"requirement": "x86-64-v2+avx",
 				"detected":    fmt.Sprintf("x86-64-v%d", info.X64Level),
+			})
+	}
+	if info.Arch == "amd64" && RequireAMD64AVX && info.X64Level >= MinX64Level && !info.HasAVX {
+		return apperrors.New(apperrors.E1004,
+			fmt.Sprintf("unsupported CPU x86-64-v%d without AVX; x86-64-v2 + AVX is required", info.X64Level)).
+			WithDetails(map[string]any{
+				"requirement": "x86-64-v2+avx",
+				"detected":    fmt.Sprintf("x86-64-v%d (no AVX)", info.X64Level),
 			})
 	}
 	switch info.OS {
@@ -136,8 +148,13 @@ func probeHostBaseline() BaselineInfo {
 		OS:   runtime.GOOS,
 		Arch: runtime.GOARCH,
 	}
-	if runtime.GOARCH == "amd64" {
+	switch runtime.GOARCH {
+	case "amd64":
 		info.X64Level = cpuid.CPU.X64Level()
+		info.HasAVX = cpuid.CPU.Has(cpuid.AVX) && cpuid.CPU.Has(cpuid.OSXSAVE)
+		info.SIMDBaseline = "x86-64-v2+avx"
+	case "arm64":
+		info.SIMDBaseline = "armv8.0-a+neon"
 	}
 	probeOSBaseline(&info)
 	if err := EvaluateBaseline(info); err != nil {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 )
 
 var (
@@ -95,7 +96,7 @@ func firstContentLineMatches(raw string) bool {
 }
 
 func parseBuildConf(raw string) ([]model.CapabilityEntry, int) {
-	entries := make([]model.CapabilityEntry, 0)
+	entries := make([]model.CapabilityEntry, 0, simd.CountByteString(raw, '\n')+1)
 	unknown := 0
 	scanner := newScanner(raw)
 	for scanner.Scan() {

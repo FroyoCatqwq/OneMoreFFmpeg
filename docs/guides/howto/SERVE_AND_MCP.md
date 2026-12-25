@@ -1,10 +1,10 @@
 # 上手教程：远程服务（Serve / Client）与 AI 代理接入（MCP）
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.3`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.4`
 
 除了在终端里敲命令，OneMoreFFmpeg 还支持两种高频集成模式：
 
-1. **Connect-RPC v2 服务（`serve` / `client`，`[EXPERIMENTAL]`）**：常驻服务，免去重复拉起子进程开销，支持本机 IPC（`h2c`）、严格 `h2c://` / `h3://` / `quic://` 与跨机器 TLS 1.3（HTTP/3 → HTTP/2，HTTP/1.1 已弃用 `OMF-W1009`）。
+1. **Connect-RPC v2 服务（`serve` / `client`，`[EXPERIMENTAL]`）**：常驻服务，免去重复拉起子进程开销，统一规范前缀为 **`https://`**（TLS 1.3 HTTP/3 → HTTP/2）、**`quic://`**（严格 QUIC HTTP/3）与 **`http://`**（默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级，纯 HTTP/1.1 保留但已弃用 `OMF-W1009`；旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`）。
 2. **MCP Stdio 服务（`mcp serve`）**：让 Claude Desktop、Cursor、Gemini CLI 等 AI 客户端直接调用本机 12 个只读 FFmpeg 诊断工具。
 
 ---
@@ -57,7 +57,7 @@ one-more-ffmpeg serve `
 
 ```bash
 # 客户端会自动先探测 HTTP/3 (QUIC)，若网络屏蔽 UDP 则在 1.5s 内无感回退 HTTP/2
-# 也可用 h3://<server-ip>:8443 或 quic://<server-ip>:8443 强制严格 QUIC/HTTP/3
+# 也可用 quic://<server-ip>:8443 强制严格 QUIC/HTTP/3（旧别名 h3:// 自动归一化为 quic://）
 one-more-ffmpeg --output-format json client \
   --endpoint https://<server-ip>:8443 \
   --tls-ca ./omf-ca.pem \
@@ -65,7 +65,7 @@ one-more-ffmpeg --output-format json client \
   exec -- hardware
 ```
 
-> 若仅在受信内网调试明文 `h2c://` 或 `http://`，**服务端**须显式传 `--insecure-http`（并触发 `OMF-W1008` 告警；客户端无需该标志，且明文默认优先协商 `h2c`）。
+> 若仅在受信内网调试明文 `http://`（默认优先 `h2c`，并自动升级 HTTP/1.1 `Upgrade: h2c` 请求；加 `--disable-http1` 可锁定纯 `h2c`），**服务端**须显式传 `--insecure-http`（并触发 `OMF-W1008` 告警；客户端无需该标志）。
 
 ---
 

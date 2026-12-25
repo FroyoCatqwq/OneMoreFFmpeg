@@ -2,7 +2,7 @@
 
 下游程序调用 OneMoreFFmpeg CLI 与实验性 Connect-RPC v2 服务的契约速查。
 
-- **适用版本**：`v1.4.3`（契约 v2，21 个一级命令 / 57 个可见命令）
+- **适用版本**：`v1.4.4`（契约 v2，21 个一级命令 / 57 个可见命令）
 - **详细规范**：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](../reference/ERROR_CODES.md) · [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)
 
 下游项目应通过 **CLI 可执行文件**、**Connect-RPC v2 网络接口（`[EXPERIMENTAL]`）**、**只读 MCP stdio 服务（`one-more-ffmpeg mcp serve`，`[EXPERIMENTAL]`）** 或公开 Go 客户端包 **`pkg/rpcclient`（`[EXPERIMENTAL]`）** 集成，不要直接 import `internal/*`。
@@ -64,9 +64,9 @@ update --output-format json --detail full                                   # 5.
 
 - **传输方式与自动回退**：
   - **本地 IPC（默认）**：Windows Named Pipe（跨用户可读写）/ Linux Unix Domain Socket（文件 `0o600`、目录 `0o700`），默认优先协商 `h2c`。
-  - **TLS 1.3 HTTPS / QUIC（`[EXPERIMENTAL]`）**：支持 `--tls-cert/--tls-key` 或开发自签 `--tls-self-signed --tls-ca-out`，默认开放 UDP/QUIC（HTTP/3）与 TCP HTTP/2，客户端自动执行 **HTTP/3 → HTTP/2** 回退；支持 `h3://host:port` 与 `quic://host:port` 严格 QUIC/HTTP/3 端点。
-  - **明文 `h2c://` 与 `http://`**：须在服务端显式传 `--insecure-http` 才能开启（触发 `OMF-W1008` 安全告警）；明文 `http://` 默认优先协商 `h2c`，`h2c://` 严格禁用 HTTP/1.1。
-  - **HTTP/1.1 弃用声明（`OMF-W1009`）**：HTTP/1.1 RPC 传输已标记为弃用并将在未来版本移除（可通过 `--disable-http1` 立即关闭）；HTTP/1.1 响应携带 `Deprecation: true`、`Warning` 与 `X-OMF-Deprecated-Protocol: http/1.1`。
+  - **TLS 1.3 `https://` 与严格 `quic://`（`[EXPERIMENTAL]`）**：支持 `--tls-cert/--tls-key` 或开发自签 `--tls-self-signed --tls-ca-out`，默认开放 UDP/QUIC（HTTP/3）与 TCP HTTP/2，客户端自动执行 **HTTP/3 → HTTP/2** 回退；严格 QUIC 统一使用 `quic://host:port`（`--ready-file` / `Ping` 额外提供 Postman/浏览器友好的 `http_url: "https://..."`）。
+  - **明文 `http://`（默认 `h2c` + 自动升级）**：须在服务端显式传 `--insecure-http` 才能开启（触发 `OMF-W1008` 安全告警）；默认优先协商 `h2c`，原生支持 **RFC 7540 HTTP/1.1 `Upgrade: h2c`** 自动原地升级（如 `curl --http2 http://...`），加 `--disable-http1` 可锁定纯 `h2c`。
+  - **弃用告警（`OMF-W1009` / `OMF-W1010`）**：HTTP/1.1 传输继续保留但已标记弃用（`OMF-W1009`，返回 `Deprecation: true`、`Warning`、`X-OMF-Deprecated-Protocol: http/1.1` 与 `Upgrade: h2c` 提示）；旧前缀别名 `h3://`/`h2://`/`h2c://` 会自动归一化为 `quic://`/`https://`/`http://` 并输出 `OMF-W1010`。
 - **线编码、原始 NDJSON 流与容错**：
   - 原生支持 `json`（默认）、`cbor`（`--rpc-codec cbor`）与 `ndjson`（`--rpc-codec ndjson`）三种 Connect-RPC v2 线编码，支持 `gzip` 压缩与 `failsafe-go` 幂等重试；
   - 对非 Connect 流式 POST 请求携带 `Accept: application/x-ndjson` 可直接接收逐行刷盘的原始 `omf.stream/v2` NDJSON 流（支持 `Content-Encoding: gzip` 与 `Connect-Timeout-Ms`）。

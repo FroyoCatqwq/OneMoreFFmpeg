@@ -19,12 +19,12 @@ import (
 func serveCommand(version buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
 		Name:  "serve",
-		Usage: "[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (h2c over Named Pipe / UDS), plaintext h2c (HTTP/1.1 deprecated), or TLS 1.3 HTTP/3 (QUIC)+HTTP/2 (Linux & Windows; macOS is client-only)",
+		Usage: "[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (h2c over Named Pipe / UDS), plaintext http:// (h2c default + HTTP/1.1 Upgrade: h2c; HTTP/1.1 deprecated), or TLS 1.3 https:// / quic:// (Linux & Windows; macOS is client-only)",
 		Flags: []urfave.Flag{
 			&urfave.StringFlag{
 				Name:  "listen",
 				Value: "local",
-				Usage: "listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 H3+H2), h3://host:port|quic://host:port (strict QUIC H3), h2c://host:port (strict plaintext H2), or http://host:port (requires --insecure-http)",
+				Usage: "listen endpoint: local (Named Pipe/UDS), unix:///path, pipe://name, https://host:port (TLS 1.3 H3+H2), quic://host:port (strict QUIC H3), or http://host:port (h2c default + HTTP/1.1 Upgrade: h2c; requires --insecure-http; legacy aliases h3://, h2://, h2c:// normalized with OMF-W1010)",
 			},
 			&urfave.BoolFlag{
 				Name:  "insecure-http",

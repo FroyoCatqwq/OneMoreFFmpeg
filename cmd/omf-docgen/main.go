@@ -14,6 +14,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/contractv2"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	_ "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 	"github.com/google/jsonschema-go/jsonschema"
 	docs "github.com/urfave/cli-docs/v3"
 	urfave "github.com/urfave/cli/v3"

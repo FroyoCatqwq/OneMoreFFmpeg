@@ -1,6 +1,6 @@
 # CLI Schema 与黄金示例（v1.4 契约 v2 现行 / v1 归档）
 
-- **适用版本**：`v1.4.3`
+- **适用版本**：`v1.4.4`
 - **相关规范**：[`CLI_SCHEMA.md`](../CLI_SCHEMA.md) · [`ERROR_CODES.md`](../ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](../WHERE_EXPRESSIONS.md)
 
 ## 1. v1.4 现行契约 v2（`omf.*/v2`）

@@ -1,6 +1,6 @@
 # 系统要求与权限模型
 
-> **文档定位**：运行基线、静态构建目标与提权权限模型规范 · **适用版本**：`v1.4.3` · **构建参数**：Go `1.27.5`、`CGO_ENABLED=0`、`GOAMD64=v2`、`GOARM64=v8.0`
+> **文档定位**：运行基线、静态构建目标与提权权限模型规范 · **适用版本**：`v1.4.4` · **构建参数**：Go `1.27.5`、`CGO_ENABLED=0`、`GOAMD64=v2`、`GOEXPERIMENT=simd`、`GOARM64=v8.0`
 >
 > **已实测环境清单**：详见 [`TESTED_ENVIRONMENTS.md`](TESTED_ENVIRONMENTS.md)（真机、openEuler 20.03 最低基线虚拟机与 CI 四平台实测记录）。
 
@@ -25,17 +25,17 @@
 
 ## 1. 处理器架构与操作系统基线（启动期硬门禁）
 
-自 `v1.3.0-pre6` 起，OneMoreFFmpeg 在**编译期（`GOAMD64=v2`）与进程启动期**双重强制以下最低平台基线；
+自 `v1.4.4` 起，OneMoreFFmpeg 在**编译期（`GOAMD64=v2` + `GOEXPERIMENT=simd`）与进程启动期（`init()` + `platform.CheckRuntimeBaseline()`）**双重强制以下最低平台与 SIMD 指令集基线（参考 [x86-64 Microarchitecture levels](https://en.wikipedia.org/wiki/X86-64#Microarchitecture_levels)）：
 
-不满足条件时直接返回结构化错误 `OMF-E1004`（退出码 `1`，兼容 `--output-format json` 信封）并拒绝继续执行，同时在 `hardware` 与 `doctor`（`platform_baseline`）中透明报告检测结果。
+不满足条件时进程无法编译或启动，直接返回 `OMF-E1004`（退出码 `1`）并拒绝继续执行，同时在 `hardware` 与 `doctor`（`platform_baseline`、`simd_acceleration`）中透明报告检测结果与已启用的 SIMD 内核。
 
 ### 处理器架构
 
 | 架构 | 状态 | 说明 |
 |---|---|---|
-| `amd64`（`x86-64-v2` 及以上） | **强制要求** | 需支持 SSE4.2 / SSSE3 / POPCNT / CMPXCHG16B / LAHF-SAHF（`GOAMD64=v2`）；**已放弃 `x86-64-v1`** |
+| `amd64`（**`x86-64-v2 + AVX`** 及以上） | **强制要求** | 编译强制 `GOAMD64=v2` + `GOEXPERIMENT=simd`，启动强制检测 SSE3 / SSSE3 / SSE4.1 / SSE4.2 / POPCNT / CMPXCHG16B + **AVX（含 OSXSAVE）**，并在热路径全面启用 `simd/archsimd` + SSE4.2/AVX 汇编 + `bytedance/sonic` SIMD JSON；**无 AVX 或仅 `x86-64-v1` 的 CPU 无法编译且无法启动** |
 | `i386`（32 位 x86） | **已放弃** | 不再提供构建与运行时支持 |
-| `arm64`（`aarch64`） | **已支持（`v1.3.1+`）** | 支持 Linux `arm64`（`glibc >= 2.28`）与 macOS Apple Silicon `arm64`（macOS 14 Sonoma 及以上）；不支持 32 位 ARM 与 Intel Mac（`darwin/amd64`） |
+| `arm64`（`aarch64`，`ARMv8.0-A + NEON`） | **已支持（`v1.3.1+`）** | 编译采用 `GOARM64=v8.0` + `GOEXPERIMENT=simd`（NEON 向量内建）；支持 Linux `arm64`（`glibc >= 2.28`）与 macOS Apple Silicon `arm64`（macOS 14 Sonoma 及以上）；不支持 32 位 ARM 与 Intel Mac（`darwin/amd64`） |
 
 ### Windows
 

@@ -12,6 +12,7 @@ builds:
     binary: one-more-ffmpeg
     env:
       - CGO_ENABLED=0
+      - GOEXPERIMENT=simd
     goos:
       - windows
       - linux

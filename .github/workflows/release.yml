@@ -18,6 +18,7 @@ permissions:
 env:
   CGO_ENABLED: "0"
   GOAMD64: "v2"
+  GOEXPERIMENT: "simd"
   GO_VERSION: "1.27.x"
   GOLANGCI_LINT_VERSION: "v2.16.0"
   GOVULNCHECK_VERSION: "v1.11.0"

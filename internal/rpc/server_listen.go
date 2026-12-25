@@ -19,6 +19,7 @@ type serverListeners struct {
 	udpConn net.PacketConn
 	h3Srv   *http3.Server
 	bound   string
+	httpURL string
 	protos  []string
 	cleanup func()
 }
@@ -52,18 +53,29 @@ func isServerHTTP3Disabled() bool {
 }
 
 func formatBoundNetworkEndpoint(ep Endpoint, addr string) string {
-	low := strings.ToLower(strings.TrimSpace(ep.Raw))
-	switch {
-	case strings.HasPrefix(low, "quic://"):
+	switch ep.CanonicalScheme {
+	case "quic":
 		return "quic://" + addr
-	case strings.HasPrefix(low, "h3://"):
-		return "h3://" + addr
-	case strings.HasPrefix(low, "h2c://"):
-		return "h2c://" + addr
-	case ep.Kind == TransportHTTPS:
+	case "https":
 		return "https://" + addr
-	default:
+	case "http":
 		return "http://" + addr
+	default:
+		if ep.Kind == TransportHTTPS {
+			return "https://" + addr
+		}
+		return "http://" + addr
+	}
+}
+
+func formatBoundHTTPURL(ep Endpoint, addr string) string {
+	switch ep.Kind {
+	case TransportHTTPS:
+		return "https://" + addr
+	case TransportHTTP:
+		return "http://" + addr
+	default:
+		return ""
 	}
 }
 
@@ -115,6 +127,7 @@ func (s *Server) setupHTTPSListeners() (*serverListeners, error) {
 			udpConn: udpConn,
 			h3Srv:   h3Srv,
 			bound:   formatBoundNetworkEndpoint(s.ep, udpAddr.String()),
+			httpURL: formatBoundHTTPURL(s.ep, udpAddr.String()),
 			protos:  []string{"h3"},
 			cleanup: func() {},
 		}, nil
@@ -170,6 +183,7 @@ func (s *Server) setupHTTPSListeners() (*serverListeners, error) {
 		udpConn: udpConn,
 		h3Srv:   h3Srv,
 		bound:   bound,
+		httpURL: formatBoundHTTPURL(s.ep, ln.Addr().String()),
 		protos:  protos,
 		cleanup: cleanup,
 	}, nil
@@ -190,6 +204,7 @@ func (s *Server) setupPlaintextHTTPListener() (*serverListeners, error) {
 	return &serverListeners{
 		ln:      ln,
 		bound:   formatBoundNetworkEndpoint(s.ep, ln.Addr().String()),
+		httpURL: formatBoundHTTPURL(s.ep, ln.Addr().String()),
 		protos:  protos,
 		cleanup: cleanup,
 	}, nil

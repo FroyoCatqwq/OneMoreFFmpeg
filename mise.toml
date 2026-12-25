@@ -5,6 +5,7 @@ hyperfine = "2.0.0"
 
 [env]
 GOAMD64 = "v2"
+GOEXPERIMENT = "simd"
 OMF_E2E_PYTHON = "3.15"
 GOLANGCI_LINT_VERSION = "v2.16.0"
 GOTESTSUM_VERSION = "v1.13.0"

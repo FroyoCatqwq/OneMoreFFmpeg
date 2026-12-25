@@ -10,6 +10,7 @@ import (
 	"iter"
 	"sync"
 
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/vm"
 	"github.com/fxamacker/cbor/v2"
@@ -165,6 +166,10 @@ func DecodeStream(r io.Reader, format WireFormat) iter.Seq2[StreamFrame, error] 
 				}
 				trimmed := bytes.TrimSpace(line)
 				if len(trimmed) > 0 {
+					if !simd.ValidJSON(trimmed) {
+						yield(StreamFrame{}, fmt.Errorf("decode ndjson frame: invalid json syntax"))
+						return
+					}
 					var frame StreamFrame
 					if uerr := json.Unmarshal(trimmed, &frame); uerr != nil {
 						yield(StreamFrame{}, fmt.Errorf("decode ndjson frame: %w", uerr))

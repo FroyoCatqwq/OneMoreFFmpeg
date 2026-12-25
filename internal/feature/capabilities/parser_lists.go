@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 )
 
 func parseList(kind, raw string) ([]model.CapabilityEntry, int) {
@@ -26,7 +27,7 @@ func parseList(kind, raw string) ([]model.CapabilityEntry, int) {
 }
 
 func parseWordList(raw string) ([]model.CapabilityEntry, int) {
-	entries := make([]model.CapabilityEntry, 0)
+	entries := make([]model.CapabilityEntry, 0, simd.CountByteString(raw, '\n')+1)
 	unknown := 0
 	scanner := newScanner(raw)
 	for scanner.Scan() {
@@ -137,7 +138,7 @@ func parseChannelLayouts(raw string) ([]model.CapabilityEntry, int) {
 }
 
 func parseFlagList(kind, raw string) ([]model.CapabilityEntry, int) {
-	entries := make([]model.CapabilityEntry, 0)
+	entries := make([]model.CapabilityEntry, 0, simd.CountByteString(raw, '\n')+1)
 	unknown := 0
 	scanner := newScanner(raw)
 	for scanner.Scan() {
@@ -190,7 +191,7 @@ func parseFlagList(kind, raw string) ([]model.CapabilityEntry, int) {
 }
 
 func parseSimpleList(raw string) ([]model.CapabilityEntry, int) {
-	entries := make([]model.CapabilityEntry, 0)
+	entries := make([]model.CapabilityEntry, 0, simd.CountByteString(raw, '\n')+1)
 	unknown := 0
 	scanner := newScanner(raw)
 	for scanner.Scan() {

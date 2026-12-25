@@ -28,14 +28,66 @@ const (
 	TransportHTTPS TransportKind = "https"
 )
 
-// Endpoint is a parsed local IPC or remote HTTP/HTTPS/QUIC/H2C endpoint.
+// Endpoint is a parsed local IPC or remote HTTPS/QUIC/HTTP endpoint.
+// Canonical network prefixes are https://, quic://, and http://; legacy aliases
+// (h3://, h2://, h2c://) are normalized and recorded in DeprecatedPrefix.
 type Endpoint struct {
-	Kind          TransportKind
-	Raw           string
-	Address       string // pipe path (\\.\pipe\...), unix socket path, or host:port
-	BaseURL       string // HTTP(S) base URL used by net/http.Client
-	IsLoopback    bool
-	ForceProtocol string // optional strict wire protocol ("h3" for h3:///quic://, "h2c" for h2c://)
+	Kind             TransportKind
+	Raw              string
+	Address          string // pipe path (\\.\pipe\...), unix socket path, or host:port
+	BaseURL          string // standard HTTP(S) base URL (https:// or http://) for net/http and external tools
+	IsLoopback       bool
+	ForceProtocol    string // optional strict wire protocol ("h3" for quic:///h3://, "h2c" for h2c://)
+	CanonicalScheme  string // normalized scheme: "https", "quic", "http", "pipe", or "unix"
+	DeprecatedPrefix string // non-empty when parsed from a deprecated alias ("h3://", "h2://", "h2c://")
+}
+
+// CanonicalEndpoint returns the normalized endpoint string using canonical
+// prefixes (https://, quic://, http://, or local IPC path).
+func (e Endpoint) CanonicalEndpoint() string {
+	switch e.CanonicalScheme {
+	case "https", "quic", "http":
+		if e.Address != "" {
+			return e.CanonicalScheme + "://" + e.Address
+		}
+	}
+	return e.Raw
+}
+
+// HTTPURL returns a standard https:// or http:// URL suitable for Postman,
+// browsers, curl, and other HTTP clients (empty for local IPC endpoints).
+func (e Endpoint) HTTPURL() string {
+	switch e.Kind {
+	case TransportHTTPS:
+		if e.Address != "" {
+			return "https://" + e.Address
+		}
+	case TransportHTTP:
+		if e.Address != "" {
+			return "http://" + e.Address
+		}
+	}
+	return ""
+}
+
+// DeprecationNotice returns a human-readable OMF-W1010 warning if this endpoint
+// was parsed from a deprecated prefix alias (h3://, h2://, h2c://).
+func (e Endpoint) DeprecationNotice() string {
+	if e.DeprecatedPrefix == "" {
+		return ""
+	}
+	canonical := e.CanonicalEndpoint()
+	hint := ""
+	switch e.DeprecatedPrefix {
+	case "h2c://":
+		hint = " (use http:// with default h2c negotiation, or add --disable-http1 for strict h2c)"
+	case "h3://":
+		hint = fmt.Sprintf(" (standard HTTPS URL for Postman/browsers: %s)", e.HTTPURL())
+	case "h2://":
+		hint = " (use https:// for TLS 1.3 HTTP/3 + HTTP/2)"
+	}
+	return fmt.Sprintf("DEPRECATION WARNING [OMF-W1010]: RPC endpoint prefix %q is deprecated and normalized to %q%s",
+		e.DeprecatedPrefix, canonical, hint)
 }
 
 // ReadyInfo is written atomically to --ready-file once the server listener is ready.
@@ -44,8 +96,10 @@ type ReadyInfo struct {
 	Version             string        `json:"version"`
 	Transport           TransportKind `json:"transport"`
 	Endpoint            string        `json:"endpoint"`
+	HTTPURL             string        `json:"http_url,omitempty"`
 	Protocols           []string      `json:"protocols,omitempty"`
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
+	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
 	Codecs              []string      `json:"codecs,omitempty"`
 	AuthRequired        bool          `json:"auth_required,omitempty"`
 	TLSFingerprint      string        `json:"tls_sha256,omitempty"`
@@ -64,8 +118,10 @@ type PingResult struct {
 	Version             string        `json:"version"`
 	Transport           TransportKind `json:"transport"`
 	Endpoint            string        `json:"endpoint"`
+	HTTPURL             string        `json:"http_url,omitempty"`
 	Protocols           []string      `json:"protocols,omitempty"`
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
+	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
 	Codecs              []string      `json:"codecs,omitempty"`
 	AuthRequired        bool          `json:"auth_required,omitempty"`
 	HTTPProtocol        string        `json:"http_protocol,omitempty"`

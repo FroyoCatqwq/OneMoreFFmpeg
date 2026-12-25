@@ -1,7 +1,7 @@
 # THIRD_PARTY_NOTICES
 
-> Status: maintained; reviewed alongside v1.4.3 release (2026-12-24)
-> Date: 2026-12-24
+> Status: maintained; reviewed alongside v1.4.4 release (2026-12-25)
+> Date: 2026-12-25
 > Project license: GPL-3.0-only (see root LICENSE)
 
 This file lists runtime and test Go modules recorded in `go.mod` / `go list -m all`.
@@ -21,6 +21,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/antchfx/htmlquery` | `v1.4.0` | MIT | `third_party/licenses/github.com_antchfx_htmlquery.txt` |
 | `github.com/antchfx/xpath` | `v1.4.0` | MIT | `third_party/licenses/github.com_antchfx_xpath.txt` |
 | `github.com/asticode/go-astisub` | `v0.45.0` | MIT | `third_party/licenses/github.com_asticode_go-astisub.txt` |
+| `github.com/bytedance/sonic` | `v1.16.0` | Apache-2.0 | `third_party/licenses/github.com_bytedance_sonic.txt` |
 | `github.com/dustin/go-humanize` | `v1.1.0` | MIT | `third_party/licenses/github.com_dustin_go-humanize.txt` |
 | `github.com/ebitengine/purego` | `v0.11.3` | Apache-2.0 | `third_party/licenses/github.com_ebitengine_purego.txt` |
 | `github.com/expr-lang/expr` | `v1.18.2` | MIT | `third_party/licenses/github.com_expr-lang_expr.txt` |

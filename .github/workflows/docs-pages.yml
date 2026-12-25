@@ -24,6 +24,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-26.04
+    env:
+      CGO_ENABLED: "0"
+      GOAMD64: "v2"
+      GOEXPERIMENT: "simd"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

@@ -3,6 +3,8 @@
 FROM mirror.gcr.io/library/golang:1.27-bookworm
 
 ENV CGO_ENABLED=0 \
+    GOAMD64=v2 \
+    GOEXPERIMENT=simd \
     DEBIAN_FRONTEND=noninteractive \
     UV_PYTHON=3.15
 

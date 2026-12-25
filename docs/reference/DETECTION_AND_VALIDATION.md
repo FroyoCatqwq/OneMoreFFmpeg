@@ -1,6 +1,6 @@
 # FFmpeg 发现与可用性校验
 
-> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.3` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
+> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.4` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
 >
 > **原则**：先只读、显式扫描、结果可审计、不误删；不做包管理器识别。
 

@@ -68,7 +68,7 @@ func TestEnvStatusAndDoctorJSON(t *testing.T) {
 	report := object["data"].(map[string]any)
 	require.Equal(t, "omf.doctor/v2", object["schema"])
 	require.Equal(t, false, report["healthy"])
-	require.Len(t, report["checks"], 6)
+	require.Len(t, report["checks"], 7)
 }
 
 func TestEnvSetDryRunAndUninstallDryRun(t *testing.T) {

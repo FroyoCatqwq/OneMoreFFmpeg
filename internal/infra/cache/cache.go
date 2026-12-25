@@ -21,6 +21,7 @@ import (
 	"github.com/rogpeppe/go-internal/lockedfile"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/checksum"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 )
 
 type memEntry[V any] struct {
@@ -143,7 +144,7 @@ func (s *Store[K, V]) GetErr(key K) (V, bool, error) {
 		return zero, false, err
 	}
 	var entry diskEntry[V]
-	if err := json.Unmarshal(decoded, &entry); err != nil {
+	if err := simd.UnmarshalJSON(decoded, &entry); err != nil {
 		return zero, false, fmt.Errorf("decode cache (corrupt): %w", err)
 	}
 	if entry.Schema != diskSchema {
@@ -183,7 +184,7 @@ func (s *Store[K, V]) Set(key K, value V) error {
 		Schema: diskSchema, KeyDigest: digest,
 		SavedAt: savedAt, Value: value,
 	}
-	raw, err := json.Marshal(entry)
+	raw, err := simd.MarshalJSON(entry)
 	if err != nil {
 		return err
 	}
@@ -275,7 +276,7 @@ func (s *Store[K, V]) Prune() (int, error) {
 			Schema  string `json:"schema"`
 			SavedAt int64  `json:"saved_at"`
 		}
-		if decErr != nil || json.Unmarshal(decoded, &probe) != nil {
+		if decErr != nil || simd.UnmarshalJSON(decoded, &probe) != nil {
 			if err := os.Remove(full); err == nil {
 				removed++
 			} else if !errors.Is(err, os.ErrNotExist) {

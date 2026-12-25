@@ -186,9 +186,9 @@ func TestCLIServeAndClientIntegrationUsesInjectedEngine(t *testing.T) {
 		Stdout: &compOut,
 		Stderr: &bytes.Buffer{},
 	}))
-	require.Contains(t, compOut.String(), `h3\://`)
+	require.Contains(t, compOut.String(), `https\://`)
 	require.Contains(t, compOut.String(), `quic\://`)
-	require.Contains(t, compOut.String(), `h2c\://`)
+	require.Contains(t, compOut.String(), `http\://`)
 
 	compOut.Reset()
 	require.Equal(t, 0, cli.Run(t.Context(), cli.RunOptions{

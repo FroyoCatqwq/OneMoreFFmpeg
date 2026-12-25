@@ -1,6 +1,6 @@
 # 错误码注册表（v1.4 / 契约 v2）
 
-> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.3`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
+> **文档定位**：CLI 错误码与退出码权威注册表 · **适用版本**：`v1.4.4`（契约 v2 `omf.error/v2`，错误码与退出码跨 v1/v2 稳定沿用） · **配套文档**：[`CLI_SCHEMA.md`](CLI_SCHEMA.md) · [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md)
 >
 > **原则**：错误码稳定、不可复用、不可静默改语义，统一用于 CLI 结构化输出（`json`/`ndjson`/`cbor`/`cbor-seq`）与日志 `code` 字段。
 
@@ -247,7 +247,8 @@ OMF-Wxxxx  警告码（不导致命令失败）
 | `OMF-W1006` | `NONFREE_BINARY` | 使用 nonfree 资产，需合规提示 |
 | `OMF-W1007` | `CACHE_WRITE_FAILED` | 能力缓存写入失败，本次结果仍返回 |
 | `OMF-W1008` | `INSECURE_PLAINTEXT_HTTP` | `serve` 以明文 HTTP 模式运行（无 TLS 加密且无鉴权；非回环监听时会输出高优先级安全告警，禁止直接暴露于公网） |
-| `OMF-W1009` | `DEPRECATED_HTTP11` | HTTP/1.1 RPC 传输协议已标记为弃用，将在未来版本中移除；请迁移至 HTTP/3（QUIC）、HTTP/2 或 h2c（可通过 `--disable-http1` 立即关闭 HTTP/1.1） |
+| `OMF-W1009` | `DEPRECATED_HTTP11` | HTTP/1.1 RPC 传输协议已标记为弃用，将在未来版本中移除；请迁移至 HTTP/3（QUIC）、HTTP/2 或 h2c（明文 `http://` 支持 RFC 7540 `Upgrade: h2c` 自动升级；可通过 `--disable-http1` 立即关闭 HTTP/1.1） |
+| `OMF-W1010` | `DEPRECATED_RPC_PREFIX` | 使用了已弃用的 RPC 端点前缀别名（`h3://` / `h2://` / `h2c://`），已自动归一化为规范前缀 `https://`、`quic://` 或 `http://` |
 
 警告码不改变退出码；写入 `warnings[]`。
 

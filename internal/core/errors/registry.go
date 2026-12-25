@@ -94,6 +94,7 @@ const (
 	W1007 Code = "OMF-W1007"
 	W1008 Code = "OMF-W1008"
 	W1009 Code = "OMF-W1009"
+	W1010 Code = "OMF-W1010"
 )
 
 type Entry struct {
@@ -192,6 +193,7 @@ var codeInfo = map[Code]struct {
 	W1007: {"CACHE_WRITE_FAILED", "cache write failed"},
 	W1008: {"INSECURE_PLAINTEXT_HTTP", "plaintext HTTP RPC server running without TLS encryption"},
 	W1009: {"DEPRECATED_HTTP11", "HTTP/1.1 RPC transport is deprecated and will be removed in a future release; migrate to HTTP/3 (QUIC), HTTP/2, or h2c"},
+	W1010: {"DEPRECATED_RPC_PREFIX", "deprecated RPC endpoint prefix alias was normalized to canonical https://, quic://, or http://"},
 }
 
 func exitFor(code Code) int {

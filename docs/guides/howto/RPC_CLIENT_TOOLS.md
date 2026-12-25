@@ -1,6 +1,6 @@
 # 上手教程：用第三方 HTTP 工具调用 Connect-RPC v2
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.3`（实验性功能 `[EXPERIMENTAL]`）
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.4`（实验性功能 `[EXPERIMENTAL]`）
 >
 > **阅读建议**：如果你觉得 [《网络通信与 Connect-RPC v2 详细指南》](../../reference/RPC_AND_NETWORKING.md) 偏底层架构，本篇直接以局域网实测服务器 **`10.55.19.120:9999`**（openEuler 24.03 LTS-SP4 + `OneMoreFFmpeg v1.4.3`）为例，手把手教你用 **Hurl、oha、Restish、Resterm、Postman** 等常见工具完成调用，并一次性讲清楚**能选什么协议、能发什么参数、返回长什么样、常见坑怎么避开**。
 
@@ -12,8 +12,8 @@
    OneMoreFFmpeg 的 Connect-RPC v2 服务端**不依赖 Protobuf**，只接受 `json`、`cbor`、`ndjson` 三种线编码（以及原始流式 `Accept: application/x-ndjson`）。`buf curl` 默认把请求编成 `application/proto`，服务端会直接拒掉。**普通 HTTP 工具就能直接调用，不需要 `.proto` 文件。**
 2. **为什么给 `oha` / `hurl` 传 `h2c://10.55.19.120:9999/...` 会报 `http2 error`？**
    - 被弃用的是 **HTTP/1.1 协议版本**（告警码 `OMF-W1009`），**不是 `http://` 这个 URL 前缀**。
-   - 按 HTTP/2 标准（RFC 9113），明文 HTTP/2（`h2c`）的 URL scheme 依然是 **`http://`**；`h2c://`、`h3://`、`quic://` 只是 `one-more-ffmpeg` 自己的命令行简写。
-   - 因此用 `oha`、`hurl`、`curl` 测 `h2c` 时，地址必须写 **`http://10.55.19.120:9999/...`**，再通过开关（如 `--http2` / `--http2-prior-knowledge`）强制走明文 HTTP/2。
+   - 按 HTTP/2 标准（RFC 9113），明文 HTTP/2（`h2c`）的 URL scheme 依然是 **`http://`**；`v1.4.4` 已将规范前缀统一为 **`https://`**、**`quic://`** 与 **`http://`**，并在 `--ready-file` 与 `Ping` 中直接提供 `http_url`（旧别名 `h2c://` / `h3://` / `h2://` 自动归一化并提示 `OMF-W1010`）。
+   - 因此用 `oha`、`hurl`、`curl` 测 `h2c` 时，地址直接写 **`http://10.55.19.120:9999/...`**；若服务端用 `--listen http://0.0.0.0:9999 --insecure-http`（不加 `--disable-http1`），既支持 `curl --http2` 通过 RFC 7540 `Upgrade: h2c` 自动原地升级为 `h2c`，也继续兼容纯 HTTP/1.1 工具！
 3. **为什么有些工具连不上 `h2c://` 端口？**
    像 **Restish、Resterm、Postman** 默认走标准 HTTP 客户端，**不支持明文 `h2c`**，对 `http://` 只会发 HTTP/1.1。如果你的服务端启动时用了严格 `h2c://` 或 `--disable-http1`，这些工具就会连不上——此时把服务端改成 **`https://`**（一行 `--tls-self-signed` 即可），所有工具就能自动走 **TLS 1.3 + HTTP/2（`h2`）**。
 
@@ -25,11 +25,11 @@
 
 | 模式 | 服务端启动写法（`10.55.19.120`） | 实际线协议 | 适用场景 | 第三方 HTTP 工具兼容性 |
 |---|---|---|---|---|
-| **内网严格 `h2c`** | `--listen h2c://0.0.0.0:9999 --insecure-http` | 纯明文 HTTP/2（拒 HTTP/1.1） | 内网调试、Wireshark 明文抓包、压测 | 需支持 h2c 的工具（`Hurl`、`oha`、带 nghttp2 的 `curl`、`one-more-ffmpeg client`） |
+| **内网严格 `h2c`** | `--listen http://0.0.0.0:9999 --insecure-http --disable-http1` | 纯明文 HTTP/2（拒 HTTP/1.1） | 内网调试、Wireshark 明文抓包、压测 | 需支持 h2c 的工具（`Hurl`、`oha`、带 nghttp2 的 `curl`、`one-more-ffmpeg client`） |
 | **跨机 TLS 1.3（推荐）** | `--listen https://10.55.19.120:9999 --tls-self-signed --tls-ca-out ./omf-ca.pem --disable-http1` | TLS 1.3 上同时提供 **HTTP/3 (QUIC)** 与 **HTTP/2 (`h2`)** | 跨机器部署、生产/准生产、所有工具通用 | **全兼容**：`Hurl`、`oha`、`Restish`、`Resterm`、`Postman` 全走 `h2`；`one-more-ffmpeg client` 自动走 `h3` |
-| **严格 QUIC/HTTP/3** | `--listen h3://10.55.19.120:9999 --tls-self-signed`（或 `quic://`） | 仅 UDP QUIC HTTP/3 | 弱网/高丢包测试 | `one-more-ffmpeg client`、支持 `--http3-only` 的新版 `curl` |
+| **严格 QUIC/HTTP/3** | `--listen quic://10.55.19.120:9999 --tls-self-signed`（旧别名 `h3://` 自动归一化） | 仅 UDP QUIC HTTP/3 | 弱网/高丢包测试 | `one-more-ffmpeg client`、支持 `--http3-only` 的新版 `curl` |
 | **本机 IPC（免端口）** | `--listen local`（默认） | Named Pipe / Unix Socket (`0600`) + `h2c` | 本机伴生进程（如桌面端） | `one-more-ffmpeg client`、`pkg/rpcclient`、Linux 下 `curl --unix-socket` |
-| **明文兼容模式（已弃用）** | `--listen http://0.0.0.0:9999 --insecure-http`（不加 `--disable-http1`） | `h2c` 优先，兼容 HTTP/1.1 | 临时兼容不支持 h2c 的工具 | 全部工具可连，但 HTTP/1.1 请求会收到 `OMF-W1009` 与 `Deprecation: true` 弃用头 |
+| **明文兼容 + 自动升级** | `--listen http://0.0.0.0:9999 --insecure-http`（不加 `--disable-http1`） | `h2c` 优先 + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换，保留 HTTP/1.1 | 兼顾 `curl --http2` 自动升 `h2c` 与 Postman 等 HTTP/1.1 工具 | 全工具可连；纯 HTTP/1.1 请求会收到 `OMF-W1009` 与 `Upgrade: h2c` 提示头 |
 
 > **安全提醒**：跨机器或非本机监听时，强烈建议开启 `--auth-token <你的密钥>`（或设置环境变量 `OMF_RPC_TOKEN`）。开启后，所有 `/omf.v2.Service/*` 请求都必须携带 `Authorization: Bearer <你的密钥>`；仅 `GET /healthz` 保持免鉴权供探活使用。
 
@@ -53,7 +53,7 @@
 | **Restish**（`2.3.0`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | ✅（`-c cbor -o json` 自动解码！） | ✅（`-o ndjson`） | **查看 CBOR 解码后的可读结构**、日常命令行交互 |
 | **Resterm**（`1.20.0`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | 仅原始字节 | ✅ | 终端 TUI 管理 `.http` 请求集 + 无界面批跑 |
 | **Postman**（`v11+`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | 仅原始字节 | ✅（以文本展示） | 图形化界面点点点、团队共享 Collection |
-| **`one-more-ffmpeg client`**（`v1.4.3`） | ✅ `h2c://` | ✅ `https://` | ✅ `https://` / `h3://` | ✅ `--rpc-codec cbor` | ✅ `--stream` | **全协议参考客户端**（唯一覆盖全部协议 + IPC） |
+| **`one-more-ffmpeg client`**（`v1.4.4`） | ✅ `http://`（默认 `h2c`） | ✅ `https://` | ✅ `https://` / `quic://` | ✅ `--rpc-codec cbor` | ✅ `--stream` | **全协议参考客户端**（唯一覆盖全部协议 + IPC） |
 | **`curl`** | ⚠️ 需带 nghttp2 构建（Win11 自带版不支持） | ⚠️ 同左 | 需 HTTP/3 构建 | ✅（配合 `Format-Hex` / `xxd`） | ✅ `-N` | Linux/macOS 终端快速一行探活 |
 
 ---
@@ -68,8 +68,9 @@
 
 ```bash
 one-more-ffmpeg serve \
-  --listen h2c://0.0.0.0:9999 \
+  --listen http://0.0.0.0:9999 \
   --insecure-http \
+  --disable-http1 \
   --auth-token OpenEuler
 ```
 
@@ -430,23 +431,23 @@ resterm run -k -r Ping -H omf.http
 
 ---
 
-### 4.6 对照参考：`one-more-ffmpeg client`（支持 `h3://` QUIC）与 `curl`
+### 4.6 对照参考：`one-more-ffmpeg client`（支持 `quic://`）与 `curl`
 
 #### `one-more-ffmpeg client`（全协议唯一通杀，含实测 HTTP/3 QUIC）
 
 ```bash
 export OMF_RPC_TOKEN=OpenEuler   # Windows PowerShell: $env:OMF_RPC_TOKEN = "OpenEuler"
 
-# 模式 A：严格 h2c（可切换 json / cbor / ndjson）
-one-more-ffmpeg client --endpoint h2c://10.55.19.120:9999 --rpc-codec json ping
-one-more-ffmpeg client --endpoint h2c://10.55.19.120:9999 --rpc-codec cbor ping
-one-more-ffmpeg client --endpoint h2c://10.55.19.120:9999 --rpc-codec ndjson ping
+# 模式 A：明文 http://（默认自动协商 h2c，可切换 json / cbor / ndjson）
+one-more-ffmpeg client --endpoint http://10.55.19.120:9999 --rpc-codec json ping
+one-more-ffmpeg client --endpoint http://10.55.19.120:9999 --rpc-codec cbor ping
+one-more-ffmpeg client --endpoint http://10.55.19.120:9999 --rpc-codec ndjson ping
 
 # 模式 B：TLS 1.3 自动协商 QUIC HTTP/3（实测返回 http: h3！）
 one-more-ffmpeg client --endpoint https://10.55.19.120:9999 --tls-ca ./omf-ca.pem --rpc-codec cbor ping
 
 # 调任意强类型接口
-one-more-ffmpeg client --endpoint h2c://10.55.19.120:9999 call CapabilitiesList --params '{"kind":"encoders","match":"264","limit":3}'
+one-more-ffmpeg client --endpoint http://10.55.19.120:9999 call CapabilitiesList --params '{"kind":"encoders","match":"264","limit":3}'
 ```
 
 #### 标准 `curl`（Linux / macOS，或 Windows 下带 nghttp2 的 curl）

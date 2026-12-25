@@ -666,6 +666,23 @@
 
 ---
 
+## v1.4.4 — 统一 RPC 前缀、零弃用 RFC 7540 `Upgrade: h2c` 自动升级与全栈 `x86-64-v2 + AVX` 强制 SIMD
+
+### 遇到的艰难与问题
+1. **`golang.org/x/net/http2/h2c` 与 `x/net/http2.Server` 全员已被标记 `Deprecated`**：想实现“客户端发起的 HTTP/1.1 请求自动转换为 `h2c`”，翻开 `go doc` 一看——`x/net/http2/h2c` 和 `x/net/http2.ServeConnOpts` 都已弃用，而 Go 1.27 标准库 `net/http` `SetUnencryptedHTTP2(true)` 原生只认 Prior-Knowledge 魔数 `PRI * HTTP/2.0`，不处理 RFC 7540 §3.2 的 `Upgrade: h2c` 握手。
+2. **老牌 SIMD 仓库很多已经停更，且 Go 没有 `GOAMD64=v2+avx` 档位**：核查 `minio/sha256-simd` 与 `minio/simdjson-go` 发现最后发版都停在 2023 年；而 Go 编译器 `GOAMD64` 只有 `v1`/`v2`/`v3`/`v4` 四档，想精确守住 `x86-64-v2 + AVX`（不误杀仅含 AVX 的 Sandy/Ivy Bridge，同时绝不允许无 AVX 老 CPU 编译或启动），必须把编译门禁、启动期 `init()` 检测和热路径向量内核拆得清清楚楚。
+3. **Go 1.27 `GOEXPERIMENT=simd`（`simd/archsimd`）在 AMD64 与 ARM64 上方法集有细微差异**：`amd64` 上 `Mask8x16` 有 `ToBits()`，而 `arm64` 上需通过 `Masked()` + `Store()` 落地，交叉编译一眼就揪出差异。
+
+### 怎么修的
+- **零弃用包落地 RFC 7540 HTTP/1.1 → `h2c` 自动升级（`internal/rpc/server_h2c_upgrade.go`）**：基于 Go 1.27 原生 `net/http` + 未弃用的 `golang.org/x/net/http2/hpack`，通过共享 `chanListener` + `prefixConn` 将带 `Upgrade: h2c` / `HTTP2-Settings` 的 HTTP/1.1 连接在回复 `101 Switching Protocols` 后无缝合成 Stream 1 并交由原生 `SetUnencryptedHTTP2(true)` 服务端处理；纯 HTTP/1.1 请求继续保留兼容并附带 `OMF-W1009` + `Upgrade: h2c` 提示头。
+- **统一 RPC 端点前缀与 `http_url`**：规范前缀收敛为 `https://`、`quic://`、`http://`，`ReadyInfo` / `PingResult` 输出 Postman/浏览器可直接读取的 `http_url`，旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并输出 `OMF-W1010`。
+- **全栈 `x86-64-v2 + AVX` + `GOEXPERIMENT=simd` + 活跃库 + Plan 9 汇编**：新增零内部依赖的 `internal/infra/simd`（编译强制 `GOAMD64=v2` + `GOEXPERIMENT=simd`，启动期 `init()` 与 `pkg/rpcclient` 硬阻断缺 AVX/v2 的 CPU），组合 Go 1.27 `simd/archsimd`（AMD64 AVX/AVX2 + ARM64 NEON）、Plan 9 SSE4.2/AVX 汇编（`CRC32Q`、`POPCNTQ`、`VPCMPEQB`/`VPMOVMSKB`）与持续维护的 `bytedance/sonic v1.16.0` 接入缓存、能力解析、NDJSON 校验、MCP 消毒与 `doctor`。
+
+### 想骂 / 看啥不爽
+- **Go 1.27 把 `x/net/http2/h2c` 全家标 `Deprecated` 了，结果 `net/http` 自己还没把 RFC 7540 `Upgrade: h2c` 收进标准库！** 还好靠 `prefixConn` + `hpack` + Go 1.27 原生 `SetUnencryptedHTTP2(true)` 优雅接通，一行弃用 API 都没碰。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

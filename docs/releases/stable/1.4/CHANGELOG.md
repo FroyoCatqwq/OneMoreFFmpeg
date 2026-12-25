@@ -2,6 +2,30 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.4] — 2026-12-25
+
+`v1.4.4` 统一 RPC 协议前缀、HTTP/1.1 → `h2c` 自动升级与全栈 `x86-64-v2 + AVX` 强制 SIMD 正式版：将对外 Connect-RPC v2 网络前缀统一收敛为 Postman/浏览器友好的标准 **`https://`**、严格 QUIC **`quic://`** 与明文 **`http://`**（旧 `h3://`/`h2://`/`h2c://` 保留为自动归一化并输出 `OMF-W1010` 的弃用别名），新增基于 Go 1.27 原生 `net/http`（零弃用依赖）的 **RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换**（同时保留纯 HTTP/1.1 兼容与 `OMF-W1009` 告警）；全面强制 **`x86-64-v2 + AVX`** 编译与启动硬门禁（ARM64 保持 `GOARM64=v8.0` + NEON），并开启 Go `1.27.5` 原生 **`GOEXPERIMENT=simd`（`simd/archsimd`）**、精简 Plan 9 SSE4.2/AVX 汇编内核与持续维护的 **`bytedance/sonic v1.16.0`** SIMD JSON 引擎加速热路径。
+
+### Added
+
+- **全栈强制 `x86-64-v2 + AVX` + Go 1.27 `GOEXPERIMENT=simd` + 活跃 SIMD 库与汇编内核（`internal/infra/simd`）**：
+  - **双重硬门禁（编译期 + 启动期）**：`internal/infra/simd` 与 `pkg/rpcclient` 均在 `amd64` 上通过 `//go:build amd64 && !amd64.v2` 编译期硬拒绝 `GOAMD64=v1`，在内部构建中通过 `//go:build !goexperiment.simd` 强制开启 Go 1.27 `GOEXPERIMENT=simd`；进程 `init()` 启动期与 `platform.CheckRuntimeBaseline()` 强制校验 `x86-64-v2`（SSE3/SSSE3/SSE4.1/SSE4.2/POPCNT/CMPXCHG16B）+ **`AVX`（含 OSXSAVE）**，不满足的 CPU 无法编译且无法启动（ARM64 维持 `GOARM64=v8.0` + NEON）；
+  - **三层 SIMD 向量加速内核**：
+    - Go 1.27 原生 `simd/archsimd`（AMD64 128-bit AVX / 256-bit AVX2 与 ARM64 NEON 向量内建：`CountByte`、`ToLowerASCII`、`IndexByte`、`HasControlOrNewline`）；
+    - 精简 Plan 9 SSE4.2 + AVX（纯 VEX-128）汇编内核（`internal/infra/simd/kernels_amd64.s`：`crc32cSSE42`、`popcountWordsSSE42`、`hasControlBytesAVX`、`indexByteAVX`）；
+    - 引入活跃维护的 **`github.com/bytedance/sonic v1.16.0`** 加速 L2 `.json.zst` 能力/探针缓存编解码与 NDJSON 流帧结构预校验（保持对外契约 100% 遵循 Go 1.27 `encoding/json/v2`），与 `klauspost/cpuid/v2`、`klauspost/compress` 及标准库硬件 SHA-256 协同；
+  - 真实接入热路径：`internal/infra/cache`、`internal/feature/capabilities`、`internal/core/contractv2`、`internal/mcp` 与 `internal/feature/doctor`（新增 `simd_acceleration` 检查项并增强 `platform_baseline` 输出 `x86-64-v2+avx`）。
+- **RFC 7540 HTTP/1.1 → `h2c` 自动协议升级（`internal/rpc/server_h2c_upgrade.go`）**：
+  - 零弃用包实现（不使用已弃用的 `golang.org/x/net/http2/h2c` 或 `x/net/http2.Server`），基于 Go 1.27 `net/http` 原生 `SetUnencryptedHTTP2(true)` 与 `golang.org/x/net/http2/hpack`，自动将带 `Connection: Upgrade, HTTP2-Settings` + `Upgrade: h2c` 的 HTTP/1.1 请求（如 `curl --http2 http://...`）原地回 `101 Switching Protocols` 并无缝转交 `h2c` 处理；
+  - 纯 HTTP/1.1 请求（无 Upgrade 头，如 Postman / `curl --http1.1`）继续保留支持，返回 `OMF-W1009` 弃用告警与 `Upgrade: h2c` / `X-OMF-H2C-Upgrade: supported` 升级提示头；`ReadyInfo` 与 `PingResult` 新增 `h2c_upgrade` 标识。
+- **统一 RPC 端点前缀与 Postman/浏览器友好 `http_url` 字段**：
+  - 规范网络前缀统一为 **`https://`**（TLS 1.3 H3+H2）、**`quic://`**（严格 QUIC/HTTP/3）与 **`http://`**（明文默认 `h2c` + HTTP/1.1 自动升级）；`ReadyInfo`、`PingResult` 与启动日志统一输出规范化 `endpoint` 及标准 **`http_url`**（加密端点恒为 `https://host:port`，明文端点恒为 `http://host:port`），Postman/浏览器/curl 可直接读取使用；
+  - 新增警告码 **`OMF-W1010`**（`DEPRECATED_RPC_PREFIX`），旧前缀 `h3://`（→ `quic://`）、`h2://`（→ `https://`）、`h2c://`（→ `http://`，保留严格 `h2c` 语义）自动归一化并向 `stderr` 输出迁移提示。
+
+### Changed & Fixed
+
+- **CI、GoReleaser 与容器构建全量同步**：`.goreleaser.yaml`、`Dockerfile` 与 `.github/workflows/{e2e,release,docs-pages}.yml` 统一启用 `GOAMD64=v2` + `GOEXPERIMENT=simd`，全量同步第三方许可清单（`THIRD_PARTY_NOTICES.md`、`third_party/licenses/github.com_bytedance_sonic.txt`）及所有中文手册、CLI 参考与 man 手册页。
+
 ## [1.4.3] — 2026-12-24
 
 `v1.4.3` Connect-RPC v2 框架扩容与 MCP 全能力对齐正式版：将 Connect-RPC v2 服务端与零内部依赖公开 SDK `pkg/rpcclient` 从 11 个扩展至 **17 个强类型接口**（补齐全部能力查询/检查/实时校验接口与完整参数透传），新增常量时间 **Bearer Token 鉴权（`--auth-token` / `OMF_RPC_TOKEN`）**、**`X-Request-Id`** 链路追踪与 `PingResult.HTTPProtocol` 协议回传，同时将 **MCP stdio 只读服务端从 7 个对齐扩展至 12 个严格只读工具**并加固输入校验与模糊测试。

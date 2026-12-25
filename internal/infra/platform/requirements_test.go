@@ -16,44 +16,49 @@ func TestEvaluateBaseline(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name: "linux amd64 v2 glibc 2.28 accepted",
-			info: BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 2, LibcKind: "glibc", GlibcVersion: "2.28"},
+			name: "linux amd64 v2+avx glibc 2.28 accepted",
+			info: BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 2, HasAVX: true, LibcKind: "glibc", GlibcVersion: "2.28"},
 		},
 		{
-			name: "linux amd64 v3 glibc 2.39 accepted",
-			info: BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 3, LibcKind: "glibc", GlibcVersion: "2.39"},
+			name: "linux amd64 v3+avx glibc 2.39 accepted",
+			info: BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 3, HasAVX: true, LibcKind: "glibc", GlibcVersion: "2.39"},
+		},
+		{
+			name:    "linux amd64 v2 without AVX rejected",
+			info:    BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 2, HasAVX: false, LibcKind: "glibc", GlibcVersion: "2.39"},
+			wantErr: "x86-64-v2 + AVX",
 		},
 		{
 			name:    "linux amd64 v1 rejected",
-			info:    BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 1, LibcKind: "glibc", GlibcVersion: "2.39"},
+			info:    BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 1, HasAVX: false, LibcKind: "glibc", GlibcVersion: "2.39"},
 			wantErr: "x86-64-v2",
 		},
 		{
 			name:    "linux glibc 2.27 rejected",
-			info:    BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 2, LibcKind: "glibc", GlibcVersion: "2.27"},
+			info:    BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 2, HasAVX: true, LibcKind: "glibc", GlibcVersion: "2.27"},
 			wantErr: "glibc >= 2.28",
 		},
 		{
 			name:    "linux musl rejected",
-			info:    BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 2, LibcKind: "musl"},
+			info:    BaselineInfo{OS: "linux", Arch: "amd64", X64Level: 2, HasAVX: true, LibcKind: "musl"},
 			wantErr: "musl",
 		},
 		{
 			name: "windows 10 1809 build 17763 accepted",
-			info: BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 2, WindowsMajor: 10, WindowsMinor: 0, WindowsBuild: 17763},
+			info: BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 2, HasAVX: true, WindowsMajor: 10, WindowsMinor: 0, WindowsBuild: 17763},
 		},
 		{
 			name: "windows 11 build 26100 accepted",
-			info: BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 3, WindowsMajor: 10, WindowsMinor: 0, WindowsBuild: 26100},
+			info: BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 3, HasAVX: true, WindowsMajor: 10, WindowsMinor: 0, WindowsBuild: 26100},
 		},
 		{
 			name:    "windows 10 1803 build 17134 rejected",
-			info:    BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 2, WindowsMajor: 10, WindowsMinor: 0, WindowsBuild: 17134},
+			info:    BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 2, HasAVX: true, WindowsMajor: 10, WindowsMinor: 0, WindowsBuild: 17134},
 			wantErr: "17763",
 		},
 		{
 			name:    "windows 7 rejected",
-			info:    BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 2, WindowsMajor: 6, WindowsMinor: 1, WindowsBuild: 7601},
+			info:    BaselineInfo{OS: "windows", Arch: "amd64", X64Level: 2, HasAVX: true, WindowsMajor: 6, WindowsMinor: 1, WindowsBuild: 7601},
 			wantErr: "17763",
 		},
 		{
