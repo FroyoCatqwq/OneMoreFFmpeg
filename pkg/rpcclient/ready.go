@@ -27,6 +27,36 @@ func WaitReadyFile(ctx context.Context, path string) (ReadyInfo, error) {
 	}
 }
 
+// NewFromReadyFile waits for readyPath written by `one-more-ffmpeg serve`,
+// parses its canonical endpoint, automatically pins ReadyInfo.TLSFingerprint
+// when no explicit CAFile/TLSConfig/InsecureSkipVerify was supplied, and
+// constructs a ready-to-use *Client.
+func NewFromReadyFile(ctx context.Context, readyPath string, baseCfg Config) (*Client, ReadyInfo, error) {
+	info, err := WaitReadyFile(ctx, readyPath)
+	if err != nil {
+		return nil, ReadyInfo{}, err
+	}
+	ep, err := ParseEndpoint(info.Endpoint, "")
+	if err != nil {
+		return nil, info, fmt.Errorf("parse ready-file endpoint %q: %w", info.Endpoint, err)
+	}
+	cfg := baseCfg
+	cfg.Endpoint = ep
+	if ep.Kind == TransportHTTPS &&
+		cfg.CAFile == "" &&
+		cfg.TLSConfig == nil &&
+		!cfg.InsecureSkipVerify &&
+		cfg.ExpectedTLSFingerprint == "" &&
+		info.TLSFingerprint != "" {
+		cfg.ExpectedTLSFingerprint = info.TLSFingerprint
+	}
+	cl, err := New(cfg)
+	if err != nil {
+		return nil, info, err
+	}
+	return cl, info, nil
+}
+
 func tryReadReadyFile(path string) (ReadyInfo, bool) {
 	// #nosec G304 -- caller-specified --ready-file path for managed serve lifecycle
 	raw, err := os.ReadFile(path)

@@ -21,6 +21,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/fsatomic"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
 
@@ -311,6 +312,8 @@ func (s *Server) writeReadyFile(bound string) error {
 		DeprecatedProtocols: deprecatedProtocolsFor(protos),
 		H2CUpgrade:          s.supportsH2CUpgrade(),
 		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		Features:            s.serverFeatures(protos),
+		SIMDBaseline:        simd.ActiveProfile().Baseline,
 		AuthRequired:        s.cfg.AuthToken != "",
 		TLSFingerprint:      fp,
 		PID:                 os.Getpid(),

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"os"
 	"strings"
 	"time"
 
@@ -83,7 +84,7 @@ func generateSelfSignedTLS13Cert(bindAddr string) (tls.Certificate, []byte, erro
 			CommonName:   "OneMoreFFmpeg Local TLS 1.3",
 			Organization: []string{"OneMoreFFmpeg"},
 		},
-		NotBefore:             now.Add(-5 * time.Minute),
+		NotBefore:             now.Add(-24 * time.Hour),
 		NotAfter:              now.Add(7 * 24 * time.Hour),
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment | x509.KeyUsageCertSign,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
@@ -98,9 +99,24 @@ func generateSelfSignedTLS13Cert(bindAddr string) (tls.Certificate, []byte, erro
 
 	if host, _, splitErr := net.SplitHostPort(bindAddr); splitErr == nil {
 		host = strings.TrimSpace(host)
-		if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() {
-			tmpl.IPAddresses = append(tmpl.IPAddresses, ip)
-		} else if host != "" && host != "localhost" && ip == nil {
+		ip := net.ParseIP(host)
+		switch {
+		case ip != nil && !ip.IsUnspecified():
+			tmpl.IPAddresses = appendUniqueIP(tmpl.IPAddresses, ip)
+		case host == "" || (ip != nil && ip.IsUnspecified()):
+			// Wildcard bind (0.0.0.0 / ::): include host LAN/interface IPs and hostname
+			// so remote LAN clients verifying with --tls-ca match the server's reachable address.
+			if addrs, aErr := net.InterfaceAddrs(); aErr == nil {
+				for _, addr := range addrs {
+					if ipNet, ok := addr.(*net.IPNet); ok && ipNet.IP != nil && !ipNet.IP.IsUnspecified() && !ipNet.IP.IsLinkLocalMulticast() {
+						tmpl.IPAddresses = appendUniqueIP(tmpl.IPAddresses, ipNet.IP)
+					}
+				}
+			}
+			if hn, hErr := os.Hostname(); hErr == nil && strings.TrimSpace(hn) != "" && hn != "localhost" {
+				tmpl.DNSNames = append(tmpl.DNSNames, strings.TrimSpace(hn))
+			}
+		case host != "localhost":
 			tmpl.DNSNames = append(tmpl.DNSNames, host)
 		}
 	}
@@ -121,4 +137,19 @@ func generateSelfSignedTLS13Cert(bindAddr string) (tls.Certificate, []byte, erro
 		return tls.Certificate{}, nil, err
 	}
 	return cert, certPEM, nil
+}
+
+func appendUniqueIP(list []net.IP, candidate net.IP) []net.IP {
+	if candidate == nil {
+		return list
+	}
+	if v4 := candidate.To4(); v4 != nil {
+		candidate = v4
+	}
+	for _, existing := range list {
+		if existing.Equal(candidate) {
+			return list
+		}
+	}
+	return append(list, candidate)
 }

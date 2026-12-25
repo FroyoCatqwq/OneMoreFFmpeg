@@ -12,6 +12,7 @@ import (
 	"iter"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -21,27 +22,32 @@ import (
 	"github.com/failsafe-go/failsafe-go/retrypolicy"
 )
 
-var _ API = (*Client)(nil)
+var (
+	_ API         = (*Client)(nil)
+	_ TypedCaller = (*Client)(nil)
+)
 
 // Config configures a Connect-RPC v2 Client.
 type Config struct {
-	Endpoint           Endpoint
-	Timeout            time.Duration
-	Codec              string // "json" (default), "cbor", or "ndjson"
-	TLSConfig          *tls.Config
-	CAFile             string
-	InsecureSkipVerify bool
-	DisableHTTP3       bool
-	DisableHTTP2       bool
-	DisableHTTP1       bool
-	AuthToken          string                      // optional Bearer token sent via Authorization header
-	Headers            map[string]string           // optional extra HTTP headers sent on every request
-	OnDeprecation      func(proto, warning string) // optional callback invoked when server returns deprecation headers
-	MaxRetries         int                         // transient transport retry count for unary RPCs (0 = disabled)
-	RetryDelay         time.Duration               // base backoff delay when MaxRetries > 0
-	MaxRetryDelay      time.Duration               // max backoff delay when MaxRetries > 0
-	HTTPClient         *http.Client                // optional custom HTTP client (overrides default transport)
-	ConnectTransport   connect.Transport
+	Endpoint               Endpoint
+	Timeout                time.Duration
+	Codec                  string // "json" (default), "cbor", or "ndjson"
+	TLSConfig              *tls.Config
+	CAFile                 string
+	ExpectedTLSFingerprint string // optional SHA-256 leaf cert pin (matches ReadyInfo.TLSFingerprint)
+	InsecureSkipVerify     bool
+	DisableHTTP3           bool
+	DisableHTTP2           bool
+	DisableHTTP1           bool
+	AuthToken              string                                         // optional Bearer token sent via Authorization header
+	Headers                map[string]string                              // optional extra HTTP headers sent on every request
+	OnDeprecation          func(proto, warning string)                    // optional callback invoked when server returns HTTP/1.1 deprecation headers (OMF-W1009)
+	OnDeprecatedPrefix     func(prefix, canonicalEndpoint, notice string) // optional callback invoked when Endpoint was parsed from a deprecated alias (OMF-W1010)
+	MaxRetries             int                                            // transient transport retry count for unary RPCs (0 = disabled)
+	RetryDelay             time.Duration                                  // base backoff delay when MaxRetries > 0
+	MaxRetryDelay          time.Duration                                  // max backoff delay when MaxRetries > 0
+	HTTPClient             *http.Client                                   // optional custom HTTP client (overrides default transport)
+	ConnectTransport       connect.Transport
 }
 
 // Client calls a OneMoreFFmpeg Connect-RPC v2 server over local IPC (Named Pipe / UDS),
@@ -53,6 +59,8 @@ type Client struct {
 	headerRT    *headerRoundTripper
 	connect     *connect.Client
 	retryPolicy retrypolicy.RetryPolicy[any]
+	capsMu      sync.RWMutex
+	caps        *ServerCapabilities
 }
 
 type transientTransportError struct {
@@ -85,13 +93,14 @@ func New(cfg Config) (*Client, error) {
 		if hc == nil {
 			var err error
 			hc, fb, err = NewHTTPClientWithOptions(cfg.Endpoint, TransportOptions{
-				Timeout:            timeout,
-				TLSConfig:          cfg.TLSConfig,
-				CAFile:             cfg.CAFile,
-				InsecureSkipVerify: cfg.InsecureSkipVerify,
-				DisableHTTP3:       cfg.DisableHTTP3,
-				DisableHTTP2:       cfg.DisableHTTP2,
-				DisableHTTP1:       cfg.DisableHTTP1,
+				Timeout:                timeout,
+				TLSConfig:              cfg.TLSConfig,
+				CAFile:                 cfg.CAFile,
+				ExpectedTLSFingerprint: cfg.ExpectedTLSFingerprint,
+				InsecureSkipVerify:     cfg.InsecureSkipVerify,
+				DisableHTTP3:           cfg.DisableHTTP3,
+				DisableHTTP2:           cfg.DisableHTTP2,
+				DisableHTTP1:           cfg.DisableHTTP1,
 			})
 			if err != nil {
 				return nil, err
@@ -133,6 +142,10 @@ func New(cfg Config) (*Client, error) {
 				return ok
 			}).
 			Build()
+	}
+
+	if cfg.OnDeprecatedPrefix != nil && cfg.Endpoint.DeprecatedPrefix != "" {
+		cfg.OnDeprecatedPrefix(cfg.Endpoint.DeprecatedPrefix, cfg.Endpoint.CanonicalEndpoint(), cfg.Endpoint.DeprecationNotice())
 	}
 
 	return &Client{

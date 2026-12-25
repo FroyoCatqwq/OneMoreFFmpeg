@@ -101,6 +101,8 @@ type ReadyInfo struct {
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
 	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
 	Codecs              []string      `json:"codecs,omitempty"`
+	Features            []string      `json:"features,omitempty"`
+	SIMDBaseline        string        `json:"simd_baseline,omitempty"`
 	AuthRequired        bool          `json:"auth_required,omitempty"`
 	TLSFingerprint      string        `json:"tls_sha256,omitempty"`
 	PID                 int           `json:"pid"`
@@ -123,6 +125,8 @@ type PingResult struct {
 	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
 	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
 	Codecs              []string      `json:"codecs,omitempty"`
+	Features            []string      `json:"features,omitempty"`
+	SIMDBaseline        string        `json:"simd_baseline,omitempty"`
 	AuthRequired        bool          `json:"auth_required,omitempty"`
 	HTTPProtocol        string        `json:"http_protocol,omitempty"`
 	ServerTime          string        `json:"server_time"`
@@ -267,6 +271,31 @@ type API interface {
 	StreamCaller
 	NegotiatedProtocol() string
 	Close()
+}
+
+// TypedCaller exposes the full decoupled Connect-RPC v2 surface (17 procedures,
+// raw NDJSON streaming, and dynamic capability discovery) so external consumers
+// can depend on a small stable interface that adapts across OMF server versions.
+type TypedCaller interface {
+	API
+	Endpoint() Endpoint
+	DiscoverCapabilities(ctx context.Context) (*ServerCapabilities, error)
+	RefreshCapabilities(ctx context.Context) (*ServerCapabilities, error)
+	SupportsMethod(ctx context.Context, nameOrProcedure string) (bool, error)
+	SupportsFeature(ctx context.Context, feature string) (bool, error)
+	StreamRawNDJSON(ctx context.Context, method string, params any) iter.Seq2[[]byte, error]
+	Version(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
+	Hardware(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
+	Detect(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
+	Doctor(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
+	Validate(ctx context.Context, p ValidateParams) (*ExecResult, error)
+	CapabilitiesList(ctx context.Context, p CapabilitiesListParams) (*ExecResult, error)
+	CapabilitiesTopic(ctx context.Context, p CapabilitiesTopicParams) (*ExecResult, error)
+	CapabilitiesCommonArgs(ctx context.Context, p CapabilitiesCommonArgsParams) (*ExecResult, error)
+	CapabilitiesInspect(ctx context.Context, p CapabilitiesInspectParams) (*ExecResult, error)
+	CapabilitiesBatch(ctx context.Context, p CapabilitiesBatchParams) (*ExecResult, error)
+	CapabilitiesCheckArgs(ctx context.Context, p CapabilitiesCheckArgsParams) (*ExecResult, error)
+	Preflight(ctx context.Context, p PreflightParams) (*ExecResult, error)
 }
 
 // CallTyped invokes a Connect-RPC v2 procedure and decodes its result into T.

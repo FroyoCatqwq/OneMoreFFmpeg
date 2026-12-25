@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect/v2/connectgzip"
 	"connectrpc.com/connect/v2/connecthttp"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/simd"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
 
@@ -132,10 +133,14 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 
 		reqID := resolveRequestID(r)
 		w.Header().Set("X-Request-Id", reqID)
+		w.Header().Set("X-OMF-Protocol-Version", ProtocolVersion)
+		if ver := s.cfg.Version.Version; ver != "" {
+			w.Header().Set("X-OMF-Server-Version", ver)
+		}
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id")
-		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-OMF-H2C-Upgrade, Upgrade, X-Request-Id")
+		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-OMF-H2C-Upgrade, X-OMF-Protocol-Version, X-OMF-Server-Version, Upgrade, X-Request-Id")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -158,6 +163,25 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	_ = json.MarshalWrite(w, s.pingPayload(r.Proto))
 }
 
+func (s *Server) serverFeatures(protos []string) []string {
+	feats := []string{
+		"typed-rpc-v2",
+		"raw-ndjson",
+		"unified-prefixes",
+		"cbor-raw",
+		"ndjson-codec",
+		"bearer-auth",
+		"simd-baseline",
+	}
+	if s.supportsH2CUpgrade() {
+		feats = append(feats, "h2c-upgrade")
+	}
+	if slices.Contains(protos, "h3") {
+		feats = append(feats, "http3")
+	}
+	return feats
+}
+
 func (s *Server) pingPayload(httpProto string) PingResult {
 	s.stateMu.RLock()
 	bound := s.boundEndpoint
@@ -177,6 +201,8 @@ func (s *Server) pingPayload(httpProto string) PingResult {
 		DeprecatedProtocols: deprecatedProtocolsFor(protos),
 		H2CUpgrade:          s.supportsH2CUpgrade(),
 		Codecs:              []string{rpcclient.CodecJSON, rpcclient.CodecCBOR, rpcclient.CodecNDJSON},
+		Features:            s.serverFeatures(protos),
+		SIMDBaseline:        simd.ActiveProfile().Baseline,
 		AuthRequired:        s.cfg.AuthToken != "",
 		HTTPProtocol:        httpProto,
 		ServerTime:          time.Now().UTC().Format(time.RFC3339),

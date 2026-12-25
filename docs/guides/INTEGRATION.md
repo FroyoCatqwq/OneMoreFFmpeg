@@ -78,4 +78,4 @@ update --output-format json --detail full                                   # 5.
 - **核心端点与 SDK**：
   - `GET /healthz`：免鉴权健康检查、协议清单与 `auth_required` 状态。
   - `POST /omf.v2.Service/*`：17 个 Connect-RPC v2 Procedure（15 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`/`Doctor`/`Validate`/`CapabilitiesList`/`CapabilitiesTopic`/`CapabilitiesCommonArgs`/`CapabilitiesInspect`/`CapabilitiesBatch`/`CapabilitiesCheckArgs`/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`）。
-  - 公开 Go 客户端包 `pkg/rpcclient` 内置 `WaitReadyFile`、泛型 `DecodeData[T]` / `DecodeEnvelope[T]` / `DecodeStreamFrame`、`StreamRawNDJSON`、`AuthToken` 与 `OnDeprecation` 回调。
+  - 公开 Go 客户端包 `pkg/rpcclient`（零 `internal/` 依赖）内置 `TypedCaller` 解耦接口、`WaitReadyFile` / `NewFromReadyFile`、`DiscoverCapabilities` / `SupportsMethod` / `SupportsFeature` 动态版本适配、`ExpectedTLSFingerprint` SHA-256 证书指纹固定、泛型 `DecodeData[T]` / `DecodeEnvelope[T]` / `DecodeStreamFrame`、`StreamRawNDJSON`、`AuthToken`、`OnDeprecation`（`OMF-W1009`）与 `OnDeprecatedPrefix`（`OMF-W1010`）回调。

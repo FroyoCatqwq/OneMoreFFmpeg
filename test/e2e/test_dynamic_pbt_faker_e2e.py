@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -17,9 +18,13 @@ pytestmark = [pytest.mark.e2e]
 @pytest.fixture(scope="module")
 def live_cli_tree() -> dict:
     """Dynamically extract the live CLI command tree from Go source via omf-docgen."""
+    env = os.environ.copy()
+    env.setdefault("GOAMD64", "v2")
+    env.setdefault("GOEXPERIMENT", "simd")
     proc = subprocess.run(
         ["go", "run", "./cmd/omf-docgen", "-mode", "cli-tree"],
         cwd=str(ROOT),
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",

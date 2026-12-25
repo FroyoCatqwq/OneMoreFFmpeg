@@ -417,7 +417,10 @@ one-more-ffmpeg serve \
   "http_url": "https://127.0.0.1:9455",
   "protocols": ["h3", "h2", "http/1.1"],
   "deprecated_protocols": ["http/1.1"],
+  "h2c_upgrade": false,
   "codecs": ["json", "cbor", "ndjson"],
+  "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "bearer-auth", "simd-baseline", "http3"],
+  "simd_baseline": "x86-64-v2+avx",
   "http_protocol": "h3",
   "server_time": "2026-12-25T08:05:12Z"
 }
@@ -698,14 +701,19 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// 2. 构建 Connect-RPC v2 客户端（TLS 1.3 + H3->H2 自动回退 + 禁用已弃用 HTTP/1.1 + CBOR/NDJSON + 瞬断重试）
+	// 2. 构建 Connect-RPC v2 客户端（TLS 1.3 + H3->H2 自动回退 + 证书指纹固定 + 动态能力发现 + CBOR/NDJSON + 瞬断重试）
+	//    也可用 rpcclient.NewFromReadyFile(ctx, "/tmp/omf-ready.json", rpcclient.Config{Codec: rpcclient.CodecCBOR}) 自动读取端点与 tls_sha256！
 	client, err := rpcclient.New(rpcclient.Config{
-		Endpoint:      ep,
-		Timeout:       15 * time.Second,
-		Codec:         rpcclient.CodecCBOR, // 可选 rpcclient.CodecJSON（默认）、rpcclient.CodecCBOR 或 rpcclient.CodecNDJSON
-		CAFile:        "./omf-ca.pem",      // 生产使用系统根证书时留空即可
-		DisableHTTP1:  true,                // 禁用已弃用的 HTTP/1.1 回退
-		MaxRetries:    2,                   // 仅对传输层瞬断 / CodeUnavailable 做指数退避重试
+		Endpoint:               ep,
+		Timeout:                15 * time.Second,
+		Codec:                  rpcclient.CodecCBOR, // 可选 rpcclient.CodecJSON（默认）、rpcclient.CodecCBOR 或 rpcclient.CodecNDJSON
+		CAFile:                 "./omf-ca.pem",      // 生产使用系统根证书时留空；或直接传 ExpectedTLSFingerprint 做 SHA-256 TOFU 固定
+		ExpectedTLSFingerprint: "",                  // 可选：填 ReadyInfo.TLSFingerprint，无需分发 CA 文件即可防中间人攻击
+		DisableHTTP1:           true,                // 禁用已弃用的 HTTP/1.1 回退
+		OnDeprecatedPrefix: func(raw, canonical, warning string) {
+			log.Printf("OMF-W1010: %s -> %s (%s)", raw, canonical, warning)
+		},
+		MaxRetries:    2, // 仅对传输层瞬断 / CodeUnavailable 做指数退避重试
 		RetryDelay:    50 * time.Millisecond,
 		MaxRetryDelay: 400 * time.Millisecond,
 	})
@@ -717,13 +725,13 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	// 3. Ping 并查看最终协商协议（"h3" / "h2" / "h2c" / "pipe" / "unix"；"http/1.1" 已弃用）
-	pong, err := client.Ping(ctx)
+	// 3. 动态发现服务端能力与 SIMD 基线（面向未来版本解耦：不硬编码方法或特性列表）
+	caps, err := client.DiscoverCapabilities(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("connected: version=%s negotiated=%s codecs=%v\n",
-		pong.Version, client.NegotiatedProtocol(), pong.Codecs)
+	fmt.Printf("connected: version=%s negotiated=%s simd=%s features=%v hasCheckArgs=%v\n",
+		caps.Version, client.NegotiatedProtocol(), caps.SIMDBaseline, caps.Features, caps.HasMethod("CapabilitiesCheckArgs"))
 
 	// 4. 强类型 Unary 调用（Hardware / CapabilitiesList / Preflight / Exec）
 	hw, err := client.Hardware(ctx, rpcclient.SimpleQueryParams{Detail: "standard"})

@@ -18,13 +18,16 @@
 - **RFC 7540 HTTP/1.1 → `h2c` 自动协议升级（`internal/rpc/server_h2c_upgrade.go`）**：
   - 零弃用包实现（不使用已弃用的 `golang.org/x/net/http2/h2c` 或 `x/net/http2.Server`），基于 Go 1.27 `net/http` 原生 `SetUnencryptedHTTP2(true)` 与 `golang.org/x/net/http2/hpack`，自动将带 `Connection: Upgrade, HTTP2-Settings` + `Upgrade: h2c` 的 HTTP/1.1 请求（如 `curl --http2 http://...`）原地回 `101 Switching Protocols` 并无缝转交 `h2c` 处理；
   - 纯 HTTP/1.1 请求（无 Upgrade 头，如 Postman / `curl --http1.1`）继续保留支持，返回 `OMF-W1009` 弃用告警与 `Upgrade: h2c` / `X-OMF-H2C-Upgrade: supported` 升级提示头；`ReadyInfo` 与 `PingResult` 新增 `h2c_upgrade` 标识。
-- **统一 RPC 端点前缀与 Postman/浏览器友好 `http_url` 字段**：
-  - 规范网络前缀统一为 **`https://`**（TLS 1.3 H3+H2）、**`quic://`**（严格 QUIC/HTTP/3）与 **`http://`**（明文默认 `h2c` + HTTP/1.1 自动升级）；`ReadyInfo`、`PingResult` 与启动日志统一输出规范化 `endpoint` 及标准 **`http_url`**（加密端点恒为 `https://host:port`，明文端点恒为 `http://host:port`），Postman/浏览器/curl 可直接读取使用；
-  - 新增警告码 **`OMF-W1010`**（`DEPRECATED_RPC_PREFIX`），旧前缀 `h3://`（→ `quic://`）、`h2://`（→ `https://`）、`h2c://`（→ `http://`，保留严格 `h2c` 语义）自动归一化并向 `stderr` 输出迁移提示。
+- **统一 RPC 端点前缀、解耦客户端能力发现、TLS 指纹固定与 MCP 只读资源**：
+  - 规范网络前缀统一为 **`https://`**（TLS 1.3 H3+H2）、**`quic://`**（严格 QUIC/HTTP/3）与 **`http://`**（明文默认 `h2c` + HTTP/1.1 自动升级）；`ReadyInfo`、`PingResult` 与启动日志统一输出规范化 `endpoint`、标准 **`http_url`**（加密端点恒为 `https://host:port`，明文端点恒为 `http://host:port`）、**`features`** 能力标签清单与 **`simd_baseline`**，HTTP 响应与 CORS 透出 `X-OMF-Protocol-Version` 与 `X-OMF-Server-Version`；
+  - 新增警告码 **`OMF-W1010`**（`DEPRECATED_RPC_PREFIX`），旧前缀 `h3://`（→ `quic://`）、`h2://`（→ `https://`）、`h2c://`（→ `http://`，保留严格 `h2c` 语义）自动归一化并向 `stderr`（及 `Config.OnDeprecatedPrefix` 回调）输出迁移提示；
+  - 零内部依赖 SDK **`pkg/rpcclient`** 升级解耦能力：新增 `TypedCaller` 接口、`DiscoverCapabilities` / `RefreshCapabilities` / `SupportsMethod` / `SupportsFeature` 动态版本自适配、`NewFromReadyFile` 一键拉起并自动固定证书指纹，以及基于 `tls.Config.VerifyConnection`（覆盖 TLS 1.3 会话复用）的 **`ExpectedTLSFingerprint`** 常量时间 SHA-256 证书指纹固定；
+  - MCP stdio 只读服务端在 12 个只读工具基础上新增 **3 个只读 MCP Resources**（`omf://server/info`、`omf://hardware/profile`、`omf://doctor/status`）。
 
 ### Changed & Fixed
 
-- **CI、GoReleaser 与容器构建全量同步**：`.goreleaser.yaml`、`Dockerfile` 与 `.github/workflows/{e2e,release,docs-pages}.yml` 统一启用 `GOAMD64=v2` + `GOEXPERIMENT=simd`，全量同步第三方许可清单（`THIRD_PARTY_NOTICES.md`、`third_party/licenses/github.com_bytedance_sonic.txt`）及所有中文手册、CLI 参考与 man 手册页。
+- **跨机局域网自签 TLS 修复（`internal/rpc/server_tls.go`）**：将 `--tls-self-signed` 证书 `NotBefore` 宽容窗口由 `-5m` 扩展至 `-24h`（解决 Windows/Linux 虚拟机 RTC 时钟偏差导致的 X.509 时间校验失败），并在通配符绑定（`0.0.0.0` / `::`）时自动将宿主机局域网网卡 IP 与 `os.Hostname()` 写入证书 SAN。
+- **E2E 独立环境与 CI/构建全量同步**：修复 `test/e2e/test_dynamic_pbt_faker_e2e.py` 在未激活 `mise` 环境直接跑 `pytest` 时自动注入 `GOAMD64=v2` + `GOEXPERIMENT=simd`；`.goreleaser.yaml`、`Dockerfile` 与 `.github/workflows/{e2e,release,docs-pages}.yml` 统一启用 `GOAMD64=v2` + `GOEXPERIMENT=simd`，全量同步第三方许可清单（`THIRD_PARTY_NOTICES.md`、`third_party/licenses/github.com_bytedance_sonic.txt`）及所有中文手册、CLI 参考与 man 手册页。
 
 ## [1.4.3] — 2026-12-24
 

@@ -1,8 +1,11 @@
 package rpcclient
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"strings"
@@ -34,6 +37,24 @@ func buildClientTLSConfig(opts TransportOptions) (*tls.Config, error) {
 	if opts.InsecureSkipVerify {
 		cfg.InsecureSkipVerify = true //nolint:gosec // Explicit caller opt-in (--tls-insecure-skip-verify) for local self-signed testing.
 	}
+	if pin := normalizeTLSFingerprint(opts.ExpectedTLSFingerprint); pin != "" {
+		// Pin the leaf certificate SHA-256 fingerprint (TOFU / ReadyInfo.TLSFingerprint)
+		// via VerifyConnection (which also covers resumed TLS 1.3 sessions) using
+		// constant-time comparison so self-signed LAN servers can be verified
+		// without copying a CA file or disabling certificate validation.
+		cfg.InsecureSkipVerify = true //nolint:gosec // Custom VerifyConnection enforces exact SHA-256 leaf cert pinning below.
+		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 {
+				return fmt.Errorf("TLS server presented no certificate for fingerprint pinning")
+			}
+			sum := sha256.Sum256(cs.PeerCertificates[0].Raw)
+			got := hex.EncodeToString(sum[:])
+			if subtle.ConstantTimeCompare([]byte(got), []byte(pin)) != 1 {
+				return fmt.Errorf("TLS certificate SHA-256 fingerprint mismatch: got %s, expected %s", got, pin)
+			}
+			return nil
+		}
+	}
 	if caFile := strings.TrimSpace(opts.CAFile); caFile != "" {
 		// #nosec G304 -- loads user-configured TLS CA certificate for RPC client
 		pemBytes, err := os.ReadFile(caFile)
@@ -53,6 +74,13 @@ func buildClientTLSConfig(opts TransportOptions) (*tls.Config, error) {
 		cfg.RootCAs = pool
 	}
 	return cfg, nil
+}
+
+func normalizeTLSFingerprint(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	s = strings.TrimPrefix(s, "sha256:")
+	s = strings.ReplaceAll(s, ":", "")
+	return s
 }
 
 func isEnvHTTP3Disabled() bool {

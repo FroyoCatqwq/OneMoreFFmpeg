@@ -30,13 +30,14 @@ func init() {
 
 // TransportOptions configures TLS 1.3, QUIC/HTTP/3, HTTP/2, h2c, and deprecated HTTP/1.1 fallback.
 type TransportOptions struct {
-	Timeout            time.Duration
-	TLSConfig          *tls.Config
-	CAFile             string
-	InsecureSkipVerify bool
-	DisableHTTP3       bool
-	DisableHTTP2       bool
-	DisableHTTP1       bool
+	Timeout                time.Duration
+	TLSConfig              *tls.Config
+	CAFile                 string
+	ExpectedTLSFingerprint string
+	InsecureSkipVerify     bool
+	DisableHTTP3           bool
+	DisableHTTP2           bool
+	DisableHTTP1           bool
 }
 
 // FallbackRoundTripper implements automatic protocol selection:

@@ -71,7 +71,9 @@ one-more-ffmpeg --output-format json client \
 
 ## 3. 接入 AI 代理（MCP Stdio：`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 通过标准输入输出（stdio）暴露 **12 个严格只读工具**，绝不修改本机文件或 PATH：
+`one-more-ffmpeg mcp serve` 通过标准输入输出（stdio）暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**，绝不修改本机文件或 PATH：
+
+**12 个只读工具**：
 
 - `ffmpeg_version`（OneMoreFFmpeg 版本与运行平台信息）
 - `ffmpeg_detect`（发现本机 FFmpeg，支持 `no_cache` 实时探测）
@@ -85,6 +87,12 @@ one-more-ffmpeg --output-format json client \
 - `ffmpeg_capabilities_batch`（单次并发批量查询最多 32 项能力）
 - `ffmpeg_capabilities_check_args`（FFmpeg 命令行静态 + 短链 + 可选 `verify_decode` 诊断）
 - `ffmpeg_preflight`（短链实测预检，零参数默认 `scope="auto"`）
+
+**3 个只读资源（Resources）**：
+
+- `omf://server/info`（服务端版本、Go 工具链、`simd_baseline` 与 12 工具元数据）
+- `omf://hardware/profile`（主机 CPU/SIMD、GPU 与加速运行时紧凑画像）
+- `omf://doctor/status`（环境与安装健康诊断快照）
 
 ### 在 Claude Desktop / Cursor / MCP 客户端中配置
 
