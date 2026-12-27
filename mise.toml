@@ -140,6 +140,7 @@ description = "Regenerate CLI reference, man page, JSON Schema docs, and Cog emb
 run = """
 go run ./cmd/omf-docgen --mode markdown --out docs/reference/CLI_REFERENCE.md
 go run ./cmd/omf-docgen --mode man --out docs/reference/man/one-more-ffmpeg.generated.1
+go run ./cmd/omf-docgen --mode man --out docs/reference/man/one-more-ffmpeg.1
 uv run --python 3.15 --with-requirements docs/requirements-docs.txt jsonschema-markdown docs/reference/schemas/contract.schema.json > docs/reference/schemas/CONTRACT_SCHEMA.md
 uv run --python 3.15 --with-requirements docs/requirements-docs.txt cog -r docs/reference/AUTOGEN_SUMMARY.md
 """

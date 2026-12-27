@@ -40,6 +40,8 @@ func WhereCommandKey(command string, data any) string {
 		return "capabilities inspect"
 	case model.CapabilityBatchData:
 		return "capabilities batch"
+	case model.CapabilityProfileData:
+		return "capabilities profile"
 	default:
 		return command
 	}

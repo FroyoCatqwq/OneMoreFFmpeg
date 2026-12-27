@@ -1,6 +1,6 @@
 # 网络通信与 Connect-RPC v2 详细指南（实验性）
 
-> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.5`**）。
+> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.11`**）。
 > Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 自动回退，严格 `h3://`/`quic://`）、明文 `h2c://`、JSON/CBOR/NDJSON 三线编码、原始 `Accept: application/x-ndjson` 直出流以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段。
 > **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
 > **安全提示**：支持通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权（跨机/内网暴露时强烈建议同时开启 TLS 1.3 + Bearer Token；切勿直接将明文或未鉴权端口暴露至公网）。
@@ -513,7 +513,7 @@ one-more-ffmpeg serve \
 
 #### 6.6.1 `CapabilitiesOptions`、`CapabilitiesProfile`、`CapabilitiesCommonArgs` 与 `CapabilitiesBatch`
 
-- **`CapabilitiesOptions`（`CapabilitiesOptionsParams`）**：`level`（`"basic"` / `"long"` / `"full"`，默认 `"long"`）、`match` 及通用目标/缓存/分页参数。
+- **`CapabilitiesOptions`（`CapabilitiesOptionsParams`）**：`scope`（`"basic"` / `"long"` / `"full"`，默认 `"long"`）、`match` 及通用目标/缓存参数（`installation_id`/`dir`/`ffmpeg`/`detail`/`where`/`refresh`/`no_cache`）。
 - **`CapabilitiesProfile`（`CapabilitiesProfileParams`）**：无需业务必填参数，单次聚合返回 FFmpeg `installation_id`、`fingerprint`、版本、15 类能力计数、`hwaccels`、硬件可用标记与样例（`compact` 档位亦保留 `installation_id` 与 `fingerprint`）。
 - **`CapabilitiesCommonArgs`（`CapabilitiesCommonArgsParams`）**：`arg` 与 `scope_topic`（可选）；`scope_topic` 支持 6 命名空间裸名消歧（`encoder` / `decoder` / `filter` / `muxer` / `demuxer` / `protocol`）与双命名空间自动合并（如 `mp4` 合并 `muxer+demuxer`），传 `scope_topic` 时可留空 `arg` 列出该作用域全部参数，且零全局 `-h full` 噪声泄漏，结构化返回 `scope_topic` 与 `matched_scopes`。
 - **`CapabilitiesBatch`（`CapabilitiesBatchParams`）**：单次最多并发执行 32 项查询（`queries`/`lists`/`topics`/`options`/`common_args`/`inspect`/`all`），支持 `count_only: true` 使列表项仅返回计数而不展开明细行。

@@ -2,7 +2,9 @@ package capabilities
 
 import (
 	"context"
+	stderrors "errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -87,6 +89,13 @@ func (c *Collector) ResolveScopeTopics(ctx context.Context, opts Options, rawSco
 		})
 	}
 	_ = group.Wait()
+
+	if err := ctx.Err(); err != nil {
+		if stderrors.Is(err, context.DeadlineExceeded) {
+			return nil, apperrors.New(apperrors.E1006, "scope resolution timed out").WithCause(err.Error())
+		}
+		return nil, apperrors.New(apperrors.E9004, "context canceled").WithCause(err.Error())
+	}
 
 	var resolved []string
 	for _, topic := range matched {
@@ -200,6 +209,7 @@ func (c *Collector) collectScopedAllOptions(ctx context.Context, opts Options, s
 	}
 
 	out := baseHelp
+	out.Capabilities = slices.Clone(baseHelp.Capabilities)
 	out.Topic = primaryScope
 	out.ScopeTopic = primaryScope
 	out.MatchedScopes = matchedScopes

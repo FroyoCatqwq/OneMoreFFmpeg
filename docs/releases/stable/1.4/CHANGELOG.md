@@ -2,6 +2,50 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.11] — 2026-12-27
+
+`v1.4.11` 能力结构化、RPC/MCP 扩容与全仓 25 项深度审计加固正式版（累积涵盖 `v1.4.6`–`v1.4.11` 全部功能与三阶段安全/并发/契约/依赖加固）：新增单次聚合 **`capabilities profile`**、**`capabilities common-args` 裸名 6 命名空间消歧与双命名空间自动合并**、**`capabilities batch --count-only`**、**服务端默认目标选择器（`--default-*` / `OMF_DEFAULT_*`）**、**`pkg/rpcclient` 智能局域网直连代理与分页元信息解包**、**结构化能力分类与 `usable` 状态**；将 Connect-RPC v2 扩展至 **19 个强类型 Procedure**、只读 MCP 工具扩展至 **14 个**；完成全仓 52/52 包深度代码审计并分三版（`v1.4.9` / `v1.4.10` / `v1.4.11`）彻底修复全部 25 项安全、并发、资源泄漏与契约漂移问题，同步将 Go、Python、Robot Framework 与文档依赖全部升级至最新版本。
+
+### Added（`v1.4.6`–`v1.4.8` 功能总览）
+
+- **结构化能力分类、属性解析与可用性状态（`v1.4.6`）**：
+  - `capabilities` 统一硬件分类（`hardware` / `software` / `none`）与三态 `hwaccel`（`true` / `false` / `null`），`--flags` 新增 `Hardware` / `Software`（含 `hw`/`sw`/`cpu`）过滤；
+  - `pixel_formats`、`sample_formats`、`channel_layouts` 输出机器可读结构化 `attributes` 与人类可读 `explained` 字段，并同步至 `contract_v2.cddl`；
+  - `detect` / `validate` 与 `InstallationView` 统一新增 `usable` 布尔字段（`healthy`/`degraded` 为 `true`，`unusable`/`unknown` 为 `false`）。
+- **服务端默认目标、智能局域网代理与 SDK 增强（`v1.4.7`）**：
+  - `serve` 与 `mcp serve`（stdio + Streamable HTTP）新增服务端默认 FFmpeg 目标标志 `--default-ffmpeg` / `--default-dir` / `--default-installation-id` / `--default-from-env`（对应环境变量 `OMF_DEFAULT_*`），单请求显式参数始终优先于服务端默认目标，消除多 FFmpeg 主机上省略目标参数时的 `OMF-E7001`；
+  - `pkg/rpcclient` 新增默认 **`SmartProxyFromEnvironment`**（环回、RFC 1918 私网、IPv6 ULA、Link-Local、Tailscale CGNAT `100.64.0.0/10` 及 `.local`/`.ts.net` 自动直连，公网域名实时读取环境变量代理；代理生效时自动绕开 UDP HTTP/3 与明文 `h2c`）；新增 **`DecodeDataWithMeta[T]`** 同时解包载荷与顶层 `Cursor`/`Detail`/`Warnings`，`CapabilityListView` 双写 `next_cursor`；`PreflightParams.Codecs` 升级为 `StringList`（规范序列化为字符串数组，反序列化兼容旧逗号字符串）。
+- **Scoped `common-args` 消歧、`CapabilitiesProfile`/`CapabilitiesOptions`（19 RPC / 14 MCP）与 `batch --count-only`（`v1.4.8`）**：
+  - 新增 **`capabilities profile`**（19 项 RPC 新增 `CapabilitiesProfile` + `CapabilitiesOptions`；14 项 MCP 新增 `ffmpeg_capabilities_profile` + `ffmpeg_capabilities_options`），单次调用返回 FFmpeg 版本、`installation_id`、`fingerprint`、15 类能力计数、`hwaccels` 及硬件编码器/解码器/滤镜可用标记与样例；`compact` 档位亦保留 `installation_id` 与 `fingerprint`；
+  - **`capabilities common-args` 作用域增强**：`--help-topic` / `scope_topic` 支持裸组件名 6 命名空间并发消歧（`encoder` / `decoder` / `filter` / `format` / `protocol` / `bsf`）、多命名空间自动合并（如 `flv`/`mp4`）与扩展名别名回退，传 `scope_topic` 时可留空 `arg` 列出该作用域全部参数，严格隔离全局 `-h full` 噪声；
+  - **`capabilities batch` 新增 `--count-only` / `count_only`**，列表项仅返回 `count` 与 `hardware_count` 而不展开明细行。
+
+### Fixed & Hardened（`v1.4.9`–`v1.4.11` 全仓审计 25 项加固）
+
+- **安全沙箱、ZIP 并发解压、系统覆盖与原生句柄加固（`v1.4.9`）**：
+  - `checkargs` 实测沙箱新增拦截 UNC 路径（`\\`/`//`）、`smb://`、`cifs://`、`pipe:`、DASH 写文件参数（`-init_seg_name` / `-media_seg_name`）及滤镜读本地文件操作符（`subtitles=` / `ass=` / `lut3d=`），`probe.go` 在 `os.Stat` 前二次守卫防 Windows NTLM 泄漏；
+  - 修复 `install/system_overwrite.go` 将事务日志误写入复数目录 `"journals"`（应为单数 `"journal"`）、上下文取消误报 `OMF-E7006`（应为 `OMF-E9004`）、回滚未清理本次新写入二进制以及未拒绝同名目录覆盖的缺陷；
+  - 加固 `archive/zip.go`：Phase 1 拒绝重复与大小写碰撞条目并延后目录创建确保被拒归档零残留；引入 `atomicBudgetReader` 在解压途中实时强制全局字节预算与取消（消除 4× Zip-Bomb 放大），并为并发进度回调加锁与 256 KiB 节流；
+  - 修复 Windows `preflight/input/smb_windows.go` `NetUseEnum` 0 条目/错误分支泄漏 `NetApiBuffer`、`hardware/probe_windows.go` `D3DKMTQueryAdapterInfo` 补齐 `runtime.KeepAlive`、`infra/lock/lock.go` `TryLock` 失败分支补 `fl.Close()`。
+- **RPC / MCP / SDK / HTTP/3 与 Transport 生命周期加固（`v1.4.10`）**：
+  - 修复 `rpc/server_h2c_upgrade.go` 在 HTTP/1.1 `Upgrade: h2c` 大包超限时耗尽 `r.Body` 回退导致下游损坏（现直接返回 `413`）、`Hijack()` 失败时完整还原 `r.Body`，以及停机时排空并关闭 `chanListener` 队列残留连接；
+  - `rpc/server.go` 将 `startIdleWatcher` 纳入 `serveWG` 消除停机竞态；`server_connect.go` `hasFlag` 遇 `--` 停止扫描；
+  - `pkg/rpcclient/ndjson_stream.go` 引入 `readBoundedNDJSONLine`（硬上限 `32 MiB`）防御无换行超大帧 OOM；修复 `buildServerCapabilities` 在 `ping == nil` 时提前解引用 panic；
+  - 修复 `cli/client.go` 显式 `--output-format text client ping`/`methods` 误输出 JSON 与 `client methods` 漏报 `OMF-W1009`，并将 `client_io.go` CBOR 编解码错误由 `OMF-E9002` 更正为 `OMF-E7006`；
+  - 修复默认 HTTP/3 下配置自定义 CA 时 `customurl/urlpolicy` 对 `directory` Provider 必报 `OMF-E7007`（新增 `http3FallbackTransport.BaseTransport()` 供解包克隆，同时补充 `Close()` 与 `failedHosts` 1024 上限）；`provider/github.Client`、`selfupdate/apply.go` 与 `netpolicy/mirror_*` 复用并正确释放 HTTP Transport。
+- **Capabilities 并发缓存、契约 v2 元数据、测试卫生与依赖全量升级（`v1.4.11`）**：
+  - `capabilities/common_args_scope.go`：`ResolveScopeTopics` 在 `group.Wait()` 后正确传播 `ctx` 取消/超时（`OMF-E9004` / `OMF-E1006`，不再误报 `OMF-E2005`）；
+  - `capabilities/help.go`：L1 缓存读取改为 `cloneHelpData` 完整防御克隆切片消除并发别名写竞争，`Found=false` 不再落盘写 L2 缓存；
+  - `capabilities/profile.go`：全部 15 类均失败时返回真实错误而非 `ok: true` 全 0 计数；`capabilities/batch.go` 指纹纳入 `CountOnly`；
+  - `contractv2/codec.go` `DecodeStream(FormatNDJSON)` 新增 `MaxNDJSONLineBytes = 32 MiB` 单帧上限；`render_meta.go` / `filter_meta.go` / `projection.go` 补齐 `capabilities profile`、`decode_status`/`decode_duration_ms` 与 `attributes` 元数据；
+  - 修复 `test/e2e/pbt_strategies.py` 键名 `"output"` → `"output-file"` 彻底根除测试在根目录遗留 `half-owner-reduce` 文件；修正 `RPC_AND_NETWORKING.md` 与 `RPC_CLIENT_TOOLS.md` 中 `CapabilitiesOptions` 参数名（`level` → `scope`）；同步更新并接入 `docs/reference/man/one-more-ffmpeg.1` 发布打包 Man 手册；
+  - **全栈依赖升级至最新**：Go 主模块 `urfave/cli/v3 v3.17.0`、`bitset v1.30.3`、`bytedance/gopkg v0.2.0`、`cloudwego/base64x v0.1.7`、`golang.org/x/arch v0.34.0`（同步 `THIRD_PARTY_NOTICES.md`）；`test/containers/go.mod` `dario.cat/mergo v1.1.0`；Python E2E `hypothesis>=6.179.0`、`nox>=2026.12.24`（`robotframework>=7.5.1` 已最新）；文档 `zensical>=0.1.8`；`scripts/check_deps_updates.py` 核验 0 项过期。
+
+### Verification
+
+- **Windows 11（x64）**：`gofmt` / `go vet` / `golangci-lint v2.16.0`（0 issues）/ `govulncheck v1.11.0`（0 vulnerabilities）/ `ruff`（0 issues）/ 全仓 52/52 包 `go test -count=1 ./...`（含 AST 边界 593 文件 + 代码健康度 367 文件 / 2,297 函数 + 229 测试文件红线 + 第三方许可一致校验）/ 无 `GOEXPERIMENT=simd` 的 `pkg/rpcclient` / 5 项核心 Fuzz / 四平台零 CGO 交叉编译（`windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`）/ 40 模块 Python Pytest（229 passed, 5 skipped, 0 failed，根目录零残留）/ Robot Framework（14/14 passed）/ `omf-docgen` + `cog --check` + `zensical 0.1.8 build --clean` 全部通过；
+- **WSL2 Arch Linux（`linux/amd64`）**：全仓 52/52 包 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态）、高并发加固包 `-race -count=3` 压测（`archive`、`contractv2`、`mcp`、`capabilities`、`rpc`、`pkg/rpcclient` 无 SIMD 均 0 竞态）、原生 Linux 二进制对接真实 FFmpeg `n9.1` 实测全部通过。
+
 ## [1.4.5] — 2026-12-26
 
 `v1.4.5` 纯只读 **MCP Streamable HTTP** 正式版：为 `one-more-ffmpeg mcp serve` 新增标准 **MCP Streamable HTTP** 网络传输（传入 `--listen` 时开启，不传时保持 100% 兼容的 stdio 模式），严格隔离、**绝不暴露 Connect-RPC 端点**（`serve` 命令亦默认关闭 `/mcp`），原生适配用户自建 `ngrok` / `frp` / Cloudflare Tunnel / Nginx 反向代理与局域网 TLS 1.3；同步将零内部依赖公开 Go 客户端包 `pkg/rpcclient` 对齐至 `v1.4.5`，并新增零基础 MCP Streamable HTTP 实战指南。

@@ -221,6 +221,36 @@ run all FFmpeg capability probes
 .PP
 \fB--refresh\fP: ignore existing capability cache (default: false)
 
+.SS profile
+return a lightweight aggregated build profile (version, fingerprint, all 15 list counts, hardware presence)
+
+.PP
+\fB--cache-dir\fP="": capability cache directory
+
+.PP
+\fB--dir\fP="": explicit FFmpeg trio directory or executable path
+
+.PP
+\fB--ffmpeg\fP="": explicit ffmpeg executable path (alternative to --dir)
+
+.PP
+\fB--installation-id\fP="": capabilities target installation id
+
+.PP
+\fB--no-common\fP: skip common directory discovery (default: false)
+
+.PP
+\fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
+
+.PP
+\fB--refresh\fP: ignore existing capability cache (default: false)
+
 .SS list
 query one capability list: formats|muxers|demuxers|devices|decoders|encoders|codecs|filters|hwaccels|protocols|bsfs|pixel_formats|channel_layouts|sample_formats|buildconf
 
@@ -330,7 +360,7 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 \fB--scope\fP="": common option scope: basic|long|full (default: long)
 
 .SS common-args
-query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
+query one FFmpeg argument, bracket list, or component scope (e.g. -bufsize, [-bufsize|-crf], or --help-topic libx264)
 
 .PP
 \fB--cache-dir\fP="": capability cache directory
@@ -403,6 +433,9 @@ run multiple capability queries in one command (lists, topics, options, common-a
 
 .PP
 \fB--common-args\fP="": common-args query expression (repeatable, e.g. -crf or [-bufsize|-crf])
+
+.PP
+\fB--count-only\fP: for list items, return only entry and hardware counts without individual rows (default: false)
 
 .PP
 \fB--dir\fP="": explicit FFmpeg trio directory or executable path
@@ -1611,6 +1644,18 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 \fB--auth-token\fP="": require Bearer token authentication on /omf.v2.Service/* (prefer env OMF_RPC_TOKEN to avoid shell history exposure)
 
 .PP
+\fB--default-dir\fP="": default directory containing FFmpeg used when a request omits target selectors (env: OMF_DEFAULT_DIR)
+
+.PP
+\fB--default-ffmpeg\fP="": default ffmpeg executable path used when a request omits target selectors (env: OMF_DEFAULT_FFMPEG)
+
+.PP
+\fB--default-from-env\fP: resolve default target from ONE_MORE_FFMPEG_DIR, FFMPEG_DIR, or managed current pointer when a request omits target selectors (env: OMF_DEFAULT_FROM_ENV) (default: false)
+
+.PP
+\fB--default-installation-id\fP="": default FFmpeg installation ID used when a request omits target selectors (env: OMF_DEFAULT_INSTALLATION_ID)
+
+.PP
 \fB--disable-http1\fP: disable deprecated HTTP/1.1 listener (serve HTTP/3 + HTTP/2 or h2c only) (default: false)
 
 .PP
@@ -1711,6 +1756,18 @@ Execute a OneMoreFFmpeg command on the server (pass args after --)
 
 .PP
 \fB--auth-token\fP="": require Bearer token authentication on MCP Streamable HTTP (prefer env OMF_MCP_TOKEN or OMF_RPC_TOKEN; requires --listen)
+
+.PP
+\fB--default-dir\fP="": default directory containing FFmpeg used when a request omits target selectors (env: OMF_DEFAULT_DIR)
+
+.PP
+\fB--default-ffmpeg\fP="": default ffmpeg executable path used when a request omits target selectors (env: OMF_DEFAULT_FFMPEG)
+
+.PP
+\fB--default-from-env\fP: resolve default target from ONE_MORE_FFMPEG_DIR, FFMPEG_DIR, or managed current pointer when a request omits target selectors (env: OMF_DEFAULT_FROM_ENV) (default: false)
+
+.PP
+\fB--default-installation-id\fP="": default FFmpeg installation ID used when a request omits target selectors (env: OMF_DEFAULT_INSTALLATION_ID)
 
 .PP
 \fB--disable-http1\fP: disable HTTP/1.1 listener on MCP HTTP server (requires --listen) (default: false)

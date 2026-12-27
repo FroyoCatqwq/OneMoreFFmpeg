@@ -135,7 +135,7 @@ func (c *Collector) CollectHelp(ctx context.Context, opts Options, topic string)
 		Warnings:                warnings,
 	}.Normalize()
 
-	if cacheDir != "" {
+	if cacheDir != "" && data.Found {
 		if warning := c.writeHelpCache(cacheDir, cacheKey, data); warning != nil {
 			data.Warnings = ensureWarning(data.Warnings, *warning)
 		}
@@ -166,9 +166,24 @@ func (c *Collector) readHelpCache(cacheDir, cacheKey, topic, fingerprint, instal
 	if cached.Schema != model.CapabilityHelpSchema || cached.Topic != topic || cached.Fingerprint != fingerprint || cached.InstallationID != installationID {
 		return model.CapabilityHelpData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability help cache is stale or corrupt", map[string]any{"dir": cacheDir})}
 	}
-	cached = cached.Normalize()
-	cached.Warnings = slices.Clone(cached.Warnings)
+	cached = cloneHelpData(cached.Normalize())
 	return cached, true, nil
+}
+
+func cloneHelpData(src model.CapabilityHelpData) model.CapabilityHelpData {
+	src.Capabilities = slices.Clone(src.Capabilities)
+	src.Options = slices.Clone(src.Options)
+	src.MatchedScopes = slices.Clone(src.MatchedScopes)
+	src.Queries = slices.Clone(src.Queries)
+	src.Aliases = slices.Clone(src.Aliases)
+	src.SupportedPixelFormats = slices.Clone(src.SupportedPixelFormats)
+	src.SupportedFramerates = slices.Clone(src.SupportedFramerates)
+	src.SupportedHWDevices = slices.Clone(src.SupportedHWDevices)
+	src.SupportedSampleRates = slices.Clone(src.SupportedSampleRates)
+	src.SupportedSampleFormats = slices.Clone(src.SupportedSampleFormats)
+	src.SupportedChannelLayouts = slices.Clone(src.SupportedChannelLayouts)
+	src.Warnings = slices.Clone(src.Warnings)
+	return src
 }
 
 func (c *Collector) writeHelpCache(cacheDir, cacheKey string, value model.CapabilityHelpData) *model.Warning {

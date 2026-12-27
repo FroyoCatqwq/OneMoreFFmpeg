@@ -102,7 +102,7 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 | 维度 | 实测数量 | 覆盖方式 |
 |---|---|---|
 | 根级全局参数 | 14 个 | 每次随机组合校验，且强制禁止子命令重复定义 |
-| 可见命令 / 子命令 | 57 个 | Go 遍历 `urfave/cli` 命令树；Python 实时解析 `omf-docgen -mode cli-tree` |
+| 可见命令 / 子命令 | 58 个 | Go 遍历 `urfave/cli` 命令树；Python 实时解析 `omf-docgen -mode cli-tree` |
 | 子命令参数槽位 | 485 个 | 按类型自动生成合法值 + 边界/混沌值 |
 | 总参数槽位覆盖率 | **499 / 499（100%）** | 新增任何命令或参数会自动纳入测试 |
 

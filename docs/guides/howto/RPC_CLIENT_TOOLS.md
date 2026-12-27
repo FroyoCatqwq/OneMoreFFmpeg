@@ -542,7 +542,7 @@ curl --http2-prior-knowledge -i -X POST \
 |---|---|---|---|
 | `CapabilitiesList` | 列出某类能力（编码器/解码器/滤镜/复用器/硬解等） | `kind`（如 `encoders`、`decoders`、`filters`、`formats`、`muxers`、`demuxers`、`hwaccels`、`pix-fmts`、`bsfs`、`protocols`、`codecs`、`devices`、`sample-fmts`、`layouts`、`buildconf`）、`match`（关键词）、`flags`（标志过滤，含 `Hardware`/`Software`） | `{"kind": "encoders", "match": "264", "limit": 5}` |
 | `CapabilitiesTopic` | 查单个编码器/滤镜/复用器的详细帮助参数 | **`topic`**（必填，如 `encoder=libx264`、`filter=scale`、`muxer=mp4`）、`match` | `{"topic": "encoder=libx264"}` |
-| `CapabilitiesOptions` | 查 `basic` / `long` / `full` 通用 FFmpeg CLI 选项清单 | `level`（可选：`basic` / `long` / `full`，默认 `long`）、`match` | `{"level": "basic", "match": "pix_fmt"}` |
+| `CapabilitiesOptions` | 查 `basic` / `long` / `full` 通用 FFmpeg CLI 选项清单 | `scope`（可选：`basic` / `long` / `full`，默认 `long`）、`match` | `{"scope": "basic", "match": "pix_fmt"}` |
 | `CapabilitiesProfile` | 单次聚合返回 FFmpeg 版本、指纹、15 类计数、硬件加速存在性与样例 | 仅公共参数（`installation_id`/`dir`/`ffmpeg`/`detail`/`refresh`/`no_cache`） | `{"detail": "compact"}` |
 | `CapabilitiesCommonArgs` | 查常用 FFmpeg 参数定义与别名（支持裸组件名消歧、双命名空间合并与空 `arg` 范围全量查询） | `arg`（如 `-crf`、`[-bufsize,-crf]`，传 `scope_topic` 时可留空）、`scope_topic`（如 `encoder=libx264` 或裸名 `libx264`/`mp4`） | `{"arg": "-crf", "scope_topic": "libx264"}` |
 | `CapabilitiesInspect` | 深度解析一组参数或滤镜链 | **`args`**（必填字符串数组） | `{"args": ["-c:v", "libx264", "-vf", "scale=1280:-2"]}` |

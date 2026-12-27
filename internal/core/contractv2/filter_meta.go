@@ -25,34 +25,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		if len(fields) < 2 {
 			return WhereGuide{}, false
 		}
-		if fields[1] == "check-args" || fields[1] == "check_args" {
-			return WhereGuide{
-				Fields: []string{"index", "command", "valid", "static_valid", "probe_status", "mode", "probe_duration_ms"},
-				Examples: []string{
-					`valid == false`,
-					`probe_status == 'failed'`,
-					`command contains 'libx264'`,
-					`probe_duration_ms > 0`,
-				},
-				Schema: map[string]any{
-					"index":             0,
-					"command":           "",
-					"valid":             false,
-					"static_valid":      false,
-					"probe_status":      "",
-					"mode":              "",
-					"probe_duration_ms": int64(0),
-				},
-			}, true
-		}
-		switch fields[1] {
-		case "list", "encoders", "decoders", "codecs", "filters", "formats",
-			"muxers", "demuxers", "devices", "hwaccels", "protocols", "bsfs",
-			"pix-fmts", "layouts", "sample-fmts", "buildconf":
-			return capabilityListWhereGuide(), true
-		default:
-			return WhereGuide{}, false
-		}
+		return capabilitiesWhereFieldGuide(fields[1])
 	}
 	switch fields[0] {
 	case "encoders", "decoders", "codecs", "filters", "formats",
@@ -194,9 +167,56 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 	}
 }
 
+func capabilitiesWhereFieldGuide(sub string) (WhereGuide, bool) {
+	switch sub {
+	case "profile":
+		return WhereGuide{
+			DocFields: []string{
+				"installation_id", "fingerprint", "version", "status", "usable",
+				"counts", "has_hw_encoders", "has_hw_decoders", "has_hw_filters",
+				"hwaccels", "kinds", "hw_encoders", "hw_decoders", "hw_filters",
+			},
+			Examples: []string{
+				`usable == true`,
+				`has_hw_encoders == true`,
+				`'cuda' in hwaccels`,
+				`counts.encoders > 0`,
+			},
+		}, true
+	case "check-args", "check_args":
+		return WhereGuide{
+			Fields: []string{"index", "command", "valid", "static_valid", "probe_status", "decode_status", "mode", "probe_duration_ms", "decode_duration_ms"},
+			Examples: []string{
+				`valid == false`,
+				`probe_status == 'failed'`,
+				`decode_status == 'failed'`,
+				`command contains 'libx264'`,
+				`probe_duration_ms > 0`,
+			},
+			Schema: map[string]any{
+				"index":              0,
+				"command":            "",
+				"valid":              false,
+				"static_valid":       false,
+				"probe_status":       "",
+				"decode_status":      "",
+				"mode":               "",
+				"probe_duration_ms":  int64(0),
+				"decode_duration_ms": int64(0),
+			},
+		}, true
+	case "list", "encoders", "decoders", "codecs", "filters", "formats",
+		"muxers", "demuxers", "devices", "hwaccels", "protocols", "bsfs",
+		"pix-fmts", "layouts", "sample-fmts", "buildconf":
+		return capabilityListWhereGuide(), true
+	default:
+		return WhereGuide{}, false
+	}
+}
+
 func capabilityListWhereGuide() WhereGuide {
 	return WhereGuide{
-		Fields: []string{"name", "kind", "media_type", "hardware", "hwaccel", "description", "explained", "flags", "raw_line"},
+		Fields: []string{"name", "kind", "media_type", "hardware", "hwaccel", "description", "explained", "attributes", "flags", "raw_line"},
 		Examples: []string{
 			`media_type == 'audio'`,
 			`media_type == 'video' && hwaccel == true`,
@@ -212,6 +232,7 @@ func capabilityListWhereGuide() WhereGuide {
 			"hwaccel":     any(nil),
 			"description": "",
 			"explained":   "",
+			"attributes":  any(nil),
 			"flags":       "",
 			"raw_line":    "",
 		},

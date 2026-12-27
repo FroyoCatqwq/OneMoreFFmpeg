@@ -65,8 +65,12 @@ func (c *Collector) CollectProfile(ctx context.Context, opts Options) (model.Cap
 
 	allCacheHit := true
 	anySuccess := false
+	var firstErr error
 	for _, res := range results {
 		if res.err != nil {
+			if firstErr == nil {
+				firstErr = res.err
+			}
 			allCacheHit = false
 			out.Kinds = append(out.Kinds, model.CapabilityKindSummary{
 				Kind:      res.kind,
@@ -108,6 +112,9 @@ func (c *Collector) CollectProfile(ctx context.Context, opts Options) (model.Cap
 			out.HasHWFilters = hwCount > 0
 			out.HWFilters = hwNames
 		}
+	}
+	if !anySuccess && firstErr != nil {
+		return model.CapabilityProfileData{}, firstErr
 	}
 	out.CacheHit = anySuccess && allCacheHit
 	return out.Normalize(), nil

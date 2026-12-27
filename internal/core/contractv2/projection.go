@@ -84,6 +84,7 @@ func (v CapabilityView) FilterEnv() map[string]any {
 		"hwaccel":     hwaccel,
 		"description": v.Description,
 		"explained":   v.Explained,
+		"attributes":  v.Attributes,
 		"flags":       v.Flags,
 		"raw_line":    v.RawLine,
 	}

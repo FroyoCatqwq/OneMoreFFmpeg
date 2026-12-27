@@ -1,5 +1,5 @@
 # OneMoreFFmpeg 文档自动化、静态站点与 CI 防漂移依赖（Python 3.15 + uv）
-zensical>=0.1.7
+zensical>=0.1.8
 cogapp>=3.6.1
 jsonschema-markdown>=2026.11.0
 sybil>=10.2.0

@@ -165,6 +165,7 @@ def safe_flag_value(
         "log-level": "info",
         "proxy": "http://127.0.0.1:1",
         "output": str(tmp_path / f"out_{fake_data.slug()}.json"),
+        "output-file": str(tmp_path / f"out_{fake_data.slug()}.json"),
         "dir": str(tmp_path / "dl") if cmd_key == "download" else str(fake_trio),
         "cache-dir": str(tmp_path / "cache"),
         "root": str(tmp_path / "root"),
@@ -216,6 +217,7 @@ def safe_flag_value(
         "where", "cursor", "github-mirror", "installation-id", "ffmpeg", "roots",
         "artifact", "release", "release-tag", "checksums-url", "license-hint",
         "input", "subtitle-format", "only", "flags", "match",
+        "default-ffmpeg", "default-dir", "default-installation-id",
     }:
         return None
     return fake_data.slug()

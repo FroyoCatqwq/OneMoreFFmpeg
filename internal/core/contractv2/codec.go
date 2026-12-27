@@ -24,6 +24,8 @@ const (
 	// MaxCBORInputBytes caps a single CBOR document decoded by Decode to guard
 	// against unbounded allocation from untrusted files or IPC frames.
 	MaxCBORInputBytes = 16 * 1024 * 1024
+	// MaxNDJSONLineBytes caps a single NDJSON stream frame decoded by DecodeStream.
+	MaxNDJSONLineBytes = 32 * 1024 * 1024
 )
 
 var (
@@ -160,7 +162,7 @@ func DecodeStream(r io.Reader, format WireFormat) iter.Seq2[StreamFrame, error] 
 		case FormatNDJSON:
 			br := bufio.NewReaderSize(r, 64*1024)
 			for {
-				line, err := br.ReadBytes('\n')
+				line, err := readBoundedNDJSONLine(br, MaxNDJSONLineBytes)
 				if err != nil && !errors.Is(err, io.EOF) {
 					yield(StreamFrame{}, fmt.Errorf("read ndjson stream: %w", err))
 					return
@@ -208,6 +210,21 @@ func DecodeStream(r io.Reader, format WireFormat) iter.Seq2[StreamFrame, error] 
 		default:
 			yield(StreamFrame{}, fmt.Errorf("DecodeStream requires streaming format, got %q", format))
 		}
+	}
+}
+
+func readBoundedNDJSONLine(br *bufio.Reader, maxBytes int) ([]byte, error) {
+	var line []byte
+	for {
+		frag, err := br.ReadSlice('\n')
+		if len(line)+len(frag) > maxBytes {
+			return nil, fmt.Errorf("ndjson frame exceeds maximum size (%d bytes)", maxBytes)
+		}
+		line = append(line, frag...)
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		return line, err
 	}
 }
 

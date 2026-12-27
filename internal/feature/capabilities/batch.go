@@ -332,17 +332,19 @@ func (c *Collector) CollectBatch(ctx context.Context, opts Options, specs []Batc
 		fingerprintParts = append(fingerprintParts, spec.Kind+":"+spec.Target)
 	}
 
+	fpSuffix := "batch-v1:" + strings.Join(fingerprintParts, "|") + ":" + batchOpts.Match + ":" + batchOpts.Flags
+	if batchOpts.CountOnly {
+		fpSuffix += ":count_only=1"
+	}
 	return model.CapabilityBatchData{
 		Schema:         model.CapabilityBatchSchema,
 		InstallationID: opts.Installation.ID,
-		Fingerprint: c.capabilityFingerprint(opts.Installation,
-			"batch-v1:"+strings.Join(fingerprintParts, "|")+":"+batchOpts.Match+":"+batchOpts.Flags,
-			nil, opts.CommandTimeout),
-		Total:     len(items),
-		Succeeded: succeeded,
-		Failed:    failed,
-		Items:     items,
-		Warnings:  warnings,
+		Fingerprint:    c.capabilityFingerprint(opts.Installation, fpSuffix, nil, opts.CommandTimeout),
+		Total:          len(items),
+		Succeeded:      succeeded,
+		Failed:         failed,
+		Items:          items,
+		Warnings:       warnings,
 	}.Normalize(), nil
 }
 
