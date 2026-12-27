@@ -30,8 +30,12 @@ func matchFilterFlagToken(entry model.CapabilityEntry, token string) bool {
 		}
 		return strings.Contains(lowerIO, lower)
 	}
-	// Readable filter I/O keywords (Video, Audio, Source, Sink, Dynamic).
+	// Readable filter I/O and hardware keywords (Video, Audio, Source, Sink, Dynamic, Hardware, Software).
 	switch lower {
+	case "hardware", "hw", "hwaccel":
+		return model.ClassifyCapabilityHardware("filters", entry.Name, entry.Flags) == model.HardwareClassHardware
+	case "software", "sw", "cpu":
+		return model.ClassifyCapabilityHardware("filters", entry.Name, entry.Flags) == model.HardwareClassSoftware
 	case "video", "v":
 		return strings.Contains(lowerIO, "video")
 	case "audio", "a":
@@ -92,8 +96,16 @@ func matchFormatFlagToken(entryFlags, token string) bool {
 }
 
 func matchProtocolFlagToken(entryFlags, token string) bool {
-	lower := strings.ToLower(token)
-	if flagPattern.MatchString(token) {
+	lower := strings.ToLower(strings.TrimSpace(token))
+	switch lower {
+	case "input", "in", "i":
+		return hasExactFlagItem(entryFlags, "Input")
+	case "output", "out", "o":
+		return hasExactFlagItem(entryFlags, "Output")
+	case "io", "oi", "both", "input+output":
+		return hasExactFlagItem(entryFlags, "Input") && hasExactFlagItem(entryFlags, "Output")
+	}
+	if len(token) <= 2 && isAllLettersIn(token, "IOio.") {
 		decoded := decodeCapabilityFlags("protocols", token)
 		if decoded != "" && decoded != token {
 			return matchDecodedAll(entryFlags, decoded)
@@ -138,8 +150,10 @@ func matchPixelFormatFlagToken(entry model.CapabilityEntry, token string) bool {
 		}
 	}
 	switch lower {
-	case "hw", "hardware":
-		return hasFlagLabel(entry.Flags, "hardware accelerated")
+	case "hw", "hardware", "hwaccel":
+		return model.ClassifyCapabilityHardware("pixel_formats", entry.Name, entry.Flags) == model.HardwareClassHardware
+	case "sw", "software", "cpu":
+		return model.ClassifyCapabilityHardware("pixel_formats", entry.Name, entry.Flags) == model.HardwareClassSoftware
 	case "palette", "paletted":
 		return hasFlagLabel(entry.Flags, "paletted")
 	}
@@ -183,7 +197,7 @@ func matchPixelFormatFlagToken(entry model.CapabilityEntry, token string) bool {
 func matchSampleFormatFlagToken(entry model.CapabilityEntry, token string) bool {
 	lower := strings.ToLower(token)
 	depth := strings.TrimSpace(entry.Description)
-	explained := strings.ToLower(explainSampleFormat(entry.Name, depth))
+	explained := strings.ToLower(model.ExplainSampleFormat(entry.Name, depth))
 
 	if num, ok := strings.CutSuffix(lower, "bit"); ok && isDigits(num) {
 		return depth == num
@@ -218,7 +232,7 @@ func matchChannelLayoutFlagToken(entry model.CapabilityEntry, token string) bool
 	if isDigits(lower) {
 		return strconv.Itoa(count) == lower
 	}
-	explained := strings.ToLower(explainChannelLayout(decomp, fallbackChannelDescriptions))
+	explained := strings.ToLower(model.ExplainChannelLayout(decomp, nil))
 	return strings.Contains(explained, lower)
 }
 

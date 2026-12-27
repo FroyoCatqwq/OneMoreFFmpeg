@@ -1,6 +1,10 @@
 package contractv2
 
-import "iter"
+import (
+	"iter"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
+)
 
 // Projector transforms a canonical domain model into a wire view according to DetailLevel.
 type Projector[T any, V any] func(src T, level DetailLevel) V
@@ -41,25 +45,29 @@ func ProjectSlice[T any, V any](
 // CapabilityRecord is the canonical v2 representation of one FFmpeg codec/encoder/decoder/filter item.
 // It is projected into compact, standard, or full views without duplicating envelope metadata.
 type CapabilityRecord struct {
-	Name        string     `json:"name" cbor:"name"`
-	Kind        string     `json:"kind" cbor:"kind"`
-	MediaType   string     `json:"media_type,omitzero" cbor:"media_type,omitempty"`
-	Hardware    ProbeState `json:"hardware" cbor:"hardware"`
-	Description string     `json:"description,omitzero" cbor:"description,omitempty"`
-	Flags       string     `json:"flags,omitzero" cbor:"flags,omitempty"`
-	RawLine     string     `json:"raw_line,omitzero" cbor:"raw_line,omitempty"`
+	Name        string                      `json:"name" cbor:"name"`
+	Kind        string                      `json:"kind" cbor:"kind"`
+	MediaType   string                      `json:"media_type,omitzero" cbor:"media_type,omitempty"`
+	Hardware    CapabilityHardwareClass     `json:"hardware" cbor:"hardware"`
+	Description string                      `json:"description,omitzero" cbor:"description,omitempty"`
+	Explained   string                      `json:"explained,omitzero" cbor:"explained,omitempty"`
+	Attributes  *model.CapabilityAttributes `json:"attributes,omitzero" cbor:"attributes,omitempty"`
+	Flags       string                      `json:"flags,omitzero" cbor:"flags,omitempty"`
+	RawLine     string                      `json:"raw_line,omitzero" cbor:"raw_line,omitempty"`
 }
 
 // CapabilityView is the projected wire payload for CapabilityRecord.
 type CapabilityView struct {
-	Name        string     `json:"name" cbor:"name"`
-	Kind        string     `json:"kind" cbor:"kind"`
-	MediaType   string     `json:"media_type,omitzero" cbor:"media_type,omitempty"`
-	Hardware    ProbeState `json:"hardware,omitzero" cbor:"hardware,omitempty"`
-	HWAccel     *bool      `json:"hwaccel" cbor:"hwaccel"`
-	Description string     `json:"description,omitzero" cbor:"description,omitempty"`
-	Flags       string     `json:"flags,omitzero" cbor:"flags,omitempty"`
-	RawLine     string     `json:"raw_line,omitzero" cbor:"raw_line,omitempty"`
+	Name        string                      `json:"name" cbor:"name"`
+	Kind        string                      `json:"kind" cbor:"kind"`
+	MediaType   string                      `json:"media_type,omitzero" cbor:"media_type,omitempty"`
+	Hardware    CapabilityHardwareClass     `json:"hardware,omitzero" cbor:"hardware,omitempty"`
+	HWAccel     *bool                       `json:"hwaccel" cbor:"hwaccel"`
+	Description string                      `json:"description,omitzero" cbor:"description,omitempty"`
+	Explained   string                      `json:"explained,omitzero" cbor:"explained,omitempty"`
+	Attributes  *model.CapabilityAttributes `json:"attributes,omitzero" cbor:"attributes,omitempty"`
+	Flags       string                      `json:"flags,omitzero" cbor:"flags,omitempty"`
+	RawLine     string                      `json:"raw_line,omitzero" cbor:"raw_line,omitempty"`
 }
 
 // FilterEnv exposes canonical wire field names and primitive values for --where filtering.
@@ -75,6 +83,7 @@ func (v CapabilityView) FilterEnv() map[string]any {
 		"hardware":    string(v.Hardware),
 		"hwaccel":     hwaccel,
 		"description": v.Description,
+		"explained":   v.Explained,
 		"flags":       v.Flags,
 		"raw_line":    v.RawLine,
 	}
@@ -82,7 +91,7 @@ func (v CapabilityView) FilterEnv() map[string]any {
 
 // ProjectCapability projects a canonical CapabilityRecord into compact, standard, or full detail.
 //   - compact:  name, kind, hwaccel (tri-state *bool)
-//   - standard: compact + media_type, hardware (quad-state ProbeState), description
+//   - standard: compact + media_type, hardware (hardware|software|none), description, explained, attributes
 //   - full:     standard + flags, raw_line
 func ProjectCapability(rec CapabilityRecord, level DetailLevel) CapabilityView {
 	view := CapabilityView{
@@ -96,6 +105,8 @@ func ProjectCapability(rec CapabilityRecord, level DetailLevel) CapabilityView {
 	view.MediaType = rec.MediaType
 	view.Hardware = rec.Hardware
 	view.Description = rec.Description
+	view.Explained = rec.Explained
+	view.Attributes = rec.Attributes
 	if level == DetailStandard {
 		return view
 	}

@@ -228,7 +228,7 @@ def test_where_unknown_field_hints_and_non_filterable_rejection(
         ),
         (
             ["capabilities", "encoders", "--where", "", "--generate-shell-completion"],
-            ["media_type == 'audio'", "hwaccel:", "flags:"],
+            ["media_type == 'audio'", "hardware == 'hardware'", "hwaccel:", "flags:"],
         ),
         (
             ["preflight", "--where", "", "--generate-shell-completion"],
@@ -240,7 +240,7 @@ def test_where_unknown_field_hints_and_non_filterable_rejection(
         ),
         (
             ["detect", "--where", "", "--generate-shell-completion"],
-            ["sources:", "status == 'ok'"],
+            ["sources:", "usable == true", "status == 'healthy'"],
         ),
     ],
 )

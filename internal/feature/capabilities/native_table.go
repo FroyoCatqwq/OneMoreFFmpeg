@@ -1,7 +1,6 @@
 package capabilities
 
 import (
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -64,22 +63,6 @@ func formatPixelFormatsExplained(list model.CapabilityListData) string {
 	return b.String()
 }
 
-var knownSampleFormatDescriptions = map[string]string{
-	"u8":   "8-bit unsigned integer, interleaved",
-	"u8p":  "8-bit unsigned integer, planar",
-	"s16":  "16-bit signed integer, interleaved",
-	"s16p": "16-bit signed integer, planar",
-	"s32":  "32-bit signed integer, interleaved",
-	"s32p": "32-bit signed integer, planar",
-	"s64":  "64-bit signed integer, interleaved",
-	"s64p": "64-bit signed integer, planar",
-	"flt":  "32-bit IEEE float, interleaved",
-	"fltp": "32-bit IEEE float, planar",
-	"dbl":  "64-bit IEEE double, interleaved",
-	"dblp": "64-bit IEEE double, planar",
-	"dsd":  "Direct Stream Digital (1-bit PDM packed)",
-}
-
 func formatSampleFormatsExplained(list model.CapabilityListData) string {
 	var b strings.Builder
 	b.WriteString("Sample formats:\n")
@@ -91,24 +74,10 @@ func formatSampleFormatsExplained(list model.CapabilityListData) string {
 		if depth == "" {
 			depth = "-"
 		}
-		rows = append(rows, []string{entry.Name, depth, explainSampleFormat(entry.Name, depth)})
+		rows = append(rows, []string{entry.Name, depth, model.ExplainSampleFormat(entry.Name, depth)})
 	}
 	b.WriteString(renderAlignedTable([]string{"NAME", "DEPTH", "DESCRIPTION"}, rows))
 	return b.String()
-}
-
-func explainSampleFormat(name, depth string) string {
-	if desc, ok := knownSampleFormatDescriptions[strings.ToLower(strings.TrimSpace(name))]; ok {
-		return desc
-	}
-	layout := "interleaved"
-	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(name)), "p") {
-		layout = "planar"
-	}
-	if depth != "" && depth != "-" {
-		return depth + "-bit " + layout + " sample format"
-	}
-	return layout + " sample format"
 }
 
 type channelDescPair struct {
@@ -116,51 +85,9 @@ type channelDescPair struct {
 	desc string
 }
 
-var fallbackChannelDescriptions = map[string]string{
-	"FL":   "front left",
-	"FR":   "front right",
-	"FC":   "front center",
-	"LFE":  "low frequency",
-	"BL":   "back left",
-	"BR":   "back right",
-	"FLC":  "front left-of-center",
-	"FRC":  "front right-of-center",
-	"BC":   "back center",
-	"SL":   "side left",
-	"SR":   "side right",
-	"TC":   "top center",
-	"TFL":  "top front left",
-	"TFC":  "top front center",
-	"TFR":  "top front right",
-	"TBL":  "top back left",
-	"TBC":  "top back center",
-	"TBR":  "top back right",
-	"DL":   "downmix left",
-	"DR":   "downmix right",
-	"WL":   "wide left",
-	"WR":   "wide right",
-	"SDL":  "surround direct left",
-	"SDR":  "surround direct right",
-	"LFE2": "low frequency 2",
-	"TSL":  "top side left",
-	"TSR":  "top side right",
-	"BFC":  "bottom front center",
-	"BFL":  "bottom front left",
-	"BFR":  "bottom front right",
-	"SSL":  "side surround left",
-	"SSR":  "side surround right",
-	"TTL":  "top surround left",
-	"TTR":  "top surround right",
-	"BIL":  "binaural left",
-	"BIR":  "binaural right",
-}
-
 func formatChannelLayoutsExplained(list model.CapabilityListData) string {
 	chanOrder, chanMap := parseIndividualChannels(list.NativeRaw())
-	mergedMap := make(map[string]string, len(fallbackChannelDescriptions)+len(chanMap))
-	for k, v := range fallbackChannelDescriptions {
-		mergedMap[k] = v
-	}
+	mergedMap := model.FallbackChannelDescriptions()
 	for k, v := range chanMap {
 		mergedMap[k] = v
 	}
@@ -186,7 +113,7 @@ func formatChannelLayoutsExplained(list model.CapabilityListData) string {
 		layoutRows = append(layoutRows, []string{
 			entry.Name,
 			decomp,
-			explainChannelLayout(decomp, mergedMap),
+			model.ExplainChannelLayout(decomp, mergedMap),
 		})
 	}
 	b.WriteString(renderAlignedTable([]string{"NAME", "DECOMPOSITION", "DESCRIPTION"}, layoutRows))
@@ -226,37 +153,6 @@ func parseIndividualChannels(raw string) ([]channelDescPair, map[string]string) 
 		byName[fields[0]] = desc
 	}
 	return order, byName
-}
-
-func explainChannelLayout(decomp string, chanMap map[string]string) string {
-	if decomp == "" || decomp == "-" {
-		return "-"
-	}
-	parts := strings.Split(decomp, "+")
-	if len(parts) == 0 {
-		return decomp
-	}
-	resolved := make([]string, 0, len(parts))
-	anyKnown := false
-	for _, rawTok := range parts {
-		tok := strings.TrimSpace(rawTok)
-		if tok == "" {
-			continue
-		}
-		if desc, ok := chanMap[tok]; ok && desc != "" {
-			resolved = append(resolved, desc)
-			anyKnown = true
-		} else {
-			resolved = append(resolved, tok)
-		}
-	}
-	if len(resolved) == 0 {
-		return decomp
-	}
-	if !anyKnown {
-		return decomp
-	}
-	return fmt.Sprintf("%d ch (%s)", len(resolved), strings.Join(resolved, " + "))
 }
 
 func renderAlignedTable(headers []string, rows [][]string) string {

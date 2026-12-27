@@ -14,11 +14,11 @@ import (
 type CapabilitiesListInput struct {
 	Kind    string `json:"kind" jsonschema:"Capability list kind: encoders, decoders, codecs, filters, hwaccels, protocols, bsfs, formats, muxers, demuxers, devices, pix-fmts, layouts, sample-fmts, or buildconf"`
 	Match   string `json:"match,omitempty" jsonschema:"Case-insensitive substring filter (and format alias lookup for formats)"`
-	Flags   string `json:"flags,omitempty" jsonschema:"Comma-separated readable flag labels AND filter (e.g. Video,Hardware)"`
+	Flags   string `json:"flags,omitempty" jsonschema:"Comma-separated readable flag labels AND filter (e.g. Video,Hardware; Video,Software; Input; Output; 10bit; planar)"`
 	NoCache bool   `json:"no_cache,omitempty" jsonschema:"Bypass both L1 memory and L2 disk cache"`
 	Refresh bool   `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg and updating the cache"`
 	Detail  string `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
-	Where   string `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter over capability items"`
+	Where   string `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter over capability items (e.g. hardware == 'hardware' or hwaccel == true)"`
 	Limit   int    `json:"limit,omitempty" jsonschema:"Optional maximum number of items to return (recommended for large lists like filters or codecs)"`
 	Cursor  string `json:"cursor,omitempty" jsonschema:"Optional pagination cursor from a previous response"`
 	TargetInput

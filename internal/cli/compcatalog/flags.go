@@ -8,6 +8,8 @@ func FlagsForCommand(cmdName string) [][2]string {
 		return [][2]string{
 			{"Video", "video filters (I/O includes Video)"},
 			{"Audio", "audio filters (I/O includes Audio)"},
+			{"Hardware", "hardware-accelerated filters (_cuda, _vaapi, _vulkan, _opencl, hwupload, ...)"},
+			{"Software", "CPU/software filters"},
 			{"Source", "source filters (|->V, |->A)"},
 			{"Sink", "sink filters (V->|, A->|)"},
 			{"Dynamic", "dynamic I/O filters (N)"},
@@ -17,6 +19,7 @@ func FlagsForCommand(cmdName string) [][2]string {
 			{"Slice", "filters with slice threading (S)"},
 			{"Command", "filters supporting runtime commands (C)"},
 			{"Video,Timeline", "video filters with timeline support"},
+			{"Video,Hardware", "hardware-accelerated video filters"},
 		}
 	case "pix-fmts", "pixel-formats", "pixel_formats":
 		return [][2]string{
@@ -36,9 +39,13 @@ func FlagsForCommand(cmdName string) [][2]string {
 			{"Video", "video encoders/decoders"},
 			{"Audio", "audio encoders/decoders"},
 			{"Subtitle", "subtitle encoders/decoders"},
+			{"Hardware", "hardware-accelerated encoders/decoders (NVENC, QSV, AMF, VAAPI, VideoToolbox, Vulkan, ...)"},
+			{"Software", "CPU/software encoders/decoders"},
 			{"Frame", "frame-level multithreading (F)"},
 			{"Slice", "slice-level multithreading (S)"},
 			{"Experimental", "experimental codecs (X)"},
+			{"Video,Hardware", "hardware-accelerated video encoders/decoders"},
+			{"Video,Software", "CPU/software video encoders/decoders"},
 			{"Video,Frame", "video codecs with frame-level multithreading"},
 		}
 	case "codecs":

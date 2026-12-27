@@ -48,6 +48,7 @@ type InstallationView struct {
 	ID                  string            `json:"id" cbor:"id"`
 	Version             string            `json:"version,omitzero" cbor:"version,omitempty"`
 	Status              string            `json:"status" cbor:"status"`
+	Usable              bool              `json:"usable" cbor:"usable"`
 	FFmpeg              string            `json:"ffmpeg,omitzero" cbor:"ffmpeg,omitempty"`
 	RootDir             string            `json:"root_dir,omitzero" cbor:"root_dir,omitempty"`
 	FFprobe             string            `json:"ffprobe,omitzero" cbor:"ffprobe,omitempty"`
@@ -66,6 +67,7 @@ func (v InstallationView) FilterEnv() map[string]any {
 		"id":          v.ID,
 		"version":     v.Version,
 		"status":      v.Status,
+		"usable":      v.Usable,
 		"ffmpeg":      v.FFmpeg,
 		"ffprobe":     v.FFprobe,
 		"ffplay":      v.FFplay,
@@ -89,6 +91,7 @@ func ProjectInstallation(src model.Installation, level DetailLevel) Installation
 		ID:      src.ID,
 		Version: src.Version,
 		Status:  src.Status,
+		Usable:  model.IsUsableStatus(src.Status),
 		FFmpeg:  src.FFmpeg,
 	}
 	if level == DetailCompact || level == "" {

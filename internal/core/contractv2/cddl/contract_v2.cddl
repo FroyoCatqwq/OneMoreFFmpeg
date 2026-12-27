@@ -5,6 +5,8 @@
 
 detail-level = "compact" / "standard" / "full"
 
+hardware-class = "hardware" / "software" / "none"
+
 probe-state = "supported" / "unsupported" / "unknown" / "untested"
 
 schema-id = tstr .regexp "^omf\\.[a-z]+/v2$"
@@ -82,8 +84,10 @@ capability-view = {
   "kind": tstr,
   "hwaccel": bool / null,
   ? "media_type": tstr,
-  ? "hardware": probe-state,
+  ? "hardware": hardware-class,
   ? "description": tstr,
+  ? "explained": tstr,
+  ? "attributes": { * tstr => any },
   ? "flags": tstr,
   ? "raw_line": tstr,
 }

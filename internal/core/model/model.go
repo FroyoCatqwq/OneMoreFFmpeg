@@ -124,6 +124,7 @@ type Installation struct {
 	FFplay              string            `json:"ffplay"`
 	Sources             []string          `json:"sources"`
 	Status              string            `json:"status"`
+	Usable              bool              `json:"usable"`
 	Version             string            `json:"version,omitempty"`
 	Fingerprint         string            `json:"fingerprint,omitempty"`
 	VersionStdoutSHA256 string            `json:"version_stdout_sha256,omitempty"`
@@ -161,6 +162,7 @@ type ValidateData struct {
 	Schema         string    `json:"schema"`
 	InstallationID string    `json:"installation_id"`
 	Status         string    `json:"status"`
+	Usable         bool      `json:"usable"`
 	Checks         []Check   `json:"checks"`
 	Warnings       []Warning `json:"warnings"`
 }

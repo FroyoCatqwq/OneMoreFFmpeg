@@ -91,7 +91,7 @@ func splitFlagFilterTokens(raw string) []string {
 func matchSingleFlagToken(kind string, entry model.CapabilityEntry, token string) bool {
 	switch kind {
 	case "encoders", "decoders":
-		return matchEncoderDecoderFlagToken(kind, entry.Flags, token)
+		return matchEncoderDecoderFlagToken(kind, entry, token)
 	case "codecs":
 		return matchCodecFlagToken(entry.Flags, token)
 	case "filters":
@@ -140,9 +140,14 @@ func matchDecodedAll(entryFlags, decoded string) bool {
 	return matchedAny
 }
 
-func matchEncoderDecoderFlagToken(kind, entryFlags, token string) bool {
+func matchEncoderDecoderFlagToken(kind string, entry model.CapabilityEntry, token string) bool {
+	entryFlags := entry.Flags
 	lower := strings.ToLower(token)
 	switch lower {
+	case "hardware", "hw", "hwaccel":
+		return model.ClassifyCapabilityHardware(kind, entry.Name, entryFlags) == model.HardwareClassHardware
+	case "software", "sw", "cpu":
+		return model.ClassifyCapabilityHardware(kind, entry.Name, entryFlags) == model.HardwareClassSoftware
 	case "dr1":
 		return hasFlagLabel(entryFlags, "direct rendering")
 	case "horiz", "draw_horiz_band":

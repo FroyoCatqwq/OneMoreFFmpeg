@@ -259,9 +259,9 @@ func decodeProtocolFlags(raw string) []string {
 			continue
 		}
 		switch ch {
-		case 'I':
+		case 'I', 'i':
 			out = append(out, "Input")
-		case 'O':
+		case 'O', 'o':
 			out = append(out, "Output")
 		default:
 			out = append(out, string(ch))

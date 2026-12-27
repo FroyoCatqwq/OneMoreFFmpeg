@@ -36,6 +36,12 @@ class WireFormat(StrEnum):
     CBOR_SEQ = "cbor-seq"
 
 
+class HardwareClass(StrEnum):
+    HARDWARE = "hardware"
+    SOFTWARE = "software"
+    NONE = "none"
+
+
 class ProbeState(StrEnum):
     SUPPORTED = "supported"
     UNSUPPORTED = "unsupported"
@@ -62,8 +68,10 @@ class CapabilityView(msgspec.Struct, frozen=True, omit_defaults=True):
     kind: str
     hwaccel: bool | None = None
     media_type: str | None = None
-    hardware: ProbeState | None = None
+    hardware: HardwareClass | None = None
     description: str | None = None
+    explained: str | None = None
+    attributes: dict[str, Any] | None = None
     flags: str | None = None
     raw_line: str | None = None
 

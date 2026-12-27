@@ -24,13 +24,16 @@ type CapabilityListView struct {
 func ConvertCapabilityEntries(kind string, entries []model.CapabilityEntry) []CapabilityRecord {
 	out := make([]CapabilityRecord, 0, len(entries))
 	for _, e := range entries {
-		hw := inferCapabilityHardwareState(kind, e.Name, e.Flags)
+		hw := model.ClassifyCapabilityHardware(kind, e.Name, e.Flags)
+		explained, attrs := model.ExplainCapabilityEntry(kind, e, nil)
 		out = append(out, CapabilityRecord{
 			Name:        e.Name,
 			Kind:        kind,
 			MediaType:   inferCapabilityMediaType(kind, e.Flags, e.Description),
 			Hardware:    hw,
 			Description: e.Description,
+			Explained:   explained,
+			Attributes:  attrs,
 			Flags:       e.Flags,
 			RawLine:     e.Raw,
 		})
@@ -121,23 +124,8 @@ func inferCapabilityMediaType(kind, flags, description string) string {
 	}
 }
 
-func inferCapabilityHardwareState(kind, name, flags string) ProbeState {
-	lower := strings.ToLower(name)
-	if kind == "hwaccels" {
-		return ProbeSupported
-	}
-	for _, token := range []string{"_nvenc", "_cuvid", "_qsv", "_amf", "_vaapi", "_videotoolbox", "_vulkan", "_d3d11va", "_d3d12va", "_mediacodec", "_v4l2m2m", "_rkmpp"} {
-		if strings.Contains(lower, token) {
-			return ProbeSupported
-		}
-	}
-	if strings.Contains(flags, "H") {
-		return ProbeSupported
-	}
-	if kind == "encoders" || kind == "decoders" {
-		return ProbeUnsupported
-	}
-	return ProbeUnknown
+func inferCapabilityHardwareState(kind, name, flags string) CapabilityHardwareClass {
+	return model.ClassifyCapabilityHardware(kind, name, flags)
 }
 
 func truncateString(s string, maxBytes int) string {

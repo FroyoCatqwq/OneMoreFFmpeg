@@ -82,10 +82,11 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 		}, true
 	case "detect":
 		return WhereGuide{
-			Fields:    []string{"id", "version", "status", "ffmpeg", "ffprobe", "ffplay", "root_dir", "sources", "fingerprint"},
+			Fields:    []string{"id", "version", "status", "usable", "ffmpeg", "ffprobe", "ffplay", "root_dir", "sources", "fingerprint"},
 			DocFields: []string{"found", "count", "installations", "warnings"},
 			Examples: []string{
-				`status == 'ok'`,
+				`usable == true`,
+				`status == 'healthy'`,
 				`'path' in sources`,
 				`found && count >= 1`,
 			},
@@ -93,6 +94,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 				"id":          "",
 				"version":     "",
 				"status":      "",
+				"usable":      false,
 				"ffmpeg":      "",
 				"ffprobe":     "",
 				"ffplay":      "",
@@ -149,7 +151,7 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 	case "validate", "doctor":
 		return WhereGuide{
 			Fields:    []string{"name", "ok", "detail"},
-			DocFields: []string{"healthy", "valid", "status", "check_count", "checks", "warnings"},
+			DocFields: []string{"healthy", "usable", "status", "check_count", "checks", "warnings"},
 			Examples: []string{
 				`!ok`,
 				`name contains 'ffmpeg'`,
@@ -194,10 +196,11 @@ func WhereFieldGuide(command string) (WhereGuide, bool) {
 
 func capabilityListWhereGuide() WhereGuide {
 	return WhereGuide{
-		Fields: []string{"name", "kind", "media_type", "hardware", "hwaccel", "description", "flags", "raw_line"},
+		Fields: []string{"name", "kind", "media_type", "hardware", "hwaccel", "description", "explained", "flags", "raw_line"},
 		Examples: []string{
 			`media_type == 'audio'`,
 			`media_type == 'video' && hwaccel == true`,
+			`hardware == 'hardware'`,
 			`name contains '264'`,
 			`name | lower() startsWith 'lib'`,
 		},
@@ -208,6 +211,7 @@ func capabilityListWhereGuide() WhereGuide {
 			"hardware":    "",
 			"hwaccel":     any(nil),
 			"description": "",
+			"explained":   "",
 			"flags":       "",
 			"raw_line":    "",
 		},

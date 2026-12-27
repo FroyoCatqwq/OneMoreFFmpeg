@@ -11,6 +11,7 @@ import (
 type ValidateView struct {
 	InstallationID string        `json:"installation_id" cbor:"installation_id"`
 	Status         string        `json:"status" cbor:"status"`
+	Usable         bool          `json:"usable" cbor:"usable"`
 	CheckCount     int           `json:"check_count" cbor:"check_count"`
 	FailedChecks   []model.Check `json:"failed_checks,omitzero" cbor:"failed_checks,omitempty"`
 	Checks         []model.Check `json:"checks,omitzero" cbor:"checks,omitempty"`
@@ -22,6 +23,7 @@ func ProjectValidate(src model.ValidateData, level DetailLevel) ValidateView {
 	view := ValidateView{
 		InstallationID: src.InstallationID,
 		Status:         src.Status,
+		Usable:         model.IsUsableStatus(src.Status),
 		CheckCount:     len(src.Checks),
 	}
 	for _, c := range src.Checks {

@@ -18,7 +18,7 @@ func TestEnvelopeJSONAndCBORRoundTrip(t *testing.T) {
 			Name:        "h264_nvenc",
 			Kind:        "encoder",
 			MediaType:   "video",
-			Hardware:    contractv2.ProbeSupported,
+			Hardware:    contractv2.HardwareClassHardware,
 			Description: "NVIDIA NVENC H.264 encoder",
 			Flags:       "V....D",
 			RawLine:     " V....D h264_nvenc           NVIDIA NVENC H.264 encoder",
@@ -27,17 +27,16 @@ func TestEnvelopeJSONAndCBORRoundTrip(t *testing.T) {
 			Name:        "libx265",
 			Kind:        "encoder",
 			MediaType:   "video",
-			Hardware:    contractv2.ProbeUnsupported,
+			Hardware:    contractv2.HardwareClassSoftware,
 			Description: "libx265 H.265 / HEVC",
 			Flags:       "V.S..D",
 			RawLine:     " V.S..D libx265              libx265 H.265 / HEVC",
 		},
 		{
-			Name:        "av1_amf",
-			Kind:        "encoder",
-			MediaType:   "video",
-			Hardware:    contractv2.ProbeUntested,
-			Description: "AMD AMF AV1 encoder",
+			Name:        "mp4",
+			Kind:        "formats",
+			Hardware:    contractv2.HardwareClassNone,
+			Description: "MP4 (MPEG-4 Part 14)",
 		},
 	}
 
@@ -110,12 +109,12 @@ func TestStreamNDJSONAndCBORSeqWithExprFilter(t *testing.T) {
 	t.Parallel()
 
 	records := []contractv2.CapabilityRecord{
-		{Name: "h264_nvenc", Kind: "encoder", MediaType: "video", Hardware: contractv2.ProbeSupported},
-		{Name: "libx264", Kind: "encoder", MediaType: "video", Hardware: contractv2.ProbeUnsupported},
-		{Name: "hevc_qsv", Kind: "encoder", MediaType: "video", Hardware: contractv2.ProbeSupported},
+		{Name: "h264_nvenc", Kind: "encoder", MediaType: "video", Hardware: contractv2.HardwareClassHardware},
+		{Name: "libx264", Kind: "encoder", MediaType: "video", Hardware: contractv2.HardwareClassSoftware},
+		{Name: "hevc_qsv", Kind: "encoder", MediaType: "video", Hardware: contractv2.HardwareClassHardware},
 	}
 
-	filter, err := contractv2.CompileFilter(`hardware == "supported" && hwaccel == true`)
+	filter, err := contractv2.CompileFilter(`hardware == "hardware" && hwaccel == true`)
 	if err != nil {
 		t.Fatalf("CompileFilter: %v", err)
 	}
@@ -233,7 +232,7 @@ func BenchmarkEncodeContractV2(b *testing.B) {
 			Name:        "h264_nvenc",
 			Kind:        "encoder",
 			MediaType:   "video",
-			Hardware:    contractv2.ProbeSupported,
+			Hardware:    contractv2.HardwareClassHardware,
 			Description: "NVIDIA NVENC H.264 encoder",
 		}, contractv2.DetailCompact))
 	}

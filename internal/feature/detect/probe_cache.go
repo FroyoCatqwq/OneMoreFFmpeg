@@ -132,6 +132,7 @@ func dirExists(path string) bool {
 
 func cloneProbeResult(src cachedProbe, sources map[string]bool) (model.Installation, model.ValidateData) {
 	inst := src.Installation
+	inst.Usable = model.IsUsableStatus(inst.Status)
 	inst.Sources = sourceList(sources)
 	if len(src.Installation.Warnings) > 0 {
 		inst.Warnings = slices.Clone(src.Installation.Warnings)
@@ -145,6 +146,7 @@ func cloneProbeResult(src cachedProbe, sources map[string]bool) (model.Installat
 	}
 
 	report := src.Report
+	report.Usable = model.IsUsableStatus(report.Status)
 	if len(src.Report.Checks) > 0 {
 		report.Checks = slices.Clone(src.Report.Checks)
 	} else {

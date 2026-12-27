@@ -60,12 +60,13 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 - **Help AVOptions（`-h <topic>`）**：`Encoding`、`Decoding`、`Filtering`、`Video`、`Audio`、`Subtitle`、`Export`、`Read-only`、`Bitstream filter`、`Runtime`、`Deprecated`。
 
 `--flags` 过滤支持**逗号分隔 AND 组合**与不区分大小写的可读关键词、单字母简写与属性匹配：
-- `encoders` / `decoders` / `codecs`：支持完整标签、位置代码（如 `VF...D`、`D.VI.S`）及单字母/紧凑简写（如 `V`、`A`、`F`、`S`、`X`、`B`、`D`、`E`、`I`、`L`、`VF`、`EVLS`、`Encoding,Video,Lossless`）；
-- `filters`：支持能力标志（`Timeline`/`Slice`/`Command`/`T`/`S`/`C`/`TSC`）与流 I/O 拓扑（`Video`/`Audio`/`Source`/`Sink`/`Dynamic`/`V->V`/`A->A`/`|->V`/`V->|`，可组合如 `--flags Video,Timeline`）；
+- `encoders` / `decoders` / `codecs`：支持完整标签、位置代码（如 `VF...D`、`D.VI.S`）、单字母/紧凑简写（如 `V`、`A`、`F`、`S`、`X`、`B`、`D`、`E`、`I`、`L`、`VF`、`EVLS`、`Encoding,Video,Lossless`），以及 `encoders`/`decoders` 的 `Hardware`/`hw`/`Software`/`sw` 加速分类过滤（如 `--flags Video,Hardware`、`--flags Video,Software`）；
+- `filters`：支持能力标志（`Timeline`/`Slice`/`Command`/`T`/`S`/`C`/`TSC`）、硬件/软件分类（`Hardware`/`hw`/`Software`/`sw`，覆盖 `_cuda`/`_opencl`/`_vaapi`/`_vulkan`/`hwupload`/`hwdownload`/`hwmap` 等）与流 I/O 拓扑（`Video`/`Audio`/`Source`/`Sink`/`Dynamic`/`V->V`/`A->A`/`|->V`/`V->|`，可组合如 `--flags Video,Timeline`、`--flags Video,Hardware`）；
 - `formats` / `muxers` / `demuxers` / `devices`：精确区分 `Muxing`（`E`）与 `Demuxing`（`D`）、`Device`（`d`），避免 `muxing` 误命中 `Demuxing supported`；
-- `pixel_formats`：支持 `I`/`O`/`H`/`P`/`B`（`input`/`output`/`hardware`/`paletted`/`bitstream`）、
+- `protocols`：支持可读标签 `Input`/`Output`/`In`/`Out`/`Input,Output`/`both` 与不区分大小写紧凑简写 `I`/`O`/`IO`；
+- `pixel_formats`：支持 `I`/`O`/`H`/`P`/`B`（`input`/`output`/`hardware`/`software`/`paletted`/`bitstream`）、
   精确位深模式（`8-8-8`、`10-10-10`、`8-8-8-8`）、单分量位深（`10bit`、`10`）、`12bpp` 与 `3ch`/`4ch`（可组合如 `--flags I,O,8-8-8`）；
-- `sample_formats` / `channel_layouts`：支持 `planar`/`interleaved`/`float`/`signed`/`unsigned`/`16bit`/`32bit` 与声道名/声道数（`LFE`、`6ch`、`2ch`）；
+- `sample_formats` / `channel_layouts`：支持 `planar`/`interleaved`/`float`/`signed`/`unsigned`/`16bit`/`32bit` 与声道名/声道数（`LFE`、`6ch`、`2ch`）；在契约 v2 `standard`/`full` 模式下，`pixel_formats`、`sample_formats` 与 `channel_layouts` 同步输出可读 `explained` 与结构化 `attributes` 字段；
 - 无标志列的类别（`hwaccels`、`bsfs`、`buildconf`）传入 `--flags` 将返回明确的 `OMF-E7001` 提示（建议改用 `--match`）。
 
 自 `v1.3.0-pre11` 起，

@@ -3,6 +3,7 @@ package contractv2
 import (
 	"bufio"
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -60,7 +61,7 @@ func boundedCBORDecMode() (cbor.DecMode, error) {
 func Encode(format WireFormat, v any) ([]byte, error) {
 	switch format {
 	case FormatJSON:
-		raw, err := json.Marshal(v)
+		raw, err := json.Marshal(v, jsontext.AllowInvalidUTF8(true))
 		if err != nil {
 			return nil, fmt.Errorf("encode json: %w", err)
 		}
@@ -136,7 +137,7 @@ func EncodeStream(w io.Writer, format WireFormat, seq iter.Seq2[StreamFrame, err
 
 		switch format {
 		case FormatNDJSON:
-			raw, err := json.Marshal(frame)
+			raw, err := json.Marshal(frame, jsontext.AllowInvalidUTF8(true))
 			if err != nil {
 				return fmt.Errorf("encode ndjson frame %d: %w", frame.Seq, err)
 			}
@@ -247,7 +248,7 @@ type FilterEnvProvider interface {
 
 // Match evaluates the compiled filter against record. If record implements
 // FilterEnvProvider, its JSON-keyed primitive map is used so users can write
-// expressions with canonical wire field names (e.g. `hardware == "supported"`).
+// expressions with canonical wire field names (e.g. `hardware == "hardware"`).
 func (f *Filter) Match(record any) (bool, error) {
 	if f == nil || f.program == nil {
 		return true, nil

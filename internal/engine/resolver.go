@@ -14,6 +14,7 @@ type InstallationChoice struct {
 	ID      string   `json:"id"`
 	Version string   `json:"version,omitempty"`
 	Status  string   `json:"status"`
+	Usable  bool     `json:"usable"`
 	RootDir string   `json:"root_dir"`
 	FFmpeg  string   `json:"ffmpeg"`
 	Sources []string `json:"sources,omitempty"`
@@ -27,6 +28,7 @@ func ToInstallationChoices(installations []model.Installation) []InstallationCho
 			ID:      inst.ID,
 			Version: inst.Version,
 			Status:  inst.Status,
+			Usable:  model.IsUsableStatus(inst.Status),
 			RootDir: inst.RootDir,
 			FFmpeg:  inst.FFmpeg,
 			Sources: inst.Sources,
@@ -37,7 +39,7 @@ func ToInstallationChoices(installations []model.Installation) []InstallationCho
 
 // RequireUsableInstallation validates that an installation is neither unusable nor unknown.
 func RequireUsableInstallation(installation model.Installation) (model.Installation, error) {
-	if installation.Status == "unusable" || installation.Status == "unknown" {
+	if !model.IsUsableStatus(installation.Status) {
 		return model.Installation{}, apperrors.New(apperrors.E1004, "installation is not validated")
 	}
 	return installation, nil
@@ -113,7 +115,7 @@ func (c *Core) ResolveInstallation(ctx context.Context, spec TargetSpec) (Resolv
 	if spec.RequireUsable {
 		usable := make([]model.Installation, 0, len(candidates))
 		for _, inst := range candidates {
-			if inst.Status != "unusable" && inst.Status != "unknown" {
+			if model.IsUsableStatus(inst.Status) {
 				usable = append(usable, inst)
 			}
 		}

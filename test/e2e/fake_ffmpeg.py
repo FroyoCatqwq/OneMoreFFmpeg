@@ -97,7 +97,11 @@ func main() {
     case "-hwaccels":
         fmt.Println("Hardware acceleration methods:\ncuda\nvulkan")
     case "-protocols":
-        fmt.Println("Supported file protocols:\nInput:\n  file\nOutput:\n  file")
+        if s := os.Getenv("OMF_FAKE_STDOUT_PROTOCOLS"); s != "" {
+            fmt.Print(s)
+        } else {
+            fmt.Println("Supported file protocols:\nInput:\n  file\nOutput:\n  file")
+        }
     case "-bsfs":
         fmt.Println("Bitstream filters:\nh264_mp4toannexb")
     case "-pix_fmts":

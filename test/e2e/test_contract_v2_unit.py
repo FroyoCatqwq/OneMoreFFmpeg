@@ -12,7 +12,7 @@ from contract_v2 import (
     DetailLevel,
     Envelope,
     FrameType,
-    ProbeState,
+    HardwareClass,
     WireFormat,
     analyze_stream_frames,
     decode_envelope,
@@ -22,11 +22,11 @@ from contract_v2 import (
 
 
 @pytest.mark.parametrize("fmt", [WireFormat.JSON, WireFormat.CBOR])
-def test_envelope_roundtrip_preserves_quad_state(fmt: WireFormat) -> None:
+def test_envelope_roundtrip_preserves_hardware_class(fmt: WireFormat) -> None:
     items = [
-        CapabilityView(name="h264_nvenc", kind="encoder", hwaccel=True, hardware=ProbeState.SUPPORTED),
-        CapabilityView(name="libx265", kind="encoder", hwaccel=False, hardware=ProbeState.UNSUPPORTED),
-        CapabilityView(name="av1_amf", kind="encoder", hwaccel=None, hardware=ProbeState.UNTESTED),
+        CapabilityView(name="h264_nvenc", kind="encoder", hwaccel=True, hardware=HardwareClass.HARDWARE),
+        CapabilityView(name="libx265", kind="encoder", hwaccel=False, hardware=HardwareClass.SOFTWARE),
+        CapabilityView(name="mp4", kind="formats", hwaccel=None, hardware=HardwareClass.NONE),
     ]
     env = Envelope[list[CapabilityView]](
         schema="omf.capabilities/v2",
@@ -46,9 +46,11 @@ def test_envelope_roundtrip_preserves_quad_state(fmt: WireFormat) -> None:
     assert decoded.ok is True
     assert decoded.data is not None
     assert decoded.data[0].hwaccel is True
+    assert decoded.data[0].hardware is HardwareClass.HARDWARE
     assert decoded.data[1].hwaccel is False
+    assert decoded.data[1].hardware is HardwareClass.SOFTWARE
     assert decoded.data[2].hwaccel is None
-    assert decoded.data[2].hardware is ProbeState.UNTESTED
+    assert decoded.data[2].hardware is HardwareClass.NONE
 
 
 @pytest.mark.parametrize("fmt", [WireFormat.NDJSON, WireFormat.CBOR_SEQ])

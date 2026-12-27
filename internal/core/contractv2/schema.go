@@ -9,6 +9,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
 // Schema identifiers for OneMoreFFmpeg v1.4 Data Contract v2.
@@ -143,7 +145,18 @@ func (f WireFormat) IsStreaming() bool {
 	return f == FormatNDJSON || f == FormatCBORSeq
 }
 
-// ProbeState represents strict quad-state capability / hardware probe semantics.
+// CapabilityHardwareClass classifies the static hardware-acceleration nature
+// of an FFmpeg capability item ("hardware" | "software" | "none"), keeping
+// static capability classification distinct from runtime preflight ProbeState.
+type CapabilityHardwareClass = model.CapabilityHardwareClass
+
+const (
+	HardwareClassHardware = model.HardwareClassHardware
+	HardwareClassSoftware = model.HardwareClassSoftware
+	HardwareClassNone     = model.HardwareClassNone
+)
+
+// ProbeState represents strict quad-state runtime probe semantics.
 // Unlike boolean flags, Untested and Unknown are never collapsed into false.
 type ProbeState string
 

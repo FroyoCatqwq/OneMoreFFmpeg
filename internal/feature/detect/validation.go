@@ -210,6 +210,7 @@ func (d *Detector) probeCandidateLiveWithFlag(
 
 	fingerprint := buildFingerprint(root, hashes, version)
 	id := "inst-" + fingerprint[:16]
+	usable := model.IsUsableStatus(status)
 	installation := model.Installation{
 		ID:                  id,
 		RootDir:             root,
@@ -217,6 +218,7 @@ func (d *Detector) probeCandidateLiveWithFlag(
 		FFprobe:             ffprobePath,
 		FFplay:              ffplayPath,
 		Status:              status,
+		Usable:              usable,
 		Version:             version,
 		Fingerprint:         fingerprint,
 		VersionStdoutSHA256: versionStdoutSHA,
@@ -228,6 +230,7 @@ func (d *Detector) probeCandidateLiveWithFlag(
 		Schema:         model.ValidateSchema,
 		InstallationID: id,
 		Status:         status,
+		Usable:         usable,
 		Checks:         checks,
 		Warnings:       warnings,
 	}

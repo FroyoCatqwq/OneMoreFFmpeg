@@ -23,9 +23,9 @@ func TestContractV2ConcurrentWhereAndCodecStress(t *testing.T) {
 		case 2:
 			mt = "subtitle"
 		}
-		hw := contractv2.ProbeUnsupported
+		hw := contractv2.HardwareClassSoftware
 		if i%4 == 0 {
-			hw = contractv2.ProbeSupported
+			hw = contractv2.HardwareClassHardware
 		}
 		return contractv2.CapabilityRecord{
 			Name:      fmt.Sprintf("codec_%03d", i),
