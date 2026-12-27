@@ -154,7 +154,7 @@ func TestCLIMCPServeStreamableHTTPPureReadOnly(t *testing.T) {
 
 	tools, err := session.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	require.Len(t, tools.Tools, 12)
+	require.Len(t, tools.Tools, 14)
 
 	res, err := session.CallTool(t.Context(), &sdkmcp.CallToolParams{
 		Name:      "ffmpeg_version",

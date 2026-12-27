@@ -59,7 +59,7 @@ one-more-ffmpeg capabilities --only formats \
 
 ## 3. Connect-RPC v2 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`）
 
-- **协议与传输**：基于 `connectrpc.com/connect/v2`（17 个 `/omf.v2.Service/*` Procedure，支持 Unary + Server-Streaming、`json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始流式响应，以及可选 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`）。
+- **协议与传输**：基于 `connectrpc.com/connect/v2`（19 个 `/omf.v2.Service/*` Procedure，支持 Unary + Server-Streaming、`json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始流式响应、`--default-*` 默认目标，以及可选 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`）。
 - **本机 IPC**：Windows 使用 Named Pipe，Linux 使用 Unix Domain Socket（`0600` 权限，默认监听零端口占用，优先走 `h2c`）。
 - **跨机器 HTTPS / QUIC / HTTP（`h2c`）**：强制 TLS 1.3，统一规范前缀为 `https://`（HTTP/3 → HTTP/2 自动回退）、`quic://`（纯 UDP QUIC HTTP/3）与明文 `http://`（默认 `h2c` + 自动 RFC 7540 HTTP/1.1 `Upgrade: h2c` 升级，须配合服务端 `--insecure-http`；旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`）。HTTP/1.1 传输保留兼容但已弃用（`OMF-W1009`），可用 `--disable-http1` 立即关闭。
 - **平台边界**：Windows / Linux（含 WSL2）支持完整服务端与客户端；macOS 仅支持客户端。
@@ -82,23 +82,25 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
 
 ## 4. AI 代理集成：MCP Stdio 与 Streamable HTTP（`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存；**绝不暴露 Connect-RPC 端点**，`serve` 命令默认也关闭 MCP）：
+`one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，暴露 **14 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存；**绝不暴露 Connect-RPC 端点**，`serve` 命令默认也关闭 MCP）：
 
 - **Stdio 模式（默认）**：不传 `--listen` 时运行于标准输入输出。
-- **纯只读 Streamable HTTP 模式（`--listen`）**：监听 `http://`（需 `--insecure-http`）、`https://`（TLS 1.3 H3/H2）、`quic://` 或本机 IPC；默认 Stateful（`Mcp-Session-Id`，`--session-timeout 30m`）+ SSE 保活（`--stream-keepalive 15s`）+ 代理防缓冲响应头（`X-Accel-Buffering: no`）+ Go 1.27 `http.CrossOriginProtection`；支持 `--stateless`、`--response-format sse|json`、`--mcp-path /mcp`、`--allowed-hosts`（适配 `ngrok`/`frp` 等隧道域名）、`--trusted-origins`、`--auth-token`（或 `OMF_MCP_TOKEN`/`OMF_RPC_TOKEN`）与 `--ready-file`（输出 `mcp_url` / `mcp_mode`）。未设 Token 且对非回环或 `--allowed-hosts` 开放时会输出安全警告 `OMF-W1011` 并允许启动。
+- **纯只读 Streamable HTTP 模式（`--listen`）**：监听 `http://`（需 `--insecure-http`）、`https://`（TLS 1.3 H3/H2）、`quic://` 或本机 IPC；默认 Stateful（`Mcp-Session-Id`，`--session-timeout 30m`）+ SSE 保活（`--stream-keepalive 15s`）+ 代理防缓冲响应头（`X-Accel-Buffering: no`）+ Go 1.27 `http.CrossOriginProtection`；支持 `--stateless`、`--response-format sse|json`、`--mcp-path /mcp`、`--allowed-hosts`（适配 `ngrok`/`frp` 等隧道域名）、`--trusted-origins`、`--default-*`（默认目标）、`--auth-token`（或 `OMF_MCP_TOKEN`/`OMF_RPC_TOKEN`）与 `--ready-file`（输出 `mcp_url` / `mcp_mode`）。未设 Token 且对非回环或 `--allowed-hosts` 开放时会输出安全警告 `OMF-W1011` 并允许启动。
 
 | 工具名 | 能力说明 |
 |---|---|
 | `ffmpeg_version` | 查询 OneMoreFFmpeg 版本、Go 工具链与运行平台元数据 |
-| `ffmpeg_detect` | 发现并校验本机 FFmpeg 三件套（支持 `no_cache`） |
-| `ffmpeg_validate` | 实时校验指定或自动发现的 FFmpeg 三件套健康度 |
+| `ffmpeg_detect` | 发现并校验本机 FFmpeg 三件套（支持 `no_cache`，返回 `usable`） |
+| `ffmpeg_validate` | 实时校验指定或自动发现的 FFmpeg 三件套健康度（返回 `usable`） |
 | `ffmpeg_hardware_profile` | 获取零 CGO 本机 CPU/GPU 硬件画像 |
 | `ffmpeg_doctor` | 运行本机 FFmpeg 与数据目录健康检查 |
-| `ffmpeg_capabilities_list` | 查询 15 类能力列表（支持关键字、标志与分页过滤） |
+| `ffmpeg_capabilities_list` | 查询 15 类能力列表（支持关键字、`Hardware`/`Software`/`Input`/`Output` 标志与分页过滤） |
 | `ffmpeg_capabilities_topic` | 查询指定编码器/滤镜/复用器/协议帮助 |
-| `ffmpeg_capabilities_common_args` | 查询 FFmpeg 常用参数定义、流限定符与别名 |
+| `ffmpeg_capabilities_options` | 查询 `basic`/`long`/`full` 通用 FFmpeg CLI 选项 |
+| `ffmpeg_capabilities_profile` | 单次聚合返回 FFmpeg 版本、指纹、15 类计数与硬件加速存在性画像 |
+| `ffmpeg_capabilities_common_args` | 查询 FFmpeg 常用参数定义、流限定符与别名（支持裸组件名消歧与空 `arg` 查全量作用域） |
 | `ffmpeg_capabilities_inspect` | 解析复合 FFmpeg 参数与滤镜链表达式 |
-| `ffmpeg_capabilities_batch` | 单次并发批量查询最多 32 项能力（lists/topics/options/common_args/inspect/all） |
+| `ffmpeg_capabilities_batch` | 单次并发批量查询最多 32 项能力（支持 `count_only`） |
 | `ffmpeg_capabilities_check_args` | 静态 + 短链 + 可选 `verify_decode` 诊断 FFmpeg 命令行 |
 | `ffmpeg_preflight` | 执行短链实测预检并验证输出可播性（默认 `scope="auto"`） |
 

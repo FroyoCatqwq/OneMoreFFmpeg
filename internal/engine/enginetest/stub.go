@@ -28,6 +28,7 @@ type StubEngine struct {
 	OnDoctor                func(ctx context.Context, req engine.DoctorRequest) (model.DoctorData, error)
 	OnEnvStatus             func(ctx context.Context, req engine.EnvStatusRequest) (model.EnvStatusData, error)
 	OnCapabilitiesAll       func(ctx context.Context, req engine.CapabilitiesRequest) (model.CapabilitySet, error)
+	OnCapabilitiesProfile   func(ctx context.Context, req engine.CapabilitiesRequest) (model.CapabilityProfileData, error)
 	OnCapabilitiesList      func(ctx context.Context, req engine.CapabilitiesListRequest) (model.CapabilityListData, error)
 	OnCapabilitiesHelp      func(ctx context.Context, req engine.CapabilitiesHelpRequest) (model.CapabilityHelpData, error)
 	OnCapabilitiesCommonArg func(ctx context.Context, req engine.CapabilitiesCommonArgRequest) (model.CapabilityHelpData, error)
@@ -153,6 +154,28 @@ func (s *StubEngine) CapabilitiesAll(ctx context.Context, req engine.Capabilitie
 		return s.OnCapabilitiesAll(ctx, req)
 	}
 	return model.CapabilitySet{Schema: model.CapabilitiesSchema, InstallationID: "inst-stub-1"}, nil
+}
+
+func (s *StubEngine) CapabilitiesProfile(ctx context.Context, req engine.CapabilitiesRequest) (model.CapabilityProfileData, error) {
+	s.Calls.Add(1)
+	if s.OnCapabilitiesProfile != nil {
+		return s.OnCapabilitiesProfile(ctx, req)
+	}
+	return model.CapabilityProfileData{
+		InstallationID: "inst-stub-1",
+		Fingerprint:    "fp-stub-profile",
+		Version:        "n9.0.2",
+		Status:         "healthy",
+		Usable:         true,
+		Counts:         map[string]int{"encoders": 2, "filters": 2, "hwaccels": 1},
+		HasHWEncoders:  true,
+		HWAccels:       []string{"cuda"},
+		HWEncoders:     []string{"h264_nvenc"},
+		Kinds: []model.CapabilityKindSummary{
+			{Kind: "encoders", Count: 2, HardwareCount: 1, Available: true, Samples: []string{"libx264", "h264_nvenc"}},
+			{Kind: "filters", Count: 2, HardwareCount: 0, Available: true, Samples: []string{"scale", "yadif"}},
+		},
+	}.Normalize(), nil
 }
 
 func (s *StubEngine) CapabilitiesList(ctx context.Context, req engine.CapabilitiesListRequest) (model.CapabilityListData, error) {

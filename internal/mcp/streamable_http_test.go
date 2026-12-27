@@ -74,7 +74,7 @@ func TestStreamableHTTPStatefulRoundTrip(t *testing.T) {
 
 	tools, err := session.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	require.Len(t, tools.Tools, 12)
+	require.Len(t, tools.Tools, 14)
 
 	resources, err := session.ListResources(t.Context(), nil)
 	require.NoError(t, err)

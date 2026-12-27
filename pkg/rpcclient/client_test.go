@@ -221,9 +221,9 @@ func TestTransportOptionConflictsAndUnsupportedCodec(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestDecodeHelpersAndAll17Specs(t *testing.T) {
+func TestDecodeHelpersAndAll19Specs(t *testing.T) {
 	catalog := rpcclient.MethodCatalog()
-	require.Len(t, catalog, 17)
+	require.Len(t, catalog, 19)
 	for _, m := range catalog {
 		s1, ok1 := rpcclient.ResolveSpec(m.Procedure)
 		require.True(t, ok1, m.Procedure)

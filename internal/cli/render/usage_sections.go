@@ -134,18 +134,28 @@ var commandUsageSections = map[string]string{
         one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down
         one-more-ffmpeg capabilities inspect -c:v libx264 -b:v 512k -f mp4
       v2 Schema: omf.capabilities/v2`,
-	"capabilities batch": `  one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--match Q] [--flags F] [--fail-fast]
+	"capabilities batch": `  one-more-ffmpeg capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--match Q] [--flags F] [--fail-fast] [--count-only]
       Execute multiple capability queries concurrently in a single invocation.
+      --count-only  for list items, return only entry/hardware counts without individual rows
       Examples:
         one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,format=mp4
+        one-more-ffmpeg capabilities batch --list encoders,filters --count-only --output-format json
         one-more-ffmpeg capabilities batch --list encoders --topic filter=scale --common-args "[-bufsize|-crf]"
       v2 Schema: omf.capabilities/v2`,
-	"capabilities common-args": `  one-more-ffmpeg capabilities common-args <-arg | [-args1|-args2]> [--help-topic <topic>]
-      Query one FFmpeg argument or bracket list (each argument must start with '-').
+	"capabilities profile": `  one-more-ffmpeg capabilities profile [--dir DIR | --ffmpeg PATH | --installation-id ID] [--refresh] [--no-cache]
+      Return a lightweight aggregated build profile (version, fingerprint, all 15 capability list counts, hardware presence, and hwaccels) in a single call.
+      Examples:
+        one-more-ffmpeg capabilities profile --output-format json
+        one-more-ffmpeg capabilities profile --output-format json --detail full
+      v2 Schema: omf.capabilities/v2`,
+	"capabilities common-args": `  one-more-ffmpeg capabilities common-args [<-arg | [-args1|-args2]>] [--help-topic <topic|component>]
+      Query one FFmpeg argument, bracket list, or component scope (accepts qualified topics like encoder=libx264 or bare component names like libx264, flv, scale, h264_metadata).
+      When --help-topic is provided, arg may be omitted to list all options in the resolved scope(s), and leading '-' is optional.
       Examples:
         one-more-ffmpeg capabilities common-args -bufsize
         one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"
-        one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264
+        one-more-ffmpeg capabilities common-args -crf --help-topic libx264
+        one-more-ffmpeg capabilities common-args --help-topic flv
       v2 Schema: omf.capabilities/v2`,
 	"capabilities topic": `  one-more-ffmpeg capabilities topic <topic> [--match Q]
       Alias: capabilities help-topic
@@ -320,7 +330,7 @@ var commandUsageSections = map[string]string{
       Optional default target: set --default-ffmpeg / --default-dir / --default-installation-id / --default-from-env (or OMF_DEFAULT_*)
       so requests omitting target fields do not hit OMF-E7001 on multi-FFmpeg hosts (explicit per-request targets still take precedence).
       Optional Bearer auth: set --auth-token or OMF_RPC_TOKEN to protect /omf.v2.Service/* (GET /healthz stays unauthenticated).
-      Endpoints: POST /omf.v2.Service/* (17 Connect-RPC v2 unary & server-streaming procedures, JSON/CBOR/NDJSON + Accept: application/x-ndjson), GET /healthz.
+      Endpoints: POST /omf.v2.Service/* (19 Connect-RPC v2 unary & server-streaming procedures, JSON/CBOR/NDJSON + Accept: application/x-ndjson), GET /healthz.
       Protocol: omf.rpc/v2`,
 	"client": `  one-more-ffmpeg client [--endpoint local|unix://...|pipe://...|https://host:port|quic://host:port|http://host:port] [--timeout 30s]
                          [--rpc-codec json|cbor|ndjson] [--auth-token TOKEN] [--tls-ca PATH] [--tls-insecure-skip-verify]
@@ -330,14 +340,15 @@ var commandUsageSections = map[string]string{
       Note: --where and --output-file are local-only; pass "where" / "output_format" inside the RPC payload.
       On PowerShell, prefer --params-file, stdin (--params -), or API tools like Postman / resterm to avoid quote stripping.
       client ping                                              Check server health, negotiated HTTP protocol, and metadata
-      client methods                                           List all 17 supported Connect-RPC v2 procedures
+      client methods                                           List all 19 supported Connect-RPC v2 procedures
       client call <method> [--params JSON|- | --params-file F] Invoke any Connect-RPC v2 unary procedure (e.g. /omf.v2.Service/Hardware)
       client exec [--stream] -- <args...>                      Execute a read-only OneMoreFFmpeg command remotely (unary or server-streaming)`,
 	"mcp": `  one-more-ffmpeg mcp serve [--request-timeout 60s] [--listen http://127.0.0.1:8080 --insecure-http | https://host:port ...]
       [EXPERIMENTAL] Run a strictly read-only Model Context Protocol (MCP) server over stdio (default) or pure Streamable HTTP (--listen).
-      Tools (12): ffmpeg_version, ffmpeg_detect, ffmpeg_validate, ffmpeg_hardware_profile, ffmpeg_doctor,
-                  ffmpeg_capabilities_list, ffmpeg_capabilities_topic, ffmpeg_capabilities_common_args,
-                  ffmpeg_capabilities_inspect, ffmpeg_capabilities_batch, ffmpeg_capabilities_check_args, ffmpeg_preflight.
+      Tools (14): ffmpeg_version, ffmpeg_detect, ffmpeg_validate, ffmpeg_hardware_profile, ffmpeg_doctor,
+                  ffmpeg_capabilities_list, ffmpeg_capabilities_topic, ffmpeg_capabilities_options,
+                  ffmpeg_capabilities_profile, ffmpeg_capabilities_common_args, ffmpeg_capabilities_inspect,
+                  ffmpeg_capabilities_batch, ffmpeg_capabilities_check_args, ffmpeg_preflight.
       Resources (3): omf://server/info, omf://hardware/profile, omf://doctor/status.
       Connect-RPC (/omf.v2.Service/*) is NEVER exposed by mcp serve.`,
 	"mcp serve": `  one-more-ffmpeg mcp serve [--request-timeout 60s]

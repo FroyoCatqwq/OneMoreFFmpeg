@@ -343,15 +343,15 @@ func ProjectCapabilityCheckArgs(src model.CapabilityCheckArgsData, level DetailL
 		results = append(results, ProjectCheckArgsResult(r, level))
 	}
 	view := CapabilityCheckArgsView{
-		Total:        src.Total,
-		Valid:        src.Valid,
-		Invalid:      src.Invalid,
-		VerifyDecode: src.VerifyDecode,
-		Results:      results,
+		Total:          src.Total,
+		Valid:          src.Valid,
+		Invalid:        src.Invalid,
+		VerifyDecode:   src.VerifyDecode,
+		Results:        results,
+		InstallationID: src.InstallationID,
+		Fingerprint:    src.Fingerprint,
 	}
 	if level != DetailCompact && level != "" {
-		view.InstallationID = src.InstallationID
-		view.Fingerprint = src.Fingerprint
 		view.Concurrency = src.Concurrency
 		view.Warnings = convertWarnings(src.Warnings)
 	}

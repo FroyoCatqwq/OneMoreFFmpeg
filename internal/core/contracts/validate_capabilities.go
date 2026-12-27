@@ -223,6 +223,20 @@ func validateCapabilityCheckArgs(raw []byte) error {
 	return validateWarnings(data.Warnings)
 }
 
+func validateCapabilityProfileCommand(command string, profile model.CapabilityProfileData) error {
+	if command != "capabilities" {
+		return apperrors.New(apperrors.E7003, "command emits an unexpected capability profile payload").
+			WithDetails(map[string]any{"command": command})
+	}
+	if profile.InstallationID == "" || profile.Fingerprint == "" {
+		return apperrors.New(apperrors.E7003, "capability profile field is required")
+	}
+	if !sha256Pattern.MatchString(profile.Fingerprint) {
+		return apperrors.New(apperrors.E7003, "capability profile fingerprint must be lowercase hex sha256")
+	}
+	return validateWarnings(profile.Warnings)
+}
+
 func validateCapabilities(data map[string]any) error {
 	commands, ok := data["commands"].(map[string]any)
 	if !ok {

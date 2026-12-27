@@ -55,6 +55,16 @@ var (
 		StreamType:       connect.StreamTypeUnary,
 		IdempotencyLevel: connect.IdempotencyNoSideEffects,
 	}
+	SpecCapabilitiesOptions = connect.Spec{
+		Procedure:        ServicePrefix + "CapabilitiesOptions",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
+	SpecCapabilitiesProfile = connect.Spec{
+		Procedure:        ServicePrefix + "CapabilitiesProfile",
+		StreamType:       connect.StreamTypeUnary,
+		IdempotencyLevel: connect.IdempotencyNoSideEffects,
+	}
 	SpecCapabilitiesCommonArgs = connect.Spec{
 		Procedure:        ServicePrefix + "CapabilitiesCommonArgs",
 		StreamType:       connect.StreamTypeUnary,
@@ -120,6 +130,10 @@ func ResolveSpec(nameOrProcedure string) (connect.Spec, bool) {
 		return SpecCapabilitiesList, true
 	case SpecCapabilitiesTopic.Procedure, "CapabilitiesTopic", "capabilities.topic", "omf.capabilities.topic":
 		return SpecCapabilitiesTopic, true
+	case SpecCapabilitiesOptions.Procedure, "CapabilitiesOptions", "capabilities.options", "omf.capabilities.options":
+		return SpecCapabilitiesOptions, true
+	case SpecCapabilitiesProfile.Procedure, "CapabilitiesProfile", "capabilities.profile", "omf.capabilities.profile":
+		return SpecCapabilitiesProfile, true
 	case SpecCapabilitiesCommonArgs.Procedure, "CapabilitiesCommonArgs", "capabilities.common_args", "capabilities.common-args", "omf.capabilities.common_args":
 		return SpecCapabilitiesCommonArgs, true
 	case SpecCapabilitiesInspect.Procedure, "CapabilitiesInspect", "capabilities.inspect", "omf.capabilities.inspect":
@@ -158,6 +172,8 @@ func MethodCatalog() []MethodInfo {
 		{Name: "omf.validate", Procedure: SpecValidate.Procedure, Description: "Validate an FFmpeg/ffprobe/ffplay installation in real time", ReadOnly: true},
 		{Name: "omf.capabilities.list", Procedure: SpecCapabilitiesList.Procedure, Description: "Query FFmpeg capability list (encoders, decoders, filters, etc.)", ReadOnly: true},
 		{Name: "omf.capabilities.topic", Procedure: SpecCapabilitiesTopic.Procedure, Description: "Query FFmpeg help topic or common option documentation", ReadOnly: true},
+		{Name: "omf.capabilities.options", Procedure: SpecCapabilitiesOptions.Procedure, Description: "Query FFmpeg CLI common options (basic, long, or full)", ReadOnly: true},
+		{Name: "omf.capabilities.profile", Procedure: SpecCapabilitiesProfile.Procedure, Description: "Query aggregated lightweight FFmpeg capability build profile", ReadOnly: true},
 		{Name: "omf.capabilities.common_args", Procedure: SpecCapabilitiesCommonArgs.Procedure, Description: "Look up FFmpeg CLI argument definitions and aliases", ReadOnly: true},
 		{Name: "omf.capabilities.inspect", Procedure: SpecCapabilitiesInspect.Procedure, Description: "Inspect compound FFmpeg argument expressions and filter chains", ReadOnly: true},
 		{Name: "omf.capabilities.batch", Procedure: SpecCapabilitiesBatch.Procedure, Description: "Execute multiple FFmpeg capability queries concurrently", ReadOnly: true},

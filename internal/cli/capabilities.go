@@ -71,6 +71,7 @@ func capabilitiesCommonArgsFlags() []urfave.Flag {
 func capabilitiesCommand() *urfave.Command {
 	subcommands := []*urfave.Command{
 		capabilitiesAllCommand(),
+		capabilitiesProfileCommand(),
 		capabilitiesListCommand(),
 		capabilitiesTopicCommand(),
 		capabilitiesOptionsCommand(),
@@ -145,6 +146,20 @@ func capabilitiesAllCommand() *urfave.Command {
 				return err
 			}
 			return runCapabilitiesAll(ctx, cmd, "capabilities all")
+		},
+	}
+}
+
+func capabilitiesProfileCommand() *urfave.Command {
+	return &urfave.Command{
+		Name:  "profile",
+		Usage: "return a lightweight aggregated build profile (version, fingerprint, all 15 list counts, hardware presence)",
+		Flags: capabilitiesBaseFlags(),
+		Action: func(ctx context.Context, cmd *urfave.Command) error {
+			if err := rejectExtraArgs(cmd); err != nil {
+				return err
+			}
+			return runCapabilitiesProfile(ctx, cmd, "capabilities profile")
 		},
 	}
 }
@@ -292,8 +307,8 @@ func capabilitiesOptionsCommand() *urfave.Command {
 func capabilitiesCommonArgsCommand() *urfave.Command {
 	return &urfave.Command{
 		Name:      "common-args",
-		Usage:     "query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])",
-		ArgsUsage: "<-arg | [-args1|-args2]>",
+		Usage:     "query one FFmpeg argument, bracket list, or component scope (e.g. -bufsize, [-bufsize|-crf], or --help-topic libx264)",
+		ArgsUsage: "[<-arg | [-args1|-args2]>]",
 		Flags:     capabilitiesCommonArgsFlags(),
 		ShellComplete: func(ctx context.Context, cmd *urfave.Command) {
 			_, last := completionLastArgsCtx(ctx, cmd)
@@ -334,25 +349,34 @@ func capabilitiesCommonArgsCommand() *urfave.Command {
 			})
 		},
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
-			if cmd.NArg() == 0 {
+			scopeTopic := strings.TrimSpace(stringFlagInChain(cmd, "help-topic"))
+			if scopeTopic == "" {
+				scopeTopic = strings.TrimSpace(stringFlagInChain(cmd, "topic"))
+			}
+			if cmd.NArg() == 0 && scopeTopic == "" {
 				return apperrors.New(apperrors.E7001,
-					"argument is required: pass a single FFmpeg argument (-bufsize) or bracket list ([-bufsize|-crf])").
-					WithDetails(map[string]any{"examples": []string{"-bufsize", "-crf", "-c:v", "[-bufsize|-crf]", "[-c:v|-b:v|-ac]"}})
+					"argument is required: pass a single FFmpeg argument (-bufsize), bracket list ([-bufsize|-crf]), or --help-topic <scope>").
+					WithDetails(map[string]any{"examples": []string{"-bufsize", "-crf", "-c:v", "[-bufsize|-crf]", "--help-topic libx264"}})
 			}
 			if cmd.NArg() > 1 {
 				return apperrors.New(apperrors.E7001,
 					"common-args expects one expression: pass -arg or [-args1|-args2] (e.g. [-bufsize|-crf])").
 					WithDetails(map[string]any{"args": cmd.Args().Slice()})
 			}
-			rawArg := cmd.Args().First()
-			if _, err := appcaps.ParseCommonArgQueries(rawArg); err != nil {
-				return err
+			rawArg := ""
+			if cmd.NArg() == 1 {
+				rawArg = cmd.Args().First()
+				if scopeTopic == "" {
+					if _, err := appcaps.ParseCommonArgQueries(rawArg); err != nil {
+						return err
+					}
+				}
 			}
-			scopeTopic := strings.TrimSpace(stringFlagInChain(cmd, "help-topic"))
-			if scopeTopic == "" {
-				scopeTopic = strings.TrimSpace(stringFlagInChain(cmd, "topic"))
+			label := "capabilities common-args"
+			if trimmed := strings.TrimSpace(rawArg); trimmed != "" {
+				label += " " + trimmed
 			}
-			return runCapabilitiesCommonArg(ctx, cmd, "capabilities common-args "+strings.TrimSpace(rawArg), rawArg, scopeTopic)
+			return runCapabilitiesCommonArg(ctx, cmd, label, rawArg, scopeTopic)
 		},
 	}
 }

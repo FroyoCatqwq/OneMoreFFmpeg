@@ -14,8 +14,8 @@
 |---|---|
 | **支持平台** | Windows 10 1809+ (`amd64`，强制 `x86-64-v2 + AVX`) · Linux `amd64`（强制 `x86-64-v2 + AVX`） / `arm64` (`glibc >= 2.28`，`ARMv8.0-A + NEON`) · macOS 14+ Apple Silicon (`darwin/arm64`) |
 | **下载渠道与加速** | Windows/Linux 默认 `official`（FFmpeg-Builds，`daily` / `--track stable`）；macOS 默认 `martin-riedl`；支持自定义 URL/目录模式、全动态镜像池（Hiwiki Brotli + Akams Next.js + jsDelivr）与 `--speed-test` 实时测速 |
-| **CLI 与契约 v2** | 21 个一级命令 / 57 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
-| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（17 个 Procedure、本地 IPC `h2c` + 统一规范前缀 `https://` / `quic://` / `http://` 与标准 `http_url`、明文默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 + 可选 Bearer 鉴权 + SHA-256 指纹固定与动态能力发现；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅客户端）；`mcp serve` 提供全平台 12 个严格只读 MCP 工具与 3 个只读 MCP 资源，默认 stdio，支持 `--listen` 纯只读 Streamable HTTP（Stateful/Stateless、SSE/JSON、Bearer Auth、`--allowed-hosts` 适配 `ngrok`/`frp`，绝不暴露 Connect-RPC） |
+| **CLI 与契约 v2** | 21 个一级命令 / 58 个可见命令；生产代码 100% `encoding/json/v2`；支持 `--output-format text\|json\|ndjson\|cbor\|cbor-seq`、`--where` 动态过滤；退出码 `0` / `1` / `2` / `130` |
+| **RPC 与 AI 代理** | `[EXPERIMENTAL]` `serve` / `client` / `pkg/rpcclient` 提供 Connect-RPC v2（19 个 Procedure、本地 IPC `h2c` + 统一规范前缀 `https://` / `quic://` / `http://` 与标准 `http_url`、明文默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + `json`/`cbor`/`ndjson` 三线编码与 `Accept: application/x-ndjson` 直出流 + `--default-*` 默认目标 + 可选 Bearer 鉴权 + SHA-256 指纹固定与动态能力发现；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅客户端）；`mcp serve` 提供全平台 14 个严格只读 MCP 工具与 3 个只读 MCP 资源，默认 stdio，支持 `--listen` 纯只读 Streamable HTTP（Stateful/Stateless、SSE/JSON、Bearer Auth、`--default-*`、`--allowed-hosts` 适配 `ngrok`/`frp`，绝不暴露 Connect-RPC） |
 | **许可证** | `GPL-3.0-only`（详见 [`LICENSE`](LICENSE)） |
 
 ---
@@ -63,10 +63,10 @@ one-more-ffmpeg update --apply                           # 自更新 CLI 并自�
 - **多 Shell 环境与动态补全（`env` / `completion` / `doctor` / `update`）**
   Windows 自动配置 NTFS 硬链接别名与用户/系统 `PATH`；Linux/macOS 配置 `~/.local/bin` shim（`--system` 默认落盘 `/usr/local/share/onemoreffmpeg` 以支持跨用户访问）与多 Shell 配置；内置 `bash` / `zsh` / `fish` / `pwsh` / `powershell` 五种 Shell 实时动态补全（严格拒绝 `cmd` 与 `/bin/sh`）。
 - **能力探测、硬件画像与短链预检（`capabilities` / `hardware` / `preflight`）**
-  支持 19 项能力探测、15 类单列表、`options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
+  支持 19 项能力探测、15 类单列表、`profile` / `options` / `common-args` / `topic` / `inspect` / `batch`（含 `--count-only`） / `check-args` 静态命令诊断；L2 原子 `.json.zst`（约 30× 压缩、64 MiB 炸弹防护）+ L1 `otter/v2` 内存池；零 CGO 硬件探测与真可播回环预检。
 - **Connect-RPC v2 与 AI 代理 MCP Stdio / Streamable HTTP（`serve` / `client` / `mcp` / `pkg/rpcclient`，`[EXPERIMENTAL]`）**
   Windows / Linux 支持本机 IPC（`h2c` over Named Pipe / UDS）、统一规范前缀 `https://`（TLS 1.3 QUIC HTTP/3 → HTTP/2，遇 UDP 黑洞 1.5s 无感回退）、`quic://`（严格 QUIC HTTP/3）与明文 `http://`（默认 `h2c` + 自动 RFC 7540 HTTP/1.1 `Upgrade: h2c` 升级，保留 HTTP/1.1 兼容并提示 `OMF-W1009`；对外 `ReadyInfo`/`PingResult` 附带标准 `http_url` 便于 Postman/浏览器直连），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码与 `Accept: application/x-ndjson` 原始流（旧别名 `h3://`/`h2://`/`h2c://` 归一化并提示 `OMF-W1010`；macOS 仅作为客户端）。
-  `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 12 个严格只读 FFmpeg 诊断工具与 3 个只读 MCP 资源（`omf://server/info`、`omf://hardware/profile`、`omf://doctor/status`），默认 stdio 模式，传入 `--listen` 可启用纯只读 **MCP Streamable HTTP**（不暴露 Connect-RPC，默认 Stateful + SSE 保活 + `http.CrossOriginProtection`，支持 `--allowed-hosts` 与 Bearer Token 配合 `ngrok`/`frp` 等隧道工具使用）。
+  `one-more-ffmpeg mcp serve` 为 Claude Desktop / Cursor / Gemini CLI 等 AI 客户端暴露 14 个严格只读 FFmpeg 诊断工具与 3 个只读 MCP 资源（`omf://server/info`、`omf://hardware/profile`、`omf://doctor/status`），默认 stdio 模式，传入 `--listen` 可启用纯只读 **MCP Streamable HTTP**（不暴露 Connect-RPC，默认 Stateful + SSE 保活 + `http.CrossOriginProtection`，支持 `--allowed-hosts`、`--default-*` 与 Bearer Token 配合 `ngrok`/`frp` 等隧道工具使用）。
 - **明确的安全边界**
   常规写命令默认 dry-run（需显式 `--apply`），全局写事务由 `internal/app` 单点锁串行化；不接管第三方包管理器（Scoop / winget / apt），无 GUI。
 

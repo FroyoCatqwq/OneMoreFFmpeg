@@ -5,9 +5,9 @@
 > **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
 > **安全提示**：支持通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权（跨机/内网暴露时强烈建议同时开启 TLS 1.3 + Bearer Token；切勿直接将明文或未鉴权端口暴露至公网）。
 
-> **想更快上手？** 如果你想直接看通俗版的「用 Hurl / oha / Restish / Resterm / Postman 调接口 + 全部 17 个接口参数与返回示例 + Wireshark 抓包」，推荐先看入门篇：[用第三方 HTTP 工具调用 Connect-RPC v2](../guides/howto/RPC_CLIENT_TOOLS.md)。
+> **想更快上手？** 如果你想直接看通俗版的「用 Hurl / oha / Restish / Resterm / Postman 调接口 + 全部 19 个接口参数与返回示例 + Wireshark 抓包」，推荐先看入门篇：[用第三方 HTTP 工具调用 Connect-RPC v2](../guides/howto/RPC_CLIENT_TOOLS.md)。
 
-本文提供 OneMoreFFmpeg 网络通信的完整实操手册，涵盖**架构与协议协商、5 种连接拓扑、服务端启动与配置、Connect-RPC v2 底层报文与流式封包、17 个 Procedure 完整接口契约、6 种语言/工具调用实战、鉴权/限流安全边界与常见排错方案**。
+本文提供 OneMoreFFmpeg 网络通信的完整实操手册，涵盖**架构与协议协商、5 种连接拓扑、服务端启动与配置、Connect-RPC v2 底层报文与流式封包、19 个 Procedure 完整接口契约、6 种语言/工具调用实战、鉴权/限流安全边界与常见排错方案**。
 
 ---
 
@@ -380,7 +380,7 @@ one-more-ffmpeg serve \
 
 ---
 
-## 6. 17 个 Connect-RPC v2 Procedure 全量契约
+## 6. 19 个 Connect-RPC v2 Procedure 全量契约
 
 客户端（`one-more-ffmpeg client call` 与 `rpcclient.ResolveSpec`）对每个 Procedure 同时接受 **完整路径**、**短名**（大小写不敏感的简写）与 **点分别名**。
 
@@ -389,19 +389,21 @@ one-more-ffmpeg serve \
 | 点分别名 | 短名 | 完整 Connect Procedure 路径 | 类型 | 只读 | 执行路径 |
 |---|---|---|---|---|---|
 | `omf.ping` | `Ping` | `/omf.v2.Service/Ping` | Unary | 是 | 服务端直出元信息（含 `auth_required`） |
-| `omf.methods` | `Methods` | `/omf.v2.Service/Methods` | Unary | 是 | 返回全部 17 个方法目录 |
+| `omf.methods` | `Methods` | `/omf.v2.Service/Methods` | Unary | 是 | 返回全部 19 个方法目录 |
 | `omf.version` | `Version` | `/omf.v2.Service/Version` | Unary | 是 | 直调 `internal/engine` |
 | `omf.hardware` | `Hardware` | `/omf.v2.Service/Hardware` | Unary | 是 | 直调 `internal/engine`（支持 `include_virtual` / `skip_runtime_probe`） |
-| `omf.detect` | `Detect` | `/omf.v2.Service/Detect` | Unary | 是 | 直调 `internal/engine`（支持 `no_validate`） |
+| `omf.detect` | `Detect` | `/omf.v2.Service/Detect` | Unary | 是 | 直调 `internal/engine`（支持 `no_validate`，返回 `usable`） |
 | `omf.doctor` | `Doctor` | `/omf.v2.Service/Doctor` | Unary | 是 | 直调 `internal/engine`（支持 `strict`） |
-| `omf.validate` | `Validate` | `/omf.v2.Service/Validate` | Unary | 是 | 直调 `internal/engine` 实时三件套校验 |
-| `omf.capabilities.list` | `CapabilitiesList` | `/omf.v2.Service/CapabilitiesList` | Unary | 是 | 直调 `internal/engine`（支持 `match` / `flags` / `refresh` / 分页） |
+| `omf.validate` | `Validate` | `/omf.v2.Service/Validate` | Unary | 是 | 直调 `internal/engine` 实时三件套校验（返回 `usable`） |
+| `omf.capabilities.list` | `CapabilitiesList` | `/omf.v2.Service/CapabilitiesList` | Unary | 是 | 直调 `internal/engine`（支持 `match` / `flags` / `refresh` / 分页双写 `next_cursor`） |
 | `omf.capabilities.topic` | `CapabilitiesTopic` | `/omf.v2.Service/CapabilitiesTopic` | Unary | 是 | 直调 `internal/engine`（查询编码器/滤镜/复用器帮助主题） |
-| `omf.capabilities.common_args` | `CapabilitiesCommonArgs` | `/omf.v2.Service/CapabilitiesCommonArgs` | Unary | 是 | 直调 `internal/engine`（查询 FFmpeg 常用参数定义与别名） |
+| `omf.capabilities.options` | `CapabilitiesOptions` | `/omf.v2.Service/CapabilitiesOptions` | Unary | 是 | 直调 `internal/engine`（查询 `basic`/`long`/`full` 通用 CLI 选项） |
+| `omf.capabilities.profile` | `CapabilitiesProfile` | `/omf.v2.Service/CapabilitiesProfile` | Unary | 是 | 直调 `internal/engine`（单次聚合 15 类计数、指纹、硬件可用性与样例） |
+| `omf.capabilities.common_args` | `CapabilitiesCommonArgs` | `/omf.v2.Service/CapabilitiesCommonArgs` | Unary | 是 | 直调 `internal/engine`（支持裸组件名自动消歧、双命名空间合并与空 `arg` 全量范围查询） |
 | `omf.capabilities.inspect` | `CapabilitiesInspect` | `/omf.v2.Service/CapabilitiesInspect` | Unary | 是 | 直调 `internal/engine`（解析复合参数与滤镜链） |
-| `omf.capabilities.batch` | `CapabilitiesBatch` | `/omf.v2.Service/CapabilitiesBatch` | Unary | 是 | 直调 `internal/engine`（单请求并发批量查询多项能力） |
+| `omf.capabilities.batch` | `CapabilitiesBatch` | `/omf.v2.Service/CapabilitiesBatch` | Unary | 是 | 直调 `internal/engine`（单请求并发批量查询多项能力，支持 `count_only`） |
 | `omf.capabilities.check_args` | `CapabilitiesCheckArgs` | `/omf.v2.Service/CapabilitiesCheckArgs` | Unary | 是 | 直调 `internal/engine`（静态/短链/可选 `verify_decode` 命令诊断） |
-| `omf.preflight` | `Preflight` | `/omf.v2.Service/Preflight` | Unary | 是 | 直调 `internal/engine`（支持全量过滤与 `scope`/`verify_play`/`skip_hardware`） |
+| `omf.preflight` | `Preflight` | `/omf.v2.Service/Preflight` | Unary | 是 | 直调 `internal/engine`（支持 `codecs` 数组/逗号字符串双兼容及全量过滤） |
 | `omf.preflight.stream` | `PreflightStream` | `/omf.v2.Service/PreflightStream` | Server Stream | 是 | 直调 `internal/engine` 流式推帧 |
 | `omf.exec` | `Exec` | `/omf.v2.Service/Exec` | Unary | 否 | 引擎直调或进程内 CLI 管线 |
 | `omf.exec.stream` | `ExecStream` | `/omf.v2.Service/ExecStream` | Server Stream | 否 | 进程内 CLI NDJSON 逐帧推送 |
@@ -457,7 +459,7 @@ one-more-ffmpeg serve \
 }
 ```
 
-### 6.4 通用返回值 `ExecResult`（`Version` / `Hardware` / `Detect` / `Doctor` / `CapabilitiesList` / `Preflight` / `Exec` 共用）
+### 6.4 通用返回值 `ExecResult`（全部 15 个一元命令 Procedure 共用）
 
 所有命令型 Unary Procedure 均返回统一的 `ExecResult` 信封：
 
@@ -507,7 +509,14 @@ one-more-ffmpeg serve \
 - `kind`：留空返回全部 19 项能力总览；指定种类支持 `formats` / `encoders` / `decoders` / `codecs` / `filters` / `hwaccels` / `protocols` / `bsfs` / `muxers` / `demuxers` / `devices` / `pix_fmts` / `layouts` / `sample_fmts` / `buildconf`。
 - `installation_id` / `dir` / `ffmpeg`：可选指定目标 FFmpeg 安装 ID、目录或可执行文件路径（最多三选一；多安装主机推荐传 `installation_id`）；留空自动发现。
 - `output_format`（可选，`[EXPERIMENTAL]`）：`json`（默认）或 `ndjson`。
-- `limit` / `cursor`：分页拉取大量能力条目。
+- `limit` / `cursor`：分页拉取大量能力条目（响应体 `data` 与信封顶层双写 `next_cursor`）。
+
+#### 6.6.1 `CapabilitiesOptions`、`CapabilitiesProfile`、`CapabilitiesCommonArgs` 与 `CapabilitiesBatch`
+
+- **`CapabilitiesOptions`（`CapabilitiesOptionsParams`）**：`level`（`"basic"` / `"long"` / `"full"`，默认 `"long"`）、`match` 及通用目标/缓存/分页参数。
+- **`CapabilitiesProfile`（`CapabilitiesProfileParams`）**：无需业务必填参数，单次聚合返回 FFmpeg `installation_id`、`fingerprint`、版本、15 类能力计数、`hwaccels`、硬件可用标记与样例（`compact` 档位亦保留 `installation_id` 与 `fingerprint`）。
+- **`CapabilitiesCommonArgs`（`CapabilitiesCommonArgsParams`）**：`arg` 与 `scope_topic`（可选）；`scope_topic` 支持 6 命名空间裸名消歧（`encoder` / `decoder` / `filter` / `muxer` / `demuxer` / `protocol`）与双命名空间自动合并（如 `mp4` 合并 `muxer+demuxer`），传 `scope_topic` 时可留空 `arg` 列出该作用域全部参数，且零全局 `-h full` 噪声泄漏，结构化返回 `scope_topic` 与 `matched_scopes`。
+- **`CapabilitiesBatch`（`CapabilitiesBatchParams`）**：单次最多并发执行 32 项查询（`queries`/`lists`/`topics`/`options`/`common_args`/`inspect`/`all`），支持 `count_only: true` 使列表项仅返回计数而不展开明细行。
 
 ### 6.7 `Preflight` 与 `PreflightStream`（`PreflightParams`）
 
@@ -634,7 +643,7 @@ Connect-Protocol-Version: 1
 one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem ping
 one-more-ffmpeg --output-format json client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem ping
 
-# 2) 列出服务端全部 17 个 Procedure
+# 2) 列出服务端全部 19 个 Procedure
 one-more-ffmpeg client --endpoint https://127.0.0.1:9455 --tls-ca ./omf-ca.pem methods
 
 # 3) 使用 CBOR 线编码直接调用强类型 Procedure（支持短名、点分别名、完整路径；支持实验性 ndjson）

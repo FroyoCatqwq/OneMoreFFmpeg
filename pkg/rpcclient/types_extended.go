@@ -26,9 +26,35 @@ type CapabilitiesTopicParams struct {
 	NoCache        bool   `json:"no_cache,omitempty"`
 }
 
+// CapabilitiesOptionsParams are parameters for /omf.v2.Service/CapabilitiesOptions.
+type CapabilitiesOptionsParams struct {
+	Scope          string `json:"scope,omitempty"` // "basic", "long" (default), or "full"
+	Match          string `json:"match,omitempty"`
+	InstallationID string `json:"installation_id,omitempty"`
+	Dir            string `json:"dir,omitempty"`
+	FFmpeg         string `json:"ffmpeg,omitempty"`
+	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string `json:"detail,omitempty"`
+	Where          string `json:"where,omitempty"`
+	Refresh        bool   `json:"refresh,omitempty"`
+	NoCache        bool   `json:"no_cache,omitempty"`
+}
+
+// CapabilitiesProfileParams are parameters for /omf.v2.Service/CapabilitiesProfile.
+type CapabilitiesProfileParams struct {
+	InstallationID string `json:"installation_id,omitempty"`
+	Dir            string `json:"dir,omitempty"`
+	FFmpeg         string `json:"ffmpeg,omitempty"`
+	OutputFormat   string `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail         string `json:"detail,omitempty"`
+	Where          string `json:"where,omitempty"`
+	Refresh        bool   `json:"refresh,omitempty"`
+	NoCache        bool   `json:"no_cache,omitempty"`
+}
+
 // CapabilitiesCommonArgsParams are parameters for /omf.v2.Service/CapabilitiesCommonArgs.
 type CapabilitiesCommonArgsParams struct {
-	Arg            string `json:"arg"`
+	Arg            string `json:"arg,omitempty"`
 	ScopeTopic     string `json:"scope_topic,omitempty"`
 	InstallationID string `json:"installation_id,omitempty"`
 	Dir            string `json:"dir,omitempty"`
@@ -65,6 +91,7 @@ type CapabilitiesBatchParams struct {
 	Match          string   `json:"match,omitempty"`
 	Flags          string   `json:"flags,omitempty"`
 	FailFast       bool     `json:"fail_fast,omitempty"`
+	CountOnly      bool     `json:"count_only,omitempty"`
 	InstallationID string   `json:"installation_id,omitempty"`
 	Dir            string   `json:"dir,omitempty"`
 	FFmpeg         string   `json:"ffmpeg,omitempty"`

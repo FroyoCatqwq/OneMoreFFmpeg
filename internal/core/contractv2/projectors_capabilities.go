@@ -61,15 +61,15 @@ func ProjectCapabilityList(
 		total = totalMatched
 	}
 	view := CapabilityListView{
-		Kind:       src.Kind,
-		Count:      len(items),
-		Total:      total,
-		NextCursor: nextCursor,
-		Items:      items,
+		InstallationID: src.InstallationID,
+		Fingerprint:    src.Fingerprint,
+		Kind:           src.Kind,
+		Count:          len(items),
+		Total:          total,
+		NextCursor:     nextCursor,
+		Items:          items,
 	}
 	if level != DetailCompact && level != "" {
-		view.InstallationID = src.InstallationID
-		view.Fingerprint = src.Fingerprint
 		hit := src.CacheHit
 		view.CacheHit = &hit
 		view.Warnings = convertWarnings(src.Warnings)

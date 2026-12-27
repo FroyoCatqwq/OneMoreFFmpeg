@@ -354,8 +354,9 @@ func TestDynamicAllCommandsAndAllFlagsCoverage(t *testing.T) {
 
 		runCtx := context.Background()
 		var cancel context.CancelFunc
-		if cmdKey == "serve" || cmdKey == "mcp serve" {
-			runCtx, cancel = context.WithTimeout(runCtx, 120*time.Millisecond)
+		switch node.Path[0] {
+		case "serve", "mcp", "resolve", "download", "install", "upgrade", "one-key-install-ffmpeg", "update":
+			runCtx, cancel = context.WithTimeout(runCtx, 150*time.Millisecond)
 			defer cancel()
 		}
 

@@ -5,7 +5,7 @@
 除了在终端里敲命令，OneMoreFFmpeg 还支持两种高频集成模式：
 
 1. **Connect-RPC v2 服务（`serve` / `client`，`[EXPERIMENTAL]`）**：常驻服务，免去重复拉起子进程开销，统一规范前缀为 **`https://`**（TLS 1.3 HTTP/3 → HTTP/2）、**`quic://`**（严格 QUIC HTTP/3）与 **`http://`**（默认 `h2c` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级，纯 HTTP/1.1 保留但已弃用 `OMF-W1009`；旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`）。
-2. **只读 MCP 服务（`mcp serve`）**：支持本机 **stdio**（默认）与 **纯只读 Streamable HTTP**（传入 `--listen` 时开启，不暴露 Connect-RPC），让 Claude Desktop、Cursor、Gemini CLI 或通过 `ngrok`/`frp` 接入的远程 AI 客户端直接调用 12 个只读 FFmpeg 诊断工具与 3 个只读资源。
+2. **只读 MCP 服务（`mcp serve`）**：支持本机 **stdio**（默认）与 **纯只读 Streamable HTTP**（传入 `--listen` 时开启，不暴露 Connect-RPC），让 Claude Desktop、Cursor、Gemini CLI 或通过 `ngrok`/`frp` 接入的远程 AI 客户端直接调用 14 个只读 FFmpeg 诊断工具与 3 个只读资源。
 
 ---
 
@@ -71,29 +71,31 @@ one-more-ffmpeg --output-format json client \
 
 ## 3. 接入 AI 代理（MCP Stdio & Streamable HTTP：`mcp serve`）
 
-`one-more-ffmpeg mcp serve` 暴露 **12 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**，绝不修改本机文件或 PATH，且**绝不暴露 Connect-RPC（`/omf.v2.Service/*`）**：
+`one-more-ffmpeg mcp serve` 暴露 **14 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**，绝不修改本机文件或 PATH，且**绝不暴露 Connect-RPC（`/omf.v2.Service/*`）**：
 
 - **默认 stdio 模式**（不传 `--listen`）：供本机 AI 客户端以子进程方式拉起，stdout 仅输出 JSON-RPC 2.0 NDJSON 帧。
 - **纯只读 Streamable HTTP 模式**（传入 `--listen`）：基于官方 `modelcontextprotocol/go-sdk` 的 `StreamableHTTPHandler`，默认 Stateful（`Mcp-Session-Id`，30 分钟空闲回收）+ SSE 保活（`--stream-keepalive 15s`）+ 断连取消传播，可选 `--stateless` 与 `--response-format json`；支持与 `ngrok`、`frp`、Cloudflare Tunnel 等用户自建隧道软件无缝对接。
 
-**12 个只读工具**：
+**14 个只读工具**：
 
 - `ffmpeg_version`（OneMoreFFmpeg 版本与运行平台信息）
-- `ffmpeg_detect`（发现本机 FFmpeg，支持 `no_cache` 实时探测）
-- `ffmpeg_validate`（实时校验 FFmpeg/ffprobe/ffplay 三件套完整性与版本一致性）
+- `ffmpeg_detect`（发现本机 FFmpeg，支持 `no_cache` 实时探测，返回 `usable`）
+- `ffmpeg_validate`（实时校验 FFmpeg/ffprobe/ffplay 三件套完整性与版本一致性，返回 `usable`）
 - `ffmpeg_hardware_profile`（主机硬件画像）
 - `ffmpeg_doctor`（健康体检）
 - `ffmpeg_capabilities_list`（15 类能力列表）
 - `ffmpeg_capabilities_topic`（单编码器/滤镜/复用器帮助）
-- `ffmpeg_capabilities_common_args`（精确查询 FFmpeg 常用参数定义与别名）
+- `ffmpeg_capabilities_options`（`basic`/`long`/`full` 通用 CLI 选项）
+- `ffmpeg_capabilities_profile`（单次聚合 15 类能力计数、指纹与硬件可用性画像）
+- `ffmpeg_capabilities_common_args`（精确查询 FFmpeg 常用参数定义、裸组件名自动消歧与全量范围参数）
 - `ffmpeg_capabilities_inspect`（深度剖析复合参数与滤镜链）
-- `ffmpeg_capabilities_batch`（单次并发批量查询最多 32 项能力）
+- `ffmpeg_capabilities_batch`（单次并发批量查询最多 32 项能力，支持 `count_only`）
 - `ffmpeg_capabilities_check_args`（FFmpeg 命令行静态 + 短链 + 可选 `verify_decode` 诊断）
 - `ffmpeg_preflight`（短链实测预检，零参数默认 `scope="auto"`）
 
 **3 个只读资源（Resources）**：
 
-- `omf://server/info`（服务端版本、Go 工具链、`simd_baseline` 与 12 工具元数据）
+- `omf://server/info`（服务端版本、Go 工具链、`simd_baseline` 与 14 工具元数据）
 - `omf://hardware/profile`（主机 CPU/SIMD、GPU 与加速运行时紧凑画像）
 - `omf://doctor/status`（环境与安装健康诊断快照）
 
@@ -133,6 +135,6 @@ ngrok http 8080
 - **安全护栏（`OMF-W1011`）**：若在非回环地址或配置了 `--allowed-hosts` 时未设置 `--auth-token` / `OMF_MCP_TOKEN`，服务会输出 `SECURITY WARNING [OMF-W1011]` 提醒并允许启动；生产或公网隧道场景请务必配置强 Bearer Token。
 - **新手完整实操**：想看带图解、Windows PowerShell / Linux bash 双平台命令、`ngrok` 两种避坑做法、`frpc.toml` / Nginx 配置、MCP Inspector 调试和 401/403 报错速查表，请看专门的零基础指南：[MCP Streamable HTTP 与 ngrok/frp 实战指南](MCP_STREAMABLE_HTTP_GUIDE.md)。
 
-> 想直接用 **Hurl、oha、Restish、Resterm、Postman** 等第三方 HTTP 工具调用 RPC、查看 17 个接口参数示例与 Wireshark 抓包？请看专门的入门实操篇：[用第三方 HTTP 工具调用 Connect-RPC v2](RPC_CLIENT_TOOLS.md)。
+> 想直接用 **Hurl、oha、Restish、Resterm、Postman** 等第三方 HTTP 工具调用 RPC、查看 19 个接口参数示例与 Wireshark 抓包？请看专门的入门实操篇：[用第三方 HTTP 工具调用 Connect-RPC v2](RPC_CLIENT_TOOLS.md)。
 >
 > 完整协议与排错指南见：[契约、过滤、RPC 与 MCP 手册](../usage/CONTRACT_WHERE_RPC_MCP.md) · [网络通信与 Connect-RPC v2 权威参考](../../reference/RPC_AND_NETWORKING.md)

@@ -11,6 +11,8 @@ type CapabilityListData struct {
 	Kind           string            `json:"kind"`
 	Entries        []CapabilityEntry `json:"entries"`
 	TotalEntries   int               `json:"total_entries,omitempty"`
+	HardwareCount  int               `json:"hardware_count,omitempty"`
+	CountOnly      bool              `json:"count_only,omitempty"`
 	Match          string            `json:"match,omitempty"`
 	MatchHints     []string          `json:"match_hints,omitempty"`
 	FlagsFilter    string            `json:"flags_filter,omitempty"`

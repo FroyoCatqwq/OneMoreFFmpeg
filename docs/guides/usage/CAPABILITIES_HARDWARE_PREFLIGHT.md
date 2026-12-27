@@ -1,6 +1,6 @@
 # 使用手册：能力探测、硬件画像与短链预检
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.4`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.8`
 
 本篇详述 `capabilities` 全部子命令、L1/L2 Zstd 缓存控制、零 CGO 硬件画像（`hardware`）与短链实测预检（`preflight`）。
 
@@ -15,7 +15,8 @@
 支持 15 类单列表：`formats`、`encoders`、`decoders`、`codecs`、`filters`、`hwaccels`、`protocols`、`bsfs`、`muxers`、`demuxers`、`devices`、`pix-fmts`、`layouts`、`sample-fmts`、`buildconf`。
 
 ```bash
-# 19 项能力全量摘要
+# 19 项能力全量摘要与轻量聚合画像（15 类计数 + 指纹 + 硬件存在性）
+one-more-ffmpeg capabilities profile --output-format json
 one-more-ffmpeg capabilities
 
 # 关键字匹配与可读标志过滤（支持逗号 AND 组合与单字母简写）
@@ -43,6 +44,8 @@ one-more-ffmpeg capabilities options basic --match pix_fmt
 one-more-ffmpeg capabilities common-args -bufsize
 one-more-ffmpeg capabilities common-args "[-bufsize,-crf]"
 one-more-ffmpeg capabilities common-args -c:v
+one-more-ffmpeg capabilities common-args -crf --help-topic libx264
+one-more-ffmpeg capabilities common-args --help-topic encoder=libx264
 
 # 查看特定编码器 / 滤镜 / 复用器 / 协议的详细选项
 one-more-ffmpeg capabilities topic encoder=libx264
@@ -57,6 +60,7 @@ one-more-ffmpeg capabilities inspect -- -c:v libx264 -vf "yadif,crop=640:480"
 
 # 一次请求批量查询多项主题
 one-more-ffmpeg capabilities batch --topic encoder=libx264 --topic filter=scale --output-format json
+one-more-ffmpeg capabilities batch --list encoders,filters --count-only --output-format json
 
 # 静态 + 短链实测诊断完整 FFmpeg 命令行（含参数拼写、值域与滤镜链检查）
 one-more-ffmpeg capabilities check-args -- -i in.mp4 -c:v libx264 -crf 23 -vf "scale=1920:-2" out.mp4

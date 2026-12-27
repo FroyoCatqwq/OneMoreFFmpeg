@@ -320,7 +320,7 @@ Connect-Protocol-Version: 1
 
 {}
 
-### 3. 列出全部 17 个接口
+### 3. 列出全部 19 个接口
 # @name Methods
 POST {{baseUrl}}/omf.v2.Service/Methods
 Authorization: Bearer {{token}}
@@ -466,14 +466,14 @@ curl --http2-prior-knowledge -i -X POST \
 
 ---
 
-## 5. 全部 17 个接口：能发什么参数、返回什么数据？
+## 5. 全部 19 个接口：能发什么参数、返回什么数据？
 
 所有接口路径格式均为 **`POST /omf.v2.Service/<方法名>`**（外加 `GET /healthz`）。
 
 ### 5.1 先看懂 3 种返回体结构
 
 1. **`Ping` / `Methods`**：直接返回顶层 JSON 对象（例如 `Ping` 返回 `ok`、`status`、`version`、`http_protocol`、`codecs`、`protocols`、`auth_required`、`server_time`）。
-2. **其余 13 个一元业务接口**：统一返回 **`ExecResult`** 外壳，真正的数据在 `payload` 里（符合契约 v2 `omf.*/v2`）：
+2. **其余 15 个一元业务接口**：统一返回 **`ExecResult`** 外壳，真正的数据在 `payload` 里（符合契约 v2 `omf.*/v2`）：
    ```json
    {
      "exit_code": 0,
@@ -517,14 +517,14 @@ curl --http2-prior-knowledge -i -X POST \
 
 ---
 
-### 5.3 按场景分组：17 个接口速查与请求示例
+### 5.3 按场景分组：19 个接口速查与请求示例
 
 #### A. 探活与接口自发现（2 个）
 
 | 方法名 | 作用 | 可传参数 | 请求示例 |
 |---|---|---|---|
 | `Ping` | 探活、查协商协议（`http_protocol`）与支持编码 | 无（空对象 `{}`） | `{}` |
-| `Methods` | 列出服务端开放的全部 17 个接口及只读/流式标记 | 无（空对象 `{}`） | `{}` |
+| `Methods` | 列出服务端开放的全部 19 个接口及只读/流式标记 | 无（空对象 `{}`） | `{}` |
 
 #### B. 环境发现、校验、硬件与体检（5 个）
 
@@ -536,15 +536,17 @@ curl --http2-prior-knowledge -i -X POST \
 | `Hardware` | 探测 CPU/内存/GPU 与硬件加速能力 | `include_virtual`（含虚拟显卡）、`skip_runtime_probe`（跳过 NVML/CUDA/VAAPI/Vulkan 运行时探针） | `{"detail": "standard"}` |
 | `Doctor` | 综合健康体检（安装、PATH、缓存、权限） | `strict`（bool，不健康时返回 `OMF-E6006`） | `{"strict": false}` |
 
-#### C. FFmpeg 能力查询与命令行体检（6 个）
+#### C. FFmpeg 能力查询与命令行体检（8 个）
 
 | 方法名 | 作用 | 必填/核心参数 | 请求示例 |
 |---|---|---|---|
-| `CapabilitiesList` | 列出某类能力（编码器/解码器/滤镜/复用器/硬解等） | `kind`（如 `encoders`、`decoders`、`filters`、`formats`、`muxers`、`demuxers`、`hwaccels`、`pix-fmts`、`bsfs`、`protocols`、`codecs`、`devices`、`sample-fmts`、`layouts`、`colors`）、`match`（关键词）、`flags`（标志过滤） | `{"kind": "encoders", "match": "264", "limit": 5}` |
+| `CapabilitiesList` | 列出某类能力（编码器/解码器/滤镜/复用器/硬解等） | `kind`（如 `encoders`、`decoders`、`filters`、`formats`、`muxers`、`demuxers`、`hwaccels`、`pix-fmts`、`bsfs`、`protocols`、`codecs`、`devices`、`sample-fmts`、`layouts`、`buildconf`）、`match`（关键词）、`flags`（标志过滤，含 `Hardware`/`Software`） | `{"kind": "encoders", "match": "264", "limit": 5}` |
 | `CapabilitiesTopic` | 查单个编码器/滤镜/复用器的详细帮助参数 | **`topic`**（必填，如 `encoder=libx264`、`filter=scale`、`muxer=mp4`）、`match` | `{"topic": "encoder=libx264"}` |
-| `CapabilitiesCommonArgs` | 查常用 FFmpeg 参数定义与别名 | **`arg`**（必填，如 `crf`、`preset`、`c:v`）、`scope_topic`（可选限定范围） | `{"arg": "crf", "scope_topic": "encoder=libx264"}` |
+| `CapabilitiesOptions` | 查 `basic` / `long` / `full` 通用 FFmpeg CLI 选项清单 | `level`（可选：`basic` / `long` / `full`，默认 `long`）、`match` | `{"level": "basic", "match": "pix_fmt"}` |
+| `CapabilitiesProfile` | 单次聚合返回 FFmpeg 版本、指纹、15 类计数、硬件加速存在性与样例 | 仅公共参数（`installation_id`/`dir`/`ffmpeg`/`detail`/`refresh`/`no_cache`） | `{"detail": "compact"}` |
+| `CapabilitiesCommonArgs` | 查常用 FFmpeg 参数定义与别名（支持裸组件名消歧、双命名空间合并与空 `arg` 范围全量查询） | `arg`（如 `-crf`、`[-bufsize,-crf]`，传 `scope_topic` 时可留空）、`scope_topic`（如 `encoder=libx264` 或裸名 `libx264`/`mp4`） | `{"arg": "-crf", "scope_topic": "libx264"}` |
 | `CapabilitiesInspect` | 深度解析一组参数或滤镜链 | **`args`**（必填字符串数组） | `{"args": ["-c:v", "libx264", "-vf", "scale=1280:-2"]}` |
-| `CapabilitiesBatch` | 单次请求并发查询多项能力（最多 32 项） | `queries`、`lists`、`topics`、`options`、`common_args`、`inspect`、`all`、`match`、`flags`、`fail_fast` | `{"lists": ["hwaccels"], "topics": ["encoder=libx264"]}` |
+| `CapabilitiesBatch` | 单次请求并发查询多项能力（最多 32 项） | `queries`、`lists`、`topics`、`options`、`common_args`、`inspect`、`all`、`match`、`flags`、`fail_fast`、`count_only`（列表项仅返回计数） | `{"lists": ["encoders", "filters"], "count_only": true}` |
 | `CapabilitiesCheckArgs` | 体检完整 FFmpeg 命令是否合法可用 | **`commands`**（必填命令数组）、`static_only`（仅静态检查不跑 FFmpeg）、`verify_decode`（实测解码）、`concurrency` | `{"commands": ["ffmpeg -i in.mp4 -c:v libx264 -crf 23 out.mp4"], "static_only": true}` |
 
 #### D. 短链实测预检与通用只读执行（4 个）

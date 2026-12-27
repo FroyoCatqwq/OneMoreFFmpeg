@@ -438,11 +438,13 @@ def test_rpc_bearer_auth_all_17_procedures_and_raw_ndjson_e2e(cli, fake_trio: Pa
         r_methods = run_cli(cli._binary, ["--output-format", "json", "client", "--endpoint", ep, "methods"], env=auth_env)
         assert r_methods.returncode == 0, r_methods.stderr
         methods = json.loads(r_methods.stdout)["methods"]
-        assert len(methods) == 17
+        assert len(methods) == 19
         method_names = {m["name"] for m in methods}
         assert {
             "omf.validate",
             "omf.capabilities.topic",
+            "omf.capabilities.options",
+            "omf.capabilities.profile",
             "omf.capabilities.common_args",
             "omf.capabilities.inspect",
             "omf.capabilities.batch",
@@ -452,6 +454,8 @@ def test_rpc_bearer_auth_all_17_procedures_and_raw_ndjson_e2e(cli, fake_trio: Pa
         for proc, payload in [
             ("/omf.v2.Service/Validate", {"dir": str(fake_trio), "detail": "compact"}),
             ("/omf.v2.Service/CapabilitiesTopic", {"topic": "long", "dir": str(fake_trio)}),
+            ("/omf.v2.Service/CapabilitiesOptions", {"scope": "long", "dir": str(fake_trio)}),
+            ("/omf.v2.Service/CapabilitiesProfile", {"dir": str(fake_trio), "detail": "standard"}),
             ("/omf.v2.Service/CapabilitiesCommonArgs", {"arg": "-crf", "dir": str(fake_trio)}),
             ("/omf.v2.Service/CapabilitiesInspect", {"args": ["-c:v", "libx264"], "dir": str(fake_trio)}),
             ("/omf.v2.Service/CapabilitiesBatch", {"lists": ["encoders"], "dir": str(fake_trio)}),

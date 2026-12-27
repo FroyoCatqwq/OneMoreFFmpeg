@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.4`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.8`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
@@ -99,7 +99,7 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 
 不在 allowlist 的 topic 直接拒绝（`OMF-E2005`），防止参数注入。
 
-- `capabilities common-args <-arg | [-args1|-args2] | [-args1,-args2]> [--help-topic <topic>]` 支持直接传入带 `-` 的单个 FFmpeg 参数（免 `--`）或方括号 `|` / `,` 分隔的多参数列表（如 `[-bufsize|-crf]`、`[-bufsize,-crf]`、`[-c:v|-b:v|-ac]`；
+- `capabilities common-args [<-arg | [-args1|-args2] | [-args1,-args2]>] [--help-topic <topic|component>]` 支持直接传入带 `-` 的单个 FFmpeg 参数（免 `--`）或方括号 `|` / `,` 分隔的多参数列表（如 `[-bufsize|-crf]`、`[-bufsize,-crf]`、`[-c:v|-b:v|-ac]`），也支持在传入 `--help-topic <topic|component>` 时**省略 `arg`** 以返回该作用域的全部参数清单；
   暂不解析 `-vf yadif` 等带空格/值复合表达式，缺省参数、遗漏 `-`、空分段如 `[-bufsize,]` 或非法列表格式返回 `OMF-E7001` 明确提示）：
   1. 自动拆解并解释流限定符 `:<stream_spec>`（如 `-c:v` / `-b:a:0`）及常见别名关联（如 `-c:v`↔`-vcodec`、`-vf`↔`-filter:v`、`-vb`↔`-b:v`）；
   2. 先查询 `-h long`，
@@ -107,9 +107,9 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
      并过滤掉非 `-` 开头的滤镜局部参数避免混淆；
 
      对新版 FFmpeg `-h` 输出中省略的高频隐藏参数（如 `-s`、`-i`、`-aq`、`-vq`、`-vsync`、`-no<bool>` 等）由 `common_args_builtin.go` 自动兜底提供权威说明与文档锚点；
-  3. 可选 `--help-topic <topic>` 将检索收窄至单一上下文（如 `capabilities common-args -crf --help-topic encoder=libx264`）；
+  3. 传入 `--help-topic <topic|component>` 时将检索**严格限定在作用域内**（绝不泄漏全局 `-h full` 噪声），同时支持显式前缀（如 `encoder=libx264`、`filter=scale`、`format=mp4`）与**6 命名空间裸组件名自动消歧**（`encoder` / `decoder` / `filter` / `muxer` / `demuxer` / `protocol`），并对同属双命名空间的组件自动合并（如 `mp4` 合并 `muxer=mp4` + `demuxer=mp4`、编解码同名组件合并 `encoder` + `decoder`）；
 
-     v2 结构化输出（`omf.capabilities/v2`，`--detail full`）附带可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases` 字段（历史 v1 对应 `capability-help/v1`）。
+     v2 结构化输出（`omf.capabilities/v2`，`compact` 档位亦保留 `installation_id` 与 `fingerprint`）附带结构化 `scope_topic` / `matched_scopes` 以及可选 `query`/`queries`/`normalized_arg`/`stream_specifier`/`stream_target`/`aliases` 字段（历史 v1 对应 `capability-help/v1`）。
 - `capabilities options [basic|long|full]`（别名 `common`，默认 `long`）、`capabilities topic <topic>` 与 `capabilities --help-topic <topic>` 仅执行单条 `ffmpeg -hide_banner -h [topic]` 命令，
   支持 `--match <子串>` 按分组/名称/类型/标志/说明/枚举值过滤，
   并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
@@ -121,9 +121,12 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 
 ---
 
-## 3.1 复合参数解析（`capabilities inspect`）、命令校验（`capabilities check-args`）与批量查询（`capabilities batch`）
+## 3.1 聚合画像（`capabilities profile`）、复合参数解析（`capabilities inspect`）、命令校验（`capabilities check-args`）与批量查询（`capabilities batch`）
 
-以下三个独立能力子命令在 `v1.4` 中统一通过 `omf.capabilities/v2` 输出（支持 `--detail compact|standard|full` 与 `--where`；历史 v1 schema 名称保留在括号内供归档对照）：
+以下四个独立能力子命令在 `v1.4` 中统一通过 `omf.capabilities/v2` 输出（支持 `--detail compact|standard|full` 与 `--where`；`compact` 档位仍保留 `installation_id` 与 `fingerprint`；历史 v1 schema 名称保留在括号内供归档对照）：
+
+- **`capabilities profile`**（v2 `omf.capabilities/v2`，自 `v1.4.8` 新增；对应 RPC `/omf.v2.Service/CapabilitiesProfile` 与 MCP `ffmpeg_capabilities_profile`）：
+  - 单次调用聚合返回目标 FFmpeg 的 `installation_id`、`fingerprint`、版本与可用状态（`status` / `usable`）、全部 15 类能力计数（`counts`）、硬件加速存在性与 `hwaccels` 列表，在 `standard`/`full` 档位附带代表性样例，适合脚本与 AI 代理以极低 token 快速摸清目标机 FFmpeg 构建画像。
 
 - **`capabilities inspect <ffmpeg-expr...>`**（别名 `expr`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-inspect/v1`）：
   - 支持直接传入不带 `--` 的复合 FFmpeg 参数片段或单个带引号字符串（内部通过 `github.com/mattn/go-shellwords` 安全分词，禁用环境变量展开与反引号执行），
@@ -141,7 +144,8 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
     对完整或部分 FFmpeg 命令执行静态能力检查（未知参数模糊候选、输入/输出参数位置错放、滤镜链选项错误、编码器专属参数不兼容）+ 默认零副作用临时目录短链实测预检（`--static-only` 仅跑静态校验），
     并按编码器原生封装容器动态生成无自相矛盾的 `format_codec_mismatch` 建议与修正后的 `suggested_command`（例如 `rv20` 在 `-f matroska` 失败时不再反向推荐 `.mkv / -f matroska`，而是推荐 `-f rm` / `.rm`）。
   - **`--verify-decode`（可选，v1.4.1 新增）**：在编码探针退出码为 0 后，自动追加第二段解码回环校验（`ffmpeg -hide_banner -loglevel error -xerror -i <outFile> -f null -`），捕获「封装成功但因缺失 FourCC/extradata 导致无法解码」的伪成功组合（如 `-c:v rv20 -f avi`），返回 `decode_status=failed` 与诊断码 `decode_roundtrip_failed`；对 `null`/`md5`/`pcm_*` 等不可解码 sink 封装器自动标记 `decode_status=skipped`。同步支持 MCP `verify_decode` 参数及 `--where` 字段 `decode_status` / `decode_duration_ms`。
-- **`capabilities batch [query...]`**（v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-batch/v1`）：
+- **`capabilities batch [query...] [--count-only]`**（v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-batch/v1`）：
+  - 传入 `--count-only`（RPC/MCP 为 `count_only: true`）时，批量中的 `list` 类查询仅返回总条目数与硬件条目数而不展开逐行明细；
   - 覆盖全部能力查询种类，
     支持位置速写（`encoders,decoders`、`encoder=libx264,decoder=wmv3`、`[-bufsize|-crf]`、`"-vf yadif"`）、显式前缀（`list:`、`topic:`、`options:`、`common-args:`、`inspect:`、`all`）及可重复参数（`--list`、`--topic`、`--options`、`--common-args`、`--inspect`、`--all`），
     并保留 `demuxer=mov,mp4` 等名称内逗号；
@@ -196,6 +200,7 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 
 ```text
 one-more-ffmpeg capabilities                                       # 自动发现并输出 19 项能力摘要
+one-more-ffmpeg capabilities profile --output-format json          # 单次聚合 15 类能力计数、指纹与硬件画像
 one-more-ffmpeg capabilities formats --match mp4                   # 查询封装/解封装格式（ffmpeg -hide_banner -formats）
 one-more-ffmpeg capabilities encoders --match h264 --flags video   # 单列表查询 + 可读标志过滤
 one-more-ffmpeg capabilities options                               # 常用与高级 FFmpeg CLI 参数（ffmpeg -hide_banner -h long）
@@ -206,7 +211,8 @@ one-more-ffmpeg capabilities common-args -s                        # 内置隐�
 one-more-ffmpeg capabilities common-args "[-bufsize|-crf]"         # 多参数对比查询（同时支持 [-a|-b] 与 [-a,-b]）
 one-more-ffmpeg capabilities common-args "[-bufsize,-crf]"         # 逗号分隔兼容写法（无管道符转义困扰）
 one-more-ffmpeg capabilities common-args -c:v                      # 查询带流限定符与别名的常用参数
-one-more-ffmpeg capabilities common-args -crf --help-topic encoder=libx264  # 限定编码器上下文查询 -crf
+one-more-ffmpeg capabilities common-args -crf --help-topic libx264 # 支持裸组件名自动消歧，零全局噪声泄漏
+one-more-ffmpeg capabilities common-args --help-topic encoder=libx264  # 空 arg 范围查询：列出该作用域全部参数
 one-more-ffmpeg capabilities --help-topic common-args=-bufsize     # 通过 --help-topic 直接查询单个常用参数
 one-more-ffmpeg capabilities topic formats --match probesize       # 通用封装/解封装选项（AVFormatContext AVOptions）
 one-more-ffmpeg capabilities topic format=mp4                      # 自动合并查询 muxer=mp4 + demuxer=mp4 与 #mp4 文档锚点
@@ -222,6 +228,7 @@ one-more-ffmpeg capabilities --raw topic encoder=libx264           # 附带 FFmp
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480,fps=15:round=down -c:v libx264 -f mp4 -pix_fmt yuv420p
 one-more-ffmpeg capabilities inspect -vf yadif,crop=640:480:round=down   # 检测非法滤镜参数并反查 fps.round=down
 one-more-ffmpeg capabilities batch encoders,decoders encoder=libx264,decoder=wmv3   # 并发批量多能力查询
+one-more-ffmpeg capabilities batch --list encoders,filters --count-only --output-format json  # 仅返回列表计数
 one-more-ffmpeg capabilities batch --list encoders,formats --topic format=mp4 --inspect "-vf yadif"
 ```
 

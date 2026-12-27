@@ -1,9 +1,9 @@
 # 零基础上手：MCP Streamable HTTP 与远程隧道（ngrok / frp）实战指南
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.5`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.8`
 > **前置阅读**：如果还没安装好 OneMoreFFmpeg 与 FFmpeg，请先看 [1. 安装、镜像测速、环境与排错](INSTALL_AND_ENV.md)。
 
-本指南面向**第一次接触 MCP（Model Context Protocol）的新手**，手把手教你把电脑上的 FFmpeg 诊断与能力探测工具（12 个只读工具 + 3 个只读资源）安全地接入本机或远程 AI 客户端，并给出 **`ngrok`、`frp`、局域网 TLS 1.3 与 MCP Inspector** 的可直接复制配置。
+本指南面向**第一次接触 MCP（Model Context Protocol）的新手**，手把手教你把电脑上的 FFmpeg 诊断与能力探测工具（14 个只读工具 + 3 个只读资源）安全地接入本机或远程 AI 客户端，并给出 **`ngrok`、`frp`、局域网 TLS 1.3 与 MCP Inspector** 的可直接复制配置。
 
 ---
 
@@ -135,7 +135,7 @@ curl -i -X POST http://127.0.0.1:8080/mcp \
 
 ### 第 3 步（可选）：用官方 MCP Inspector 可视化调试
 
-如果你要用浏览器打开 `@modelcontextprotocol/inspector`（默认地址 `http://localhost:6274`）点点鼠标测试 12 个工具，启动服务端时多加一个 `--trusted-origins` 放行它的浏览器源即可：
+如果你要用浏览器打开 `@modelcontextprotocol/inspector`（默认地址 `http://localhost:6274`）点点鼠标测试 14 个工具，启动服务端时多加一个 `--trusted-origins` 放行它的浏览器源即可：
 
 ```bash
 OMF_MCP_TOKEN="你的强Token" one-more-ffmpeg mcp serve \
@@ -148,7 +148,7 @@ OMF_MCP_TOKEN="你的强Token" one-more-ffmpeg mcp serve \
 
 1. Transport Type 选择 **Streamable HTTP**；
 2. URL 填写 `http://127.0.0.1:8080/mcp`；
-3. 在 Custom Headers 中添加 `Authorization: Bearer 你的强Token`，点击 **Connect** 即可在界面里列出并试用全部 12 个工具和 3 个资源。
+3. 在 Custom Headers 中添加 `Authorization: Bearer 你的强Token`，点击 **Connect** 即可在界面里列出并试用全部 14 个工具和 3 个资源。
 
 ---
 
@@ -276,7 +276,7 @@ OMF_MCP_TOKEN="你的强Token" one-more-ffmpeg mcp serve \
 
 ### 上线前 3 条安全建议
 
-1. **公网/隧道务必配置强 Token**：若在非回环地址监听或配置了 `--allowed-hosts` 但未设 `--auth-token` / `OMF_MCP_TOKEN`，服务端会输出 **`SECURITY WARNING [OMF-W1011]`** 并允许启动；虽然 12 个工具均严格只读，但暴露无鉴权端口仍可能泄露本机硬件/路径信息并被刷爆 `ffmpeg_preflight` CPU/GPU 探测。
+1. **公网/隧道务必配置强 Token**：若在非回环地址监听或配置了 `--allowed-hosts` 但未设 `--auth-token` / `OMF_MCP_TOKEN`，服务端会输出 **`SECURITY WARNING [OMF-W1011]`** 并允许启动；虽然 14 个工具均严格只读，但暴露无鉴权端口仍可能泄露本机硬件/路径信息并被刷爆 `ffmpeg_preflight` CPU/GPU 探测。
 2. **优先环境变量传 Token**：使用 `OMF_MCP_TOKEN`（或 `OMF_RPC_TOKEN`）代替命令行 `--auth-token`，避免密码写入 Shell 历史记录。
 3. **Host 白名单尽量精确**：生产环境优先写具体域名（如 `--allowed-hosts "mcp.example.com"`），仅临时调试时才用通配符。
 

@@ -11,10 +11,30 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// CapabilitiesOptionsInput queries common FFmpeg CLI options (basic, long, or full).
+type CapabilitiesOptionsInput struct {
+	Scope   string `json:"scope,omitempty" jsonschema:"Option scope: basic, long (default), or full"`
+	Match   string `json:"match,omitempty" jsonschema:"Optional case-insensitive filter over options"`
+	NoCache bool   `json:"no_cache,omitempty" jsonschema:"Bypass both L1 memory and L2 disk cache"`
+	Refresh bool   `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg and updating the cache"`
+	Detail  string `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
+	Where   string `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter"`
+	TargetInput
+}
+
+// CapabilitiesProfileInput queries the lightweight aggregated FFmpeg build profile.
+type CapabilitiesProfileInput struct {
+	NoCache bool   `json:"no_cache,omitempty" jsonschema:"Bypass both L1 memory and L2 disk cache"`
+	Refresh bool   `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg and updating the cache"`
+	Detail  string `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
+	Where   string `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter"`
+	TargetInput
+}
+
 // CapabilitiesCommonArgsInput queries FFmpeg CLI argument definitions and aliases.
 type CapabilitiesCommonArgsInput struct {
-	Arg        string `json:"arg" jsonschema:"FFmpeg CLI argument with leading '-' or bracket list (e.g. '-crf', '-c:v', or '[-bufsize|-crf]')"`
-	ScopeTopic string `json:"scope_topic,omitempty" jsonschema:"Optional FFmpeg help topic scope for encoder/muxer private AVOptions (e.g. 'encoder=libx264')"`
+	Arg        string `json:"arg,omitempty" jsonschema:"FFmpeg CLI argument or bracket list (e.g. '-crf', '-c:v', '[-bufsize|-crf]'). May be omitted when scope_topic is set to list all options in that scope."`
+	ScopeTopic string `json:"scope_topic,omitempty" jsonschema:"Optional FFmpeg help topic or bare component name (e.g. 'encoder=libx264', 'libx264', 'flv', 'scale', 'h264_metadata')"`
 	NoCache    bool   `json:"no_cache,omitempty" jsonschema:"Bypass both L1 memory and L2 disk cache"`
 	Refresh    bool   `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg and updating the cache"`
 	Detail     string `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
@@ -44,6 +64,7 @@ type CapabilitiesBatchInput struct {
 	Match      string   `json:"match,omitempty" jsonschema:"Optional case-insensitive substring filter applied across batch items"`
 	Flags      string   `json:"flags,omitempty" jsonschema:"Optional comma-separated readable flag labels AND filter for list items"`
 	FailFast   bool     `json:"fail_fast,omitempty" jsonschema:"Abort batch on the first failing item instead of collecting per-item errors"`
+	CountOnly  bool     `json:"count_only,omitempty" jsonschema:"For list items, return only entry/hardware counts and omit individual entry rows"`
 	NoCache    bool     `json:"no_cache,omitempty" jsonschema:"Bypass both L1 memory and L2 disk cache"`
 	Refresh    bool     `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg and updating the cache"`
 	Detail     string   `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
@@ -53,9 +74,23 @@ type CapabilitiesBatchInput struct {
 
 func (s *Server) registerCapabilitiesExtendedTools() {
 	sdkmcp.AddTool(s.sdk, &sdkmcp.Tool{
+		Name:        "ffmpeg_capabilities_options",
+		Title:       "List Common FFmpeg CLI Options",
+		Description: "Query FFmpeg common CLI options for scope 'basic', 'long' (default), or 'full' with optional substring filtering.",
+		Annotations: readOnlyAnnotations("List Common FFmpeg CLI Options", false),
+	}, s.handleCapabilitiesOptions)
+
+	sdkmcp.AddTool(s.sdk, &sdkmcp.Tool{
+		Name:        "ffmpeg_capabilities_profile",
+		Title:       "Inspect Lightweight FFmpeg Capability Profile",
+		Description: "Return a single-call aggregated build profile with FFmpeg version, fingerprint, all 15 capability list counts, hardware encoder/decoder/filter availability, and hwaccels.",
+		Annotations: readOnlyAnnotations("Inspect Lightweight FFmpeg Capability Profile", false),
+	}, s.handleCapabilitiesProfile)
+
+	sdkmcp.AddTool(s.sdk, &sdkmcp.Tool{
 		Name:        "ffmpeg_capabilities_common_args",
 		Title:       "Look Up FFmpeg CLI Arguments",
-		Description: "Look up definitions, stream specifiers, aliases, and official documentation links for one or more FFmpeg CLI arguments (e.g. -crf, -c:v, [-bufsize|-crf]).",
+		Description: "Look up definitions, stream specifiers, aliases, and official documentation links for FFmpeg CLI arguments (e.g. -crf, -c:v, [-bufsize|-crf]), or pass a qualified/bare scope_topic (e.g. libx264, flv, scale, h264_metadata) with optional arg.",
 		Annotations: readOnlyAnnotations("Look Up FFmpeg CLI Arguments", false),
 	}, s.handleCapabilitiesCommonArgs)
 
@@ -74,6 +109,79 @@ func (s *Server) registerCapabilitiesExtendedTools() {
 	}, s.handleCapabilitiesBatch)
 }
 
+func (s *Server) handleCapabilitiesOptions(
+	ctx context.Context,
+	_ *sdkmcp.CallToolRequest,
+	in CapabilitiesOptionsInput,
+) (*sdkmcp.CallToolResult, map[string]any, error) {
+	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	for _, pair := range [][2]string{{"scope", in.Scope}, {"match", in.Match}} {
+		if err := validateControlFree(pair[0], pair[1], maxMCPParamStrLen); err != nil {
+			return toolErrorResult("capabilities", err)
+		}
+	}
+	scope := strings.TrimSpace(in.Scope)
+	if scope == "" {
+		scope = "long"
+	}
+	norm := capabilities.NormalizeHelpTopic(scope)
+	switch norm {
+	case "basic", "long", "full":
+	default:
+		return toolErrorResult("capabilities", apperrors.New(apperrors.E2005, "scope must be basic, long, or full"))
+	}
+	q := renderQuery{Command: "capabilities", Detail: in.Detail, Where: in.Where}
+	if err := q.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+
+	execCtx, cancel := s.withRequestTimeout(ctx)
+	defer cancel()
+
+	data, err := s.eng.CapabilitiesHelp(execCtx, engine.CapabilitiesHelpRequest{
+		Base: engine.CapabilitiesRequest{
+			Target:  s.targetSpec(in.TargetInput, "capabilities options"),
+			Refresh: in.Refresh,
+			NoCache: in.NoCache,
+		},
+		Topic: norm,
+		Match: strings.TrimSpace(in.Match),
+	})
+	if err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	return renderToolResult(q, data)
+}
+
+func (s *Server) handleCapabilitiesProfile(
+	ctx context.Context,
+	_ *sdkmcp.CallToolRequest,
+	in CapabilitiesProfileInput,
+) (*sdkmcp.CallToolResult, map[string]any, error) {
+	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	q := renderQuery{Command: "capabilities", Detail: in.Detail, Where: in.Where}
+	if err := q.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+
+	execCtx, cancel := s.withRequestTimeout(ctx)
+	defer cancel()
+
+	data, err := s.eng.CapabilitiesProfile(execCtx, engine.CapabilitiesRequest{
+		Target:  s.targetSpec(in.TargetInput, "capabilities profile"),
+		Refresh: in.Refresh,
+		NoCache: in.NoCache,
+	})
+	if err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	return renderToolResult(q, data)
+}
+
 func (s *Server) handleCapabilitiesCommonArgs(
 	ctx context.Context,
 	_ *sdkmcp.CallToolRequest,
@@ -88,8 +196,9 @@ func (s *Server) handleCapabilitiesCommonArgs(
 		}
 	}
 	rawArg := strings.TrimSpace(in.Arg)
-	if rawArg == "" {
-		return toolErrorResult("capabilities", apperrors.New(apperrors.E1001, "arg is required (e.g. -crf or [-bufsize|-crf])"))
+	scopeTopic := strings.TrimSpace(in.ScopeTopic)
+	if rawArg == "" && scopeTopic == "" {
+		return toolErrorResult("capabilities", apperrors.New(apperrors.E1001, "arg or scope_topic is required (e.g. arg='-crf' or scope_topic='libx264')"))
 	}
 	q := renderQuery{Command: "capabilities", Detail: in.Detail, Where: in.Where}
 	if err := q.validate(); err != nil {
@@ -106,7 +215,7 @@ func (s *Server) handleCapabilitiesCommonArgs(
 			NoCache: in.NoCache,
 		},
 		RawArg:     rawArg,
-		ScopeTopic: strings.TrimSpace(in.ScopeTopic),
+		ScopeTopic: scopeTopic,
 	})
 	if err != nil {
 		return toolErrorResult("capabilities", err)
@@ -175,9 +284,10 @@ func (s *Server) handleCapabilitiesBatch(
 		},
 		Specs: specs,
 		Options: capabilities.BatchOptions{
-			Match:    strings.TrimSpace(in.Match),
-			Flags:    strings.TrimSpace(in.Flags),
-			FailFast: in.FailFast,
+			Match:     strings.TrimSpace(in.Match),
+			Flags:     strings.TrimSpace(in.Flags),
+			FailFast:  in.FailFast,
+			CountOnly: in.CountOnly,
 		},
 	})
 	if err != nil {

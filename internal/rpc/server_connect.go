@@ -50,6 +50,12 @@ func (s *Server) newConnectServer() *connect.Server {
 		registerUnary(rpcclient.SpecCapabilitiesTopic, s, func(ctx context.Context, req *CapabilitiesTopicParams) (*ExecResult, error) {
 			return s.invokeCapabilitiesTopic(ctx, *req)
 		}),
+		registerUnary(rpcclient.SpecCapabilitiesOptions, s, func(ctx context.Context, req *CapabilitiesOptionsParams) (*ExecResult, error) {
+			return s.invokeCapabilitiesOptions(ctx, *req)
+		}),
+		registerUnary(rpcclient.SpecCapabilitiesProfile, s, func(ctx context.Context, req *CapabilitiesProfileParams) (*ExecResult, error) {
+			return s.invokeCapabilitiesProfile(ctx, *req)
+		}),
 		registerUnary(rpcclient.SpecCapabilitiesCommonArgs, s, func(ctx context.Context, req *CapabilitiesCommonArgsParams) (*ExecResult, error) {
 			return s.invokeCapabilitiesCommonArgs(ctx, *req)
 		}),

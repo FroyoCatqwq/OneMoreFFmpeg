@@ -199,6 +199,7 @@ type QueryService interface {
 // CapabilitiesService exposes FFmpeg capability inspection and argument checking.
 type CapabilitiesService interface {
 	CapabilitiesAll(ctx context.Context, req CapabilitiesRequest) (model.CapabilitySet, error)
+	CapabilitiesProfile(ctx context.Context, req CapabilitiesRequest) (model.CapabilityProfileData, error)
 	CapabilitiesList(ctx context.Context, req CapabilitiesListRequest) (model.CapabilityListData, error)
 	CapabilitiesHelp(ctx context.Context, req CapabilitiesHelpRequest) (model.CapabilityHelpData, error)
 	CapabilitiesCommonArg(ctx context.Context, req CapabilitiesCommonArgRequest) (model.CapabilityHelpData, error)

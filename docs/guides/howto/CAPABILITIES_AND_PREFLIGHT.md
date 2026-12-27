@@ -1,6 +1,6 @@
 # 上手教程：能力查询、参数诊断与预检（Preflight）
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.4`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.8`
 
 装好 FFmpeg 之后，你可以直接把 OneMoreFFmpeg 当作**随身 FFmpeg 百科与命令质检员**，快速确认编码器、滤镜、参数写法、本机硬件加速与短链可播性。
 
@@ -11,7 +11,8 @@
 `capabilities` 会自动发现当前生效的 FFmpeg（也可用 `--ffmpeg` / `--dir` 指定任意一份），首次采集后会写入 L1/L2 Zstd 缓存，后续秒开。
 
 ```bash
-# 查看 19 项能力总览
+# 查看 19 项能力总览与轻量聚合画像
+one-more-ffmpeg capabilities profile --output-format json
 one-more-ffmpeg capabilities
 
 # 查特定编码器 / 格式 / 滤镜 / 硬件加速
@@ -34,6 +35,8 @@ one-more-ffmpeg capabilities options basic --match pix_fmt
 # 精确查单个或多个常用参数（必须带前导 '-'）
 one-more-ffmpeg capabilities common-args -crf
 one-more-ffmpeg capabilities common-args "[-bufsize,-crf]"
+one-more-ffmpeg capabilities common-args -crf --help-topic libx264
+one-more-ffmpeg capabilities common-args --help-topic encoder=libx264
 
 # 查具体编码器 / 滤镜 / 复用器的详细帮助
 one-more-ffmpeg capabilities topic encoder=libx264
@@ -58,6 +61,7 @@ one-more-ffmpeg capabilities check-args --verify-decode -- -i input.mp4 -c:v rv2
 ```bash
 one-more-ffmpeg capabilities inspect -- -c:v libx264 -vf "yadif,crop=640:480"
 one-more-ffmpeg capabilities batch --topic encoder=libx264 --topic filter=scale
+one-more-ffmpeg capabilities batch --list encoders,filters --count-only --output-format json
 ```
 
 ---

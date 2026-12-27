@@ -31,6 +31,8 @@ type (
 	PreflightParams              = rpcclient.PreflightParams
 	ValidateParams               = rpcclient.ValidateParams
 	CapabilitiesTopicParams      = rpcclient.CapabilitiesTopicParams
+	CapabilitiesOptionsParams    = rpcclient.CapabilitiesOptionsParams
+	CapabilitiesProfileParams    = rpcclient.CapabilitiesProfileParams
 	CapabilitiesCommonArgsParams = rpcclient.CapabilitiesCommonArgsParams
 	CapabilitiesInspectParams    = rpcclient.CapabilitiesInspectParams
 	CapabilitiesBatchParams      = rpcclient.CapabilitiesBatchParams

@@ -5,95 +5,75 @@ import (
 	"fmt"
 	"strings"
 
-	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 )
 
 // CollectCommonArg queries FFmpeg's option definitions for either a single
 // common CLI/AVOption argument (`-bufsize`, `-crf`, `-c:v`, `-b:v`, `-ac`) or
-// a pipe-delimited bracket list (`[-bufsize|-crf]`, `[-args1|-args2]`). If
-// scopeTopic is non-empty (e.g. "encoder=libx264", "long", "full"), lookup is
-// restricted to that FFmpeg help topic; otherwise it queries `-h long` and falls
-// back to or enriches from `-h full` (cached) when options live in AVOptions
-// sections.
+// a pipe-delimited bracket list (`[-bufsize|-crf]`, `[-args1|-args2]`).
+//
+// If scopeTopic is non-empty (either canonical like "encoder=libx264", "long",
+// "full" or a bare component name like "libx264", "flv", "scale", "h264_metadata"),
+// lookup is strictly restricted to the resolved scope(s) without leaking global
+// `-h full` noise; when rawArg is empty with a non-empty scopeTopic, all options
+// for the resolved scope(s) are returned.
 func (c *Collector) CollectCommonArg(ctx context.Context, opts Options, rawArg, scopeTopic string) (model.CapabilityHelpData, error) {
-	queries, err := ParseCommonArgQueries(rawArg)
-	if err != nil {
-		return model.CapabilityHelpData{}, err
-	}
+	trimmedScope := strings.TrimSpace(scopeTopic)
+	trimmedArg := strings.TrimSpace(rawArg)
 
-	normalizedScope := ""
-	if strings.TrimSpace(scopeTopic) != "" {
-		normalizedScope = NormalizeHelpTopic(scopeTopic)
-		if err := ValidateHelpTopic(normalizedScope); err != nil {
-			return model.CapabilityHelpData{}, err
-		}
-		if strings.HasPrefix(strings.ToLower(normalizedScope), "common-args") {
-			return model.CapabilityHelpData{}, apperrors.New(apperrors.E2005,
-				"--help-topic cannot recursively target common-args")
-		}
-	}
-
-	if len(queries) == 1 {
-		return c.collectSingleCommonArg(ctx, opts, queries[0], normalizedScope)
-	}
-	return c.collectMultiCommonArgs(ctx, opts, queries, normalizedScope)
-}
-
-func (c *Collector) collectSingleCommonArg(ctx context.Context, opts Options, q CommonArgQuery, normalizedScope string) (model.CapabilityHelpData, error) {
-	var baseHelp model.CapabilityHelpData
-	var matched []model.HelpOption
-	var related []string
-	var sourceScopes []string
-
-	if normalizedScope != "" {
-		var err error
-		baseHelp, err = c.CollectHelp(ctx, opts, normalizedScope)
+	if trimmedScope != "" {
+		scopes, err := c.ResolveScopeTopics(ctx, opts, trimmedScope)
 		if err != nil {
 			return model.CapabilityHelpData{}, err
 		}
-		if baseHelp.Found {
-			allowBare := strings.HasPrefix(strings.ToLower(normalizedScope), "filter=")
-			matched, related = matchCommonArgOptions(q, baseHelp.Options, allowBare)
-			sourceScopes = append(sourceScopes, normalizedScope)
-			if len(matched) == 0 && (normalizedScope == "basic" || normalizedScope == "long" || normalizedScope == "full") {
-				if builtinOpt, ok := lookupBuiltinCommonArg(q, baseHelp.Options); ok {
-					matched = append(matched, builtinOpt)
-					sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
-				}
-			}
+		if trimmedArg == "" {
+			return c.collectScopedAllOptions(ctx, opts, scopes)
 		}
-	} else {
-		longHelp, longErr := c.CollectHelp(ctx, opts, "long")
-		if longErr != nil {
-			return model.CapabilityHelpData{}, longErr
+		queries, err := parseScopedCommonArgQueries(trimmedArg, true)
+		if err != nil {
+			return model.CapabilityHelpData{}, err
 		}
-		baseHelp = longHelp
-		matchedLong, relLong := matchCommonArgOptions(q, longHelp.Options, false)
-		matched = append(matched, matchedLong...)
-		related = appendUniqueStr(related, relLong...)
-		sourceScopes = append(sourceScopes, "long")
+		return c.collectScopedCommonArgs(ctx, opts, queries, scopes)
+	}
 
-		// Codec/format context AVOptions (e.g. -bufsize, -crf, -maxrate, -g, -preset,
-		// -probesize) and detailed <int64>/default bounds for bridge options (-b,
-		// -profile, -aq) only live in `-h full`.
-		if len(matched) == 0 || isCodecOrFormatBridgeArg(q.BaseFlag) {
-			fullHelp, fullErr := c.CollectHelp(ctx, opts, "full")
-			if fullErr == nil && fullHelp.Found {
-				matchedFull, relFull := matchCommonArgOptions(q, fullHelp.Options, false)
-				matched = mergeUniqueHelpOptions(matched, matchedFull)
-				related = appendUniqueStr(related, relFull...)
-				if len(matchedFull) > 0 || len(matched) == 0 {
-					baseHelp = fullHelp
-					sourceScopes = appendUniqueStr(sourceScopes, "full")
-				}
+	queries, err := ParseCommonArgQueries(trimmedArg)
+	if err != nil {
+		return model.CapabilityHelpData{}, err
+	}
+	if len(queries) == 1 {
+		return c.collectGlobalSingleCommonArg(ctx, opts, queries[0])
+	}
+	return c.collectGlobalMultiCommonArgs(ctx, opts, queries)
+}
+
+func (c *Collector) collectGlobalSingleCommonArg(ctx context.Context, opts Options, q CommonArgQuery) (model.CapabilityHelpData, error) {
+	longHelp, longErr := c.CollectHelp(ctx, opts, "long")
+	if longErr != nil {
+		return model.CapabilityHelpData{}, longErr
+	}
+	baseHelp := longHelp
+	matched, related := matchCommonArgOptions(q, longHelp.Options, false)
+	sourceScopes := []string{"long"}
+
+	// Codec/format context AVOptions (e.g. -bufsize, -crf, -maxrate, -g, -preset,
+	// -probesize) and detailed <int64>/default bounds for bridge options (-b,
+	// -profile, -aq) only live in `-h full`.
+	if len(matched) == 0 || isCodecOrFormatBridgeArg(q.BaseFlag) {
+		fullHelp, fullErr := c.CollectHelp(ctx, opts, "full")
+		if fullErr == nil && fullHelp.Found {
+			matchedFull, relFull := matchCommonArgOptions(q, fullHelp.Options, false)
+			matched = mergeUniqueHelpOptions(matched, matchedFull)
+			related = appendUniqueStr(related, relFull...)
+			if len(matchedFull) > 0 || len(matched) == 0 {
+				baseHelp = fullHelp
+				sourceScopes = appendUniqueStr(sourceScopes, "full")
 			}
 		}
-		if len(matched) == 0 {
-			if builtinOpt, ok := lookupBuiltinCommonArg(q, longHelp.Options); ok {
-				matched = append(matched, builtinOpt)
-				sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
-			}
+	}
+	if len(matched) == 0 {
+		if builtinOpt, ok := lookupBuiltinCommonArg(q, longHelp.Options); ok {
+			matched = append(matched, builtinOpt)
+			sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
 		}
 	}
 
@@ -109,7 +89,7 @@ func (c *Collector) collectSingleCommonArg(ctx context.Context, opts Options, q 
 	out.TotalOptions = len(matched)
 	out.Match = q.Flag
 	out.Found = baseHelp.Found && len(matched) > 0
-	out.DocsURL = DocsURLForCommonArg(q, matched, normalizedScope)
+	out.DocsURL = DocsURLForCommonArg(q, matched, "")
 
 	var caps []string
 	if len(sourceScopes) > 0 {
@@ -125,12 +105,7 @@ func (c *Collector) collectSingleCommonArg(ctx context.Context, opts Options, q 
 		limit := min(len(related), 8)
 		caps = append(caps, "Did you mean: "+strings.Join(related[:limit], ", "))
 	}
-	if normalizedScope != "" {
-		caps = append(caps, "Topic filter: "+normalizedScope)
-	}
-	if baseHelp.Summary != "" && normalizedScope != "" {
-		out.Summary = baseHelp.Summary
-	} else if out.Found {
+	if out.Found {
 		out.Summary = fmt.Sprintf("FFmpeg parameter %s (%d matching definition(s))", q.Flag, len(matched))
 	} else {
 		out.Summary = fmt.Sprintf("No exact definition found for %s", q.Flag)
@@ -139,36 +114,21 @@ func (c *Collector) collectSingleCommonArg(ctx context.Context, opts Options, q 
 	return out.Normalize(), nil
 }
 
-func (c *Collector) collectMultiCommonArgs(ctx context.Context, opts Options, queries []CommonArgQuery, normalizedScope string) (model.CapabilityHelpData, error) {
+func (c *Collector) collectGlobalMultiCommonArgs(ctx context.Context, opts Options, queries []CommonArgQuery) (model.CapabilityHelpData, error) {
 	flags := make([]string, len(queries))
 	for i, q := range queries {
 		flags[i] = q.Flag
 	}
 	bracketQuery := "[" + strings.Join(flags, "|") + "]"
 
-	var (
-		baseHelp     model.CapabilityHelpData
-		longHelp     model.CapabilityHelpData
-		fullHelp     model.CapabilityHelpData
-		haveFull     bool
-		sourceScopes []string
-	)
-	if normalizedScope != "" {
-		var err error
-		baseHelp, err = c.CollectHelp(ctx, opts, normalizedScope)
-		if err != nil {
-			return model.CapabilityHelpData{}, err
-		}
-		sourceScopes = append(sourceScopes, normalizedScope)
-	} else {
-		var err error
-		longHelp, err = c.CollectHelp(ctx, opts, "long")
-		if err != nil {
-			return model.CapabilityHelpData{}, err
-		}
-		baseHelp = longHelp
-		sourceScopes = append(sourceScopes, "long")
+	longHelp, err := c.CollectHelp(ctx, opts, "long")
+	if err != nil {
+		return model.CapabilityHelpData{}, err
 	}
+	baseHelp := longHelp
+	sourceScopes := []string{"long"}
+	var fullHelp model.CapabilityHelpData
+	haveFull := false
 
 	ensureFull := func() (model.CapabilityHelpData, bool) {
 		if haveFull {
@@ -191,37 +151,19 @@ func (c *Collector) collectMultiCommonArgs(ctx context.Context, opts Options, qu
 	matchedArgCount := 0
 	var caps []string
 
-	allowBare := strings.HasPrefix(strings.ToLower(normalizedScope), "filter=")
 	for _, q := range queries {
-		var qMatched []model.HelpOption
-		var qRelated []string
-
-		if normalizedScope != "" {
-			if baseHelp.Found {
-				qMatched, qRelated = matchCommonArgOptions(q, baseHelp.Options, allowBare)
-				if len(qMatched) == 0 && (normalizedScope == "basic" || normalizedScope == "long" || normalizedScope == "full") {
-					if builtinOpt, ok := lookupBuiltinCommonArg(q, baseHelp.Options); ok {
-						qMatched = append(qMatched, builtinOpt)
-						sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
-					}
-				}
+		qMatched, qRelated := matchCommonArgOptions(q, longHelp.Options, false)
+		if len(qMatched) == 0 || isCodecOrFormatBridgeArg(q.BaseFlag) {
+			if fh, ok := ensureFull(); ok {
+				qMatchedFull, relFull := matchCommonArgOptions(q, fh.Options, false)
+				qMatched = mergeUniqueHelpOptions(qMatched, qMatchedFull)
+				qRelated = appendUniqueStr(qRelated, relFull...)
 			}
-		} else {
-			qMatchedLong, relLong := matchCommonArgOptions(q, longHelp.Options, false)
-			qMatched = append(qMatched, qMatchedLong...)
-			qRelated = appendUniqueStr(qRelated, relLong...)
-			if len(qMatchedLong) == 0 || isCodecOrFormatBridgeArg(q.BaseFlag) {
-				if fh, ok := ensureFull(); ok {
-					qMatchedFull, relFull := matchCommonArgOptions(q, fh.Options, false)
-					qMatched = mergeUniqueHelpOptions(qMatched, qMatchedFull)
-					qRelated = appendUniqueStr(qRelated, relFull...)
-				}
-			}
-			if len(qMatched) == 0 {
-				if builtinOpt, ok := lookupBuiltinCommonArg(q, longHelp.Options); ok {
-					qMatched = append(qMatched, builtinOpt)
-					sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
-				}
+		}
+		if len(qMatched) == 0 {
+			if builtinOpt, ok := lookupBuiltinCommonArg(q, longHelp.Options); ok {
+				qMatched = append(qMatched, builtinOpt)
+				sourceScopes = appendUniqueStr(sourceScopes, "builtin-cli-catalog")
 			}
 		}
 
@@ -254,7 +196,7 @@ func (c *Collector) collectMultiCommonArgs(ctx context.Context, opts Options, qu
 	out.TotalOptions = len(allMatched)
 	out.Match = bracketQuery
 	out.Found = baseHelp.Found && len(allMatched) > 0
-	out.DocsURL = DocsURLForCommonArgs(queries, allMatched, normalizedScope)
+	out.DocsURL = DocsURLForCommonArgs(queries, allMatched, "")
 
 	headerCaps := make([]string, 0, 3+len(caps))
 	if len(sourceScopes) > 0 {
@@ -265,9 +207,6 @@ func (c *Collector) collectMultiCommonArgs(ctx context.Context, opts Options, qu
 	}
 	if len(missingArgs) > 0 {
 		headerCaps = append(headerCaps, "No exact match: "+strings.Join(missingArgs, ", "))
-	}
-	if normalizedScope != "" {
-		headerCaps = append(headerCaps, "Topic filter: "+normalizedScope)
 	}
 	headerCaps = append(headerCaps, caps...)
 	out.Capabilities = headerCaps

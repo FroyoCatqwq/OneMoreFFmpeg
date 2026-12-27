@@ -188,6 +188,24 @@ func (s *Server) dispatchRawNDJSON(ctx context.Context, path string, trimmed []b
 		res, err := s.invokeCapabilitiesTopic(ctx, p)
 		return emitExecResultOrErr(res, err, sendFrame)
 
+	case rpcclient.SpecCapabilitiesOptions.Procedure:
+		var p CapabilitiesOptionsParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeCapabilitiesOptions(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
+	case rpcclient.SpecCapabilitiesProfile.Procedure:
+		var p CapabilitiesProfileParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeCapabilitiesProfile(ctx, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
 	case rpcclient.SpecCapabilitiesCommonArgs.Procedure:
 		var p CapabilitiesCommonArgsParams
 		if err := decodeOptionalJSON(trimmed, &p); err != nil {

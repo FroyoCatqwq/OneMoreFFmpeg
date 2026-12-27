@@ -328,6 +328,9 @@ func ProjectSingleData(
 			},
 		)
 
+	case model.CapabilityProfileData:
+		return projectDocOnlySingle(SchemaCapabilities, ProjectCapabilityProfile(typed, detail), q)
+
 	case model.UpdateData:
 		return projectDocOnlySingle(SchemaUpdate, ProjectUpdate(typed, detail), q)
 

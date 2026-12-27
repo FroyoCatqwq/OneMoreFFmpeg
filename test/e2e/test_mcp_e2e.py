@@ -19,6 +19,8 @@ EXPECTED_TOOLS = {
     "ffmpeg_doctor",
     "ffmpeg_capabilities_list",
     "ffmpeg_capabilities_topic",
+    "ffmpeg_capabilities_options",
+    "ffmpeg_capabilities_profile",
     "ffmpeg_capabilities_common_args",
     "ffmpeg_capabilities_inspect",
     "ffmpeg_capabilities_batch",

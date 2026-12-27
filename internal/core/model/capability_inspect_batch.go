@@ -140,17 +140,19 @@ type BatchItemError struct {
 
 // BatchItem holds the result of a single query inside `capabilities batch`.
 type BatchItem struct {
-	Index    int                    `json:"index"`
-	Query    string                 `json:"query"`
-	Kind     string                 `json:"kind"`
-	Target   string                 `json:"target"`
-	OK       bool                   `json:"ok"`
-	CacheHit bool                   `json:"cache_hit,omitempty"`
-	All      *CapabilitySet         `json:"all,omitempty"`
-	List     *CapabilityListData    `json:"list,omitempty"`
-	Help     *CapabilityHelpData    `json:"help,omitempty"`
-	Inspect  *CapabilityInspectData `json:"inspect,omitempty"`
-	Error    *BatchItemError        `json:"error,omitempty"`
+	Index         int                    `json:"index"`
+	Query         string                 `json:"query"`
+	Kind          string                 `json:"kind"`
+	Target        string                 `json:"target"`
+	OK            bool                   `json:"ok"`
+	CacheHit      bool                   `json:"cache_hit,omitempty"`
+	Count         int                    `json:"count,omitempty"`
+	HardwareCount int                    `json:"hardware_count,omitempty"`
+	All           *CapabilitySet         `json:"all,omitempty"`
+	List          *CapabilityListData    `json:"list,omitempty"`
+	Help          *CapabilityHelpData    `json:"help,omitempty"`
+	Inspect       *CapabilityInspectData `json:"inspect,omitempty"`
+	Error         *BatchItemError        `json:"error,omitempty"`
 }
 
 // StripRaw returns a copy with raw FFmpeg text cleared from the active payload.

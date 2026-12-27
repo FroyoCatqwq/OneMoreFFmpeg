@@ -59,6 +59,14 @@ func (c *Core) CapabilitiesAll(ctx context.Context, req CapabilitiesRequest) (mo
 	return set, nil
 }
 
+func (c *Core) CapabilitiesProfile(ctx context.Context, req CapabilitiesRequest) (model.CapabilityProfileData, error) {
+	opts, err := c.resolveCapabilitiesOpts(ctx, req, "capabilities profile")
+	if err != nil {
+		return model.CapabilityProfileData{}, err
+	}
+	return c.collector().CollectProfile(ctx, opts)
+}
+
 func (c *Core) CapabilitiesList(ctx context.Context, req CapabilitiesListRequest) (model.CapabilityListData, error) {
 	if err := capabilities.ValidateFlagsFilter(req.Kind, req.FlagsFilter); err != nil {
 		return model.CapabilityListData{}, err

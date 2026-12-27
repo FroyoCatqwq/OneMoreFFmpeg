@@ -108,6 +108,12 @@ func ValidateResult(command string, data any) error {
 	if err := ValidateCommand(command); err != nil {
 		return err
 	}
+	if profile, ok := data.(model.CapabilityProfileData); ok {
+		return validateCapabilityProfileCommand(command, profile)
+	}
+	if profile, ok := data.(*model.CapabilityProfileData); ok && profile != nil {
+		return validateCapabilityProfileCommand(command, *profile)
+	}
 	raw, object, schema, err := marshalDataObject(data)
 	if err != nil {
 		return err

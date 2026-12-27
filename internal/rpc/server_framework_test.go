@@ -185,7 +185,7 @@ func TestRPCFrameworkDownstreamSimulation(t *testing.T) {
 
 		methods, merr := cl.Methods(t.Context())
 		require.NoError(t, merr, codec)
-		require.Len(t, methods, 17, codec)
+		require.Len(t, methods, 19, codec)
 
 		verRes, verr := cl.Version(t.Context(), rpcclient.SimpleQueryParams{Detail: "full"})
 		require.NoError(t, verr, codec)
@@ -209,6 +209,18 @@ func TestRPCFrameworkDownstreamSimulation(t *testing.T) {
 		})
 		require.NoError(t, err, codec)
 		require.Equal(t, 0, capListRes.ExitCode, codec)
+
+		optRes, err := cl.CapabilitiesOptions(t.Context(), rpcclient.CapabilitiesOptionsParams{
+			Scope: "long", Detail: "standard",
+		})
+		require.NoError(t, err, codec)
+		require.Equal(t, 0, optRes.ExitCode, codec)
+
+		profRes, err := cl.CapabilitiesProfile(t.Context(), rpcclient.CapabilitiesProfileParams{
+			Detail: "full",
+		})
+		require.NoError(t, err, codec)
+		require.Equal(t, 0, profRes.ExitCode, codec)
 
 		topicRes, err := cl.CapabilitiesTopic(t.Context(), rpcclient.CapabilitiesTopicParams{
 			Topic: "encoder=libx264", Match: "crf", Detail: "full",

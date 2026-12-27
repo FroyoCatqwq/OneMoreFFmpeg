@@ -151,6 +151,9 @@ func (s *Server) batchCLIArgsFromRPC(p CapabilitiesBatchParams) []string {
 	if p.FailFast {
 		args = append(args, "--fail-fast")
 	}
+	if p.CountOnly {
+		args = append(args, "--count-only")
+	}
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}

@@ -125,7 +125,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `version` | `version` | `omf.version/v2` | 构建/运行时版本与平台信息（只读） |
 | `detect` | `detect` | `omf.detect/v2` | 自动/显式发现 FFmpeg 三件套（只读） |
 | `validate` | `validate` | `omf.validate/v2` | 校验指定或自动发现的 FFmpeg 三件套（只读） |
-| `capabilities` / `capabilities all` / `capabilities <kind>` / `list` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` | `capabilities` | `omf.capabilities/v2` | 19 项能力探测、常用参数、复合表达式解析、批量查询与命令预检（详见 [`CAPABILITIES.md`](CAPABILITIES.md)） |
+| `capabilities` / `capabilities all` / `capabilities <kind>` / `list` / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args` | `capabilities` | `omf.capabilities/v2` | 19 项能力探测、聚合画像（`profile`）、常用参数、复合表达式解析、批量查询（含 `--count-only`）与命令预检（详见 [`CAPABILITIES.md`](CAPABILITIES.md)） |
 | `hardware` | `hardware` | `omf.hardware/v2` | 主机 CPU/SIMD、内存、GPU 与硬件加速运行时画像（只读） |
 | `preflight` | `preflight` | `omf.preflight/v2` | 10 帧短链实测预检（`declared` vs `runnable`）与往返校验（只读） |
 | `doctor` | `doctor` | `omf.doctor/v2` | 安装、环境与事务健康诊断（`--strict` 不健康返回 `OMF-E6006`） |
@@ -145,9 +145,9 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 | `journal list` | `journal.list` | `omf.journal/v2` | 列出所有受管操作审计日志（只读） |
 | `journal rollback` | `journal.rollback` | `omf.journal/v2` | 按 journal ID 回滚安装/环境事务（默认 dry-run） |
 | `update` | `update` | `omf.update/v2` | 检查或应用 OneMoreFFmpeg 自身更新（默认 dry-run，`--apply` 原子替换，`--recover` 崩溃恢复） |
-| `serve` | `serve` | `omf.server/v2`（Connect-RPC v2 `omf.rpc/v2`） | `[EXPERIMENTAL]` 启动本地 IPC（Windows Named Pipe / Linux UDS `0600`，优先 `h2c`）、TLS 1.3（`https://` HTTP/3 → HTTP/2、`h3://`/`quic://` 严格 QUIC）或明文 `h2c://`/`http://` Connect-RPC v2 服务端（`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 原始流式输出，17 个 `/omf.v2.Service/*` Procedure，支持 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`；HTTP/1.1 已弃用 `OMF-W1009`，支持 `--disable-http1`；明文 TCP 须显式 `--insecure-http` 并输出 `OMF-W1008`；macOS 仅作为客户端，不支持 `serve`） |
+| `serve` | `serve` | `omf.server/v2`（Connect-RPC v2 `omf.rpc/v2`） | `[EXPERIMENTAL]` 启动本地 IPC（Windows Named Pipe / Linux UDS `0600`，优先 `h2c`）、TLS 1.3（`https://` HTTP/3 → HTTP/2、`h3://`/`quic://` 严格 QUIC）或明文 `h2c://`/`http://` Connect-RPC v2 服务端（`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 原始流式输出，19 个 `/omf.v2.Service/*` Procedure，支持 `--default-*` 默认目标、`--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`；HTTP/1.1 已弃用 `OMF-W1009`，支持 `--disable-http1`；明文 TCP 须显式 `--insecure-http` 并输出 `OMF-W1008`；macOS 仅作为客户端，不支持 `serve`） |
 | `client` (`ping` / `methods` / `call` / `exec`) | `client.*` | 透传远端 `omf.*/v2` 或 `omf.server/v2` | `[EXPERIMENTAL]` 通过本地 IPC（`h2c`）、`https://` / `h3://` / `quic://`（HTTP/3 → HTTP/2）或 `h2c://` / `http://`（优先 `h2c`）连接运行中的 Connect-RPC v2 `serve` 实例，支持 `--rpc-codec json\|cbor\|ndjson`、`--auth-token`/`OMF_RPC_TOKEN`、`--disable-http1`、`--params-file` / `--params -`（HTTP/1.1 协商触发 `OMF-W1009` 弃用告警；Windows / Linux / macOS 全平台支持） |
-| `mcp serve` | `mcp.serve` | MCP JSON-RPC 2.0（默认 stdio NDJSON；加 `--listen` 时为纯只读 Streamable HTTP `omf.mcp/streamable-http`） | `[EXPERIMENTAL]` 启动严格只读 MCP 服务端，暴露 12 个 FFmpeg 诊断工具与 3 个只读资源（默认 stdio；传入 `--listen` 时启用纯只读 Streamable HTTP，绝不暴露 Connect-RPC；拒绝 `--output-format`/`--where`/`--output-file`） |
+| `mcp serve` | `mcp.serve` | MCP JSON-RPC 2.0（默认 stdio NDJSON；加 `--listen` 时为纯只读 Streamable HTTP `omf.mcp/streamable-http`） | `[EXPERIMENTAL]` 启动严格只读 MCP 服务端，暴露 14 个 FFmpeg 诊断工具与 3 个只读资源（默认 stdio；传入 `--listen` 时启用纯只读 Streamable HTTP，支持 `--default-*` 默认目标，绝不暴露 Connect-RPC；拒绝 `--output-format`/`--where`/`--output-file`） |
 | `completion` | — | 纯文本（不支持结构化输出） | 生成/安装 `bash`/`zsh`/`fish`/`pwsh`/`powershell` 动态补全（拒绝 `cmd`） |
 
 > 完整子命令参数表由代码自动生成，见 [`CLI_REFERENCE.md`](CLI_REFERENCE.md)。
@@ -156,7 +156,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 
 ## 6. 投影详细度（`--detail`）与动态过滤（`--where`）
 
-- **`--detail compact`（默认）**：低 token、高信号摘要字段，适合高频脚本与 AI/自动化代理；
+- **`--detail compact`（默认）**：低 token、高信号摘要字段，适合高频脚本与 AI/自动化代理；能力类响应在 `compact` 档位仍保留 `installation_id` 与 `fingerprint` 便于跨调用关联；
 - **`--detail standard`**：平衡视图，保留常用诊断与元数据；
 - **`--detail full`**：完整结构化载荷（包含历史 v1 对等的全部业务字段）；
 - **`--where <EXPR>` `[EXPERIMENTAL, LOCAL-ONLY]`**：基于 `expr-lang` 的**条件过滤器**（只负责筛选列表项或判定整份文档是否匹配，不裁剪字段；

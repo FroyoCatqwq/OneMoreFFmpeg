@@ -145,6 +145,16 @@ func (c *Client) CapabilitiesTopic(ctx context.Context, p CapabilitiesTopicParam
 	return res, wrapClientErr(err)
 }
 
+func (c *Client) CapabilitiesOptions(ctx context.Context, p CapabilitiesOptionsParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesOptions(ctx, p)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) CapabilitiesProfile(ctx context.Context, p CapabilitiesProfileParams) (*ExecResult, error) {
+	res, err := c.inner.CapabilitiesProfile(ctx, p)
+	return res, wrapClientErr(err)
+}
+
 func (c *Client) CapabilitiesCommonArgs(ctx context.Context, p CapabilitiesCommonArgsParams) (*ExecResult, error) {
 	res, err := c.inner.CapabilitiesCommonArgs(ctx, p)
 	return res, wrapClientErr(err)

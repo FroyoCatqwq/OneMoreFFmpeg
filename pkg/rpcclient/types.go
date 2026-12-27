@@ -293,7 +293,7 @@ type API interface {
 	Close()
 }
 
-// TypedCaller exposes the full decoupled Connect-RPC v2 surface (17 procedures,
+// TypedCaller exposes the full decoupled Connect-RPC v2 surface (19 procedures,
 // raw NDJSON streaming, and dynamic capability discovery) so external consumers
 // can depend on a small stable interface that adapts across OMF server versions.
 type TypedCaller interface {
@@ -311,6 +311,8 @@ type TypedCaller interface {
 	Validate(ctx context.Context, p ValidateParams) (*ExecResult, error)
 	CapabilitiesList(ctx context.Context, p CapabilitiesListParams) (*ExecResult, error)
 	CapabilitiesTopic(ctx context.Context, p CapabilitiesTopicParams) (*ExecResult, error)
+	CapabilitiesOptions(ctx context.Context, p CapabilitiesOptionsParams) (*ExecResult, error)
+	CapabilitiesProfile(ctx context.Context, p CapabilitiesProfileParams) (*ExecResult, error)
 	CapabilitiesCommonArgs(ctx context.Context, p CapabilitiesCommonArgsParams) (*ExecResult, error)
 	CapabilitiesInspect(ctx context.Context, p CapabilitiesInspectParams) (*ExecResult, error)
 	CapabilitiesBatch(ctx context.Context, p CapabilitiesBatchParams) (*ExecResult, error)

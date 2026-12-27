@@ -88,6 +88,8 @@ type CapabilityHelpData struct {
 	InstallationID          string         `json:"installation_id"`
 	Fingerprint             string         `json:"fingerprint"`
 	Topic                   string         `json:"topic"`
+	ScopeTopic              string         `json:"scope_topic,omitempty"`
+	MatchedScopes           []string       `json:"matched_scopes,omitempty"`
 	Query                   string         `json:"query,omitempty"`
 	Queries                 []string       `json:"queries,omitempty"`
 	NormalizedArg           string         `json:"normalized_arg,omitempty"`

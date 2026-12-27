@@ -22,7 +22,7 @@ import (
 const (
 	defaultRequestTimeout = 60 * time.Second
 
-	serverInstructions = "OneMoreFFmpeg read-only MCP server exposing 12 strictly read-only tools and 3 read-only diagnostic resources (omf://server/info, omf://hardware/profile, omf://doctor/status) for CLI version/SIMD info, FFmpeg installation discovery & real-time trio validation, host hardware/GPU profiling, environment diagnostics, capability listing/topic/common-args/inspect/batch lookup, sandboxed command validation (with optional decode round-trip verification), and short-chain preflight probing. All tools and resources are strictly read-only and never install, uninstall, modify PATH/environment, or write outside temporary probe directories. Tool outputs use OneMoreFFmpeg Data Contract v2 (omf.*/v2) and default to detail='compact' to conserve context tokens; pass detail='standard' or 'full', or use match/flags/where/limit/cursor to narrow large lists."
+	serverInstructions = "OneMoreFFmpeg read-only MCP server exposing 14 strictly read-only tools and 3 read-only diagnostic resources (omf://server/info, omf://hardware/profile, omf://doctor/status) for CLI version/SIMD info, FFmpeg installation discovery & real-time trio validation, host hardware/GPU profiling, environment diagnostics, lightweight capability build profiling, capability listing/options/topic/common-args/inspect/batch lookup, sandboxed command validation (with optional decode round-trip verification), and short-chain preflight probing. All tools and resources are strictly read-only and never install, uninstall, modify PATH/environment, or write outside temporary probe directories. Tool outputs use OneMoreFFmpeg Data Contract v2 (omf.*/v2) and default to detail='compact' to conserve context tokens; pass detail='standard' or 'full', or use match/flags/where/limit/cursor to narrow large lists."
 )
 
 // Config configures a read-only OneMoreFFmpeg MCP server instance.
@@ -45,7 +45,7 @@ type Server struct {
 	maxLineLength  int
 }
 
-// NewServer constructs a read-only MCP server with all 12 read-only FFmpeg tools
+// NewServer constructs a read-only MCP server with all 14 read-only FFmpeg tools
 // registered.
 func NewServer(cfg Config) (*Server, error) {
 	if err := cfg.DefaultTarget.Validate(); err != nil {

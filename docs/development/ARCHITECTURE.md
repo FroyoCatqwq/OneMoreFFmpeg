@@ -1,8 +1,8 @@
 # OneMoreFFmpeg 系统架构
 
 - **文档定位**：现行系统架构、分层边界与不变量约束
-- **适用版本**：`v1.4.4`
-- **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio + 强制 `x86-64-v2 + AVX` SIMD，共 **52 个 Go Package**）
+- **适用版本**：`v1.4.8`
+- **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio / Streamable HTTP + 强制 `x86-64-v2 + AVX` SIMD，共 **52 个 Go Package**）
 
 ---
 
@@ -16,7 +16,7 @@ OneMoreFFmpeg 以 **CLI 可执行文件**、**`[EXPERIMENTAL]` Connect-RPC v2 �
 - 管理 `current` 指针、多 Shell PATH/shim 与事务日志回滚；
 - 采集 19 项 FFmpeg 能力（L1/L2 Zstd 缓存）、零 CGO 硬件画像、短链实测预检与健康诊断；
 - 检查并原子执行 CLI 自更新；
-- 通过 `serve` / `client` / `pkg/rpcclient` 提供跨进程、跨机器的 Connect-RPC v2（17 个 Procedure、`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 直出流 + 本机 IPC `h2c` + 统一前缀 `https://` / `quic://` / `http://` 与 `http_url` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + 可选 Bearer 鉴权 + `ExpectedTLSFingerprint` 指纹固定与 `DiscoverCapabilities` 动态自适配；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`；macOS 仅客户端）服务，并通过 `mcp serve` 向 AI 客户端提供 12 个只读诊断工具与 3 个只读 MCP 资源。
+- 通过 `serve` / `client` / `pkg/rpcclient` 提供跨进程、跨机器的 Connect-RPC v2（19 个 Procedure、`json`/`cbor`/`ndjson` 三线编码 + `Accept: application/x-ndjson` 直出流 + 本机 IPC `h2c` + 统一前缀 `https://` / `quic://` / `http://` 与 `http_url` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动转换 + `--default-*` 默认目标 + 可选 Bearer 鉴权 + `ExpectedTLSFingerprint` 指纹固定与 `DiscoverCapabilities` 动态自适配；HTTP/1.1 保留但已弃用 `OMF-W1009`，旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`；macOS 仅客户端）服务，并通过 `mcp serve` 向 AI 客户端提供 14 个只读诊断工具与 3 个只读 MCP 资源（支持 stdio 与纯只读 Streamable HTTP）。
 
 **`internal/*` 是内部实现，不承诺稳定 Go SDK 或 C ABI**；仅 `pkg/rpcclient` 为零 `internal/` 依赖的实验性公开客户端包。
 
@@ -43,13 +43,13 @@ internal/
 │  ├─ render                            # 表格与人类可读视图渲染
 │  └─ compcatalog                       # 动态补全元数据目录
 ├─ rpc                                  # [EXPERIMENTAL] 本地 IPC（Named Pipe/UDS h2c）+ TLS 1.3 H3/H2 + h2c + RFC 7540 自动升级 + 原始 NDJSON 服务端
-├─ mcp                                  # MCP stdio 服务端（12 个只读 FFmpeg 诊断工具 + 3 个只读 MCP 资源，复用 engine.Service）
+├─ mcp                                  # MCP stdio / 纯只读 Streamable HTTP 服务端（14 个只读 FFmpeg 诊断工具 + 3 个只读 MCP 资源，复用 engine.Service）
 ├─ engine                               # 核心业务引擎（Service 接口与实现，隔离 CLI/RPC/MCP 与底层 feature）
 │  └─ enginetest                        # 独立测试桩（仅测试用）
 ├─ app                                  # 跨模块写事务编排、平台/轨道门禁、唯一生产 DataRoot 锁持有者
 ├─ feature/
 │  ├─ detect                            # FFmpeg 三件套发现、去重与校验
-│  ├─ capabilities                      # 19 项能力探测、15 类单列表、options / common-args / topic / inspect / batch
+│  ├─ capabilities                      # 19 项能力探测、15 类单列表、profile / options / common-args / topic / inspect / batch
 │  │  └─ checkargs                      # FFmpeg 命令行参数与滤镜链静态诊断子包
 │  ├─ hardware                          # 零 CGO 硬件画像（WDDM D3DKMT / Linux DRM / VideoToolbox / purego）
 │  ├─ preflight                         # 短链实测预检编排、软硬字幕、封面图与 SMB2/3 门禁
@@ -112,7 +112,7 @@ internal/
 | `cli` / `cli/render` / `cli/compcatalog` | 命令树（`FlagGroup`）、参数校验、契约 v2 输出与人类可读视图 | 只读探测调用 `engine.Service`；跨模块写事务调用 `internal/app` |
 | `engine` / `engine/enginetest` | 统一只读核心引擎（`version` / `hardware` / `detect` / `doctor` / `capabilities` / `preflight`） | 隔离入口层与底层 feature，零传输层依赖 |
 | `rpc` / `pkg/rpcclient` | `[EXPERIMENTAL]` Connect-RPC v2 服务端与公开客户端（JSON/CBOR/NDJSON 三线编码 + 原始 NDJSON 直出流 + QUIC H3/H2/`h2c` + HTTP/1.1 弃用 `OMF-W1009`） | macOS 仅客户端；只读 Procedure 直调 `engine.Service` |
-| `mcp` | MCP stdio 服务端（12 个只读工具 + 3 个只读资源） | 仅暴露只读诊断能力，复用 `engine.Service` |
+| `mcp` | MCP stdio / 纯只读 Streamable HTTP 服务端（14 个只读工具 + 3 个只读资源） | 仅暴露只读诊断能力，复用 `engine.Service` |
 | `app` | `install` / `uninstall` / `upgrade` / `onekey` / `env` / `journal` 跨模块写事务 | 唯一持有 `lock.DataRoot`；负责轨道互斥与系统覆盖权限门禁 |
 | `feature/*` | 各独立业务领域（发现、能力、硬件、预检、渠道、下载、解压、安装、环境、日志、体检、自更新） | 保持单一领域职责；子包按语义独立拆分 |
 | `infra/*` | 跨平台基础设施（L1/L2 Zstd 缓存、进程执行、原子写、文件锁、网络策略、平台权限与路径） | 不反向依赖 `feature/*` 或入口层 |

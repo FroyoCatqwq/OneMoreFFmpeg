@@ -40,6 +40,32 @@ func CapabilitiesAll(set model.CapabilitySet, includeRaw bool) string {
 	return b.String()
 }
 
+// CapabilitiesProfile formats a lightweight aggregated FFmpeg capability build profile.
+func CapabilitiesProfile(profile model.CapabilityProfileData) string {
+	var b strings.Builder
+	version := emptyAs(profile.Version, "unknown")
+	fmt.Fprintf(&b, "capabilities profile: %s (%s, status=%s, usable=%t, cache=%t)\n",
+		profile.InstallationID, version, emptyAs(profile.Status, "unknown"), profile.Usable, profile.CacheHit)
+	if len(profile.HWAccels) > 0 {
+		fmt.Fprintf(&b, "hwaccels: %s (hw_encoders=%t, hw_decoders=%t, hw_filters=%t)\n",
+			strings.Join(profile.HWAccels, ", "), profile.HasHWEncoders, profile.HasHWDecoders, profile.HasHWFilters)
+	} else {
+		fmt.Fprintf(&b, "hwaccels: none (hw_encoders=%t, hw_decoders=%t, hw_filters=%t)\n",
+			profile.HasHWEncoders, profile.HasHWDecoders, profile.HasHWFilters)
+	}
+	for _, k := range profile.Kinds {
+		if k.HardwareCount > 0 {
+			fmt.Fprintf(&b, "  %-16s count=%-5d hw=%d\n", k.Kind, k.Count, k.HardwareCount)
+		} else {
+			fmt.Fprintf(&b, "  %-16s count=%d\n", k.Kind, k.Count)
+		}
+	}
+	for _, w := range profile.Warnings {
+		fmt.Fprintf(&b, "warning: %s: %s\n", w.Code, w.Message)
+	}
+	return b.String()
+}
+
 // CapabilitiesList formats a single FFmpeg capability list for human reading.
 func CapabilitiesList(list model.CapabilityListData, includeRaw bool) string {
 	var b strings.Builder

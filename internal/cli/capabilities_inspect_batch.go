@@ -30,6 +30,7 @@ func capabilitiesBatchFlags() []urfave.Flag {
 		&urfave.StringFlag{Name: "match", Usage: "filter list/topic/options entries in the batch by case-insensitive substring"},
 		&urfave.StringFlag{Name: "flags", Usage: "filter list entries in the batch by readable flag text or FFmpeg flag code"},
 		&urfave.BoolFlag{Name: "fail-fast", Usage: "abort the batch on the first failing item instead of collecting per-item errors"},
+		&urfave.BoolFlag{Name: "count-only", Usage: "for list items, return only entry and hardware counts without individual rows"},
 	)
 }
 
@@ -125,9 +126,10 @@ func capabilitiesBatchCommand() *urfave.Command {
 			includeRaw := base.IncludeRaw
 			base.IncludeRaw = true
 			batchOpts := appcaps.BatchOptions{
-				Match:    stringFlagInChain(cmd, "match"),
-				Flags:    stringFlagInChain(cmd, "flags"),
-				FailFast: cmd.Bool("fail-fast"),
+				Match:     stringFlagInChain(cmd, "match"),
+				Flags:     stringFlagInChain(cmd, "flags"),
+				FailFast:  cmd.Bool("fail-fast"),
+				CountOnly: cmd.Bool("count-only"),
 			}
 			data, err := engineFrom(ctx).CapabilitiesBatch(ctx, engine.CapabilitiesBatchRequest{
 				Base:    base,
@@ -370,7 +372,12 @@ func formatCapabilitiesBatchHuman(data model.CapabilityBatchData, includeRaw boo
 		case item.All != nil:
 			b.WriteString(render.CapabilitiesAll(*item.All, includeRaw))
 		case item.List != nil:
-			b.WriteString(render.CapabilitiesList(*item.List, includeRaw))
+			if item.List.CountOnly {
+				fmt.Fprintf(&b, "%s: count=%d hardware=%d (count_only=true, cache=%t)\n",
+					item.List.Kind, item.Count, item.HardwareCount, item.CacheHit)
+			} else {
+				b.WriteString(render.CapabilitiesList(*item.List, includeRaw))
+			}
 		case item.Help != nil:
 			b.WriteString(render.CapabilitiesHelp(*item.Help, includeRaw))
 		case item.Inspect != nil:

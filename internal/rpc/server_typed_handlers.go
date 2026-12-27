@@ -98,15 +98,76 @@ func (s *Server) invokeCapabilitiesTopic(ctx context.Context, p CapabilitiesTopi
 	})
 }
 
+func (s *Server) invokeCapabilitiesOptions(ctx context.Context, p CapabilitiesOptionsParams) (*ExecResult, error) {
+	scope := strings.TrimSpace(p.Scope)
+	if scope == "" {
+		scope = "long"
+	}
+	if err := validateControlFree("scope", scope, 32); err != nil {
+		return nil, err
+	}
+	norm := appcaps.NormalizeHelpTopic(scope)
+	switch norm {
+	case "basic", "long", "full":
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "capabilities options scope must be basic, long, or full")
+	}
+	return s.invokeCapabilitiesTopic(ctx, CapabilitiesTopicParams{
+		Topic:          norm,
+		Match:          p.Match,
+		InstallationID: p.InstallationID,
+		Dir:            p.Dir,
+		FFmpeg:         p.FFmpeg,
+		OutputFormat:   p.OutputFormat,
+		Detail:         p.Detail,
+		Where:          p.Where,
+		Refresh:        p.Refresh,
+		NoCache:        p.NoCache,
+	})
+}
+
+func (s *Server) invokeCapabilitiesProfile(ctx context.Context, p CapabilitiesProfileParams) (*ExecResult, error) {
+	if err := validateTargetAndQueryFields(p.InstallationID, p.Dir, p.FFmpeg, p.Detail, p.Where, "", p.OutputFormat); err != nil {
+		return nil, err
+	}
+	format, err := resolveTypedRPCOutputFormat(p.OutputFormat)
+	if err != nil {
+		return nil, err
+	}
+	if s.cfg.Engine != nil {
+		return s.executeEngineQuery(ctx, engineRenderParams{
+			Command: "capabilities",
+			Format:  format,
+			Detail:  p.Detail,
+			Where:   p.Where,
+		}, func(execCtx context.Context) (any, error) {
+			return s.cfg.Engine.CapabilitiesProfile(execCtx, engine.CapabilitiesRequest{
+				Target:  s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities profile"),
+				Refresh: p.Refresh,
+				NoCache: p.NoCache,
+			})
+		})
+	}
+	args := []string{"capabilities", "profile"}
+	if p.Refresh {
+		args = append(args, "--refresh")
+	}
+	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	return s.executeCommand(ctx, ExecParams{
+		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
+	})
+}
+
 func (s *Server) invokeCapabilitiesCommonArgs(ctx context.Context, p CapabilitiesCommonArgsParams) (*ExecResult, error) {
 	rawArg := strings.TrimSpace(p.Arg)
-	if rawArg == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "capabilities common_args requires non-empty arg (e.g. -crf or [-bufsize|-crf])")
+	scopeTopic := strings.TrimSpace(p.ScopeTopic)
+	if rawArg == "" && scopeTopic == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "capabilities common_args requires non-empty arg (e.g. -crf or [-bufsize|-crf]) or scope_topic")
 	}
 	if err := validateControlFree("arg", rawArg, maxRPCParamStrLen); err != nil {
 		return nil, err
 	}
-	if err := validateControlFree("scope_topic", p.ScopeTopic, maxRPCParamStrLen); err != nil {
+	if err := validateControlFree("scope_topic", scopeTopic, maxRPCParamStrLen); err != nil {
 		return nil, err
 	}
 	if err := validateTargetAndQueryFields(p.InstallationID, p.Dir, p.FFmpeg, p.Detail, p.Where, "", p.OutputFormat); err != nil {
@@ -130,13 +191,16 @@ func (s *Server) invokeCapabilitiesCommonArgs(ctx context.Context, p Capabilitie
 					NoCache: p.NoCache,
 				},
 				RawArg:     rawArg,
-				ScopeTopic: strings.TrimSpace(p.ScopeTopic),
+				ScopeTopic: scopeTopic,
 			})
 		})
 	}
-	args := []string{"capabilities", "common-args", rawArg}
-	if st := strings.TrimSpace(p.ScopeTopic); st != "" {
-		args = append(args, "--help-topic", st)
+	args := []string{"capabilities", "common-args"}
+	if rawArg != "" {
+		args = append(args, rawArg)
+	}
+	if scopeTopic != "" {
+		args = append(args, "--help-topic", scopeTopic)
 	}
 	if p.Refresh {
 		args = append(args, "--refresh")
@@ -216,9 +280,10 @@ func (s *Server) invokeCapabilitiesBatch(ctx context.Context, p CapabilitiesBatc
 				},
 				Specs: specs,
 				Options: appcaps.BatchOptions{
-					Match:    strings.TrimSpace(p.Match),
-					Flags:    strings.TrimSpace(p.Flags),
-					FailFast: p.FailFast,
+					Match:     strings.TrimSpace(p.Match),
+					Flags:     strings.TrimSpace(p.Flags),
+					FailFast:  p.FailFast,
+					CountOnly: p.CountOnly,
 				},
 			})
 		})

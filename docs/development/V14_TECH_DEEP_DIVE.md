@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.4 技术栈、工程痛点与解决思路
 
-> **适用版本**：`v1.4.4` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
+> **适用版本**：`v1.4.8` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
 
 本文梳理 OneMoreFFmpeg `v1.4` 现行架构的核心技术栈、第三方库选型与工程决策，重点说明每个设计背后的**真实痛点**、**解决思路**与**取舍边界**。
 
@@ -15,14 +15,14 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 | 领域 | 核心技术 / 库 | 作用 |
 |---|---|---|
 | 语言与标准库 | Go `1.27.5`（`encoding/json/v2`、`simd/archsimd`、`iter.Seq`、`os.OpenRoot`、`t.Context()`） | 核心逻辑、v2 JSON、原生 AVX/AVX2/NEON SIMD 向量内建、惰性迭代、内核级解压沙箱 |
-| CLI 与文档生成 | `urfave/cli/v3`、`urfave/cli-docs/v3`、自研 `omf-docgen` | 21 个一级命令 / 57 个可见命令树解析、补全与去重 CLI 文档生成 |
+| CLI 与文档生成 | `urfave/cli/v3`、`urfave/cli-docs/v3`、自研 `omf-docgen` | 21 个一级命令 / 58 个可见命令树解析、补全与去重 CLI 文档生成 |
 | 契约与动态过滤 | `expr-lang/expr`、`fxamacker/cbor/v2`、`jsonschema/v6` | `--where` 表达式引擎、JSON/NDJSON/CBOR/CBOR-Seq 契约与 Schema 校验 |
-| RPC 与 AI 代理 | `connectrpc.com/connect/v2`、`quic-go`、`failsafe-go`、`go-winio`、`modelcontextprotocol/go-sdk` | `[EXPERIMENTAL]` Connect-RPC v2（17 个 Procedure + 统一前缀 `https://`/`quic://`/`http://` 与 `http_url` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级 + JSON/CBOR/NDJSON 三线编码 + 原始 NDJSON 直出流 + Bearer 鉴权 + `OMF-W1009`/`OMF-W1010`）与 MCP stdio 12 个只读工具 |
+| RPC 与 AI 代理 | `connectrpc.com/connect/v2`、`quic-go`、`failsafe-go`、`go-winio`、`modelcontextprotocol/go-sdk` | `[EXPERIMENTAL]` Connect-RPC v2（19 个 Procedure + 统一前缀 `https://`/`quic://`/`http://` 与 `http_url` + RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级 + JSON/CBOR/NDJSON 三线编码 + 原始 NDJSON 直出流 + `--default-*` 默认目标 + Bearer 鉴权 + `OMF-W1009`/`OMF-W1010`）与 MCP stdio / Streamable HTTP 14 个只读工具 |
 | 网络与动态镜像 | `hashicorp/go-retryablehttp`、`andybalholm/brotli`、`goquery`、`htmlquery` | 幂等指数退避重试、Hiwiki Brotli 解压、Akams Next.js chunk 动态节点发现与 `--speed-test` |
 | 并发、缓存与文件安全 | `alitto/pond/v2`、`maypok86/otter/v2`、`klauspost/compress/zstd`、`gofrs/flock` | 协程池、L1 内存缓存 + L2 原子 `.json.zst` 磁盘缓存、跨进程文件锁 |
 | 零 CGO 硬件探测 | `jaypipes/ghw`、`shirou/gopsutil/v4`、`klauspost/cpuid/v2`、`ebitengine/purego` | 四平台 CPU/GPU/内存/磁盘探测与运行库无 CGO 加载 |
 | Go 侧测试体系 | `pgregory.net/rapid`、`testify`、`go-internal` (`testscript`)、`go-snaps` | 动态属性测试（PBT）、11 个 Fuzz 目标、CLI 脚本与快照测试 |
-| Python E2E 体系 | `pytest`、`Hypothesis`、`Faker`、`cbor2`、`Sybil`、`Syrupy` | 37 个黑盒 E2E 模块、动态命令树 100% 覆盖、文档示例实跑 |
+| Python E2E 体系 | `pytest`、`Hypothesis`、`Faker`、`cbor2`、`Sybil`、`Syrupy` | 40 个黑盒 E2E 模块、动态命令树 100% 覆盖、文档示例实跑 |
 | 文档站点 | `Zensical`、`Cog`、`omf-docgen` | 中文文档站静态构建、代码指标自动同步与 GitHub Pages 部署 |
 
 ---
@@ -73,11 +73,11 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 - **独立核心引擎（`internal/engine`）**：抽离 `engine.Service` 接口与 `engine/enginetest` 测试桩，并用 AST 门禁 `architecture_boundary_test.go` 锁定依赖方向，让 CLI、RPC 与 MCP 共享同一套强类型只读探测/预检/诊断引擎。
 - **Connect-RPC v2（`[EXPERIMENTAL]`，`internal/rpc` + `pkg/rpcclient`）**：
-  - 基于 `connectrpc.com/connect/v2` 提供 17 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始逐帧刷盘直出流，以及可选 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id` 追踪。
+  - 基于 `connectrpc.com/connect/v2` 提供 19 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始逐帧刷盘直出流，以及可选 `--default-*` 默认目标、`--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id` 追踪。
   - `https://` 强制 TLS 1.3，服务端双栈监听 QUIC HTTP/3（`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2，并支持严格 `h3://` / `quic://` 与 `h2c://` 端点；本机 IPC 与明文 `http://` 默认优先协商 `h2c`；HTTP/1.1 已标记弃用（`OMF-W1009`，支持 `--disable-http1`）。
   - 服务端聚焦 Windows（Named Pipe + HTTPS/QUIC/h2c）与 Linux（UDS `0600` + HTTPS/QUIC/h2c），已完成 Windows ↔ WSL2 Arch Linux 双向 32 并发 `-race` 风暴实测；macOS 明确定位为客户端专用。
-- **MCP Stdio 服务端（`internal/mcp`，`one-more-ffmpeg mcp serve`）**：
-  - 基于官方 `github.com/modelcontextprotocol/go-sdk`，通过 stdio 暴露 12 个严格只读工具（`ffmpeg_version`、`ffmpeg_detect`、`ffmpeg_validate`、`ffmpeg_hardware_profile`、`ffmpeg_doctor`、`ffmpeg_capabilities_list`、`ffmpeg_capabilities_topic`、`ffmpeg_capabilities_common_args`、`ffmpeg_capabilities_inspect`、`ffmpeg_capabilities_batch`、`ffmpeg_capabilities_check_args`、`ffmpeg_preflight`），让 Claude / Cursor / Gemini 等 AI 客户端直接调用本机全套 FFmpeg 诊断能力。
+- **MCP Stdio & Streamable HTTP 服务端（`internal/mcp`，`one-more-ffmpeg mcp serve`）**：
+  - 基于官方 `github.com/modelcontextprotocol/go-sdk`，通过 stdio（默认）或纯只读 Streamable HTTP（`--listen`）暴露 14 个严格只读工具（`ffmpeg_version`、`ffmpeg_detect`、`ffmpeg_validate`、`ffmpeg_hardware_profile`、`ffmpeg_doctor`、`ffmpeg_capabilities_list`、`ffmpeg_capabilities_topic`、`ffmpeg_capabilities_options`、`ffmpeg_capabilities_profile`、`ffmpeg_capabilities_common_args`、`ffmpeg_capabilities_inspect`、`ffmpeg_capabilities_batch`、`ffmpeg_capabilities_check_args`、`ffmpeg_preflight`）与 3 个只读资源，让 Claude / Cursor / Gemini 等 AI 客户端直接调用本机全套 FFmpeg 诊断能力。
 
 ---
 

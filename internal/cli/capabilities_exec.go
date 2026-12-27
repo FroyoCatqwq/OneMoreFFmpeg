@@ -64,6 +64,18 @@ func runCapabilitiesAll(ctx context.Context, cmd *urfave.Command, commandLabel s
 	return writeResult(cmd, "capabilities", set, render.CapabilitiesAll(set, req.IncludeRaw))
 }
 
+func runCapabilitiesProfile(ctx context.Context, cmd *urfave.Command, commandLabel string) error {
+	req, err := resolveCapabilitiesRequest(ctx, cmd, commandLabel)
+	if err != nil {
+		return err
+	}
+	profile, err := engineFrom(ctx).CapabilitiesProfile(ctx, req)
+	if err != nil {
+		return err
+	}
+	return writeResult(cmd, "capabilities", profile, render.CapabilitiesProfile(profile))
+}
+
 func runCapabilitiesList(ctx context.Context, cmd *urfave.Command, commandLabel, kind, match, flagsFilter string) error {
 	if err := appcaps.ValidateFlagsFilter(kind, flagsFilter); err != nil {
 		return err
@@ -221,6 +233,6 @@ func isCommonArgsCLIFlag(arg, name string) bool {
 		"--recursive", "--scan", "--include-removable", "--include-network",
 		"--no-path", "--no-env", "--no-common", "--no-validate",
 		"--refresh", "--no-cache",
-		"--all", "--fail-fast", "--static-only",
+		"--all", "--fail-fast", "--count-only", "--static-only", "--verify-decode",
 	)
 }

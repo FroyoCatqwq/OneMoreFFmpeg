@@ -59,7 +59,7 @@ func (s *Server) handleServerInfoResource(ctx context.Context, req *sdkmcp.ReadR
 		"os":            ver.OS,
 		"arch":          ver.Arch,
 		"read_only":     true,
-		"tool_count":    12,
+		"tool_count":    14,
 		"rpc_protocol":  "omf.rpc/v2",
 		"simd_baseline": prof.Baseline,
 		"simd_profile":  prof,

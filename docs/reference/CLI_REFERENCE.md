@@ -112,6 +112,12 @@ run all FFmpeg capability probes
 
 > 继承父命令 [`capabilities`](#capabilities) 的通用参数（9 项）。
 
+#### `capabilities profile`
+
+return a lightweight aggregated build profile (version, fingerprint, all 15 list counts, hardware presence)
+
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（9 项）。
+
 #### `capabilities list`
 
 query one capability list: formats|muxers|demuxers|devices|decoders|encoders|codecs|filters|hwaccels|protocols|bsfs|pixel_formats|channel_layouts|sample_formats|buildconf
@@ -148,9 +154,9 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 
 #### `capabilities common-args`
 
-query one FFmpeg argument or bracket list (e.g. -bufsize or [-bufsize|-crf])
+query one FFmpeg argument, bracket list, or component scope (e.g. -bufsize, [-bufsize|-crf], or --help-topic libx264)
 
-- **参数**：`<-arg | [-args1|-args2]>`
+- **参数**：`[<-arg | [-args1|-args2]>]`
 
 > 继承父命令 [`capabilities`](#capabilities) 的通用参数（10 项）。
 
@@ -180,6 +186,7 @@ run multiple capability queries in one command (lists, topics, options, common-a
 | `--inspect` | — | compound FFmpeg argument/filter expression to inspect (repeatable, e.g. "-vf yadif,crop=640:480") |
 | `--all` | — | include the full capability set probe in the batch |
 | `--fail-fast` | — | abort the batch on the first failing item instead of collecting per-item errors |
+| `--count-only` | — | for list items, return only entry and hardware counts without individual rows |
 
 #### `capabilities check-args`
 

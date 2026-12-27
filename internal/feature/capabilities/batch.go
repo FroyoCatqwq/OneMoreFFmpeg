@@ -27,9 +27,10 @@ type BatchSpec struct {
 
 // BatchOptions controls filtering and failure behavior for `capabilities batch`.
 type BatchOptions struct {
-	Match    string
-	Flags    string
-	FailFast bool
+	Match     string
+	Flags     string
+	FailFast  bool
+	CountOnly bool
 }
 
 // ParseBatchSpecs parses positional or prefixed batch query expressions into
@@ -364,7 +365,31 @@ func (c *Collector) executeBatchSpec(ctx context.Context, opts Options, spec Bat
 			return model.BatchItem{}, nil, err
 		}
 		list = FilterList(list, batchOpts.Match, batchOpts.Flags)
-		return model.BatchItem{CacheHit: list.CacheHit, List: new(list)}, list.Warnings, nil
+		hwCount := 0
+		for _, e := range list.Entries {
+			if model.IsCapabilityHardware(list.Kind, e.Name, e.Flags) {
+				hwCount++
+			}
+		}
+		entryCount := len(list.Entries)
+		list.HardwareCount = hwCount
+		if batchOpts.CountOnly {
+			list.CountOnly = true
+			list.TotalEntries = entryCount
+			list.Entries = []model.CapabilityEntry{}
+			return model.BatchItem{
+				CacheHit:      list.CacheHit,
+				Count:         entryCount,
+				HardwareCount: hwCount,
+				List:          new(list),
+			}, list.Warnings, nil
+		}
+		return model.BatchItem{
+			CacheHit:      list.CacheHit,
+			Count:         entryCount,
+			HardwareCount: hwCount,
+			List:          new(list),
+		}, list.Warnings, nil
 	case "topic", "options":
 		helpData, err := c.CollectHelp(ctx, opts, spec.Target)
 		if err != nil {

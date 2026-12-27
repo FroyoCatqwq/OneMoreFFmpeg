@@ -20,6 +20,24 @@ func (c *Client) CapabilitiesTopic(ctx context.Context, p CapabilitiesTopicParam
 	return &res, nil
 }
 
+// CapabilitiesOptions invokes /omf.v2.Service/CapabilitiesOptions.
+func (c *Client) CapabilitiesOptions(ctx context.Context, p CapabilitiesOptionsParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecCapabilitiesOptions, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// CapabilitiesProfile invokes /omf.v2.Service/CapabilitiesProfile.
+func (c *Client) CapabilitiesProfile(ctx context.Context, p CapabilitiesProfileParams) (*ExecResult, error) {
+	var res ExecResult
+	if err := c.callUnary(ctx, SpecCapabilitiesProfile, &p, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 // CapabilitiesCommonArgs invokes /omf.v2.Service/CapabilitiesCommonArgs.
 func (c *Client) CapabilitiesCommonArgs(ctx context.Context, p CapabilitiesCommonArgsParams) (*ExecResult, error) {
 	var res ExecResult
