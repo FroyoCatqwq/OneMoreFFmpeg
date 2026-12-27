@@ -65,7 +65,7 @@ func safeFlagValue(
 		switch name {
 		case "apply", "system", "authorize-system", "scan", "recursive",
 			"include-removable", "include-network", "verify-play", "in-detail-usage",
-			"purge", "recover", "force":
+			"purge", "recover", "force", "default-from-env":
 			return "false", true
 		case "no-path", "no-env", "no-common", "dry-run", "no-runtime-probe",
 			"no-hardware", "static-only", "insecure-http":
@@ -111,7 +111,7 @@ func safeFlagValue(
 			return rapid.SampledFrom([]string{"debug", "info", "warn", "error"}).Draw(rt, cmdKey+"_"+name), true
 		case "where", "cursor", "github-mirror", "installation-id", "ffmpeg", "roots",
 			"artifact", "release", "release-tag", "checksums-url", "license-hint",
-			"input", "subtitle-format", "only", "flags":
+			"input", "subtitle-format", "only", "flags", "default-ffmpeg", "default-dir", "default-installation-id":
 			return "", true
 		case "proxy":
 			return "http://127.0.0.1:1", true

@@ -30,6 +30,7 @@ type Config struct {
 	Engine         engine.Service
 	Version        buildinfo.Info
 	RequestTimeout time.Duration
+	DefaultTarget  engine.DefaultTarget
 	Logger         *slog.Logger
 	MaxLineLength  int
 }
@@ -40,12 +41,16 @@ type Server struct {
 	sdk            *sdkmcp.Server
 	eng            engine.Service
 	requestTimeout time.Duration
+	defaultTarget  engine.DefaultTarget
 	maxLineLength  int
 }
 
 // NewServer constructs a read-only MCP server with all 12 read-only FFmpeg tools
 // registered.
 func NewServer(cfg Config) (*Server, error) {
+	if err := cfg.DefaultTarget.Validate(); err != nil {
+		return nil, err
+	}
 	eng := cfg.Engine
 	if eng == nil {
 		eng = engine.Default(cfg.Version)
@@ -81,6 +86,7 @@ func NewServer(cfg Config) (*Server, error) {
 		sdk:            sdkmcp.NewServer(impl, opts),
 		eng:            eng,
 		requestTimeout: reqTimeout,
+		defaultTarget:  cfg.DefaultTarget.Normalize(),
 		maxLineLength:  cfg.MaxLineLength,
 	}
 	srv.registerCoreTools()

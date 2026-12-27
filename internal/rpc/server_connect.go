@@ -218,7 +218,7 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 	}
 	if s.cfg.Engine != nil {
 		kind := strings.TrimSpace(p.Kind)
-		target := targetSpecFromRPC(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities")
+		target := s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities")
 		if kind == "" {
 			return s.executeEngineQuery(ctx, engineRenderParams{
 				Command: "capabilities",
@@ -269,7 +269,7 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	args = appendTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
 	})
@@ -292,10 +292,10 @@ func (s *Server) invokePreflight(ctx context.Context, p PreflightParams) (*ExecR
 			Limit:   p.Limit,
 			Cursor:  p.Cursor,
 		}, func(execCtx context.Context) (any, error) {
-			return s.cfg.Engine.Preflight(execCtx, preflightRequestFromParams(p))
+			return s.cfg.Engine.Preflight(execCtx, s.preflightRequestFromParams(p))
 		})
 	}
-	args := preflightCLIArgs(p)
+	args := s.preflightCLIArgs(p)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
 	})
@@ -349,7 +349,7 @@ func (s *Server) buildCLIArgs(p ExecParams, defaultFormat string) ([]string, str
 	if p.NoCache && !hasFlag("--no-cache") {
 		args = append(args, "--no-cache")
 	}
-	args = append(args, p.Args...)
+	args = append(args, s.applyDefaultTargetToExecArgs(p.Args)...)
 	return args, format, nil
 }
 

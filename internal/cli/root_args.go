@@ -43,6 +43,7 @@ var takesValue = map[string]bool{
 	"--endpoint": true, "--rpc-codec": true, "--auth-token": true, "--params": true, "--params-file": true,
 	"--mcp-path": true, "--response-format": true, "--session-timeout": true,
 	"--stream-keepalive": true, "--allowed-hosts": true, "--trusted-origins": true,
+	"--default-ffmpeg": true, "--default-dir": true, "--default-installation-id": true,
 }
 
 func isHelpToken(arg string) bool {

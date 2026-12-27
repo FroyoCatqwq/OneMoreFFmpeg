@@ -55,7 +55,7 @@ func TestRPCDirectEngineTypedMethodsWithoutCLIExecutor(t *testing.T) {
 		{"omf.detect", rpcclient.SimpleQueryParams{Detail: "compact"}, contractv2.SchemaDetect},
 		{"omf.doctor", rpcclient.SimpleQueryParams{Detail: "standard"}, contractv2.SchemaDoctor},
 		{"omf.capabilities.list", rpcclient.CapabilitiesListParams{Kind: "encoders", Detail: "standard"}, contractv2.SchemaCapabilities},
-		{"omf.preflight", rpcclient.PreflightParams{Codecs: "libx264", Detail: "standard"}, contractv2.SchemaPreflight},
+		{"omf.preflight", rpcclient.PreflightParams{Codecs: rpcclient.StringList{"libx264"}, Detail: "standard"}, contractv2.SchemaPreflight},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
 			res, rerr := rpcclient.CallTyped[rpcclient.ExecResult](t.Context(), cl, tc.method, tc.params)

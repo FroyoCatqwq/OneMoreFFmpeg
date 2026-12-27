@@ -69,7 +69,7 @@ func (s *Server) handlePreflight(
 	defer cancel()
 
 	data, err := s.eng.Preflight(execCtx, engine.PreflightRequest{
-		Target:         in.toTargetSpec("preflight"),
+		Target:         s.targetSpec(in.TargetInput, "preflight"),
 		All:            in.All,
 		Scope:          strings.TrimSpace(in.Scope),
 		MediaTypes:     trimNonEmpty(in.MediaTypes),

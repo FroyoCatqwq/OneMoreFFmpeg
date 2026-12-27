@@ -31,6 +31,7 @@ type ClientConfig struct {
 	DisableHTTP3       bool
 	DisableHTTP2       bool
 	DisableHTTP1       bool
+	Proxy              rpcclient.ProxyFunc
 	AuthToken          string
 	Headers            map[string]string
 	OnDeprecation      func(proto, warning string)
@@ -58,6 +59,7 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 		DisableHTTP3:       cfg.DisableHTTP3,
 		DisableHTTP2:       cfg.DisableHTTP2,
 		DisableHTTP1:       cfg.DisableHTTP1,
+		Proxy:              cfg.Proxy,
 		AuthToken:          cfg.AuthToken,
 		Headers:            cfg.Headers,
 		OnDeprecation:      cfg.OnDeprecation,

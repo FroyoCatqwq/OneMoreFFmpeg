@@ -143,7 +143,7 @@ func buildBatchSpecsFromRPC(p CapabilitiesBatchParams) ([]appcaps.BatchSpec, err
 	return specs, nil
 }
 
-func batchCLIArgsFromRPC(p CapabilitiesBatchParams) []string {
+func (s *Server) batchCLIArgsFromRPC(p CapabilitiesBatchParams) []string {
 	args := []string{"capabilities", "batch"}
 	if p.All {
 		args = append(args, "--all")
@@ -175,25 +175,19 @@ func batchCLIArgsFromRPC(p CapabilitiesBatchParams) []string {
 	for _, v := range p.Inspect {
 		args = append(args, "--inspect", v)
 	}
-	args = appendTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
 	args = append(args, p.Queries...)
 	return args
 }
 
-func preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
-	var codecs []string
-	for part := range strings.SplitSeq(p.Codecs, ",") {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			codecs = append(codecs, trimmed)
-		}
-	}
+func (s *Server) preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
 	return engine.PreflightRequest{
-		Target:         targetSpecFromRPC(p.InstallationID, p.Dir, p.FFmpeg, true, "preflight"),
+		Target:         s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "preflight"),
 		All:            p.All,
 		Scope:          strings.TrimSpace(p.Scope),
 		MediaTypes:     append([]string(nil), p.MediaTypes...),
 		Codec:          strings.TrimSpace(p.Codec),
-		Codecs:         codecs,
+		Codecs:         p.Codecs.Slice(),
 		Decoders:       append([]string(nil), p.Decoders...),
 		HWAccels:       append([]string(nil), p.HWAccels...),
 		Filters:        append([]string(nil), p.Filters...),
@@ -210,7 +204,7 @@ func preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
 	}
 }
 
-func preflightCLIArgs(p PreflightParams) []string {
+func (s *Server) preflightCLIArgs(p PreflightParams) []string {
 	args := []string{"preflight"}
 	if p.All {
 		args = append(args, "--all")
@@ -218,7 +212,7 @@ func preflightCLIArgs(p PreflightParams) []string {
 	for _, kv := range [][2]string{
 		{"--scope", p.Scope},
 		{"--codec", p.Codec},
-		{"--codecs", p.Codecs},
+		{"--codecs", p.Codecs.Joined()},
 		{"--format", p.Format},
 		{"--subtitle-mode", p.SubtitleMode},
 		{"--subtitle-format", p.SubtitleFormat},
@@ -252,5 +246,5 @@ func preflightCLIArgs(p PreflightParams) []string {
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	return appendTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	return s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
 }

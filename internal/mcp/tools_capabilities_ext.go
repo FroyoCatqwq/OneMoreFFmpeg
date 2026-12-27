@@ -101,7 +101,7 @@ func (s *Server) handleCapabilitiesCommonArgs(
 
 	data, err := s.eng.CapabilitiesCommonArg(execCtx, engine.CapabilitiesCommonArgRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  in.toTargetSpec("capabilities common-args"),
+			Target:  s.targetSpec(in.TargetInput, "capabilities common-args"),
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -138,7 +138,7 @@ func (s *Server) handleCapabilitiesInspect(
 
 	data, err := s.eng.CapabilitiesInspect(execCtx, engine.CapabilitiesInspectRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  in.toTargetSpec("capabilities inspect"),
+			Target:  s.targetSpec(in.TargetInput, "capabilities inspect"),
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -169,7 +169,7 @@ func (s *Server) handleCapabilitiesBatch(
 
 	data, err := s.eng.CapabilitiesBatch(execCtx, engine.CapabilitiesBatchRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  in.toTargetSpec("capabilities batch"),
+			Target:  s.targetSpec(in.TargetInput, "capabilities batch"),
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},

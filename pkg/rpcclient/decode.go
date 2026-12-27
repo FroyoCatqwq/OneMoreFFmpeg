@@ -26,15 +26,34 @@ func (e *ErrorPayload) Error() string {
 	return fmt.Sprintf("%s: %s", e.Code, e.Message)
 }
 
+// WarningPayload mirrors a Data Contract v2 non-fatal warning entry.
+type WarningPayload struct {
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Details map[string]any `json:"details,omitempty"`
+}
+
 // Envelope mirrors the Data Contract v2 top-level envelope (omf.<domain>/v2 or omf.error/v2).
 type Envelope[T any] struct {
-	Schema  string        `json:"schema"`
-	OK      bool          `json:"ok"`
-	Command string        `json:"command,omitempty"`
-	Detail  string        `json:"detail,omitempty"`
-	Cursor  string        `json:"cursor,omitempty"`
-	Data    T             `json:"data,omitempty"`
-	Error   *ErrorPayload `json:"error,omitempty"`
+	Schema   string           `json:"schema"`
+	OK       bool             `json:"ok"`
+	Command  string           `json:"command,omitempty"`
+	Detail   string           `json:"detail,omitempty"`
+	Cursor   string           `json:"cursor,omitempty"`
+	Warnings []WarningPayload `json:"warnings,omitempty"`
+	Data     T                `json:"data,omitempty"`
+	Error    *ErrorPayload    `json:"error,omitempty"`
+}
+
+// DecodedResult holds the typed payload together with top-level Data Contract v2
+// envelope metadata (pagination cursor, detail level, schema, command, warnings).
+type DecodedResult[T any] struct {
+	Schema   string
+	Command  string
+	Detail   string
+	Cursor   string
+	Warnings []WarningPayload
+	Data     T
 }
 
 // StreamFrame mirrors a single omf.stream/v2 frame emitted by ExecStream,
@@ -65,10 +84,11 @@ func DecodeEnvelope[T any](payload RawPayload) (Envelope[T], error) {
 	return env, nil
 }
 
-// DecodeData unmarshals res.Payload into Envelope[T], surfacing any omf.error/v2
-// payload as a structured *ErrorPayload error.
-func DecodeData[T any](res *ExecResult) (T, error) {
-	var zero T
+// DecodeDataWithMeta unmarshals res.Payload into Envelope[T], surfacing any
+// omf.error/v2 payload as a structured *ErrorPayload error while preserving
+// top-level metadata such as pagination Cursor, Detail, Schema, and Warnings.
+func DecodeDataWithMeta[T any](res *ExecResult) (DecodedResult[T], error) {
+	var zero DecodedResult[T]
 	if res == nil {
 		return zero, errors.New("nil RPC ExecResult")
 	}
@@ -82,7 +102,26 @@ func DecodeData[T any](res *ExecResult) (T, error) {
 		}
 		return zero, fmt.Errorf("RPC command %q returned ok=false (exit_code=%d)", env.Command, res.ExitCode)
 	}
-	return env.Data, nil
+	return DecodedResult[T]{
+		Schema:   env.Schema,
+		Command:  env.Command,
+		Detail:   env.Detail,
+		Cursor:   env.Cursor,
+		Warnings: env.Warnings,
+		Data:     env.Data,
+	}, nil
+}
+
+// DecodeData unmarshals res.Payload into Envelope[T], surfacing any omf.error/v2
+// payload as a structured *ErrorPayload error. For paginated queries or callers
+// that inspect envelope warnings/detail/cursor, use DecodeDataWithMeta[T].
+func DecodeData[T any](res *ExecResult) (T, error) {
+	decoded, err := DecodeDataWithMeta[T](res)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return decoded.Data, nil
 }
 
 // DecodeStreamFrame unmarshals one NDJSON/Connect stream frame line into StreamFrame.

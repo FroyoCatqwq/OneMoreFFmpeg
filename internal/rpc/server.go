@@ -54,6 +54,7 @@ type ServerConfig struct {
 	Version         buildinfo.Info
 	Engine          engine.Service
 	Executor        CommandExecutor
+	DefaultTarget   engine.DefaultTarget
 	Stderr          io.Writer
 	DisableRPC      bool
 	MCPHandler      http.Handler
@@ -94,6 +95,10 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	if !cfg.DisableRPC && cfg.Engine == nil && cfg.Executor == nil {
 		return nil, apperrors.New(apperrors.E9001, "rpc server requires a non-nil Engine or CommandExecutor")
 	}
+	if err := cfg.DefaultTarget.Validate(); err != nil {
+		return nil, err
+	}
+	cfg.DefaultTarget = cfg.DefaultTarget.Normalize()
 	if cfg.MCPHandler != nil {
 		normPath, err := normalizeMCPPath(cfg.MCPPath)
 		if err != nil {

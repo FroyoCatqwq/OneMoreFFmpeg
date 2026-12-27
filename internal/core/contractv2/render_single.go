@@ -243,7 +243,7 @@ func ProjectSingleData(
 			return "", nil, "", viewErr
 		}
 		records := ConvertCapabilityEntries(typed.Kind, typed.Entries)
-		return projectSliceSingle(SchemaCapabilities, records, ProjectCapability, q,
+		schema, projected, nextCursor, err := projectSliceSingle(SchemaCapabilities, records, ProjectCapability, q,
 			func() (any, error) { return baseView, nil },
 			func(items []CapabilityView) any {
 				v := baseView
@@ -252,6 +252,13 @@ func ProjectSingleData(
 				return v
 			},
 		)
+		if err == nil && nextCursor != "" {
+			if lv, ok := projected.(CapabilityListView); ok {
+				lv.NextCursor = nextCursor
+				projected = lv
+			}
+		}
+		return schema, projected, nextCursor, err
 
 	case model.PreflightData:
 		return projectPreflightSingle(typed, q)

@@ -106,7 +106,7 @@ func (s *Server) handleCapabilitiesList(
 
 	data, err := s.eng.CapabilitiesList(execCtx, engine.CapabilitiesListRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  in.toTargetSpec("capabilities " + kind),
+			Target:  s.targetSpec(in.TargetInput, "capabilities "+kind),
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -151,7 +151,7 @@ func (s *Server) handleCapabilitiesTopic(
 
 	data, err := s.eng.CapabilitiesHelp(execCtx, engine.CapabilitiesHelpRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  in.toTargetSpec("capabilities topic"),
+			Target:  s.targetSpec(in.TargetInput, "capabilities topic"),
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -209,7 +209,7 @@ func (s *Server) handleCapabilitiesCheckArgs(
 
 	data, err := s.eng.CapabilitiesCheckArgs(execCtx, engine.CapabilitiesCheckArgsRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  in.toTargetSpec("capabilities check-args"),
+			Target:  s.targetSpec(in.TargetInput, "capabilities check-args"),
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},

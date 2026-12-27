@@ -76,7 +76,7 @@ func TestTLS13HTTP3AndAutomaticFallbackChain(t *testing.T) {
 			require.NoError(t, contractv2.ValidateEnvelopeJSON(hw.Payload), codecName)
 
 			var pfFrames int
-			for _, ferr := range cl.PreflightStream(t.Context(), rpc.PreflightParams{Codecs: "libx264", Detail: "standard"}) {
+			for _, ferr := range cl.PreflightStream(t.Context(), rpc.PreflightParams{Codecs: rpcclient.StringList{"libx264"}, Detail: "standard"}) {
 				require.NoError(t, ferr, codecName)
 				pfFrames++
 			}

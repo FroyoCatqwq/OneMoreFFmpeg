@@ -622,6 +622,10 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 | `--request-timeout` | `60s` | per-request execution timeout (Go duration, e.g. 30s, 2m) |
 | `--idle-timeout` | — | optional auto-shutdown after inactivity (Go duration, e.g. 5m; disabled when empty) |
 | `--ready-file` | — | atomically write JSON readiness metadata (endpoint, pid, transport, protocols, codecs) once bound |
+| `--default-ffmpeg` | — | default ffmpeg executable path used when a request omits target selectors (env: OMF_DEFAULT_FFMPEG) |
+| `--default-dir` | — | default directory containing FFmpeg used when a request omits target selectors (env: OMF_DEFAULT_DIR) |
+| `--default-installation-id` | — | default FFmpeg installation ID used when a request omits target selectors (env: OMF_DEFAULT_INSTALLATION_ID) |
+| `--default-from-env` | — | resolve default target from ONE_MORE_FFMPEG_DIR, FFMPEG_DIR, or managed current pointer when a request omits target selectors (env: OMF_DEFAULT_FROM_ENV) |
 
 ### `client`
 
@@ -699,4 +703,8 @@ Execute a OneMoreFFmpeg command on the server (pass args after --)
 | `--max-concurrent` | `16` | maximum concurrent MCP HTTP POST tool executions (requires --listen) |
 | `--idle-timeout` | — | optional auto-shutdown after HTTP inactivity (Go duration, e.g. 10m; requires --listen) |
 | `--ready-file` | — | atomically write JSON readiness metadata (endpoint, mcp_url, mcp_mode, pid, auth_required) once bound (requires --listen) |
+| `--default-ffmpeg` | — | default ffmpeg executable path used when a request omits target selectors (env: OMF_DEFAULT_FFMPEG) |
+| `--default-dir` | — | default directory containing FFmpeg used when a request omits target selectors (env: OMF_DEFAULT_DIR) |
+| `--default-installation-id` | — | default FFmpeg installation ID used when a request omits target selectors (env: OMF_DEFAULT_INSTALLATION_ID) |
+| `--default-from-env` | — | resolve default target from ONE_MORE_FFMPEG_DIR, FFMPEG_DIR, or managed current pointer when a request omits target selectors (env: OMF_DEFAULT_FROM_ENV) |
 

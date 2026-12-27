@@ -98,7 +98,7 @@ mise run quality
 mise run e2e-all
 ```
 
-四平台零 CGO 静态编译（`CGO_ENABLED=0`、`GOEXPERIMENT=simd`）：`amd64` 强制 `GOAMD64=v2`（启动期硬校验 **`x86-64-v2 + AVX`**，无此指令集的 CPU 无法编译与启动），`arm64` 使用 `GOARM64=v8.0`（NEON）。依赖选型遵循“经常维护、持续更新、4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目”。
+四平台零 CGO 静态编译（`CGO_ENABLED=0`、`GOEXPERIMENT=simd`）：`amd64` 强制 `GOAMD64=v2`（启动期硬校验 **`x86-64-v2 + AVX`**，无此指令集的 CPU 无法编译与启动），`arm64` 使用 `GOARM64=v8.0`（NEON）。外部 Go 项目仅导入公开客户端包 `github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient` 时，在 `amd64` 平台同样须设置 **`GOAMD64=v2`**（但**不要求**开启 `GOEXPERIMENT=simd`）。依赖选型遵循“经常维护、持续更新、4–6 个月以上稳定 Release 历史、纯 Go 零 CGO 优先、适合本项目”。
 
 ---
 

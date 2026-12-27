@@ -38,7 +38,7 @@ func mcpServeCommand(version buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
 		Name:  "serve",
 		Usage: "[EXPERIMENTAL] Run read-only MCP server over stdio (default) or Streamable HTTP (--listen, pure read-only without Connect-RPC)",
-		Flags: []urfave.Flag{
+		Flags: append([]urfave.Flag{
 			&urfave.StringFlag{
 				Name:  "request-timeout",
 				Value: "60s",
@@ -129,7 +129,7 @@ func mcpServeCommand(version buildinfo.Info) *urfave.Command {
 				Name:  "ready-file",
 				Usage: "atomically write JSON readiness metadata (endpoint, mcp_url, mcp_mode, pid, auth_required) once bound (requires --listen)",
 			},
-		},
+		}, defaultTargetFlags()...),
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectMCPIncompatibleFlags(cmd); err != nil {
 				return err
@@ -143,11 +143,17 @@ func mcpServeCommand(version buildinfo.Info) *urfave.Command {
 				return apperrors.New(apperrors.E7005, "invalid --request-timeout: "+err.Error())
 			}
 
+			defaultTarget, err := resolveDefaultTargetFromCmd(cmd)
+			if err != nil {
+				return err
+			}
+
 			mcpLogger := buildMCPLogger(ctx, cmd)
 			srv, err := appmcp.NewServer(appmcp.Config{
 				Engine:         engineFrom(ctx),
 				Version:        version,
 				RequestTimeout: reqTimeout,
+				DefaultTarget:  defaultTarget,
 				Logger:         mcpLogger,
 			})
 			if err != nil {

@@ -74,7 +74,7 @@ func TestNDJSONWireCodecAndRawNDJSONStreaming(t *testing.T) {
 		require.GreaterOrEqual(t, len(hw.Frames), 3)
 
 		var streamCount int
-		for frame, ferr := range cl.PreflightStream(t.Context(), rpc.PreflightParams{Codecs: "libx264", Detail: "standard"}) {
+		for frame, ferr := range cl.PreflightStream(t.Context(), rpc.PreflightParams{Codecs: rpcclient.StringList{"libx264"}, Detail: "standard"}) {
 			require.NoError(t, ferr)
 			require.NotEmpty(t, frame)
 			streamCount++

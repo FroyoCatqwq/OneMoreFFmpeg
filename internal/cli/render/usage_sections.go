@@ -310,12 +310,15 @@ var commandUsageSections = map[string]string{
 	"serve": `  one-more-ffmpeg serve [--listen local|unix://...|pipe://...|https://host:port|quic://host:port|http://host:port] [--insecure-http]
                         [--tls-cert PATH --tls-key PATH | --tls-self-signed [--tls-ca-out PATH]]
                         [--disable-http3] [--disable-http1] [--disable-http2] [--auth-token TOKEN]
+                        [--default-ffmpeg PATH | --default-dir DIR | --default-installation-id ID | --default-from-env]
                         [--max-concurrent N] [--request-timeout 60s] [--idle-timeout DURATION] [--ready-file PATH]
       [EXPERIMENTAL] Start the Connect-RPC v2 server over local IPC (h2c over Named Pipe / Unix socket), plaintext http://
       (h2c default + automatic RFC 7540 HTTP/1.1 Upgrade: h2c), or TLS 1.3 https:// / quic:// (Linux & Windows; macOS is client-only).
       Canonical prefixes are https://, quic://, and http:// (legacy aliases h3://, h2://, h2c:// are normalized with OMF-W1010).
       HTTP/1.1 is DEPRECATED (OMF-W1009) and retained for compatibility; pass --disable-http1 to enforce strict h2c/H2/H3.
       Plaintext TCP HTTP requires --insecure-http (or OMF_INSECURE_HTTP=1) and must NOT be exposed on the public internet.
+      Optional default target: set --default-ffmpeg / --default-dir / --default-installation-id / --default-from-env (or OMF_DEFAULT_*)
+      so requests omitting target fields do not hit OMF-E7001 on multi-FFmpeg hosts (explicit per-request targets still take precedence).
       Optional Bearer auth: set --auth-token or OMF_RPC_TOKEN to protect /omf.v2.Service/* (GET /healthz stays unauthenticated).
       Endpoints: POST /omf.v2.Service/* (17 Connect-RPC v2 unary & server-streaming procedures, JSON/CBOR/NDJSON + Accept: application/x-ndjson), GET /healthz.
       Protocol: omf.rpc/v2`,
@@ -338,12 +341,14 @@ var commandUsageSections = map[string]string{
       Resources (3): omf://server/info, omf://hardware/profile, omf://doctor/status.
       Connect-RPC (/omf.v2.Service/*) is NEVER exposed by mcp serve.`,
 	"mcp serve": `  one-more-ffmpeg mcp serve [--request-timeout 60s]
+                            [--default-ffmpeg PATH | --default-dir DIR | --default-installation-id ID | --default-from-env]
                             [--listen local|unix://...|pipe://...|https://host:port|quic://host:port|http://host:port]
                             [--mcp-path /mcp] [--stateless] [--response-format sse|json] [--session-timeout 30m] [--stream-keepalive 15s]
                             [--allowed-hosts HOSTS] [--trusted-origins ORIGINS] [--auth-token TOKEN]
                             [--insecure-http] [--tls-cert PATH --tls-key PATH | --tls-self-signed [--tls-ca-out PATH]]
                             [--max-concurrent 16] [--idle-timeout DURATION] [--ready-file PATH]
       [EXPERIMENTAL] Start the read-only MCP server over stdio (default when --listen is omitted) or Streamable HTTP (--listen).
+      Default target flags (--default-ffmpeg/--default-dir/--default-installation-id/--default-from-env or OMF_DEFAULT_*) work in both stdio and HTTP modes.
       Streamable HTTP defaults to stateful mode (Mcp-Session-Id, 30m idle timeout) with SSE keep-alive for ngrok/frp/proxies.
       For ngrok/frp tunnels, pass --allowed-hosts (e.g. '*.ngrok-free.app') or rewrite Host to localhost, and set --auth-token / OMF_MCP_TOKEN.
       Mutating operations (install, uninstall, upgrade, env, rollback, provider edits) and Connect-RPC endpoints are never exposed.`,

@@ -201,7 +201,6 @@ func validatePreflightParams(p PreflightParams) error {
 		{"scope", p.Scope},
 		{"codec", p.Codec},
 		{"format", p.Format},
-		{"codecs", p.Codecs},
 		{"subtitle_mode", p.SubtitleMode},
 		{"subtitle_format", p.SubtitleFormat},
 		{"installation_id", p.InstallationID},
@@ -219,6 +218,7 @@ func validatePreflightParams(p PreflightParams) error {
 		name string
 		vals []string
 	}{
+		{"codecs", p.Codecs},
 		{"media_types", p.MediaTypes},
 		{"decoders", p.Decoders},
 		{"hwaccels", p.HWAccels},

@@ -261,6 +261,7 @@ OMF_MCP_TOKEN="你的强Token" one-more-ffmpeg mcp serve \
 
 | 参数 | 默认值 | 什么时候需要调整？ |
 |---|---|---|
+| `--default-ffmpeg` / `--default-dir` / `--default-installation-id` / `--default-from-env` | 空 | 宿主机装有多份 FFmpeg（如受管版 + PATH / FOIP 内置版）时配置默认目标（也可用 `OMF_DEFAULT_*` 环境变量），避免无状态 AI 客户端未传目标参数触发 `OMF-E7001`；stdio 与 Streamable HTTP 模式均生效，单次调用显式传目标仍优先覆盖 |
 | `--mcp-path` | `/mcp` | 想挂载在自定义子路径（如 `/ai/ffmpeg/mcp`）时修改 |
 | `--stateless` | 关闭（Stateful） | 客户端不支持 `Mcp-Session-Id`、挂在多实例负载均衡后、或隧道频繁断线不想重走 `initialize` 时开启 |
 | `--response-format` | `sse` | 某些老旧代理或工具（如简单 HTTP 脚本）不兼容 `text/event-stream` 时改为 `--response-format json` |
@@ -288,5 +289,7 @@ OMF_MCP_TOKEN="你的强Token" one-more-ffmpeg mcp serve \
 | **`403 Forbidden`（带 `Origin` 头）** | 浏览器页面跨域请求被 `CrossOriginProtection` 拦截 | 仅对信任的本地调试工具（如 MCP Inspector）加 `--trusted-origins "http://localhost:6274"` |
 | **`404 Not Found`（请求 `/omf.v2.Service/*`）** | `mcp serve` 设计上**绝不暴露 Connect-RPC** | 这是预期安全隔离行为；若需要 Connect-RPC 请单独启动 `one-more-ffmpeg serve` |
 | **`405 Method Not Allowed`（请求 `GET /mcp`）** | 开启了 `--stateless` 无状态模式 | 无状态模式按 MCP 规范仅接受 `POST`；如需独立 SSE 推送流请去掉 `--stateless` |
+| **Stateful SSE 长连接频繁断线** | Go `StreamableClientTransport` / 自定义 HTTP 客户端设置了较短的全局 `http.Client.Timeout` | 保持底层 `http.Client.Timeout = 0`（改用单次请求的 `context.WithTimeout` 控制单工具调用超时），防止常驻 `GET /mcp` SSE 流被强行截断 |
+| **`OMF-E7001: multiple FFmpeg installations found`** | 宿主机存在多个 FFmpeg 且 AI 客户端未传 `ffmpeg`/`dir`/`installation_id` | 启动 `mcp serve` 时传入 `--default-from-env` 或 `--default-dir <路径>` / `--default-ffmpeg <路径>`（或设 `OMF_DEFAULT_*`） |
 | **`OMF-E7001: --xxx requires --listen`** | 在默认 stdio 模式下误传了 HTTP 专属参数 | 加上 `--listen http://127.0.0.1:8080 --insecure-http`（或去掉 HTTP 参数走 stdio） |
 | **Windows 访问局域网 VM 超时 / 502** | Windows 系统代理（如 `127.0.0.1:10808`）截胡了 `192.168.x.x` 流量 | 在客户端关闭系统代理（如 `curl --noproxy '*'`、`httpx.AsyncClient(trust_env=False)`）或将局域网网段加入代理例外 |

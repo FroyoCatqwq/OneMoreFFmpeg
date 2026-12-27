@@ -177,7 +177,7 @@ func (s *Server) handleValidate(
 	execCtx, cancel := s.withRequestTimeout(ctx)
 	defer cancel()
 
-	target := in.toTargetSpec("validate")
+	target := s.targetSpec(in.TargetInput, "validate")
 	target.RequireUsable = false
 	res, err := s.eng.Validate(execCtx, engine.ValidateRequest{Target: target})
 	if err != nil {

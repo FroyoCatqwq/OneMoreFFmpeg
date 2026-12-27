@@ -214,7 +214,7 @@ func TestRPCCBORCallRawNoBase64TypedNDJSONAndInstallationID(t *testing.T) {
 		require.Equal(t, "inst-custom-caps", seenCapsInstID)
 
 		pfRes, cerr := rpcclient.CallTyped[rpcclient.ExecResult](t.Context(), cl, "/omf.v2.Service/Preflight", rpcclient.PreflightParams{
-			Codecs:         "libx264",
+			Codecs:         rpcclient.StringList{"libx264"},
 			InstallationID: "inst-custom-pf",
 			OutputFormat:   "ndjson",
 		})
@@ -232,7 +232,7 @@ func TestRPCCBORCallRawNoBase64TypedNDJSONAndInstallationID(t *testing.T) {
 			`cifs://files.example/share/sample.mp4`,
 		} {
 			_, blockErr := cl.Preflight(t.Context(), rpcclient.PreflightParams{
-				Codecs: "libx264",
+				Codecs: rpcclient.StringList{"libx264"},
 				Input:  blockedInput,
 			})
 			require.Error(t, blockErr, "wireCodec=%s: expected blocked input %q", wireCodec, blockedInput)

@@ -20,7 +20,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 	return &urfave.Command{
 		Name:  "serve",
 		Usage: "[EXPERIMENTAL] Run Connect-RPC v2 server over local IPC (h2c over Named Pipe / UDS), plaintext http:// (h2c default + HTTP/1.1 Upgrade: h2c; HTTP/1.1 deprecated), or TLS 1.3 https:// / quic:// (Linux & Windows; macOS is client-only)",
-		Flags: []urfave.Flag{
+		Flags: append([]urfave.Flag{
 			&urfave.StringFlag{
 				Name:  "listen",
 				Value: "local",
@@ -80,7 +80,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				Name:  "ready-file",
 				Usage: "atomically write JSON readiness metadata (endpoint, pid, transport, protocols, codecs) once bound",
 			},
-		},
+		}, defaultTargetFlags()...),
 		Action: func(ctx context.Context, cmd *urfave.Command) error {
 			if err := rejectLocalOnlyRPCFlags(cmd); err != nil {
 				return err
@@ -125,6 +125,10 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 			if authToken == "" {
 				authToken = strings.TrimSpace(os.Getenv("OMF_RPC_TOKEN"))
 			}
+			defaultTarget, err := resolveDefaultTargetFromCmd(cmd)
+			if err != nil {
+				return err
+			}
 
 			srv, err := rpc.NewServer(rpc.ServerConfig{
 				Listen:         cmd.String("listen"),
@@ -144,6 +148,7 @@ func serveCommand(version buildinfo.Info) *urfave.Command {
 				Version:        version,
 				Engine:         eng,
 				Executor:       execFn,
+				DefaultTarget:  defaultTarget,
 				Stderr:         stderrFrom(ctx),
 			})
 			if err != nil {

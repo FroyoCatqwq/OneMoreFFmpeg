@@ -12,6 +12,7 @@ type CapabilityListView struct {
 	Kind           string           `json:"kind" cbor:"kind"`
 	Count          int              `json:"count" cbor:"count"`
 	Total          int              `json:"total,omitzero" cbor:"total,omitempty"`
+	NextCursor     string           `json:"next_cursor,omitzero" cbor:"next_cursor,omitempty"`
 	Items          []CapabilityView `json:"items" cbor:"items"`
 	Fingerprint    string           `json:"fingerprint,omitzero" cbor:"fingerprint,omitempty"`
 	CacheHit       *bool            `json:"cache_hit,omitzero" cbor:"cache_hit,omitempty"`
@@ -60,10 +61,11 @@ func ProjectCapabilityList(
 		total = totalMatched
 	}
 	view := CapabilityListView{
-		Kind:  src.Kind,
-		Count: len(items),
-		Total: total,
-		Items: items,
+		Kind:       src.Kind,
+		Count:      len(items),
+		Total:      total,
+		NextCursor: nextCursor,
+		Items:      items,
 	}
 	if level != DetailCompact && level != "" {
 		view.InstallationID = src.InstallationID

@@ -685,6 +685,13 @@ one-more-ffmpeg --detail standard --limit 5 `
 
 外部 Go 项目（如桌面端 CodecPilot、后台调度服务）可直接导入公开包 `github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient`（**零 `internal/` 依赖**）：
 
+> **下游编译与代理提示**：
+> - **编译前置**：`amd64` 平台导入 `pkg/rpcclient` 必须携带 **`GOAMD64=v2`**（启动期校验 `x86-64-v2 + AVX`；不强制要求 `GOEXPERIMENT=simd`，而编译 `one-more-ffmpeg` 主程序同时要求 `GOAMD64=v2` + `GOEXPERIMENT=simd`）。
+> - **默认智能代理**：`pkg/rpcclient` 默认使用 `rpcclient.SmartProxyFromEnvironment`——对环回、RFC 1918 私网（`10.0.0.0/8` / `172.16.0.0/12` / `192.168.0.0/16`）、IPv6 ULA、Link-Local、Tailscale CGNAT（`100.64.0.0/10`）与 `.local` / `.ts.net` 自动直连，仅对公网端点遵循 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`；也可通过 `Config.Proxy` 传入自定义回调或 `rpcclient.NoProxy`。
+> - **分页与元信息解包**：优先使用 `rpcclient.DecodeDataWithMeta[T](res)` 同时读取载荷 `Data` 与顶层信封 `Cursor` / `Detail` / `Warnings`（`CapabilityListView` 亦同步输出 `next_cursor`）。
+> - **端点隔离识别**：若无法确定目标端口是 Connect-RPC 还是纯 MCP Streamable HTTP，先调 `rpcclient.ProbeHealthz` 检查 `IsMCPOnly()` 或捕获 `rpcclient.ErrMCPOnlyEndpoint`。
+> - **浏览器 / WebView2 反向代理限制**：浏览器 `fetch` 与 Go `httputil.ReverseProxy` 无法直接代理 UDP `quic://`；桌面 WebView 场景应改走 Go 后端 `pkg/rpcclient` 或服务端返回的 `http_url`。
+
 ```go
 package main
 

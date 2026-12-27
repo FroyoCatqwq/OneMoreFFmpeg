@@ -135,11 +135,12 @@ def running_rpc_server(
     max_concurrent: int = 8,
     ready_name: str = "ready.json",
     home_dir: Path | None = None,
+    env: dict[str, str] | None = None,
 ) -> Iterator[tuple[dict[str, Any], subprocess.Popen[str], dict[str, str]]]:
     home = home_dir or (tmp_path / "omf-home")
     home.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
-    env["ONE_MORE_FFMPEG_HOME"] = str(home)
+    proc_env = env.copy() if env is not None else os.environ.copy()
+    proc_env.setdefault("ONE_MORE_FFMPEG_HOME", str(home))
     ready_file = tmp_path / ready_name
 
     cmd = [
@@ -159,7 +160,7 @@ def running_rpc_server(
 
     proc = subprocess.Popen(
         cmd,
-        env=env,
+        env=proc_env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -167,6 +168,6 @@ def running_rpc_server(
     )
     try:
         info = wait_ready_file(ready_file, proc)
-        yield info, proc, env
+        yield info, proc, proc_env
     finally:
         stop_server(proc)

@@ -38,6 +38,7 @@ type TransportOptions struct {
 	DisableHTTP3           bool
 	DisableHTTP2           bool
 	DisableHTTP1           bool
+	Proxy                  ProxyFunc
 }
 
 // FallbackRoundTripper implements automatic protocol selection:
@@ -110,9 +111,15 @@ func newHTTPSClient(ep Endpoint, opts TransportOptions, timeout time.Duration) (
 		return nil, nil, err
 	}
 	forceH3 := ep.ForceProtocol == "h3"
+	proxyFn := resolveProxyFunc(opts.Proxy)
 	h3Disabled := opts.DisableHTTP3 || isEnvHTTP3Disabled()
 	if forceH3 && h3Disabled {
 		return nil, nil, fmt.Errorf("QUIC/HTTP/3 endpoint %s conflicts with --disable-http3 / OMF_DISABLE_HTTP3", ep.Raw)
+	}
+	// UDP QUIC/HTTP/3 bypasses HTTP proxies; when a proxy is configured for this
+	// public HTTPS endpoint and strict quic:// was not forced, prefer TCP through the proxy.
+	if !forceH3 && !h3Disabled && endpointUsesProxy(ep.BaseURL, proxyFn) {
+		h3Disabled = true
 	}
 
 	var tcpTr *http.Transport
@@ -127,6 +134,7 @@ func newHTTPSClient(ep Endpoint, opts TransportOptions, timeout time.Duration) (
 			tcpProtocols.SetHTTP2(true)
 		}
 		tcpTr = &http.Transport{
+			Proxy:               proxyFn,
 			DialContext:         dialer.DialContext,
 			TLSClientConfig:     tcpTLS,
 			ForceAttemptHTTP2:   !opts.DisableHTTP2,

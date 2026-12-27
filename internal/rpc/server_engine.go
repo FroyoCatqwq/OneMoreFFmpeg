@@ -203,7 +203,7 @@ func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send fu
 	}
 	if s.cfg.Engine == nil {
 		return s.streamCommand(ctx, ExecParams{
-			Args:    preflightCLIArgs(p),
+			Args:    s.preflightCLIArgs(p),
 			Detail:  p.Detail,
 			Where:   p.Where,
 			Limit:   p.Limit,
@@ -214,7 +214,7 @@ func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send fu
 	execCtx, cancel := context.WithTimeout(ctx, s.effectiveTimeout(0))
 	defer cancel()
 
-	data, err := s.cfg.Engine.Preflight(execCtx, preflightRequestFromParams(p))
+	data, err := s.cfg.Engine.Preflight(execCtx, s.preflightRequestFromParams(p))
 	if err != nil {
 		return sendEngineErrorFrame(send, "preflight", err)
 	}

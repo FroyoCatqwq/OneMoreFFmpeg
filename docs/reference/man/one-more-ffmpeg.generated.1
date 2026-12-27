@@ -1611,6 +1611,18 @@ check for a newer OneMoreFFmpeg and optionally self-update (default: dry-run)
 \fB--auth-token\fP="": require Bearer token authentication on /omf.v2.Service/* (prefer env OMF_RPC_TOKEN to avoid shell history exposure)
 
 .PP
+\fB--default-dir\fP="": default directory containing FFmpeg used when a request omits target selectors (env: OMF_DEFAULT_DIR)
+
+.PP
+\fB--default-ffmpeg\fP="": default ffmpeg executable path used when a request omits target selectors (env: OMF_DEFAULT_FFMPEG)
+
+.PP
+\fB--default-from-env\fP: resolve default target from ONE_MORE_FFMPEG_DIR, FFMPEG_DIR, or managed current pointer when a request omits target selectors (env: OMF_DEFAULT_FROM_ENV) (default: false)
+
+.PP
+\fB--default-installation-id\fP="": default FFmpeg installation ID used when a request omits target selectors (env: OMF_DEFAULT_INSTALLATION_ID)
+
+.PP
 \fB--disable-http1\fP: disable deprecated HTTP/1.1 listener (serve HTTP/3 + HTTP/2 or h2c only) (default: false)
 
 .PP
@@ -1711,6 +1723,18 @@ Execute a OneMoreFFmpeg command on the server (pass args after --)
 
 .PP
 \fB--auth-token\fP="": require Bearer token authentication on MCP Streamable HTTP (prefer env OMF_MCP_TOKEN or OMF_RPC_TOKEN; requires --listen)
+
+.PP
+\fB--default-dir\fP="": default directory containing FFmpeg used when a request omits target selectors (env: OMF_DEFAULT_DIR)
+
+.PP
+\fB--default-ffmpeg\fP="": default ffmpeg executable path used when a request omits target selectors (env: OMF_DEFAULT_FFMPEG)
+
+.PP
+\fB--default-from-env\fP: resolve default target from ONE_MORE_FFMPEG_DIR, FFMPEG_DIR, or managed current pointer when a request omits target selectors (env: OMF_DEFAULT_FROM_ENV) (default: false)
+
+.PP
+\fB--default-installation-id\fP="": default FFmpeg installation ID used when a request omits target selectors (env: OMF_DEFAULT_INSTALLATION_ID)
 
 .PP
 \fB--disable-http1\fP: disable HTTP/1.1 listener on MCP HTTP server (requires --listen) (default: false)

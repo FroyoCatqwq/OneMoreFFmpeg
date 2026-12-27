@@ -62,6 +62,10 @@ func (t TargetInput) toTargetSpec(commandLabel string) engine.TargetSpec {
 	}
 }
 
+func (s *Server) targetSpec(in TargetInput, commandLabel string) engine.TargetSpec {
+	return s.defaultTarget.ApplyTo(in.toTargetSpec(commandLabel), "", nil)
+}
+
 type renderQuery struct {
 	Command string
 	Detail  string

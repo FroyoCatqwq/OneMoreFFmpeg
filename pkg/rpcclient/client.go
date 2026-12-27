@@ -39,6 +39,7 @@ type Config struct {
 	DisableHTTP3           bool
 	DisableHTTP2           bool
 	DisableHTTP1           bool
+	Proxy                  ProxyFunc                                      // optional HTTP proxy resolver (nil defaults to SmartProxyFromEnvironment)
 	AuthToken              string                                         // optional Bearer token sent via Authorization header
 	Headers                map[string]string                              // optional extra HTTP headers sent on every request
 	OnDeprecation          func(proto, warning string)                    // optional callback invoked when server returns HTTP/1.1 deprecation headers (OMF-W1009)
@@ -101,6 +102,7 @@ func New(cfg Config) (*Client, error) {
 				DisableHTTP3:           cfg.DisableHTTP3,
 				DisableHTTP2:           cfg.DisableHTTP2,
 				DisableHTTP1:           cfg.DisableHTTP1,
+				Proxy:                  cfg.Proxy,
 			})
 			if err != nil {
 				return nil, err

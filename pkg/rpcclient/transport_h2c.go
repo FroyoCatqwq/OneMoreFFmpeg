@@ -10,12 +10,14 @@ import (
 
 func newH2CAndH1Transports(
 	dialFn func(ctx context.Context, network, addr string) (net.Conn, error),
+	proxyFn ProxyFunc,
 	disableH2, disableH1 bool,
 ) (h2cTr, h1Tr *http.Transport) {
 	if !disableH2 {
 		h2cProtos := new(http.Protocols)
 		h2cProtos.SetUnencryptedHTTP2(true)
 		h2cTr = &http.Transport{
+			Proxy:               proxyFn,
 			DialContext:         dialFn,
 			MaxIdleConns:        32,
 			MaxIdleConnsPerHost: 16,
@@ -27,6 +29,7 @@ func newH2CAndH1Transports(
 		h1Protos := new(http.Protocols)
 		h1Protos.SetHTTP1(true)
 		h1Tr = &http.Transport{
+			Proxy:               proxyFn,
 			DialContext:         dialFn,
 			MaxIdleConns:        32,
 			MaxIdleConnsPerHost: 16,
@@ -45,7 +48,7 @@ func newLocalIPCClient(ep Endpoint, opts TransportOptions, timeout time.Duration
 	if err != nil {
 		return nil, nil, err
 	}
-	h2cTr, h1Tr := newH2CAndH1Transports(dialFn, opts.DisableHTTP2, opts.DisableHTTP1)
+	h2cTr, h1Tr := newH2CAndH1Transports(dialFn, nil, opts.DisableHTTP2, opts.DisableHTTP1)
 	fb := &FallbackRoundTripper{
 		baseURL:    ep.BaseURL,
 		isHTTPS:    false,
@@ -71,14 +74,21 @@ func newPlaintextHTTPClient(ep Endpoint, opts TransportOptions, timeout time.Dur
 		return nil, nil, fmt.Errorf("cannot disable both HTTP/2 (h2c) and HTTP/1.1 on plaintext endpoint %s", ep.Raw)
 	}
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-	h2cTr, h1Tr := newH2CAndH1Transports(dialer.DialContext, opts.DisableHTTP2, h1Disabled)
+	proxyFn := resolveProxyFunc(opts.Proxy)
+	h2Disabled := opts.DisableHTTP2
+	// Standard HTTP/1.1 forward proxies cannot tunnel raw unencrypted h2c prefaces;
+	// route proxied plaintext HTTP requests over the HTTP/1.1 transport unless h2c is forced.
+	if !forceH2C && !h1Disabled && endpointUsesProxy(ep.BaseURL, proxyFn) {
+		h2Disabled = true
+	}
+	h2cTr, h1Tr := newH2CAndH1Transports(dialer.DialContext, proxyFn, h2Disabled, h1Disabled)
 	fb := &FallbackRoundTripper{
 		baseURL:    ep.BaseURL,
 		isHTTPS:    false,
 		forceProto: ep.ForceProtocol,
 		tcp:        h1Tr,
 		h2c:        h2cTr,
-		h2Disabled: opts.DisableHTTP2,
+		h2Disabled: h2Disabled,
 		h1Disabled: h1Disabled,
 	}
 	if forceH2C || h1Disabled {
