@@ -1,7 +1,7 @@
 # 安全政策
 
 > **当前受支持版本**：
-> - 稳定版：`v1.4.4`（当前受支持稳定分支 `stable` / `master`）
+> - 稳定版：`v1.4.11`（当前受支持稳定分支 `stable` / `master`）
 >
 > 安全修复遵循 SemVer，合入 PATCH 或必要时 MAJOR 版本；`v1.3.x` 及更早版本已停止支持。
 
@@ -26,12 +26,14 @@ OneMoreFFmpeg 是本机 CLI 与本地服务工具，安全边界如下（细则�
   - 绝不读取或透传 `GITHUB_TOKEN` / `GH_TOKEN`，GitHub API 始终保持匿名请求（限流时返回 `OMF-E3006`）；
   - 自定义 URL 安全边界见 [`CUSTOM_URL_SPEC.md`](docs/reference/CUSTOM_URL_SPEC.md)。
 - **解压与受管文件防护**：
-  - 解压拒绝绝对路径、`..`、符号链接与保留名，并限制条目数、体积与压缩比；
+  - 解压拒绝绝对路径、`..`、符号链接、重复/大小写碰撞路径与保留名，限制条目数、单文件/总体积与压缩比，并在并发 ZIP 解压中实施实时原子全局字节预算；
   - Windows 受管别名（`.exe` 硬链接 / `.cmd`）操作前锚定自身目录、阻断符号链接/Junction 并实时核验文件身份，遇用户独立文件以 `OMF-E6007` 中止。
-- **本地服务、MCP 与外部集成边界**：
-  - `serve` Unix Domain Socket 权限收紧为 `0600`（目录 `0700`），仅限当前用户进程访问；MCP 服务仅通过本机 `stdio` 通信；
+- **本地服务、MCP、沙箱与外部集成边界**：
+  - `serve` Unix Domain Socket 权限收紧为 `0600`（目录 `0700`），仅限当前用户进程访问；HTTP/1.1 `Upgrade: h2c` 严格限制请求体大小（超限返回 `413`），NDJSON 流式解码（服务端与 `pkg/rpcclient` / `contractv2`）强制 `32 MiB` 单帧上限；
+  - `mcp serve` 默认经本机 `stdio` 通信，传入 `--listen` 时启用纯只读 Streamable HTTP（绝不暴露 Connect-RPC），内置 `http.CrossOriginProtection`、`--allowed-hosts` DNS Rebinding 防护、Bearer Token 鉴权（未鉴权非回环/隧道暴露输出 `OMF-W1011`）与 POST 并发限流；
+  - `capabilities check-args` 实测沙箱自动拦截写文件标志（含 DASH `-init_seg_name`/`-media_seg_name`）、网络协议、`pipe:`、UNC/SMB 路径（`\\`/`//`/`smb://`/`cifs://`，防止 Windows NTLM 握手泄漏）及滤镜本地文件读取操作符（`movie=`/`textfile=`/`subtitles=`/`ass=`/`lut3d=`）；
   - `nonfree` 仅限本地使用，二进制不随公开 Release 分发；
-  - 外部集成通过 CLI 可执行文件、冻结 JSON 信封、Connect-RPC v2 或 MCP stdio 交互（见 [`INTEGRATION.md`](docs/guides/INTEGRATION.md)）。
+  - 外部集成通过 CLI 可执行文件、冻结契约 v2 信封、Connect-RPC v2 或只读 MCP 交互（见 [`INTEGRATION.md`](docs/guides/INTEGRATION.md)）。
 - **静态安全分析与排除审计**：
   - CI 默认启用 `golangci-lint`（含 `gosec`）、`govulncheck` 与 `TestThirdPartyNoticesMatchesGoMod` 许可证一致性门禁；
   - 不再对 `gosec` 安全规则做全局宽泛排除；必要的细粒度例外均使用行内 `// #nosec <规则> -- <原因>` 或严格限定到 4 个 Win32 FFI 文件的 `G103` 路径规则，并在 CI 中输出完整安全排除清单。

@@ -29,7 +29,7 @@ OneMoreFFmpeg 文档总导航（在线文档站默认构建自 `master` 分支�
 | 文档 | 权威范围 |
 |---|---|
 | [`reference/CLI_REFERENCE.md`](reference/CLI_REFERENCE.md) | 全量 CLI 命令与参数参考（由 `omf-docgen` 自动生成） |
-| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：21 个一级命令 / 57 个可见命令与契约 v2（`omf.*/v2`） |
+| [`reference/CLI_SCHEMA.md`](reference/CLI_SCHEMA.md) | 对外契约：21 个一级命令 / 58 个可见命令与契约 v2（`omf.*/v2`） |
 | [`reference/RPC_AND_NETWORKING.md`](reference/RPC_AND_NETWORKING.md) | `[EXPERIMENTAL]` 网络通信与 Connect-RPC v2 专篇（`serve`/`client`、`pkg/rpcclient`、统一前缀 `https://`/`quic://`/`http://` 与 `http_url`、HTTP/1.1 `Upgrade: h2c` 自动升级、`json`/`cbor`/`ndjson` 三线编码、原始 NDJSON 直出流与 `OMF-W1009`/`OMF-W1010`） |
 | [`reference/WHERE_EXPRESSIONS.md`](reference/WHERE_EXPRESSIONS.md) | `[EXPERIMENTAL]` `--where` 全命令动态 `json`/`ndjson`/`cbor`/`cbor-seq` 过滤语法 |
 | [`reference/schemas/`](reference/schemas/README.md) | 契约 v2 JSON Schema / CDDL / 向量，及历史 v1 归档目录 |

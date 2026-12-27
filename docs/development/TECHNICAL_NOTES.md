@@ -1,6 +1,6 @@
 # 技术点与注意点
 
-> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.4.4`（Go `1.27.5` / 21 一级命令 / 57 可见命令 / 契约 v2 `omf.*/v2`） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
+> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.4.11`（Go `1.27.5` / 21 一级命令 / 58 可见命令 / 契约 v2 `omf.*/v2`） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
 
 ## 1. Go 1.27.x
 
@@ -34,7 +34,7 @@ Go 业务代码已在 Phase 1–7 全部实现并通过测试；项目状态与�
 - `slices` / `maps` / `cmp`；
 - `debug/buildinfo`；
 - `net/http` 客户端超时与重定向控制；
-- `encoding/json/v2` 稳定输出（`bytedance/sonic` 经评估暂缓至 1.3+ 考量）；
+- `encoding/json/v2` 稳定输出（内部 L2 缓存与 NDJSON 预校验热路径协同启用 `bytedance/sonic` SIMD JSON）；
 - `vbauerster/mpb/v8` TTY 进度条（`internal/infra/output`，非 TTY 自动退化为纯文本阶段日志）。
 
 限制：

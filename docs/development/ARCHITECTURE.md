@@ -1,7 +1,7 @@
 # OneMoreFFmpeg 系统架构
 
 - **文档定位**：现行系统架构、分层边界与不变量约束
-- **适用版本**：`v1.4.8`
+- **适用版本**：`v1.4.11`
 - **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio / Streamable HTTP + 强制 `x86-64-v2 + AVX` SIMD，共 **52 个 Go Package**）
 
 ---
@@ -214,8 +214,8 @@ CGO_ENABLED=0 GOARM64=v8.0 GOEXPERIMENT=simd GOOS=darwin GOARCH=arm64 go build .
 
 自动化验证体系包括：
 
-- **Go 侧**：全仓单元测试、`-race` 竞态检查、AST 架构边界守卫、57 个可见命令 / 499 个参数槽位 100% 动态 PBT、11 个 Fuzz 目标及恶劣网络故障注入；
-- **Python E2E 侧**：37 个黑盒测试模块（含动态 `--where` AST PBT、RPC 故障注入、Sybil 文档命令实跑与四平台 CI 矩阵），详见 [`E2E_TESTING.md`](E2E_TESTING.md)。
+- **Go 侧**：全仓单元测试、`-race` 竞态检查、AST 架构边界守卫、58 个可见命令 / 539 个参数槽位 100% 动态 PBT、12 个 Fuzz 目标及恶劣网络故障注入；
+- **Python E2E 侧**：40 个黑盒测试模块（含动态 `--where` AST PBT、RPC 故障注入、Sybil 文档命令实跑与四平台 CI 矩阵），详见 [`E2E_TESTING.md`](E2E_TESTING.md)。
 
 ---
 

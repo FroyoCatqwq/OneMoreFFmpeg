@@ -47,7 +47,7 @@ uv run --python 3.15 --with-requirements test/e2e/requirements.txt `
 - **`.github/workflows/e2e.yml`（`quality-e2e`）**
   - `lint`：`gofmt`、`go vet`、`actionlint`、`goreleaser check`、`golangci-lint`（含 `gosec`）。
   - `quality`：`gotestsum` 运行全量 `go test -count=1 ./...`（含 `testscript`）、`govulncheck`、fuzz 短跑。
-  - `e2e`（4 平台矩阵：`windows-2025`、`ubuntu-26.04`、`ubuntu-26.04-arm`、`xcode-27`）：运行全部 **37 个** pytest 模块与 Robot Framework。
+  - `e2e`（4 平台矩阵：`windows-2025`、`ubuntu-26.04`、`ubuntu-26.04-arm`、`xcode-27`）：运行全部 **40 个** pytest 模块与 Robot Framework。
   - Windows 额外执行真实 HKCU 注册表测试（`OMF_E2E_REAL_ENV=1`）与硬链接管道字符实测。
   - Linux 与 macOS 额外执行 Bats 测试。
 - **`.github/workflows/release.yml`**
@@ -62,7 +62,7 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 
 `Dockerfile` 基于 `golang:1.27-bookworm` 从零安装 `uv` 与 Python 3.15，不挂载任何宿主数据目录。
 
-容器内完整运行 `go test`、全部 37 个 pytest 模块、Robot 与 Bats。
+容器内完整运行 `go test`、全部 40 个 pytest 模块、Robot 与 Bats。
 
 注意：不要在 compose 中将 `/tmp` 挂载为 `noexec` 的 tmpfs，否则会导致 `go test` 失败。
 
@@ -90,7 +90,7 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 - `internal/infra/netpolicy/mirror_speedtest_test.go` & `internal/feature/install/system_overwrite_test.go`：Hiwiki Brotli 解码、Akams Next.js 动态 Chunk 解析、128 KiB Range 真实吞吐测速、以及 `--overwrite-system-ffmpeg` 提权/受保护目录/自动备份回滚测试。
 - `internal/core/contracts/{architecture_boundary,code_health,license_sync}_test.go` & `cmd/omf-docgen/main_test.go`：Go AST 分层依赖边界守卫（52 个包）、代码可维护性门禁（单文件 `<=450` 行、零棘轮）、直接依赖许可证一致性校验与文档生成器单测。
 - **WSL2 Arch Linux `-race` 与跨 OS 双向实机联调**：常规在 WSL2 Arch Linux 执行 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态），并实测 Windows Server ↔ Linux Client 与 Linux Server ↔ Windows Client 双向 32 并发 TLS 1.3 `h3://`/`quic://`/H2、明文 `h2c://`、UDS `0600` 及 JSON/CBOR/NDJSON 并发互通。
-- Go Fuzz（共 11 个目标）：含 `FuzzDynamicWhereExpression` 与 `FuzzRPCRequestDecodeAndDispatch`。
+- Go Fuzz（共 12 个目标）：含 `FuzzDynamicWhereExpression`、`FuzzMCPToolInputValidation` 与 `FuzzRPCRequestDecodeAndDispatch`。
 - `cmd/one-more-ffmpeg/testdata/*.txtar`：`testscript` 端到端脚本测试。
 
 ## 6. 动态属性测试：输入、输出与实测效果
@@ -103,8 +103,8 @@ docker compose up --build --abort-on-container-exit --exit-code-from e2e-fresh
 |---|---|---|
 | 根级全局参数 | 14 个 | 每次随机组合校验，且强制禁止子命令重复定义 |
 | 可见命令 / 子命令 | 58 个 | Go 遍历 `urfave/cli` 命令树；Python 实时解析 `omf-docgen -mode cli-tree` |
-| 子命令参数槽位 | 485 个 | 按类型自动生成合法值 + 边界/混沌值 |
-| 总参数槽位覆盖率 | **499 / 499（100%）** | 新增任何命令或参数会自动纳入测试 |
+| 子命令参数槽位 | 525 个 | 按类型自动生成合法值 + 边界/混沌值 |
+| 总参数槽位覆盖率 | **539 / 539（100%）** | 新增任何命令或参数会自动纳入测试 |
 
 ### 输入示例
 

@@ -1,6 +1,6 @@
 # OneMoreFFmpeg 完整使用手册（USAGE）
 
-> **文档定位**：按功能域拆分的正式与进阶使用手册 · **适用版本**：`v1.4.4`
+> **文档定位**：按功能域拆分的正式与进阶使用手册 · **适用版本**：`v1.4.11`
 > **快捷帮助**：`one-more-ffmpeg --usage` · `one-more-ffmpeg <cmd> --usage` · `man ./docs/reference/man/one-more-ffmpeg.1`
 
 > **⚠️ 从 `v1.3` 或更早版本升级/重装到 `v1.4` 提醒**：
@@ -16,7 +16,7 @@
 |---|---|
 | [**1. 安装、升级、环境与事务管理**](usage/INSTALL_UPGRADE_ENV.md) | `one-install` / `one-uninstall` / `install` / `upgrade` / `uninstall` / `--speed-test` / `--overwrite-system-ffmpeg` / `env` / `completion` / `journal` / `doctor` / `update` |
 | [**2. 发现校验、下载与渠道管理**](usage/DETECT_AND_PROVIDERS.md) | `detect` / `validate` / `resolve` / `download` / `provider list\|add`（`official`、`martin-riedl`、`direct`/`directory` 自定义 URL） |
-| [**3. 能力探测、硬件画像与短链预检**](usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) | `capabilities`（19 项摘要、15 类单列表、`options`/`common-args`/`topic`/`inspect`/`batch`/`check-args`）、L1/L2 Zstd 缓存、`hardware`、`preflight` |
+| [**3. 能力探测、硬件画像与短链预检**](usage/CAPABILITIES_HARDWARE_PREFLIGHT.md) | `capabilities`（19 项摘要、15 类单列表、`profile`/`options`/`common-args`/`topic`/`inspect`/`batch --count-only`/`check-args`）、L1/L2 Zstd 缓存、`hardware`、`preflight` |
 | [**4. 契约 v2、动态过滤（`--where`）、RPC 与 MCP**](usage/CONTRACT_WHERE_RPC_MCP.md) | `--output-format json\|ndjson\|cbor\|cbor-seq`、`--detail`/`--limit`/`--output-file`、`--where`、`serve` / `client` / `pkg/rpcclient`、`mcp serve` |
 
 ---

@@ -1,6 +1,6 @@
 # FFmpeg 发现与可用性校验
 
-> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.4` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
+> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.11` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
 >
 > **原则**：先只读、显式扫描、结果可审计、不误删；不做包管理器识别。
 
@@ -220,14 +220,14 @@ rootKey(canonical(root_dir))     # canonical 解析 symlink；Windows 转小写
 10. 生成 `Installation.fingerprint`；
 11. 输出状态。
 
-状态：
+状态与 `usable` 布尔字段（自 `v1.4.6` 起统一在 `detect` / `validate` 视图输出）：
 
-| 状态 | 含义 |
-|---|---|
-| `healthy` | 三件套完整、版本一致、命令成功 |
-| `degraded` | ffmpeg/ffprobe 可用，但 ffplay 缺失或某项 warning |
-| `unusable` | 无法启动、版本不一致、权限错误、损坏 |
-| `unknown` | 信息不足，需要进一步验证 |
+| 状态 | `usable` | 含义 |
+|---|---|---|
+| `healthy` | `true` | 三件套完整、版本一致、命令成功 |
+| `degraded` | `true` | ffmpeg/ffprobe 可用，但 ffplay 缺失或某项 warning |
+| `unusable` | `false` | 无法启动、版本不一致、权限错误、损坏 |
+| `unknown` | `false` | 信息不足，需要进一步验证 |
 
 ### 8.1 并发探测、缓存治理与实时边界
 
@@ -262,32 +262,33 @@ rootKey(canonical(root_dir))     # canonical 解析 symlink；Windows 转小写
 
 ---
 
-## 9. 输出示例
+## 9. 输出示例（契约 v2）
 
-正式 CLI JSON 形状见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md) 与 [`schemas/examples/detect.example.json`](schemas/examples/detect.example.json)。
+正式 CLI 契约 v2 形状见 [`CLI_SCHEMA.md`](CLI_SCHEMA.md)（`--output-format json --detail standard`）：
 
 ```json
 {
-  "schema": "onemoreffmpeg.result/v1",
+  "schema": "omf.detect/v2",
   "ok": true,
   "command": "detect",
+  "detail": "standard",
   "data": {
-    "schema": "onemoreffmpeg.detect/v1",
+    "found": true,
+    "count": 1,
     "installations": [
       {
         "id": "inst-...",
-        "root_dir": "C:/Tools/FFmpeg/bin",
+        "version": "n9.1",
+        "status": "healthy",
+        "usable": true,
         "ffmpeg": "C:/Tools/FFmpeg/bin/ffmpeg.exe",
         "ffprobe": "C:/Tools/FFmpeg/bin/ffprobe.exe",
         "ffplay": "C:/Tools/FFmpeg/bin/ffplay.exe",
+        "root_dir": "C:/Tools/FFmpeg/bin",
         "sources": ["explicit_dir", "PATH"],
-        "status": "healthy",
-        "version": "n9.0.2",
-        "fingerprint": "...",
-        "warnings": []
+        "fingerprint": "..."
       }
-    ],
-    "errors": []
+    ]
   }
 }
 ```
@@ -324,7 +325,7 @@ scan
 
 ---
 
-## 11. CLI 映射（v1 契约冻结）
+## 11. CLI 映射（契约 v2 现行）
 
 ```text
 detect --dir <PATH> [--recursive] [--output-format json]

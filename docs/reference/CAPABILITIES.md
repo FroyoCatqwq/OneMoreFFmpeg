@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.8`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.11`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
@@ -126,7 +126,7 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 以下四个独立能力子命令在 `v1.4` 中统一通过 `omf.capabilities/v2` 输出（支持 `--detail compact|standard|full` 与 `--where`；`compact` 档位仍保留 `installation_id` 与 `fingerprint`；历史 v1 schema 名称保留在括号内供归档对照）：
 
 - **`capabilities profile`**（v2 `omf.capabilities/v2`，自 `v1.4.8` 新增；对应 RPC `/omf.v2.Service/CapabilitiesProfile` 与 MCP `ffmpeg_capabilities_profile`）：
-  - 单次调用聚合返回目标 FFmpeg 的 `installation_id`、`fingerprint`、版本与可用状态（`status` / `usable`）、全部 15 类能力计数（`counts`）、硬件加速存在性与 `hwaccels` 列表，在 `standard`/`full` 档位附带代表性样例，适合脚本与 AI 代理以极低 token 快速摸清目标机 FFmpeg 构建画像。
+  - 单次调用聚合返回目标 FFmpeg 的 `installation_id`、`fingerprint`、版本与可用状态（`status` / `usable`）、全部 15 类能力计数（`counts`）、硬件加速存在性与 `hwaccels` 列表，在 `standard`/`full` 档位附带代表性样例，适合脚本与 AI 代理以极低 token 快速摸清目标机 FFmpeg 构建画像；若全部 15 类底层探测均失败则直接返回真实错误（局部单项失败仍降级输出 `OMF-W1002`）。
 
 - **`capabilities inspect <ffmpeg-expr...>`**（别名 `expr`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-inspect/v1`）：
   - 支持直接传入不带 `--` 的复合 FFmpeg 参数片段或单个带引号字符串（内部通过 `github.com/mattn/go-shellwords` 安全分词，禁用环境变量展开与反引号执行），
@@ -144,8 +144,9 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
     对完整或部分 FFmpeg 命令执行静态能力检查（未知参数模糊候选、输入/输出参数位置错放、滤镜链选项错误、编码器专属参数不兼容）+ 默认零副作用临时目录短链实测预检（`--static-only` 仅跑静态校验），
     并按编码器原生封装容器动态生成无自相矛盾的 `format_codec_mismatch` 建议与修正后的 `suggested_command`（例如 `rv20` 在 `-f matroska` 失败时不再反向推荐 `.mkv / -f matroska`，而是推荐 `-f rm` / `.rm`）。
   - **`--verify-decode`（可选，v1.4.1 新增）**：在编码探针退出码为 0 后，自动追加第二段解码回环校验（`ffmpeg -hide_banner -loglevel error -xerror -i <outFile> -f null -`），捕获「封装成功但因缺失 FourCC/extradata 导致无法解码」的伪成功组合（如 `-c:v rv20 -f avi`），返回 `decode_status=failed` 与诊断码 `decode_roundtrip_failed`；对 `null`/`md5`/`pcm_*` 等不可解码 sink 封装器自动标记 `decode_status=skipped`。同步支持 MCP `verify_decode` 参数及 `--where` 字段 `decode_status` / `decode_duration_ms`。
+  - **实测沙箱防护（v1.4.9 加固）**：默认实测探针自动拦截会写盘或发起外联的危险参数与操作符，包括写文件标志（`-report`/`-progress`/`-vstats_file`/`-passlogfile`/`-hls_*`/`-init_seg_name`/`-media_seg_name` 等）、`tee`/`fifo` 封装器、网络与嵌套协议（`http(s)://`/`rtmp(s)://`/`smb://`/`cifs://`/`pipe:`/`file://`/`concat:` 等）、Windows/SMB UNC 路径（`\\` 与 `//`，防止 `os.Stat` 触发 Windows NTLM 握手）以及滤镜文件/IPC 操作符（`movie=`/`amovie=`/`textfile=`/`subtitles=`/`ass=`/`lut3d=`/`sendcmd`/`zmq`）。
 - **`capabilities batch [query...] [--count-only]`**（v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-batch/v1`）：
-  - 传入 `--count-only`（RPC/MCP 为 `count_only: true`）时，批量中的 `list` 类查询仅返回总条目数与硬件条目数而不展开逐行明细；
+  - 传入 `--count-only`（RPC/MCP 为 `count_only: true`）时，批量中的 `list` 类查询仅返回总条目数与硬件条目数而不展开逐行明细，且在响应 `fingerprint` 中区分 `count_only=1`；
   - 覆盖全部能力查询种类，
     支持位置速写（`encoders,decoders`、`encoder=libx264,decoder=wmv3`、`[-bufsize|-crf]`、`"-vf yadif"`）、显式前缀（`list:`、`topic:`、`options:`、`common-args:`、`inspect:`、`all`）及可重复参数（`--list`、`--topic`、`--options`、`--common-args`、`--inspect`、`--all`），
     并保留 `demuxer=mov,mp4` 等名称内逗号；
@@ -179,7 +180,7 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 
 - 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help-v2:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 v2 契约完全透明；旧缓存自动刷新）；
 - `--no-cache` 同时绕过探测缓存与能力缓存（完全不读不写）；`--refresh` 同样跳过旧探测缓存与能力缓存并重写最新能力结果；
-- 父 context 取消/超时、探测结果为 `unusable`、或全部/部分命令异常失败时不写入负缓存，防止缓存污染；
+- 父 context 取消/超时、探测结果为 `unusable`、`help` 查询未命中（`found=false`）或全部/部分命令异常失败时不写入负缓存，防止缓存污染与磁盘膨胀；L1 内存池读取返回防御性切片拷贝，保证并发安全；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存；
 - `preflight` 的 10 帧短链真实编解码/硬件探测始终实时执行，绝不复用静态缓存结果。
 

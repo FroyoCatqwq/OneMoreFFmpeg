@@ -1,6 +1,6 @@
 # 零基础上手：MCP Streamable HTTP 与远程隧道（ngrok / frp）实战指南
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.8`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.11`
 > **前置阅读**：如果还没安装好 OneMoreFFmpeg 与 FFmpeg，请先看 [1. 安装、镜像测速、环境与排错](INSTALL_AND_ENV.md)。
 
 本指南面向**第一次接触 MCP（Model Context Protocol）的新手**，手把手教你把电脑上的 FFmpeg 诊断与能力探测工具（14 个只读工具 + 3 个只读资源）安全地接入本机或远程 AI 客户端，并给出 **`ngrok`、`frp`、局域网 TLS 1.3 与 MCP Inspector** 的可直接复制配置。

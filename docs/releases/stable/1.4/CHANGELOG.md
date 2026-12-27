@@ -44,7 +44,8 @@
 ### Verification
 
 - **Windows 11（x64）**：`gofmt` / `go vet` / `golangci-lint v2.16.0`（0 issues）/ `govulncheck v1.11.0`（0 vulnerabilities）/ `ruff`（0 issues）/ 全仓 52/52 包 `go test -count=1 ./...`（含 AST 边界 593 文件 + 代码健康度 367 文件 / 2,297 函数 + 229 测试文件红线 + 第三方许可一致校验）/ 无 `GOEXPERIMENT=simd` 的 `pkg/rpcclient` / 5 项核心 Fuzz / 四平台零 CGO 交叉编译（`windows/amd64`、`linux/amd64`、`linux/arm64`、`darwin/arm64`）/ 40 模块 Python Pytest（229 passed, 5 skipped, 0 failed，根目录零残留）/ Robot Framework（14/14 passed）/ `omf-docgen` + `cog --check` + `zensical 0.1.8 build --clean` 全部通过；
-- **WSL2 Arch Linux（`linux/amd64`）**：全仓 52/52 包 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态）、高并发加固包 `-race -count=3` 压测（`archive`、`contractv2`、`mcp`、`capabilities`、`rpc`、`pkg/rpcclient` 无 SIMD 均 0 竞态）、原生 Linux 二进制对接真实 FFmpeg `n9.1` 实测全部通过。
+- **WSL2 Arch Linux（`linux/amd64`）**：全仓 52/52 包 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态）、高并发加固包 `-race -count=3` 压测（`archive`、`contractv2`、`mcp`、`capabilities`、`rpc`、`pkg/rpcclient` 无 SIMD 均 0 竞态）、原生 Linux 二进制对接真实 FFmpeg `n9.1` 实测全部通过；
+- **Debian 12.15 真机（`linux/amd64`）与 Windows 11 跨机 LAN 联调**：52/52 包 `-race`（低内存分片 0 OOM / 0 竞态）、40 模块 Pytest + 14 Robot + Bats、真实 FFmpeg `N-130772` 全链路、`curl 8.24.0` 四协议（H3/H2/CBOR/NDJSON/`Upgrade: h2c` 413）、`oha` 7,689 req/s 零 FD 泄漏压测，以及 Windows 11 ↔ Debian 12.15 跨机 TLS 1.3 HTTP/3、`SmartProxyFromEnvironment` 私网直连与官方 Python `mcp` SDK（14 工具 / 3 资源 / 401·404 隔离）全部通过。
 
 ## [1.4.5] — 2026-12-26
 

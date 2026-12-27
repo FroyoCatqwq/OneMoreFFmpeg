@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.4 技术栈、工程痛点与解决思路
 
-> **适用版本**：`v1.4.8` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
+> **适用版本**：`v1.4.11` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
 
 本文梳理 OneMoreFFmpeg `v1.4` 现行架构的核心技术栈、第三方库选型与工程决策，重点说明每个设计背后的**真实痛点**、**解决思路**与**取舍边界**。
 
@@ -21,7 +21,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 | 网络与动态镜像 | `hashicorp/go-retryablehttp`、`andybalholm/brotli`、`goquery`、`htmlquery` | 幂等指数退避重试、Hiwiki Brotli 解压、Akams Next.js chunk 动态节点发现与 `--speed-test` |
 | 并发、缓存与文件安全 | `alitto/pond/v2`、`maypok86/otter/v2`、`klauspost/compress/zstd`、`gofrs/flock` | 协程池、L1 内存缓存 + L2 原子 `.json.zst` 磁盘缓存、跨进程文件锁 |
 | 零 CGO 硬件探测 | `jaypipes/ghw`、`shirou/gopsutil/v4`、`klauspost/cpuid/v2`、`ebitengine/purego` | 四平台 CPU/GPU/内存/磁盘探测与运行库无 CGO 加载 |
-| Go 侧测试体系 | `pgregory.net/rapid`、`testify`、`go-internal` (`testscript`)、`go-snaps` | 动态属性测试（PBT）、11 个 Fuzz 目标、CLI 脚本与快照测试 |
+| Go 侧测试体系 | `pgregory.net/rapid`、`testify`、`go-internal` (`testscript`)、`go-snaps` | 动态属性测试（PBT）、12 个 Fuzz 目标、CLI 脚本与快照测试 |
 | Python E2E 体系 | `pytest`、`Hypothesis`、`Faker`、`cbor2`、`Sybil`、`Syrupy` | 40 个黑盒 E2E 模块、动态命令树 100% 覆盖、文档示例实跑 |
 | 文档站点 | `Zensical`、`Cog`、`omf-docgen` | 中文文档站静态构建、代码指标自动同步与 GitHub Pages 部署 |
 
@@ -31,7 +31,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 ### 2.1 遇到的痛点
 
-命令数增长到 **57 个可见命令（499 个参数槽位）** 后，早期切片拼接参数暴露了三个问题：
+命令数增长到 **58 个可见命令（539 个参数槽位）** 后，早期切片拼接参数暴露了三个问题：
 
 1. **全局参数被子命令反复遮蔽**：`--no-cache` 等全局参数曾在 25 个子命令中被重复声明。
 2. **重型参数过度扩散**：深度扫描参数（`--scan`、`--recursive`、`--roots`、`--max-depth` 等）曾泄露给 `validate`、`capabilities` 与 `preflight`。
@@ -135,14 +135,14 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 - **递归随机 `--where` AST 生成器**：
   - Go 侧（`pgregory.net/rapid`）与 Python 侧（`Hypothesis` + `Faker`）均实时自省真实命令 JSON 字段，递归生成嵌套布尔代数、管道函数与随机畸形表达式，验证交/并/补/德摩根律及 `json`/`ndjson` 分页等价性，并过滤 `*_at` 等易变时间戳消除跨秒假阳性。
 - **全命令与全参数 100% 动态覆盖**：
-  - Go（`all_commands_flags_pbt_test.go`）与 Python（`omf-docgen -mode cli-tree`）动态遍历全部 **57 个可见命令** 与 **499 个参数槽位**，自动验证 `--help` 文档化、非法类型参数稳定返回 `omf.error/v2`（绝不 panic / `OMF-E9001`）及安全隔离执行，末尾强制断言 **100% 覆盖率**。
+  - Go（`all_commands_flags_pbt_test.go`）与 Python（`omf-docgen -mode cli-tree`）动态遍历全部 **58 个可见命令** 与 **539 个参数槽位**，自动验证 `--help` 文档化、非法类型参数稳定返回 `omf.error/v2`（绝不 panic / `OMF-E9001`）及安全隔离执行，末尾强制断言 **100% 覆盖率**。
 - **恶劣网络故障注入与文档实跑**：
   - Go 与 Python 双侧内置故障代理，覆盖 100% UDP 黑洞回退、高丢包/抖动、TCP RST 与流式截断。
   - `test_docs_sybil_e2e.py` 使用 `Sybil` 扫描全部 `docs/**/*.md`，直接抽取并执行安全只读 CLI 示例，防止文档命令过时。
 
 ---
 
-## 8. 核心工程决策备忘（v1.4.4 正式版基线）
+## 8. 核心工程决策备忘（v1.4.11 正式版基线）
 
 1. **大版本果断做减法**：移除旧版 `config.toml`、v1 `--json`/`--lae-compat`、硬编码镜像列表与 `GITHUB_TOKEN`/`GH_TOKEN` 透传，将历史 v1 Schema 与早期 ADR 归档至 `docs/archive/`，降低长期维护负担。
 2. **代码是文档与测试的唯一真相源**：CLI 参考、Cog 指标总览与 E2E 命令树均从源码实时生成或自省，从根源消除漂移。

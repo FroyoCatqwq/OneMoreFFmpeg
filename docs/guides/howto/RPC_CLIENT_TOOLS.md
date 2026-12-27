@@ -1,6 +1,6 @@
 # 上手教程：用第三方 HTTP 工具调用 Connect-RPC v2
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.4`（实验性功能 `[EXPERIMENTAL]`）
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.11`（实验性功能 `[EXPERIMENTAL]`）
 >
 > **阅读建议**：如果你觉得 [《网络通信与 Connect-RPC v2 详细指南》](../../reference/RPC_AND_NETWORKING.md) 偏底层架构，本篇直接以局域网实测服务器 **`10.55.19.120:9999`**（`OneMoreFFmpeg v1.4.4`）为例，手把手教你用 **Hurl、oha、Restish、Resterm、Postman** 等常见工具完成调用，并一次性讲清楚**能选什么协议、能发什么参数、返回长什么样、常见坑怎么避开**。
 
@@ -53,7 +53,7 @@
 | **Restish**（`2.3.0`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | ✅（`-c cbor -o json` 自动解码！） | ✅（`-o ndjson`） | **查看 CBOR 解码后的可读结构**、日常命令行交互 |
 | **Resterm**（`1.20.0`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | 仅原始字节 | ✅ | 终端 TUI 管理 `.http` 请求集 + 无界面批跑 |
 | **Postman**（`v11+`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | 仅原始字节 | ✅（以文本展示） | 图形化界面点点点、团队共享 Collection |
-| **`one-more-ffmpeg client`**（`v1.4.4`） | ✅ `http://`（默认 `h2c`） | ✅ `https://` | ✅ `https://` / `quic://` | ✅ `--rpc-codec cbor` | ✅ `--stream` | **全协议参考客户端**（唯一覆盖全部协议 + IPC） |
+| **`one-more-ffmpeg client`**（`v1.4.11`） | ✅ `http://`（默认 `h2c`） | ✅ `https://` | ✅ `https://` / `quic://` | ✅ `--rpc-codec cbor` | ✅ `--stream` | **全协议参考客户端**（唯一覆盖全部协议 + IPC） |
 | **`curl`** | ⚠️ 需带 nghttp2 构建（Win11 自带版不支持） | ⚠️ 同左 | 需 HTTP/3 构建 | ✅（配合 `Format-Hex` / `xxd`） | ✅ `-N` | Linux/macOS 终端快速一行探活 |
 
 ---

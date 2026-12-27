@@ -1,6 +1,6 @@
 # CLI 契约参考（v1.4 / 契约 v2 现行）
 
-> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.4` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
+> **文档定位**：OneMoreFFmpeg `v1.4` 数据契约 v2（`omf.*/v2`）权威规范 · **适用版本**：`v1.4.11` · **配套文档**：[`ERROR_CODES.md`](ERROR_CODES.md) · [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md) · [`schemas/README.md`](schemas/README.md) · [`INTEGRATION.md`](../guides/INTEGRATION.md)
 >
 > **历史 v1 归档**：旧版 `--json`（`onemoreffmpeg.result/v1` / `onemoreffmpeg.error/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR` 已在 **`v1.4.0-pre4` 正式移除**；
 > 完整 `v1.3.x` 契约文档归档保留于 [`archive/CLI_SCHEMA_V1.md`](archive/CLI_SCHEMA_V1.md) 与 [`schemas/CONTRACT_SCHEMA.md`](schemas/CONTRACT_SCHEMA.md)。
@@ -48,7 +48,7 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
   "detail": "compact",
   "data": {
     "name": "OneMoreFFmpeg",
-    "version": "1.4.0",
+    "version": "1.4.11",
     "os": "linux",
     "arch": "amd64"
   }
@@ -112,7 +112,8 @@ OneMoreFFmpeg 的机器对外 API 统一由全局 `--output-format` 驱动：
 ```
 
 - 失败帧：`{"type":"error","seq":N,"exit_code":1,"error":{"code":"OMF-E...","message":"..."}}`；
-- 分页支持：`--limit <N>` 与 `--cursor <TOKEN>` 同时适用于 `json` 与 `ndjson`/`cbor-seq` 列表输出。
+- 分页支持：`--limit <N>` 与 `--cursor <TOKEN>` 同时适用于 `json` 与 `ndjson`/`cbor-seq` 列表输出；
+- 单帧边界防护：NDJSON 解码器（`contractv2.DecodeStream` 与 `pkg/rpcclient.StreamRawNDJSON`）强制单帧上限 `32 MiB`，CBOR 解码器强制单文档上限 `16 MiB` 及嵌套/元素数上限，防范异常无换行流或恶意载荷引发 OOM。
 
 ---
 

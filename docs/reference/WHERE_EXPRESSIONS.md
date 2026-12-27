@@ -1,4 +1,4 @@
-# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.4）
+# `--where` 表达式语法与动态字段参考（实验性 / Experimental，v1.4.11）
 
 > **[EXPERIMENTAL / 实验性功能]**
 > `--where`（基于 `expr-lang/expr`）当前标记为**实验性功能**，在经过充分真实场景测试并稳定后才会转正。
@@ -117,10 +117,12 @@ one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format
 one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format ndjson --detail full --where "any(verify_commands, .phase == 'decode' && .tool == 'ffmpeg')"
 one-more-ffmpeg preflight --codecs h263p+libmp3lame --format avi --output-format json --detail full --where "let tools = map(verify_commands, .tool); 'ffprobe' in tools && (verify_commands[0]?.phase ?? '') == 'ffprobe'"
 
-# 2. capabilities：支持 compact / standard / full（lib* 为软件编码器 hwaccel=false，硬件编码器直接筛 hwaccel == true）
+# 2. capabilities：支持 compact / standard / full（lib* 为软件编码器 hwaccel=false，硬件编码器直接筛 hwaccel == true；支持 attributes 与 profile）
 one-more-ffmpeg capabilities encoders --output-format json --detail compact --where "name | lower() startsWith 'libx26'"
 one-more-ffmpeg capabilities encoders --output-format ndjson --detail standard --where "media_type == 'video' && hwaccel == true" --limit 5
 one-more-ffmpeg capabilities encoders --output-format ndjson --detail standard --where "media_type == 'audio' && name contains 'aac'" --limit 5
+one-more-ffmpeg capabilities pix-fmts --output-format json --detail standard --where "attributes != nil && attributes.bits_per_pixel >= 24" --limit 5
+one-more-ffmpeg capabilities profile --output-format json --detail compact --where "usable == true && counts.encoders > 0"
 
 # 3. hardware：项级简写裁剪 gpus 数组 vs 顶层字段对整份文档做真假判定
 one-more-ffmpeg hardware --output-format json --detail compact --where "vendor == 'nvidia' && dedicated_vram_mib >= 4096"
@@ -129,7 +131,8 @@ one-more-ffmpeg hardware --output-format json --detail full --where "cpu.physica
 # 3.5 capabilities check-args --verify-decode：按解码回环结果过滤
 one-more-ffmpeg capabilities check-args --verify-decode --cmd "ffmpeg -i in.mp4 -c:v rv20 -f avi out.avi" --cmd "ffmpeg -i in.mp4 -c:v libx264 -f mp4 out.mp4" --output-format json --detail standard --where "decode_status == 'failed'"
 
-# 4. 任意 v2 命令（如 version / env status / provider list / doctor）
+# 4. 任意 v2 命令（如 detect / version / env status / provider list / doctor）
+one-more-ffmpeg detect --output-format json --detail compact --where "usable == true"
 one-more-ffmpeg version --output-format json --detail compact --where "os == 'windows' && version startsWith '1.4'"
 one-more-ffmpeg provider list --output-format json --detail standard --where "'stable' in channels && (channels | len() >= 2)"
 one-more-ffmpeg env status --output-format json --detail full --where "path_contains_current"
