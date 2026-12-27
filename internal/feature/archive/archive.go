@@ -164,6 +164,9 @@ func writeFileInRootBuf(root *os.Root, rel string, source io.Reader, mode os.Fil
 	closeErr := file.Close()
 	if copyErr != nil {
 		_ = root.Remove(rel)
+		if typed, ok := apperrors.As(copyErr); ok {
+			return written, typed
+		}
 		return written, apperrors.New(apperrors.E5009, "archive file cannot be written").WithCause(copyErr.Error())
 	}
 	if closeErr != nil {

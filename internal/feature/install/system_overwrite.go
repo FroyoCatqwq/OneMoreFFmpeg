@@ -78,7 +78,7 @@ func ValidateSystemOverwriteGates(opts SystemOverwriteOptions) (string, error) {
 // the newly installed binaries from opts.SourceBinDir.
 func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions) (*model.SystemOverwriteInfo, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, apperrors.New(apperrors.E7006, "system overwrite cancelled").WithCause(err.Error())
+		return nil, apperrors.ContextError(err, apperrors.E1006, apperrors.E9004, "system overwrite timed out", "system overwrite canceled")
 	}
 	targetDir, err := ValidateSystemOverwriteGates(opts)
 	if err != nil {
@@ -129,7 +129,7 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 		now = time.Now
 	}
 	journalID := journal.NewID()
-	journalDir := filepath.Join(opts.DataRoot, "journals")
+	journalDir := filepath.Join(opts.DataRoot, "journal")
 	backupDir := filepath.Join(opts.DataRoot, "backups", "system-overwrite-"+journalID)
 	if err := os.MkdirAll(backupDir, 0o750); err != nil {
 		return nil, apperrors.New(apperrors.E5009, "cannot create system overwrite backup directory").WithCause(err.Error())
@@ -151,12 +151,16 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 	_ = journal.Write(journalDir, rec)
 
 	var backedUp []string
+	var newlyCreated []string
 	var replaced []string
 	rollback := func(cause error) (*model.SystemOverwriteInfo, error) {
 		for _, name := range backedUp {
 			_ = copyBinaryAtomically(filepath.Join(backupDir, name), filepath.Join(targetDir, name))
 		}
-		if len(backedUp) > 0 {
+		for _, name := range newlyCreated {
+			_ = os.Remove(filepath.Join(targetDir, name))
+		}
+		if len(backedUp) > 0 || len(newlyCreated) > 0 {
 			rec.Status = journal.StatusRolledBack
 		} else {
 			rec.Status = journal.StatusFailed
@@ -168,7 +172,13 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 
 	for _, item := range sources {
 		dstPath := filepath.Join(targetDir, item.exeName)
-		if st, statErr := os.Stat(dstPath); statErr == nil && !st.IsDir() {
+		existed := false
+		if st, statErr := os.Stat(dstPath); statErr == nil {
+			if st.IsDir() {
+				return rollback(apperrors.New(apperrors.E6003, "refusing to overwrite directory at system binary path").
+					WithDetails(map[string]any{"path": dstPath}))
+			}
+			existed = true
 			if err := copyFileExact(dstPath, filepath.Join(backupDir, item.exeName), st.Mode()); err != nil {
 				return rollback(apperrors.New(apperrors.E5009, "failed to back up existing system binary").
 					WithDetails(map[string]any{"path": dstPath}).WithCause(err.Error()))
@@ -178,6 +188,9 @@ func OverwriteSystemFFmpegTrio(ctx context.Context, opts SystemOverwriteOptions)
 		if err := copyBinaryAtomically(item.srcPath, dstPath); err != nil {
 			return rollback(apperrors.New(apperrors.E6003, "failed to overwrite system binary").
 				WithDetails(map[string]any{"path": dstPath}).WithCause(err.Error()))
+		}
+		if !existed {
+			newlyCreated = append(newlyCreated, item.exeName)
 		}
 		replaced = append(replaced, item.exeName)
 	}

@@ -4,6 +4,7 @@ package hardware
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -127,6 +128,8 @@ func (p d3dkmtProcs) query(adapterLuid luid) (flags wddmAdapterFlags, hasFlags b
 		flags = parseWDDMAdapterFlags(rawType)
 		hasFlags = true
 	}
+	runtime.KeepAlive(&rawType)
+	runtime.KeepAlive(&qiType)
 
 	var rawAddr wddmPCIAddress
 	qiAddr := d3dkmtQueryAdapterInfo{
@@ -139,6 +142,8 @@ func (p d3dkmtProcs) query(adapterLuid luid) (flags wddmAdapterFlags, hasFlags b
 		addr = rawAddr
 		hasAddr = true
 	}
+	runtime.KeepAlive(&rawAddr)
+	runtime.KeepAlive(&qiAddr)
 	return flags, hasFlags, addr, hasAddr
 }
 

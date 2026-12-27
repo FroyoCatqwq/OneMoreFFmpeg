@@ -67,6 +67,7 @@ func acquire(path string, wait time.Duration) (func(), error) {
 	for {
 		locked, err := fl.TryLock()
 		if err != nil {
+			_ = fl.Close()
 			return nil, apperrors.New(apperrors.E6009, "cannot acquire transaction lock").WithCause(err.Error())
 		}
 		if locked {

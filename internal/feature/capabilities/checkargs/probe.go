@@ -123,7 +123,7 @@ func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, strin
 	} else {
 		for _, inp := range parsed.inputs {
 			isRealFile := false
-			if inp.path != "" && !strings.HasPrefix(inp.path, "pipe:") && inp.path != "-" {
+			if inp.path != "" && !strings.HasPrefix(inp.path, "pipe:") && inp.path != "-" && !isUNCPath(inp.path) {
 				if st, err := os.Stat(inp.path); err == nil && !st.IsDir() {
 					isRealFile = true
 				}

@@ -352,8 +352,7 @@ func TestDynamicAllCommandsAndAllFlagsCoverage(t *testing.T) {
 			args = append(args, "--", "version")
 		}
 
-		runCtx := context.Background()
-		var cancel context.CancelFunc
+		runCtx, cancel := context.Background(), context.CancelFunc(nil)
 		switch node.Path[0] {
 		case "serve", "mcp", "resolve", "download", "install", "upgrade", "one-key-install-ffmpeg", "update":
 			runCtx, cancel = context.WithTimeout(runCtx, 150*time.Millisecond)

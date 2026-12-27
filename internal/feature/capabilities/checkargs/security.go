@@ -21,6 +21,8 @@ var blockedCheckArgsFlags = map[string]string{ //nolint:gosec // FFmpeg CLI flag
 	"-hls_segment_filename":   "writes HLS segments to an arbitrary path template",
 	"-hls_fmp4_init_filename": "writes HLS init segment to an arbitrary file path",
 	"-master_pl_name":         "writes HLS master playlist to an arbitrary file path",
+	"-init_seg_name":          "writes DASH init segment to an arbitrary file path",
+	"-media_seg_name":         "writes DASH media segments to an arbitrary file path",
 	"-filter_script":          "reads arbitrary filter scripts from disk",
 	"-filter_complex_script":  "reads arbitrary filtergraph scripts from disk",
 	"-protocol_whitelist":     "overrides FFmpeg protocol sandbox whitelist",
@@ -35,6 +37,7 @@ var blockedCheckArgsSchemes = []string{
 	"http://", "https://", "ftp://", "ftps://",
 	"rtmp://", "rtmps://", "rtsp://", "rtsps://",
 	"tcp://", "udp://", "rtp://", "srt://",
+	"smb://", "cifs://", "pipe:",
 	"concat:", "subfile:", "crypto:", "data:", "file://",
 }
 
@@ -46,6 +49,15 @@ var blockedCheckArgsFilterPatterns = []string{
 	"zmq",
 	"azmq",
 	"textfile=",
+	"subtitles=",
+	"ass=",
+	"lut3d=",
+}
+
+// isUNCPath reports whether raw starts with a Windows/SMB UNC prefix (\\ or //).
+func isUNCPath(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	return strings.HasPrefix(trimmed, `\\`) || strings.HasPrefix(trimmed, "//")
 }
 
 // CheckDangerousProbeOptions inspects a parsed FFmpeg command for options,
@@ -104,7 +116,11 @@ func CheckDangerousProbeOptions(parsed *ParsedCommand) []model.CheckArgsDiagnost
 	checkOpts(parsed.globalOpts)
 	for _, inp := range parsed.inputs {
 		checkOpts(inp.opts)
-		pathLow := strings.ToLower(strings.TrimSpace(inp.path))
+		trimmedPath := strings.TrimSpace(inp.path)
+		if isUNCPath(trimmedPath) {
+			addUnsafe(inp.path, "UNC/SMB network paths are blocked during live probe")
+		}
+		pathLow := strings.ToLower(trimmedPath)
 		for _, scheme := range blockedCheckArgsSchemes {
 			if strings.HasPrefix(pathLow, scheme) {
 				addUnsafe(inp.path, fmt.Sprintf("network/nested input protocol %q is blocked during live probe", scheme))

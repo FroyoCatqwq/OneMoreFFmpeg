@@ -270,12 +270,17 @@ func checkWindowsUNCAuth(shareRoot string) (bool, string, error) {
 		uintptr(unsafe.Pointer(&resumeHandle)),
 	)
 	if r1 != 0 && r1 != 234 {
+		if buf != nil {
+			_, _, _ = procNetApiBufferFree.Call(uintptr(unsafe.Pointer(buf)))
+		}
 		return false, "", syscall.Errno(r1)
+	}
+	if buf != nil {
+		defer func() { _, _, _ = procNetApiBufferFree.Call(uintptr(unsafe.Pointer(buf))) }()
 	}
 	if buf == nil || entriesRead == 0 {
 		return false, "", fmt.Errorf("no active authenticated SMB session found for %s", shareRoot)
 	}
-	defer func() { _, _, _ = procNetApiBufferFree.Call(uintptr(unsafe.Pointer(buf))) }()
 
 	entries := unsafe.Slice(buf, int(entriesRead))
 	serverPrefix := UNCServerPrefix(shareRoot)
