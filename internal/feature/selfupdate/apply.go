@@ -142,13 +142,19 @@ func (o Options) downloadAndStage(
 	ops FileOps,
 	cb stageProgressCallbacks,
 ) error {
+	baseClient, cleanupClient, err := o.resolveApplyBaseHTTPClient()
+	if err != nil {
+		return err
+	}
+	defer cleanupClient()
+
 	candidates := netpolicy.GitHubDownloadCandidates(u.AssetURL, o.GitHubMirror)
 	var lastErr error
 	for idx, candidate := range candidates {
 		if err := ctx.Err(); err != nil {
 			return apperrors.ContextError(err, apperrors.E4001, apperrors.E4006, "update download timed out", "update download canceled")
 		}
-		err := o.downloadAndStageOnce(ctx, candidate, u, dir, staging, ops, cb)
+		err := o.downloadAndStageOnce(ctx, baseClient, candidate, u, dir, staging, ops, cb)
 		if err == nil {
 			return nil
 		}
@@ -171,16 +177,14 @@ func (o Options) downloadAndStage(
 
 func (o Options) downloadAndStageOnce(
 	ctx context.Context,
+	baseClient *http.Client,
 	downloadURL string,
 	u *Update,
 	dir, staging string,
 	ops FileOps,
 	cb stageProgressCallbacks,
 ) error {
-	httpClient, err := o.buildApplyHTTPClient(downloadURL)
-	if err != nil {
-		return err
-	}
+	httpClient := applyStrictRedirectPolicy(baseClient, downloadURL)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return apperrors.New(apperrors.E4001, "update request could not be built").WithCause(err.Error())
@@ -281,23 +285,32 @@ func (o Options) downloadAndStageOnce(
 	return nil
 }
 
-func (o Options) buildApplyHTTPClient(assetURL string) (*http.Client, error) {
-	httpClient := o.HTTPClient
-	if httpClient == nil {
-		tr, err := netpolicy.NewRoundTripper(30*time.Second, o.Proxy)
-		if err != nil {
-			return nil, err
-		}
-		httpClient = &http.Client{Timeout: 5 * time.Minute, Transport: tr}
-	} else {
-		clone := *httpClient
-		httpClient = &clone
+func (o Options) resolveApplyBaseHTTPClient() (*http.Client, func(), error) {
+	if o.HTTPClient != nil {
+		return o.HTTPClient, func() {}, nil
 	}
+	tr, err := netpolicy.NewRoundTripper(30*time.Second, o.Proxy)
+	if err != nil {
+		return nil, nil, err
+	}
+	cl := &http.Client{Timeout: 5 * time.Minute, Transport: tr}
+	cleanup := func() {
+		if closer, ok := tr.(io.Closer); ok {
+			_ = closer.Close()
+		} else {
+			cl.CloseIdleConnections()
+		}
+	}
+	return cl, cleanup, nil
+}
+
+func applyStrictRedirectPolicy(base *http.Client, assetURL string) *http.Client {
+	clone := *base
 	originScheme := ""
 	if parsed, parseErr := url.Parse(strings.TrimSpace(assetURL)); parseErr == nil && parsed != nil {
 		originScheme = strings.ToLower(parsed.Scheme)
 	}
-	httpClient.CheckRedirect = netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
+	clone.CheckRedirect = netpolicy.NewStrictRedirectPolicy(netpolicy.RedirectOptions{
 		MaxRedirects:         10,
 		RequireStickyHTTPS:   true,
 		InitialScheme:        originScheme,
@@ -308,7 +321,7 @@ func (o Options) buildApplyHTTPClient(assetURL string) (*http.Client, error) {
 		RedirectLimitMessage: "too many redirects",
 		RedactDetailsURL:     true,
 	}).Check
-	return httpClient, nil
+	return &clone
 }
 
 func (o Options) swapAndCommit(ctx context.Context, u *Update, staging string, ops FileOps, completeProgress func(), failProgress func(error)) error {

@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -332,9 +331,15 @@ func (s *Server) buildCLIArgs(p ExecParams, defaultFormat string) ([]string, str
 	}
 
 	hasFlag := func(name string) bool {
-		return slices.ContainsFunc(p.Args, func(a string) bool {
-			return a == name || strings.HasPrefix(a, name+"=")
-		})
+		for _, a := range p.Args {
+			if a == "--" {
+				return false
+			}
+			if a == name || strings.HasPrefix(a, name+"=") {
+				return true
+			}
+		}
+		return false
 	}
 	args := []string{"one-more-ffmpeg"}
 	if !hasFlag("--output-format") && format != "text" {

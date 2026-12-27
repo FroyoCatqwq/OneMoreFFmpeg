@@ -43,6 +43,8 @@ func NewClient(base *http.Client, p Policy) (*http.Client, error) {
 	case base != nil && base.Transport != nil:
 		if t, ok := base.Transport.(*http.Transport); ok {
 			transport = t.Clone()
+		} else if prov, ok := base.Transport.(interface{ BaseTransport() *http.Transport }); ok && prov.BaseTransport() != nil {
+			transport = prov.BaseTransport().Clone()
 		} else if p.CAPath != "" {
 			return nil, apperrors.New(apperrors.E7007, "custom CA file requires *http.Transport")
 		} else {

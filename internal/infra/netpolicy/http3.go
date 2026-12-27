@@ -16,6 +16,7 @@ const (
 	envDisableHTTP3          = "OMF_DISABLE_HTTP3"
 	envDisableQUICBufferWarn = "QUIC_GO_DISABLE_RECEIVE_BUFFER_WARNING"
 	maxH3HandshakeWait       = 1500 * time.Millisecond
+	maxFailedH3Hosts         = 1024
 )
 
 func init() {
@@ -129,6 +130,18 @@ func (t *http3FallbackTransport) CloseIdleConnections() {
 	t.h3.CloseIdleConnections()
 }
 
+// Close releases both idle TCP connections and underlying QUIC/UDP sockets.
+func (t *http3FallbackTransport) Close() error {
+	t.base.CloseIdleConnections()
+	return t.h3.Close()
+}
+
+// BaseTransport exposes the underlying *http.Transport so callers wrapping this
+// RoundTripper (such as customurl/urlpolicy) can safely clone and customize TLS/CA.
+func (t *http3FallbackTransport) BaseTransport() *http.Transport {
+	return t.base
+}
+
 func (t *http3FallbackTransport) shouldTryHTTP3(req *http.Request) bool {
 	if req == nil || req.URL == nil || isHTTP3Disabled() {
 		return false
@@ -161,7 +174,9 @@ func (t *http3FallbackTransport) markHostFailed(host string) {
 		return
 	}
 	t.mu.Lock()
-	t.failedHosts[key] = struct{}{}
+	if len(t.failedHosts) < maxFailedH3Hosts {
+		t.failedHosts[key] = struct{}{}
+	}
 	t.mu.Unlock()
 }
 

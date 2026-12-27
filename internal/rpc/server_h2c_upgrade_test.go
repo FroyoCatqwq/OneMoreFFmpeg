@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -215,4 +216,64 @@ func TestDeprecatedRPCPrefixAliasesEmitOMFW1010(t *testing.T) {
 		require.Equal(t, info.Endpoint, info.HTTPURL)
 		require.Contains(t, stderrBuf.String(), "OMF-W1010")
 	})
+}
+
+func TestH2CUpgradeOversizedBodyReturns413AndNonHijackRestoresBody(t *testing.T) {
+	skipServeOnDarwin(t)
+	stub := enginetest.NewStub()
+	readyPath := filepath.Join(t.TempDir(), "h2c-edge-ready.json")
+	srv, err := rpc.NewServer(rpc.ServerConfig{
+		Listen:       "http://127.0.0.1:0",
+		InsecureHTTP: true,
+		MaxBodyBytes: 64,
+		ReadyFile:    readyPath,
+		Version:      stub.BuildInfo(),
+		Engine:       stub,
+		Stderr:       io.Discard,
+	})
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(ctx) }()
+	defer func() {
+		cancel()
+		require.NoError(t, <-done)
+	}()
+
+	info := waitReadyFile(t, readyPath)
+	hostPort := strings.TrimPrefix(info.Endpoint, "http://")
+	settingsB64 := base64.RawURLEncoding.EncodeToString([]byte{0x00, 0x03, 0x00, 0x00, 0x00, 0x64})
+
+	// 1. Oversized Upgrade: h2c body must return 413 instead of falling through with drained body.
+	conn, err := net.DialTimeout("tcp", hostPort, 5*time.Second)
+	require.NoError(t, err)
+	defer conn.Close()
+	require.NoError(t, conn.SetDeadline(time.Now().Add(5*time.Second)))
+	oversized := `{"pad":"` + strings.Repeat("a", 256) + `"}`
+	rawReq := fmt.Sprintf(
+		"POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nConnect-Protocol-Version: 1\r\nContent-Length: %d\r\nConnection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: %s\r\n\r\n%s",
+		rpcclient.SpecPing.Procedure, hostPort, len(oversized), settingsB64, oversized,
+	)
+	_, err = io.WriteString(conn, rawReq)
+	require.NoError(t, err)
+	statusLine, err := bufio.NewReader(conn).ReadString('\n')
+	require.NoError(t, err)
+	require.Contains(t, statusLine, "413")
+
+	// 2. Non-hijackable ResponseWriter (httptest.ResponseRecorder) must restore r.Body intact.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, rpcclient.SpecPing.Procedure, strings.NewReader(`{}`))
+	req.ProtoMajor = 1
+	req.ProtoMinor = 1
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	req.Header.Set("Connection", "Upgrade, HTTP2-Settings")
+	req.Header.Set("Upgrade", "h2c")
+	req.Header.Set("HTTP2-Settings", settingsB64)
+	srv.Handler().ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var ping rpcclient.PingResult
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &ping))
+	require.True(t, ping.OK)
 }

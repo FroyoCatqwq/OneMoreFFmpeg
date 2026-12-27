@@ -1,6 +1,7 @@
 package netpolicy
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -88,5 +89,31 @@ func TestHTTP3DisabledByEnv(t *testing.T) {
 	rt := WrapHTTP3Fallback(base, 2*time.Second)
 	if rt != base {
 		t.Fatalf("expected OMF_DISABLE_HTTP3=1 to return base transport directly")
+	}
+}
+
+func TestHTTP3FallbackCloseAndBoundedFailedHosts(t *testing.T) {
+	base, err := NewTransport(2*time.Second, "")
+	if err != nil {
+		t.Fatalf("NewTransport: %v", err)
+	}
+	rt, ok := WrapHTTP3Fallback(base, 2*time.Second).(*http3FallbackTransport)
+	if !ok {
+		t.Fatalf("expected *http3FallbackTransport")
+	}
+	if rt.BaseTransport() != base {
+		t.Fatalf("BaseTransport() did not return underlying *http.Transport")
+	}
+	for i := range maxFailedH3Hosts + 250 {
+		rt.markHostFailed(fmt.Sprintf("host-%d.example:443", i))
+	}
+	rt.mu.RLock()
+	n := len(rt.failedHosts)
+	rt.mu.RUnlock()
+	if n != maxFailedH3Hosts {
+		t.Fatalf("expected failedHosts capped at %d, got %d", maxFailedH3Hosts, n)
+	}
+	if err := rt.Close(); err != nil {
+		t.Fatalf("Close() returned error: %v", err)
 	}
 }

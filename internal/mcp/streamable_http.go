@@ -48,7 +48,7 @@ type StreamableHTTPConfig struct {
 }
 
 // StreamableHTTPHandler builds a self-contained, production-hardened
-// http.Handler serving this Server's 12 read-only tools and 3 read-only
+// http.Handler serving this Server's 14 read-only tools and 3 read-only
 // resources over the MCP Streamable HTTP transport.
 func (s *Server) StreamableHTTPHandler(cfg StreamableHTTPConfig) (http.Handler, error) {
 	allowedHosts, err := normalizeAllowedHosts(cfg.AllowedHosts)

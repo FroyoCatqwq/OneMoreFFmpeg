@@ -109,7 +109,7 @@ func writeClientJSONOrCBOR(cmd *urfave.Command, rawJSON []byte) error {
 func writeClientCBORItem(w io.Writer, rawJSON []byte) error {
 	var v any
 	if err := json.Unmarshal(rawJSON, &v); err != nil {
-		return apperrors.New(apperrors.E9002, "failed to decode RPC JSON payload for CBOR output").WithCause(err.Error())
+		return apperrors.New(apperrors.E7006, "failed to decode RPC JSON payload for CBOR output").WithCause(err.Error())
 	}
 	em, err := cbor.CoreDetEncOptions().EncMode()
 	if err != nil {
@@ -117,7 +117,7 @@ func writeClientCBORItem(w io.Writer, rawJSON []byte) error {
 	}
 	encoded, err := em.Marshal(v)
 	if err != nil {
-		return apperrors.New(apperrors.E9002, "failed to encode RPC payload as CBOR").WithCause(err.Error())
+		return apperrors.New(apperrors.E7006, "failed to encode RPC payload as CBOR").WithCause(err.Error())
 	}
 	_, err = w.Write(encoded)
 	return err

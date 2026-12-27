@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -60,6 +61,9 @@ type Client struct {
 	MaxRedirects     int
 	Timeout          time.Duration
 	Sleep            func(ctx context.Context, delay time.Duration) error
+
+	clientMu sync.Mutex
+	lazyHTTP *http.Client
 }
 
 // NewClient validates baseURL and builds a client with safe defaults.
@@ -95,7 +99,22 @@ func NewClient(baseURL, token string) (*Client, error) {
 // RebuildHTTPClient applies the current Timeout / MaxRedirects settings.
 // Callers that mutate those fields must call this before the next request.
 func (c *Client) RebuildHTTPClient() {
+	c.clientMu.Lock()
+	c.lazyHTTP = nil
+	c.clientMu.Unlock()
 	c.HTTPClient = c.newHTTPClient()
+}
+
+func (c *Client) effectiveHTTPClient() *http.Client {
+	if c.HTTPClient != nil {
+		return c.HTTPClient
+	}
+	c.clientMu.Lock()
+	defer c.clientMu.Unlock()
+	if c.lazyHTTP == nil {
+		c.lazyHTTP = c.newHTTPClient()
+	}
+	return c.lazyHTTP
 }
 
 func (c *Client) newHTTPClient() *http.Client {
@@ -107,7 +126,10 @@ func (c *Client) newHTTPClient() *http.Client {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
-	tr, _ := netpolicy.NewRoundTripper(timeout, "")
+	tr, trErr := netpolicy.NewRoundTripper(timeout, "")
+	if trErr != nil {
+		tr = &http.Transport{Proxy: netpolicy.ProxyFromEnvironment}
+	}
 	return &http.Client{
 		Timeout:   timeout,
 		Transport: tr,
@@ -243,10 +265,7 @@ func (c *Client) do(ctx context.Context, path string, maxBytes int64) (int, []by
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
 
-	client := c.HTTPClient
-	if client == nil {
-		client = c.newHTTPClient()
-	}
+	client := c.effectiveHTTPClient()
 	resp, err := client.Do(req)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {

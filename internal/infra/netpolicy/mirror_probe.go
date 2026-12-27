@@ -68,12 +68,23 @@ func ParseHiwikiMirrorPage(html []byte) ([]string, error) {
 	return out, nil
 }
 
+func newProbeFallbackClient(timeout time.Duration) (*http.Client, func()) {
+	tr, err := NewTransport(timeout, "")
+	if err != nil {
+		tr = &http.Transport{Proxy: ProxyFromEnvironment}
+	}
+	cl := &http.Client{Timeout: timeout, Transport: tr}
+	return cl, cl.CloseIdleConnections
+}
+
 // DiscoverDynamicGitHubMirrors concurrently fetches live mirror directories
 // (git.hiwiki.org and api.akams.cn) without hardcoding mirror nodes, returning
 // the merged, validated, deduplicated pool for real-time latency probing.
 func DiscoverDynamicGitHubMirrors(ctx context.Context, client *http.Client) []string {
 	if client == nil {
-		client = &http.Client{Timeout: 4 * time.Second}
+		var closeFn func()
+		client, closeFn = newProbeFallbackClient(4 * time.Second)
+		defer closeFn()
 	}
 	var (
 		wg         sync.WaitGroup
@@ -214,7 +225,9 @@ func FetchDynamicGitHubMirrors(ctx context.Context, client *http.Client, endpoin
 		return nil, err
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 3 * time.Second}
+		var closeFn func()
+		client, closeFn = newProbeFallbackClient(3 * time.Second)
+		defer closeFn()
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
@@ -257,7 +270,9 @@ func RankGitHubMirrors(ctx context.Context, client *http.Client, mirrors []strin
 		probeTimeout = defaultMirrorProbeTimeout
 	}
 	if client == nil {
-		client = &http.Client{Timeout: probeTimeout}
+		var closeFn func()
+		client, closeFn = newProbeFallbackClient(probeTimeout)
+		defer closeFn()
 	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, probeTimeout)

@@ -65,7 +65,7 @@ func (c *Client) StreamRawNDJSON(ctx context.Context, method string, params any)
 
 		br := bufio.NewReaderSize(resp.Body, 64*1024)
 		for {
-			line, rerr := br.ReadBytes('\n')
+			line, rerr := readBoundedNDJSONLine(br, maxCodecReadBytes)
 			if rerr != nil && !errors.Is(rerr, io.EOF) {
 				yield(nil, fmt.Errorf("read StreamRawNDJSON %s: %w", spec.Procedure, rerr))
 				return
@@ -80,5 +80,20 @@ func (c *Client) StreamRawNDJSON(ctx context.Context, method string, params any)
 				return
 			}
 		}
+	}
+}
+
+func readBoundedNDJSONLine(br *bufio.Reader, maxBytes int) ([]byte, error) {
+	var line []byte
+	for {
+		frag, err := br.ReadSlice('\n')
+		if len(line)+len(frag) > maxBytes {
+			return nil, fmt.Errorf("ndjson stream frame exceeds maximum size (%d bytes)", maxBytes)
+		}
+		line = append(line, frag...)
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		return line, err
 	}
 }

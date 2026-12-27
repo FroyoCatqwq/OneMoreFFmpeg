@@ -1,11 +1,22 @@
 package urlpolicy
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
+	"math/big"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/infra/netpolicy"
 )
 
 func TestValidateURL(t *testing.T) {
@@ -40,6 +51,34 @@ func TestRedirectChainNoDowngrade(t *testing.T) {
 func TestCAPath(t *testing.T) {
 	_, err := NewClient(nil, Policy{CAPath: "C:\\nonexistent\\ca.pem"})
 	require.Error(t, err)
+}
+
+func TestNewClientWithHTTP3FallbackTransportAndCustomCA(t *testing.T) {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		IsCA:         true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &priv.PublicKey, priv)
+	require.NoError(t, err)
+	caFile := filepath.Join(t.TempDir(), "custom-ca.pem")
+	require.NoError(t, os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600))
+
+	baseHTTP3, err := netpolicy.NewHTTPClientWithConfig(5*time.Second, "", "", true)
+	require.NoError(t, err)
+	if closer, ok := baseHTTP3.Transport.(interface{ Close() error }); ok {
+		defer func() { _ = closer.Close() }()
+	}
+
+	client, err := NewClient(baseHTTP3, Policy{CAPath: caFile})
+	require.NoError(t, err, "urlpolicy.NewClient must unwrap netpolicy HTTP/3 transport when CAPath is set")
+	tr, ok := client.Transport.(*http.Transport)
+	require.True(t, ok)
+	require.NotNil(t, tr.TLSClientConfig)
+	require.NotNil(t, tr.TLSClientConfig.RootCAs)
 }
 
 func mustParse(t *testing.T, raw string) *url.URL {

@@ -125,10 +125,14 @@ func (c *Client) SupportsFeature(ctx context.Context, feature string) (bool, err
 }
 
 func buildServerCapabilities(ping *PingResult, methods []MethodInfo) *ServerCapabilities {
+	featCap := 4
+	if ping != nil {
+		featCap += len(ping.Features)
+	}
 	caps := &ServerCapabilities{
 		Methods:    slices.Clone(methods),
 		methodSet:  make(map[string]struct{}, len(methods)*2),
-		featureSet: make(map[string]struct{}, len(ping.Features)+4),
+		featureSet: make(map[string]struct{}, featCap),
 	}
 	if ping != nil {
 		caps.Version = ping.Version

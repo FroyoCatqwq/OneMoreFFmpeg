@@ -54,7 +54,19 @@ func (l *chanListener) Accept() (net.Conn, error) {
 }
 
 func (l *chanListener) Close() error {
-	l.once.Do(func() { close(l.closed) })
+	l.once.Do(func() {
+		close(l.closed)
+		for {
+			select {
+			case c := <-l.conns:
+				if c != nil {
+					_ = c.Close()
+				}
+			default:
+				return
+			}
+		}
+	})
 	return nil
 }
 
@@ -156,15 +168,18 @@ func (s *Server) withH2CUpgrade(next http.Handler) http.Handler {
 			return
 		}
 
-		body, ok := readBoundedUpgradeBody(r, s.cfg.MaxBodyBytes)
-		if !ok {
-			next.ServeHTTP(w, r)
+		body, bodyStatus, bodyErr := readBoundedUpgradeBody(r, s.cfg.MaxBodyBytes)
+		if bodyErr != nil {
+			http.Error(w, bodyErr.Error(), bodyStatus)
 			return
 		}
 
 		rc := http.NewResponseController(w)
 		conn, brw, err := rc.Hijack()
 		if err != nil {
+			if body != nil {
+				r.Body = io.NopCloser(bytes.NewReader(body))
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -241,21 +256,27 @@ func headerContainsToken(values []string, target string) bool {
 	return false
 }
 
-func readBoundedUpgradeBody(r *http.Request, maxBytes int64) ([]byte, bool) {
+func readBoundedUpgradeBody(r *http.Request, maxBytes int64) ([]byte, int, error) {
 	if r.Body == nil || r.ContentLength == 0 {
-		return nil, true
+		return nil, http.StatusOK, nil
 	}
 	if maxBytes <= 0 {
 		maxBytes = defaultMaxBodyBytes
 	}
 	if r.ContentLength > maxBytes {
-		return nil, false
+		return nil, http.StatusRequestEntityTooLarge, errors.New("request body exceeds maximum allowed size")
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxBytes+1))
-	if err != nil || int64(len(data)) > maxBytes {
-		return nil, false
+	if err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			return nil, http.StatusRequestEntityTooLarge, errors.New("request body exceeds maximum allowed size")
+		}
+		return nil, http.StatusBadRequest, errors.New("failed to read HTTP/1.1 upgrade request body")
 	}
-	return data, true
+	if int64(len(data)) > maxBytes {
+		return nil, http.StatusRequestEntityTooLarge, errors.New("request body exceeds maximum allowed size")
+	}
+	return data, http.StatusOK, nil
 }
 
 func readInitialClientSettingsFrame(r io.Reader) ([]byte, error) {

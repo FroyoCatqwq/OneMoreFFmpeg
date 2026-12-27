@@ -268,10 +268,9 @@ func (s *Server) Serve(ctx context.Context) error {
 		defer func() { _ = os.Remove(s.cfg.ReadyFile) }()
 	}
 
-	s.startIdleWatcher(serveCtx, cancelServe)
-
 	errCh := make(chan error, 3)
 	var serveWG sync.WaitGroup
+	s.startIdleWatcher(&serveWG, serveCtx, cancelServe)
 	if h2cBridge != nil {
 		serveWG.Go(func() {
 			if err := h2cBridge.serve(); err != nil {
@@ -356,11 +355,11 @@ func (s *Server) writeReadyFile(bound string) error {
 	return nil
 }
 
-func (s *Server) startIdleWatcher(ctx context.Context, cancel context.CancelFunc) {
+func (s *Server) startIdleWatcher(wg *sync.WaitGroup, ctx context.Context, cancel context.CancelFunc) {
 	if s.cfg.IdleTimeout <= 0 {
 		return
 	}
-	go func() {
+	wg.Go(func() {
 		ticker := time.NewTicker(max(s.cfg.IdleTimeout/4, 100*time.Millisecond))
 		defer ticker.Stop()
 		for {
@@ -376,7 +375,7 @@ func (s *Server) startIdleWatcher(ctx context.Context, cancel context.CancelFunc
 				}
 			}
 		}
-	}()
+	})
 }
 
 func (s *Server) emitStartupNotices() {

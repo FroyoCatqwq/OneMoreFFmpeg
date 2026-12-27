@@ -115,7 +115,9 @@ func FetchAkamsDynamicMirrors(ctx context.Context, client *http.Client, endpoint
 		return nil, err
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 4 * time.Second}
+		var closeFn func()
+		client, closeFn = newProbeFallbackClient(4 * time.Second)
+		defer closeFn()
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
@@ -228,7 +230,9 @@ func SpeedTestGitHubCandidates(ctx context.Context, client *http.Client, rawURL,
 		return []string{target}, nil
 	}
 	if client == nil {
-		client = &http.Client{Timeout: defaultSpeedTestTime}
+		var closeFn func()
+		client, closeFn = newProbeFallbackClient(defaultSpeedTestTime)
+		defer closeFn()
 	}
 
 	var candidates []string

@@ -91,7 +91,8 @@ func clientPingCommand() *urfave.Command {
 				res.HTTPProtocol = c.NegotiatedProtocol()
 			}
 			warnIfDeprecatedHTTP11(ctx, c)
-			if _, wantV2 := wantsV2OutputFormat(cmd.Root().Args().Slice()); wantV2 || cmd.Root().String("output-format") != "" {
+			rootFmt := strings.ToLower(strings.TrimSpace(cmd.Root().String("output-format")))
+			if _, wantV2 := wantsV2OutputFormat(cmd.Root().Args().Slice()); wantV2 || (rootFmt != "" && rootFmt != "text") {
 				return emitRawJSON(cmd, res)
 			}
 			httpURLLine := ""
@@ -122,7 +123,9 @@ func clientMethodsCommand() *urfave.Command {
 			if err != nil {
 				return err
 			}
-			if cmd.Root().String("output-format") != "" {
+			warnIfDeprecatedHTTP11(ctx, c)
+			rootFmt := strings.ToLower(strings.TrimSpace(cmd.Root().String("output-format")))
+			if _, wantV2 := wantsV2OutputFormat(cmd.Root().Args().Slice()); wantV2 || (rootFmt != "" && rootFmt != "text") {
 				return emitRawJSON(cmd, map[string]any{
 					"protocol": rpc.ProtocolVersion,
 					"methods":  methods,
