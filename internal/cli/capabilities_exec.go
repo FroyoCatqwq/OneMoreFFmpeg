@@ -2,9 +2,11 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/cli/render"
+	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
 	urfave "github.com/urfave/cli/v3"
@@ -143,12 +145,23 @@ func runCapabilitiesCommonArg(ctx context.Context, cmd *urfave.Command, commandL
 	return writeResult(cmd, "capabilities", helpData, render.CapabilitiesHelp(helpData, base.IncludeRaw))
 }
 
-// rewriteCapabilitiesCommonArgs inserts `--` before single-dash FFmpeg argument
-// queries passed to `capabilities common-args` (such as -bufsize, -crf, -c:v)
-// while keeping CLI flags (such as --json, --help-topic, --dir) parsed normally.
-func rewriteCapabilitiesCommonArgs(args []string) []string {
+var misplacedOMFGlobalFlagsAfterDashDash = map[string]bool{
+	"--output-format": true,
+	"--detail":        true,
+	"--where":         true,
+	"--limit":         true,
+	"--cursor":        true,
+	"--output-file":   true,
+	"--no-cache":      true,
+	"--raw":           true,
+	"--compact":       true,
+	"--log-level":     true,
+	"--quiet":         true,
+}
+
+func findCapabilitiesDashDashSubcommand(args []string) (int, bool) {
 	if len(args) < 3 {
-		return args
+		return -1, false
 	}
 	i := 1
 	skipFlags := func() int {
@@ -171,16 +184,70 @@ func rewriteCapabilitiesCommonArgs(args []string) []string {
 
 	capIdx := skipFlags()
 	if capIdx < 0 || args[capIdx] != "capabilities" {
-		return args
+		return -1, false
 	}
 	i = capIdx + 1
 	subIdx := skipFlags()
 	if subIdx < 0 {
-		return args
+		return -1, false
 	}
 	switch args[subIdx] {
 	case "common-args", "inspect", "expr", "batch", "check-args", "check", "topic", "help-topic":
+		return subIdx, true
 	default:
+		return -1, false
+	}
+}
+
+// rejectMisplacedOMFFlagsAfterDashDash catches OMF-exclusive double-dash global
+// flags placed after an explicit `--` on raw pre-rewrite argv before
+// rewriteCapabilitiesCommonArgs inserts its own `--`.
+func rejectMisplacedOMFFlagsAfterDashDash(args []string) error {
+	subIdx, ok := findCapabilitiesDashDashSubcommand(args)
+	if !ok {
+		return nil
+	}
+	subName := args[subIdx]
+	tail := args[subIdx+1:]
+	ddIdx := -1
+	for idx := 0; idx < len(tail); idx++ {
+		arg := tail[idx]
+		if arg == "--" {
+			ddIdx = idx
+			break
+		}
+		name, _, hasEquals := strings.Cut(arg, "=")
+		if strings.HasPrefix(name, "--") && shouldSkipFlagValue(tail, idx, name, hasEquals) {
+			idx++
+		}
+	}
+	if ddIdx < 0 {
+		return nil
+	}
+	for _, tok := range tail[ddIdx+1:] {
+		if !strings.HasPrefix(tok, "--") || len(tok) <= 2 {
+			continue
+		}
+		flagName, _, _ := strings.Cut(tok, "=")
+		if misplacedOMFGlobalFlagsAfterDashDash[flagName] {
+			return apperrors.New(apperrors.E7001,
+				fmt.Sprintf("OneMoreFFmpeg flag %q was placed after `--` and would be treated as an FFmpeg argument", flagName)).
+				WithDetails(map[string]any{
+					"flag":       flagName,
+					"subcommand": subName,
+					"example":    fmt.Sprintf("one-more-ffmpeg capabilities %s %s ... -- <ffmpeg-args>", subName, flagName),
+				})
+		}
+	}
+	return nil
+}
+
+// rewriteCapabilitiesCommonArgs inserts `--` before single-dash FFmpeg argument
+// queries passed to `capabilities common-args` (such as -bufsize, -crf, -c:v)
+// while keeping CLI flags (such as --json, --help-topic, --dir) parsed normally.
+func rewriteCapabilitiesCommonArgs(args []string) []string {
+	subIdx, ok := findCapabilitiesDashDashSubcommand(args)
+	if !ok {
 		return args
 	}
 
@@ -231,7 +298,7 @@ func isCommonArgsCLIFlag(arg, name string) bool {
 		"--in-detail-usage", "-in-detail-usage", "--usage", "-usage",
 		"--compact", "-compact",
 		"--recursive", "--scan", "--include-removable", "--include-network",
-		"--no-path", "--no-env", "--no-common", "--no-validate",
+		"--no-path", "--no-env", "--no-common", "--no-managed", "--isolated", "--no-validate",
 		"--refresh", "--no-cache",
 		"--all", "--fail-fast", "--count-only", "--static-only", "--verify-decode",
 	)

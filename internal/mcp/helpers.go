@@ -40,16 +40,13 @@ type TargetInput struct {
 }
 
 func (t TargetInput) validate() error {
-	for _, pair := range [][2]string{
-		{"installation_id", t.InstallationID},
-		{"dir", t.Dir},
-		{"ffmpeg", t.FFmpeg},
-	} {
-		if err := validateControlFree(pair[0], pair[1], maxMCPParamStrLen); err != nil {
-			return err
-		}
+	if err := validateControlFree("installation_id", t.InstallationID, maxMCPParamStrLen); err != nil {
+		return err
 	}
-	return nil
+	if err := validateLocalTargetPath("dir", t.Dir); err != nil {
+		return err
+	}
+	return validateLocalTargetPath("ffmpeg", t.FFmpeg)
 }
 
 func (t TargetInput) toTargetSpec(commandLabel string) engine.TargetSpec {
@@ -60,10 +57,6 @@ func (t TargetInput) toTargetSpec(commandLabel string) engine.TargetSpec {
 		RequireUsable:  true,
 		CommandLabel:   commandLabel,
 	}
-}
-
-func (s *Server) targetSpec(in TargetInput, commandLabel string) engine.TargetSpec {
-	return s.defaultTarget.ApplyTo(in.toTargetSpec(commandLabel), "", nil)
 }
 
 type renderQuery struct {
@@ -123,20 +116,24 @@ func validateStringSlice(field string, values []string, maxItems, maxItemLen int
 }
 
 func validateLocalInputPath(raw string) error {
-	if err := validateControlFree("input", raw, maxMCPParamStrLen); err != nil {
+	return validateLocalTargetPath("input", raw)
+}
+
+func validateLocalTargetPath(field, raw string) error {
+	if err := validateControlFree(field, raw, maxMCPParamStrLen); err != nil {
 		return err
 	}
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return nil
 	}
-	if strings.HasPrefix(trimmed, `\\`) || strings.HasPrefix(trimmed, "//") {
-		return apperrors.New(apperrors.E1001, "remote UNC/SMB input paths are not permitted in read-only MCP mode")
+	if len(trimmed) >= 2 && (trimmed[0] == '\\' || trimmed[0] == '/') && (trimmed[1] == '\\' || trimmed[1] == '/') {
+		return apperrors.New(apperrors.E1001, fmt.Sprintf("remote UNC/SMB %s paths are not permitted in read-only MCP mode", field))
 	}
 	low := strings.ToLower(trimmed)
 	for _, scheme := range blockedMCPInputSchemes {
 		if strings.HasPrefix(low, scheme) {
-			return apperrors.New(apperrors.E1001, fmt.Sprintf("input scheme %q is not permitted in read-only MCP mode", scheme))
+			return apperrors.New(apperrors.E1001, fmt.Sprintf("%s scheme %q is not permitted in read-only MCP mode", field, scheme))
 		}
 	}
 	return nil

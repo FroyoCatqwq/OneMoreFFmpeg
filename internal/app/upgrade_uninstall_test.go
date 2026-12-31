@@ -95,7 +95,7 @@ func TestUninstallByDetectIDInstallIDAndUnmanagedRejection(t *testing.T) {
 	det := detect.New()
 	det.Runner = runner
 	detRes, err := det.Detect(t.Context(), detect.Options{
-		Dir: filepath.Join(inst1.RootDir, "bin"), NoPath: true, NoEnv: true, NoCommon: true,
+		Dir: filepath.Join(inst1.RootDir, "bin"), NoPath: true, NoEnv: true, NoCommon: true, NoManaged: true,
 	})
 	require.NoError(t, err)
 	require.Len(t, detRes.Installations, 1)
@@ -144,7 +144,7 @@ func TestUninstallByDetectIDInstallIDAndUnmanagedRejection(t *testing.T) {
 	// 3. Passing an unmanaged (external) FFmpeg detect ID must fail with E6007.
 	t.Setenv("ONE_MORE_FFMPEG_DIR", fake.Dir)
 	extRes, err := det.Detect(t.Context(), detect.Options{
-		Dir: fake.Dir, NoPath: true, NoEnv: true, NoCommon: true,
+		Dir: fake.Dir, NoPath: true, NoEnv: true, NoCommon: true, NoManaged: true,
 	})
 	require.NoError(t, err)
 	require.Len(t, extRes.Installations, 1)

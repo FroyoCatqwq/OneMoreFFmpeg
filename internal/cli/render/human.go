@@ -130,57 +130,6 @@ func appendCursorFooter(b *strings.Builder, nextCursor string) {
 	}
 }
 
-func renderCapabilityListHuman(
-	command string,
-	src model.CapabilityListData,
-	detail contractv2.DetailLevel,
-	filter *contractv2.Filter,
-	limit int,
-	cursor string,
-) (string, error) {
-	records := contractv2.ConvertCapabilityEntries(src.Kind, src.Entries)
-	indices, nextCursor, totalMatched, err := contractv2.FilterSliceIndices(records, contractv2.ProjectCapability, filter, limit, cursor)
-	if err != nil {
-		return "", wrapWhereErr(command, err)
-	}
-	filtered := src
-	filtered.Entries = make([]model.CapabilityEntry, 0, len(indices))
-	for _, idx := range indices {
-		filtered.Entries = append(filtered.Entries, src.Entries[idx])
-	}
-	if detail == contractv2.DetailCompact {
-		var b strings.Builder
-		fmt.Fprintf(&b, "%s: %d/%d entries\n", filtered.Kind, len(filtered.Entries), totalMatched)
-		for i, entry := range filtered.Entries {
-			rec := records[indices[i]]
-			if rec.MediaType != "" {
-				fmt.Fprintf(&b, "  %-24s [%s]\n", entry.Name, rec.MediaType)
-			} else {
-				fmt.Fprintf(&b, "  %s\n", entry.Name)
-			}
-		}
-		appendCursorFooter(&b, nextCursor)
-		return b.String(), nil
-	}
-	if filter != nil || limit > 0 || cursor != "" {
-		filtered.TotalEntries = totalMatched
-		if filtered.Match == "" && filtered.FlagsFilter == "" {
-			filtered.Match = "filtered"
-		}
-	}
-	rendered := CapabilitiesList(filtered, false)
-	if detail == contractv2.DetailFull && src.CommandLine != "" {
-		rendered += fmt.Sprintf("command: %s\n", src.CommandLine)
-	}
-	if nextCursor != "" {
-		var b strings.Builder
-		b.WriteString(rendered)
-		appendCursorFooter(&b, nextCursor)
-		return b.String(), nil
-	}
-	return rendered, nil
-}
-
 func renderProviderListHuman(
 	command string,
 	src model.ProviderListData,
@@ -404,38 +353,6 @@ func renderJournalListHuman(
 			fmt.Fprintf(&b, "- %s %s status=%s\n", r.ID, r.Action, r.Status)
 		} else {
 			fmt.Fprintf(&b, "- %s %s status=%s target=%s created=%s\n", r.ID, r.Action, r.Status, r.Target, r.CreatedAt)
-		}
-	}
-	appendCursorFooter(&b, nextCursor)
-	return b.String(), nil
-}
-
-func renderCheckArgsHuman(
-	command string,
-	src model.CapabilityCheckArgsData,
-	detail contractv2.DetailLevel,
-	filter *contractv2.Filter,
-	limit int,
-	cursor string,
-) (string, error) {
-	items, nextCursor, totalMatched, err := contractv2.FilterAndPaginate(
-		src.Results, detail, contractv2.ProjectCheckArgsResult, filter, limit, cursor,
-	)
-	if err != nil {
-		return "", wrapWhereErr(command, err)
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "check-args: %d/%d results (valid=%d, invalid=%d)\n", len(items), totalMatched, src.Valid, src.Invalid)
-	for _, r := range items {
-		decodePart := ""
-		if r.DecodeStatus != "" {
-			decodePart = " decode=" + r.DecodeStatus
-		}
-		if detail == contractv2.DetailCompact {
-			fmt.Fprintf(&b, "- [%d] valid=%t probe=%s%s %s\n", r.Index, r.Valid, r.ProbeStatus, decodePart, r.Command)
-		} else {
-			fmt.Fprintf(&b, "- [%d] valid=%t static=%t probe=%s%s mode=%s %s\n",
-				r.Index, r.Valid, r.StaticValid, r.ProbeStatus, decodePart, r.Mode, r.Command)
 		}
 	}
 	appendCursorFooter(&b, nextCursor)

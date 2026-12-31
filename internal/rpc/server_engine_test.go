@@ -52,7 +52,7 @@ func TestRPCDirectEngineTypedMethodsWithoutCLIExecutor(t *testing.T) {
 	}{
 		{"omf.version", rpcclient.SimpleQueryParams{Detail: "full"}, contractv2.SchemaVersion},
 		{"omf.hardware", rpcclient.SimpleQueryParams{Detail: "standard", Where: `vendor == "nvidia"`}, contractv2.SchemaHardware},
-		{"omf.detect", rpcclient.SimpleQueryParams{Detail: "compact"}, contractv2.SchemaDetect},
+		{"omf.detect", rpcclient.DetectParams{Detail: "compact"}, contractv2.SchemaDetect},
 		{"omf.doctor", rpcclient.SimpleQueryParams{Detail: "standard"}, contractv2.SchemaDoctor},
 		{"omf.capabilities.list", rpcclient.CapabilitiesListParams{Kind: "encoders", Detail: "standard"}, contractv2.SchemaCapabilities},
 		{"omf.preflight", rpcclient.PreflightParams{Codecs: rpcclient.StringList{"libx264"}, Detail: "standard"}, contractv2.SchemaPreflight},

@@ -18,6 +18,7 @@
         "valid": true,
         "static_valid": true,
         "probe_status": "passed",
+        "probe_input_mode": "synthetic",
         "probe_duration_ms": 48,
         "diagnostics": []
       },
@@ -28,6 +29,7 @@
         "valid": false,
         "static_valid": false,
         "probe_status": "skipped",
+        "probe_input_mode": "none",
         "suggested_command": "ffmpeg -i in.mp4 -vf yadif,crop=640:480,fps=15:round=down -c:v libx264 out.mp4",
         "diagnostics": [
           {

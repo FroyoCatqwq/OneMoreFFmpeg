@@ -92,6 +92,10 @@ func Run(ctx context.Context, opts RunOptions) (code int) {
 			opts.Args = normalizeHelpArgs(opts.Args)
 		}
 	} else if !generatingCompletion {
+		if err := rejectMisplacedOMFFlagsAfterDashDash(opts.Args); err != nil {
+			writeRunFailure(opts.Stdout, opts.Stderr, opts.Args, err)
+			return apperrors.ExitCode(err)
+		}
 		opts.Args = rewriteCapabilitiesCommonArgs(opts.Args)
 	}
 	defer func() {

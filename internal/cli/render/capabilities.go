@@ -68,10 +68,20 @@ func CapabilitiesProfile(profile model.CapabilityProfileData) string {
 
 // CapabilitiesList formats a single FFmpeg capability list for human reading.
 func CapabilitiesList(list model.CapabilityListData, includeRaw bool) string {
+	return capabilitiesListWithCount(list, includeRaw, "")
+}
+
+func capabilitiesListWithCount(list model.CapabilityListData, includeRaw bool, countOverride string) string {
 	var b strings.Builder
-	countText := fmt.Sprintf("%d", len(list.Entries))
-	if list.TotalEntries > 0 && (list.Match != "" || list.FlagsFilter != "") {
-		countText = fmt.Sprintf("%d/%d", len(list.Entries), list.TotalEntries)
+	countText := countOverride
+	if countText == "" {
+		countText = fmt.Sprintf("%d", len(list.Entries))
+		switch {
+		case list.UnfilteredTotal > 0 && (list.UnfilteredTotal > len(list.Entries) || list.Match != "" || list.FlagsFilter != ""):
+			countText = fmt.Sprintf("%d/%d", len(list.Entries), list.UnfilteredTotal)
+		case list.TotalEntries > 0 && list.TotalEntries != len(list.Entries):
+			countText = fmt.Sprintf("%d/%d", len(list.Entries), list.TotalEntries)
+		}
 	}
 	fmt.Fprintf(&b, "%s: %s entries (installation=%s, cache=%t)\n",
 		list.Kind, countText, list.InstallationID, list.CacheHit)

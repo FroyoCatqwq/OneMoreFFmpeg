@@ -70,6 +70,33 @@ func TestCapabilitiesCheckArgsRejectsRemovedFileFlag(t *testing.T) {
 	require.Contains(t, out, "OMF-E7001")
 }
 
+func TestCapabilitiesRejectsMisplacedOMFFlagsAfterDashDash(t *testing.T) {
+	cases := [][]string{
+		{"one-more-ffmpeg", "capabilities", "check-args", "--", "ffmpeg", "-i", "in.mp4", "--output-format", "json"},
+		{"one-more-ffmpeg", "capabilities", "check-args", "--", "ffmpeg", "-i", "in.mp4", "--output-format=json"},
+		{"one-more-ffmpeg", "capabilities", "inspect", "--", "-vf", "scale=640:360", "--detail", "full"},
+		{"one-more-ffmpeg", "capabilities", "common-args", "--", "-crf", "--where", "name == 'crf'"},
+	}
+	for _, argv := range cases {
+		stdout, stderr, code := runCLICapture(t, argv)
+		require.Equal(t, 2, code, "argv=%v stdout=%s stderr=%s", argv, stdout, stderr)
+		require.Contains(t, stdout+stderr, "OMF-E7001", "argv=%v", argv)
+	}
+
+	// Single-dash FFmpeg flags and quoted command strings after `--` must NOT trigger false positives.
+	fake := testutil.NewFakeFFmpeg(t)
+	for _, pair := range fake.CapabilityEnv() {
+		k, v := splitEnvPair(pair)
+		t.Setenv(k, v)
+	}
+	stdout, stderr, code := runCLICapture(t, []string{
+		"one-more-ffmpeg", "capabilities", "check-args",
+		"--dir", fake.Dir, "--no-cache", "--static-only", "--output-format", "json", "--detail", "compact",
+		"--", "ffmpeg -i in.mp4 -c:v libx264 out.mp4",
+	})
+	require.Equal(t, 0, code, "stdout=%s stderr=%s", stdout, stderr)
+}
+
 func runCLICapture(t *testing.T, args []string) (string, string, int) {
 	t.Helper()
 	var stdout, stderr stringsBuilderWrapper

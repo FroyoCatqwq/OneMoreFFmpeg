@@ -270,7 +270,7 @@ func (c *Client) Hardware(ctx context.Context, p SimpleQueryParams) (*ExecResult
 }
 
 // Detect invokes /omf.v2.Service/Detect.
-func (c *Client) Detect(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+func (c *Client) Detect(ctx context.Context, p DetectParams) (*ExecResult, error) {
 	var res ExecResult
 	if err := c.callUnary(ctx, SpecDetect, &p, &res); err != nil {
 		return nil, err

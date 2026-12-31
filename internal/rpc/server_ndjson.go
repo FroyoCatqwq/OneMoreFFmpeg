@@ -150,7 +150,6 @@ func (s *Server) dispatchRawNDJSON(ctx context.Context, path string, trimmed []b
 
 	case rpcclient.SpecVersion.Procedure,
 		rpcclient.SpecHardware.Procedure,
-		rpcclient.SpecDetect.Procedure,
 		rpcclient.SpecDoctor.Procedure:
 		var p SimpleQueryParams
 		if err := decodeOptionalJSON(trimmed, &p); err != nil {
@@ -159,6 +158,15 @@ func (s *Server) dispatchRawNDJSON(ctx context.Context, path string, trimmed []b
 		p.OutputFormat = "ndjson"
 		cmdName := strings.ToLower(strings.TrimPrefix(path, rpcclient.ServicePrefix))
 		res, err := s.invokeSimpleQuery(ctx, cmdName, p)
+		return emitExecResultOrErr(res, err, sendFrame)
+
+	case rpcclient.SpecDetect.Procedure:
+		var p DetectParams
+		if err := decodeOptionalJSON(trimmed, &p); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		p.OutputFormat = "ndjson"
+		res, err := s.invokeDetect(ctx, p)
 		return emitExecResultOrErr(res, err, sendFrame)
 
 	case rpcclient.SpecValidate.Procedure:

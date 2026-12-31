@@ -163,7 +163,8 @@ func TestDetectFindsThreeLevelManagedAppsDir(t *testing.T) {
 	opts := appdetect.DefaultOptions()
 	opts.NoPath = true
 	opts.NoEnv = true
-	opts.NoCommon = false
+	opts.NoCommon = true
+	opts.NoManaged = false
 	opts.NoValidate = true
 
 	result, err := appdetect.New().Detect(t.Context(), opts)
@@ -171,6 +172,8 @@ func TestDetectFindsThreeLevelManagedAppsDir(t *testing.T) {
 	found := false
 	for _, inst := range result.Installations {
 		if normalizeTestPath(inst.RootDir) == normalizeTestPath(fake.Dir) {
+			require.Contains(t, inst.Sources, "managed")
+			require.NotContains(t, inst.Sources, "common_dir")
 			found = true
 			break
 		}

@@ -66,6 +66,9 @@ func parseDetectOptionsInChain(cmd *urfave.Command, enforceTimeoutBudget bool) (
 	opts.NoPath = boolFlagInChain(cmd, "no-path")
 	opts.NoEnv = boolFlagInChain(cmd, "no-env")
 	opts.NoCommon = boolFlagInChain(cmd, "no-common")
+	opts.NoManaged = boolFlagInChain(cmd, "no-managed")
+	opts.Isolated = boolFlagInChain(cmd, "isolated")
+	opts.IsolatedExplicit = isFlagSetInChain(cmd, "isolated")
 	opts.NoValidate = boolFlagInChain(cmd, "no-validate")
 	opts.NoCache = boolFlagInChain(cmd, "no-cache")
 

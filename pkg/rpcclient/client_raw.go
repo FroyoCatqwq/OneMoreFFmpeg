@@ -58,8 +58,10 @@ func newRequestTarget(spec connect.Spec) any {
 		return &PingRequest{}
 	case SpecMethods.Procedure:
 		return &MethodsRequest{}
-	case SpecVersion.Procedure, SpecHardware.Procedure, SpecDetect.Procedure, SpecDoctor.Procedure:
+	case SpecVersion.Procedure, SpecHardware.Procedure, SpecDoctor.Procedure:
 		return &SimpleQueryParams{}
+	case SpecDetect.Procedure:
+		return &DetectParams{}
 	case SpecValidate.Procedure:
 		return &ValidateParams{}
 	case SpecCapabilitiesList.Procedure:

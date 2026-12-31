@@ -38,6 +38,24 @@ func (d DefaultTarget) IsZero() bool {
 	return n.InstallationID == "" && n.Dir == "" && n.FFmpegPath == "" && !n.FromEnv
 }
 
+// Kind returns a path-free classification of the configured default target:
+// "installation_id", "dir", "ffmpeg", "from_env", or "".
+func (d DefaultTarget) Kind() string {
+	n := d.Normalize()
+	switch {
+	case n.InstallationID != "":
+		return "installation_id"
+	case n.Dir != "":
+		return "dir"
+	case n.FFmpegPath != "":
+		return "ffmpeg"
+	case n.FromEnv:
+		return "from_env"
+	default:
+		return ""
+	}
+}
+
 // Validate checks mutual exclusion and rejects control characters.
 func (d DefaultTarget) Validate() error {
 	n := d.Normalize()
@@ -116,11 +134,15 @@ func resolveDefaultTargetFromEnv(dataRoot string, environ []string) TargetSpec {
 	if environ == nil {
 		environ = os.Environ()
 	}
-	if dir := lookupEnvFromSlice(environ, "ONE_MORE_FFMPEG_DIR"); dir != "" {
-		return TargetSpec{Dir: dir}
-	}
-	if dir := lookupEnvFromSlice(environ, "FFMPEG_DIR"); dir != "" {
-		return TargetSpec{Dir: dir}
+	isolatedRaw := lookupEnvFromSlice(environ, "OMF_ISOLATED")
+	isolated := isolatedRaw == "1" || strings.EqualFold(isolatedRaw, "true")
+	if !isolated {
+		if dir := lookupEnvFromSlice(environ, "ONE_MORE_FFMPEG_DIR"); dir != "" {
+			return TargetSpec{Dir: dir}
+		}
+		if dir := lookupEnvFromSlice(environ, "FFMPEG_DIR"); dir != "" {
+			return TargetSpec{Dir: dir}
+		}
 	}
 	root := strings.TrimSpace(dataRoot)
 	if root == "" {

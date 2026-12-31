@@ -198,6 +198,8 @@ func DiscoverySourceFlags() FlagGroup {
 				&urfave.BoolFlag{Name: "no-path", Usage: "skip PATH discovery"},
 				&urfave.BoolFlag{Name: "no-env", Usage: "skip environment variable discovery"},
 				&urfave.BoolFlag{Name: "no-common", Usage: "skip common directory discovery"},
+				&urfave.BoolFlag{Name: "no-managed", Usage: "skip OneMoreFFmpeg managed installation discovery"},
+				&urfave.BoolFlag{Name: "isolated", Usage: "portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1)"},
 			}
 		},
 	}

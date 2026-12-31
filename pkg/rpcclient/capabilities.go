@@ -11,21 +11,23 @@ import (
 // exported methods. Callers can inspect it to adapt gracefully across OMF
 // versions without hardcoding version numbers.
 type ServerCapabilities struct {
-	Version             string
-	Protocol            string
-	Endpoint            string
-	HTTPURL             string
-	MCPURL              string
-	MCPMode             string
-	HTTPProtocol        string
-	SIMDBaseline        string
-	H2CUpgrade          bool
-	AuthRequired        bool
-	Protocols           []string
-	DeprecatedProtocols []string
-	Codecs              []string
-	Features            []string
-	Methods             []MethodInfo
+	Version                 string
+	Protocol                string
+	Endpoint                string
+	HTTPURL                 string
+	MCPURL                  string
+	MCPMode                 string
+	HTTPProtocol            string
+	SIMDBaseline            string
+	H2CUpgrade              bool
+	AuthRequired            bool
+	DefaultTargetConfigured bool
+	DefaultTargetKind       string
+	Protocols               []string
+	DeprecatedProtocols     []string
+	Codecs                  []string
+	Features                []string
+	Methods                 []MethodInfo
 
 	methodSet  map[string]struct{}
 	featureSet map[string]struct{}
@@ -145,6 +147,8 @@ func buildServerCapabilities(ping *PingResult, methods []MethodInfo) *ServerCapa
 		caps.SIMDBaseline = ping.SIMDBaseline
 		caps.H2CUpgrade = ping.H2CUpgrade
 		caps.AuthRequired = ping.AuthRequired
+		caps.DefaultTargetConfigured = ping.DefaultTargetConfigured
+		caps.DefaultTargetKind = ping.DefaultTargetKind
 		caps.Protocols = slices.Clone(ping.Protocols)
 		caps.DeprecatedProtocols = slices.Clone(ping.DeprecatedProtocols)
 		caps.Codecs = slices.Clone(ping.Codecs)

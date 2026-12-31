@@ -68,7 +68,7 @@ DISCOVERY, CAPABILITIES & PREFLIGHT
   capabilities inspect <ffmpeg-expr...>   parse compound FFmpeg arguments & filter chains (alias: expr)
   capabilities batch [query...] [--list K] [--topic T] [--options S] [--common-args A] [--inspect E] [--all] [--fail-fast]
                                           execute multiple capability queries concurrently
-  capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--concurrency N]
+  capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--probe-subtitle auto|none|text|bitmap] [--concurrency N]
                                           validate full or partial FFmpeg commands concurrently (static + live dry-run [+ decode])
   hardware [--include-virtual] [--no-runtime-probe]
                                           probe host CPU/SIMD, memory, GPUs, and acceleration runtimes

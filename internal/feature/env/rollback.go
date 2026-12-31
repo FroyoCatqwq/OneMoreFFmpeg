@@ -57,7 +57,7 @@ func restoreShellRCBackupWithPrefix(details map[string]string, systemScope bool,
 	}
 	existed := details[prefix+"existed"] != "0"
 	mode := parseShellRCMode(details[prefix+"mode"])
-	return restoreShellRC(backup, profile, existed, mode)
+	return restoreShellRC(backup, profile, existed, mode, systemScope)
 }
 
 // RollbackOptions configures an env rollback transaction.
@@ -206,7 +206,7 @@ func RollbackWithOptions(ctx context.Context, opts RollbackOptions) (model.EnvSe
 		}
 		existed := record.Details[prefix+"existed"] != "0"
 		mode := parseShellRCMode(record.Details[prefix+"mode"])
-		if err := restoreShellRC(backup, profile, existed, mode); err != nil {
+		if err := restoreShellRC(backup, profile, existed, mode, systemScope); err != nil {
 			return model.EnvSetData{}, err
 		}
 		operations = append(operations, "restore shell rc ("+profile+")")

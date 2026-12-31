@@ -5,22 +5,23 @@ import "encoding/json/v2"
 // CapabilityListData is the data object of `capabilities --only <kind>` and
 // single-kind `capabilities <kind>` / `capabilities list <kind>` subcommands.
 type CapabilityListData struct {
-	Schema         string            `json:"schema"`
-	InstallationID string            `json:"installation_id"`
-	Fingerprint    string            `json:"fingerprint"`
-	Kind           string            `json:"kind"`
-	Entries        []CapabilityEntry `json:"entries"`
-	TotalEntries   int               `json:"total_entries,omitempty"`
-	HardwareCount  int               `json:"hardware_count,omitempty"`
-	CountOnly      bool              `json:"count_only,omitempty"`
-	Match          string            `json:"match,omitempty"`
-	MatchHints     []string          `json:"match_hints,omitempty"`
-	FlagsFilter    string            `json:"flags_filter,omitempty"`
-	Command        string            `json:"command"`
-	CommandLine    string            `json:"command_line,omitempty"`
-	DocsURL        string            `json:"docs_url,omitempty"`
-	CacheHit       bool              `json:"cache_hit,omitempty"`
-	Warnings       []Warning         `json:"warnings"`
+	Schema          string            `json:"schema"`
+	InstallationID  string            `json:"installation_id"`
+	Fingerprint     string            `json:"fingerprint"`
+	Kind            string            `json:"kind"`
+	Entries         []CapabilityEntry `json:"entries"`
+	TotalEntries    int               `json:"total_entries,omitempty"`
+	UnfilteredTotal int               `json:"unfiltered_total,omitempty"`
+	HardwareCount   int               `json:"hardware_count,omitempty"`
+	CountOnly       bool              `json:"count_only,omitempty"`
+	Match           string            `json:"match,omitempty"`
+	MatchHints      []string          `json:"match_hints,omitempty"`
+	FlagsFilter     string            `json:"flags_filter,omitempty"`
+	Command         string            `json:"command"`
+	CommandLine     string            `json:"command_line,omitempty"`
+	DocsURL         string            `json:"docs_url,omitempty"`
+	CacheHit        bool              `json:"cache_hit,omitempty"`
+	Warnings        []Warning         `json:"warnings"`
 
 	// rawStdout is the full FFmpeg stdout captured for this list. It is kept
 	// out of the public JSON contract and is only used by --raw human output.

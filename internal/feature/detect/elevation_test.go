@@ -34,6 +34,7 @@ func TestFullScanAllowedWhenElevated(t *testing.T) {
 	opts.NoPath = true
 	opts.NoEnv = true
 	opts.NoCommon = true
+	opts.NoManaged = true
 	opts.NoValidate = true
 	// With elevation the scan proceeds (may find nothing; must not be E6003).
 	_, err := elevatedDetector(true).Detect(t.Context(), opts)
@@ -53,6 +54,7 @@ func TestScopedScanDoesNotRequireElevation(t *testing.T) {
 	opts.NoPath = true
 	opts.NoEnv = true
 	opts.NoCommon = true
+	opts.NoManaged = true
 	opts.NoValidate = true
 	_, err := elevatedDetector(false).Detect(t.Context(), opts)
 	require.NoError(t, err, "explicit roots are a scoped scan, no elevation required")

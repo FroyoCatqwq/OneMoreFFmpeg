@@ -150,7 +150,15 @@ func findShellRCBlock(body string) (start, end int, ok bool) {
 	return start, afterStart + relEnd, true
 }
 
-func readShellRC(profile string) (hasBlock bool, body string, existed bool, mode os.FileMode, err error) {
+func ensureManagedDir(dir string, system bool) error {
+	if system {
+		// #nosec G301 -- system-wide FHS shell/bin directories (/etc/profile.d, /etc/fish/conf.d, /usr/local/bin) must remain 0755 so non-root users can traverse them
+		return os.MkdirAll(dir, 0o755)
+	}
+	return os.MkdirAll(dir, 0o750)
+}
+
+func readShellRC(profile string, allowUnreadable bool) (hasBlock bool, body string, existed bool, mode os.FileMode, err error) {
 	mode = 0o644
 	info, statErr := os.Stat(profile)
 	if statErr == nil {
@@ -159,11 +167,17 @@ func readShellRC(profile string) (hasBlock bool, body string, existed bool, mode
 			mode = perm
 		}
 	} else if !errors.Is(statErr, os.ErrNotExist) {
+		if allowUnreadable && errors.Is(statErr, os.ErrPermission) {
+			return false, "", false, mode, nil
+		}
 		return false, "", false, mode, apperrors.New(apperrors.E5009, "shell rc cannot be inspected").WithCause(statErr.Error())
 	}
 	// #nosec G304 -- reads user shell RC profile before updating managed PATH block
 	raw, readErr := os.ReadFile(profile)
 	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		if allowUnreadable && errors.Is(readErr, os.ErrPermission) {
+			return false, "", existed, mode, nil
+		}
 		return false, "", existed, mode, apperrors.New(apperrors.E5009, "shell rc cannot be read").WithCause(readErr.Error())
 	}
 	_, _, found := findShellRCBlock(string(raw))
@@ -244,7 +258,7 @@ func parseShellRCMode(raw string) os.FileMode {
 	return os.FileMode(parsed) & 0o777
 }
 
-func updateShellRCWithPrefix(profile, body, desired, journalDir string, details map[string]string, prefix string) error {
+func updateShellRCWithPrefix(profile, body, desired, journalDir string, details map[string]string, prefix string, system bool) error {
 	if err := os.MkdirAll(journalDir, 0o750); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc backup directory cannot be created").WithCause(err.Error())
 	}
@@ -275,7 +289,7 @@ func updateShellRCWithPrefix(profile, body, desired, journalDir string, details 
 		}
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(profile), 0o750); err != nil {
+	if err := ensureManagedDir(filepath.Dir(profile), system); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc directory cannot be created").WithCause(err.Error())
 	}
 	mode := parseShellRCMode(details[prefix+"mode"])
@@ -285,7 +299,7 @@ func updateShellRCWithPrefix(profile, body, desired, journalDir string, details 
 	return nil
 }
 
-func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) error {
+func restoreShellRC(backup, profile string, existed bool, mode os.FileMode, system bool) error {
 	if !existed {
 		if err := os.Remove(profile); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return apperrors.New(apperrors.E5009, "shell rc cannot be removed").WithCause(err.Error())
@@ -300,7 +314,7 @@ func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) erro
 	if mode == 0 {
 		mode = 0o644
 	}
-	if err := os.MkdirAll(filepath.Dir(profile), 0o750); err != nil {
+	if err := ensureManagedDir(filepath.Dir(profile), system); err != nil {
 		return apperrors.New(apperrors.E5009, "shell rc directory cannot be created").WithCause(err.Error())
 	}
 	return writeFileAtomic(profile, content, mode)
@@ -308,9 +322,9 @@ func restoreShellRC(backup, profile string, existed bool, mode os.FileMode) erro
 
 // --- shim files -----------------------------------------------------------
 
-func writeShim(path, target string) error {
+func writeShim(path, target string, system bool) error {
 	body := "#!/bin/sh\n" + shimMarker + "\nexec " + shellQuote(target) + " \"$@\"\n"
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+	if err := ensureManagedDir(filepath.Dir(path), system); err != nil {
 		return apperrors.New(apperrors.E6002, "shim directory cannot be created").WithCause(err.Error())
 	}
 	return writeFileAtomic(path, []byte(body), 0o755)

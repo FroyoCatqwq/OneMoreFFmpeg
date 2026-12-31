@@ -35,8 +35,6 @@ func appendTargetCLIArgs(args []string, instID, dir, ffmpeg string) []string {
 func validateTargetAndQueryFields(instID, dir, ffmpeg, detail, where, cursor, outFmt string) error {
 	for _, pair := range [][2]string{
 		{"installation_id", instID},
-		{"dir", dir},
-		{"ffmpeg", ffmpeg},
 		{"detail", detail},
 		{"cursor", cursor},
 		{"output_format", outFmt},
@@ -44,6 +42,12 @@ func validateTargetAndQueryFields(instID, dir, ffmpeg, detail, where, cursor, ou
 		if err := validateControlFree(pair[0], pair[1], maxRPCParamStrLen); err != nil {
 			return err
 		}
+	}
+	if err := validateRPCLocalPath("dir", dir); err != nil {
+		return err
+	}
+	if err := validateRPCLocalPath("ffmpeg", ffmpeg); err != nil {
+		return err
 	}
 	return validateControlFree("where", where, maxRPCWhereExprLen)
 }

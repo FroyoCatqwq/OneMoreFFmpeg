@@ -96,23 +96,25 @@ func (e Endpoint) DeprecationNotice() string {
 
 // ReadyInfo is written atomically to --ready-file once the server listener is ready.
 type ReadyInfo struct {
-	Protocol            string        `json:"protocol"`
-	Version             string        `json:"version"`
-	Transport           TransportKind `json:"transport"`
-	Endpoint            string        `json:"endpoint"`
-	HTTPURL             string        `json:"http_url,omitempty"`
-	MCPURL              string        `json:"mcp_url,omitempty"`
-	MCPMode             string        `json:"mcp_mode,omitempty"`
-	Protocols           []string      `json:"protocols,omitempty"`
-	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
-	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
-	Codecs              []string      `json:"codecs,omitempty"`
-	Features            []string      `json:"features,omitempty"`
-	SIMDBaseline        string        `json:"simd_baseline,omitempty"`
-	AuthRequired        bool          `json:"auth_required,omitempty"`
-	TLSFingerprint      string        `json:"tls_sha256,omitempty"`
-	PID                 int           `json:"pid"`
-	StartedAt           string        `json:"started_at"`
+	Protocol                string        `json:"protocol"`
+	Version                 string        `json:"version"`
+	Transport               TransportKind `json:"transport"`
+	Endpoint                string        `json:"endpoint"`
+	HTTPURL                 string        `json:"http_url,omitempty"`
+	MCPURL                  string        `json:"mcp_url,omitempty"`
+	MCPMode                 string        `json:"mcp_mode,omitempty"`
+	Protocols               []string      `json:"protocols,omitempty"`
+	DeprecatedProtocols     []string      `json:"deprecated_protocols,omitempty"`
+	H2CUpgrade              bool          `json:"h2c_upgrade,omitempty"`
+	Codecs                  []string      `json:"codecs,omitempty"`
+	Features                []string      `json:"features,omitempty"`
+	SIMDBaseline            string        `json:"simd_baseline,omitempty"`
+	AuthRequired            bool          `json:"auth_required,omitempty"`
+	DefaultTargetConfigured bool          `json:"default_target_configured,omitempty"`
+	DefaultTargetKind       string        `json:"default_target_kind,omitempty"`
+	TLSFingerprint          string        `json:"tls_sha256,omitempty"`
+	PID                     int           `json:"pid"`
+	StartedAt               string        `json:"started_at"`
 }
 
 // IsMCPOnly reports whether this server runs in pure read-only MCP Streamable
@@ -126,24 +128,26 @@ type PingRequest struct{}
 
 // PingResult is returned by /omf.v2.Service/Ping and GET /healthz.
 type PingResult struct {
-	OK                  bool          `json:"ok"`
-	Status              string        `json:"status"`
-	Protocol            string        `json:"protocol"`
-	Version             string        `json:"version"`
-	Transport           TransportKind `json:"transport"`
-	Endpoint            string        `json:"endpoint"`
-	HTTPURL             string        `json:"http_url,omitempty"`
-	MCPURL              string        `json:"mcp_url,omitempty"`
-	MCPMode             string        `json:"mcp_mode,omitempty"`
-	Protocols           []string      `json:"protocols,omitempty"`
-	DeprecatedProtocols []string      `json:"deprecated_protocols,omitempty"`
-	H2CUpgrade          bool          `json:"h2c_upgrade,omitempty"`
-	Codecs              []string      `json:"codecs,omitempty"`
-	Features            []string      `json:"features,omitempty"`
-	SIMDBaseline        string        `json:"simd_baseline,omitempty"`
-	AuthRequired        bool          `json:"auth_required,omitempty"`
-	HTTPProtocol        string        `json:"http_protocol,omitempty"`
-	ServerTime          string        `json:"server_time"`
+	OK                      bool          `json:"ok"`
+	Status                  string        `json:"status"`
+	Protocol                string        `json:"protocol"`
+	Version                 string        `json:"version"`
+	Transport               TransportKind `json:"transport"`
+	Endpoint                string        `json:"endpoint"`
+	HTTPURL                 string        `json:"http_url,omitempty"`
+	MCPURL                  string        `json:"mcp_url,omitempty"`
+	MCPMode                 string        `json:"mcp_mode,omitempty"`
+	Protocols               []string      `json:"protocols,omitempty"`
+	DeprecatedProtocols     []string      `json:"deprecated_protocols,omitempty"`
+	H2CUpgrade              bool          `json:"h2c_upgrade,omitempty"`
+	Codecs                  []string      `json:"codecs,omitempty"`
+	Features                []string      `json:"features,omitempty"`
+	SIMDBaseline            string        `json:"simd_baseline,omitempty"`
+	AuthRequired            bool          `json:"auth_required,omitempty"`
+	DefaultTargetConfigured bool          `json:"default_target_configured,omitempty"`
+	DefaultTargetKind       string        `json:"default_target_kind,omitempty"`
+	HTTPProtocol            string        `json:"http_protocol,omitempty"`
+	ServerTime              string        `json:"server_time"`
 }
 
 // IsMCPOnly reports whether the probed server runs in pure read-only MCP
@@ -215,7 +219,7 @@ type CapabilitiesListParams struct {
 	NoCache        bool   `json:"no_cache,omitempty"`
 }
 
-// SimpleQueryParams are parameters for Version, Hardware, Detect, and Doctor procedures.
+// SimpleQueryParams are parameters for Version, Hardware, and Doctor procedures.
 type SimpleQueryParams struct {
 	OutputFormat     string `json:"output_format,omitempty"` // "json" (default) or experimental "ndjson"
 	Detail           string `json:"detail,omitempty"`
@@ -225,7 +229,6 @@ type SimpleQueryParams struct {
 	NoCache          bool   `json:"no_cache,omitempty"`
 	IncludeVirtual   bool   `json:"include_virtual,omitempty"`    // Hardware: include virtual/software GPUs
 	SkipRuntimeProbe bool   `json:"skip_runtime_probe,omitempty"` // Hardware: skip NVML/CUDA/VAAPI/Vulkan probes
-	NoValidate       bool   `json:"no_validate,omitempty"`        // Detect: skip validation probes
 	Strict           bool   `json:"strict,omitempty"`             // Doctor: return OMF-E6006 when unhealthy
 }
 
@@ -306,7 +309,7 @@ type TypedCaller interface {
 	StreamRawNDJSON(ctx context.Context, method string, params any) iter.Seq2[[]byte, error]
 	Version(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
 	Hardware(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
-	Detect(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
+	Detect(ctx context.Context, p DetectParams) (*ExecResult, error)
 	Doctor(ctx context.Context, p SimpleQueryParams) (*ExecResult, error)
 	Validate(ctx context.Context, p ValidateParams) (*ExecResult, error)
 	CapabilitiesList(ctx context.Context, p CapabilitiesListParams) (*ExecResult, error)

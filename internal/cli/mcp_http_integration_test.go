@@ -305,7 +305,65 @@ func TestCLIServeKeepsMCPOffByDefault(t *testing.T) {
 	require.NoError(t, err)
 	_ = resp.Body.Close()
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode, "serve must keep /mcp disabled by default")
+	assert.NotContains(t, ready.Features, "mcp-header-target", "pure Connect-RPC serve must not advertise mcp-header-target")
 
 	cancel()
 	assert.Equal(t, 0, <-exitCh)
+}
+
+func TestCLIMCPServeDefaultTargetObservabilityAndHeaderCORS(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("HTTP listener is Linux/Windows only")
+	}
+	stub := enginetest.NewStub()
+	readyPath := filepath.Join(t.TempDir(), "mcp-dt-ready.json")
+	var stderr bytes.Buffer
+
+	runCtx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	exitCh := make(chan int, 1)
+	go func() {
+		exitCh <- appcli.Run(runCtx, appcli.RunOptions{
+			Args: []string{
+				"one-more-ffmpeg", "mcp", "serve",
+				"--listen", "http://127.0.0.1:0",
+				"--insecure-http",
+				"--default-ffmpeg", "/opt/demo/ffmpeg",
+				"--ready-file", readyPath,
+			},
+			Stderr: &stderr,
+			Engine: stub,
+		})
+	}()
+
+	ready, err := waitReady(t, readyPath)
+	require.NoError(t, err, "stderr=%s", stderr.String())
+	assert.True(t, ready.DefaultTargetConfigured)
+	assert.Equal(t, "ffmpeg", ready.DefaultTargetKind)
+	assert.Contains(t, ready.Features, "mcp-header-target")
+
+	hResp, err := http.Get(ready.HTTPURL + "/healthz")
+	require.NoError(t, err)
+	var ping rpcclient.PingResult
+	require.NoError(t, json.NewDecoder(hResp.Body).Decode(&ping))
+	_ = hResp.Body.Close()
+	assert.True(t, ping.DefaultTargetConfigured)
+	assert.Equal(t, "ffmpeg", ping.DefaultTargetKind)
+	assert.Contains(t, ping.Features, "mcp-header-target")
+
+	optReq, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, ready.MCPURL, nil)
+	require.NoError(t, err)
+	optResp, err := http.DefaultClient.Do(optReq)
+	require.NoError(t, err)
+	_ = optResp.Body.Close()
+	allowHeaders := optResp.Header.Get("Access-Control-Allow-Headers")
+	assert.Contains(t, allowHeaders, "X-OMF-Default-FFmpeg")
+	assert.Contains(t, allowHeaders, "X-OMF-Default-Dir")
+	assert.Contains(t, allowHeaders, "X-OMF-Default-Installation-Id")
+
+	cancel()
+	assert.Equal(t, 0, <-exitCh)
+	assert.Contains(t, stderr.String(), "default_target=ffmpeg")
+	assert.Contains(t, stderr.String(), "allowed_hosts=loopback-only")
 }

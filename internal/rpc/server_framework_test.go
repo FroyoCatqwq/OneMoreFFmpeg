@@ -195,7 +195,7 @@ func TestRPCFrameworkDownstreamSimulation(t *testing.T) {
 
 		_, err = cl.Hardware(t.Context(), rpcclient.SimpleQueryParams{IncludeVirtual: true, SkipRuntimeProbe: true})
 		require.NoError(t, err, codec)
-		_, err = cl.Detect(t.Context(), rpcclient.SimpleQueryParams{NoValidate: true})
+		_, err = cl.Detect(t.Context(), rpcclient.DetectParams{NoValidate: true})
 		require.NoError(t, err, codec)
 		_, err = cl.Doctor(t.Context(), rpcclient.SimpleQueryParams{Strict: true})
 		require.NoError(t, err, codec)

@@ -154,6 +154,12 @@ var StaticFlagValues = map[string][][2]string{
 		{"dvdsub", "DVD VobSub (dvdsub) bitmap subtitle fixture"},
 		{"dvbsub", "DVB (dvbsub) bitmap subtitle fixture"},
 	},
+	"--probe-subtitle": {
+		{"auto", "auto-select synthetic subtitle profile from command (default)"},
+		{"none", "synthesize video + audio only without subtitle track"},
+		{"text", "include synthetic SubRip (.srt) text subtitle track"},
+		{"bitmap", "include synthetic Blu-ray PGS (.sup) bitmap subtitle track"},
+	},
 	"--chunk-size-mib": {
 		{"1", "1 MiB chunked read size"},
 		{"4", "4 MiB chunked read size (default)"},

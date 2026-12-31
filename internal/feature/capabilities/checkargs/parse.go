@@ -26,6 +26,16 @@ func IsFFmpegFlagToken(tok string) bool {
 	return err != nil
 }
 
+// isNegativeMapValue reports whether tok is a negative FFmpeg `-map` stream or
+// filter-pad exclusion such as `-0:a`, `-0:s?`, or `-[pad]`.
+func isNegativeMapValue(baseFlag, tok string) bool {
+	if !strings.EqualFold(baseFlag, "-map") || !strings.HasPrefix(tok, "-") || len(tok) < 2 {
+		return false
+	}
+	next := tok[1]
+	return (next >= '0' && next <= '9') || next == '['
+}
+
 // ParseCommand parses tokenized FFmpeg CLI arguments into global, input, and
 // output sections.
 func ParseCommand(raw string, hadBinary bool, tokens []string) *ParsedCommand {
@@ -102,7 +112,8 @@ func ParseCommand(raw string, hadBinary bool, tokens []string) *ParsedCommand {
 		} else {
 			base := splitFlagBase(flagTok)
 			i++
-			if !KnownNoValueFlags[strings.ToLower(base)] && i < len(tokens) && !IsFFmpegFlagToken(tokens[i]) {
+			if !KnownNoValueFlags[strings.ToLower(base)] && i < len(tokens) &&
+				(!IsFFmpegFlagToken(tokens[i]) || isNegativeMapValue(base, tokens[i])) {
 				val, hasVal, valIdx = tokens[i], true, i
 				i++
 			}

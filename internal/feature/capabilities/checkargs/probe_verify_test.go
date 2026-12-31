@@ -166,7 +166,9 @@ func TestRunLiveProbeVerifyDecode(t *testing.T) {
 		parsed := ParseCommand("ffmpeg -i in.mp4 -c:v libx264 out.mp4", hadBinary, tokens)
 
 		runner := ffexec.Runner{Timeout: 5 * time.Second}
-		outcome := runLiveProbe(context.Background(), runner, fake.FFmpegPath, 5*time.Second, true, parsed, nil)
+		outcome := runLiveProbe(context.Background(), liveProbeRequest{
+			runner: runner, ffmpeg: fake.FFmpegPath, timeout: 5 * time.Second, verifyDecode: true, parsed: parsed,
+		})
 		require.Equal(t, "passed", outcome.Status)
 		require.Equal(t, "passed", outcome.DecodeStatus)
 		require.NotEmpty(t, outcome.DecodeCommand)
@@ -185,7 +187,9 @@ func TestRunLiveProbeVerifyDecode(t *testing.T) {
 				"OMF_FAKE_FAIL_CONTAINS=-xerror -i=rawvideo Invalid buffer size",
 			},
 		}
-		outcome := runLiveProbe(context.Background(), runner, fake.FFmpegPath, 5*time.Second, true, parsed, nil)
+		outcome := runLiveProbe(context.Background(), liveProbeRequest{
+			runner: runner, ffmpeg: fake.FFmpegPath, timeout: 5 * time.Second, verifyDecode: true, parsed: parsed,
+		})
 		require.Equal(t, "failed", outcome.Status)
 		require.Equal(t, "failed", outcome.DecodeStatus)
 		require.NotEmpty(t, outcome.DecodeCommand)
@@ -204,7 +208,9 @@ func TestRunLiveProbeVerifyDecode(t *testing.T) {
 		parsed := ParseCommand("-c:v libx264 -f null", hadBinary, tokens)
 
 		runner := ffexec.Runner{Timeout: 5 * time.Second}
-		outcome := runLiveProbe(context.Background(), runner, fake.FFmpegPath, 5*time.Second, true, parsed, nil)
+		outcome := runLiveProbe(context.Background(), liveProbeRequest{
+			runner: runner, ffmpeg: fake.FFmpegPath, timeout: 5 * time.Second, verifyDecode: true, parsed: parsed,
+		})
 		require.Equal(t, "passed", outcome.Status)
 		require.Equal(t, "skipped", outcome.DecodeStatus)
 	})

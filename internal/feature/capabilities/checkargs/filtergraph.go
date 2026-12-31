@@ -12,9 +12,14 @@ func analyzeFiltergraphArg(
 	ctx context.Context,
 	backend Backend,
 	cat *catalog,
+	flagName string,
 	graph string,
 ) ([]model.CheckArgsDiagnostic, string, bool, bool) {
-	inspectData, err := backend.InspectExpression(ctx, []string{"-vf", graph})
+	inspectFlag := "-vf"
+	if strings.TrimSpace(flagName) != "" {
+		inspectFlag = flagName
+	}
+	inspectData, err := backend.InspectExpression(ctx, []string{inspectFlag, graph})
 	if err != nil {
 		return []model.CheckArgsDiagnostic{{
 			Severity:   "error",

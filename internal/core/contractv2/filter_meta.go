@@ -185,10 +185,11 @@ func capabilitiesWhereFieldGuide(sub string) (WhereGuide, bool) {
 		}, true
 	case "check-args", "check_args":
 		return WhereGuide{
-			Fields: []string{"index", "command", "valid", "static_valid", "probe_status", "decode_status", "mode", "probe_duration_ms", "decode_duration_ms"},
+			Fields: []string{"index", "command", "valid", "static_valid", "probe_status", "probe_input_mode", "decode_status", "mode", "probe_duration_ms", "decode_duration_ms"},
 			Examples: []string{
 				`valid == false`,
 				`probe_status == 'failed'`,
+				`probe_input_mode == 'synthetic'`,
 				`decode_status == 'failed'`,
 				`command contains 'libx264'`,
 				`probe_duration_ms > 0`,
@@ -199,6 +200,7 @@ func capabilitiesWhereFieldGuide(sub string) (WhereGuide, bool) {
 				"valid":              false,
 				"static_valid":       false,
 				"probe_status":       "",
+				"probe_input_mode":   "",
 				"decode_status":      "",
 				"mode":               "",
 				"probe_duration_ms":  int64(0),

@@ -74,10 +74,10 @@ func projectSliceSingle[In, Out any](
 	projector func(In, DetailLevel) Out,
 	q ProjectionQuery,
 	fallbackDoc func() (any, error),
-	buildView func([]Out) any,
+	buildView func([]Out, int) any,
 ) (string, any, string, error) {
 	if q.Where != nil {
-		items, nextCursor, _, compiled, itemEnv, err := FilterDynamicSlice(
+		items, nextCursor, totalMatched, compiled, itemEnv, err := FilterDynamicSlice(
 			rawItems, q.Detail, projector, q.ItemDefaults, q.Where, q.Limit, q.Cursor,
 		)
 		if !compiled {
@@ -91,14 +91,14 @@ func projectSliceSingle[In, Out any](
 		if err != nil {
 			return "", nil, "", wrapItemWhereErr(err, q.Detail, itemEnv)
 		}
-		return schema, buildView(items), nextCursor, nil
+		return schema, buildView(items, totalMatched), nextCursor, nil
 	}
 	if q.Limit > 0 || q.Cursor != "" {
-		items, nextCursor, _, err := FilterAndPaginate(rawItems, q.Detail, projector, nil, q.Limit, q.Cursor)
+		items, nextCursor, totalMatched, err := FilterAndPaginate(rawItems, q.Detail, projector, nil, q.Limit, q.Cursor)
 		if err != nil {
 			return "", nil, "", err
 		}
-		return schema, buildView(items), nextCursor, nil
+		return schema, buildView(items, totalMatched), nextCursor, nil
 	}
 	baseDoc, baseErr := fallbackDoc()
 	return schema, baseDoc, "", baseErr
@@ -148,7 +148,7 @@ func projectPreflightSingle(typed model.PreflightData, q ProjectionQuery) (strin
 		return projectSliceSingle(
 			SchemaPreflight, typed.FormatProbes, ProjectPreflightFormatProbe, q,
 			func() (any, error) { return view, nil },
-			func(probes []PreflightFormatProbeView) any {
+			func(probes []PreflightFormatProbeView, _ int) any {
 				v := view
 				v.FormatProbes = probes
 				return v
@@ -158,7 +158,7 @@ func projectPreflightSingle(typed model.PreflightData, q ProjectionQuery) (strin
 	schema, projected, nextCursor, err := projectSliceSingle(
 		SchemaPreflight, typed.Checks, ProjectPreflightCheck, q,
 		func() (any, error) { return view, nil },
-		func(checks []PreflightCheckView) any {
+		func(checks []PreflightCheckView, _ int) any {
 			v := view
 			v.Checks = checks
 			return v
@@ -181,6 +181,53 @@ func projectPreflightSingle(typed model.PreflightData, q ProjectionQuery) (strin
 		pfView.FormatProbes = probes
 	}
 	return schema, pfView, nextCursor, nil
+}
+
+func projectCheckArgsSingle(typed model.CapabilityCheckArgsData, q ProjectionQuery) (string, any, string, error) {
+	view := ProjectCapabilityCheckArgs(typed, q.Detail)
+	if q.Where != nil {
+		matched, _, totalMatched, compiled, itemEnv, err := FilterDynamicSlice(
+			typed.Results, q.Detail, ProjectCheckArgsResult, q.ItemDefaults, q.Where, 0, "",
+		)
+		if !compiled {
+			doc, docErr := evalDocumentFallback(view, q.Detail, q.Where, itemEnv, err)
+			return SchemaCapabilities, doc, "", docErr
+		}
+		if err != nil {
+			return "", nil, "", wrapItemWhereErr(err, q.Detail, itemEnv)
+		}
+		validCount := 0
+		for _, r := range matched {
+			if r.Valid {
+				validCount++
+			}
+		}
+		paged, nextCursor, pageErr := paginateSlice(matched, q.Limit, q.Cursor)
+		if pageErr != nil {
+			return "", nil, "", pageErr
+		}
+		v := view
+		v.Results = paged
+		v.Total = totalMatched
+		v.Valid = validCount
+		v.Invalid = totalMatched - validCount
+		v.NextCursor = nextCursor
+		return SchemaCapabilities, v, nextCursor, nil
+	}
+	if q.Limit > 0 || q.Cursor != "" {
+		items, nextCursor, totalMatched, err := FilterAndPaginate(
+			typed.Results, q.Detail, ProjectCheckArgsResult, nil, q.Limit, q.Cursor,
+		)
+		if err != nil {
+			return "", nil, "", err
+		}
+		v := view
+		v.Results = items
+		v.Total = totalMatched
+		v.NextCursor = nextCursor
+		return SchemaCapabilities, v, nextCursor, nil
+	}
+	return SchemaCapabilities, view, "", nil
 }
 
 // ProjectSingleData projects, filters, and paginates a domain model payload into
@@ -210,7 +257,7 @@ func ProjectSingleData(
 		view := ProjectDetect(typed, detail)
 		return projectSliceSingle(SchemaDetect, typed.Installations, ProjectInstallation, q,
 			func() (any, error) { return view, nil },
-			func(items []InstallationView) any {
+			func(items []InstallationView, _ int) any {
 				v := view
 				v.Installations = items
 				v.Count = len(items)
@@ -223,7 +270,7 @@ func ProjectSingleData(
 		view := ProjectHardware(typed, detail)
 		return projectSliceSingle(SchemaHardware, typed.GPUs, ProjectGPU, q,
 			func() (any, error) { return view, nil },
-			func(items []GPUView) any {
+			func(items []GPUView, _ int) any {
 				v := view
 				v.GPUs = items
 				return v
@@ -245,10 +292,12 @@ func ProjectSingleData(
 		records := ConvertCapabilityEntries(typed.Kind, typed.Entries)
 		schema, projected, nextCursor, err := projectSliceSingle(SchemaCapabilities, records, ProjectCapability, q,
 			func() (any, error) { return baseView, nil },
-			func(items []CapabilityView) any {
+			func(items []CapabilityView, totalMatched int) any {
 				v := baseView
 				v.Items = items
 				v.Count = len(items)
+				v.Total = totalMatched
+				v.TotalUnfiltered = capabilityListUnfilteredTotal(typed, totalMatched, true)
 				return v
 			},
 		)
@@ -291,7 +340,7 @@ func ProjectSingleData(
 				baseItems, _, _, err := FilterAndPaginate(typed.Providers, detail, ProjectProviderSummary, nil, 0, "")
 				return ProviderListView{Count: len(baseItems), Providers: baseItems}, err
 			},
-			func(items []ProviderSummaryView) any {
+			func(items []ProviderSummaryView, _ int) any {
 				return ProviderListView{Count: len(items), Providers: items}
 			},
 		)
@@ -317,16 +366,7 @@ func ProjectSingleData(
 		)
 
 	case model.CapabilityCheckArgsData:
-		view := ProjectCapabilityCheckArgs(typed, detail)
-		return projectSliceSingle(SchemaCapabilities, typed.Results, ProjectCheckArgsResult, q,
-			func() (any, error) { return view, nil },
-			func(items []CheckArgsResultView) any {
-				v := view
-				v.Results = items
-				v.Total = len(items)
-				return v
-			},
-		)
+		return projectCheckArgsSingle(typed, q)
 
 	case model.CapabilityProfileData:
 		return projectDocOnlySingle(SchemaCapabilities, ProjectCapabilityProfile(typed, detail), q)

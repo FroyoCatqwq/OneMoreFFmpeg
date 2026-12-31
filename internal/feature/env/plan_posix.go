@@ -98,7 +98,7 @@ func planPosixShims(shimDir string, opts ApplyOptions, add bool, plan *envPlan) 
 			plan.operations = append(plan.operations, "shim "+shim+" -> "+target)
 			plan.actions = append(plan.actions, envAction{
 				description: "write shim " + name,
-				apply:       func() error { return writeShim(shim, target) },
+				apply:       func() error { return writeShim(shim, target, opts.System) },
 				undo: func() error {
 					if exists {
 						return writeFileAtomic(shim, body, 0o755)
@@ -133,7 +133,10 @@ func planShellRCs(opts ApplyOptions, add bool, plan *envPlan) error {
 		}
 		plan.details[prefix+"path"] = target.path
 		desired := shellRCBlockForSyntax(opts, target.syntax)
-		hasBlock, body, existed, mode, err := readShellRC(target.path)
+		// Unprivileged `--system` dry-run preview must still succeed when an
+		// existing system shell RC directory (e.g. root-only /etc/fish/conf.d)
+		// denies stat/read to non-root callers.
+		hasBlock, body, existed, mode, err := readShellRC(target.path, opts.System && !opts.Apply)
 		if err != nil {
 			return err
 		}
@@ -146,8 +149,10 @@ func planShellRCs(opts ApplyOptions, add bool, plan *envPlan) error {
 			p, b, d, pr := target.path, body, desired, prefix
 			plan.actions = append(plan.actions, envAction{
 				description: "write shell rc " + p,
-				apply:       func() error { return updateShellRCWithPrefix(p, b, d, journalDirFor(opts), plan.details, pr) },
-				undo:        func() error { return restoreShellRCBackupWithPrefix(plan.details, opts.System, pr) },
+				apply: func() error {
+					return updateShellRCWithPrefix(p, b, d, journalDirFor(opts), plan.details, pr, opts.System)
+				},
+				undo: func() error { return restoreShellRCBackupWithPrefix(plan.details, opts.System, pr) },
 			})
 		} else if !add && hasBlock {
 			remaining := filterUnsetShellRCBlock(currentShellRCBlock(body), opts, target.syntax)
@@ -159,8 +164,10 @@ func planShellRCs(opts ApplyOptions, add bool, plan *envPlan) error {
 			p, b, r, pr := target.path, body, remaining, prefix
 			plan.actions = append(plan.actions, envAction{
 				description: "remove shell rc block " + p,
-				apply:       func() error { return updateShellRCWithPrefix(p, b, r, journalDirFor(opts), plan.details, pr) },
-				undo:        func() error { return restoreShellRCBackupWithPrefix(plan.details, opts.System, pr) },
+				apply: func() error {
+					return updateShellRCWithPrefix(p, b, r, journalDirFor(opts), plan.details, pr, opts.System)
+				},
+				undo: func() error { return restoreShellRCBackupWithPrefix(plan.details, opts.System, pr) },
 			})
 		} else if !opts.Apply && target.key == "" {
 			plan.operations = append(plan.operations, "shell rc (dry-run): "+target.path)

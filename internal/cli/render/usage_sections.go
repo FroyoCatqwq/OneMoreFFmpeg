@@ -96,9 +96,10 @@ var commandUsageSections = map[string]string{
 	"version": `  one-more-ffmpeg version [--output-format json|ndjson|cbor|cbor-seq] [--detail compact|standard|full]
       Print OneMoreFFmpeg build version, commit, build time, Go version, OS/arch.
       v2 Schema: omf.version/v2`,
-	"detect": `  one-more-ffmpeg detect [--dir PATH] [--scan --roots DIR,...] [--no-path] [--no-env] [--no-common] [--no-validate]
-      Discover FFmpeg installations across PATH, env vars (ONE_MORE_FFMPEG_DIR, FFMPEG_DIR), common dirs, and managed installs.
+	"detect": `  one-more-ffmpeg detect [--dir PATH] [--scan --roots DIR,...] [--no-path] [--no-env] [--no-common] [--no-managed] [--isolated] [--no-validate]
+      Discover FFmpeg installations across PATH, env vars (ONE_MORE_FFMPEG_DIR, FFMPEG_DIR), managed installs, and common dirs.
       --dir PATH                probe one explicit directory or executable path
+      --isolated                portable isolation mode (skip host env vars and OS common dirs; also via OMF_ISOLATED=1)
       --scan --roots D:\tools   recursive scan of explicit roots (root/drive scan requires Admin/root)
       v2 Schema: omf.detect/v2`,
 	"validate": `  one-more-ffmpeg validate [--dir PATH | --ffmpeg EXE | --installation-id ID]
@@ -118,13 +119,16 @@ var commandUsageSections = map[string]string{
         one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v flv out.mp4"
       Flags: --dir, --ffmpeg, --installation-id, --cache-dir, --refresh, --no-cache, --match, --flags, --only, --help-topic
       v2 Schema: omf.capabilities/v2`,
-	"capabilities check-args": `  one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--concurrency N]
+	"capabilities check-args": `  one-more-ffmpeg capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--probe-subtitle auto|none|text|bitmap] [--concurrency N]
       Alias: capabilities check
-      Validate full or partial FFmpeg command(s) concurrently via static capability analysis + live FFmpeg dry-run probe.
-      --verify-decode  decode the dry-run output back to null to catch muxed-but-undecodable container/codec bugs
+      Validate full or partial FFmpeg command(s) concurrently via static capability/topology analysis + 1:1 synthetic live dry-run probe.
+      Place OMF flags (--output-format, --detail, --where, etc.) BEFORE -- (placing them after -- fails with OMF-E7001).
+      --verify-decode   decode the dry-run output back to null to catch muxed-but-undecodable container/codec bugs
+      --probe-subtitle  synthetic probe subtitle track profile: auto (default), none, text (.srt), or bitmap (PGS .sup)
       Examples:
         one-more-ffmpeg capabilities check-args --cmd "ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4"
         one-more-ffmpeg capabilities check-args --verify-decode --cmd "ffmpeg -i in.mp4 -c:v rv20 -f avi out.avi"
+        one-more-ffmpeg capabilities check-args --probe-subtitle bitmap --cmd "ffmpeg -i in.mkv -filter_complex '[0:s:0]format=rgba[s];[0:v][s]overlay[v]' -map '[v]' out.mp4"
         one-more-ffmpeg capabilities check-args --static-only --cmd "-vf yadif,crop=640:480,round=down"
       v2 Schema: omf.capabilities/v2`,
 	"capabilities inspect": `  one-more-ffmpeg capabilities inspect <ffmpeg-expr...>
@@ -360,7 +364,8 @@ var commandUsageSections = map[string]string{
                             [--max-concurrent 16] [--idle-timeout DURATION] [--ready-file PATH]
       [EXPERIMENTAL] Start the read-only MCP server over stdio (default when --listen is omitted) or Streamable HTTP (--listen).
       Default target flags (--default-ffmpeg/--default-dir/--default-installation-id/--default-from-env or OMF_DEFAULT_*) work in both stdio and HTTP modes.
+      Streamable HTTP also supports per-request X-OMF-Default-FFmpeg / X-OMF-Default-Dir / X-OMF-Default-Installation-Id headers (tool args > header > server default).
       Streamable HTTP defaults to stateful mode (Mcp-Session-Id, 30m idle timeout) with SSE keep-alive for ngrok/frp/proxies.
-      For ngrok/frp tunnels, pass --allowed-hosts (e.g. '*.ngrok-free.app') or rewrite Host to localhost, and set --auth-token / OMF_MCP_TOKEN.
+      Binding an explicit non-loopback LAN IP auto-allows that IP's Host header; wildcard 0.0.0.0/:: and ngrok/frp tunnels still require --allowed-hosts (or localhost Host rewrite) plus --auth-token / OMF_MCP_TOKEN.
       Mutating operations (install, uninstall, upgrade, env, rollback, provider edits) and Connect-RPC endpoints are never exposed.`,
 }

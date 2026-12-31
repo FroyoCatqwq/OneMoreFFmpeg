@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,6 +136,32 @@ func (s *Server) StreamableHTTPHandler(cfg StreamableHTTPConfig) (http.Handler, 
 	return handler, nil
 }
 
+// ResolveEffectiveAllowedHosts combines explicit --allowed-hosts entries with
+// an explicit non-loopback, non-unspecified listen host (e.g. a LAN IP in
+// `--listen https://192.168.1.115:8443`). Wildcard binds (0.0.0.0 / ::) and
+// loopback addresses are NOT auto-added so loopback DNS-rebinding protection
+// remains intact unless the operator opts in via --allowed-hosts.
+func ResolveEffectiveAllowedHosts(explicit []string, listenHost string) ([]string, error) {
+	normalized, err := normalizeAllowedHosts(explicit)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(listenHost) == "" {
+		return normalized, nil
+	}
+	host, err := extractHostname(listenHost)
+	if err != nil || host == "" || host == "*" || isLoopbackHostname(host) {
+		return normalized, nil
+	}
+	if addr, parseErr := netip.ParseAddr(host); parseErr == nil && addr.Unmap().IsUnspecified() {
+		return normalized, nil
+	}
+	if !slices.Contains(normalized, host) {
+		normalized = append(normalized, host)
+	}
+	return normalized, nil
+}
+
 // ParseCommaList splits a comma-separated CLI flag value into trimmed non-empty items.
 func ParseCommaList(raw string) []string {
 	if strings.TrimSpace(raw) == "" {
@@ -225,6 +252,9 @@ func extractHostname(rawHost string) (string, error) {
 		host = h
 	}
 	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if addr, err := netip.ParseAddr(host); err == nil {
+		host = addr.Unmap().String()
+	}
 	return host, nil
 }
 
@@ -233,7 +263,7 @@ func isLoopbackHostname(host string) bool {
 		return true
 	}
 	if addr, err := netip.ParseAddr(host); err == nil {
-		return addr.IsLoopback()
+		return addr.Unmap().IsLoopback()
 	}
 	return false
 }

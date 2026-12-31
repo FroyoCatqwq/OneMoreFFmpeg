@@ -17,6 +17,7 @@ const defaultProbeTimeout = 6 * time.Second
 
 type probeOutcome struct {
 	Status           string // passed | failed | skipped
+	InputMode        string // real_input | synthetic | mixed | lavfi | none
 	ProbeCommand     string
 	DurationMs       int64
 	StderrSummary    string
@@ -30,58 +31,93 @@ type probeOutcome struct {
 	SuggestedReplace map[int]string
 }
 
-func runLiveProbe(
-	ctx context.Context,
-	baseRunner ffexec.Runner,
-	ffmpeg string,
-	timeout time.Duration,
-	verifyDecode bool,
-	parsed *ParsedCommand,
-	cat *catalog,
-) probeOutcome {
-	if unsafeDiags := CheckDangerousProbeOptions(parsed); len(unsafeDiags) > 0 {
+type liveProbeRequest struct {
+	runner        ffexec.Runner
+	ffmpeg        string
+	timeout       time.Duration
+	verifyDecode  bool
+	probeSubtitle string
+	synth         *synthPool
+	parsed        *ParsedCommand
+	cat           *catalog
+}
+
+type dryRunProbePlan struct {
+	args          []string
+	outExt        string
+	outFile       string
+	explicitMuxer string
+	muxValTokIdx  int
+	inputMode     string
+	warnings      []model.CheckArgsDiagnostic
+}
+
+func runLiveProbe(ctx context.Context, req liveProbeRequest) probeOutcome {
+	if unsafeDiags := CheckDangerousProbeOptions(req.parsed); len(unsafeDiags) > 0 {
 		return probeOutcome{
 			Status:        "failed",
+			InputMode:     ProbeInputModeNone,
 			StderrSummary: unsafeDiags[0].Message,
 			Diagnostics:   unsafeDiags,
 		}
 	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return probeOutcome{Status: "failed", InputMode: ProbeInputModeNone, StderrSummary: ctxErr.Error(), RawStderr: ctxErr.Error()}
+	}
+	timeout := req.timeout
 	if timeout <= 0 {
 		timeout = defaultProbeTimeout
 	}
 	tmpDir, err := os.MkdirTemp("", "omf-check-args-*")
 	if err != nil {
-		return probeOutcome{Status: "skipped"}
+		return probeOutcome{Status: "skipped", InputMode: ProbeInputModeNone}
 	}
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 
-	probeArgs, outExt, outFile, explicitMuxer, muxValTokIdx := buildDryRunProbeArgs(parsed, tmpDir)
-	runner := baseRunner
+	synth := req.synth
+	if synth == nil {
+		synth = newSynthPool(ctx, req.runner, req.ffmpeg, timeout, timeout)
+		defer synth.Close()
+	}
+
+	plan := buildDryRunProbePlan(req.parsed, tmpDir, synth, req.probeSubtitle)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return probeOutcome{Status: "failed", InputMode: ProbeInputModeNone, StderrSummary: ctxErr.Error(), RawStderr: ctxErr.Error()}
+	}
+	finalize := func(out probeOutcome) probeOutcome {
+		out.InputMode = plan.inputMode
+		if len(plan.warnings) > 0 {
+			out.Diagnostics = append(slices.Clone(plan.warnings), out.Diagnostics...)
+		}
+		return out
+	}
+
+	runner := req.runner
 	if runner.Timeout <= 0 || timeout < runner.Timeout {
 		runner.Timeout = timeout
 	}
-	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, "check-args-probe"), ffmpeg, probeArgs...)
-	probeCmdStr := ffexec.FormatCommand(ffmpeg, probeArgs)
+	res, runErr := runner.Run(ffexec.WithCommandPhase(ctx, "check-args-probe"), req.ffmpeg, plan.args...)
+	probeCmdStr := ffexec.FormatCommand(req.ffmpeg, plan.args)
 	if runErr == nil && res.ExitCode == 0 {
-		if verifyDecode {
-			return runDecodeVerifyProbe(ctx, decodeVerifyInput{
+		if req.verifyDecode {
+			return finalize(runDecodeVerifyProbe(ctx, decodeVerifyInput{
 				runner:           runner,
-				ffmpeg:           ffmpeg,
+				ffmpeg:           req.ffmpeg,
 				timeout:          timeout,
-				parsed:           parsed,
-				outFile:          outFile,
-				explicitMuxer:    explicitMuxer,
-				outExt:           outExt,
-				muxValTokIdx:     muxValTokIdx,
+				parsed:           req.parsed,
+				outFile:          plan.outFile,
+				explicitMuxer:    plan.explicitMuxer,
+				outExt:           plan.outExt,
+				muxValTokIdx:     plan.muxValTokIdx,
 				encodeCmd:        probeCmdStr,
 				encodeDurationMs: res.DurationMs,
-			})
+			}))
 		}
-		return probeOutcome{
+		return finalize(probeOutcome{
 			Status:       "passed",
 			ProbeCommand: probeCmdStr,
 			DurationMs:   res.DurationMs,
-		}
+		})
 	}
 
 	rawErr := strings.TrimSpace(res.Stderr)
@@ -89,8 +125,8 @@ func runLiveProbe(
 		rawErr = runErr.Error()
 	}
 	summary := summarizeProbeStderr(rawErr)
-	diags, suggReplaces := diagnoseProbeStderr(rawErr, parsed, explicitMuxer, outExt, muxValTokIdx, cat)
-	return probeOutcome{
+	diags, suggReplaces := diagnoseProbeStderr(rawErr, req.parsed, plan.explicitMuxer, plan.outExt, plan.muxValTokIdx, req.cat)
+	return finalize(probeOutcome{
 		Status:           "failed",
 		ProbeCommand:     probeCmdStr,
 		DurationMs:       res.DurationMs,
@@ -98,10 +134,10 @@ func runLiveProbe(
 		RawStderr:        rawErr,
 		Diagnostics:      diags,
 		SuggestedReplace: suggReplaces,
-	}
+	})
 }
 
-func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, string, string, string, int) {
+func buildDryRunProbePlan(parsed *ParsedCommand, tmpDir string, synth *synthPool, probeSubtitle string) dryRunProbePlan {
 	args := []string{"-hide_banner", "-loglevel", "error", "-y"}
 
 	for _, opt := range parsed.globalOpts {
@@ -115,26 +151,53 @@ func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, strin
 		}
 	}
 
-	if len(parsed.inputs) == 0 {
+	var warnings []model.CheckArgsDiagnostic
+	fallbackWarned := false
+	appendSyntheticInput := func() {
+		profile := resolveSubtitleProfile(parsed, probeSubtitle)
+		if synthPath, reason := synth.Get(profile); synthPath != "" {
+			args = append(args, "-i", synthPath)
+			return
+		} else if !fallbackWarned && reason != "" && (synth == nil || synth.ctx.Err() == nil) {
+			fallbackWarned = true
+			warnings = append(warnings, model.CheckArgsDiagnostic{
+				Severity:   "warning",
+				Code:       "synthetic_probe_fallback",
+				Message:    fmt.Sprintf("Could not build single-file synthetic multi-track input (%s); fell back to legacy lavfi test sources.", reason),
+				Suggestion: "Provide a real local input file path for exact multi-stream probing.",
+			})
+		}
 		args = append(args,
 			"-f", "lavfi", "-i", "testsrc2=size=256x256:rate=25",
 			"-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000:duration=1",
 		)
+	}
+
+	usedReal, usedLavfi, usedSynth := false, false, false
+	if len(parsed.inputs) == 0 {
+		usedSynth = true
+		appendSyntheticInput()
 	} else {
 		for _, inp := range parsed.inputs {
-			isRealFile := false
-			if inp.path != "" && !strings.HasPrefix(inp.path, "pipe:") && inp.path != "-" && !isUNCPath(inp.path) {
-				if st, err := os.Stat(inp.path); err == nil && !st.IsDir() {
-					isRealFile = true
-				}
-			}
 			isLavfi := false
 			for _, opt := range inp.opts {
 				if strings.EqualFold(opt.flag, "-f") && strings.EqualFold(opt.value, "lavfi") {
 					isLavfi = true
+					break
 				}
 			}
-			if isRealFile || isLavfi {
+			isRealFile := false
+			if !isLavfi && inp.path != "" && !strings.HasPrefix(inp.path, "pipe:") && inp.path != "-" && !isUNCPath(inp.path) {
+				if st, err := os.Stat(inp.path); err == nil && !st.IsDir() {
+					isRealFile = true
+				}
+			}
+			if isLavfi || isRealFile {
+				if isLavfi {
+					usedLavfi = true
+				} else {
+					usedReal = true
+				}
 				for _, opt := range inp.opts {
 					args = append(args, opt.flag)
 					if opt.hasValue {
@@ -143,6 +206,7 @@ func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, strin
 				}
 				args = append(args, "-i", inp.path)
 			} else {
+				usedSynth = true
 				for _, opt := range inp.opts {
 					low := strings.ToLower(opt.flag)
 					if low == "-f" || low == "-ss" || low == "-t" || low == "-to" || low == "-r" || low == "-framerate" {
@@ -156,10 +220,7 @@ func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, strin
 						args = append(args, opt.value)
 					}
 				}
-				args = append(args,
-					"-f", "lavfi", "-i", "testsrc2=size=256x256:rate=25",
-					"-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000:duration=1",
-				)
+				appendSyntheticInput()
 			}
 		}
 	}
@@ -206,7 +267,41 @@ func buildDryRunProbeArgs(parsed *ParsedCommand, tmpDir string) ([]string, strin
 	default:
 		args = append(args, "-f", "null", "-")
 	}
-	return args, outExt, outFile, explicitMuxer, muxValTokIdx
+	return dryRunProbePlan{
+		args:          args,
+		outExt:        outExt,
+		outFile:       outFile,
+		explicitMuxer: explicitMuxer,
+		muxValTokIdx:  muxValTokIdx,
+		inputMode:     classifyProbeInputMode(usedReal, usedLavfi, usedSynth),
+		warnings:      warnings,
+	}
+}
+
+func classifyProbeInputMode(usedReal, usedLavfi, usedSynth bool) string {
+	kinds := 0
+	if usedReal {
+		kinds++
+	}
+	if usedLavfi {
+		kinds++
+	}
+	if usedSynth {
+		kinds++
+	}
+	if kinds > 1 {
+		return ProbeInputModeMixed
+	}
+	switch {
+	case usedReal:
+		return ProbeInputModeReal
+	case usedLavfi:
+		return ProbeInputModeLavfi
+	case usedSynth:
+		return ProbeInputModeSynthetic
+	default:
+		return ProbeInputModeNone
+	}
 }
 
 func summarizeProbeStderr(stderr string) string {
@@ -287,6 +382,15 @@ func diagnoseProbeStderr(
 			Message:    "FFmpeg rejected an option during live probe: " + summarizeProbeStderr(stderr),
 			Suggestion: "Verify option spelling and check `one-more-ffmpeg capabilities common-args -<opt>` or `capabilities topic encoder=<name>`.",
 			DocsURL:    ffmpegDocsIndexURL,
+		}}, replaces
+
+	case strings.Contains(lower, "matches no streams") || strings.Contains(lower, "error binding filtergraph"):
+		return []model.CheckArgsDiagnostic{{
+			Severity:   "error",
+			Code:       "stream_binding_failed",
+			Message:    "FFmpeg could not bind one or more streams in `-filter_complex` / `-map`: " + summarizeProbeStderr(stderr),
+			Suggestion: "Verify input stream indices and stream types (e.g. [0:v], [0:a], [0:s:0]), pass a real input file, or choose `--probe-subtitle text|bitmap` for subtitle filtergraphs.",
+			DocsURL:    ffmpegFiltersDocsURL,
 		}}, replaces
 
 	case strings.Contains(lower, "no such filter") || strings.Contains(lower, "error initializing filter") || strings.Contains(lower, "error parsing filterchain"):

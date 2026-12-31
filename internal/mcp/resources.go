@@ -53,16 +53,18 @@ func (s *Server) handleServerInfoResource(ctx context.Context, req *sdkmcp.ReadR
 	}
 	prof := simd.ActiveProfile()
 	doc := map[string]any{
-		"name":          ver.Name,
-		"version":       ver.Version,
-		"go_version":    ver.GoVersion,
-		"os":            ver.OS,
-		"arch":          ver.Arch,
-		"read_only":     true,
-		"tool_count":    14,
-		"rpc_protocol":  "omf.rpc/v2",
-		"simd_baseline": prof.Baseline,
-		"simd_profile":  prof,
+		"name":                      ver.Name,
+		"version":                   ver.Version,
+		"go_version":                ver.GoVersion,
+		"os":                        ver.OS,
+		"arch":                      ver.Arch,
+		"read_only":                 true,
+		"tool_count":                14,
+		"rpc_protocol":              "omf.rpc/v2",
+		"simd_baseline":             prof.Baseline,
+		"simd_profile":              prof,
+		"default_target_configured": !s.defaultTarget.IsZero(),
+		"default_target_kind":       s.defaultTarget.Kind(),
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {

@@ -83,6 +83,7 @@ func (c *Core) ResolveInstallation(ctx context.Context, spec TargetSpec) (Resolv
 		opts.NoPath = true
 		opts.NoEnv = true
 		opts.NoCommon = true
+		opts.NoManaged = true
 		result, err := detector.Detect(ctx, opts)
 		if err != nil {
 			return ResolvedTarget{}, err

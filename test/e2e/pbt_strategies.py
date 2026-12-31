@@ -145,7 +145,7 @@ def safe_flag_value(
         }:
             return "false"
         if flag_name in {
-            "no-path", "no-env", "no-common", "dry-run", "no-runtime-probe",
+            "no-path", "no-env", "no-common", "no-managed", "dry-run", "no-runtime-probe",
             "no-hardware", "static-only", "insecure-http",
         }:
             return "true"
@@ -193,6 +193,7 @@ def safe_flag_value(
         "status": "ok",
         "tag": "playback",
         "subtitle-mode": "auto",
+        "probe-subtitle": "auto",
         "provider": "gyan",
         "track": "release",
         "target": "windows-amd64",

@@ -21,6 +21,8 @@ type DetectInput struct {
 	NoPath     bool   `json:"no_path,omitempty" jsonschema:"Skip searching PATH entries"`
 	NoEnv      bool   `json:"no_env,omitempty" jsonschema:"Skip ONE_MORE_FFMPEG_DIR and FFMPEG_DIR environment variables"`
 	NoCommon   bool   `json:"no_common,omitempty" jsonschema:"Skip standard OS install directories"`
+	NoManaged  bool   `json:"no_managed,omitempty" jsonschema:"Skip OneMoreFFmpeg managed installation directories"`
+	Isolated   bool   `json:"isolated,omitempty" jsonschema:"Portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories"`
 	NoValidate bool   `json:"no_validate,omitempty" jsonschema:"Skip running ffmpeg validation probes on discovered binaries"`
 	NoCache    bool   `json:"no_cache,omitempty" jsonschema:"Bypass local probe cache and inspect binaries in real time"`
 	Detail     string `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
@@ -122,7 +124,7 @@ func (s *Server) handleDetect(
 	_ *sdkmcp.CallToolRequest,
 	in DetectInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
-	if err := validateControlFree("dir", in.Dir, maxMCPParamStrLen); err != nil {
+	if err := validateLocalTargetPath("dir", in.Dir); err != nil {
 		return toolErrorResult("detect", err)
 	}
 	q := renderQuery{
@@ -145,6 +147,8 @@ func (s *Server) handleDetect(
 			NoPath:     in.NoPath,
 			NoEnv:      in.NoEnv,
 			NoCommon:   in.NoCommon,
+			NoManaged:  in.NoManaged,
+			Isolated:   in.Isolated,
 			NoValidate: in.NoValidate,
 			NoCache:    in.NoCache,
 		},
@@ -157,10 +161,14 @@ func (s *Server) handleDetect(
 
 func (s *Server) handleValidate(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in ValidateInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
+		return toolErrorResult("validate", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "validate")
+	if err != nil {
 		return toolErrorResult("validate", err)
 	}
 	q := renderQuery{
@@ -177,7 +185,6 @@ func (s *Server) handleValidate(
 	execCtx, cancel := s.withRequestTimeout(ctx)
 	defer cancel()
 
-	target := s.targetSpec(in.TargetInput, "validate")
 	target.RequireUsable = false
 	res, err := s.eng.Validate(execCtx, engine.ValidateRequest{Target: target})
 	if err != nil {

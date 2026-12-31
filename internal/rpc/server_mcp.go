@@ -2,7 +2,9 @@ package rpc
 
 import (
 	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
@@ -95,11 +97,20 @@ func (s *Server) emitMCPStartupNotices(bound, httpURL string, protos []string) {
 	if s.cfg.MCPJSONResponse {
 		respFormat = "json"
 	}
+	if s.ep.Kind == TransportHTTP || s.ep.Kind == TransportHTTPS {
+		if host, _, err := net.SplitHostPort(s.ep.Address); err == nil {
+			if addr, parseErr := netip.ParseAddr(strings.Trim(host, "[]")); parseErr == nil && addr.Unmap().IsUnspecified() && len(s.cfg.MCPAllowedHosts) == 0 {
+				_, _ = fmt.Fprintf(s.cfg.Stderr,
+					"NOTE: MCP Streamable HTTP is bound to wildcard address %s without --allowed-hosts; Host header protection remains loopback-only. Pass --allowed-hosts <host,...> or bind a specific LAN IP for remote clients.\n",
+					s.ep.Address)
+			}
+		}
+	}
 	mcpPart := ""
 	if u := s.mcpURL(httpURL); u != "" {
 		mcpPart = " mcp_url=" + u
 	}
 	_, _ = fmt.Fprintf(s.cfg.Stderr,
-		"one-more-ffmpeg mcp serve ready: endpoint=%s%s path=%s transport=%s protocol=%s http=%s mode=%s response=%s auth=%s\n",
-		bound, mcpPart, s.mcpPath(), s.ep.Kind, MCPProtocolVersion, strings.Join(protos, ","), s.mcpMode(), respFormat, authMode)
+		"one-more-ffmpeg mcp serve ready: endpoint=%s%s path=%s transport=%s protocol=%s http=%s mode=%s response=%s auth=%s default_target=%s allowed_hosts=%s\n",
+		bound, mcpPart, s.mcpPath(), s.ep.Kind, MCPProtocolVersion, strings.Join(protos, ","), s.mcpMode(), respFormat, authMode, s.defaultTargetNoticeLabel(), s.allowedHostsNoticeLabel())
 }

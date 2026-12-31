@@ -11,7 +11,6 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
-	appdetect "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/detect"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
 
@@ -34,8 +33,8 @@ func (s *Server) newConnectServer() *connect.Server {
 		registerUnary(rpcclient.SpecHardware, s, func(ctx context.Context, req *SimpleQueryParams) (*ExecResult, error) {
 			return s.invokeSimpleQuery(ctx, "hardware", *req)
 		}),
-		registerUnary(rpcclient.SpecDetect, s, func(ctx context.Context, req *SimpleQueryParams) (*ExecResult, error) {
-			return s.invokeSimpleQuery(ctx, "detect", *req)
+		registerUnary(rpcclient.SpecDetect, s, func(ctx context.Context, req *DetectParams) (*ExecResult, error) {
+			return s.invokeDetect(ctx, *req)
 		}),
 		registerUnary(rpcclient.SpecDoctor, s, func(ctx context.Context, req *SimpleQueryParams) (*ExecResult, error) {
 			return s.invokeSimpleQuery(ctx, "doctor", *req)
@@ -162,12 +161,6 @@ func (s *Server) invokeSimpleQuery(ctx context.Context, cmdName string, p Simple
 					SkipRuntimeProbe: p.SkipRuntimeProbe,
 				})
 			}
-		case "detect":
-			fn = func(execCtx context.Context) (any, error) {
-				return s.cfg.Engine.Detect(execCtx, engine.DetectRequest{
-					Options: appdetect.Options{NoCache: p.NoCache, NoValidate: p.NoValidate},
-				})
-			}
 		case "doctor":
 			fn = func(execCtx context.Context) (any, error) {
 				return s.cfg.Engine.Doctor(execCtx, engine.DoctorRequest{Strict: p.Strict})
@@ -192,10 +185,6 @@ func (s *Server) invokeSimpleQuery(ctx context.Context, cmdName string, p Simple
 		}
 		if p.SkipRuntimeProbe {
 			args = append(args, "--no-runtime-probe")
-		}
-	case "detect":
-		if p.NoValidate {
-			args = append(args, "--no-validate")
 		}
 	case "doctor":
 		if p.Strict {

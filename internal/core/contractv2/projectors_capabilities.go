@@ -8,17 +8,33 @@ import (
 
 // CapabilityListView is the v2 projected payload for single-kind `capabilities` list responses.
 type CapabilityListView struct {
-	InstallationID string           `json:"installation_id,omitzero" cbor:"installation_id,omitempty"`
-	Kind           string           `json:"kind" cbor:"kind"`
-	Count          int              `json:"count" cbor:"count"`
-	Total          int              `json:"total,omitzero" cbor:"total,omitempty"`
-	NextCursor     string           `json:"next_cursor,omitzero" cbor:"next_cursor,omitempty"`
-	Items          []CapabilityView `json:"items" cbor:"items"`
-	Fingerprint    string           `json:"fingerprint,omitzero" cbor:"fingerprint,omitempty"`
-	CacheHit       *bool            `json:"cache_hit,omitzero" cbor:"cache_hit,omitempty"`
-	CommandLine    string           `json:"command_line,omitzero" cbor:"command_line,omitempty"`
-	DocsURL        string           `json:"docs_url,omitzero" cbor:"docs_url,omitempty"`
-	Warnings       []Warning        `json:"warnings,omitzero" cbor:"warnings,omitempty"`
+	InstallationID  string           `json:"installation_id,omitzero" cbor:"installation_id,omitempty"`
+	Kind            string           `json:"kind" cbor:"kind"`
+	Count           int              `json:"count" cbor:"count"`
+	Total           int              `json:"total" cbor:"total"`
+	TotalUnfiltered int              `json:"total_unfiltered,omitzero" cbor:"total_unfiltered,omitempty"`
+	NextCursor      string           `json:"next_cursor,omitzero" cbor:"next_cursor,omitempty"`
+	Items           []CapabilityView `json:"items" cbor:"items"`
+	Fingerprint     string           `json:"fingerprint,omitzero" cbor:"fingerprint,omitempty"`
+	CacheHit        *bool            `json:"cache_hit,omitzero" cbor:"cache_hit,omitempty"`
+	CommandLine     string           `json:"command_line,omitzero" cbor:"command_line,omitempty"`
+	DocsURL         string           `json:"docs_url,omitzero" cbor:"docs_url,omitempty"`
+	Warnings        []Warning        `json:"warnings,omitzero" cbor:"warnings,omitempty"`
+}
+
+func capabilityListUnfilteredTotal(src model.CapabilityListData, matchedTotal int, hasWhere bool) int {
+	unfiltered := src.UnfilteredTotal
+	if unfiltered == 0 {
+		unfiltered = len(src.Entries)
+	}
+	if unfiltered == 0 && src.CountOnly {
+		unfiltered = src.TotalEntries
+	}
+	filtered := hasWhere || src.Match != "" || src.FlagsFilter != ""
+	if unfiltered > 0 && (unfiltered > matchedTotal || filtered) {
+		return unfiltered
+	}
+	return 0
 }
 
 // ConvertCapabilityEntries converts v1 CapabilityEntry items into canonical CapabilityRecords.
@@ -56,18 +72,19 @@ func ProjectCapabilityList(
 		return CapabilityListView{}, "", err
 	}
 
-	total := src.TotalEntries
-	if total == 0 || filter != nil {
-		total = totalMatched
+	total := totalMatched
+	if src.CountOnly && filter == nil {
+		total = src.TotalEntries
 	}
 	view := CapabilityListView{
-		InstallationID: src.InstallationID,
-		Fingerprint:    src.Fingerprint,
-		Kind:           src.Kind,
-		Count:          len(items),
-		Total:          total,
-		NextCursor:     nextCursor,
-		Items:          items,
+		InstallationID:  src.InstallationID,
+		Fingerprint:     src.Fingerprint,
+		Kind:            src.Kind,
+		Count:           len(items),
+		Total:           total,
+		TotalUnfiltered: capabilityListUnfilteredTotal(src, total, filter != nil),
+		NextCursor:      nextCursor,
+		Items:           items,
 	}
 	if level != DetailCompact && level != "" {
 		hit := src.CacheHit

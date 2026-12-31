@@ -111,10 +111,14 @@ func (s *Server) registerCapabilitiesExtendedTools() {
 
 func (s *Server) handleCapabilitiesOptions(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesOptionsInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities options")
+	if err != nil {
 		return toolErrorResult("capabilities", err)
 	}
 	for _, pair := range [][2]string{{"scope", in.Scope}, {"match", in.Match}} {
@@ -142,7 +146,7 @@ func (s *Server) handleCapabilitiesOptions(
 
 	data, err := s.eng.CapabilitiesHelp(execCtx, engine.CapabilitiesHelpRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  s.targetSpec(in.TargetInput, "capabilities options"),
+			Target:  target,
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -157,10 +161,14 @@ func (s *Server) handleCapabilitiesOptions(
 
 func (s *Server) handleCapabilitiesProfile(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesProfileInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities profile")
+	if err != nil {
 		return toolErrorResult("capabilities", err)
 	}
 	q := renderQuery{Command: "capabilities", Detail: in.Detail, Where: in.Where}
@@ -172,7 +180,7 @@ func (s *Server) handleCapabilitiesProfile(
 	defer cancel()
 
 	data, err := s.eng.CapabilitiesProfile(execCtx, engine.CapabilitiesRequest{
-		Target:  s.targetSpec(in.TargetInput, "capabilities profile"),
+		Target:  target,
 		Refresh: in.Refresh,
 		NoCache: in.NoCache,
 	})
@@ -184,10 +192,14 @@ func (s *Server) handleCapabilitiesProfile(
 
 func (s *Server) handleCapabilitiesCommonArgs(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesCommonArgsInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities common-args")
+	if err != nil {
 		return toolErrorResult("capabilities", err)
 	}
 	for _, pair := range [][2]string{{"arg", in.Arg}, {"scope_topic", in.ScopeTopic}} {
@@ -210,7 +222,7 @@ func (s *Server) handleCapabilitiesCommonArgs(
 
 	data, err := s.eng.CapabilitiesCommonArg(execCtx, engine.CapabilitiesCommonArgRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  s.targetSpec(in.TargetInput, "capabilities common-args"),
+			Target:  target,
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -225,10 +237,14 @@ func (s *Server) handleCapabilitiesCommonArgs(
 
 func (s *Server) handleCapabilitiesInspect(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesInspectInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities inspect")
+	if err != nil {
 		return toolErrorResult("capabilities", err)
 	}
 	if len(in.Args) == 0 {
@@ -247,7 +263,7 @@ func (s *Server) handleCapabilitiesInspect(
 
 	data, err := s.eng.CapabilitiesInspect(execCtx, engine.CapabilitiesInspectRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  s.targetSpec(in.TargetInput, "capabilities inspect"),
+			Target:  target,
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -261,10 +277,14 @@ func (s *Server) handleCapabilitiesInspect(
 
 func (s *Server) handleCapabilitiesBatch(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesBatchInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	specs, err := validateAndBuildMCPBatchSpecs(in)
+	if err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities batch")
 	if err != nil {
 		return toolErrorResult("capabilities", err)
 	}
@@ -278,7 +298,7 @@ func (s *Server) handleCapabilitiesBatch(
 
 	data, err := s.eng.CapabilitiesBatch(execCtx, engine.CapabilitiesBatchRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  s.targetSpec(in.TargetInput, "capabilities batch"),
+			Target:  target,
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},

@@ -779,7 +779,12 @@
           "type": "array"
         },
         "total_entries": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
+        },
+        "unfiltered_total": {
+          "type": "integer",
+          "minimum": 0
         },
         "match": {
           "type": "string"
@@ -1410,6 +1415,16 @@
                   "passed",
                   "failed",
                   "skipped"
+                ]
+              },
+              "probe_input_mode": {
+                "type": "string",
+                "enum": [
+                  "real_input",
+                  "synthetic",
+                  "mixed",
+                  "lavfi",
+                  "none"
                 ]
               },
               "probe_command": {

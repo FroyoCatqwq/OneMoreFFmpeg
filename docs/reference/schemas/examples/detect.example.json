@@ -11,7 +11,7 @@
         "ffmpeg": "C:/Tools/FFmpeg/bin/ffmpeg.exe",
         "ffprobe": "C:/Tools/FFmpeg/bin/ffprobe.exe",
         "ffplay": "C:/Tools/FFmpeg/bin/ffplay.exe",
-        "sources": ["explicit_dir", "PATH"],
+        "sources": ["explicit_dir", "managed", "PATH"],
         "status": "healthy",
         "version": "n9.0.2",
         "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",

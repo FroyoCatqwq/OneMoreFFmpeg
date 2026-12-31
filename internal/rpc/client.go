@@ -120,7 +120,7 @@ func (c *Client) Hardware(ctx context.Context, p SimpleQueryParams) (*ExecResult
 	return res, wrapClientErr(err)
 }
 
-func (c *Client) Detect(ctx context.Context, p SimpleQueryParams) (*ExecResult, error) {
+func (c *Client) Detect(ctx context.Context, p DetectParams) (*ExecResult, error) {
 	res, err := c.inner.Detect(ctx, p)
 	return res, wrapClientErr(err)
 }

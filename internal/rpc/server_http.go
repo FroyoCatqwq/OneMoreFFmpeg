@@ -156,7 +156,7 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 		}
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID, X-OMF-Default-FFmpeg, X-OMF-Default-Dir, X-OMF-Default-Installation-Id")
 		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-OMF-H2C-Upgrade, X-OMF-Protocol-Version, X-OMF-Server-Version, Upgrade, X-Request-Id, Mcp-Session-Id, MCP-Protocol-Version")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -192,7 +192,7 @@ func (s *Server) serverFeatures(protos []string) []string {
 		)
 	}
 	if s.cfg.MCPHandler != nil {
-		feats = append(feats, "mcp-streamable-http", "mcp-read-only")
+		feats = append(feats, "mcp-streamable-http", "mcp-read-only", "mcp-header-target")
 		if s.cfg.MCPStateless {
 			feats = append(feats, "mcp-stateless")
 		} else {
@@ -220,23 +220,25 @@ func (s *Server) pingPayload(httpProto string) PingResult {
 	s.stateMu.RUnlock()
 
 	return PingResult{
-		OK:                  true,
-		Status:              "ready",
-		Protocol:            s.activeProtocolVersion(),
-		Version:             s.cfg.Version.Version,
-		Transport:           s.ep.Kind,
-		Endpoint:            bound,
-		HTTPURL:             httpURL,
-		MCPURL:              s.mcpURL(httpURL),
-		MCPMode:             s.mcpMode(),
-		Protocols:           protos,
-		DeprecatedProtocols: s.activeDeprecatedProtocols(protos),
-		H2CUpgrade:          s.supportsH2CUpgrade(),
-		Codecs:              s.activeCodecs(),
-		Features:            s.serverFeatures(protos),
-		SIMDBaseline:        simd.ActiveProfile().Baseline,
-		AuthRequired:        s.cfg.AuthToken != "",
-		HTTPProtocol:        httpProto,
-		ServerTime:          time.Now().UTC().Format(time.RFC3339),
+		OK:                      true,
+		Status:                  "ready",
+		Protocol:                s.activeProtocolVersion(),
+		Version:                 s.cfg.Version.Version,
+		Transport:               s.ep.Kind,
+		Endpoint:                bound,
+		HTTPURL:                 httpURL,
+		MCPURL:                  s.mcpURL(httpURL),
+		MCPMode:                 s.mcpMode(),
+		Protocols:               protos,
+		DeprecatedProtocols:     s.activeDeprecatedProtocols(protos),
+		H2CUpgrade:              s.supportsH2CUpgrade(),
+		Codecs:                  s.activeCodecs(),
+		Features:                s.serverFeatures(protos),
+		SIMDBaseline:            simd.ActiveProfile().Baseline,
+		AuthRequired:            s.cfg.AuthToken != "",
+		DefaultTargetConfigured: !s.cfg.DefaultTarget.IsZero(),
+		DefaultTargetKind:       s.cfg.DefaultTarget.Kind(),
+		HTTPProtocol:            httpProto,
+		ServerTime:              time.Now().UTC().Format(time.RFC3339),
 	}
 }

@@ -17,10 +17,11 @@ func TestQueryServiceDetectAndHardware(t *testing.T) {
 
 	emptyDir := t.TempDir()
 	detectData, err := svc.Detect(t.Context(), detect.Options{
-		Dir:      emptyDir,
-		NoPath:   true,
-		NoEnv:    true,
-		NoCommon: true,
+		Dir:       emptyDir,
+		NoPath:    true,
+		NoEnv:     true,
+		NoCommon:  true,
+		NoManaged: true,
 	})
 	require.NoError(t, err)
 	require.Equal(t, model.DetectSchema, detectData.Schema)

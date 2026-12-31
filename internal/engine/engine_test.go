@@ -45,7 +45,7 @@ func TestCoreEngineVersionHardwareDetectAndDoctor(t *testing.T) {
 	require.NotEmpty(t, hw.Host.Arch)
 
 	det, err := eng.Detect(t.Context(), engine.DetectRequest{
-		Options: detect.Options{Dir: t.TempDir(), NoPath: true, NoEnv: true, NoCommon: true},
+		Options: detect.Options{Dir: t.TempDir(), NoPath: true, NoEnv: true, NoCommon: true, NoManaged: true},
 	})
 	require.NoError(t, err)
 	require.Equal(t, model.DetectSchema, det.Schema)
@@ -108,6 +108,7 @@ func TestCoreEngineResolveInstallationAndAmbiguousError(t *testing.T) {
 			NoPath:    true,
 			NoEnv:     true,
 			NoCommon:  true,
+			NoManaged: true,
 		},
 	})
 	ambig, ok := errors.AsType[*engine.AmbiguousInstallationsError](ambigErr)

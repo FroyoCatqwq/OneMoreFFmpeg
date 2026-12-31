@@ -49,6 +49,13 @@ func analyzeParsedCommand(
 		}
 	}
 
+	if topoDiags, topoFatal := analyzeFilterComplexTopology(parsed); len(topoDiags) > 0 {
+		st.diags = append(st.diags, topoDiags...)
+		if topoFatal {
+			st.fatalStatic = true
+		}
+	}
+
 	if len(st.moveBeforeInput) > 0 && len(parsed.inputs) > 0 {
 		st.suggTokens = moveOptionsBeforeToken(st.suggTokens, st.moveBeforeInput, parsed.inputs[0].tokIdx)
 		st.hasSuggestion = true

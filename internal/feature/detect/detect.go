@@ -34,6 +34,9 @@ type Options struct {
 	NoPath           bool
 	NoEnv            bool
 	NoCommon         bool
+	NoManaged        bool
+	Isolated         bool
+	IsolatedExplicit bool
 	NoValidate       bool
 	NoCache          bool   // bypass L1/L2 stat-keyed probe caches (force live probe)
 	WriteCache       bool   // persist verified probes to L2 disk cache (false keeps read-only CLI zero-disk-write)
@@ -49,7 +52,15 @@ func DefaultOptions() Options {
 	}
 }
 
+func isEnvIsolated() bool {
+	v := strings.TrimSpace(os.Getenv("OMF_ISOLATED"))
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
 func normalizeOptions(opts Options) Options {
+	if !opts.IsolatedExplicit && !opts.Isolated && isEnvIsolated() {
+		opts.Isolated = true
+	}
 	if opts.MaxDepth < 0 {
 		opts.MaxDepth = 8
 	}
@@ -227,7 +238,15 @@ func (d *Detector) Detect(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 
-	if !opts.NoEnv {
+	if !opts.NoManaged {
+		for _, dir := range managedDirs() {
+			if findBinary(dir, "ffmpeg") != "" {
+				s.addDir(dir, sourceManaged)
+			}
+		}
+	}
+
+	if !opts.NoEnv && !opts.Isolated {
 		for _, name := range []string{"ONE_MORE_FFMPEG_DIR", "FFMPEG_DIR"} {
 			if value := strings.TrimSpace(os.Getenv(name)); value != "" {
 				_ = s.addPath(value, sourceEnv, false, map[string]any{"env_var": name})
@@ -246,7 +265,7 @@ func (d *Detector) Detect(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 
-	if !opts.NoCommon {
+	if !opts.NoCommon && !opts.Isolated {
 		for _, dir := range commonDirs() {
 			if findBinary(dir, "ffmpeg") != "" {
 				s.addDir(dir, sourceCommonDir)
@@ -328,6 +347,7 @@ func (d *Detector) ValidateDir(ctx context.Context, dir string, base Options) (m
 	opts.NoPath = true
 	opts.NoEnv = true
 	opts.NoCommon = true
+	opts.NoManaged = true
 	opts.NoValidate = false
 	opts.NoCache = true
 	opts.WriteCache = false

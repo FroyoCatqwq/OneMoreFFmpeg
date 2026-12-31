@@ -266,6 +266,7 @@ type CheckArgsResultView struct {
 	Valid            bool                        `json:"valid" cbor:"valid"`
 	StaticValid      bool                        `json:"static_valid" cbor:"static_valid"`
 	ProbeStatus      string                      `json:"probe_status" cbor:"probe_status"`
+	ProbeInputMode   string                      `json:"probe_input_mode,omitzero" cbor:"probe_input_mode,omitempty"`
 	DecodeStatus     string                      `json:"decode_status,omitzero" cbor:"decode_status,omitempty"`
 	Diagnostics      []model.CheckArgsDiagnostic `json:"diagnostics,omitzero" cbor:"diagnostics,omitempty"`
 	Mode             string                      `json:"mode,omitzero" cbor:"mode,omitempty"`
@@ -288,6 +289,7 @@ func (v CheckArgsResultView) FilterEnv() map[string]any {
 		"valid":              v.Valid,
 		"static_valid":       v.StaticValid,
 		"probe_status":       v.ProbeStatus,
+		"probe_input_mode":   v.ProbeInputMode,
 		"decode_status":      v.DecodeStatus,
 		"mode":               v.Mode,
 		"probe_duration_ms":  v.ProbeDurationMs,
@@ -298,13 +300,14 @@ func (v CheckArgsResultView) FilterEnv() map[string]any {
 // ProjectCheckArgsResult projects one CheckArgsCommandResult according to DetailLevel.
 func ProjectCheckArgsResult(r model.CheckArgsCommandResult, level DetailLevel) CheckArgsResultView {
 	rv := CheckArgsResultView{
-		Index:        r.Index,
-		Command:      r.Command,
-		Valid:        r.Valid,
-		StaticValid:  r.StaticValid,
-		ProbeStatus:  r.ProbeStatus,
-		DecodeStatus: r.DecodeStatus,
-		Diagnostics:  slices.Clone(r.Diagnostics),
+		Index:          r.Index,
+		Command:        r.Command,
+		Valid:          r.Valid,
+		StaticValid:    r.StaticValid,
+		ProbeStatus:    r.ProbeStatus,
+		ProbeInputMode: r.ProbeInputMode,
+		DecodeStatus:   r.DecodeStatus,
+		Diagnostics:    slices.Clone(r.Diagnostics),
 	}
 	if level != DetailCompact && level != "" {
 		rv.Mode = r.Mode
@@ -328,6 +331,7 @@ type CapabilityCheckArgsView struct {
 	Total          int                   `json:"total" cbor:"total"`
 	Valid          int                   `json:"valid" cbor:"valid"`
 	Invalid        int                   `json:"invalid" cbor:"invalid"`
+	NextCursor     string                `json:"next_cursor,omitzero" cbor:"next_cursor,omitempty"`
 	VerifyDecode   bool                  `json:"verify_decode,omitzero" cbor:"verify_decode,omitempty"`
 	Results        []CheckArgsResultView `json:"results" cbor:"results"`
 	InstallationID string                `json:"installation_id,omitzero" cbor:"installation_id,omitempty"`

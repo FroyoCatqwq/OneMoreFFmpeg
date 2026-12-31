@@ -48,10 +48,14 @@ func (s *Server) registerPreflightTools() {
 
 func (s *Server) handlePreflight(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in PreflightInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := validatePreflightInput(in); err != nil {
+		return toolErrorResult("preflight", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "preflight")
+	if err != nil {
 		return toolErrorResult("preflight", err)
 	}
 	q := renderQuery{
@@ -69,7 +73,7 @@ func (s *Server) handlePreflight(
 	defer cancel()
 
 	data, err := s.eng.Preflight(execCtx, engine.PreflightRequest{
-		Target:         s.targetSpec(in.TargetInput, "preflight"),
+		Target:         target,
 		All:            in.All,
 		Scope:          strings.TrimSpace(in.Scope),
 		MediaTypes:     trimNonEmpty(in.MediaTypes),

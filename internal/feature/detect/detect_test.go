@@ -26,6 +26,7 @@ func isolatedOptions() appdetect.Options {
 	opts.NoPath = true
 	opts.NoEnv = true
 	opts.NoCommon = true
+	opts.NoManaged = true
 	return opts
 }
 

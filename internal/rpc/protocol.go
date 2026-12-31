@@ -28,6 +28,7 @@ type (
 	StreamFrameMessage           = rpcclient.StreamFrameMessage
 	CapabilitiesListParams       = rpcclient.CapabilitiesListParams
 	SimpleQueryParams            = rpcclient.SimpleQueryParams
+	DetectParams                 = rpcclient.DetectParams
 	PreflightParams              = rpcclient.PreflightParams
 	ValidateParams               = rpcclient.ValidateParams
 	CapabilitiesTopicParams      = rpcclient.CapabilitiesTopicParams

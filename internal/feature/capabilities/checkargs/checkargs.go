@@ -24,10 +24,11 @@ const (
 
 // Options configures `capabilities check-args`.
 type Options struct {
-	StaticOnly   bool
-	VerifyDecode bool
-	Concurrency  int
-	ProbeTimeout time.Duration
+	StaticOnly    bool
+	VerifyDecode  bool
+	ProbeSubtitle string // auto | none | text | bitmap
+	Concurrency   int
+	ProbeTimeout  time.Duration
 }
 
 // Backend abstracts capability collection and helper lookups from the parent
@@ -114,6 +115,12 @@ func Run(ctx context.Context, backend Backend, req Request) (model.CapabilityChe
 			}})
 	}
 
+	probeSub, err := NormalizeProbeSubtitle(req.Options.ProbeSubtitle)
+	if err != nil {
+		return model.CapabilityCheckArgsData{}, err
+	}
+	req.Options.ProbeSubtitle = probeSub
+
 	concurrency := req.Options.Concurrency
 	if concurrency <= 0 {
 		concurrency = min(max(runtime.NumCPU(), 2), 8)
@@ -135,6 +142,11 @@ func Run(ctx context.Context, backend Backend, req Request) (model.CapabilityChe
 	}
 
 	results := make([]model.CheckArgsCommandResult, len(cleaned))
+	var synth *synthPool
+	if !req.Options.StaticOnly {
+		synth = newSynthPool(ctx, req.Runner, req.Installation.FFmpeg, req.Options.ProbeTimeout, req.CommandTimeout)
+		defer synth.Close()
+	}
 	pool := pond.NewPool(concurrency)
 	defer pool.StopAndWait()
 	group := pool.NewGroupContext(ctx)
@@ -143,10 +155,14 @@ func Run(ctx context.Context, backend Backend, req Request) (model.CapabilityChe
 		idx := i
 		cmdText := rawCmd
 		group.Submit(func() {
-			results[idx] = checkSingleCommand(ctx, backend, req, cat, idx, cmdText)
+			results[idx] = checkSingleCommand(ctx, backend, req, cat, synth, idx, cmdText)
 		})
 	}
 	_ = group.Wait()
+	pool.StopAndWait()
+	if synth != nil {
+		synth.Close()
+	}
 
 	validCount := 0
 	for _, r := range results {
@@ -175,16 +191,18 @@ func checkSingleCommand(
 	backend Backend,
 	req Request,
 	cat *catalog,
+	synth *synthPool,
 	idx int,
 	rawCmd string,
 ) model.CheckArgsCommandResult {
 	res := model.CheckArgsCommandResult{
-		Index:       idx,
-		Command:     rawCmd,
-		Mode:        "partial",
-		ProbeStatus: "skipped",
-		CacheHit:    cat.cacheHit,
-		Diagnostics: []model.CheckArgsDiagnostic{},
+		Index:          idx,
+		Command:        rawCmd,
+		Mode:           "partial",
+		ProbeStatus:    "skipped",
+		ProbeInputMode: ProbeInputModeNone,
+		CacheHit:       cat.cacheHit,
+		Diagnostics:    []model.CheckArgsDiagnostic{},
 	}
 
 	rawTokens, err := TokenizeCommand(rawCmd)
@@ -221,8 +239,20 @@ func checkSingleCommand(
 		if probeTimeout <= 0 {
 			probeTimeout = req.CommandTimeout
 		}
-		outcome := runLiveProbe(ctx, req.Runner, req.Installation.FFmpeg, probeTimeout, req.Options.VerifyDecode, parsed, cat)
+		outcome := runLiveProbe(ctx, liveProbeRequest{
+			runner:        req.Runner,
+			ffmpeg:        req.Installation.FFmpeg,
+			timeout:       probeTimeout,
+			verifyDecode:  req.Options.VerifyDecode,
+			probeSubtitle: req.Options.ProbeSubtitle,
+			synth:         synth,
+			parsed:        parsed,
+			cat:           cat,
+		})
 		res.ProbeStatus = outcome.Status
+		if outcome.InputMode != "" {
+			res.ProbeInputMode = outcome.InputMode
+		}
 		res.ProbeCommand = outcome.ProbeCommand
 		res.ProbeDurationMs = outcome.DurationMs
 		res.ProbeStderr = outcome.StderrSummary

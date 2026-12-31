@@ -11,6 +11,7 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/model"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appcaps "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities/checkargs"
 )
 
 func capabilitiesCheckArgsFlags() []urfave.Flag {
@@ -19,6 +20,7 @@ func capabilitiesCheckArgsFlags() []urfave.Flag {
 		&urfave.StringSliceFlag{Name: "cmd", Usage: "FFmpeg command or argument snippet to check (repeatable for concurrent checking)"},
 		&urfave.BoolFlag{Name: "static-only", Usage: "skip live FFmpeg dry-run probe and run static capability analysis only"},
 		&urfave.BoolFlag{Name: "verify-decode", Usage: "after live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null -"},
+		&urfave.StringFlag{Name: "probe-subtitle", Value: "auto", Usage: "synthetic probe subtitle track profile: auto, none, text, or bitmap"},
 		&urfave.IntFlag{Name: "concurrency", Usage: "maximum concurrent command checks (default: min(CPU, 8))"},
 	)
 }
@@ -44,6 +46,7 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 				{"--cmd", "pass a command string (repeatable for concurrent checks)"},
 				{"--static-only", "run static capability check only without executing FFmpeg dry-run"},
 				{"--verify-decode", "run two-step encode + decode-back verification to catch container FourCC/extradata bugs"},
+				{"--probe-subtitle", "synthetic probe subtitle track profile (auto, none, text, bitmap)"},
 				{"--concurrency", "maximum concurrent command checks"},
 			})
 		},
@@ -63,11 +66,16 @@ func capabilitiesCheckArgsCommand() *urfave.Command {
 				return apperrors.New(apperrors.E7005, "--concurrency must be >= 0").
 					WithDetails(map[string]any{"concurrency": concurrency})
 			}
+			probeSubtitle, err := checkargs.NormalizeProbeSubtitle(cmd.String("probe-subtitle"))
+			if err != nil {
+				return err
+			}
 			checkOpts := appcaps.CheckArgsOptions{
-				StaticOnly:   cmd.Bool("static-only"),
-				VerifyDecode: cmd.Bool("verify-decode"),
-				Concurrency:  concurrency,
-				ProbeTimeout: base.CommandTimeout,
+				StaticOnly:    cmd.Bool("static-only"),
+				VerifyDecode:  cmd.Bool("verify-decode"),
+				ProbeSubtitle: probeSubtitle,
+				Concurrency:   concurrency,
+				ProbeTimeout:  base.CommandTimeout,
 			}
 			data, err := engineFrom(ctx).CapabilitiesCheckArgs(ctx, engine.CapabilitiesCheckArgsRequest{
 				Base:     base,
@@ -166,8 +174,12 @@ func formatCapabilitiesCheckArgsHuman(data model.CapabilityCheckArgsData, includ
 		if r.DecodeStatus != "" {
 			decodeInfo = ", decode=" + r.DecodeStatus
 		}
-		fmt.Fprintf(&b, "\n[%d/%d] %s (%s, probe=%s%s%s): %s\n",
-			r.Index+1, data.Total, status, r.Mode, r.ProbeStatus, decodeInfo, timing, r.Command)
+		inputModeInfo := ""
+		if r.ProbeInputMode != "" {
+			inputModeInfo = ", input=" + r.ProbeInputMode
+		}
+		fmt.Fprintf(&b, "\n[%d/%d] %s (%s, probe=%s%s%s%s): %s\n",
+			r.Index+1, data.Total, status, r.Mode, r.ProbeStatus, inputModeInfo, decodeInfo, timing, r.Command)
 
 		for _, d := range r.Diagnostics {
 			tok := ""

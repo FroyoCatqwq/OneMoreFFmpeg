@@ -7,6 +7,7 @@ import (
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/feature/capabilities/checkargs"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -37,16 +38,17 @@ type CapabilitiesTopicInput struct {
 
 // CapabilitiesCheckArgsInput validates one or more FFmpeg command strings.
 type CapabilitiesCheckArgsInput struct {
-	Commands     []string `json:"commands" jsonschema:"Non-empty list of 1 to 16 full or partial FFmpeg commands to validate (e.g. 'ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4')"`
-	StaticOnly   bool     `json:"static_only,omitempty" jsonschema:"Run static capability/syntax analysis only without launching a live FFmpeg dry-run probe"`
-	VerifyDecode bool     `json:"verify_decode,omitempty" jsonschema:"After live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null -"`
-	Concurrency  int      `json:"concurrency,omitempty" jsonschema:"Maximum concurrent command checks (1 to 8)"`
-	NoCache      bool     `json:"no_cache,omitempty" jsonschema:"Bypass capability caches during validation"`
-	Refresh      bool     `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg capabilities and updating the cache"`
-	Detail       string   `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
-	Where        string   `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter over check results"`
-	Limit        int      `json:"limit,omitempty" jsonschema:"Optional maximum number of results to return"`
-	Cursor       string   `json:"cursor,omitempty" jsonschema:"Optional pagination cursor from a previous response"`
+	Commands      []string `json:"commands" jsonschema:"Non-empty list of 1 to 16 full or partial FFmpeg commands to validate (e.g. 'ffmpeg -i in.mp4 -c:v libx264 -c:a aac out.mp4')"`
+	StaticOnly    bool     `json:"static_only,omitempty" jsonschema:"Run static capability/syntax analysis only without launching a live FFmpeg dry-run probe"`
+	VerifyDecode  bool     `json:"verify_decode,omitempty" jsonschema:"After live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null -"`
+	ProbeSubtitle string   `json:"probe_subtitle,omitempty" jsonschema:"Synthetic probe subtitle track profile: auto (default), none, text, or bitmap"`
+	Concurrency   int      `json:"concurrency,omitempty" jsonschema:"Maximum concurrent command checks (1 to 8)"`
+	NoCache       bool     `json:"no_cache,omitempty" jsonschema:"Bypass capability caches during validation"`
+	Refresh       bool     `json:"refresh,omitempty" jsonschema:"Force re-probing FFmpeg capabilities and updating the cache"`
+	Detail        string   `json:"detail,omitempty" jsonschema:"Output detail level: compact (default), standard, or full"`
+	Where         string   `json:"where,omitempty" jsonschema:"Optional expr-lang predicate filter over check results"`
+	Limit         int      `json:"limit,omitempty" jsonschema:"Optional maximum number of results to return"`
+	Cursor        string   `json:"cursor,omitempty" jsonschema:"Optional pagination cursor from a previous response"`
 	TargetInput
 }
 
@@ -75,7 +77,7 @@ func (s *Server) registerCapabilitiesTools() {
 
 func (s *Server) handleCapabilitiesList(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesListInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
@@ -89,6 +91,10 @@ func (s *Server) handleCapabilitiesList(
 	kind := strings.TrimSpace(in.Kind)
 	if kind == "" {
 		return toolErrorResult("capabilities", apperrors.New(apperrors.E1001, "kind is required (e.g. encoders, decoders, filters, formats)"))
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities "+kind)
+	if err != nil {
+		return toolErrorResult("capabilities", err)
 	}
 	q := renderQuery{
 		Command: "capabilities",
@@ -106,7 +112,7 @@ func (s *Server) handleCapabilitiesList(
 
 	data, err := s.eng.CapabilitiesList(execCtx, engine.CapabilitiesListRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  s.targetSpec(in.TargetInput, "capabilities "+kind),
+			Target:  target,
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -122,10 +128,14 @@ func (s *Server) handleCapabilitiesList(
 
 func (s *Server) handleCapabilitiesTopic(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesTopicInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities topic")
+	if err != nil {
 		return toolErrorResult("capabilities", err)
 	}
 	for _, pair := range [][2]string{{"topic", in.Topic}, {"match", in.Match}} {
@@ -151,7 +161,7 @@ func (s *Server) handleCapabilitiesTopic(
 
 	data, err := s.eng.CapabilitiesHelp(execCtx, engine.CapabilitiesHelpRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  s.targetSpec(in.TargetInput, "capabilities topic"),
+			Target:  target,
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
@@ -166,10 +176,14 @@ func (s *Server) handleCapabilitiesTopic(
 
 func (s *Server) handleCapabilitiesCheckArgs(
 	ctx context.Context,
-	_ *sdkmcp.CallToolRequest,
+	req *sdkmcp.CallToolRequest,
 	in CapabilitiesCheckArgsInput,
 ) (*sdkmcp.CallToolResult, map[string]any, error) {
 	if err := in.validate(); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	target, err := s.resolveTargetSpec(req, in.TargetInput, "capabilities check-args")
+	if err != nil {
 		return toolErrorResult("capabilities", err)
 	}
 	if len(in.Commands) == 0 {
@@ -185,6 +199,13 @@ func (s *Server) handleCapabilitiesCheckArgs(
 			return toolErrorResult("capabilities", apperrors.New(apperrors.E1001, "commands entries must not be empty"))
 		}
 		cleaned = append(cleaned, trimmed)
+	}
+	if err := validateControlFree("probe_subtitle", in.ProbeSubtitle, 32); err != nil {
+		return toolErrorResult("capabilities", err)
+	}
+	probeSubtitle, err := checkargs.NormalizeProbeSubtitle(in.ProbeSubtitle)
+	if err != nil {
+		return toolErrorResult("capabilities", apperrors.New(apperrors.E1001, err.Error()))
 	}
 	concurrency := in.Concurrency
 	if concurrency < 0 {
@@ -209,15 +230,16 @@ func (s *Server) handleCapabilitiesCheckArgs(
 
 	data, err := s.eng.CapabilitiesCheckArgs(execCtx, engine.CapabilitiesCheckArgsRequest{
 		Base: engine.CapabilitiesRequest{
-			Target:  s.targetSpec(in.TargetInput, "capabilities check-args"),
+			Target:  target,
 			Refresh: in.Refresh,
 			NoCache: in.NoCache,
 		},
 		Commands: cleaned,
 		Options: capabilities.CheckArgsOptions{
-			StaticOnly:   in.StaticOnly,
-			VerifyDecode: in.VerifyDecode && !in.StaticOnly,
-			Concurrency:  concurrency,
+			StaticOnly:    in.StaticOnly,
+			VerifyDecode:  in.VerifyDecode && !in.StaticOnly,
+			ProbeSubtitle: probeSubtitle,
+			Concurrency:   concurrency,
 		},
 	})
 	if err != nil {

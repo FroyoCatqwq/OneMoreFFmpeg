@@ -30,9 +30,16 @@ func FilterList(list model.CapabilityListData, match, flagsFilter string) model.
 	match = strings.TrimSpace(match)
 	flagsFilter = strings.TrimSpace(flagsFilter)
 	if match == "" && flagsFilter == "" {
+		if list.TotalEntries == 0 && !list.CountOnly {
+			list.TotalEntries = len(list.Entries)
+		}
 		return list.Normalize()
 	}
-	list.TotalEntries = len(list.Entries)
+	unfiltered := list.UnfilteredTotal
+	if unfiltered == 0 {
+		unfiltered = len(list.Entries)
+	}
+	list.UnfilteredTotal = unfiltered
 	list.Match = match
 	list.FlagsFilter = flagsFilter
 	lowerMatch := strings.ToLower(match)
@@ -57,6 +64,7 @@ func FilterList(list model.CapabilityListData, match, flagsFilter string) model.
 		filtered = append(filtered, entry)
 	}
 	list.Entries = filtered
+	list.TotalEntries = len(filtered)
 	return list.Normalize()
 }
 
@@ -226,6 +234,9 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 				if opts.Installation.FFplay == "" {
 					cached.Warnings = ensureWarning(cached.Warnings, newWarning(apperrors.W1001, "ffplay is missing", nil))
 				}
+				if cached.TotalEntries == 0 && !cached.CountOnly {
+					cached.TotalEntries = len(cached.Entries)
+				}
 				cached.Warnings = mergeWarnings(cached.Warnings, cacheWarnings)
 				return cached.Normalize(), nil
 			} else {
@@ -265,6 +276,7 @@ func (c *Collector) CollectList(ctx context.Context, opts Options, kind string) 
 		Fingerprint:    fingerprint,
 		Kind:           kind,
 		Entries:        entries,
+		TotalEntries:   len(entries),
 		Command:        strings.Join(spec.Args, " "),
 		CommandLine:    ffexec.FormatCommand(opts.Installation.FFmpeg, spec.Args),
 		DocsURL:        DocsURLForKind(kind),
@@ -310,6 +322,9 @@ func (c *Collector) readListCache(cacheDir, cacheKey, kind, fingerprint, install
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache is stale or corrupt", map[string]any{"dir": cacheDir})}
 	}
 	data := cached.Data.Normalize()
+	if data.TotalEntries == 0 && !data.CountOnly {
+		data.TotalEntries = len(data.Entries)
+	}
 	if HasNativeTable(kind) && len(data.Entries) > 0 && strings.TrimSpace(cached.RawStdout) == "" {
 		return model.CapabilityListData{}, false, []model.Warning{newWarning(apperrors.W1003, "capability list cache is missing native raw output", map[string]any{"dir": cacheDir})}
 	}

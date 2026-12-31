@@ -19,6 +19,7 @@ import (
 
 const (
 	sourceExplicitDir = "explicit_dir"
+	sourceManaged     = "managed"
 	sourceEnv         = "env"
 	sourcePATH        = "PATH"
 	sourceCommonDir   = "common_dir"
@@ -27,10 +28,11 @@ const (
 
 var sourcePriority = map[string]int{
 	sourceExplicitDir: 0,
-	sourceEnv:         1,
-	sourcePATH:        2,
-	sourceCommonDir:   3,
-	sourceScan:        4,
+	sourceManaged:     1,
+	sourceEnv:         2,
+	sourcePATH:        3,
+	sourceCommonDir:   4,
+	sourceScan:        5,
 }
 
 var versionPattern = regexp.MustCompile(`(?im)^(?:ffmpeg|ffprobe|ffplay)\s+version\s+(\S+)`)
@@ -254,7 +256,7 @@ func newDetectError(code apperrors.Code, message string, details map[string]any)
 }
 
 func sourceList(sources map[string]bool) []string {
-	ordered := []string{sourceExplicitDir, sourceEnv, sourcePATH, sourceCommonDir, sourceScan}
+	ordered := []string{sourceExplicitDir, sourceManaged, sourceEnv, sourcePATH, sourceCommonDir, sourceScan}
 	out := make([]string, 0, len(sources))
 	for _, source := range ordered {
 		if sources[source] {
@@ -265,7 +267,7 @@ func sourceList(sources map[string]bool) []string {
 }
 
 func commonDirs() []string {
-	dirs := managedDirs()
+	var dirs []string
 	home, _ := os.UserHomeDir()
 	if runtime.GOOS == "windows" {
 		localAppData := os.Getenv("LOCALAPPDATA")

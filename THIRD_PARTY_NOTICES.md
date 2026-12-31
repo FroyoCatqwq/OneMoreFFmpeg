@@ -57,7 +57,7 @@ Keep this list in sync whenever `go.mod` changes. Automated license compliance v
 | `github.com/tidwall/pretty` | `v1.4.0` | MIT | `third_party/licenses/github.com_tidwall_pretty.txt` |
 | `github.com/ulikunitz/xz` | `v0.5.18` | BSD-3-Clause | `third_party/licenses/github.com_ulikunitz_xz.txt` |
 | `github.com/urfave/cli-docs/v3` | `v3.2.0` | MIT | `third_party/licenses/github.com_urfave_cli-docs_v3.txt` |
-| `github.com/urfave/cli/v3` | `v3.17.0` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |
+| `github.com/urfave/cli/v3` | `v3.17.1` | MIT | `third_party/licenses/github.com_urfave_cli_v3.txt` |
 | `github.com/vbauerster/mpb/v8` | `v8.17.1` | Unlicense | `third_party/licenses/github.com_vbauerster_mpb_v8.txt` |
 | `golang.org/x/mod` | `v0.44.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_mod.txt` |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | `third_party/licenses/golang.org_x_sync.txt` |

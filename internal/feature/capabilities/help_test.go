@@ -80,7 +80,8 @@ func TestCollectListExtendedKindsAndFiltering(t *testing.T) {
 	require.Equal(t, "vulkan", hw.Entries[1].Name)
 
 	filtered := appcaps.FilterList(hw, "CUDA", "")
-	require.Equal(t, 2, filtered.TotalEntries)
+	require.Equal(t, 1, filtered.TotalEntries)
+	require.Equal(t, 2, filtered.UnfilteredTotal)
 	require.Len(t, filtered.Entries, 1)
 	require.Equal(t, "cuda", filtered.Entries[0].Name)
 

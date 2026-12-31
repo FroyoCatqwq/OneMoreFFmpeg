@@ -66,7 +66,7 @@ func validateComponentOption(
 		if !opt.hasValue {
 			return
 		}
-		fgDiags, rewritten, changed, fgFatal := analyzeFiltergraphArg(ctx, backend, cat, opt.value)
+		fgDiags, rewritten, changed, fgFatal := analyzeFiltergraphArg(ctx, backend, cat, opt.baseFlag, opt.value)
 		st.diags = append(st.diags, fgDiags...)
 		if changed {
 			st.replaceToken(opt.valTokIdx, rewritten)

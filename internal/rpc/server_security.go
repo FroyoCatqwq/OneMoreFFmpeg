@@ -57,6 +57,31 @@ var blockedRemoteInputSchemes = []string{
 	"file://", "pipe:", "concat:", "subfile:", "crypto:", "data:",
 }
 
+// rpcExecValueFlags enumerates value-taking flags across global and allowed
+// read-only RPC commands so validateRPCExecArgs advances past consumed values
+// and cannot be tricked into treating a flag value of "--" as an end-of-flags
+// delimiter while urfave/cli/v3 consumes it as a normal flag value.
+var rpcExecValueFlags = map[string]bool{
+	"log-level": true, "dir": true, "roots": true, "max-depth": true, "max-files": true,
+	"timeout": true, "probe-timeout": true, "only": true, "installation-id": true,
+	"help-topic": true, "topic": true, "cache-dir": true, "ffmpeg": true,
+	"match": true, "flags": true, "scope": true, "proxy": true, "github-mirror": true,
+	"list": true, "options": true, "common-args": true, "inspect": true,
+	"cmd": true, "concurrency": true, "probe-subtitle": true,
+	"codec": true, "codecs": true, "encoder": true, "decoder": true,
+	"hwaccel": true, "filter": true, "format": true, "media-type": true,
+	"subtitle-mode": true, "subtitle-format": true, "input": true,
+	"chunk-size-mib": true, "status": true, "tag": true,
+	"smb-max-rtt-ms": true, "smb-max-jitter-ms": true, "smb-min-mbps": true,
+	"output-format": true, "detail": true, "where": true,
+	"limit": true, "cursor": true, "output-file": true, "output": true,
+}
+
+var rpcDashDashCapabilitiesSubcmds = map[string]bool{
+	"check-args": true, "check": true, "inspect": true, "expr": true,
+	"common-args": true, "batch": true, "topic": true, "help-topic": true,
+}
+
 func validateRPCExecArgs(args []string) error {
 	if len(args) == 0 {
 		return connect.NewError(connect.CodeInvalidArgument, "args must not be empty")
@@ -75,6 +100,10 @@ func validateRPCExecArgs(args []string) error {
 	if first == "" {
 		return connect.NewError(connect.CodeInvalidArgument, "args[0] must not be empty")
 	}
+	if first != args[0] {
+		return connect.NewError(connect.CodeInvalidArgument,
+			"args[0] must not contain leading or trailing whitespace")
+	}
 	if strings.HasPrefix(first, "-") {
 		return connect.NewError(connect.CodeInvalidArgument,
 			"args[0] must be a command name, not a flag; pass structured fields (output_format, detail, where, limit, cursor, no_cache) in the RPC request")
@@ -89,36 +118,88 @@ func validateRPCExecArgs(args []string) error {
 	}
 
 	inPositional := false
+	subcmd := ""
 	for i := 1; i < len(args); i++ {
 		arg := args[i]
-		if arg == "--" {
-			inPositional = true
-			continue
+		trimmed := strings.TrimSpace(arg)
+		if !inPositional && trimmed != arg &&
+			(trimmed == "--" || strings.HasPrefix(trimmed, "-") || trimmed == "help" || trimmed == "h") {
+			return connect.NewError(connect.CodeInvalidArgument,
+				fmt.Sprintf("args[%d] must not contain leading or trailing whitespace around flags or reserved tokens", i))
 		}
 		if inPositional {
 			continue
 		}
-		if arg == "help" || arg == "h" {
-			return connect.NewError(connect.CodeInvalidArgument, "plain-text help subcommand is not permitted over RPC")
-		}
-		if !strings.HasPrefix(arg, "-") || arg == "-" {
+		if trimmed == "--" {
+			if first != "capabilities" || !rpcDashDashCapabilitiesSubcmds[subcmd] {
+				return connect.NewError(connect.CodeInvalidArgument,
+					`"--" separator is only permitted for capabilities check-args/inspect/common-args/topic/batch subcommands over RPC`)
+			}
+			inPositional = true
 			continue
 		}
-		flagName, flagVal, hasEq := splitFlagToken(arg)
+		if trimmed == "help" || trimmed == "h" {
+			return connect.NewError(connect.CodeInvalidArgument, "plain-text help subcommand is not permitted over RPC")
+		}
+		if !strings.HasPrefix(trimmed, "-") || trimmed == "-" {
+			if subcmd == "" {
+				subcmd = strings.ToLower(trimmed)
+			}
+			continue
+		}
+		exactDoubleDash := strings.HasPrefix(trimmed, "--") && !strings.HasPrefix(trimmed, "---")
+		flagName, flagVal, hasEq := splitFlagToken(trimmed)
 		if reason, blocked := blockedRPCFlags[flagName]; blocked {
 			return connect.NewError(connect.CodeInvalidArgument, reason)
 		}
-		if flagName == "input" {
+		if flagName == "input" || flagName == "dir" || flagName == "ffmpeg" {
 			val := flagVal
 			if !hasEq && i+1 < len(args) {
-				val = args[i+1]
+				next := args[i+1]
+				if isRPCHelpOrUsageFlag(next) {
+					return connect.NewError(connect.CodeInvalidArgument,
+						fmt.Sprintf("%s value must not be a help/usage flag over RPC", flagName))
+				}
+				val = next
+				// Only advance past args[i+1] on exact `--` flags so single-dash
+				// tokens like `-dir --output-file ...` cannot skip inspection of
+				// `--output-file` before rewriteCapabilitiesCommonArgs promotes it.
+				if exactDoubleDash {
+					i++
+				}
 			}
-			if err := validateRPCInputPath(val); err != nil {
+			if strings.TrimSpace(val) == "--" {
+				return connect.NewError(connect.CodeInvalidArgument,
+					fmt.Sprintf("%s value must not be \"--\" over RPC", flagName))
+			}
+			if err := validateRPCLocalPath(flagName, val); err != nil {
 				return err
 			}
+			continue
+		}
+		if exactDoubleDash && !hasEq && rpcExecValueFlags[flagName] && i+1 < len(args) {
+			if isRPCHelpOrUsageFlag(args[i+1]) {
+				return connect.NewError(connect.CodeInvalidArgument,
+					fmt.Sprintf("--%s value must not be a help/usage flag over RPC", flagName))
+			}
+			i++
 		}
 	}
 	return nil
+}
+
+func isRPCHelpOrUsageFlag(arg string) bool {
+	trimmed := strings.TrimSpace(arg)
+	if !strings.HasPrefix(trimmed, "-") {
+		return false
+	}
+	name, _, _ := splitFlagToken(trimmed)
+	switch name {
+	case "help", "h", "usage", "in-detail-usage":
+		return true
+	default:
+		return false
+	}
 }
 
 func splitFlagToken(arg string) (name, val string, hasEq bool) {
@@ -143,22 +224,26 @@ func validateControlFree(field, s string, maxLen int) error {
 }
 
 func validateRPCInputPath(raw string) error {
+	return validateRPCLocalPath("input", raw)
+}
+
+func validateRPCLocalPath(field, raw string) error {
+	if err := validateControlFree(field, raw, maxRPCParamStrLen); err != nil {
+		return err
+	}
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return nil
 	}
-	if err := validateControlFree("input", trimmed, maxRPCParamStrLen); err != nil {
-		return err
-	}
-	if strings.HasPrefix(trimmed, `\\`) || strings.HasPrefix(trimmed, "//") {
+	if len(trimmed) >= 2 && (trimmed[0] == '\\' || trimmed[0] == '/') && (trimmed[1] == '\\' || trimmed[1] == '/') {
 		return connect.NewError(connect.CodeInvalidArgument,
-			"UNC/SMB network paths are not permitted over RPC")
+			fmt.Sprintf("UNC/SMB network paths are not permitted for %s over RPC", field))
 	}
 	low := strings.ToLower(trimmed)
 	for _, scheme := range blockedRemoteInputSchemes {
 		if strings.HasPrefix(low, scheme) {
 			return connect.NewError(connect.CodeInvalidArgument,
-				fmt.Sprintf("input scheme %q is not permitted over RPC", scheme))
+				fmt.Sprintf("%s scheme %q is not permitted over RPC", field, scheme))
 		}
 	}
 	return nil
@@ -183,8 +268,6 @@ func validateCapabilitiesListParams(p CapabilitiesListParams) error {
 		{"match", p.Match},
 		{"flags", p.Flags},
 		{"installation_id", p.InstallationID},
-		{"dir", p.Dir},
-		{"ffmpeg", p.FFmpeg},
 		{"detail", p.Detail},
 		{"cursor", p.Cursor},
 		{"output_format", p.OutputFormat},
@@ -192,6 +275,12 @@ func validateCapabilitiesListParams(p CapabilitiesListParams) error {
 		if err := validateControlFree(pair[0], pair[1], maxRPCParamStrLen); err != nil {
 			return err
 		}
+	}
+	if err := validateRPCLocalPath("dir", p.Dir); err != nil {
+		return err
+	}
+	if err := validateRPCLocalPath("ffmpeg", p.FFmpeg); err != nil {
+		return err
 	}
 	return validateControlFree("where", p.Where, maxRPCWhereExprLen)
 }
@@ -204,8 +293,6 @@ func validatePreflightParams(p PreflightParams) error {
 		{"subtitle_mode", p.SubtitleMode},
 		{"subtitle_format", p.SubtitleFormat},
 		{"installation_id", p.InstallationID},
-		{"dir", p.Dir},
-		{"ffmpeg", p.FFmpeg},
 		{"detail", p.Detail},
 		{"cursor", p.Cursor},
 		{"output_format", p.OutputFormat},
@@ -213,6 +300,12 @@ func validatePreflightParams(p PreflightParams) error {
 		if err := validateControlFree(pair[0], pair[1], maxRPCParamStrLen); err != nil {
 			return err
 		}
+	}
+	if err := validateRPCLocalPath("dir", p.Dir); err != nil {
+		return err
+	}
+	if err := validateRPCLocalPath("ffmpeg", p.FFmpeg); err != nil {
+		return err
 	}
 	for _, sl := range []struct {
 		name string

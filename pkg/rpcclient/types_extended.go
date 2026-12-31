@@ -1,5 +1,22 @@
 package rpcclient
 
+// DetectParams are parameters for /omf.v2.Service/Detect.
+type DetectParams struct {
+	Dir          string `json:"dir,omitempty"`
+	NoPath       bool   `json:"no_path,omitempty"`
+	NoEnv        bool   `json:"no_env,omitempty"`
+	NoCommon     bool   `json:"no_common,omitempty"`
+	NoManaged    bool   `json:"no_managed,omitempty"`
+	Isolated     bool   `json:"isolated,omitempty"`
+	NoValidate   bool   `json:"no_validate,omitempty"`
+	NoCache      bool   `json:"no_cache,omitempty"`
+	OutputFormat string `json:"output_format,omitempty"` // "json" (default) or "ndjson"
+	Detail       string `json:"detail,omitempty"`
+	Where        string `json:"where,omitempty"`
+	Limit        int    `json:"limit,omitempty"`
+	Cursor       string `json:"cursor,omitempty"`
+}
+
 // ValidateParams are parameters for /omf.v2.Service/Validate.
 type ValidateParams struct {
 	InstallationID string `json:"installation_id,omitempty"`
@@ -107,6 +124,7 @@ type CapabilitiesCheckArgsParams struct {
 	Commands       []string `json:"commands"`
 	StaticOnly     bool     `json:"static_only,omitempty"`
 	VerifyDecode   bool     `json:"verify_decode,omitempty"`
+	ProbeSubtitle  string   `json:"probe_subtitle,omitempty"` // auto | none | text | bitmap
 	Concurrency    int      `json:"concurrency,omitempty"`
 	InstallationID string   `json:"installation_id,omitempty"`
 	Dir            string   `json:"dir,omitempty"`

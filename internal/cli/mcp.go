@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/buildinfo"
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
 	appmcp "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/mcp"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/rpc"
 	urfave "github.com/urfave/cli/v3"
@@ -172,7 +174,16 @@ func mcpServeCommand(version buildinfo.Info) *urfave.Command {
 				out := nopWriteCloser{Writer: cmd.Writer}
 				return srv.RunIO(sigCtx, in, out)
 			}
-			return runMCPStreamableHTTP(sigCtx, ctx, cmd, version, srv, mcpLogger, listen, reqTimeout)
+			return runMCPStreamableHTTP(sigCtx, mcpHTTPServeOptions{
+				baseCtx:       ctx,
+				cmd:           cmd,
+				version:       version,
+				srv:           srv,
+				logger:        mcpLogger,
+				listen:        listen,
+				reqTimeout:    reqTimeout,
+				defaultTarget: defaultTarget,
+			})
 		},
 	}
 }
@@ -195,16 +206,19 @@ func buildMCPLogger(ctx context.Context, cmd *urfave.Command) *slog.Logger {
 	}
 }
 
-func runMCPStreamableHTTP(
-	sigCtx context.Context,
-	baseCtx context.Context,
-	cmd *urfave.Command,
-	version buildinfo.Info,
-	srv *appmcp.Server,
-	logger *slog.Logger,
-	listen string,
-	reqTimeout time.Duration,
-) error {
+type mcpHTTPServeOptions struct {
+	baseCtx       context.Context
+	cmd           *urfave.Command
+	version       buildinfo.Info
+	srv           *appmcp.Server
+	logger        *slog.Logger
+	listen        string
+	reqTimeout    time.Duration
+	defaultTarget engine.DefaultTarget
+}
+
+func runMCPStreamableHTTP(sigCtx context.Context, opts mcpHTTPServeOptions) error {
+	cmd := opts.cmd
 	sessionTimeout, err := parseOptionalDuration(cmd.String("session-timeout"), 30*time.Minute)
 	if err != nil {
 		return apperrors.New(apperrors.E7005, "invalid --session-timeout: "+err.Error())
@@ -232,11 +246,26 @@ func runMCPStreamableHTTP(
 		return err
 	}
 
+	ep, err := rpc.ParseEndpoint(opts.listen)
+	if err != nil {
+		return err
+	}
+	listenHost := ""
+	if ep.Kind == rpc.TransportHTTP || ep.Kind == rpc.TransportHTTPS {
+		if h, _, splitErr := net.SplitHostPort(ep.Address); splitErr == nil {
+			listenHost = h
+		}
+	}
+
 	authToken := resolveMCPAuthToken(cmd)
-	allowedHosts := appmcp.ParseCommaList(cmd.String("allowed-hosts"))
+	explicitHosts := appmcp.ParseCommaList(cmd.String("allowed-hosts"))
+	allowedHosts, err := appmcp.ResolveEffectiveAllowedHosts(explicitHosts, listenHost)
+	if err != nil {
+		return err
+	}
 	trustedOrigins := appmcp.ParseCommaList(cmd.String("trusted-origins"))
 
-	mcpHandler, err := srv.StreamableHTTPHandler(appmcp.StreamableHTTPConfig{
+	mcpHandler, err := opts.srv.StreamableHTTPHandler(appmcp.StreamableHTTPConfig{
 		Stateless:       cmd.Bool("stateless"),
 		JSONResponse:    jsonResponse,
 		SessionTimeout:  sessionTimeout,
@@ -245,14 +274,14 @@ func runMCPStreamableHTTP(
 		AllowedHosts:    allowedHosts,
 		TrustedOrigins:  trustedOrigins,
 		MaxConcurrent:   cmd.Int("max-concurrent"),
-		Logger:          logger,
+		Logger:          opts.logger,
 	})
 	if err != nil {
 		return err
 	}
 
 	httpSrv, err := rpc.NewServer(rpc.ServerConfig{
-		Listen:          listen,
+		Listen:          opts.listen,
 		InsecureHTTP:    insecureHTTP,
 		TLSCertFile:     strings.TrimSpace(cmd.String("tls-cert")),
 		TLSKeyFile:      strings.TrimSpace(cmd.String("tls-key")),
@@ -263,12 +292,13 @@ func runMCPStreamableHTTP(
 		DisableHTTP1:    cmd.Bool("disable-http1"),
 		AuthToken:       authToken,
 		MaxConcurrent:   cmd.Int("max-concurrent"),
-		RequestTimeout:  reqTimeout,
+		RequestTimeout:  opts.reqTimeout,
 		IdleTimeout:     idleTimeout,
 		ReadyFile:       strings.TrimSpace(cmd.String("ready-file")),
-		Version:         version,
-		Engine:          engineFrom(baseCtx),
-		Stderr:          stderrFrom(baseCtx),
+		Version:         opts.version,
+		Engine:          engineFrom(opts.baseCtx),
+		DefaultTarget:   opts.defaultTarget,
+		Stderr:          stderrFrom(opts.baseCtx),
 		DisableRPC:      true,
 		MCPHandler:      mcpHandler,
 		MCPPath:         strings.TrimSpace(cmd.String("mcp-path")),

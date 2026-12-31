@@ -22,7 +22,8 @@ type CheckArgsCommandResult struct {
 	Mode             string                `json:"mode"` // full | partial
 	Valid            bool                  `json:"valid"`
 	StaticValid      bool                  `json:"static_valid"`
-	ProbeStatus      string                `json:"probe_status"` // passed | failed | skipped
+	ProbeStatus      string                `json:"probe_status"`               // passed | failed | skipped
+	ProbeInputMode   string                `json:"probe_input_mode,omitempty"` // real_input | synthetic | mixed | lavfi | none
 	ProbeCommand     string                `json:"probe_command,omitempty"`
 	ProbeDurationMs  int64                 `json:"probe_duration_ms,omitempty"`
 	ProbeStderr      string                `json:"probe_stderr,omitempty"`

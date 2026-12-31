@@ -212,6 +212,11 @@ func validateCapabilityCheckArgs(raw []byte) error {
 		default:
 			return apperrors.New(apperrors.E7003, "capability check-args probe_status is invalid").WithDetails(map[string]any{"probe_status": r.ProbeStatus})
 		}
+		switch r.ProbeInputMode {
+		case "", "real_input", "synthetic", "mixed", "lavfi", "none":
+		default:
+			return apperrors.New(apperrors.E7003, "capability check-args probe_input_mode is invalid").WithDetails(map[string]any{"probe_input_mode": r.ProbeInputMode})
+		}
 		for _, diag := range r.Diagnostics {
 			switch diag.Severity {
 			case "error", "warning", "info":

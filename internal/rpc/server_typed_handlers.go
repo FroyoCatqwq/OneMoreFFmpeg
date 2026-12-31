@@ -303,6 +303,13 @@ func (s *Server) invokeCapabilitiesCheckArgs(ctx context.Context, p Capabilities
 	if err := validateTargetAndQueryFields(p.InstallationID, p.Dir, p.FFmpeg, p.Detail, p.Where, p.Cursor, p.OutputFormat); err != nil {
 		return nil, err
 	}
+	if err := validateControlFree("probe_subtitle", p.ProbeSubtitle, 32); err != nil {
+		return nil, err
+	}
+	probeSubtitle, err := checkargs.NormalizeProbeSubtitle(p.ProbeSubtitle)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
 	format, err := resolveTypedRPCOutputFormat(p.OutputFormat)
 	if err != nil {
 		return nil, err
@@ -337,9 +344,10 @@ func (s *Server) invokeCapabilitiesCheckArgs(ctx context.Context, p Capabilities
 				},
 				Commands: cmds,
 				Options: checkargs.Options{
-					StaticOnly:   p.StaticOnly,
-					VerifyDecode: p.VerifyDecode && !p.StaticOnly,
-					Concurrency:  conc,
+					StaticOnly:    p.StaticOnly,
+					VerifyDecode:  p.VerifyDecode && !p.StaticOnly,
+					ProbeSubtitle: probeSubtitle,
+					Concurrency:   conc,
 				},
 			})
 		})
@@ -349,6 +357,9 @@ func (s *Server) invokeCapabilitiesCheckArgs(ctx context.Context, p Capabilities
 		args = append(args, "--static-only")
 	} else if p.VerifyDecode {
 		args = append(args, "--verify-decode")
+	}
+	if probeSubtitle != "" && probeSubtitle != checkargs.ProbeSubtitleAuto {
+		args = append(args, "--probe-subtitle", probeSubtitle)
 	}
 	if conc > 0 {
 		args = append(args, "--concurrency", strconv.Itoa(conc))

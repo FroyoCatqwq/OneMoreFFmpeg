@@ -54,10 +54,13 @@ var blockedCheckArgsFilterPatterns = []string{
 	"lut3d=",
 }
 
-// isUNCPath reports whether raw starts with a Windows/SMB UNC prefix (\\ or //).
+// isUNCPath reports whether raw starts with a Windows/SMB UNC prefix
+// (\\, //, /\, or \/).
 func isUNCPath(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
-	return strings.HasPrefix(trimmed, `\\`) || strings.HasPrefix(trimmed, "//")
+	return len(trimmed) >= 2 &&
+		(trimmed[0] == '\\' || trimmed[0] == '/') &&
+		(trimmed[1] == '\\' || trimmed[1] == '/')
 }
 
 // CheckDangerousProbeOptions inspects a parsed FFmpeg command for options,
@@ -89,6 +92,10 @@ func CheckDangerousProbeOptions(parsed *ParsedCommand) []model.CheckArgsDiagnost
 		for _, opt := range opts {
 			baseLow := strings.ToLower(opt.baseFlag)
 			flagLow := strings.ToLower(opt.flag)
+			if strings.HasPrefix(baseLow, "-/") || strings.HasPrefix(flagLow, "-/") {
+				addUnsafe(opt.flag, "file-backed FFmpeg option (-/<opt>) can read arbitrary local files during live probe")
+				continue
+			}
 			if reason, blocked := blockedCheckArgsFlags[baseLow]; blocked {
 				addUnsafe(opt.flag, reason)
 				continue

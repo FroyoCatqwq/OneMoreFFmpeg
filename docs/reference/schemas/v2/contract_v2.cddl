@@ -91,3 +91,54 @@ capability-view = {
   ? "flags": tstr,
   ? "raw_line": tstr,
 }
+
+capability-list-view = {
+  ? "installation_id": tstr,
+  "kind": tstr,
+  "count": uint,
+  "total": uint,
+  ? "total_unfiltered": uint,
+  ? "next_cursor": tstr,
+  "items": [* capability-view],
+  ? "fingerprint": tstr,
+  ? "cache_hit": bool,
+  ? "command_line": tstr,
+  ? "docs_url": tstr,
+  ? "warnings": [* warning],
+}
+
+probe-input-mode = "real_input" / "synthetic" / "mixed" / "lavfi" / "none"
+
+check-args-result-view = {
+  "index": uint,
+  "command": tstr,
+  "valid": bool,
+  "static_valid": bool,
+  "probe_status": tstr,
+  ? "probe_input_mode": probe-input-mode,
+  ? "decode_status": tstr,
+  ? "mode": tstr,
+  ? "diagnostics": [* any],
+  ? "suggested_command": tstr,
+  ? "probe_duration_ms": int,
+  ? "probe_stderr": tstr,
+  ? "decode_duration_ms": int,
+  ? "decode_stderr": tstr,
+  ? "probe_command": tstr,
+  ? "raw_probe_stderr": tstr,
+  ? "decode_command": tstr,
+  ? "raw_decode_stderr": tstr,
+}
+
+capability-check-args-view = {
+  "total": uint,
+  "valid": uint,
+  "invalid": uint,
+  ? "next_cursor": tstr,
+  ? "verify_decode": bool,
+  "results": [* check-args-result-view],
+  ? "installation_id": tstr,
+  ? "fingerprint": tstr,
+  ? "concurrency": uint,
+  ? "warnings": [* warning],
+}
