@@ -1,6 +1,6 @@
 # 使用手册：发现校验、下载与渠道管理
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.11`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.12`
 
 本篇详述本机 FFmpeg 发现与校验（`detect` / `validate`）、版本解析（`resolve`）、归档下载（`download`）与自定义来源管理（`provider`）。
 
@@ -11,9 +11,13 @@
 深度扫描参数（`--scan`、`--recursive`、`--roots`、`--max-depth`、`--max-files`、`--include-removable`、`--include-network`、`--no-validate`）为 `detect` 专属，避免污染其他只读命令。
 
 ```bash
-# 标准发现（优先查受管 current / apps、PATH 与常见位置，并校验三件套）
+# 标准发现（优先查受管 managed、环境变量、PATH 与常见位置，并校验三件套）
 one-more-ffmpeg detect
 one-more-ffmpeg detect --output-format json --detail standard
+
+# 便携隔离模式（跳过宿主机环境变量与系统常见目录，或单关受管发现 --no-managed）
+one-more-ffmpeg detect --isolated --output-format json
+one-more-ffmpeg detect --no-managed --output-format json
 
 # 深度目录扫描（仅在需要扫描自定义磁盘/目录时启用）
 one-more-ffmpeg detect --scan --recursive --roots /opt/media --max-depth 3

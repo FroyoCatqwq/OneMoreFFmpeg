@@ -93,6 +93,9 @@ discover existing FFmpeg trio installations (read-only)
 \fB--include-removable\fP: include removable Windows drives in default roots (requires --scan) (default: false)
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--max-depth\fP="": maximum scan depth (default: 8)
 
 .PP
@@ -103,6 +106,9 @@ discover existing FFmpeg trio installations (read-only)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -138,10 +144,16 @@ validate one FFmpeg installation (read-only)
 \fB--installation-id\fP="": validate a previously detected installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--no-common\fP: skip common directory discovery (default: false)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -171,6 +183,9 @@ query FFmpeg capabilities from a detected or specified installation
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter list entries or help options by case-insensitive substring
 
 .PP
@@ -178,6 +193,9 @@ query FFmpeg capabilities from a detected or specified installation
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -207,10 +225,16 @@ run all FFmpeg capability probes
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--no-common\fP: skip common directory discovery (default: false)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -237,10 +261,16 @@ return a lightweight aggregated build profile (version, fingerprint, all 15 list
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--no-common\fP: skip common directory discovery (default: false)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -270,6 +300,9 @@ query one capability list: formats|muxers|demuxers|devices|decoders|encoders|cod
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -277,6 +310,9 @@ query one capability list: formats|muxers|demuxers|devices|decoders|encoders|cod
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -303,6 +339,9 @@ query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, en
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
 
 .PP
@@ -310,6 +349,9 @@ query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, en
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -339,6 +381,9 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter parsed options by case-insensitive substring (section, name, type, flags, description, or enum values)
 
 .PP
@@ -346,6 +391,9 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -378,10 +426,16 @@ query one FFmpeg argument, bracket list, or component scope (e.g. -bufsize, [-bu
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--no-common\fP: skip common directory discovery (default: false)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -408,10 +462,16 @@ inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--no-common\fP: skip common directory discovery (default: false)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -456,6 +516,9 @@ run multiple capability queries in one command (lists, topics, options, common-a
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--list\fP="": comma-separated capability list kind(s) (repeatable, e.g. encoders,decoders)
 
 .PP
@@ -466,6 +529,9 @@ run multiple capability queries in one command (lists, topics, options, common-a
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -504,13 +570,22 @@ validate full or partial FFmpeg command(s) via capabilities + live dry-run probe
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--no-common\fP: skip common directory discovery (default: false)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
 
 .PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
+
+.PP
 \fB--no-path\fP: skip PATH discovery (default: false)
+
+.PP
+\fB--probe-subtitle\fP="": synthetic probe subtitle track profile: auto, none, text, or bitmap (default: auto)
 
 .PP
 \fB--probe-timeout\fP="": per-process probe timeout in seconds (default: 5)
@@ -543,6 +618,9 @@ list supported encoders
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -550,6 +628,9 @@ list supported encoders
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -579,6 +660,9 @@ list supported decoders
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -586,6 +670,9 @@ list supported decoders
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -615,6 +702,9 @@ list supported codecs
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -622,6 +712,9 @@ list supported codecs
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -651,6 +744,9 @@ list supported filters
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -658,6 +754,9 @@ list supported filters
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -687,6 +786,9 @@ list supported file formats (muxers and demuxers)
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -694,6 +796,9 @@ list supported file formats (muxers and demuxers)
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -723,6 +828,9 @@ list supported muxers
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -730,6 +838,9 @@ list supported muxers
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -759,6 +870,9 @@ list supported demuxers
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -766,6 +880,9 @@ list supported demuxers
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -795,6 +912,9 @@ list supported devices
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -802,6 +922,9 @@ list supported devices
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -831,6 +954,9 @@ list supported hardware acceleration methods
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -838,6 +964,9 @@ list supported hardware acceleration methods
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -867,6 +996,9 @@ list supported protocols
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -874,6 +1006,9 @@ list supported protocols
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -903,6 +1038,9 @@ list supported bitstream filters
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -910,6 +1048,9 @@ list supported bitstream filters
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -939,6 +1080,9 @@ list supported pixel formats
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -946,6 +1090,9 @@ list supported pixel formats
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -975,6 +1122,9 @@ list supported channel layouts
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -982,6 +1132,9 @@ list supported channel layouts
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -1011,6 +1164,9 @@ list supported sample formats
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -1018,6 +1174,9 @@ list supported sample formats
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -1047,6 +1206,9 @@ list FFmpeg build configuration flags
 \fB--installation-id\fP="": capabilities target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--match\fP="": filter entries by case-insensitive substring (name or description)
 
 .PP
@@ -1054,6 +1216,9 @@ list FFmpeg build configuration flags
 
 .PP
 \fB--no-env\fP: skip environment variable discovery (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)
@@ -1116,6 +1281,9 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 \fB--installation-id\fP="": preflight target installation id
 
 .PP
+\fB--isolated\fP: portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) (default: false)
+
+.PP
 \fB--media-type\fP="": filter encoder media types (comma-separated or repeatable): video, audio, image, subtitle
 
 .PP
@@ -1126,6 +1294,9 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 
 .PP
 \fB--no-hardware\fP: skip host hardware probing before running short-chain FFmpeg checks (default: false)
+
+.PP
+\fB--no-managed\fP: skip OneMoreFFmpeg managed installation discovery (default: false)
 
 .PP
 \fB--no-path\fP: skip PATH discovery (default: false)

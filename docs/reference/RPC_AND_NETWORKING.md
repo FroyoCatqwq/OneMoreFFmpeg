@@ -1,7 +1,7 @@
 # 网络通信与 Connect-RPC v2 详细指南（实验性）
 
-> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.11`**）。
-> Connect-RPC v2 协议、TLS 1.3（HTTP/3 → HTTP/2 自动回退，严格 `h3://`/`quic://`）、明文 `h2c://`、JSON/CBOR/NDJSON 三线编码、原始 `Accept: application/x-ndjson` 直出流以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段。
+> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.12`**）。
+> Connect-RPC v2 协议、TLS 1.3（`https://` HTTP/3 → HTTP/2 自动回退，严格 `quic://`）、明文 `http://`（默认 `h2c` + 自动 RFC 7540 `Upgrade: h2c` 升级）、JSON/CBOR/NDJSON 三线编码、原始 `Accept: application/x-ndjson` 直出流以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段。
 > **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
 > **安全提示**：支持通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权（跨机/内网暴露时强烈建议同时开启 TLS 1.3 + Bearer Token；切勿直接将明文或未鉴权端口暴露至公网）。
 
@@ -26,9 +26,9 @@ flowchart LR
     subgraph Transport["传输层选择与自动回退"]
         T1["本机 IPC (h2c 优先): Named Pipe / Unix Socket 0600"]
         T2["HTTPS TLS 1.3: 1.5s GET /healthz QUIC 探活"]
-        T3["HTTP/3 (UDP QUIC) / 严格 h3:// · quic://"]
+        T3["HTTP/3 (UDP QUIC) / 严格 quic://"]
         T4["TCP HTTP/2 (ALPN h2) -> HTTP/1.1 [已弃用 OMF-W1009]"]
-        T5["明文 (--insecure-http): h2c 优先 / 严格 h2c://"]
+        T5["明文 (--insecure-http): http:// h2c 优先 / --disable-http1 纯 h2c"]
         T2 -->|"UDP 可达"| T3
         T2 -->|"UDP 黑洞/禁 H3"| T4
     end
@@ -61,7 +61,7 @@ flowchart LR
     - `cbor`（`fxamacker/cbor/v2` Core Deterministic CBOR + `RawPayload` 原生映射/数组/64 位整型编码，告别 `bstr` 二次 JSON 解析）：紧凑二进制编码，适合高频结构化调用。
     - `ndjson`（`--rpc-codec ndjson`，`application/ndjson` / `application/connect+ndjson`）：换行分隔 JSON 线编码；此外对非 Connect 流式 POST 请求携带 `Accept: application/x-ndjson` 可直接接收逐行刷盘的原始 `omf.stream/v2` NDJSON 流（支持 `Content-Encoding: gzip` 与 `Connect-Timeout-Ms`）。
 - **QUIC / HTTP/3、HTTP/2 与 `h2c` 优先（HTTP/1.1 弃用 `OMF-W1009`）**：
-    - `https://` 强制 TLS 1.3，服务端双栈监听 UDP/QUIC（HTTP/3，`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2 并下发 `Alt-Svc` 响应头；`h3://` / `quic://` 直接启动严格 UDP-only QUIC/HTTP/3。
+    - `https://` 强制 TLS 1.3，服务端双栈监听 UDP/QUIC（HTTP/3，`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2 并下发 `Alt-Svc` 响应头；`quic://` 直接启动严格 UDP-only QUIC/HTTP/3（旧别名 `h3://` 自动归一化并提示 `OMF-W1010`）。
     - 明文 `http://` 与本机 IPC（Named Pipe / UDS）均默认优先协商 **`h2c`**（明文 HTTP/2），并原生支持 **RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动协议升级**（如 `curl --http2 http://...` 自动回 `101 Switching Protocols` 切至 `h2c`）；
     - 纯 HTTP/1.1 请求（无 Upgrade 头，如 Postman / `curl --http1.1`）继续保留支持，返回标准弃用头 `Deprecation: true`、`Warning: 299 - "OMF-W1009: ..."`、`X-OMF-Deprecated-Protocol: http/1.1` 以及 `Upgrade: h2c` / `X-OMF-H2C-Upgrade: supported` 提示头，服务端与 CLI 客户端向 `stderr` 输出 `OMF-W1009` 告警。
 - **内置 CORS 支持**：服务端对所有 HTTP 端点返回标准 CORS 头（含 `Connect-Protocol-Version`、`Connect-Timeout-Ms`、`Content-Encoding`、`Alt-Svc`），浏览器前端与本地 Web 工具可直接跨域调用。
@@ -137,10 +137,10 @@ one-more-ffmpeg client --endpoint unix:///tmp/omf-shared.sock ping
 
 ### 场景 B：本机或测试环境 TLS 1.3 + HTTP/3 快速联调（自签证书）
 
-`--tls-self-signed` 会在内存中生成有效期 **7 天** 的 ECDSA P-256 自签 CA/服务端证书（同时写入 `BasicConstraintsValid=true`、`IsCA=true`），其 SAN（Subject Alternative Name）自动包含：
+`--tls-self-signed` 会在内存中生成有效期 **7 天**（`NotBefore` 向前宽容 `-24h` 以容忍跨机/虚拟机时钟偏差）的 ECDSA P-256 自签 CA/服务端证书（同时写入 `BasicConstraintsValid=true`、`IsCA=true`），其 SAN（Subject Alternative Name）自动包含：
 
-- DNS：`localhost`（以及监听地址中的非 IP 主机名）
-- IP：`127.0.0.1`、`::1`（以及监听地址中指定的具体非 `0.0.0.0` / `::` IP）
+- DNS：`localhost`（以及监听地址中的非 IP 主机名；通配绑定 `0.0.0.0` / `::` 时同步写入宿主机 `os.Hostname()`）
+- IP：`127.0.0.1`、`::1`（以及监听地址中指定的具体非 `0.0.0.0` / `::` IP；通配绑定 `0.0.0.0` / `::` 时自动枚举宿主机网卡有效局域网 IP 写入 SAN）
 
 ```bash
 # 终端 1：启动 TLS 1.3 服务，并导出证书供客户端信任
@@ -163,8 +163,8 @@ one-more-ffmpeg client \
   call Hardware --params '{"detail":"standard"}'
 ```
 
-> **跨机使用 `--tls-self-signed` 的关键注意**：
-> 若监听 `https://0.0.0.0:9455`，`0.0.0.0` 是未指定地址，**不会**自动写入证书 IP SAN；跨机访问时请直接绑定具体局域网 IP（例如 `--listen https://192.168.1.20:9455 --tls-self-signed --tls-ca-out ./omf-ca.pem`），然后将 `omf-ca.pem` 拷贝给客户端使用 `--tls-ca`。
+> **跨机使用 `--tls-self-signed` 的提示**：
+> 监听 `https://0.0.0.0:9455` 时，服务端会自动枚举宿主机所有有效网卡 IP 与主机名写入证书 SAN，并将 `NotBefore` 设在当前时间 `-24h` 以抵消跨机 RTC 时差；在多网卡或需配合 `mcp serve` 自动放行 Host 白名单场景下，仍建议优先绑定具体局域网 IP（如 `--listen https://192.168.1.20:9455 --tls-self-signed --tls-ca-out ./omf-ca.pem`），并将 `omf-ca.pem` 拷贝给客户端使用 `--tls-ca`（或固定 `--ready-file` 中的 `tls_sha256`）。
 
 ### 场景 C：跨机局域网 / 生产内网 TLS 1.3（自定义 PEM 证书）
 
@@ -186,7 +186,7 @@ one-more-ffmpeg serve \
 
 防火墙放行要求：
 
-- **必开 TCP 端口**（如 `9455/tcp`）：承载 TLS 1.3 HTTP/2（若使用严格 `h3://`/`quic://` 则无需 TCP 端口；HTTP/1.1 已弃用，建议加 `--disable-http1` 关闭）。
+- **必开 TCP 端口**（如 `9455/tcp`）：承载 TLS 1.3 HTTP/2（若使用严格 `quic://` 则无需 TCP 端口；HTTP/1.1 已弃用，建议加 `--disable-http1` 关闭）。
 - **可选开 UDP 端口**（如 `9455/udp`）：承载 QUIC HTTP/3；若内网策略仅允许 TCP，客户端将在 `1.5s` 探活后自动无感降级到 TCP HTTP/2，也可直接在服务端/客户端传 `--disable-http3` 跳过探活。
 
 ### 场景 D：macOS 客户端连接远端 Linux / Windows 服务端
@@ -212,11 +212,11 @@ one-more-ffmpeg --detail standard --limit 10 \
 明文 `http://` 默认被拒绝（返回 `OMF-E1001`），必须显式传入 `--insecure-http` 或设置 `OMF_INSECURE_HTTP=1`：
 
 ```bash
-# 服务端（默认优先 h2c；启动打印 OMF-W1008；使用 h2c:// 可严格禁用已弃用的 HTTP/1.1）
-one-more-ffmpeg serve --listen h2c://127.0.0.1:18080 --insecure-http
+# 服务端（默认优先 h2c + 自动升级 HTTP/1.1 Upgrade: h2c；启动打印 OMF-W1008；加 --disable-http1 锁定纯 h2c）
+one-more-ffmpeg serve --listen http://127.0.0.1:18080 --insecure-http --disable-http1
 
 # 客户端调用（自动走 h2c）
-one-more-ffmpeg client --endpoint h2c://127.0.0.1:18080 ping
+one-more-ffmpeg client --endpoint http://127.0.0.1:18080 ping
 ```
 
 ---
@@ -227,16 +227,17 @@ one-more-ffmpeg client --endpoint h2c://127.0.0.1:18080 ping
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `--listen` | string | `local` | 监听端点：`local`、`unix:///path`、`pipe://name`、`https://host:port`、`h3://host:port`、`quic://host:port`、`h2c://host:port`、`http://host:port` |
+| `--listen` | string | `local` | 监听端点：`local`、`unix:///path`、`pipe://name`、`https://host:port`、`quic://host:port`、`http://host:port`（旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`） |
 | `--insecure-http` | bool | `false` | 显式允许明文 HTTP/h2c 监听（等价环境变量 `OMF_INSECURE_HTTP=1`） |
 | `--tls-cert` | string | 空 | `https://` PEM 证书文件路径（必须与 `--tls-key` 成对提供） |
 | `--tls-key` | string | 空 | `https://` PEM 私钥文件路径（必须与 `--tls-cert` 成对提供） |
-| `--tls-self-signed` | bool | `false` | 自动生成 7 天有效内存自签 ECDSA P-256 TLS 1.3 证书 |
+| `--tls-self-signed` | bool | `false` | 自动生成 7 天有效（`-24h` 时钟宽容）内存自签 ECDSA P-256 TLS 1.3 证书 |
 | `--tls-ca-out` | string | 空 | 搭配 `--tls-self-signed` 将自签证书原子写入文件，供客户端 `--tls-ca` 信任 |
 | `--disable-http3` | bool | `false` | 关闭 `https://` 上的 UDP/QUIC HTTP/3 监听（等价环境变量 `OMF_DISABLE_HTTP3=1`） |
 | `--disable-http1` | bool | `false` | 立即禁用已弃用的 HTTP/1.1 监听（仅开放 HTTP/3 + HTTP/2 或 `h2c`） |
 | `--disable-http2` | bool | `false` | `[DEPRECATED]` 关闭 HTTP/2（及 `h2c`），强制仅保留已弃用的 HTTP/1.1（将在未来版本移除） |
 | `--auth-token` | string | 空 | 开启 Bearer Token 鉴权（保护 `/omf.v2.Service/*`，推荐改用环境变量 `OMF_RPC_TOKEN` 避免命令历史泄露；`/healthz` 免鉴权） |
+| `--default-ffmpeg` / `--default-dir` / `--default-installation-id` / `--default-from-env` | string / bool | 空 | 服务端默认 FFmpeg 目标选择器（等价环境变量 `OMF_DEFAULT_*`，四者互斥；单请求显式参数优先覆盖） |
 | `--max-concurrent` | int | `16` | 最大并发请求数（信号量限流，超出后排队直至获得槽位或上下文取消） |
 | `--request-timeout` | duration | `60s` | 服务端单次请求执行超时上限（Go duration，如 `30s`、`2m`） |
 | `--idle-timeout` | duration | 空（禁用） | 空闲无活动自动优雅退出时长（如 `5m`），适合按需拉起的桌面端伴随进程 |
@@ -260,7 +261,7 @@ one-more-ffmpeg serve \
 ```json
 {
   "protocol": "omf.rpc/v2",
-  "version": "1.4.4",
+  "version": "1.4.12",
   "transport": "https",
   "endpoint": "https://127.0.0.1:54321",
   "http_url": "https://127.0.0.1:54321",
@@ -271,6 +272,7 @@ one-more-ffmpeg serve \
   "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "bearer-auth", "simd-baseline", "http3"],
   "simd_baseline": "x86-64-v2+avx",
   "auth_required": false,
+  "default_target_configured": false,
   "tls_sha256": "a1b2c3d4e5f6...",
   "pid": 12345,
   "started_at": "2026-12-25T08:00:00Z"
@@ -392,7 +394,7 @@ one-more-ffmpeg serve \
 | `omf.methods` | `Methods` | `/omf.v2.Service/Methods` | Unary | 是 | 返回全部 19 个方法目录 |
 | `omf.version` | `Version` | `/omf.v2.Service/Version` | Unary | 是 | 直调 `internal/engine` |
 | `omf.hardware` | `Hardware` | `/omf.v2.Service/Hardware` | Unary | 是 | 直调 `internal/engine`（支持 `include_virtual` / `skip_runtime_probe`） |
-| `omf.detect` | `Detect` | `/omf.v2.Service/Detect` | Unary | 是 | 直调 `internal/engine`（支持 `no_validate`，返回 `usable`） |
+| `omf.detect` | `Detect` | `/omf.v2.Service/Detect` | Unary | 是 | 直调 `internal/engine`（独立 `DetectParams`，支持 `dir`/`no_path`/`no_env`/`no_common`/`no_managed`/`isolated`/`no_validate`，返回 `usable`） |
 | `omf.doctor` | `Doctor` | `/omf.v2.Service/Doctor` | Unary | 是 | 直调 `internal/engine`（支持 `strict`） |
 | `omf.validate` | `Validate` | `/omf.v2.Service/Validate` | Unary | 是 | 直调 `internal/engine` 实时三件套校验（返回 `usable`） |
 | `omf.capabilities.list` | `CapabilitiesList` | `/omf.v2.Service/CapabilitiesList` | Unary | 是 | 直调 `internal/engine`（支持 `match` / `flags` / `refresh` / 分页双写 `next_cursor`） |
@@ -402,7 +404,7 @@ one-more-ffmpeg serve \
 | `omf.capabilities.common_args` | `CapabilitiesCommonArgs` | `/omf.v2.Service/CapabilitiesCommonArgs` | Unary | 是 | 直调 `internal/engine`（支持裸组件名自动消歧、双命名空间合并与空 `arg` 全量范围查询） |
 | `omf.capabilities.inspect` | `CapabilitiesInspect` | `/omf.v2.Service/CapabilitiesInspect` | Unary | 是 | 直调 `internal/engine`（解析复合参数与滤镜链） |
 | `omf.capabilities.batch` | `CapabilitiesBatch` | `/omf.v2.Service/CapabilitiesBatch` | Unary | 是 | 直调 `internal/engine`（单请求并发批量查询多项能力，支持 `count_only`） |
-| `omf.capabilities.check_args` | `CapabilitiesCheckArgs` | `/omf.v2.Service/CapabilitiesCheckArgs` | Unary | 是 | 直调 `internal/engine`（静态/短链/可选 `verify_decode` 命令诊断） |
+| `omf.capabilities.check_args` | `CapabilitiesCheckArgs` | `/omf.v2.Service/CapabilitiesCheckArgs` | Unary | 是 | 直调 `internal/engine`（静态/1:1 合成短链/可选 `verify_decode` 与 `probe_subtitle` 命令诊断，输出 `probe_input_mode`） |
 | `omf.preflight` | `Preflight` | `/omf.v2.Service/Preflight` | Unary | 是 | 直调 `internal/engine`（支持 `codecs` 数组/逗号字符串双兼容及全量过滤） |
 | `omf.preflight.stream` | `PreflightStream` | `/omf.v2.Service/PreflightStream` | Server Stream | 是 | 直调 `internal/engine` 流式推帧 |
 | `omf.exec` | `Exec` | `/omf.v2.Service/Exec` | Unary | 否 | 引擎直调或进程内 CLI 管线 |
@@ -418,7 +420,7 @@ one-more-ffmpeg serve \
   "ok": true,
   "status": "ready",
   "protocol": "omf.rpc/v2",
-  "version": "1.4.4",
+  "version": "1.4.12",
   "transport": "https",
   "endpoint": "https://127.0.0.1:9455",
   "http_url": "https://127.0.0.1:9455",
@@ -428,8 +430,9 @@ one-more-ffmpeg serve \
   "codecs": ["json", "cbor", "ndjson"],
   "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "bearer-auth", "simd-baseline", "http3"],
   "simd_baseline": "x86-64-v2+avx",
+  "default_target_configured": false,
   "http_protocol": "h3",
-  "server_time": "2026-12-25T08:05:12Z"
+  "server_time": "2026-12-31T08:05:12Z"
 }
 ```
 
@@ -473,7 +476,9 @@ one-more-ffmpeg serve \
 | `stderr` | string | 捕获的诊断/日志输出（硬上限 **16 KiB**，超出截断并附 `\n...(truncated)`） |
 | `duration_ms` | int64 | 服务端实际执行耗时（毫秒） |
 
-### 6.5 `Version` / `Hardware` / `Detect` / `Doctor`（`SimpleQueryParams`）
+### 6.5 `Version` / `Hardware` / `Doctor`（`SimpleQueryParams`）与 `Detect`（`DetectParams`）
+
+- **`Version` / `Hardware` / `Doctor`（`SimpleQueryParams`）**：
 
 ```json
 {
@@ -484,6 +489,8 @@ one-more-ffmpeg serve \
 }
 ```
 
+- **`Detect`（`DetectParams`）**：独立强类型参数，支持 `dir`（拒绝 UNC 与远程协议 scheme 防 NTLM 外泄）、`no_path`、`no_env`、`no_common`、`no_managed`、`isolated`、`no_validate`、`no_cache`、`output_format`、`detail`、`where`、`limit`、`cursor`（`CapabilitiesCheckArgsParams` 同步支持 `probe_subtitle: "auto"|"none"|"text"|"bitmap"`；全量 RPC `dir`/`ffmpeg` 参数均统一阻断 UNC 与远程协议 scheme）。
+- `PingResult`、`ReadyInfo` 与 `rpcclient.ServerCapabilities` 同步暴露 `default_target_configured` 与 `default_target_kind`（不泄露宿主机路径）。
 - `output_format`（可选，`[EXPERIMENTAL]`）：`json`（默认）或 `ndjson`（实验性：返回 `format: "ndjson"` 与 `frames` 数组）
 - `detail`（可选）：`compact`（默认）/ `standard` / `full`
 - `where`（可选，`[EXPERIMENTAL]`）：动态过滤表达式（语法见 [`WHERE_EXPRESSIONS.md`](WHERE_EXPRESSIONS.md)；远程调用统一使用该 RPC 字段，不要传 CLI 根级 `--where`）
@@ -715,7 +722,7 @@ import (
 )
 
 func main() {
-	// 1. 解析端点（支持 local / pipe:// / unix:// / https:// / h3:// / quic:// / h2c:// / http://）
+	// 1. 解析端点（规范前缀：local / pipe:// / unix:// / https:// / quic:// / http://；旧别名 h3:// / h2:// / h2c:// 自动归一化）
 	//    使用 "local" 时第二个参数传入数据目录；网络端点可传空字符串。
 	ep, err := rpcclient.ParseEndpoint("https://127.0.0.1:9455", "")
 	if err != nil {

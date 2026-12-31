@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.4 技术栈、工程痛点与解决思路
 
-> **适用版本**：`v1.4.11` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
+> **适用版本**：`v1.4.12` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
 
 本文梳理 OneMoreFFmpeg `v1.4` 现行架构的核心技术栈、第三方库选型与工程决策，重点说明每个设计背后的**真实痛点**、**解决思路**与**取舍边界**。
 
@@ -31,7 +31,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 ### 2.1 遇到的痛点
 
-命令数增长到 **58 个可见命令（539 个参数槽位）** 后，早期切片拼接参数暴露了三个问题：
+命令数增长到 **58 个可见命令（596 个参数槽位）** 后，早期切片拼接参数暴露了三个问题：
 
 1. **全局参数被子命令反复遮蔽**：`--no-cache` 等全局参数曾在 25 个子命令中被重复声明。
 2. **重型参数过度扩散**：深度扫描参数（`--scan`、`--recursive`、`--roots`、`--max-depth` 等）曾泄露给 `validate`、`capabilities` 与 `preflight`。
@@ -73,11 +73,11 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 - **独立核心引擎（`internal/engine`）**：抽离 `engine.Service` 接口与 `engine/enginetest` 测试桩，并用 AST 门禁 `architecture_boundary_test.go` 锁定依赖方向，让 CLI、RPC 与 MCP 共享同一套强类型只读探测/预检/诊断引擎。
 - **Connect-RPC v2（`[EXPERIMENTAL]`，`internal/rpc` + `pkg/rpcclient`）**：
-  - 基于 `connectrpc.com/connect/v2` 提供 19 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始逐帧刷盘直出流，以及可选 `--default-*` 默认目标、`--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id` 追踪。
-  - `https://` 强制 TLS 1.3，服务端双栈监听 QUIC HTTP/3（`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2，并支持严格 `h3://` / `quic://` 与 `h2c://` 端点；本机 IPC 与明文 `http://` 默认优先协商 `h2c`；HTTP/1.1 已标记弃用（`OMF-W1009`，支持 `--disable-http1`）。
-  - 服务端聚焦 Windows（Named Pipe + HTTPS/QUIC/h2c）与 Linux（UDS `0600` + HTTPS/QUIC/h2c），已完成 Windows ↔ WSL2 Arch Linux 双向 32 并发 `-race` 风暴实测；macOS 明确定位为客户端专用。
+  - 基于 `connectrpc.com/connect/v2` 提供 19 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming，含独立 `DetectParams`），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始逐帧刷盘直出流，以及可选 `--default-*` 默认目标、`--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id` 追踪。
+  - `https://` 强制 TLS 1.3，服务端双栈监听 QUIC HTTP/3（`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2，严格 QUIC 统一使用 `quic://`（旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`）；本机 IPC 与明文 `http://` 默认优先协商 `h2c` 并支持 RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级；HTTP/1.1 已标记弃用（`OMF-W1009`，支持 `--disable-http1`）。
+  - 服务端聚焦 Windows（Named Pipe + HTTPS/QUIC/`http://` `h2c`）与 Linux（UDS `0600` + HTTPS/QUIC/`http://` `h2c`），已完成 Windows ↔ WSL2 Arch Linux / Debian 12.15 双向并发 `-race` 风暴实测；macOS 明确定位为客户端专用。
 - **MCP Stdio & Streamable HTTP 服务端（`internal/mcp`，`one-more-ffmpeg mcp serve`）**：
-  - 基于官方 `github.com/modelcontextprotocol/go-sdk`，通过 stdio（默认）或纯只读 Streamable HTTP（`--listen`）暴露 14 个严格只读工具（`ffmpeg_version`、`ffmpeg_detect`、`ffmpeg_validate`、`ffmpeg_hardware_profile`、`ffmpeg_doctor`、`ffmpeg_capabilities_list`、`ffmpeg_capabilities_topic`、`ffmpeg_capabilities_options`、`ffmpeg_capabilities_profile`、`ffmpeg_capabilities_common_args`、`ffmpeg_capabilities_inspect`、`ffmpeg_capabilities_batch`、`ffmpeg_capabilities_check_args`、`ffmpeg_preflight`）与 3 个只读资源，让 Claude / Cursor / Gemini 等 AI 客户端直接调用本机全套 FFmpeg 诊断能力。
+  - 基于官方 `github.com/modelcontextprotocol/go-sdk`，通过 stdio（默认）或纯只读 Streamable HTTP（`--listen`，支持每请求 `X-OMF-Default-*` Header 覆写与显式局域网 IP Host 自动放行）暴露 14 个严格只读工具（`ffmpeg_version`、`ffmpeg_detect`、`ffmpeg_validate`、`ffmpeg_hardware_profile`、`ffmpeg_doctor`、`ffmpeg_capabilities_list`、`ffmpeg_capabilities_topic`、`ffmpeg_capabilities_options`、`ffmpeg_capabilities_profile`、`ffmpeg_capabilities_common_args`、`ffmpeg_capabilities_inspect`、`ffmpeg_capabilities_batch`、`ffmpeg_capabilities_check_args`、`ffmpeg_preflight`）与 3 个只读资源，让 Claude / Cursor / Gemini 等 AI 客户端直接调用本机全套 FFmpeg 诊断能力。
 
 ---
 
@@ -135,14 +135,14 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 - **递归随机 `--where` AST 生成器**：
   - Go 侧（`pgregory.net/rapid`）与 Python 侧（`Hypothesis` + `Faker`）均实时自省真实命令 JSON 字段，递归生成嵌套布尔代数、管道函数与随机畸形表达式，验证交/并/补/德摩根律及 `json`/`ndjson` 分页等价性，并过滤 `*_at` 等易变时间戳消除跨秒假阳性。
 - **全命令与全参数 100% 动态覆盖**：
-  - Go（`all_commands_flags_pbt_test.go`）与 Python（`omf-docgen -mode cli-tree`）动态遍历全部 **58 个可见命令** 与 **539 个参数槽位**，自动验证 `--help` 文档化、非法类型参数稳定返回 `omf.error/v2`（绝不 panic / `OMF-E9001`）及安全隔离执行，末尾强制断言 **100% 覆盖率**。
+  - Go（`all_commands_flags_pbt_test.go`）与 Python（`omf-docgen -mode cli-tree`）动态遍历全部 **58 个可见命令** 与 **596 个参数槽位**，自动验证 `--help` 文档化、非法类型参数稳定返回 `omf.error/v2`（绝不 panic / `OMF-E9001`）及安全隔离执行，末尾强制断言 **100% 覆盖率**。
 - **恶劣网络故障注入与文档实跑**：
   - Go 与 Python 双侧内置故障代理，覆盖 100% UDP 黑洞回退、高丢包/抖动、TCP RST 与流式截断。
   - `test_docs_sybil_e2e.py` 使用 `Sybil` 扫描全部 `docs/**/*.md`，直接抽取并执行安全只读 CLI 示例，防止文档命令过时。
 
 ---
 
-## 8. 核心工程决策备忘（v1.4.11 正式版基线）
+## 8. 核心工程决策备忘（v1.4.12 正式版基线）
 
 1. **大版本果断做减法**：移除旧版 `config.toml`、v1 `--json`/`--lae-compat`、硬编码镜像列表与 `GITHUB_TOKEN`/`GH_TOKEN` 透传，将历史 v1 Schema 与早期 ADR 归档至 `docs/archive/`，降低长期维护负担。
 2. **代码是文档与测试的唯一真相源**：CLI 参考、Cog 指标总览与 E2E 命令树均从源码实时生成或自省，从根源消除漂移。

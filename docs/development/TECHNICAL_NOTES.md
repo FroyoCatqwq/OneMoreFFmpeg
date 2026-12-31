@@ -1,6 +1,6 @@
 # 技术点与注意点
 
-> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.4.11`（Go `1.27.5` / 21 一级命令 / 58 可见命令 / 契约 v2 `omf.*/v2`） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
+> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.4.12`（Go `1.27.5` / 21 一级命令 / 58 可见命令 / 契约 v2 `omf.*/v2`） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
 
 ## 1. Go 1.27.x
 
@@ -39,7 +39,7 @@ Go 业务代码已在 Phase 1–7 全部实现并通过测试；项目状态与�
 
 限制：
 
-- 不用未 GA 的实验语言特性；
+- 除显式基线选用的 `GOEXPERIMENT=simd`（Go 1.27 `simd/archsimd`）外，不引入其他未 GA 的实验语言特性；
 - CLI 输出 schema / TOML schema 不暴露实验泛型技巧；
 - 不用反射做配置解析主路径；
 - 不用 cgo，除非系统 API 确实无法替代，并写 ADR；
@@ -106,7 +106,7 @@ Windows/Linux 可用
 - Windows 用 `taskkill /T /F` + `Process.Kill` 终止进程树（D7：Job Object 永久不实现）；
 - Linux 设置 process group，`kill(-pgid)`；
 - 记录 exit code、duration、stdout hash、stderr hash；
-- 默认不回显底层命令；开启日志（`--log-level info|debug|trace` 或配置 `log.level = "debug"|"trace"`，且非 `--quiet`）时通过 `ffexec.WithCommandReporter` 写入结构化 stderr 日志；
+- 默认不回显底层命令；开启日志（`--log-level info|debug|trace` 且非 `--quiet`）时通过 `ffexec.WithCommandReporter` 写入结构化 stderr 日志；
 - 不把 stderr 全部写入日志，防止噪声。
 
 能力命令和校验命令都不得绕过此执行器。
@@ -137,7 +137,7 @@ Windows/Linux 可用
 
 ## 6. 解压安全
 
-- zip：防 zip slip；
+- zip：防 zip slip、拒绝重复与大小写碰撞条目、基于 `os.OpenRoot` 沙箱约束与并发解压实时原子字节预算；
 - tar.xz：防绝对路径、`..`、symlink 逃逸；
 - 拒绝设备文件、FIFO、setuid 位；
 - 限制总解压大小；
@@ -191,7 +191,7 @@ Windows/Linux 可用
 - 用户级默认不写 `/etc/profile`、
   不写 root 拥有文件（仅在显式 `--system --apply` 且已提权时写入 `/usr/local/bin/*`、`/etc/profile.d/onemoreffmpeg.sh`、`/etc/fish/conf.d/onemoreffmpeg.fish` 与条件性的 `/etc/zsh/zshenv`）；
 - `current` 用 symlink 或 directory pointer；
-- 不覆盖 `/usr/bin/ffmpeg`；
+- 默认不触碰 `/usr/bin/ffmpeg`（仅在显式 `--overwrite-system-ffmpeg --system --authorize-system` + 真实 root 提权 + 受保护目录 `--force` 时执行带备份回滚的受控替换）；
 - 当前不解析 Homebrew prefix；
 - 当前不调用 `brew` / `apt` / `dnf` / `pacman`；
 - 包管理器识别属于未来 ADR；
@@ -206,7 +206,7 @@ Windows/Linux 可用
 - parser 必须容错；
 - 保留 raw stdout hash；
 - 不按 provider 名称推断能力；
-- 除 `-buildconf` 外，全部 FFmpeg 调用统一附加 `-hide_banner`；`-buildconf` 已纳入 v1 公开能力集合（全量 19 项探测 / 15 类单列表），解析采用 Shell 引号感知分词；
+- 除 `-buildconf` 外，全部 FFmpeg 调用统一附加 `-hide_banner`；`-buildconf` 已纳入契约 v2（`omf.capabilities/v2`）公开能力集合（全量 19 项探测 / 15 类单列表），解析采用 Shell 引号感知分词；
 - `-h <topic>` 必须 allowlist；
 - 未知行进入 warnings，不让整个命令失败；
 - 缓存必须包含二进制 hash 与 schema 版本。
@@ -230,7 +230,7 @@ Windows/Linux 可用
 
 ## 12. CLI 输出注意点
 
-当前 CLI 是唯一对外接口：
+对外集成边界包括 **CLI（`--output-format` 契约 v2）**、**Connect-RPC v2（`[EXPERIMENTAL]`，`pkg/rpcclient`）** 与 **只读 MCP（Stdio / Streamable HTTP）**：
 
 - CLI JSON 契约见 [`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) 与 [`schemas/`](../reference/schemas/)；
 - 错误码见 [`ERROR_CODES.md`](../reference/ERROR_CODES.md)；
@@ -243,7 +243,7 @@ Windows/Linux 可用
 - 退出码稳定；
 - 结构化输出（`--output-format`）与人类可读输出不能混在 stdout；
 - 版本不兼容直接报错，不静默迁移；
-- 当前不提供 Go API / 插件协议。
+- 不对外暴露 `internal/*` 通用 Go API 或动态插件协议（公开 Go 包仅限零内部依赖的实验性客户端 `pkg/rpcclient`）。
 
 ---
 
@@ -301,7 +301,7 @@ Windows/Linux 可用
 
 ## 16. 明确不做
 
-- 不写 damage；
+- 不自动注册系统级后台守护服务（systemd / Windows Service）；
 - 不自构建 FFmpeg；
 - 不链接 libav*；
 - 不做 GUI / TUI / CUI；

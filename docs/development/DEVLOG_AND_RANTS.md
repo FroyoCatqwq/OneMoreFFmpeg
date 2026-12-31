@@ -684,6 +684,24 @@
 
 ---
 
+## v1.4.12 — 分页计数守恒、`check-args` 1:1 多轨合成探针、`DetectParams` 独立拆分、MCP `X-OMF-Default-*` 与 4 轮对抗安全审计
+
+### 遇到的艰难与问题
+1. **旧版 `check-args` 对无真实输入命令展开成 2 个独立 `lavfi` 输入，导致多轨 `-filter_complex`（如 `[0:v][0:s:0]overlay`）与负向 `-map -0:a` 全线索引错位**：原先把缺失的 `-i in.mp4` 拆成视频+音频两个 `-f lavfi` 输入后，原来指向 `0:a` 或 `0:s:0` 的流索引瞬间漂移，根本测不准复杂滤镜链。
+2. **安全边界藏在细节的角落里**：4 轮零上下文对抗 diff 审查连续挖出几个极刁钻的边缘绕过——FFmpeg 7+ 新增了 `-/<opt>` 从文件读取选项值的语法；Windows 下混合斜杠 `\/` 与 `/\` 也能触发 UNC/NTLM 探测；RPC `Exec` 里如果把值跳过判定写得过宽，攻击者可用单横线 `-dir` 跳过参数检查器再由 `urfave/cli` 吃掉后面的 `--output-file` 或 UNC `--dir`；滤镜链中段 `,` 分隔节点的 `[0:s:0]` 也会漏检字幕需求。
+3. **能力列表 0 命中时 `total` 被 `omitzero` 静默吞掉、且 `detect` 把受管安装混在 `common_dir` 里**：下游（如 AI Agent 与桌面端）拿到过滤后 0 命中响应时分不清是“未返回”还是“真为 0”，也不知道原始总量是多少；宿主机多 FFmpeg 场景下也没法单独关闭受管发现或开启便携隔离。
+
+### 怎么修的
+- **契约与分页守恒**：`CapabilityListView.Total` 取消 `omitzero` 并新增 `total_unfiltered`（兼容旧 `list-v2` 缓存自动归一化），`CapabilityCheckArgsView` 分页保持 `total == valid + invalid` 并双写 `next_cursor`，抽出独立 `internal/cli/render/human_capabilities.go`。
+- **引号感知滤镜拓扑 + 1:1 单文件多轨合成探针**：新增 `filtergraph_topology.go` 与 `probe_synth.go`，完整解析 `;` 多链、`,` 链内中段节点、`openOutputs`/`pendingInputs` pad 遮蔽与负向 `-map -0:a`；用 `singleflight` + 原子 `os.Rename` 按批次复用单文件多轨 `.mkv`（`v:0`+`a:0`+按 `--probe-subtitle auto|none|text|bitmap` 自动/显式合成 SRT/PGS `s:0`），并透明输出 5 态 `probe_input_mode`。
+- **`detect` 解耦、RPC `DetectParams` 与远程 MCP 增强**：独立出 `source: "managed"` 与 `--no-managed`/`--isolated`/`OMF_ISOLATED`；将 RPC `Detect` 拆分为独立强类型 `DetectParams`（`server_typed_detect.go`）；CLI 补齐 `--` 后误放 OMF 标志返回 `OMF-E7001`；MCP Streamable HTTP 新增单请求 `X-OMF-Default-*` Header 覆写（`header_target.go`）、显式绑定局域网 IP 自动放行 Host 校验及 `default_target_configured`/`default_target_kind` 可观测字段。
+- **纵深安全加固、Debian 12.15 实机排雷与全栈依赖追新**：封死 FFmpeg 7+ `-/<opt>`、`-filter_complex_script`、混合斜杠 UNC（`\/`/`/\`）、RPC `Exec` 精确双横线值判定防走私与 `TrimSpace` 前控制字符拦截；在 Debian 12.15 真机全量 `-race` 跑出历史 `--system` 将 `/etc/fish` 建为 `0750` 导致非 root dry-run `stat` 报 `OMF-E5009` 的真实 Linux 权限坑，随手补齐 FHS 系统目录 `0755` 与系统级 dry-run 权限安全降级；全栈 Go / Python / 文档依赖升级至 0 过期，并清理全站手册过时表述（596 参数槽位、规范 RPC 前缀与自签证书通配 SAN 实况）。
+
+### 想骂 / 看啥不爽
+- **FFmpeg 7+ 居然悄悄加了 `-/<option> <file>` 这种“斜杠插在横线后面从本地文件读参数”的神奇语法！** 要不是对抗审计专门盯着 FFmpeg 新版解析器抠细节，谁能想到 `-vcodec` 变成 `-/vcodec /etc/passwd` 就能绕过常规参数名白名单去读宿主机文件！
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

@@ -1,14 +1,14 @@
 # OneMoreFFmpeg 系统架构
 
 - **文档定位**：现行系统架构、分层边界与不变量约束
-- **适用版本**：`v1.4.11`
+- **适用版本**：`v1.4.12`
 - **架构形态**：纯 Go 零 CGO 模块化单体（CLI + Engine + Connect-RPC v2 + MCP Stdio / Streamable HTTP + 强制 `x86-64-v2 + AVX` SIMD，共 **52 个 Go Package**）
 
 ---
 
 ## 1. 架构定位与集成边界
 
-OneMoreFFmpeg 以 **CLI 可执行文件**、**`[EXPERIMENTAL]` Connect-RPC v2 服务接口** 与 **MCP Stdio 代理接口** 为对外边界，负责：
+OneMoreFFmpeg 以 **CLI 可执行文件**、**`[EXPERIMENTAL]` Connect-RPC v2 服务接口** 与 **MCP Stdio / Streamable HTTP 代理接口** 为对外边界，负责：
 
 - 发现、去重与校验本机 `ffmpeg` / `ffprobe` / `ffplay` 三件套；
 - 解析内置官方渠道（`official` / `martin-riedl`）或用户自定义 URL/目录来源，支持动态镜像站发现与实时测速；
@@ -43,14 +43,14 @@ internal/
 │  ├─ render                            # 表格与人类可读视图渲染
 │  └─ compcatalog                       # 动态补全元数据目录
 ├─ rpc                                  # [EXPERIMENTAL] 本地 IPC（Named Pipe/UDS h2c）+ TLS 1.3 H3/H2 + h2c + RFC 7540 自动升级 + 原始 NDJSON 服务端
-├─ mcp                                  # MCP stdio / 纯只读 Streamable HTTP 服务端（14 个只读 FFmpeg 诊断工具 + 3 个只读 MCP 资源，复用 engine.Service）
+├─ mcp                                  # MCP stdio / 纯只读 Streamable HTTP 服务端（14 个只读工具 + 3 个只读资源 + X-OMF-Default-* Header 覆写 + 显式局域网 IP 自动放行，复用 engine.Service）
 ├─ engine                               # 核心业务引擎（Service 接口与实现，隔离 CLI/RPC/MCP 与底层 feature）
 │  └─ enginetest                        # 独立测试桩（仅测试用）
 ├─ app                                  # 跨模块写事务编排、平台/轨道门禁、唯一生产 DataRoot 锁持有者
 ├─ feature/
 │  ├─ detect                            # FFmpeg 三件套发现、去重与校验
 │  ├─ capabilities                      # 19 项能力探测、15 类单列表、profile / options / common-args / topic / inspect / batch
-│  │  └─ checkargs                      # FFmpeg 命令行参数与滤镜链静态诊断子包
+│  │  └─ checkargs                      # FFmpeg 命令行参数、引号感知滤镜拓扑、1:1 多轨合成探针（--probe-subtitle）与安全沙箱子包
 │  ├─ hardware                          # 零 CGO 硬件画像（WDDM D3DKMT / Linux DRM / VideoToolbox / purego）
 │  ├─ preflight                         # 短链实测预检编排、软硬字幕、封面图与 SMB2/3 门禁
 │  │  ├─ input                          # 探针输入构造与临时资源管理
@@ -123,7 +123,7 @@ internal/
 ## 5. 外部契约与持久化
 
 ```text
-调用方（CLI / Connect-RPC v2 / MCP Stdio）
+调用方（CLI / Connect-RPC v2 / MCP Stdio & Streamable HTTP）
   └─ one-more-ffmpeg
        ├─ stdout：契约 v2（json / ndjson / cbor / cbor-seq）或人类文本
        ├─ stderr：结构化日志（slog/tint）、进度条（mpb/v8）与诊断告警
@@ -214,7 +214,7 @@ CGO_ENABLED=0 GOARM64=v8.0 GOEXPERIMENT=simd GOOS=darwin GOARCH=arm64 go build .
 
 自动化验证体系包括：
 
-- **Go 侧**：全仓单元测试、`-race` 竞态检查、AST 架构边界守卫、58 个可见命令 / 539 个参数槽位 100% 动态 PBT、12 个 Fuzz 目标及恶劣网络故障注入；
+- **Go 侧**：全仓单元测试、`-race` 竞态检查、AST 架构边界守卫、58 个可见命令 / 596 个参数槽位 100% 动态 PBT、12 个 Fuzz 目标及恶劣网络故障注入；
 - **Python E2E 侧**：40 个黑盒测试模块（含动态 `--where` AST PBT、RPC 故障注入、Sybil 文档命令实跑与四平台 CI 矩阵），详见 [`E2E_TESTING.md`](E2E_TESTING.md)。
 
 ---

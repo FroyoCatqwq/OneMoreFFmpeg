@@ -1,4 +1,4 @@
-# OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)
+﻿# OneMoreFFmpeg CLI JSON contract v1 (envelope + data schemas)
 
 Machine-readable shape of onemoreffmpeg.result/v1 and onemoreffmpeg.error/v1 and all 24 /v1 data schemas (aligned with v1.3.4). Golden examples under examples/ must validate against this schema. Field-level semantics still live in CLI_SCHEMA.md; this schema locks structure and types only.
 
@@ -171,7 +171,8 @@ No description provided for this model.
 | entries | `array` | ✅ | array |  |  |  |  |
 | installation_id | `string` |  | string |  |  |  |  |
 | fingerprint | `string` |  | string |  |  |  |  |
-| total_entries | `integer` |  | integer |  |  |  |  |
+| total_entries | `integer` |  | `0 <= x ` |  |  |  |  |
+| unfiltered_total | `integer` |  | `0 <= x ` |  |  |  |  |
 | match | `string` |  | string |  |  |  |  |
 | match_hints | `array` |  | string |  |  |  |  |
 | flags_filter | `string` |  | string |  |  |  |  |
@@ -346,6 +347,7 @@ No description provided for this model.
 | results[].valid | `boolean` | ✅ | boolean |  |  |  |  |
 | results[].static_valid | `boolean` | ✅ | boolean |  |  |  |  |
 | results[].probe_status | `string` | ✅ | `passed` `failed` `skipped` |  |  |  |  |
+| results[].probe_input_mode | `string` |  | `real_input` `synthetic` `mixed` `lavfi` `none` |  |  |  |  |
 | results[].probe_command | `string` |  | string |  |  |  |  |
 | results[].probe_duration_ms | `integer` |  | `0 <= x ` |  |  |  |  |
 | results[].probe_stderr | `string` |  | string |  |  |  |  |

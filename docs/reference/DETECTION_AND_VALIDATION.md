@@ -1,6 +1,6 @@
 # FFmpeg 发现与可用性校验
 
-> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.11` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
+> **文档定位**：FFmpeg 自动发现与三件套可用性校验规范 · **适用版本**：`v1.4.12` · **实现入口**：`internal/feature/detect/`（CLI：`detect` / `validate`）
 >
 > **原则**：先只读、显式扫描、结果可审计、不误删；不做包管理器识别。
 
@@ -10,14 +10,15 @@
 
 ```text
 1. 显式 --dir
-2. ONE_MORE_FFMPEG_DIR
-3. FFMPEG_DIR
-4. PATH
-5. 常见目录
-6. 全盘扫描（仅 --scan 显式触发）
+2. OneMoreFFmpeg 受管目录（managed）
+3. ONE_MORE_FFMPEG_DIR
+4. FFMPEG_DIR
+5. PATH
+6. 常见目录
+7. 全盘扫描（仅 --scan 显式触发）
 ```
 
-结果排序（已实现）：先按“是否找到 ffmpeg”，再按来源优先级（`explicit_dir` < `env` < `PATH` < `common_dir` < `scan`），最后按 `root_dir` 字典序。
+结果排序（已实现）：先按“是否找到 ffmpeg”，再按来源优先级（`explicit_dir` < `managed` < `env` < `PATH` < `common_dir` < `scan`），最后按 `root_dir` 字典序。
 
 `detect` 返回全部候选，不自动选中；`validate --dir` / `capabilities --dir` 取排序后的第一个含 `ffmpeg` 的安装。
 
@@ -293,17 +294,18 @@ rootKey(canonical(root_dir))     # canonical 解析 symlink；Windows 转小写
 }
 ```
 
-`sources` 当前只包含：
+`sources` 当前包含：
 
 ```text
 explicit_dir
+managed
 env
 PATH
 common_dir
 scan
 ```
 
-不包含包管理器 source。
+其中 `managed` 独立标识 `OneMoreFFmpeg` 受管安装目录（`<data-root>/current` 与 `<data-root>/apps/...`，可用 `--no-managed` 单独关闭，不再与系统 `common_dir` 耦合）；`--isolated`（或环境变量 `OMF_ISOLATED=1`）一键开启便携隔离模式，跳过宿主机 `ONE_MORE_FFMPEG_DIR`/`FFMPEG_DIR` 与系统 `common_dir`（仍保留显式 `--dir`、`managed` 与 `PATH`）。不包含包管理器 source。
 
 ---
 
@@ -330,7 +332,8 @@ scan
 ```text
 detect --dir <PATH> [--recursive] [--output-format json]
 detect --scan [--roots <CSV>] [--max-depth N] [--max-files N] [--timeout SEC] [--output-format json]
-detect --no-path --no-env --no-common --output-format json
+detect --no-path --no-env --no-common --no-managed --output-format json
+detect --isolated --output-format json
 validate [--dir <PATH> | --ffmpeg <EXE> | --installation-id <ID>] [--output-format json]
 ```
 

@@ -62,6 +62,8 @@ discover existing FFmpeg trio installations (read-only)
 | `--no-path` | 发现来源 | — | skip PATH discovery |
 | `--no-env` | 发现来源 | — | skip environment variable discovery |
 | `--no-common` | 发现来源 | — | skip common directory discovery |
+| `--no-managed` | 发现来源 | — | skip OneMoreFFmpeg managed installation discovery |
+| `--isolated` | 发现来源 | — | portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) |
 | `--recursive` | 深度扫描 | — | recursively scan --dir for ffmpeg-like binaries |
 | `--scan` | 深度扫描 | — | explicitly scan configured/default roots |
 | `--roots` | 深度扫描 | — | comma-separated scan roots; requires --scan |
@@ -85,6 +87,8 @@ validate one FFmpeg installation (read-only)
 | `--no-path` | 发现来源 | — | skip PATH discovery |
 | `--no-env` | 发现来源 | — | skip environment variable discovery |
 | `--no-common` | 发现来源 | — | skip common directory discovery |
+| `--no-managed` | 发现来源 | — | skip OneMoreFFmpeg managed installation discovery |
+| `--isolated` | 发现来源 | — | portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) |
 
 ### `capabilities`
 
@@ -99,6 +103,8 @@ query FFmpeg capabilities from a detected or specified installation
 | `--no-path` | 发现来源 | — | skip PATH discovery |
 | `--no-env` | 发现来源 | — | skip environment variable discovery |
 | `--no-common` | 发现来源 | — | skip common directory discovery |
+| `--no-managed` | 发现来源 | — | skip OneMoreFFmpeg managed installation discovery |
+| `--isolated` | 发现来源 | — | portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) |
 | `--cache-dir` | 缓存控制 | — | capability cache directory |
 | `--refresh` | 缓存控制 | — | ignore existing capability cache |
 | `--help-topic` | 查询模式 | — | query only one FFmpeg help topic: basic\|common\|long\|full\|formats\|format=<name>\|decoder=<name>\|encoder=<name>\|filter=<name>\|muxer=<name>\|demuxer=<name>\|bsf=<name>\|protocol=<name>\|common-args=-<arg>\|common-args=[-<arg1>\|-<arg2>] |
@@ -110,13 +116,13 @@ query FFmpeg capabilities from a detected or specified installation
 
 run all FFmpeg capability probes
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（9 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
 
 #### `capabilities profile`
 
 return a lightweight aggregated build profile (version, fingerprint, all 15 list counts, hardware presence)
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（9 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
 
 #### `capabilities list`
 
@@ -124,7 +130,7 @@ query one capability list: formats|muxers|demuxers|devices|decoders|encoders|cod
 
 - **参数**：`<kind>`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities topic`
 
@@ -133,7 +139,7 @@ query help for one FFmpeg topic (e.g. basic, long, full, formats, format=mp4, en
 - **别名**：`help-topic`
 - **参数**：`<topic>`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（10 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（12 项）。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -146,7 +152,7 @@ query and parse common FFmpeg CLI options (basic, long, or full; default: long)
 - **别名**：`common`
 - **参数**：`[basic|long|full]`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（10 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（12 项）。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -158,7 +164,7 @@ query one FFmpeg argument, bracket list, or component scope (e.g. -bufsize, [-bu
 
 - **参数**：`[<-arg | [-args1|-args2]>]`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（10 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（12 项）。
 
 #### `capabilities inspect`
 
@@ -167,7 +173,7 @@ inspect compound FFmpeg arguments and filter chains (e.g. -vf yadif,crop=640:480
 - **别名**：`expr`
 - **参数**：`<ffmpeg-expr...>`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（9 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
 
 #### `capabilities batch`
 
@@ -175,7 +181,7 @@ run multiple capability queries in one command (lists, topics, options, common-a
 
 - **参数**：`[query...]`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -195,80 +201,81 @@ validate full or partial FFmpeg command(s) via capabilities + live dry-run probe
 - **别名**：`check`
 - **参数**：`[ffmpeg-command...]`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（9 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--cmd` | — | FFmpeg command or argument snippet to check (repeatable for concurrent checking) |
 | `--static-only` | — | skip live FFmpeg dry-run probe and run static capability analysis only |
 | `--verify-decode` | — | after live dry-run encode succeeds, verify the muxed output can be decoded back via ffmpeg -i <tmp> -f null - |
+| `--probe-subtitle` | `auto` | synthetic probe subtitle track profile: auto, none, text, or bitmap |
 | `--concurrency` | — | maximum concurrent command checks (default: min(CPU, 8)) |
 
 #### `capabilities encoders`
 
 list supported encoders
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities decoders`
 
 list supported decoders
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities codecs`
 
 list supported codecs
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities filters`
 
 list supported filters
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities formats`
 
 list supported file formats (muxers and demuxers)
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities muxers`
 
 list supported muxers
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities demuxers`
 
 list supported demuxers
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities devices`
 
 list supported devices
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities hwaccels`
 
 list supported hardware acceleration methods
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities protocols`
 
 list supported protocols
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities bsfs`
 
 list supported bitstream filters
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities pix-fmts`
 
@@ -276,7 +283,7 @@ list supported pixel formats
 
 - **别名**：`pixel-formats`、`pixel_formats`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities layouts`
 
@@ -284,7 +291,7 @@ list supported channel layouts
 
 - **别名**：`channel-layouts`、`channel_layouts`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities sample-fmts`
 
@@ -292,13 +299,13 @@ list supported sample formats
 
 - **别名**：`sample-formats`、`sample_formats`
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 #### `capabilities buildconf`
 
 list FFmpeg build configuration flags
 
-> 继承父命令 [`capabilities`](#capabilities) 的通用参数（11 项）。
+> 继承父命令 [`capabilities`](#capabilities) 的通用参数（13 项）。
 
 ### `hardware`
 
@@ -322,6 +329,8 @@ run short-chain FFmpeg probes (declared vs runnable) and output format compatibi
 | `--no-path` | 发现来源 | — | skip PATH discovery |
 | `--no-env` | 发现来源 | — | skip environment variable discovery |
 | `--no-common` | 发现来源 | — | skip common directory discovery |
+| `--no-managed` | 发现来源 | — | skip OneMoreFFmpeg managed installation discovery |
+| `--isolated` | 发现来源 | — | portable isolation mode: skip host ONE_MORE_FFMPEG_DIR/FFMPEG_DIR and OS common directories (also enabled by OMF_ISOLATED=1) |
 | `--cache-dir` | 缓存控制 | — | capability cache directory |
 | `--refresh` | 缓存控制 | — | ignore existing capability cache |
 | `--all` | 探测目标 | — | probe all declared non-experimental encoders (video, audio, image, subtitle) + hwaccels; with --format, probes all matching-media encoders |

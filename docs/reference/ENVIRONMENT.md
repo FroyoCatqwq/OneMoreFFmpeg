@@ -1,6 +1,6 @@
 # 环境变量与 PATH 管理
 
-> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.11` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
+> **文档定位**：环境变量、PATH 与代理策略权威参考 · **适用版本**：`v1.4.12` · **平台细则**：[`PLATFORM_ENVIRONMENT.md`](PLATFORM_ENVIRONMENT.md)
 >
 > **原则**：默认只读、显式写入、先备份后修改、可回滚；不做包管理器识别与共存逻辑。
 
@@ -16,11 +16,12 @@
 | `ONE_MORE_FFMPEG_GITHUB_API` / `ONE_MORE_FFMPEG_CA_PATH` | 自定义 GitHub API 端点（仅允许 HTTPS 或 loopback HTTP）与私有 CA 证书路径 | 只读，不持久化 |
 | `OMF_DISABLE_HTTP3` | 设为 `1`/`true` 时禁用直连 HTTPS 下载及 `[EXPERIMENTAL]` `serve`/`client` 的 HTTP/3（QUIC）监听/探测，直接走 TCP HTTP/2 | 只读，不持久化 |
 | `OMF_SMB_MAX_RTT_MS` / `OMF_SMB_MAX_JITTER_MS` / `OMF_SMB_MIN_MBPS` | 覆盖 `preflight --input` 的 SMB2/SMB3 网络健康门禁阈值 | 只读，不持久化 |
-| `OMF_RPC_ENDPOINT` | `[EXPERIMENTAL]` 覆盖 `client` 默认连接的 Connect-RPC v2 端点（支持 `local` / `pipe://` / `unix://` / `https://` / `h3://` / `quic://` / `h2c://` / `http://`） | 只读，不持久化 |
+| `OMF_RPC_ENDPOINT` | `[EXPERIMENTAL]` 覆盖 `client` 默认连接的 Connect-RPC v2 端点（支持规范前缀 `local` / `pipe://` / `unix://` / `https://` / `quic://` / `http://`；旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`） | 只读，不持久化 |
 | `OMF_RPC_TOKEN` | `[EXPERIMENTAL]` 为 `serve` / `client`（及 `mcp serve --listen` 兜底）配置 Bearer Token 鉴权（等价 `--auth-token`，保护 `/omf.v2.Service/*`） | 只读，不持久化 |
 | `OMF_MCP_TOKEN` | `[EXPERIMENTAL]` 为 `mcp serve --listen` 配置 Bearer Token 鉴权（优先于 `OMF_RPC_TOKEN`） | 只读，不持久化 |
-| `OMF_DEFAULT_FFMPEG` / `OMF_DEFAULT_DIR` / `OMF_DEFAULT_INSTALLATION_ID` / `OMF_DEFAULT_FROM_ENV` | `[EXPERIMENTAL]` 为 `serve` 与 `mcp serve` 配置默认 FFmpeg 目标（等价 `--default-ffmpeg`/`--default-dir`/`--default-installation-id`/`--default-from-env`；最多设置一项；单次请求显式指定目标时优先覆盖） | 只读，不持久化 |
-| `OMF_INSECURE_HTTP` | 设为 `1`/`true` 时允许 `serve` 启动明文 TCP HTTP/`h2c://` 监听（等效 `--insecure-http`，输出 `OMF-W1008` 安全告警；无 TLS 加密，未配 `OMF_RPC_TOKEN`/`--auth-token` 时无鉴权） | 只读，不持久化 |
+| `OMF_DEFAULT_FFMPEG` / `OMF_DEFAULT_DIR` / `OMF_DEFAULT_INSTALLATION_ID` / `OMF_DEFAULT_FROM_ENV` | `[EXPERIMENTAL]` 为 `serve` 与 `mcp serve` 配置默认 FFmpeg 目标（等价 `--default-ffmpeg`/`--default-dir`/`--default-installation-id`/`--default-from-env`；最多设置一项；单次请求显式指定目标或 MCP `X-OMF-Default-*` 请求头时优先覆盖） | 只读，不持久化 |
+| `OMF_ISOLATED` | 设为 `1`/`true` 时在 CLI、Connect-RPC 与 MCP 跨传输层一致开启便携隔离模式（跳过宿主机 `ONE_MORE_FFMPEG_DIR`/`FFMPEG_DIR` 与系统常见目录，保留显式 `--dir`、受管安装与 `PATH`；CLI 显式传 `--isolated=false` 可覆盖） | 只读，不持久化 |
+| `OMF_INSECURE_HTTP` | 设为 `1`/`true` 时允许 `serve` / `mcp serve` 启动明文 TCP `http://`（`h2c`）监听（等效 `--insecure-http`，输出 `OMF-W1008` 安全告警；无 TLS 加密，未配 `OMF_RPC_TOKEN`/`OMF_MCP_TOKEN`/`--auth-token` 时无鉴权） | 只读，不持久化 |
 | `ONE_MORE_FFMPEG_HOME` | data root 覆盖 | 只读，本项目不写 |
 
 覆盖本项目管理的两个变量（旧值写入 journal 供回滚），不触碰其它变量。

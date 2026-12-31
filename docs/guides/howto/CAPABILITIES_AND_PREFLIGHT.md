@@ -1,6 +1,6 @@
 # 上手教程：能力查询、参数诊断与预检（Preflight）
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.11`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.12`
 
 装好 FFmpeg 之后，你可以直接把 OneMoreFFmpeg 当作**随身 FFmpeg 百科与命令质检员**，快速确认编码器、滤镜、参数写法、本机硬件加速与短链可播性。
 
@@ -51,6 +51,9 @@ one-more-ffmpeg capabilities topic filter=scale
 
 ```bash
 one-more-ffmpeg capabilities check-args -- -i input.mp4 -c:v libx264 -crf 23 -c:a aac output.mp4
+
+# 含多路字幕滤镜（如 overlay）或指定合成字幕轨类型（auto|none|text|bitmap）
+one-more-ffmpeg capabilities check-args --probe-subtitle bitmap -- -i input.mp4 -filter_complex "[0:v][0:s:0]overlay[v]" -map "[v]" -c:v libx264 out.mp4
 
 # 需要排查「封装成功但无法解码」的伪成功容器/编码组合时，附加 --verify-decode 做回环解码校验
 one-more-ffmpeg capabilities check-args --verify-decode -- -i input.mp4 -c:v rv20 -f avi out.avi

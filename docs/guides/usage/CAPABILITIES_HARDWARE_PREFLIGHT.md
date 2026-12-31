@@ -1,6 +1,6 @@
 # 使用手册：能力探测、硬件画像与短链预检
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.11`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.12`
 
 本篇详述 `capabilities` 全部子命令、L1/L2 Zstd 缓存控制、零 CGO 硬件画像（`hardware`）与短链实测预检（`preflight`）。
 
@@ -62,8 +62,11 @@ one-more-ffmpeg capabilities inspect -- -c:v libx264 -vf "yadif,crop=640:480"
 one-more-ffmpeg capabilities batch --topic encoder=libx264 --topic filter=scale --output-format json
 one-more-ffmpeg capabilities batch --list encoders,filters --count-only --output-format json
 
-# 静态 + 短链实测诊断完整 FFmpeg 命令行（含参数拼写、值域与滤镜链检查）
+# 静态 + 1:1 多轨合成短链实测诊断完整 FFmpeg 命令行（含参数拼写、滤镜拓扑与 probe_input_mode）
 one-more-ffmpeg capabilities check-args -- -i in.mp4 -c:v libx264 -crf 23 -vf "scale=1920:-2" out.mp4
+
+# 显式指定合成字幕轨类型（auto|none|text|bitmap，例如检验 PGS 位图字幕 overlay）
+one-more-ffmpeg capabilities check-args --probe-subtitle bitmap -- -i in.mp4 -filter_complex "[0:v][0:s:0]overlay[v]" -map "[v]" -c:v libx264 out.mp4
 
 # 追加解码回环校验（捕获如 rv20 + avi 这类写盘退出码为 0 但无法回读解码的组合）
 one-more-ffmpeg capabilities check-args --verify-decode -- -i in.mp4 -c:v rv20 -f avi out.avi

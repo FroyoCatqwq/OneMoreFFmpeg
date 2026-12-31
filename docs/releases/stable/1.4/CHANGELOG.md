@@ -2,6 +2,53 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.12] — 2026-12-31
+
+`v1.4.12` 契约精度、合成探针拓扑重构、远程 MCP 头覆写与全栈安全/依赖深度加固正式版：围绕真实联调暴露的分页计数、`check-args` 多轨滤镜拓扑、`detect` 来源解耦与远程 MCP 易用性痛点完成架构级重构与 4 轮对抗安全审查加固——确保分页 `total` / `total_unfiltered` / `next_cursor` 严格守恒，新增 `check-args` 引号感知滤镜链拓扑引擎、批次复用 **1:1 单文件多轨合成探针**（含 5 态 `probe_input_mode` 与 `--probe-subtitle`）、`detect` 受管来源 `managed` 分离与 `--isolated`/`OMF_ISOLATED`、独立强类型 RPC **`DetectParams`**、CLI `--` 参数顺序防呆（`OMF-E7001`）、远程 MCP Streamable HTTP 每请求 **`X-OMF-Default-*` Header 覆写**与显式局域网 IP Host 自动放行，同步加固 FFmpeg 7+ `-/<opt>` / 混合斜杠 UNC / RPC `Exec` 标志走私防护并将全栈 Go/Python/文档依赖升级至最新。
+
+### Breaking Changes（受控契约收敛，详见 [`MIGRATION.md`](../../../guides/MIGRATION.md)）
+
+- **Connect-RPC v2 `Detect` 与 `pkg/rpcclient.Client.Detect` 拆分独立 `DetectParams`**：
+  - 将 `Detect` RPC 请求结构从 `SimpleQueryParams` 独立拆分为强类型 **`DetectParams`**（支持 `dir`、`no_path`、`no_env`、`no_common`、`no_managed`、`isolated`、`no_validate`、`no_cache`、`output_format`、`detail`、`where`、`limit`、`cursor`），同步更新 `TypedCaller`、`Client`、`CallRaw` 与 `StreamRawNDJSON`。
+- **能力列表分页计数语义严格化（`CapabilityListView.Total` + `total_unfiltered`）**：
+  - 移除 `CapabilityListView.Total` 的 `omitzero`（0 命中显式输出 `"total": 0`），`total` 恒等于所有激活筛选（`--match` / `--flags` / `--where`）后的真实命中总数，筛选前原始总数由新增字段 **`total_unfiltered`** 独立给出；旧版 `list-v2` L2 磁盘缓存（`TotalEntries == 0`）读取时自动无损归一化；
+  - `CapabilityCheckArgsView` 在分页/筛选时严格保持 `total == valid + invalid` 并双写 `next_cursor`；提取独立 `internal/cli/render/human_capabilities.go` 统一人类视图渲染。
+
+### Added
+
+- **`capabilities check-args` 引号感知滤镜拓扑、1:1 多轨合成探针与 `--probe-subtitle`（`filtergraph_topology.go`、`probe_synth.go`）**：
+  - 新增完整引号感知 `-filter_complex` / `-lavfi` 拓扑解析器（支持 `;` 多链、`,` 链内中段节点、`openOutputs`/`pendingInputs` 顺序 pad 遮蔽校验、负向 `-map -0:a` 流排除，精准检测 `invalid_stream_index`、`duplicate_filter_pad` 与 `unbound_filter_pad`）；
+  - 缺失输入或部分片段命令不再展开为多路 `lavfi` 输入，改为按批次通过 `singleflight` + 原子临时文件替换复用单文件多轨 `.mkv`（`v:0` + `a:0` + 按 `--probe-subtitle auto|none|text|bitmap` 自动/显式合成 `s:0` SRT 文本或 PGS 位图字幕，保持输入索引 1:1 对齐）；
+  - 每条结果（含 `compact` 档位）显式输出 5 态 **`probe_input_mode`**（`real_input` / `synthetic` / `mixed` / `lavfi` / `none`），支持 `--where` 过滤，并同步至 CLI、Connect-RPC v2、MCP（`probe_subtitle`）、5-Shell 补全、JSON Schema 与 `contract_v2.cddl`。
+- **`detect` 受管来源 `managed` 分离与跨传输层 `--isolated` / `OMF_ISOLATED`**：
+  - OneMoreFFmpeg 受管目录独立标记为 `source: "managed"`（优先级 `explicit_dir < managed < env < PATH < common_dir < scan`），不再与系统 `common_dir` 混淆；
+  - 新增 `--no-managed` 与 `--isolated`（环境变量 `OMF_ISOLATED=1|true`，CLI 显式 `--isolated=false` 可覆盖），在 CLI、Connect-RPC 与 MCP 中一致跳过宿主机环境变量与系统常见目录。
+- **远程 MCP Streamable HTTP 每请求 `X-OMF-Default-*` Header 覆写、显式局域网 IP 自动放行与服务端可观测性**：
+  - 新增 `internal/mcp/header_target.go`，支持通过互斥 HTTP 请求头 `X-OMF-Default-FFmpeg`、`X-OMF-Default-Dir`、`X-OMF-Default-Installation-Id` 为单次工具调用覆写默认目标（优先级：**工具显式参数 > HTTP 请求头 > 服务端 `--default-*`/`OMF_DEFAULT_*`**；特性标签 `mcp-header-target`）；
+  - `ResolveEffectiveAllowedHosts` 在绑定具体非回环、非通配 IP（如 `--listen https://192.168.1.115:8443`）时自动放行该 IP（支持 IPv4-mapped `.Unmap()` 与规范 IPv6），同时通配地址 `0.0.0.0`/`::` 继续维持默认回环 DNS Rebinding 防护；
+  - `ReadyInfo`、`PingResult`、`rpcclient.ServerCapabilities` 与 `omf://server/info` 统一暴露 `default_target_configured` 与 `default_target_kind`（不泄露宿主机路径），并提取独立 `internal/rpc/server_ready.go`。
+- **CLI `--` 参数顺序防呆（`OMF-E7001`）**：
+  - `rejectMisplacedOMFFlagsAfterDashDash` 在 `check-args` / `inspect` / `common-args` 等命令检测到将 `--output-format`、`--detail`、`--where` 等 OMF 专属标志误置于 `--` 之后时立即返回 `OMF-E7001` 与正确示例，消除静默吞参。
+
+### Fixed & Hardened
+
+- **纵深安全沙箱与 RPC `Exec` 标志走私防护**：
+  - `checkargs/security.go` 新增拦截 FFmpeg 7+ `-/<opt>` 读文件标志、`-filter_complex_script` / `-filter_script` 以及混合斜杠 Windows UNC 路径（`\/`、`/\`）；`buildDryRunProbePlan` 在 `os.Stat` 前先识别 `-f lavfi` 虚拟输入并守卫 `ctx` 取消（消除取消态误报 `synthetic_probe_fallback`）；
+  - `rpc/server_security.go` 加固 `validateRPCExecArgs`，严格按精确双横线 `exactDoubleDash` 判定值参数与 `--` 位置并拦截单横线（如 `-cmd`/`-dir`）与空白填充变体绕过 `rewriteCapabilitiesCommonArgs` 走私 `--output-file` / `--cache-dir` / `--proxy` / UNC `--dir`，同步阻断值参数后夹带 `--help`/`-h`/`--usage`；全量 RPC/MCP 路径校验与 `X-OMF-Default-*` Header 均在 `TrimSpace` 前执行 `validateControlFree` 并统一阻断 UNC/混合斜杠/远程协议 scheme；
+  - `probe_synth.go` 将 `synthPool` 缓存与失败状态读写收敛至 `singleflight.Do` 临界区内并改用临时文件原子 `os.Rename`，彻底消除并发竞态与半写文件风险，且批次取消不再阻塞。
+- **POSIX `--system` 目录权限与无特权 dry-run 修复（`internal/feature/env`）**：
+  - 修复 Linux `--system` 写入在创建 `/etc/fish/conf.d`、`/etc/profile.d`、`/usr/local/bin` 时误用用户级 `0o750` 导致非 root 用户无法遍历系统目录的缺陷（新增 `ensureManagedDir` 区分系统级 FHS `0o755` 与用户级 `0o750`）；
+  - 当既有系统 shell RC 目录权限受限时，非特权用户的 `env set --system --authorize-system` dry-run 预览（`opts.System && !opts.Apply`）自动安全降级而非以 `OMF-E5009` 崩溃，真实 `--apply` 与用户级路径继续严格报错。
+- **全栈依赖升级至最新（0 项过期）**：
+  - Go 主模块升级 `github.com/urfave/cli/v3 v3.17.1`、`github.com/cloudwego/base64x v0.1.8`、`github.com/tidwall/gjson v1.22.3`、`github.com/tidwall/match v1.2.3`、`github.com/tidwall/sjson v1.2.14`（同步 `THIRD_PARTY_NOTICES.md`）；
+  - Python E2E 升级 `anyio>=4.17.0`、`cbor2>=6.4.0`、`numpy>=2.6.0`、`polyfactory>=3.5.1`、`syrupy>=8.0.2`；文档工具链升级 `rumdl>=0.4.5`；全站手册清理全部过时描述并严格对齐 58 可见命令 / 596 参数槽位与最新代码行为。
+
+### Verification
+
+- **Windows 11（x64）**：`gofmt` / `go vet` / `golangci-lint v2.16.0`（0 issues）/ `govulncheck`（0 vulnerabilities）/ `actionlint v1.7.12` / `goreleaser v2.20.7 check` / 63 处 `#nosec` 审计 / `.dockerignore` 卫生校验 / `ruff`（All checks passed）/ 全仓 52/52 包 `go test -count=1 ./...`（含 AST 边界 609 文件 + 代码健康度 373 业务文件 / 2,336 函数 / 236 测试文件 + 52 直接依赖许可一致）/ 无 `GOEXPERIMENT=simd` 的 `pkg/rpcclient` / 3 项 Release CI Fuzz / 四平台零 CGO 交叉编译 / 真实 Windows FFmpeg 16 场景矩阵 / 40 模块 Python 3.15 Pytest（229 passed, 6 snapshots）+ Robot Framework（14/14）+ Sybil（55 篇文档 / 17 实时 CLI 示例 0 失败）+ `cog --check` + `zensical 0.1.8 build --clean`（0 warnings）全部通过；
+- **WSL2 Arch Linux（`linux/amd64`）**：全仓 52/52 包 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态，含新增 POSIX `--system` 权限测试）、核心包 `-race -count=3`（`checkargs`、`rpc`、`contracts`、`env`）与真实 Linux FFmpeg `n9.1` 16 场景矩阵全部通过；
+- **Debian 12.15 真机（`linux/amd64`）与 Windows 11 跨机 LAN 联调**：Linux 原生 `gofmt` 0 差异、全仓 52/52 包 `CGO_ENABLED=1 go test -race`（低内存分片 0 OOM / 0 竞态）、无 SIMD `pkg/rpcclient -race -count=3`、40 模块 Python 3.15 Pytest（231 passed, 3 skipped, 6 snapshots passed，根目录零残留）+ 14 Robot + 5 Bats、真实 FFmpeg `N-130976` 16 场景全链路（分页守恒 `140/233` 与 0 命中显式 `total=0`、1:1 多轨合成探针、`--probe-subtitle`、FFmpeg 7+ `-/<opt>` 与混合斜杠 UNC 拦截、`--isolated`/`--no-managed`、`--` 防呆 `OMF-E7001`）、`curl 8.24.0` 四协议（HTTP/3 QUIC / HTTP/2 `DetectParams` / CBOR / 原始 `x-ndjson` / `Upgrade: h2c` `101` 与 5 MiB `413`）、`oha 1.17.0` 2,000 请求 32 并发 Ping（6,639 req/s，p99 11.46ms，FD 8→8 零泄漏）与 300 请求 16 并发 `CapabilitiesProfile`（639 req/s），以及 Windows 11 → Debian 12.15 跨机 TLS 1.3 HTTP/3 + `SmartProxyFromEnvironment` 私网直连 + 无 `--allowed-hosts` 显式局域网 IP 自动放行 + 官方 Python `mcp` SDK（14 工具 / 3 资源 / `X-OMF-Default-*` 覆写与冲突·UNC 拒绝 / 401·403·404 隔离）全部通过。
+
 ## [1.4.11] — 2026-12-27
 
 `v1.4.11` 能力结构化、RPC/MCP 扩容与全仓 25 项深度审计加固正式版（累积涵盖 `v1.4.6`–`v1.4.11` 全部功能与三阶段安全/并发/契约/依赖加固）：新增单次聚合 **`capabilities profile`**、**`capabilities common-args` 裸名 6 命名空间消歧与双命名空间自动合并**、**`capabilities batch --count-only`**、**服务端默认目标选择器（`--default-*` / `OMF_DEFAULT_*`）**、**`pkg/rpcclient` 智能局域网直连代理与分页元信息解包**、**结构化能力分类与 `usable` 状态**；将 Connect-RPC v2 扩展至 **19 个强类型 Procedure**、只读 MCP 工具扩展至 **14 个**；完成全仓 52/52 包深度代码审计并分三版（`v1.4.9` / `v1.4.10` / `v1.4.11`）彻底修复全部 25 项安全、并发、资源泄漏与契约漂移问题，同步将 Go、Python、Robot Framework 与文档依赖全部升级至最新版本。

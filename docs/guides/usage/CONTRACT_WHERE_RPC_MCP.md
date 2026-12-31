@@ -1,6 +1,6 @@
 # 使用手册：契约 v2、动态过滤（`--where`）、RPC 与 MCP
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.11`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.12`
 
 本篇详述面向脚本、桌面端、后端服务与 AI 代理的全部机器集成能力：契约 v2 多格式输出、动态 `--where` 表达式过滤、Connect-RPC v2（`serve`/`client`）与 MCP Stdio（`mcp serve`）。
 
@@ -85,12 +85,12 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
 `one-more-ffmpeg mcp serve` 基于官方 `modelcontextprotocol/go-sdk`，暴露 **14 个严格只读工具** 与 **3 个只读 MCP 资源（Resources）**（共享 `internal/engine.Service` 与 L1/L2 Zstd 缓存；**绝不暴露 Connect-RPC 端点**，`serve` 命令默认也关闭 MCP）：
 
 - **Stdio 模式（默认）**：不传 `--listen` 时运行于标准输入输出。
-- **纯只读 Streamable HTTP 模式（`--listen`）**：监听 `http://`（需 `--insecure-http`）、`https://`（TLS 1.3 H3/H2）、`quic://` 或本机 IPC；默认 Stateful（`Mcp-Session-Id`，`--session-timeout 30m`）+ SSE 保活（`--stream-keepalive 15s`）+ 代理防缓冲响应头（`X-Accel-Buffering: no`）+ Go 1.27 `http.CrossOriginProtection`；支持 `--stateless`、`--response-format sse|json`、`--mcp-path /mcp`、`--allowed-hosts`（适配 `ngrok`/`frp` 等隧道域名）、`--trusted-origins`、`--default-*`（默认目标）、`--auth-token`（或 `OMF_MCP_TOKEN`/`OMF_RPC_TOKEN`）与 `--ready-file`（输出 `mcp_url` / `mcp_mode`）。未设 Token 且对非回环或 `--allowed-hosts` 开放时会输出安全警告 `OMF-W1011` 并允许启动。
+- **纯只读 Streamable HTTP 模式（`--listen`）**：监听 `http://`（需 `--insecure-http`）、`https://`（TLS 1.3 H3/H2）、`quic://` 或本机 IPC；默认 Stateful（`Mcp-Session-Id`，`--session-timeout 30m`）+ SSE 保活（`--stream-keepalive 15s`）+ 代理防缓冲响应头（`X-Accel-Buffering: no`）+ Go 1.27 `http.CrossOriginProtection`；支持 `--stateless`、`--response-format sse|json`、`--mcp-path /mcp`、显式绑定局域网 IP 自动放行与 `--allowed-hosts`（适配 `ngrok`/`frp` 等隧道域名）、`--trusted-origins`、`--default-*`（服务端默认目标）与每请求 `X-OMF-Default-*` Header 覆写（`mcp-header-target`）、`--auth-token`（或 `OMF_MCP_TOKEN`/`OMF_RPC_TOKEN`）与 `--ready-file`（输出 `mcp_url` / `mcp_mode` / `default_target_configured` / `default_target_kind`）。未设 Token 且对非回环或 `--allowed-hosts` 开放时会输出安全警告 `OMF-W1011` 并允许启动。
 
 | 工具名 | 能力说明 |
 |---|---|
 | `ffmpeg_version` | 查询 OneMoreFFmpeg 版本、Go 工具链与运行平台元数据 |
-| `ffmpeg_detect` | 发现并校验本机 FFmpeg 三件套（支持 `no_cache`，返回 `usable`） |
+| `ffmpeg_detect` | 发现并校验本机 FFmpeg 三件套（支持 `dir`/`no_path`/`no_env`/`no_common`/`no_managed`/`isolated`/`no_cache`，返回 `usable`） |
 | `ffmpeg_validate` | 实时校验指定或自动发现的 FFmpeg 三件套健康度（返回 `usable`） |
 | `ffmpeg_hardware_profile` | 获取零 CGO 本机 CPU/GPU 硬件画像 |
 | `ffmpeg_doctor` | 运行本机 FFmpeg 与数据目录健康检查 |
@@ -101,7 +101,7 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
 | `ffmpeg_capabilities_common_args` | 查询 FFmpeg 常用参数定义、流限定符与别名（支持裸组件名消歧与空 `arg` 查全量作用域） |
 | `ffmpeg_capabilities_inspect` | 解析复合 FFmpeg 参数与滤镜链表达式 |
 | `ffmpeg_capabilities_batch` | 单次并发批量查询最多 32 项能力（支持 `count_only`） |
-| `ffmpeg_capabilities_check_args` | 静态 + 短链 + 可选 `verify_decode` 诊断 FFmpeg 命令行 |
+| `ffmpeg_capabilities_check_args` | 静态 + 1:1 多轨合成短链 + 可选 `verify_decode` / `probe_subtitle` 诊断 FFmpeg 命令行（输出 `probe_input_mode`） |
 | `ffmpeg_preflight` | 执行短链实测预检并验证输出可播性（默认 `scope="auto"`） |
 
 **只读 MCP 资源（Resources）**：

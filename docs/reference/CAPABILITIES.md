@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.11`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.12`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
@@ -139,12 +139,15 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
     - 当误用 `,` 分隔滤镜选项（如 `yadif,crop=640:480,round=down` 或 `fps=15,round=down`）时同样自动联动反查并提示改用 `:`；
   - **组件与列表联动**：自动将 `-c:v`/`-vcodec` 路由至 `encoder=<v>`（未命中回退 `decoder=<v>`，特殊识别 `copy`）、`-f` 路由至 `format=<v>`、`-bsf:*` 路由至 `bsf=<v>`、`-pix_fmt`/`-hwaccel`/`-sample_fmt`/`-ch_layout` 路由至对应能力列表查询，
     其余通用参数回落 `common-args` 并校验枚举值。
-- **`capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--concurrency N]`**（别名 `check`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-check-args/v1`，自 `v1.3.0-pre7` 新增，`v1.3.0-pre8` 出于安全考虑移除 `--file`，`v1.4.1` 新增 `--verify-decode` 与动态容器建议）：
+- **`capabilities check-args [cmd...] [--cmd C]... [--static-only] [--verify-decode] [--probe-subtitle auto|none|text|bitmap] [--concurrency N]`**（别名 `check`，v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-check-args/v1`，自 `v1.3.0-pre7` 新增，`v1.3.0-pre8` 出于安全考虑移除 `--file`，`v1.4.1` 新增 `--verify-decode` 与动态容器建议）：
   - 基于 `mvdan.cc/sh/v3`（禁用环境变量展开并兼容 Windows 路径）与 `alitto/pond/v2` 有界并发池，
-    对完整或部分 FFmpeg 命令执行静态能力检查（未知参数模糊候选、输入/输出参数位置错放、滤镜链选项错误、编码器专属参数不兼容）+ 默认零副作用临时目录短链实测预检（`--static-only` 仅跑静态校验），
+    对完整或部分 FFmpeg 命令执行静态能力检查（未知参数模糊候选、输入/输出参数位置错放、滤镜链选项错误、`-filter_complex`/`-lavfi` 引号感知拓扑校验：`invalid_stream_index` / `duplicate_filter_pad` / `unbound_filter_pad`、负向 `-map -0:a` 解析与编码器专属参数不兼容）+ 默认零副作用临时目录短链实测预检（`--static-only` 仅跑静态校验），
     并按编码器原生封装容器动态生成无自相矛盾的 `format_codec_mismatch` 建议与修正后的 `suggested_command`（例如 `rv20` 在 `-f matroska` 失败时不再反向推荐 `.mkv / -f matroska`，而是推荐 `-f rm` / `.rm`）。
+  - **1:1 单文件多轨合成探针与 `probe_input_mode` 透明化**：对缺失输入或部分片段（无 `-i`）不再展开为 2 个独立 `lavfi` 输入，而是按批次通过 `singleflight` 复用单文件多轨 `.mkv`（`v:0` + `a:0` + 按 `--probe-subtitle auto|none|text|bitmap` 可选 `s:0` SRT 文本或 PGS 位图字幕），保持输入索引严格 1:1 对齐；每条结果显式输出 `probe_input_mode`（`real_input` / `synthetic` / `mixed` / `lavfi` / `none`，在 `compact` 档位亦可见，支持 `--where` 过滤）。
+  - **`--` 参数顺序防呆**：对 `capabilities check-args`/`inspect`/`common-args` 等支持 `--` 的子命令，若将 `--output-format`、`--detail`、`--where` 等 OMF 专属双横线全局标志误置于 `--` 之后，将直接返回 `OMF-E7001` 并附带正确顺序示例，避免被静默当作 FFmpeg 参数吞掉。
+  - **分页计数守恒（`capabilities list` / `check-args`）**：`CapabilityListView.total` 恒等于所有激活筛选（`--match` / `--flags` / `--where`）后的命中总数（0 命中显式序列化 `total: 0`），筛选前原始总数由 `total_unfiltered` 独立给出；`CapabilityCheckArgsView` 在分页/筛选时保持 `total == valid + invalid` 并同步输出 `next_cursor`。
   - **`--verify-decode`（可选，v1.4.1 新增）**：在编码探针退出码为 0 后，自动追加第二段解码回环校验（`ffmpeg -hide_banner -loglevel error -xerror -i <outFile> -f null -`），捕获「封装成功但因缺失 FourCC/extradata 导致无法解码」的伪成功组合（如 `-c:v rv20 -f avi`），返回 `decode_status=failed` 与诊断码 `decode_roundtrip_failed`；对 `null`/`md5`/`pcm_*` 等不可解码 sink 封装器自动标记 `decode_status=skipped`。同步支持 MCP `verify_decode` 参数及 `--where` 字段 `decode_status` / `decode_duration_ms`。
-  - **实测沙箱防护（v1.4.9 加固）**：默认实测探针自动拦截会写盘或发起外联的危险参数与操作符，包括写文件标志（`-report`/`-progress`/`-vstats_file`/`-passlogfile`/`-hls_*`/`-init_seg_name`/`-media_seg_name` 等）、`tee`/`fifo` 封装器、网络与嵌套协议（`http(s)://`/`rtmp(s)://`/`smb://`/`cifs://`/`pipe:`/`file://`/`concat:` 等）、Windows/SMB UNC 路径（`\\` 与 `//`，防止 `os.Stat` 触发 Windows NTLM 握手）以及滤镜文件/IPC 操作符（`movie=`/`amovie=`/`textfile=`/`subtitles=`/`ass=`/`lut3d=`/`sendcmd`/`zmq`）。
+  - **实测沙箱防护（v1.4.9–v1.4.12 加固）**：默认实测探针自动拦截会写盘或发起外联的危险参数与操作符，包括写文件标志（`-report`/`-progress`/`-vstats_file`/`-passlogfile`/`-hls_*`/`-init_seg_name`/`-media_seg_name` 等）、FFmpeg 7+ `-/<opt>` 读文件标志与 `-filter_complex_script`/`-filter_script`、外部输出复用器（`tee`/`fifo`）、网络与嵌套协议（`http(s)://`/`rtmp(s)://`/`smb://`/`cifs://`/`pipe:`/`file://`/`concat:` 等）、Windows/SMB UNC 及混合斜杠路径（`\\`/`//`/`\/`/`/\`，防止 `os.Stat` 触发 Windows NTLM 握手）以及滤镜文件/IPC 操作符（`movie=`/`amovie=`/`textfile=`/`subtitles=`/`ass=`/`lut3d=`/`sendcmd`/`zmq`）。
 - **`capabilities batch [query...] [--count-only]`**（v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-batch/v1`）：
   - 传入 `--count-only`（RPC/MCP 为 `count_only: true`）时，批量中的 `list` 类查询仅返回总条目数与硬件条目数而不展开逐行明细，且在响应 `fingerprint` 中区分 `count_only=1`；
   - 覆盖全部能力查询种类，
