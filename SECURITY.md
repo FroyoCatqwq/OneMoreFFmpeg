@@ -1,7 +1,7 @@
 # 安全政策
 
 > **当前受支持版本**：
-> - 稳定版：`v1.4.12`（当前受支持稳定分支 `stable` / `master`）
+> - 稳定版：`v1.4.13`（当前受支持稳定分支 `stable` / `master`）
 >
 > 安全修复遵循 SemVer，合入 PATCH 或必要时 MAJOR 版本；`v1.3.x` 及更早版本已停止支持。
 
@@ -29,7 +29,7 @@ OneMoreFFmpeg 是本机 CLI 与本地服务工具，安全边界如下（细则�
   - 解压拒绝绝对路径、`..`、符号链接、重复/大小写碰撞路径与保留名，限制条目数、单文件/总体积与压缩比，并在并发 ZIP 解压中实施实时原子全局字节预算；
   - Windows 受管别名（`.exe` 硬链接 / `.cmd`）操作前锚定自身目录、阻断符号链接/Junction 并实时核验文件身份，遇用户独立文件以 `OMF-E6007` 中止。
 - **本地服务、MCP、沙箱与外部集成边界**：
-  - `serve` Unix Domain Socket 权限收紧为 `0600`（目录 `0700`），仅限当前用户进程访问；HTTP/1.1 `Upgrade: h2c` 严格限制请求体大小（超限返回 `413`），NDJSON 流式解码（服务端与 `pkg/rpcclient` / `contractv2`）强制 `32 MiB` 单帧上限；全量 RPC `dir`/`ffmpeg` 参数与 `Exec` 参数校验统一阻断 UNC/混合斜杠路径（`\\`/`//`/`\/`/`/\`）、远程协议 scheme、控制字符与 `--`/单横线标志走私；
+  - `serve` Unix Domain Socket 权限收紧为 `0600`（目录 `0700`），仅限当前用户进程访问；HTTP/1.1 `Upgrade: h2c` 严格限制请求体大小（超限返回 `413`），NDJSON 流式解码（服务端与 `pkg/rpcclient` / `contractv2`）强制 `32 MiB` 单帧上限；全量 RPC `dir`/`ffmpeg` 参数、每请求 `X-OMF-Default-*` Header（`rpc-header-target`，Bearer `401` 先于 `400`）与 `Exec` 参数校验统一阻断 UNC/混合斜杠路径（`\\`/`//`/`\/`/`/\`）、远程协议 scheme、控制字符与 `--`/单横线/`--generate-shell-completion` 标志走私；
   - `mcp serve` 默认经本机 `stdio` 通信，传入 `--listen` 时启用纯只读 Streamable HTTP（绝不暴露 Connect-RPC），内置 `http.CrossOriginProtection`、显式绑定局域网 IP 自动放行与 `--allowed-hosts` DNS Rebinding 防护（通配 `0.0.0.0`/`::` 维持回环默认拦截）、Bearer Token 鉴权（未鉴权非回环/隧道暴露输出 `OMF-W1011`）、每请求 `X-OMF-Default-*` 冲突/UNC/控制字符校验与 POST 并发限流；
   - `capabilities check-args` 实测沙箱自动拦截写文件标志（含 DASH `-init_seg_name`/`-media_seg_name`、FFmpeg 7+ `-/<opt>` 读文件标志与 `-filter_complex_script`）、网络协议、`pipe:`、Windows/SMB UNC 路径（`\\`/`//`/`\/`/`/\`/`smb://`/`cifs://`，防止 `os.Stat` 触发 Windows NTLM 握手泄漏）及滤镜本地文件读取操作符（`movie=`/`textfile=`/`subtitles=`/`ass=`/`lut3d=`）；
   - `nonfree` 仅限本地使用，二进制不随公开 Release 分发；

@@ -1,6 +1,6 @@
 # 零基础上手：MCP Streamable HTTP 与远程隧道（ngrok / frp）实战指南
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.12`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.13`
 > **前置阅读**：如果还没安装好 OneMoreFFmpeg 与 FFmpeg，请先看 [1. 安装、镜像测速、环境与排错](INSTALL_AND_ENV.md)。
 
 本指南面向**第一次接触 MCP（Model Context Protocol）的新手**，手把手教你把电脑上的 FFmpeg 诊断与能力探测工具（14 个只读工具 + 3 个只读资源）安全地接入本机或远程 AI 客户端，并给出 **`ngrok`、`frp`、局域网 TLS 1.3 与 MCP Inspector** 的可直接复制配置。
@@ -256,7 +256,7 @@ OMF_MCP_TOKEN="你的强Token" one-more-ffmpeg mcp serve \
 
 > 若绑定通配地址 `0.0.0.0` 或 `::`，默认仍维持本机回环 Host 防护并打印提示，远程访问时需显式传入 `--allowed-hosts` 或改绑具体局域网 IP。
 >
-> **每请求默认 FFmpeg 目标覆写（`mcp-header-target`）**：远程 MCP Streamable HTTP 客户端可通过互斥请求头 `X-OMF-Default-FFmpeg`、`X-OMF-Default-Dir` 或 `X-OMF-Default-Installation-Id` 为单次调用覆盖目标（优先级：**工具显式参数 > HTTP 请求头 > 服务端 `--default-*`/`OMF_DEFAULT_*`**；冲突或重复异值头返回 `OMF-E7001`，UNC/远程协议路径返回 `OMF-E1001`）。`/healthz`、`--ready-file` 与 `omf://server/info` 均暴露 `default_target_configured` 与 `default_target_kind`。
+> **每请求默认 FFmpeg 目标覆写（`mcp-header-target`）**：远程 MCP Streamable HTTP 客户端可通过互斥请求头 `X-OMF-Default-FFmpeg`、`X-OMF-Default-Dir` 或 `X-OMF-Default-Installation-Id` 为单次调用覆盖目标（优先级：**工具显式参数 > HTTP 请求头 > 服务端 `--default-*`/`OMF_DEFAULT_*`**；冲突或重复异值头返回 `OMF-E7001`，UNC/远程协议路径返回 `OMF-E1001`）。`/healthz`、`--ready-file` 与 `omf://server/info` 均暴露 `default_target_configured` 与 `default_target_kind`，且 `omf://server/info` 同步返回 `resource_count`（`3`）与 `header_target_headers` 列表（同组请求头自 `v1.4.13` 起亦同步支持 `one-more-ffmpeg serve` Connect-RPC v2，特性标签 `rpc-header-target`）。
 
 把生成的 `omf-ca.pem` 拷到客户端机器后，即可用官方 MCP SDK / `curl --cacert ./omf-ca.pem` 直连 `https://192.168.1.115:8443/mcp`（证书已自动写入宿主机所有局域网网卡 IP 的 SAN，且带 `-24h` 时钟偏差宽容）。
 

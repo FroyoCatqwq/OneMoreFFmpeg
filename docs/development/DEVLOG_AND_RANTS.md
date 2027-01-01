@@ -702,6 +702,24 @@
 
 ---
 
+## v1.4.13 — FFmpeg 7.1+/8.x 数组型 `AVOption`、BT.709 合成探针、`rpc-header-target` 与 `pkg/rpcclient` 全量对齐
+
+### 遇到的艰难与问题
+1. **FFmpeg 7.1+/8.x 把 `aformat` / `buffersink` 的选项类型改成了 `[<int>     ]` 数组语法，旧正则直接漏光**：下游真实联调发现在 FFmpeg 8.1 上查 `filter=aformat` 竟然解析出 0 个选项，连带导致 `inspect` 和 `check-args` 把合法的 `-af "aformat=channel_layouts=7.1|5.1"` 误判成未知参数。
+2. **`testsrc2` 合成视频没有色彩元数据，`zscale` HDR→SDR 和 `colorspace` 滤镜一跑就撞 `code 3074`**：因为合成 `.mkv` 里没标 `bt709` 色彩空间，真实 FFmpeg 看到 `unknown` primaries 直接拒绝做色调映射，还被旧诊断归类成了模糊报错。
+3. **Connect-RPC 端与 MCP / `pkg/rpcclient` 存在三处细节错位**：`CapabilitiesCheckArgs` 误用了 `maxRPCWhereExprLen`（1024 B）导致长滤镜链转码命令直接被拒；`pkg/rpcclient` 的 `CallRaw` 映射表漏了 `CapabilitiesOptions`/`CapabilitiesProfile` 导致 CBOR 走泛型失败；MCP 已经支持了 `X-OMF-Default-*` Header 目标覆写，但 Connect-RPC 还没补齐，且 `connectinprocess` 这种自定义 `ConnectTransport` 上下文如果直接往调用方 `CallInfo` 里写头还会跨调用串味。
+
+### 怎么修的
+- **数组型 `AVOption` + 缓存升级**：重写 `helpAVOptionDashRe`/`helpAVOptionBareRe` 平衡匹配 `<type>` 与 `[<type>]`（`normalizeHelpOptionType` 自动压缩内部空白填充），缓存版本升至 `capability-commands-v10` 实现自动失效。
+- **BT.709 合成探针 + 专用 `colorspace_mismatch`**：给 `probe_synth.go` 合成视频和 `probe.go` 兜底 `lavfi` 全部挂上 `setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv` 及输出色彩标记；抽出 `probe_diag.go` 在 `pixel_format_mismatch` 之前优先识别 `code 3074` / `no path between colorspaces` 输出 `colorspace_mismatch`。
+- **RPC / MCP / `pkg/rpcclient` 全面拉齐**：`CapabilitiesCheckArgs` 上限升至 `4096 B`；`serve` 三路径（Connect Unary / Stream / 原始 NDJSON）全量落地 `rpc-header-target`（`401` 先于 `400`、`Exec` 标志感知扫描防误伤 `--match --`、补封 `--generate-shell-completion`）；`pkg/rpcclient` 补齐 17/17 Unary CBOR `CallRaw`、`DefaultTarget`/`WithDefaultTarget`/`WithRequestID` 与子上下文非变异隔离；`internal/rpc.Client` 完整实现 `TypedCaller`；MCP `omf://server/info` 补齐 `resource_count` 与 `header_target_headers`。
+- **全新 openSUSE Leap 16.1 真机 VM 实测**：从零装好 `go1.27.5` / `gcc 15.3` / 发行版原生 `ffmpeg-7 7.1.5`（含 `libzimg2`/`zscale`），实机验证真实 FFmpeg 7.1.5、Go `-race`、Python E2E 与 Windows 11 → Leap 16.1 跨机 HTTP/3 + CBOR + Streamable HTTP MCP 全链路通过。
+
+### 想骂 / 看啥不爽
+- **FFmpeg 的 `-h filter=aformat` 居然在方括号里塞了 5 个尾部空格打成 `[<int>     ]` 来对齐列宽！** 要不是顺手看了真实 FFmpeg 8.1 原文输出，按常规写 `\[<[^>]+>\]` 直接又要漏掉一半选项。
+
+---
+
 ## 后续版本追加模板
 
 > 每次发新版（无论是小补丁还是大版本）直接复制下面这段贴在上面，**有坑必记，有气必出**：

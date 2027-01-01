@@ -1,6 +1,6 @@
 # OneMoreFFmpeg v1.4 技术栈、工程痛点与解决思路
 
-> **适用版本**：`v1.4.12` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
+> **适用版本**：`v1.4.13` · **Go 版本**：`1.27.5`（零 CGO，`GOAMD64=v2` + `AVX` + `GOEXPERIMENT=simd`）
 
 本文梳理 OneMoreFFmpeg `v1.4` 现行架构的核心技术栈、第三方库选型与工程决策，重点说明每个设计背后的**真实痛点**、**解决思路**与**取舍边界**。
 
@@ -73,7 +73,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 - **独立核心引擎（`internal/engine`）**：抽离 `engine.Service` 接口与 `engine/enginetest` 测试桩，并用 AST 门禁 `architecture_boundary_test.go` 锁定依赖方向，让 CLI、RPC 与 MCP 共享同一套强类型只读探测/预检/诊断引擎。
 - **Connect-RPC v2（`[EXPERIMENTAL]`，`internal/rpc` + `pkg/rpcclient`）**：
-  - 基于 `connectrpc.com/connect/v2` 提供 19 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming，含独立 `DetectParams`），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始逐帧刷盘直出流，以及可选 `--default-*` 默认目标、`--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id` 追踪。
+  - 基于 `connectrpc.com/connect/v2` 提供 19 个 `/omf.v2.Service/*` Procedure（Unary + Server-Streaming，含独立 `DetectParams`、17 项 Unary JSON+CBOR `CallRaw` 全覆盖、`CapabilitiesCheckArgs` 4096 B 命令行上限），支持 `json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始逐帧刷盘直出流，以及 `--default-*` 默认目标、每请求 `X-OMF-Default-*` Header 覆写（`rpc-header-target`）、`--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id` 追踪。
   - `https://` 强制 TLS 1.3，服务端双栈监听 QUIC HTTP/3（`KeepAlivePeriod: 15s` / `MaxIdleTimeout: 45s` / `MaxIncomingStreams: 256`）与 TCP HTTP/2，严格 QUIC 统一使用 `quic://`（旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`）；本机 IPC 与明文 `http://` 默认优先协商 `h2c` 并支持 RFC 7540 HTTP/1.1 `Upgrade: h2c` 自动升级；HTTP/1.1 已标记弃用（`OMF-W1009`，支持 `--disable-http1`）。
   - 服务端聚焦 Windows（Named Pipe + HTTPS/QUIC/`http://` `h2c`）与 Linux（UDS `0600` + HTTPS/QUIC/`http://` `h2c`），已完成 Windows ↔ WSL2 Arch Linux / Debian 12.15 双向并发 `-race` 风暴实测；macOS 明确定位为客户端专用。
 - **MCP Stdio & Streamable HTTP 服务端（`internal/mcp`，`one-more-ffmpeg mcp serve`）**：
@@ -142,7 +142,7 @@ OneMoreFFmpeg 坚持**纯 Go 单二进制（零 CGO 交叉编译）** + **Python
 
 ---
 
-## 8. 核心工程决策备忘（v1.4.12 正式版基线）
+## 8. 核心工程决策备忘（v1.4.13 正式版基线）
 
 1. **大版本果断做减法**：移除旧版 `config.toml`、v1 `--json`/`--lae-compat`、硬编码镜像列表与 `GITHUB_TOKEN`/`GH_TOKEN` 透传，将历史 v1 Schema 与早期 ADR 归档至 `docs/archive/`，降低长期维护负担。
 2. **代码是文档与测试的唯一真相源**：CLI 参考、Cog 指标总览与 E2E 命令树均从源码实时生成或自省，从根源消除漂移。

@@ -1,6 +1,6 @@
 # 网络通信与 Connect-RPC v2 详细指南（实验性）
 
-> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.12`**）。
+> **状态：`[EXPERIMENTAL]` 实验性功能**（协议标识 `omf.rpc/v2`，适用版本 `v1.4.0-pre7+`，当前文档对齐 **`v1.4.13`**）。
 > Connect-RPC v2 协议、TLS 1.3（`https://` HTTP/3 → HTTP/2 自动回退，严格 `quic://`）、明文 `http://`（默认 `h2c` + 自动 RFC 7540 `Upgrade: h2c` 升级）、JSON/CBOR/NDJSON 三线编码、原始 `Accept: application/x-ndjson` 直出流以及 Go 客户端包 `pkg/rpcclient` 当前均处于**实验性**阶段。
 > **弃用通知（`OMF-W1009`）**：自 `v1.4.2` 起，**HTTP/1.1 RPC 传输已正式标记为弃用并将在未来版本中移除**；请迁移至 HTTP/3（QUIC）、HTTP/2 或 `h2c`（可用 `--disable-http1` 立即关闭 HTTP/1.1）。
 > **安全提示**：支持通过 `--auth-token` 或环境变量 `OMF_RPC_TOKEN` 开启常量时间 Bearer Token 鉴权（跨机/内网暴露时强烈建议同时开启 TLS 1.3 + Bearer Token；切勿直接将明文或未鉴权端口暴露至公网）。
@@ -261,7 +261,7 @@ one-more-ffmpeg serve \
 ```json
 {
   "protocol": "omf.rpc/v2",
-  "version": "1.4.12",
+  "version": "1.4.13",
   "transport": "https",
   "endpoint": "https://127.0.0.1:54321",
   "http_url": "https://127.0.0.1:54321",
@@ -269,7 +269,7 @@ one-more-ffmpeg serve \
   "deprecated_protocols": ["http/1.1"],
   "h2c_upgrade": false,
   "codecs": ["json", "cbor", "ndjson"],
-  "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "bearer-auth", "simd-baseline", "http3"],
+  "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "rpc-header-target", "bearer-auth", "simd-baseline", "http3"],
   "simd_baseline": "x86-64-v2+avx",
   "auth_required": false,
   "default_target_configured": false,
@@ -301,9 +301,9 @@ one-more-ffmpeg serve \
 默认 CORS 响应头：
 
 - `Access-Control-Allow-Origin: *`
-- `Access-Control-Allow-Methods: GET, POST, OPTIONS`
-- `Access-Control-Allow-Headers: Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id`
-- `Access-Control-Expose-Headers: Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-Request-Id`
+- `Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS`
+- `Access-Control-Allow-Headers: Authorization, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms, Content-Encoding, Accept-Encoding, X-Request-Id, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID, X-OMF-Default-FFmpeg, X-OMF-Default-Dir, X-OMF-Default-Installation-Id`
+- `Access-Control-Expose-Headers: Connect-Protocol-Version, Content-Encoding, Alt-Svc, Deprecation, Warning, X-OMF-Deprecated-Protocol, X-OMF-H2C-Upgrade, X-OMF-Protocol-Version, X-OMF-Server-Version, Upgrade, X-Request-Id, Mcp-Session-Id, MCP-Protocol-Version`
 
 ### 5.2 Connect Unary 报文规范
 
@@ -315,6 +315,8 @@ one-more-ffmpeg serve \
 - **可选请求头**：
     - `Connect-Timeout-Ms: 15000`（请求级毫秒超时，服务端将其转换为 `ctx` deadline）
     - `Content-Encoding: gzip` / `Accept-Encoding: gzip`
+    - `X-Request-Id: <trace-id>`（调用方自定义请求追踪 ID，响应头原样回传）
+    - **`X-OMF-Default-FFmpeg` / `X-OMF-Default-Dir` / `X-OMF-Default-Installation-Id`**（特性标签 `rpc-header-target`，三者互斥）：按单次请求覆盖默认 FFmpeg 目标（同时支持 Connect Unary、Connect Server-Streaming 与原始 `Accept: application/x-ndjson`；三层优先级：**请求体显式目标字段 > HTTP 请求头 > 服务端 `--default-*`/`OMF_DEFAULT_*`**；校验严格位于 Bearer `withAuth` 之后——未授权先返回 `401`——且早于并发槽位占用；重复异值、多头冲突、控制字符、UNC/混合斜杠路径、远程协议 scheme、`--` 或帮助/补全标志均返回 `invalid_argument` / `400`）
 - **成功响应**：HTTP `200 OK`，Body 直接是响应 DTO 的 JSON（或 CBOR）对象。
 - **错误响应**：HTTP `4xx`/`5xx`，Body 为标准 Connect 错误 JSON：
 
@@ -420,7 +422,7 @@ one-more-ffmpeg serve \
   "ok": true,
   "status": "ready",
   "protocol": "omf.rpc/v2",
-  "version": "1.4.12",
+  "version": "1.4.13",
   "transport": "https",
   "endpoint": "https://127.0.0.1:9455",
   "http_url": "https://127.0.0.1:9455",
@@ -428,11 +430,11 @@ one-more-ffmpeg serve \
   "deprecated_protocols": ["http/1.1"],
   "h2c_upgrade": false,
   "codecs": ["json", "cbor", "ndjson"],
-  "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "bearer-auth", "simd-baseline", "http3"],
+  "features": ["typed-rpc-v2", "raw-ndjson", "unified-prefixes", "cbor-raw", "ndjson-codec", "rpc-header-target", "bearer-auth", "simd-baseline", "http3"],
   "simd_baseline": "x86-64-v2+avx",
   "default_target_configured": false,
   "http_protocol": "h3",
-  "server_time": "2026-12-31T08:05:12Z"
+  "server_time": "2027-01-01T08:05:12Z"
 }
 ```
 
@@ -524,6 +526,7 @@ one-more-ffmpeg serve \
 - **`CapabilitiesProfile`（`CapabilitiesProfileParams`）**：无需业务必填参数，单次聚合返回 FFmpeg `installation_id`、`fingerprint`、版本、15 类能力计数、`hwaccels`、硬件可用标记与样例（`compact` 档位亦保留 `installation_id` 与 `fingerprint`）。
 - **`CapabilitiesCommonArgs`（`CapabilitiesCommonArgsParams`）**：`arg` 与 `scope_topic`（可选）；`scope_topic` 支持 6 命名空间裸名消歧（`encoder` / `decoder` / `filter` / `muxer` / `demuxer` / `protocol`）与双命名空间自动合并（如 `mp4` 合并 `muxer+demuxer`），传 `scope_topic` 时可留空 `arg` 列出该作用域全部参数，且零全局 `-h full` 噪声泄漏，结构化返回 `scope_topic` 与 `matched_scopes`。
 - **`CapabilitiesBatch`（`CapabilitiesBatchParams`）**：单次最多并发执行 32 项查询（`queries`/`lists`/`topics`/`options`/`common_args`/`inspect`/`all`），支持 `count_only: true` 使列表项仅返回计数而不展开明细行。
+- **`CapabilitiesCheckArgs`（`CapabilitiesCheckArgsParams`）**：`commands`（1–16 条完整或部分 FFmpeg 命令行，单条上限 **`4096 B`**，与 MCP 对齐）、`static_only`、`verify_decode`、`probe_subtitle`（`auto`/`none`/`text`/`bitmap`）与 `concurrency`（1–8）；合成探针自动附加 BT.709 色彩元数据并在色彩空间转换失败时输出专用诊断 `colorspace_mismatch`。
 
 ### 6.7 `Preflight` 与 `PreflightStream`（`PreflightParams`）
 
@@ -704,6 +707,7 @@ one-more-ffmpeg --detail standard --limit 5 `
 > **下游编译与代理提示**：
 > - **编译前置**：`amd64` 平台导入 `pkg/rpcclient` 必须携带 **`GOAMD64=v2`**（启动期校验 `x86-64-v2 + AVX`；不强制要求 `GOEXPERIMENT=simd`，而编译 `one-more-ffmpeg` 主程序同时要求 `GOAMD64=v2` + `GOEXPERIMENT=simd`）。
 > - **默认智能代理**：`pkg/rpcclient` 默认使用 `rpcclient.SmartProxyFromEnvironment`——对环回、RFC 1918 私网（`10.0.0.0/8` / `172.16.0.0/12` / `192.168.0.0/16`）、IPv6 ULA、Link-Local、Tailscale CGNAT（`100.64.0.0/10`）与 `.local` / `.ts.net` 自动直连，仅对公网端点遵循 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`；也可通过 `Config.Proxy` 传入自定义回调或 `rpcclient.NoProxy`。
+> - **每请求目标覆写与全量 CBOR `CallRaw`**：客户端可通过 `Config.DefaultTarget`（`rpcclient.DefaultTarget`）设置客户端级默认 `X-OMF-Default-*` 请求头，或通过 `rpcclient.WithDefaultTarget(ctx, target)` 与 `rpcclient.WithRequestID(ctx, id)` 做单次请求覆写（与 `connect.NewClientContext` 隔离兼容，非法头零重试直接返回 `CodeInvalidArgument`，自定义 `ConnectTransport` 自动克隆上下文且不污染调用方 `CallInfo`）；`Call`/`CallRaw` 对全部 17 个 Unary Procedure（含 `CapabilitiesOptions` 与 `CapabilitiesProfile`）均支持 JSON 与 CBOR 原生编码。
 > - **分页与元信息解包**：优先使用 `rpcclient.DecodeDataWithMeta[T](res)` 同时读取载荷 `Data` 与顶层信封 `Cursor` / `Detail` / `Warnings`（`CapabilityListView` 亦同步输出 `next_cursor`）。
 > - **端点隔离识别**：若无法确定目标端口是 Connect-RPC 还是纯 MCP Streamable HTTP，先调 `rpcclient.ProbeHealthz` 检查 `IsMCPOnly()` 或捕获 `rpcclient.ErrMCPOnlyEndpoint`。
 > - **浏览器 / WebView2 反向代理限制**：浏览器 `fetch` 与 Go `httputil.ReverseProxy` 无法直接代理 UDP `quic://`；桌面 WebView 场景应改走 Go 后端 `pkg/rpcclient` 或服务端返回的 `http_url`。

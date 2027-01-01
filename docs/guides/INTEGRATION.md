@@ -2,7 +2,7 @@
 
 下游程序调用 OneMoreFFmpeg CLI 与实验性 Connect-RPC v2 服务的契约速查。
 
-- **适用版本**：`v1.4.12`（契约 v2，21 个一级命令 / 58 个可见命令）
+- **适用版本**：`v1.4.13`（契约 v2，21 个一级命令 / 58 个可见命令）
 - **详细规范**：[`CLI_SCHEMA.md`](../reference/CLI_SCHEMA.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md) · [`ERROR_CODES.md`](../reference/ERROR_CODES.md) · [`RPC_AND_NETWORKING.md`](../reference/RPC_AND_NETWORKING.md)
 
 下游项目应通过 **CLI 可执行文件**、**Connect-RPC v2 网络接口（`[EXPERIMENTAL]`）**、**只读 MCP 服务（`one-more-ffmpeg mcp serve`，支持 stdio 与 `--listen` 纯只读 Streamable HTTP，`[EXPERIMENTAL]`）** 或公开 Go 客户端包 **`pkg/rpcclient`（`[EXPERIMENTAL]`）** 集成，不要直接 import `internal/*`。
@@ -77,5 +77,5 @@ update --output-format json --detail full                                   # 5.
   - `serve` 仅支持 Windows 与 Linux；macOS 仅作为 `client` 使用（在 macOS 执行 `serve` 返回 `OMF-E1001`）。
 - **核心端点与 SDK**：
   - `GET /healthz`：免鉴权健康检查、协议清单、`auth_required` 与 `default_target_configured`/`default_target_kind` 状态。
-  - `POST /omf.v2.Service/*`：19 个 Connect-RPC v2 Procedure（17 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`[`DetectParams`]/`Doctor`/`Validate`/`CapabilitiesList`/`CapabilitiesTopic`/`CapabilitiesOptions`/`CapabilitiesProfile`/`CapabilitiesCommonArgs`/`CapabilitiesInspect`/`CapabilitiesBatch`/`CapabilitiesCheckArgs`[支持 `probe_subtitle`]/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`）。
-  - 公开 Go 客户端包 `pkg/rpcclient`（零 `internal/` 依赖）内置 `TypedCaller` 解耦接口、`WaitReadyFile` / `NewFromReadyFile`（自动识别纯 MCP ready-file 并返回 `ErrMCPOnlyEndpoint` + `ReadyInfo.MCPURL`）、`Client.Healthz` / `ProbeHealthz`（支持同时探测 `omf.rpc/v2` 与纯只读 `omf.mcp/streamable-http` 的 `/healthz`）、`DiscoverCapabilities` / `SupportsMethod` / `SupportsFeature` / `SupportsMCP` 动态版本适配、`ExpectedTLSFingerprint` SHA-256 证书指纹固定、泛型 `DecodeData[T]` / `DecodeEnvelope[T]` / `DecodeStreamFrame`、`StreamRawNDJSON`、`AuthToken`、`OnDeprecation`（`OMF-W1009`）与 `OnDeprecatedPrefix`（`OMF-W1010`）回调。
+  - `POST /omf.v2.Service/*`：19 个 Connect-RPC v2 Procedure（17 个 Unary：`Ping`/`Methods`/`Version`/`Hardware`/`Detect`[`DetectParams`]/`Doctor`/`Validate`/`CapabilitiesList`/`CapabilitiesTopic`/`CapabilitiesOptions`/`CapabilitiesProfile`/`CapabilitiesCommonArgs`/`CapabilitiesInspect`/`CapabilitiesBatch`/`CapabilitiesCheckArgs`[单命令上限 `4096 B`，支持 `probe_subtitle`]/`Preflight`/`Exec`；2 个 Server-Streaming：`ExecStream`/`PreflightStream`），全路径支持每请求 `X-OMF-Default-*` Header 目标覆写（`rpc-header-target`，优先级：请求体显式字段 > 请求头 > 服务端 `--default-*`）。
+  - 公开 Go 客户端包 `pkg/rpcclient`（零 `internal/` 依赖）内置 `TypedCaller` 解耦接口、`DefaultTarget` / `WithDefaultTarget` / `WithRequestID` 与 `HeaderDefault*` 常量、全部 17 项 Unary JSON+CBOR `Call`/`CallRaw`、自定义 `ConnectTransport` 非变异上下文隔离、`WaitReadyFile` / `NewFromReadyFile`（自动识别纯 MCP ready-file 并返回 `ErrMCPOnlyEndpoint` + `ReadyInfo.MCPURL`）、`Client.Healthz` / `ProbeHealthz`（支持同时探测 `omf.rpc/v2` 与纯只读 `omf.mcp/streamable-http` 的 `/healthz`）、`DiscoverCapabilities` / `SupportsMethod` / `SupportsFeature` / `SupportsMCP` 动态版本适配、`ExpectedTLSFingerprint` SHA-256 证书指纹固定、泛型 `DecodeData[T]` / `DecodeDataWithMeta[T]` / `DecodeEnvelope[T]` / `DecodeStreamFrame`、`StreamRawNDJSON`、`AuthToken`、`OnDeprecation`（`OMF-W1009`）与 `OnDeprecatedPrefix`（`OMF-W1010`）回调。

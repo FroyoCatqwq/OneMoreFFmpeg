@@ -1,6 +1,6 @@
 # 使用手册：契约 v2、动态过滤（`--where`）、RPC 与 MCP
 
-> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.12`
+> **所属系列**：[完整使用手册总览（USAGE）](../USAGE.md) · **适用版本**：`v1.4.13`
 
 本篇详述面向脚本、桌面端、后端服务与 AI 代理的全部机器集成能力：契约 v2 多格式输出、动态 `--where` 表达式过滤、Connect-RPC v2（`serve`/`client`）与 MCP Stdio（`mcp serve`）。
 
@@ -59,7 +59,7 @@ one-more-ffmpeg capabilities --only formats \
 
 ## 3. Connect-RPC v2 服务与客户端（`serve` / `client`，`[EXPERIMENTAL]`）
 
-- **协议与传输**：基于 `connectrpc.com/connect/v2`（19 个 `/omf.v2.Service/*` Procedure，支持 Unary + Server-Streaming、`json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始流式响应、`--default-*` 默认目标，以及可选 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`）。
+- **协议与传输**：基于 `connectrpc.com/connect/v2`（19 个 `/omf.v2.Service/*` Procedure，支持 Unary + Server-Streaming、`json` / 原生 CBOR `RawPayload` / `ndjson` 三线编码、`Accept: application/x-ndjson` 原始流式响应、`--default-*` 默认目标、每请求 `X-OMF-Default-*` Header 覆写 `rpc-header-target`、`CapabilitiesCheckArgs` 4096 B 单命令行上限，以及可选 `--auth-token`/`OMF_RPC_TOKEN` Bearer 鉴权与 `X-Request-Id`）。
 - **本机 IPC**：Windows 使用 Named Pipe，Linux 使用 Unix Domain Socket（`0600` 权限，默认监听零端口占用，优先走 `h2c`）。
 - **跨机器 HTTPS / QUIC / HTTP（`h2c`）**：强制 TLS 1.3，统一规范前缀为 `https://`（HTTP/3 → HTTP/2 自动回退）、`quic://`（纯 UDP QUIC HTTP/3）与明文 `http://`（默认 `h2c` + 自动 RFC 7540 HTTP/1.1 `Upgrade: h2c` 升级，须配合服务端 `--insecure-http`；旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`）。HTTP/1.1 传输保留兼容但已弃用（`OMF-W1009`），可用 `--disable-http1` 立即关闭。
 - **平台边界**：Windows / Linux（含 WSL2）支持完整服务端与客户端；macOS 仅支持客户端。
@@ -76,7 +76,7 @@ one-more-ffmpeg client --endpoint https://192.168.1.10:8443 --tls-ca ./omf-ca.pe
 one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443 --tls-ca ./omf-ca.pem --rpc-codec cbor exec -- hardware
 ```
 
-外部 Go 程序可直接导入零 `internal/` 依赖的公开客户端包 `github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient`（支持 `DiscoverCapabilities` 动态能力发现、`TypedCaller`、`ExpectedTLSFingerprint` SHA-256 指纹固定与 `NewFromReadyFile`）。详见 [`RPC_AND_NETWORKING.md`](../../reference/RPC_AND_NETWORKING.md)。
+外部 Go 程序可直接导入零 `internal/` 依赖的公开客户端包 `github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient`（支持 `DiscoverCapabilities` 动态能力发现、`TypedCaller`、`DefaultTarget` / `WithDefaultTarget` / `WithRequestID`、17 项 Unary JSON+CBOR `CallRaw`、`ExpectedTLSFingerprint` SHA-256 指纹固定与 `NewFromReadyFile`）。详见 [`RPC_AND_NETWORKING.md`](../../reference/RPC_AND_NETWORKING.md)。
 
 ---
 
@@ -108,7 +108,7 @@ one-more-ffmpeg --output-format json client --endpoint https://192.168.1.10:8443
 
 | 资源 URI | 内容说明 |
 |---|---|
-| `omf://server/info` | 服务端版本、Go 工具链、`simd_baseline` 与工具元数据 JSON |
+| `omf://server/info` | 服务端版本、Go 工具链、`simd_baseline`、`tool_count`/`resource_count` 与 `header_target_headers` 元数据 JSON |
 | `omf://hardware/profile` | 本机 CPU/SIMD、GPU 与加速运行时紧凑画像 JSON |
 | `omf://doctor/status` | 环境与安装健康检查诊断 JSON |
 

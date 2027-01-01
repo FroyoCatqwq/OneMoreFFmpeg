@@ -2,6 +2,42 @@
 
 > 所属通道：`stable` · 分支系列：`1.4.x` · 返回总索引：[`CHANGELOG.md`](../../CHANGELOG.md) · 1.4.x 预览演进记录（`pre1`–`pre11`）：[`prerelease/1.4/CHANGELOG.md`](../../prerelease/1.4/CHANGELOG.md)
 
+## [1.4.13] — 2027-01-01
+
+`v1.4.13` FFmpeg 7.1+/8.x 数组型 `AVOption` 解析、`check-args` BT.709 色彩合成探针与 Connect-RPC v2 / MCP / `pkg/rpcclient` 对齐增强正式版：彻底修复 FFmpeg 7.1+/8.x 新增 `[<type>]` 数组选项导致 `aformat`/`abuffersink`/`buffersink` 与 `AVCodecContext` 解析漏项、`check-args` 无色彩标签合成帧误报 `zscale`/`colorspace` 失败、Connect-RPC `CapabilitiesCheckArgs` 1024 B 命令行过短截断以及 `pkg/rpcclient` `CallRaw` CBOR 遗漏 `CapabilitiesOptions`/`CapabilitiesProfile` 等真实下游联调问题；同时为 Connect-RPC v2（Unary / Server-Stream / 原始 NDJSON）补齐每请求 `X-OMF-Default-*` 目标头覆写（`rpc-header-target`），全面升级 `pkg/rpcclient` 目标头与自定义 `ConnectTransport` 隔离能力，并对齐内部 `rpc.Client` 与 MCP `omf://server/info` 元数据。
+
+### Added
+
+- **Connect-RPC v2 每请求 `X-OMF-Default-*` 目标头覆写（`rpc-header-target`）**：
+  - `one-more-ffmpeg serve` 在 Connect Unary、Connect Server-Streaming（`ExecStream` / `PreflightStream`）与原始 `Accept: application/x-ndjson` 三条路径统一支持互斥请求头 `X-OMF-Default-FFmpeg`、`X-OMF-Default-Dir`、`X-OMF-Default-Installation-Id`（三层优先级：**请求体显式参数 > HTTP 请求头 > 服务端 `--default-*`/`OMF_DEFAULT_*`**），并在 `/healthz`、`Ping` 与 `--ready-file` 的 `features` 数组中广播 **`rpc-header-target`**；
+  - 校验严格位于 Bearer `withAuth` 之后（确保未授权请求先返回 `401` 而非 `400`，且不影响 `/healthz` 与 `/mcp`）并早于并发槽位占用与响应头写入；自动拦截重复异值、多头冲突、去空格前控制字符、混合斜杠 UNC（`\\`/`//`/`/\`/`\/`）、远程协议 scheme、`--` 及帮助/补全标志走私，并针对 `Exec` 实现标志感知扫描（不误伤 `--match --` / `--match --dir`）与单 Token `--flag=value` 注入后二次 `validateRPCExecArgs` 纵深校验。
+- **公开 Go SDK `pkg/rpcclient` 头管理与隔离升级**：
+  - 导出常量 `HeaderDefaultFFmpeg`、`HeaderDefaultDir`、`HeaderDefaultInstallationID`（`X-OMF-Default-Installation-Id`）、`HeaderRequestID`，新增类型安全 **`DefaultTarget`**（`IsZero`/`Validate`/`Headers`）、客户端级 `Config.DefaultTarget` 及单次调用上下文辅助 **`WithDefaultTarget(ctx, target)`** / **`WithRequestID(ctx, id)`**；
+  - 无效请求头即时返回 `connect.CodeInvalidArgument`（0 次无效重试）；客户端级默认头自动让位于调用方显式传入的 `WithDefaultTarget` 或 `connect.NewClientContext` `X-OMF-Default-*` 头；自定义 `ConnectTransport`（如 `connectinprocess`）改为克隆至独立子 `CallInfo` 上下文并在完成后回填响应头/Trailer，彻底消除调用方 `ctx` 跨调用状态污染；
+  - 内部 `internal/rpc.Client` 完整补齐 `ExpectedTLSFingerprint`、`OnDeprecatedPrefix`、`DefaultTarget`、`MaxRetryDelay`、`Healthz`、`DiscoverCapabilities`、`RefreshCapabilities`、`SupportsMethod`、`SupportsFeature` 并编译期断言 `var _ rpcclient.TypedCaller = (*Client)(nil)`。
+- **`capabilities check-args` 专用色彩空间诊断分类（`colorspace_mismatch`）**：
+  - 拆出 `internal/feature/capabilities/checkargs/probe_diag.go`，在 `pixel_format_mismatch` 与 `invalid_filter_option` 之前优先识别 `zscale`/`colorspace` 色彩链路错误（`code 3074`、`no path between colorspaces`、`unsupported input primaries/transfer/color`），返回精准诊断分类 `colorspace_mismatch` 与 `setparams` 修正指引。
+- **MCP 只读资源 `omf://server/info` 元数据补齐**：
+  - `internal/mcp/header_target.go` 复用 `pkg/rpcclient.HeaderDefault*` 常量；`omf://server/info` 新增 **`resource_count`**（`3`）与 **`header_target_headers`**（`["X-OMF-Default-FFmpeg", "X-OMF-Default-Dir", "X-OMF-Default-Installation-Id"]`）字段，方便远程 AI 客户端自省可用资源数量与目标覆写请求头。
+
+### Fixed & Hardened
+
+- **FFmpeg 7.1+/8.x 数组型 `AVOption` 解析与 L2 缓存自动失效（`capability-commands-v10`）**：
+  - 修复 `internal/feature/capabilities/parser.go`（`helpAVOptionDashRe` / `helpAVOptionBareRe`）无法识别 FFmpeg 7.1+/8.x 新增 `[<type>]` 数组选项格式（含带尾部空白填充的 `[<int>     ]`，由 `normalizeHelpOptionType` 规范化为 `[<int>]`），恢复 `filter=aformat`（6 选项）、`filter=abuffersink`、`filter=buffersink` 与 `AVCodecContext`（`-view_ids_available` / `-view_pos_available`）全量解析，消除下游 `inspect` 与 `check-args` 对合法音频滤镜链的误报；
+  - 能力缓存规格升级至 **`capability-commands-v10`**，旧版 L2 磁盘缓存自动失效刷新。
+- **`capabilities check-args` 合成探针 BT.709 色彩元数据标注**：
+  - 为 `probe_synth.go` 1:1 多轨合成 `.mkv` 与 `probe.go` 兜底 `lavfi` 输入显式附加 `setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv` 与输出色彩标记（`-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv`），修复 `zscale` HDR→SDR 色调映射与 `colorspace=all=bt709:trc=bt709` 滤镜链在无真实输入文件时因 `testsrc2` 缺失色彩元数据导致的 `code 3074` 误报失败。
+- **Connect-RPC `CapabilitiesCheckArgs` 命令行长度上限提升与 `CallRaw` CBOR 全覆盖**：
+  - `CapabilitiesCheckArgs` 单条命令长度上限由 `1024 B`（`maxRPCWhereExprLen`）提升至 **`4096 B`**（`maxRPCParamStrLen`），与 MCP `ffmpeg_capabilities_check_args` 对齐，满足复杂多滤镜转码命令校验需求；
+  - 修复 `pkg/rpcclient/client_raw.go` `newRequestTarget` / `newResponseTarget` 遗漏 `CapabilitiesOptions` 与 `CapabilitiesProfile` 导致 CBOR `CallRaw` 编解码失败的缺陷，达成全部 **17/17 Unary Procedure** JSON+CBOR 完整覆盖；
+  - `internal/rpc/server_security.go` 将 `--generate-shell-completion` 纳入 `isRPCHelpOrUsageFlag` 阻断清单；`internal/rpc/detect_params_test.go` 补齐 macOS 服务端跳过守卫（`skipServeOnDarwin`）。
+
+### Verification
+
+- **Windows 11（x64）**：`gofmt` / `go vet` / `golangci-lint v2.16.0`（0 issues）/ `govulncheck`（0 vulnerabilities）/ `actionlint` / `goreleaser check` / 全仓 52/52 包 `go test -count=1 ./...`（含单文件 `<= 450` 行代码健康红线与 AST 分层边界守卫）/ 无 `GOEXPERIMENT=simd` 的 `pkg/rpcclient` / 真实 FFmpeg 8.1+ 实测（`aformat` 6 选项、`aformat` + `zscale` HDR→SDR `check-args` 通过、1,335 B CBOR + `X-OMF-Default-FFmpeg` RPC）/ 全部 Python 3.15 E2E Pytest（含扩充的 FFmpeg 8 数组选项、`colorspace_mismatch`、3 层 RPC Header 覆写、CBOR `CallRaw` 与安全走私套件 + 6/6 Syrupy 快照）+ Robot Framework + Sybil + `cog --check` + `zensical build --clean` 全部通过；
+- **WSL2 Arch Linux（`linux/amd64`）**：全仓 52/52 包 `CGO_ENABLED=1 go test -race -count=1 ./...`（0 竞态）、无 `GOEXPERIMENT=simd` 的 `pkg/rpcclient -race` 与 Python E2E 回归全部通过；
+- **openSUSE Leap 16.1 真机虚拟机（`linux/amd64`，全新系统）与 Windows 11 跨机 LAN 联调**：实装 `go1.27.5` / `gcc 15.3` / `uv` 与发行版原生 **FFmpeg 7.1.5**（启用 `libzimg2`/`zscale`），完成真实 FFmpeg 7.1.5 命令行实测（`aformat` 6 选项、`buffersink`、`inspect`、`check-args` 校验 `aformat`/`colorspace`/`zscale` HDR→SDR）、受影响与核心包 `CGO_ENABLED=1 go test -race`（0 竞态）、无 SIMD `pkg/rpcclient -race`、扩充 Python E2E（6/6 Syrupy 快照）以及 Windows 11 → openSUSE Leap 16.1 跨机 TLS 1.3 **HTTP/3 (`h3`)** + Bearer Auth + CBOR `CapabilitiesOptions`/`CapabilitiesProfile`/1,349 B `CapabilitiesCheckArgs` + `X-OMF-Default-FFmpeg` + `401`-before-`400` + Streamable HTTP MCP `omf://server/info`（`resource_count=3`）全链路实测通过。
+
 ## [1.4.12] — 2026-12-31
 
 `v1.4.12` 契约精度、合成探针拓扑重构、远程 MCP 头覆写与全栈安全/依赖深度加固正式版：围绕真实联调暴露的分页计数、`check-args` 多轨滤镜拓扑、`detect` 来源解耦与远程 MCP 易用性痛点完成架构级重构与 4 轮对抗安全审查加固——确保分页 `total` / `total_unfiltered` / `next_cursor` 严格守恒，新增 `check-args` 引号感知滤镜链拓扑引擎、批次复用 **1:1 单文件多轨合成探针**（含 5 态 `probe_input_mode` 与 `--probe-subtitle`）、`detect` 受管来源 `managed` 分离与 `--isolated`/`OMF_ISOLATED`、独立强类型 RPC **`DetectParams`**、CLI `--` 参数顺序防呆（`OMF-E7001`）、远程 MCP Streamable HTTP 每请求 **`X-OMF-Default-*` Header 覆写**与显式局域网 IP Host 自动放行，同步加固 FFmpeg 7+ `-/<opt>` / 混合斜杠 UNC / RPC `Exec` 标志走私防护并将全栈 Go/Python/文档依赖升级至最新。

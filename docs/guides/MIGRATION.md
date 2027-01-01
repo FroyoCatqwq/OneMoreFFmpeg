@@ -2,7 +2,7 @@
 
 数据目录布局、跨版本升级注意事项与异常恢复速查。
 
-- **适用版本**：`v1.3.x` / `v1.4.0–v1.4.11` → `v1.4.12`
+- **适用版本**：`v1.3.x` / `v1.4.0–v1.4.12` → `v1.4.13`
 - **相关参考**：[`VERSIONING.md`](../reference/VERSIONING.md) · [`WHERE_EXPRESSIONS.md`](../reference/WHERE_EXPRESSIONS.md)
 
 ## 1. 数据目录布局
@@ -18,7 +18,7 @@
 └─ providers.toml
 ```
 
-该目录布局在 `v0.6`–`v1.4.12` 保持兼容（其中 `cache/` 自 `v1.4.0` 起默认使用 `.json.zst` 透明压缩并兼容读取旧 `.json`）。
+该目录布局在 `v0.6`–`v1.4.13` 保持兼容（其中 `cache/` 自 `v1.4.0` 起默认使用 `.json.zst` 透明压缩并兼容读取旧 `.json`）。
 
 旧版 `config.toml`（`--config` / `-c`）已于 `v1.4.0-pre5` 移除，当前请使用 CLI 参数与环境变量。
 
@@ -44,7 +44,15 @@ ffmpeg -version && omf doctor
 1. 先运行 `omf one-uninstall`（或 `omf uninstall --unset-env --apply`）和 `omf completion uninstall`。
 2. 再删除 `%LOCALAPPDATA%\OneMoreFFmpeg`（Windows）或 `~/.local/share/onemoreffmpeg`（Linux / macOS）。
 
-## 3. `v1.4.11` → `v1.4.12` 升级要点（含受控破坏性变更与安全加固）
+## 3. `v1.4.12` → `v1.4.13` 升级要点（零破坏性变更，平滑升级）
+
+- **无需清理数据目录**：`v1.4.13` 完全向后兼容 `v1.4.12` 数据目录与契约 v2，直接替换二进制或运行 `one-more-ffmpeg update --apply` 即可；能力缓存规格自动由 `capability-commands-v9` 升级至 **`capability-commands-v10`**，首次查询自动失效刷新以吸收 FFmpeg 7.1+/8.x 数组型 `[<type>]` 选项解析修复。
+- **核心修复与新特性**：
+  - **FFmpeg 7.1+/8.x 数组型 `AVOption`（`[<type>]`）解析修复**：`filter=aformat`、`filter=abuffersink`、`filter=buffersink` 与 `AVCodecContext` 等选项不再漏解析，消除下游 `inspect`/`check-args` 误报。
+  - **`check-args` BT.709 色彩合成探针与 `colorspace_mismatch`**：合成 `.mkv` 与兜底 `lavfi` 视频帧默认标注 BT.709 TV-range 色彩元数据，修复 `zscale` HDR→SDR 与 `colorspace=all=bt709:trc=bt709` 误报 `code 3074`，并在真实色彩转换失败时输出专用诊断 `colorspace_mismatch`。
+  - **Connect-RPC v2 & `pkg/rpcclient` 对齐升级**：Connect-RPC（Unary / Server-Stream / 原始 NDJSON）新增每请求 `X-OMF-Default-*` Header 目标覆写（`rpc-header-target`，`401` 先于 `400`）；`CapabilitiesCheckArgs` 命令行上限升至 `4096 B`；`pkg/rpcclient` 补齐 17/17 Unary CBOR `CallRaw`（`CapabilitiesOptions` / `CapabilitiesProfile`）、`DefaultTarget` / `WithDefaultTarget` / `WithRequestID` 与自定义 `ConnectTransport` 非变异隔离；内部 `internal/rpc.Client` 完整实现 `rpcclient.TypedCaller`；MCP `omf://server/info` 新增 `resource_count` 与 `header_target_headers`。
+
+## 4. `v1.4.11` → `v1.4.12` 历史升级要点（含受控破坏性变更与安全加固）
 
 - **无需清理数据目录**：`v1.4.x` 系列内的数据目录与旧版 L2 `list-v2` 缓存保持自动兼容（旧缓存中 `TotalEntries == 0` 的条目会在读取时自动归一化），直接下载 `v1.4.12` 替换二进制或运行 `one-more-ffmpeg update --apply` 即可。
 - **受控破坏性变更（Breaking）**：
@@ -57,23 +65,23 @@ ffmpeg -version && omf doctor
   - **远程 MCP Streamable HTTP 增强**：新增单请求 `X-OMF-Default-FFmpeg` / `X-OMF-Default-Dir` / `X-OMF-Default-Installation-Id` 目标覆写头（`mcp-header-target`）、绑定具体局域网 IP 时自动纳入 Host 白名单（通配 `0.0.0.0`/`::` 维持回环防护），以及 `default_target_configured` / `default_target_kind` 可观测字段。
   - **纵深安全加固**：新增拦截 FFmpeg 7+ `-/<opt>` 读文件标志、`-filter_complex_script`、混合斜杠 Windows UNC（`\/`/`/\`）以及 RPC `Exec` `--`/单横线标志走私。
 
-## 4. `v1.4.0` – `v1.4.10` → `v1.4.11` 历史升级要点
+## 5. `v1.4.0` – `v1.4.10` → `v1.4.11` 历史升级要点
 
 - **无需清理数据目录**：`v1.4.x` 系列内的数据目录与契约 v2 保持向后兼容，直接下载替换二进制或运行 `one-more-ffmpeg update --apply` 即可。
 - **RPC 19 接口 / MCP 14 只读工具与 Streamable HTTP**：`/omf.v2.Service/*` 提供 19 个强类型 Procedure（含 `CapabilitiesProfile`、`CapabilitiesOptions`、Bearer Token 鉴权、`--default-*` 服务端默认目标与 `X-Request-Id`），`mcp serve` 暴露 14 个严格只读工具与 3 个只读资源（默认 stdio，传 `--listen` 开启纯只读 Streamable HTTP，绝不暴露 Connect-RPC）。
 - **HTTP/1.1 RPC 弃用预警（`OMF-W1009`）与统一前缀（`OMF-W1010`）**：若外部客户端仍通过 HTTP/1.1 连接 `one-more-ffmpeg serve`，服务端将返回 `Deprecation: true`、`Warning` 与 `X-OMF-Deprecated-Protocol: http/1.1` 响应头，且服务端/CLI 客户端将输出 `OMF-W1009` 告警；规范前缀已统一为 `https://`、`quic://` 与 `http://`（旧别名 `h3://`/`h2://`/`h2c://` 自动归一化并提示 `OMF-W1010`），建议迁移并用 `--disable-http1` 提前验证无 HTTP/1.1 依赖。
 - **能力结构化与安全加固**：新增 `capabilities profile`、`capabilities common-args` 6 命名空间裸名消歧、`batch --count-only`、`detect`/`validate` `usable` 布尔字段与 `attributes`/`explained`；`v1.4.9`–`v1.4.11` 补全 `check-args` UNC/SMB 沙箱拦截、ZIP 并发解压去重与实时字节预算、HTTP/1.1 `Upgrade: h2c` 413 限流与 `32 MiB` NDJSON 单帧上限。
 
-## 5. `v1.3 → v1.4`（`v1.4.12` 正式版）迁移要点
+## 6. `v1.3 → v1.4`（`v1.4.13` 正式版）迁移要点
 
 > **升级提醒（必读）**：
-> - **彻底清理旧数据目录**：从 **`v1.3.x` 或更早版本**升级/重装到 `v1.4.12` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**，避免旧版 `config.toml`、旧版缓存或历史状态残留导致异常：
+> - **彻底清理旧数据目录**：从 **`v1.3.x` 或更早版本**升级/重装到 `v1.4.13` 时，**不仅要卸载旧版，还必须彻底删除 OneMoreFFmpeg 数据目录**，避免旧版 `config.toml`、旧版缓存或历史状态残留导致异常：
 >   1. 用旧版执行 `omf one-uninstall` 与 `omf completion uninstall`；
 >   2. **彻底删除数据目录**：Windows 删除 `%LOCALAPPDATA%\OneMoreFFmpeg`，Linux/macOS 删除 `~/.local/share/onemoreffmpeg`（或 `$XDG_DATA_HOME/onemoreffmpeg`），若设置了 `ONE_MORE_FFMPEG_HOME` 则删除对应目录；
->   3. 重新下载 `v1.4.12` 二进制并执行 `one-install` 与 `doctor`。
+>   3. 重新下载 `v1.4.13` 二进制并执行 `one-install` 与 `doctor`。
 
 - **重新安装与更新**
-  下载 `v1.4.12` 对应平台二进制，或在已有版本上运行 `one-more-ffmpeg update --apply`。
+  下载 `v1.4.13` 对应平台二进制，或在已有版本上运行 `one-more-ffmpeg update --apply`。
 - **移除项（Breaking）**
   - `v1.4.0-pre4` 移除旧版 `--json`（`onemoreffmpeg.result/v1`）与 `--lae-compat` / `LAE_FFMPEG_DIR`。
   - `v1.4.0-pre5` 暂时移除旧版 TOML 配置文件（`--config` / `-c` 与 `config.toml`），计划在未来版本重新设计。
@@ -91,7 +99,7 @@ ffmpeg -version && omf doctor
 - **可选外部工具**
   - `jq`、`jid` 与 `ripgrep`（`rg`）不再内置下载器；如需使用，请自行安装并加入 `PATH`。
 
-## 6. `v1.2 → v1.3`（`v1.3.1`–`v1.3.5`）历史要点
+## 7. `v1.2 → v1.3`（`v1.3.1`–`v1.3.5`）历史要点
 
 - **运行基线**：`amd64` 需 `x86-64-v2`，Linux 需 `glibc >= 2.28`，Windows 需 Win10 1809+，macOS 仅支持 14.0+ Apple Silicon（不满足返回 `OMF-E1004`）。
 - **轨道与平台校验**：`daily` 与 `--track stable` 互斥（冲突返回 `OMF-E7001`，切轨请用 `upgrade --track`）；`--target` 须与宿主机一致（否则 `OMF-E3003`）。

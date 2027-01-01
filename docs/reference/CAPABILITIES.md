@@ -1,6 +1,6 @@
 # FFmpeg 能力检查契约（v1.4 / 契约 v2）
 
-> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.12`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
+> **文档定位**：FFmpeg 能力探测与诊断权威规范（19 项入口 / `profile` / `options` / `common-args` / `topic` / `inspect` / `batch` / `check-args`） · **适用版本**：`v1.4.13`（契约 v2 `omf.capabilities/v2`） · **实现入口**：`internal/feature/capabilities/`
 >
 > **设计原则**：原样调用 FFmpeg（除 `-buildconf` 外统一附加 `-hide_banner`）、结构化解析、完整可读标志展开、保留原文哈希；
 >
@@ -115,7 +115,7 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
   并在人类输出与 JSON `docs_url` 字段中给出对应的带锚点 FFmpeg 官方文档链接及总索引 `https://ffmpeg.org/documentation.html`。
 - `parseHelpTopic` 同时解析：
   1. 通用 CLI 常用参数分区（如 `Global options`、`Per-file options`、`Per-stream options`、`Video options`、`Audio options`、`Subtitle options` 等）及其选项；
-  2. 带 `-` 的组件 AVOptions（编码器/解码器/封装器/解封装器/协议/BSF/`AVCodecContext` 等）与不带 `-` 的滤镜 AVOptions（如 `filter=scale`），并自动从说明中提取结构化 `default`、`min`、`max` 字段（保持原 `description` 完整不变）；
+  2. 带 `-` 的组件 AVOptions（编码器/解码器/封装器/解封装器/协议/BSF/`AVCodecContext` 等）与不带 `-` 的滤镜 AVOptions（如 `filter=scale`、`filter=aformat`、`filter=buffersink`），原生兼容 FFmpeg 7.1+/8.x 新增数组型 `[<type>]` 语法（含尾随空白填充如 `[<int>     ]` 自动归一化为 `[<int>]`），并自动从说明中提取结构化 `default`、`min`、`max` 字段（保持原 `description` 完整不变）；
   3. 选项下缩进的枚举常量与位掩码可选值（`values[]`：名称 `name`、数值 `value`、完整可读标志 `flags`、说明 `description`），人类模式下缩进展示，v2 JSON `--detail full` 完整保留；
   4. 组件头部的结构化音视频约束与封装默认值（`supported_pixel_formats`、`supported_framerates`、`supported_hw_devices`、`supported_sample_rates`、`supported_sample_formats`、`supported_channel_layouts`、`muxer_defaults`）。
 
@@ -143,11 +143,11 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
   - 基于 `mvdan.cc/sh/v3`（禁用环境变量展开并兼容 Windows 路径）与 `alitto/pond/v2` 有界并发池，
     对完整或部分 FFmpeg 命令执行静态能力检查（未知参数模糊候选、输入/输出参数位置错放、滤镜链选项错误、`-filter_complex`/`-lavfi` 引号感知拓扑校验：`invalid_stream_index` / `duplicate_filter_pad` / `unbound_filter_pad`、负向 `-map -0:a` 解析与编码器专属参数不兼容）+ 默认零副作用临时目录短链实测预检（`--static-only` 仅跑静态校验），
     并按编码器原生封装容器动态生成无自相矛盾的 `format_codec_mismatch` 建议与修正后的 `suggested_command`（例如 `rv20` 在 `-f matroska` 失败时不再反向推荐 `.mkv / -f matroska`，而是推荐 `-f rm` / `.rm`）。
-  - **1:1 单文件多轨合成探针与 `probe_input_mode` 透明化**：对缺失输入或部分片段（无 `-i`）不再展开为 2 个独立 `lavfi` 输入，而是按批次通过 `singleflight` 复用单文件多轨 `.mkv`（`v:0` + `a:0` + 按 `--probe-subtitle auto|none|text|bitmap` 可选 `s:0` SRT 文本或 PGS 位图字幕），保持输入索引严格 1:1 对齐；每条结果显式输出 `probe_input_mode`（`real_input` / `synthetic` / `mixed` / `lavfi` / `none`，在 `compact` 档位亦可见，支持 `--where` 过滤）。
+  - **1:1 单文件多轨合成探针（BT.709 色彩标注）与 `probe_input_mode` 透明化**：对缺失输入或部分片段（无 `-i`）不再展开为 2 个独立 `lavfi` 输入，而是按批次通过 `singleflight` 复用单文件多轨 `.mkv`（`v:0` + `a:0` + 按 `--probe-subtitle auto|none|text|bitmap` 可选 `s:0` SRT 文本或 PGS 位图字幕），保持输入索引严格 1:1 对齐；合成视频与兜底 `lavfi` 输入均显式附带 BT.709 TV-range 色彩元数据（`setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv` 及输出 `-color_primaries`/`-color_trc`/`-colorspace`/`-color_range`），确保 `zscale` HDR→SDR 色调映射与 `colorspace=all=bt709:trc=bt709` 滤镜链不会因无色彩标签误报 `code 3074`；当实测仍出现色彩空间转换失败（如 `code 3074` / `no path between colorspaces` / `unsupported input primaries/transfer/color`）时，优先归类为专用诊断码 **`colorspace_mismatch`**（高于 `pixel_format_mismatch` 与 `invalid_filter_option`）；每条结果显式输出 `probe_input_mode`（`real_input` / `synthetic` / `mixed` / `lavfi` / `none`，在 `compact` 档位亦可见，支持 `--where` 过滤）。
   - **`--` 参数顺序防呆**：对 `capabilities check-args`/`inspect`/`common-args` 等支持 `--` 的子命令，若将 `--output-format`、`--detail`、`--where` 等 OMF 专属双横线全局标志误置于 `--` 之后，将直接返回 `OMF-E7001` 并附带正确顺序示例，避免被静默当作 FFmpeg 参数吞掉。
   - **分页计数守恒（`capabilities list` / `check-args`）**：`CapabilityListView.total` 恒等于所有激活筛选（`--match` / `--flags` / `--where`）后的命中总数（0 命中显式序列化 `total: 0`），筛选前原始总数由 `total_unfiltered` 独立给出；`CapabilityCheckArgsView` 在分页/筛选时保持 `total == valid + invalid` 并同步输出 `next_cursor`。
   - **`--verify-decode`（可选，v1.4.1 新增）**：在编码探针退出码为 0 后，自动追加第二段解码回环校验（`ffmpeg -hide_banner -loglevel error -xerror -i <outFile> -f null -`），捕获「封装成功但因缺失 FourCC/extradata 导致无法解码」的伪成功组合（如 `-c:v rv20 -f avi`），返回 `decode_status=failed` 与诊断码 `decode_roundtrip_failed`；对 `null`/`md5`/`pcm_*` 等不可解码 sink 封装器自动标记 `decode_status=skipped`。同步支持 MCP `verify_decode` 参数及 `--where` 字段 `decode_status` / `decode_duration_ms`。
-  - **实测沙箱防护（v1.4.9–v1.4.12 加固）**：默认实测探针自动拦截会写盘或发起外联的危险参数与操作符，包括写文件标志（`-report`/`-progress`/`-vstats_file`/`-passlogfile`/`-hls_*`/`-init_seg_name`/`-media_seg_name` 等）、FFmpeg 7+ `-/<opt>` 读文件标志与 `-filter_complex_script`/`-filter_script`、外部输出复用器（`tee`/`fifo`）、网络与嵌套协议（`http(s)://`/`rtmp(s)://`/`smb://`/`cifs://`/`pipe:`/`file://`/`concat:` 等）、Windows/SMB UNC 及混合斜杠路径（`\\`/`//`/`\/`/`/\`，防止 `os.Stat` 触发 Windows NTLM 握手）以及滤镜文件/IPC 操作符（`movie=`/`amovie=`/`textfile=`/`subtitles=`/`ass=`/`lut3d=`/`sendcmd`/`zmq`）。
+  - **实测沙箱防护（v1.4.9–v1.4.13 加固）**：默认实测探针自动拦截会写盘或发起外联的危险参数与操作符，包括写文件标志（`-report`/`-progress`/`-vstats_file`/`-passlogfile`/`-hls_*`/`-init_seg_name`/`-media_seg_name` 等）、FFmpeg 7+ `-/<opt>` 读文件标志与 `-filter_complex_script`/`-filter_script`、外部输出复用器（`tee`/`fifo`）、网络与嵌套协议（`http(s)://`/`rtmp(s)://`/`smb://`/`cifs://`/`pipe:`/`file://`/`concat:` 等）、Windows/SMB UNC 及混合斜杠路径（`\\`/`//`/`\/`/`/\`，防止 `os.Stat` 触发 Windows NTLM 握手）以及滤镜文件/IPC 操作符（`movie=`/`amovie=`/`textfile=`/`subtitles=`/`ass=`/`lut3d=`/`sendcmd`/`zmq`）。
 - **`capabilities batch [query...] [--count-only]`**（v2 `omf.capabilities/v2`，历史 v1：`onemoreffmpeg.capability-batch/v1`）：
   - 传入 `--count-only`（RPC/MCP 为 `count_only: true`）时，批量中的 `list` 类查询仅返回总条目数与硬件条目数而不展开逐行明细，且在响应 `fingerprint` 中区分 `count_only=1`；
   - 覆盖全部能力查询种类，
@@ -181,7 +181,7 @@ v2 结构化输出（`--output-format json|ndjson|cbor|cbor-seq`，默认 `--det
 
 缓存路径：`<data-root>/cache/capabilities/`（能力清单，Windows 默认 `%LOCALAPPDATA%\OneMoreFFmpeg\cache\capabilities`，Linux 默认 `~/.local/share/onemoreffmpeg/cache/capabilities`，可用 `--cache-dir` 覆盖）；配套的 FFmpeg 二进制元数据探针缓存位于 `<cache-dir>/detect-probes/`（L1 内存 5m + L2 `.json.zst` 24h，按 `os.Stat` + `EvalSymlinks` 实时失效，并由 `singleflight` 防止并发缓存击穿，详见 [`DETECTION_AND_VALIDATION.md`](DETECTION_AND_VALIDATION.md) 第 8.1 节）。
 
-- 缓存规格版本：`capability-commands-v9`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help-v2:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 v2 契约完全透明；旧缓存自动刷新）；
+- 缓存规格版本：`capability-commands-v10`（单列表缓存前缀 `list-v2:<kind>:<fingerprint>`，help topic 缓存前缀 `help-v2:<topic>:<fingerprint>`；单列表缓存内部持久化完整 FFmpeg stdout 使缓存命中后 `--raw` 仍可渲染完整原生表格，同时对外部 v2 契约完全透明；升级后旧缓存自动失效刷新，以吸收 FFmpeg 7.1+/8.x `[<type>]` 数组选项修复）；
 - `--no-cache` 同时绕过探测缓存与能力缓存（完全不读不写）；`--refresh` 同样跳过旧探测缓存与能力缓存并重写最新能力结果；
 - 父 context 取消/超时、探测结果为 `unusable`、`help` 查询未命中（`found=false`）或全部/部分命令异常失败时不写入负缓存，防止缓存污染与磁盘膨胀；L1 内存池读取返回防御性切片拷贝，保证并发安全；
 - 缓存仍保留 `raw`，使无 `--raw` 与 `--raw` 查询可无缝复用同一份缓存；

@@ -1,6 +1,6 @@
 # 上手教程：远程服务（Serve / Client）与 AI 代理接入（MCP）
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.12`
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.13`
 
 除了在终端里敲命令，OneMoreFFmpeg 还支持两种高频集成模式：
 
@@ -95,7 +95,7 @@ one-more-ffmpeg --output-format json client \
 
 **3 个只读资源（Resources）**：
 
-- `omf://server/info`（服务端版本、Go 工具链、`simd_baseline` 与 14 工具元数据）
+- `omf://server/info`（服务端版本、Go 工具链、`simd_baseline`、`tool_count`/`resource_count` 与 `header_target_headers` 元数据）
 - `omf://hardware/profile`（主机 CPU/SIMD、GPU 与加速运行时紧凑画像）
 - `omf://doctor/status`（环境与安装健康诊断快照）
 
@@ -131,7 +131,7 @@ ngrok http 8080
 ```
 
 - **局域网/直连 TLS 1.3**：推荐绑定具体局域网 IP（如 `--listen https://192.168.1.115:8443 --tls-self-signed --tls-ca-out ./omf-ca.pem --auth-token ...`），服务端会自动放行该绑定 IP 的 `Host` 头（无需手写 `--allowed-hosts`，同时继续拦截伪造 Host）；若绑定 `0.0.0.0`/`::` 则仍需显式传 `--allowed-hosts`。
-- **服务端默认目标与每请求 Header 覆写**：启动时可配 `--default-ffmpeg`/`--default-dir`/`--default-installation-id`/`--default-from-env`（或 `OMF_DEFAULT_*`）；远程 MCP Streamable HTTP 亦支持单次请求头 `X-OMF-Default-FFmpeg` / `X-OMF-Default-Dir` / `X-OMF-Default-Installation-Id` 按 **工具参数 > 请求头 > 服务端默认目标** 三层解析（特性标签 `mcp-header-target`）。
+- **服务端默认目标与每请求 Header 覆写**：启动时可配 `--default-ffmpeg`/`--default-dir`/`--default-installation-id`/`--default-from-env`（或 `OMF_DEFAULT_*`）；远程 MCP Streamable HTTP（`mcp-header-target`）与 Connect-RPC v2（`rpc-header-target`）均支持互斥请求头 `X-OMF-Default-FFmpeg` / `X-OMF-Default-Dir` / `X-OMF-Default-Installation-Id` 按 **显式参数 > 请求头 > 服务端默认目标** 三层解析（Go 客户端可直接用 `rpcclient.DefaultTarget` / `WithDefaultTarget`）。
 - **无状态与 JSON 响应**：对不支持长连接 SSE 或多实例网关的场景，可加 `--stateless --response-format json`；需要放行 MCP Inspector 等浏览器客户端时加 `--trusted-origins http://localhost:6274`。
 - **安全护栏（`OMF-W1011`）**：若在非回环地址或配置了 `--allowed-hosts` 时未设置 `--auth-token` / `OMF_MCP_TOKEN`，服务会输出 `SECURITY WARNING [OMF-W1011]` 提醒并允许启动；生产或公网隧道场景请务必配置强 Bearer Token。
 - **新手完整实操**：想看带图解、Windows PowerShell / Linux bash 双平台命令、`ngrok` 两种避坑做法、`frpc.toml` / Nginx 配置、MCP Inspector 调试和 401/403 报错速查表，请看专门的零基础指南：[MCP Streamable HTTP 与 ngrok/frp 实战指南](MCP_STREAMABLE_HTTP_GUIDE.md)。

@@ -1,6 +1,6 @@
 # 技术点与注意点
 
-> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.4.12`（Go `1.27.5` / 21 一级命令 / 58 可见命令 / 契约 v2 `omf.*/v2`） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
+> **文档定位**：关键技术实现细节与踩坑备忘 · **适用版本**：`v1.4.13`（Go `1.27.5` / 21 一级命令 / 58 可见命令 / 契约 v2 `omf.*/v2`） · **目标平台**：Windows x64 · Linux `amd64`/`arm64` · macOS 14+ Apple Silicon
 
 ## 1. Go 1.27.x
 
@@ -207,9 +207,9 @@ Windows/Linux 可用
 - 保留 raw stdout hash；
 - 不按 provider 名称推断能力；
 - 除 `-buildconf` 外，全部 FFmpeg 调用统一附加 `-hide_banner`；`-buildconf` 已纳入契约 v2（`omf.capabilities/v2`）公开能力集合（全量 19 项探测 / 15 类单列表），解析采用 Shell 引号感知分词；
-- `-h <topic>` 必须 allowlist；
+- `-h <topic>` 必须 allowlist，并兼容 FFmpeg 7.1+/8.x `[<type>]` 数组型 `AVOption`（含尾部填充如 `[<int>     ]` 归一化）；
 - 未知行进入 warnings，不让整个命令失败；
-- 缓存必须包含二进制 hash 与 schema 版本。
+- 缓存必须包含二进制 hash 与 schema 版本（现为 `capability-commands-v10`）。
 
 ---
 

@@ -1,8 +1,8 @@
 # 上手教程：用第三方 HTTP 工具调用 Connect-RPC v2
 
-> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.12`（实验性功能 `[EXPERIMENTAL]`）
+> **所属系列**：[零基础教程总览（HOWTO）](../HOWTO.md) · **适用版本**：`v1.4.13`（实验性功能 `[EXPERIMENTAL]`）
 >
-> **阅读建议**：如果你觉得 [《网络通信与 Connect-RPC v2 详细指南》](../../reference/RPC_AND_NETWORKING.md) 偏底层架构，本篇直接以局域网实测服务器 **`10.55.19.120:9999`**（`OneMoreFFmpeg v1.4.12`）为例，手把手教你用 **Hurl、oha、Restish、Resterm、Postman** 等常见工具完成调用，并一次性讲清楚**能选什么协议、能发什么参数、返回长什么样、常见坑怎么避开**。
+> **阅读建议**：如果你觉得 [《网络通信与 Connect-RPC v2 详细指南》](../../reference/RPC_AND_NETWORKING.md) 偏底层架构，本篇直接以局域网实测服务器 **`10.55.19.120:9999`**（`OneMoreFFmpeg v1.4.13`）为例，手把手教你用 **Hurl、oha、Restish、Resterm、Postman** 等常见工具完成调用，并一次性讲清楚**能选什么协议、能发什么参数、返回长什么样、常见坑怎么避开**。
 
 ---
 
@@ -53,7 +53,7 @@
 | **Restish**（`2.3.0`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | ✅（`-c cbor -o json` 自动解码！） | ✅（`-o ndjson`） | **查看 CBOR 解码后的可读结构**、日常命令行交互 |
 | **Resterm**（`1.20.0`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | 仅原始字节 | ✅ | 终端 TUI 管理 `.http` 请求集 + 无界面批跑 |
 | **Postman**（`v11+`） | ❌（明文仅 HTTP/1.1） | ✅（自动 ALPN `h2`） | ❌ | 仅原始字节 | ✅（以文本展示） | 图形化界面点点点、团队共享 Collection |
-| **`one-more-ffmpeg client`**（`v1.4.12`） | ✅ `http://`（默认 `h2c`） | ✅ `https://` | ✅ `https://` / `quic://` | ✅ `--rpc-codec cbor` | ✅ `--stream` | **全协议参考客户端**（唯一覆盖全部协议 + IPC） |
+| **`one-more-ffmpeg client`**（`v1.4.13`） | ✅ `http://`（默认 `h2c`） | ✅ `https://` | ✅ `https://` / `quic://` | ✅ `--rpc-codec cbor` | ✅ `--stream` | **全协议参考客户端**（唯一覆盖全部协议 + IPC） |
 | **`curl`** | ⚠️ 需带 nghttp2 构建（Win11 自带版不支持） | ⚠️ 同左 | 需 HTTP/3 构建 | ✅（配合 `Format-Hex` / `xxd`） | ✅ `-N` | Linux/macOS 终端快速一行探活 |
 
 ---
@@ -291,7 +291,7 @@ oha -n 200 -c 10 -p 4 --http2 -m POST \
   "server_time": "2026-12-25T05:01:36Z",
   "status": "ready",
   "transport": "https",
-  "version": "1.4.12"
+  "version": "1.4.13"
 }
 ```
 
@@ -485,7 +485,7 @@ curl --http2-prior-knowledge -i -X POST \
        "detail": "compact",
        "data": {
          "name": "OneMoreFFmpeg",
-         "version": "1.4.12",
+         "version": "1.4.13",
          "os": "linux",
          "arch": "amd64"
        }
@@ -497,7 +497,7 @@ curl --http2-prior-knowledge -i -X POST \
 3. **2 个流式接口（`ExecStream`、`PreflightStream`）**：使用 `Accept: application/x-ndjson` 时，逐行返回 `omf.stream/v2` 帧（实测 `10.55.19.120` 响应）：
    ```json
    {"command":"version","detail":"compact","schema":"omf.version/v2","seq":1,"type":"meta"}
-   {"item":{"arch":"amd64","name":"OneMoreFFmpeg","os":"linux","version":"1.4.12"},"seq":2,"type":"item"}
+   {"item":{"arch":"amd64","name":"OneMoreFFmpeg","os":"linux","version":"1.4.13"},"seq":2,"type":"item"}
    {"count":1,"exit_code":0,"seq":3,"type":"end"}
    ```
 
@@ -513,7 +513,7 @@ curl --http2-prior-knowledge -i -X POST \
 | `no_cache` | bool | 跳过本地缓存，实时重探 | `true` |
 | `refresh` | bool | 强制刷新能力/预检缓存 | `true` |
 | `installation_id` | string | 目标机装有多个 FFmpeg 时指定安装 ID（避免 `OMF-E7001`） | `"inst-..."` |
-| `dir` / `ffmpeg` | string | 直接指定 FFmpeg 所在目录或可执行文件路径 | `"/usr/bin"` |
+| `dir` / `ffmpeg` | string | 直接指定 FFmpeg 所在目录或可执行文件路径（亦可通过互斥 HTTP 请求头 `X-OMF-Default-FFmpeg` / `X-OMF-Default-Dir` / `X-OMF-Default-Installation-Id` 按单次请求覆写，特性标签 `rpc-header-target`；优先级：请求体字段 > 请求头 > 服务端 `--default-*`） | `"/usr/bin"` |
 
 ---
 
@@ -547,7 +547,7 @@ curl --http2-prior-knowledge -i -X POST \
 | `CapabilitiesCommonArgs` | 查常用 FFmpeg 参数定义与别名（支持裸组件名消歧、双命名空间合并与空 `arg` 范围全量查询） | `arg`（如 `-crf`、`[-bufsize,-crf]`，传 `scope_topic` 时可留空）、`scope_topic`（如 `encoder=libx264` 或裸名 `libx264`/`mp4`） | `{"arg": "-crf", "scope_topic": "libx264"}` |
 | `CapabilitiesInspect` | 深度解析一组参数或滤镜链 | **`args`**（必填字符串数组） | `{"args": ["-c:v", "libx264", "-vf", "scale=1280:-2"]}` |
 | `CapabilitiesBatch` | 单次请求并发查询多项能力（最多 32 项） | `queries`、`lists`、`topics`、`options`、`common_args`、`inspect`、`all`、`match`、`flags`、`fail_fast`、`count_only`（列表项仅返回计数） | `{"lists": ["encoders", "filters"], "count_only": true}` |
-| `CapabilitiesCheckArgs` | 体检完整 FFmpeg 命令是否合法可用（含 1:1 合成探针与 `probe_input_mode`） | **`commands`**（必填命令数组）、`static_only`（仅静态检查不跑 FFmpeg）、`verify_decode`（实测解码）、`probe_subtitle`（`auto`/`none`/`text`/`bitmap`）、`concurrency` | `{"commands": ["ffmpeg -i in.mp4 -c:v libx264 -crf 23 out.mp4"], "static_only": true}` |
+| `CapabilitiesCheckArgs` | 体检完整 FFmpeg 命令是否合法可用（含 BT.709 1:1 合成探针、`probe_input_mode` 与 `colorspace_mismatch`） | **`commands`**（必填命令数组，单条上限 `4096 B`）、`static_only`（仅静态检查不跑 FFmpeg）、`verify_decode`（实测解码）、`probe_subtitle`（`auto`/`none`/`text`/`bitmap`）、`concurrency` | `{"commands": ["ffmpeg -i in.mp4 -c:v libx264 -crf 23 out.mp4"], "static_only": true}` |
 
 #### D. 短链实测预检与通用只读执行（4 个）
 
