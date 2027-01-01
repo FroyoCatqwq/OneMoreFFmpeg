@@ -1,5 +1,6 @@
-// Package mcp implements the read-only Model Context Protocol (MCP) stdio
-// server for OneMoreFFmpeg backed directly by internal/engine.Service.
+// Package mcp implements the read-only Model Context Protocol (MCP) stdio and
+// Streamable HTTP server for OneMoreFFmpeg backed directly by
+// internal/engine.Service.
 //
 // It intentionally exposes only read-only discovery, hardware inspection,
 // diagnostics, FFmpeg capability lookup, argument validation, and short-chain

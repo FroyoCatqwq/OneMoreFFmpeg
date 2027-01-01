@@ -33,6 +33,12 @@ func TestReadOnlyMCPResources(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(infoRes.Contents[0].Text), &infoDoc))
 	require.Equal(t, true, infoDoc["read_only"])
 	require.Equal(t, float64(14), infoDoc["tool_count"])
+	require.Equal(t, float64(3), infoDoc["resource_count"])
+	require.Equal(t, []any{
+		"X-OMF-Default-FFmpeg",
+		"X-OMF-Default-Dir",
+		"X-OMF-Default-Installation-Id",
+	}, infoDoc["header_target_headers"])
 	require.NotEmpty(t, infoDoc["simd_baseline"])
 
 	hwRes, err := session.ReadResource(t.Context(), &sdkmcp.ReadResourceParams{URI: "omf://hardware/profile"})

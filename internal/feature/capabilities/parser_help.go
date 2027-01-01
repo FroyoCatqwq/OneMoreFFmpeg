@@ -82,7 +82,7 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 			options = append(options, model.HelpOption{
 				Section:     currentSection,
 				Name:        m[2],
-				Type:        m[3],
+				Type:        normalizeHelpOptionType(m[3]),
 				Flags:       decodeHelpOptionFlags(m[4]),
 				Description: desc,
 				Default:     defVal,
@@ -101,7 +101,7 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 			options = append(options, model.HelpOption{
 				Section:     currentSection,
 				Name:        m[2],
-				Type:        m[3],
+				Type:        normalizeHelpOptionType(m[3]),
 				Flags:       decodeHelpOptionFlags(m[4]),
 				Description: desc,
 				Default:     defVal,
@@ -133,6 +133,17 @@ func parseHelpTopic(raw string) (string, []string, []model.HelpOption) {
 		}
 	}
 	return summary, caps, options
+}
+
+// normalizeHelpOptionType trims internal padding inside FFmpeg 7.1+/8.x
+// AV_OPT_TYPE_FLAG_ARRAY bracketed types (e.g. "[<int>     ]" -> "[<int>]").
+func normalizeHelpOptionType(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+		inner := strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+		return "[" + inner + "]"
+	}
+	return trimmed
 }
 
 // isAVOptionFlags checks whether token looks like an FFmpeg AVOption flag

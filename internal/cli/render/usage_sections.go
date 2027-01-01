@@ -332,7 +332,8 @@ var commandUsageSections = map[string]string{
       HTTP/1.1 is DEPRECATED (OMF-W1009) and retained for compatibility; pass --disable-http1 to enforce strict h2c/H2/H3.
       Plaintext TCP HTTP requires --insecure-http (or OMF_INSECURE_HTTP=1) and must NOT be exposed on the public internet.
       Optional default target: set --default-ffmpeg / --default-dir / --default-installation-id / --default-from-env (or OMF_DEFAULT_*)
-      so requests omitting target fields do not hit OMF-E7001 on multi-FFmpeg hosts (explicit per-request targets still take precedence).
+      so requests omitting target fields do not hit OMF-E7001 on multi-FFmpeg hosts; per-request X-OMF-Default-FFmpeg / X-OMF-Default-Dir /
+      X-OMF-Default-Installation-Id headers are also supported (payload fields > HTTP header > server default; feature: rpc-header-target).
       Optional Bearer auth: set --auth-token or OMF_RPC_TOKEN to protect /omf.v2.Service/* (GET /healthz stays unauthenticated).
       Endpoints: POST /omf.v2.Service/* (19 Connect-RPC v2 unary & server-streaming procedures, JSON/CBOR/NDJSON + Accept: application/x-ndjson), GET /healthz.
       Protocol: omf.rpc/v2`,

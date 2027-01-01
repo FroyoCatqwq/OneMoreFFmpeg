@@ -18,6 +18,7 @@ import (
 )
 
 func TestRPCDetectParamsTypedRawNDJSONAndLocalPathGuard(t *testing.T) {
+	skipServeOnDarwin(t)
 	t.Parallel()
 
 	var (

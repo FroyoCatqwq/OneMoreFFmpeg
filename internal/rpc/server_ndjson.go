@@ -49,6 +49,14 @@ func (s *Server) handleRawNDJSONRequest(w http.ResponseWriter, r *http.Request) 
 	reqCtx, cancel := s.contextWithConnectTimeout(r)
 	defer cancel()
 
+	hdrTarget, hdrErr := parseRPCHeaderDefaultTarget(r.Header.Values)
+	if hdrErr != nil {
+		errStatus, errCode := connectErrToHTTP(hdrErr)
+		writeNDJSONHTTPError(w, errStatus, errCode, hdrErr.Error())
+		return
+	}
+	reqCtx = withHeaderDefaultTarget(reqCtx, hdrTarget)
+
 	if !s.acquireSlot(reqCtx) {
 		writeNDJSONHTTPError(w, http.StatusRequestTimeout, "canceled", "request cancelled while waiting for concurrency slot")
 		return

@@ -136,7 +136,7 @@ func TestRPCServerDefaultTargetPaginationAndLegacyCodecsString(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, seenExecArgs, 2)
-	assert.Contains(t, strings.Join(seenExecArgs[0], " "), "capabilities inspect --dir /srv/default-ffmpeg -- -c:v libx264")
+	assert.Contains(t, strings.Join(seenExecArgs[0], " "), "capabilities inspect --dir=/srv/default-ffmpeg -- -c:v libx264")
 	assert.NotContains(t, strings.Join(seenExecArgs[1], " "), "/srv/default-ffmpeg")
 
 	// 5. Mutually exclusive DefaultTarget is rejected by NewServer.

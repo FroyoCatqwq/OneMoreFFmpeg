@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -21,13 +22,13 @@ func targetSpecFromRPC(instID, dir, ffmpeg string, requireUsable bool, label str
 
 func appendTargetCLIArgs(args []string, instID, dir, ffmpeg string) []string {
 	if id := strings.TrimSpace(instID); id != "" {
-		args = append(args, "--installation-id", id)
+		args = append(args, "--installation-id="+id)
 	}
 	if d := strings.TrimSpace(dir); d != "" {
-		args = append(args, "--dir", d)
+		args = append(args, "--dir="+d)
 	}
 	if f := strings.TrimSpace(ffmpeg); f != "" {
-		args = append(args, "--ffmpeg", f)
+		args = append(args, "--ffmpeg="+f)
 	}
 	return args
 }
@@ -147,7 +148,7 @@ func buildBatchSpecsFromRPC(p CapabilitiesBatchParams) ([]appcaps.BatchSpec, err
 	return specs, nil
 }
 
-func (s *Server) batchCLIArgsFromRPC(p CapabilitiesBatchParams) []string {
+func (s *Server) batchCLIArgsFromRPC(ctx context.Context, p CapabilitiesBatchParams) []string {
 	args := []string{"capabilities", "batch"}
 	if p.All {
 		args = append(args, "--all")
@@ -182,14 +183,14 @@ func (s *Server) batchCLIArgsFromRPC(p CapabilitiesBatchParams) []string {
 	for _, v := range p.Inspect {
 		args = append(args, "--inspect", v)
 	}
-	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(ctx, args, p.InstallationID, p.Dir, p.FFmpeg)
 	args = append(args, p.Queries...)
 	return args
 }
 
-func (s *Server) preflightRequestFromParams(p PreflightParams) engine.PreflightRequest {
+func (s *Server) preflightRequestFromParams(ctx context.Context, p PreflightParams) engine.PreflightRequest {
 	return engine.PreflightRequest{
-		Target:         s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "preflight"),
+		Target:         s.targetSpec(ctx, p.InstallationID, p.Dir, p.FFmpeg, true, "preflight"),
 		All:            p.All,
 		Scope:          strings.TrimSpace(p.Scope),
 		MediaTypes:     append([]string(nil), p.MediaTypes...),
@@ -211,7 +212,7 @@ func (s *Server) preflightRequestFromParams(p PreflightParams) engine.PreflightR
 	}
 }
 
-func (s *Server) preflightCLIArgs(p PreflightParams) []string {
+func (s *Server) preflightCLIArgs(ctx context.Context, p PreflightParams) []string {
 	args := []string{"preflight"}
 	if p.All {
 		args = append(args, "--all")
@@ -253,5 +254,5 @@ func (s *Server) preflightCLIArgs(p PreflightParams) []string {
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	return s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	return s.appendEffectiveTargetCLIArgs(ctx, args, p.InstallationID, p.Dir, p.FFmpeg)
 }

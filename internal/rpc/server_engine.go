@@ -153,7 +153,7 @@ func (s *Server) tryExecuteEngineExec(ctx context.Context, p ExecParams) (*ExecR
 
 func (s *Server) streamCommand(ctx context.Context, p ExecParams, send func([]byte) error) error {
 	p.OutputFormat = "ndjson"
-	cliArgs, _, err := s.buildCLIArgs(p, "ndjson")
+	cliArgs, _, err := s.buildCLIArgs(ctx, p, "ndjson")
 	if err != nil {
 		return err
 	}
@@ -203,7 +203,7 @@ func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send fu
 	}
 	if s.cfg.Engine == nil {
 		return s.streamCommand(ctx, ExecParams{
-			Args:    s.preflightCLIArgs(p),
+			Args:    s.preflightCLIArgs(ctx, p),
 			Detail:  p.Detail,
 			Where:   p.Where,
 			Limit:   p.Limit,
@@ -214,7 +214,7 @@ func (s *Server) streamPreflight(ctx context.Context, p PreflightParams, send fu
 	execCtx, cancel := context.WithTimeout(ctx, s.effectiveTimeout(0))
 	defer cancel()
 
-	data, err := s.cfg.Engine.Preflight(execCtx, s.preflightRequestFromParams(p))
+	data, err := s.cfg.Engine.Preflight(execCtx, s.preflightRequestFromParams(execCtx, p))
 	if err != nil {
 		return sendEngineErrorFrame(send, "preflight", err)
 	}

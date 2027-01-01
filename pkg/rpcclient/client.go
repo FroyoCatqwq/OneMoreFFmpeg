@@ -42,6 +42,7 @@ type Config struct {
 	Proxy                  ProxyFunc                                      // optional HTTP proxy resolver (nil defaults to SmartProxyFromEnvironment)
 	AuthToken              string                                         // optional Bearer token sent via Authorization header
 	Headers                map[string]string                              // optional extra HTTP headers sent on every request
+	DefaultTarget          DefaultTarget                                  // optional client-wide X-OMF-Default-* target override (at most one selector)
 	OnDeprecation          func(proto, warning string)                    // optional callback invoked when server returns HTTP/1.1 deprecation headers (OMF-W1009)
 	OnDeprecatedPrefix     func(prefix, canonicalEndpoint, notice string) // optional callback invoked when Endpoint was parsed from a deprecated alias (OMF-W1010)
 	MaxRetries             int                                            // transient transport retry count for unary RPCs (0 = disabled)
@@ -54,14 +55,16 @@ type Config struct {
 // Client calls a OneMoreFFmpeg Connect-RPC v2 server over local IPC (Named Pipe / UDS),
 // plaintext HTTP/1.1+h2c, or TLS 1.3 with automatic HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback.
 type Client struct {
-	ep          Endpoint
-	http        *http.Client
-	fallback    *FallbackRoundTripper
-	headerRT    *headerRoundTripper
-	connect     *connect.Client
-	retryPolicy retrypolicy.RetryPolicy[any]
-	capsMu      sync.RWMutex
-	caps        *ServerCapabilities
+	ep             Endpoint
+	http           *http.Client
+	fallback       *FallbackRoundTripper
+	headerRT       *headerRoundTripper
+	connectAuth    string
+	connectHeaders map[string]string
+	connect        *connect.Client
+	retryPolicy    retrypolicy.RetryPolicy[any]
+	capsMu         sync.RWMutex
+	caps           *ServerCapabilities
 }
 
 type transientTransportError struct {
@@ -83,6 +86,10 @@ func New(cfg Config) (*Client, error) {
 	}
 	if codecName != CodecJSON && codecName != CodecCBOR && codecName != CodecNDJSON {
 		return nil, fmt.Errorf("unsupported Connect-RPC codec %q (use %q, %q, or %q)", codecName, CodecJSON, CodecCBOR, CodecNDJSON)
+	}
+	mergedHeaders, err := mergeClientHeaders(cfg.Headers, cfg.DefaultTarget)
+	if err != nil {
+		return nil, err
 	}
 
 	var hc *http.Client
@@ -111,7 +118,7 @@ func New(cfg Config) (*Client, error) {
 			cp := *hc
 			hc = &cp
 		}
-		hdrRT = wrapHeaderRoundTripper(hc.Transport, cfg.AuthToken, cfg.Headers, cfg.OnDeprecation)
+		hdrRT = wrapHeaderRoundTripper(hc.Transport, cfg.AuthToken, mergedHeaders, cfg.OnDeprecation)
 		hc.Transport = hdrRT
 		tr = connecthttp.NewTransport(
 			hc,
@@ -150,13 +157,21 @@ func New(cfg Config) (*Client, error) {
 		cfg.OnDeprecatedPrefix(cfg.Endpoint.DeprecatedPrefix, cfg.Endpoint.CanonicalEndpoint(), cfg.Endpoint.DeprecationNotice())
 	}
 
+	var connectAuth string
+	var connectHeaders map[string]string
+	if hdrRT == nil {
+		connectAuth = strings.TrimSpace(cfg.AuthToken)
+		connectHeaders = mergedHeaders
+	}
 	return &Client{
-		ep:          cfg.Endpoint,
-		http:        hc,
-		fallback:    fb,
-		headerRT:    hdrRT,
-		connect:     connect.NewClient(tr),
-		retryPolicy: rp,
+		ep:             cfg.Endpoint,
+		http:           hc,
+		fallback:       fb,
+		headerRT:       hdrRT,
+		connectAuth:    connectAuth,
+		connectHeaders: connectHeaders,
+		connect:        connect.NewClient(tr),
+		retryPolicy:    rp,
 	}, nil
 }
 
@@ -197,8 +212,13 @@ func (c *Client) Close() {
 }
 
 func (c *Client) callUnary(ctx context.Context, spec connect.Spec, req, res any) error {
+	callCtx, syncResp, err := c.prepareConnectContext(ctx)
+	if err != nil {
+		return wrapConnectErr(spec, c.ep.Raw, err)
+	}
+	defer syncResp()
 	doOnce := func() (any, error) {
-		err := c.connect.CallUnary(ctx, spec, req, res)
+		err := c.connect.CallUnary(callCtx, spec, req, res)
 		if err == nil {
 			return res, nil
 		}
@@ -217,7 +237,7 @@ func (c *Client) callUnary(ctx context.Context, spec connect.Spec, req, res any)
 		}
 		return err
 	}
-	_, err := failsafe.With(c.retryPolicy).WithContext(ctx).Get(doOnce)
+	_, err = failsafe.With(c.retryPolicy).WithContext(callCtx).Get(doOnce)
 	if te, ok := errors.AsType[*transientTransportError](err); ok {
 		return te.Unwrap()
 	}
@@ -381,6 +401,12 @@ func (c *Client) serverStreamFrames(ctx context.Context, spec connect.Spec, req 
 	return func(yield func([]byte, error) bool) {
 		streamCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
+		streamCtx, syncResp, hdrErr := c.prepareConnectContext(streamCtx)
+		if hdrErr != nil {
+			yield(nil, wrapConnectErr(spec, c.ep.Raw, hdrErr))
+			return
+		}
+		defer syncResp()
 
 		stream, err := c.connect.CallServerStream(streamCtx, spec, req)
 		if err != nil {

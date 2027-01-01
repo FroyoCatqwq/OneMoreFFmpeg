@@ -60,6 +60,8 @@ func (s *Server) handleServerInfoResource(ctx context.Context, req *sdkmcp.ReadR
 		"arch":                      ver.Arch,
 		"read_only":                 true,
 		"tool_count":                14,
+		"resource_count":            3,
+		"header_target_headers":     []string{HeaderDefaultFFmpeg, HeaderDefaultDir, HeaderDefaultInstallationID},
 		"rpc_protocol":              "omf.rpc/v2",
 		"simd_baseline":             prof.Baseline,
 		"simd_profile":              prof,

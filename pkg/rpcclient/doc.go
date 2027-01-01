@@ -26,6 +26,17 @@
 // hosts. Override Config.Proxy or TransportOptions.Proxy (e.g. NoProxy) to
 // customize routing.
 //
+// # Per-Request & Client-Wide Default Target Headers
+//
+// Connect-RPC v2 servers advertising the "rpc-header-target" feature accept
+// mutually exclusive X-OMF-Default-FFmpeg, X-OMF-Default-Dir, or
+// X-OMF-Default-Installation-Id request headers (precedence: explicit payload
+// fields > HTTP request header > server --default-* / OMF_DEFAULT_*). Set a
+// client-wide default via Config.DefaultTarget or override individual calls
+// via WithDefaultTarget(ctx, target) and WithRequestID(ctx, id). Call and
+// CallRaw cover all 17 unary Connect-RPC procedures (including
+// CapabilitiesOptions and CapabilitiesProfile) across both JSON and CBOR codecs.
+//
 // # MCP Streamable HTTP vs Connect-RPC Isolation
 //
 // Pure read-only MCP Streamable HTTP servers (`one-more-ffmpeg mcp serve --listen`)

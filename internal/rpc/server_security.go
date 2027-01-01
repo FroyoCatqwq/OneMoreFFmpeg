@@ -195,7 +195,7 @@ func isRPCHelpOrUsageFlag(arg string) bool {
 	}
 	name, _, _ := splitFlagToken(trimmed)
 	switch name {
-	case "help", "h", "usage", "in-detail-usage":
+	case "help", "h", "usage", "in-detail-usage", "generate-shell-completion":
 		return true
 	default:
 		return false

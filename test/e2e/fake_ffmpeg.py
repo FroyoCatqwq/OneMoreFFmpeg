@@ -53,6 +53,14 @@ func main() {
             fmt.Println("Filter fps\n  Force constant framerate.\nfps AVOptions:\n  fps                <string>     ..FV....... A string describing desired output framerate (default \"25\")\n  round              <int>        ..FV....... set rounding method for timestamps (from 0 to 5) (default near)\n     down             2            ..FV....... round towards -infty")
         case "filter=round":
             fmt.Println("Unknown filter 'round'.")
+        case "filter=aformat":
+            fmt.Println("Filter aformat\n  Convert the input audio to one of the specified formats.\naformat AVOptions:\n  sample_fmts       [<sample_fmt>]..F.A...... A '|'-separated list of sample formats.\n  f                 [<sample_fmt>]..F.A...... A '|'-separated list of sample formats.\n  sample_rates      [<int>     ]..F.A...... A '|'-separated list of sample rates.\n  r                 [<int>     ]..F.A...... A '|'-separated list of sample rates.\n  channel_layouts   [<channel_layout>]..F.A...... A '|'-separated list of channel layouts.\n  cl                [<channel_layout>]..F.A...... A '|'-separated list of channel layouts.")
+        case "filter=buffersink":
+            fmt.Println("Filter buffersink\n  Buffer video frames, and make them available to the end of the filter graph.\nbuffersink AVOptions:\n  pixel_formats     [<pix_fmt> ]..FV....... set a '|'-separated list of supported pixel formats\n  colorspaces       [<color_space>]..FV....... set a '|'-separated list of supported color spaces\n  colorranges       [<color_range>]..FV....... set a '|'-separated list of supported color ranges\n  alphamodes        [<alpha_mode>]..FV....... set a '|'-separated list of supported alpha modes\n     unspecified     0            ..FV....... Unspecified\n     straight        1            ..FV....... Straight alpha\n     premultiplied   2            ..FV....... Premultiplied alpha")
+        case "filter=zscale":
+            fmt.Println("Filter zscale\n  Apply resizing, colorspace and bit depth conversion.\nzscale AVOptions:\n  t                 <int>        ..FV....... set transfer characteristic (default input)\n     linear          14           ..FV....... linear\n  npl               <double>     ..FV....... set nominal peak luminance (default 100)")
+        case "filter=colorspace":
+            fmt.Println("Filter colorspace\n  Convert between colorspaces.\ncolorspace AVOptions:\n  all               <int>        ..FV....... set all color properties (default 0)\n     bt709           1            ..FV....... bt709")
         case "bsf=h264_mp4toannexb":
             fmt.Println("Bit stream filter h264_mp4toannexb")
         case "muxer=mp4":
@@ -72,7 +80,7 @@ func main() {
         case "long":
             fmt.Println("ffmpeg version 9.9.9\nGlobal options:\n-y                  overwrite output files\nPer-stream options:\n-c[:<stream_spec>] <codec>  select encoder/decoder ('copy' to copy stream without reencoding)\nVideo options:\n-vf <filter_graph>  alias for -filter:v (apply filters to video streams)\n-b <bitrate>        video bitrate (please use -b:v)\nAudio options:\n-ac[:<stream_spec>] <channels>  set number of audio channels")
         default:
-            fmt.Println("ffmpeg version 9.9.9\nGlobal options:\n-y                  overwrite output files\nPer-stream options:\n-c[:<stream_spec>] <codec>  select encoder/decoder ('copy' to copy stream without reencoding)\nVideo options:\n-vf <filter_graph>  alias for -filter:v (apply filters to video streams)\n-b <bitrate>        video bitrate (please use -b:v)\nAudio options:\n-ac[:<stream_spec>] <channels>  set number of audio channels\nAVCodecContext AVOptions:\n  -b                 <int64>      E..VA...... set bitrate (in bits/s) (from 0 to I64_MAX) (default 200000)\n  -bufsize           <int>        E..VA...... set ratecontrol buffer size (in bits) (from INT_MIN to INT_MAX) (default 0)\nAVFormatContext AVOptions:\n  -probesize         <int64>      .D......... set probing size (from 32 to I64_MAX) (default 5000000)\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset\n  -crf               <float>      E..V.....T. Select the quality for constant quality mode\nbandpass AVOptions:\n  b                  <int>        ..F.A...... set the block size (default 0)\navectorscope AVOptions:\n  ac                 <int>        ..FV.....T. set alpha contrast (default 255)")
+            fmt.Println("ffmpeg version 9.9.9\nGlobal options:\n-y                  overwrite output files\nPer-stream options:\n-c[:<stream_spec>] <codec>  select encoder/decoder ('copy' to copy stream without reencoding)\nVideo options:\n-vf <filter_graph>  alias for -filter:v (apply filters to video streams)\n-b <bitrate>        video bitrate (please use -b:v)\nAudio options:\n-af <filter_graph>  alias for -filter:a (apply filters to audio streams)\n-ac[:<stream_spec>] <channels>  set number of audio channels\nAVCodecContext AVOptions:\n  -b                 <int64>      E..VA...... set bitrate (in bits/s) (from 0 to I64_MAX) (default 200000)\n  -bufsize           <int>        E..VA...... set ratecontrol buffer size (in bits) (from INT_MIN to INT_MAX) (default 0)\n  -view_ids_available [<int>     ].D.V....... View IDs available for decoding\nAVFormatContext AVOptions:\n  -probesize         <int64>      .D......... set probing size (from 32 to I64_MAX) (default 5000000)\nlibx264 AVOptions:\n  -preset            <string>     E..V....... Set the encoding preset\n  -crf               <float>      E..V.....T. Select the quality for constant quality mode\nbandpass AVOptions:\n  b                  <int>        ..F.A...... set the block size (default 0)\navectorscope AVOptions:\n  ac                 <int>        ..FV.....T. set alpha contrast (default 255)")
         }
     case "-decoders":
         fmt.Println("decoders:\n V..... = Video\n ------\n V....D h264 H.264 / AVC")
@@ -117,6 +125,12 @@ func main() {
     case "-buildconf":
         fmt.Println("  configuration:\n    --pkg-config=pkg-config --cross-prefix=x86_64-ffbuild-linux-gnu-\n    --enable-gpl\n    --enable-cuda-nvcc\n    --extra-libs='-lgomp -ldl'")
     default:
+        if logPath := os.Getenv("OMF_FAKE_ARG_LOG"); logPath != "" {
+            if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
+                _, _ = fmt.Fprintln(f, name, strings.Join(os.Args[1:], " "))
+                _ = f.Close()
+            }
+        }
         if rules := os.Getenv("OMF_FAKE_FAIL_CONTAINS"); rules != "" {
             joined := strings.Join(os.Args[1:], " ")
             for _, rule := range strings.Split(rules, ";;") {

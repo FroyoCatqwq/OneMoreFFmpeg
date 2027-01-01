@@ -67,6 +67,17 @@ def test_mcp_stdio_sdk_initialize_list_and_all_tools(binary: Path, fake_trio: Pa
                 listed = await session.list_tools()
                 names = {t.name for t in listed.tools}
                 assert names == EXPECTED_TOOLS
+
+                info_res = await session.read_resource("omf://server/info")
+                info_doc = json.loads(info_res.contents[0].text)
+                assert info_doc["read_only"] is True
+                assert info_doc["tool_count"] == 14
+                assert info_doc["resource_count"] == 3
+                assert info_doc["header_target_headers"] == [
+                    "X-OMF-Default-FFmpeg",
+                    "X-OMF-Default-Dir",
+                    "X-OMF-Default-Installation-Id",
+                ]
                 for tool in listed.tools:
                     assert tool.annotations is not None, f"{tool.name} missing annotations"
                     assert tool.annotations.read_only_hint is True

@@ -35,7 +35,7 @@ func (s *Server) invokeValidate(ctx context.Context, p ValidateParams) (*ExecRes
 			Cursor:  p.Cursor,
 		}, func(execCtx context.Context) (any, error) {
 			res, verr := s.cfg.Engine.Validate(execCtx, engine.ValidateRequest{
-				Target: s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, false, "validate"),
+				Target: s.targetSpec(execCtx, p.InstallationID, p.Dir, p.FFmpeg, false, "validate"),
 			})
 			if verr != nil {
 				return nil, verr
@@ -43,7 +43,7 @@ func (s *Server) invokeValidate(ctx context.Context, p ValidateParams) (*ExecRes
 			return res.Report, nil
 		})
 	}
-	args := s.appendEffectiveTargetCLIArgs([]string{"validate"}, p.InstallationID, p.Dir, p.FFmpeg)
+	args := s.appendEffectiveTargetCLIArgs(ctx, []string{"validate"}, p.InstallationID, p.Dir, p.FFmpeg)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor,
 	})
@@ -76,7 +76,7 @@ func (s *Server) invokeCapabilitiesTopic(ctx context.Context, p CapabilitiesTopi
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.CapabilitiesHelp(execCtx, engine.CapabilitiesHelpRequest{
 				Base: engine.CapabilitiesRequest{
-					Target:  s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities topic"),
+					Target:  s.targetSpec(execCtx, p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities topic"),
 					Refresh: p.Refresh,
 					NoCache: p.NoCache,
 				},
@@ -92,7 +92,7 @@ func (s *Server) invokeCapabilitiesTopic(ctx context.Context, p CapabilitiesTopi
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(ctx, args, p.InstallationID, p.Dir, p.FFmpeg)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
 	})
@@ -142,7 +142,7 @@ func (s *Server) invokeCapabilitiesProfile(ctx context.Context, p CapabilitiesPr
 			Where:   p.Where,
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.CapabilitiesProfile(execCtx, engine.CapabilitiesRequest{
-				Target:  s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities profile"),
+				Target:  s.targetSpec(execCtx, p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities profile"),
 				Refresh: p.Refresh,
 				NoCache: p.NoCache,
 			})
@@ -152,7 +152,7 @@ func (s *Server) invokeCapabilitiesProfile(ctx context.Context, p CapabilitiesPr
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(ctx, args, p.InstallationID, p.Dir, p.FFmpeg)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
 	})
@@ -186,7 +186,7 @@ func (s *Server) invokeCapabilitiesCommonArgs(ctx context.Context, p Capabilitie
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.CapabilitiesCommonArg(execCtx, engine.CapabilitiesCommonArgRequest{
 				Base: engine.CapabilitiesRequest{
-					Target:  s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities common-args"),
+					Target:  s.targetSpec(execCtx, p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities common-args"),
 					Refresh: p.Refresh,
 					NoCache: p.NoCache,
 				},
@@ -205,7 +205,7 @@ func (s *Server) invokeCapabilitiesCommonArgs(ctx context.Context, p Capabilitie
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(ctx, args, p.InstallationID, p.Dir, p.FFmpeg)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
 	})
@@ -234,7 +234,7 @@ func (s *Server) invokeCapabilitiesInspect(ctx context.Context, p CapabilitiesIn
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.CapabilitiesInspect(execCtx, engine.CapabilitiesInspectRequest{
 				Base: engine.CapabilitiesRequest{
-					Target:  s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities inspect"),
+					Target:  s.targetSpec(execCtx, p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities inspect"),
 					Refresh: p.Refresh,
 					NoCache: p.NoCache,
 				},
@@ -242,7 +242,7 @@ func (s *Server) invokeCapabilitiesInspect(ctx context.Context, p CapabilitiesIn
 			})
 		})
 	}
-	args := s.appendEffectiveTargetCLIArgs([]string{"capabilities", "inspect"}, p.InstallationID, p.Dir, p.FFmpeg)
+	args := s.appendEffectiveTargetCLIArgs(ctx, []string{"capabilities", "inspect"}, p.InstallationID, p.Dir, p.FFmpeg)
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
@@ -274,7 +274,7 @@ func (s *Server) invokeCapabilitiesBatch(ctx context.Context, p CapabilitiesBatc
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.CapabilitiesBatch(execCtx, engine.CapabilitiesBatchRequest{
 				Base: engine.CapabilitiesRequest{
-					Target:  s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities batch"),
+					Target:  s.targetSpec(execCtx, p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities batch"),
 					Refresh: p.Refresh,
 					NoCache: p.NoCache,
 				},
@@ -289,7 +289,7 @@ func (s *Server) invokeCapabilitiesBatch(ctx context.Context, p CapabilitiesBatc
 		})
 	}
 	return s.executeCommand(ctx, ExecParams{
-		Args: s.batchCLIArgsFromRPC(p), OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
+		Args: s.batchCLIArgsFromRPC(ctx, p), OutputFormat: format, Detail: p.Detail, Where: p.Where, NoCache: p.NoCache,
 	})
 }
 
@@ -297,7 +297,7 @@ func (s *Server) invokeCapabilitiesCheckArgs(ctx context.Context, p Capabilities
 	if len(p.Commands) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "capabilities check_args requires at least one command")
 	}
-	if err := validateStringSlice("commands", p.Commands, maxRPCCheckArgsCmds, maxRPCWhereExprLen); err != nil {
+	if err := validateStringSlice("commands", p.Commands, maxRPCCheckArgsCmds, maxRPCParamStrLen); err != nil {
 		return nil, err
 	}
 	if err := validateTargetAndQueryFields(p.InstallationID, p.Dir, p.FFmpeg, p.Detail, p.Where, p.Cursor, p.OutputFormat); err != nil {
@@ -338,7 +338,7 @@ func (s *Server) invokeCapabilitiesCheckArgs(ctx context.Context, p Capabilities
 		}, func(execCtx context.Context) (any, error) {
 			return s.cfg.Engine.CapabilitiesCheckArgs(execCtx, engine.CapabilitiesCheckArgsRequest{
 				Base: engine.CapabilitiesRequest{
-					Target:  s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities check-args"),
+					Target:  s.targetSpec(execCtx, p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities check-args"),
 					Refresh: p.Refresh,
 					NoCache: p.NoCache,
 				},
@@ -367,7 +367,7 @@ func (s *Server) invokeCapabilitiesCheckArgs(ctx context.Context, p Capabilities
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(ctx, args, p.InstallationID, p.Dir, p.FFmpeg)
 	for _, c := range cmds {
 		args = append(args, "--cmd", c)
 	}

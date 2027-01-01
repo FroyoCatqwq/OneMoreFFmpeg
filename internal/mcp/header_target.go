@@ -6,19 +6,20 @@ import (
 
 	apperrors "github.com/FroyoCatqwq/OneMoreFFmpeg/internal/core/errors"
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/internal/engine"
+	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
 	// HeaderDefaultFFmpeg overrides the default ffmpeg binary path for a single
 	// MCP Streamable HTTP tool call when tool arguments omit explicit target selectors.
-	HeaderDefaultFFmpeg = "X-OMF-Default-FFmpeg"
+	HeaderDefaultFFmpeg = rpcclient.HeaderDefaultFFmpeg
 	// HeaderDefaultDir overrides the default FFmpeg directory for a single MCP
 	// Streamable HTTP tool call when tool arguments omit explicit target selectors.
-	HeaderDefaultDir = "X-OMF-Default-Dir"
+	HeaderDefaultDir = rpcclient.HeaderDefaultDir
 	// HeaderDefaultInstallationID overrides the default installation ID for a
 	// single MCP Streamable HTTP tool call when tool arguments omit explicit selectors.
-	HeaderDefaultInstallationID = "X-OMF-Default-Installation-Id"
+	HeaderDefaultInstallationID = rpcclient.HeaderDefaultInstallationID
 )
 
 // parseHeaderDefaultTarget extracts and validates optional per-request default

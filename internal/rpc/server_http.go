@@ -189,6 +189,7 @@ func (s *Server) serverFeatures(protos []string) []string {
 			"unified-prefixes",
 			"cbor-raw",
 			"ndjson-codec",
+			"rpc-header-target",
 		)
 	}
 	if s.cfg.MCPHandler != nil {

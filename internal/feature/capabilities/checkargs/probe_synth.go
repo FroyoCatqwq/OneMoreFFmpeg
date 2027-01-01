@@ -29,6 +29,11 @@ const (
 	ProbeInputModeSynthetic = "synthetic"
 	ProbeInputModeMixed     = "mixed"
 	ProbeInputModeLavfi     = "lavfi"
+
+	// synthBT709Setparams tags synthetic lavfi video frames with deterministic
+	// BT.709 color metadata so zscale/colorspace dry-run probes do not fail on
+	// FFmpeg's default unspecified/unknown tags.
+	synthBT709Setparams = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
 )
 
 // NormalizeProbeSubtitle validates and canonicalizes a `--probe-subtitle` value.
@@ -288,40 +293,10 @@ func (p *synthPool) buildProfile(profile string) (string, error) {
 	}
 	outPath := filepath.Join(dir, "synth-"+profile+".mkv")
 	tmpOut := filepath.Join(dir, "synth-"+profile+".tmp.mkv")
-	args := []string{
-		"-hide_banner", "-loglevel", "error", "-y",
-		"-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=0.4",
-		"-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000:duration=0.4",
+	args, err := buildSynthProfileArgs(profile, dir, tmpOut)
+	if err != nil {
+		return "", err
 	}
-
-	switch profile {
-	case ProbeSubtitleText:
-		srtPath := filepath.Join(dir, "sub-text.srt")
-		if err := preflightverify.WriteSampleTextSubtitle(srtPath, "srt"); err != nil {
-			return "", fmt.Errorf("write sample text subtitle: %w", err)
-		}
-		args = append(args,
-			"-i", srtPath,
-			"-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0",
-			"-c:v", "mpeg4", "-c:a", "pcm_s16le", "-c:s", "copy",
-		)
-	case ProbeSubtitleBitmap:
-		supPath := filepath.Join(dir, "sub-bitmap.sup")
-		if err := preflightverify.WriteSampleBitmapSubtitle(supPath); err != nil {
-			return "", fmt.Errorf("write sample bitmap subtitle: %w", err)
-		}
-		args = append(args,
-			"-fix_sub_duration", "-i", supPath,
-			"-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0",
-			"-c:v", "mpeg4", "-c:a", "pcm_s16le", "-c:s", "copy",
-		)
-	default:
-		args = append(args,
-			"-map", "0:v:0", "-map", "1:a:0",
-			"-c:v", "mpeg4", "-c:a", "pcm_s16le",
-		)
-	}
-	args = append(args, tmpOut)
 
 	// Derive from the batch context so cancellation/disconnect aborts synthesis
 	// promptly while keeping a bounded build timeout per profile.
@@ -351,6 +326,50 @@ func (p *synthPool) buildProfile(profile string) (string, error) {
 		return "", fmt.Errorf("publish %s probe input: %w", profile, renameErr)
 	}
 	return outPath, nil
+}
+
+func buildSynthProfileArgs(profile, dir, tmpOut string) ([]string, error) {
+	args := []string{
+		"-hide_banner", "-loglevel", "error", "-y",
+		"-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=0.4," + synthBT709Setparams,
+		"-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000:duration=0.4",
+	}
+
+	switch profile {
+	case ProbeSubtitleText:
+		srtPath := filepath.Join(dir, "sub-text.srt")
+		if err := preflightverify.WriteSampleTextSubtitle(srtPath, "srt"); err != nil {
+			return nil, fmt.Errorf("write sample text subtitle: %w", err)
+		}
+		args = append(args,
+			"-i", srtPath,
+			"-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0",
+			"-c:v", "mpeg4", "-c:a", "pcm_s16le", "-c:s", "copy",
+		)
+	case ProbeSubtitleBitmap:
+		supPath := filepath.Join(dir, "sub-bitmap.sup")
+		if err := preflightverify.WriteSampleBitmapSubtitle(supPath); err != nil {
+			return nil, fmt.Errorf("write sample bitmap subtitle: %w", err)
+		}
+		args = append(args,
+			"-fix_sub_duration", "-i", supPath,
+			"-map", "0:v:0", "-map", "1:a:0", "-map", "2:s:0",
+			"-c:v", "mpeg4", "-c:a", "pcm_s16le", "-c:s", "copy",
+		)
+	default:
+		args = append(args,
+			"-map", "0:v:0", "-map", "1:a:0",
+			"-c:v", "mpeg4", "-c:a", "pcm_s16le",
+		)
+	}
+	args = append(args,
+		"-color_primaries", "bt709",
+		"-color_trc", "bt709",
+		"-colorspace", "bt709",
+		"-color_range", "tv",
+		tmpOut,
+	)
+	return args, nil
 }
 
 // Close removes the batch-scoped synthetic temp directory after all worker

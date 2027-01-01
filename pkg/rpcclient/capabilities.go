@@ -55,7 +55,7 @@ func (s *ServerCapabilities) HasMethod(nameOrProcedure string) bool {
 
 // HasFeature reports whether the remote server advertises a given capability
 // token (e.g. "h2c-upgrade", "raw-ndjson", "unified-prefixes", "bearer-auth",
-// "mcp-streamable-http").
+// "rpc-header-target", "mcp-streamable-http", "mcp-header-target").
 func (s *ServerCapabilities) HasFeature(feature string) bool {
 	if s == nil {
 		return false

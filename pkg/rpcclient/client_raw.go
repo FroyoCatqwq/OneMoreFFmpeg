@@ -68,6 +68,10 @@ func newRequestTarget(spec connect.Spec) any {
 		return &CapabilitiesListParams{}
 	case SpecCapabilitiesTopic.Procedure:
 		return &CapabilitiesTopicParams{}
+	case SpecCapabilitiesOptions.Procedure:
+		return &CapabilitiesOptionsParams{}
+	case SpecCapabilitiesProfile.Procedure:
+		return &CapabilitiesProfileParams{}
 	case SpecCapabilitiesCommonArgs.Procedure:
 		return &CapabilitiesCommonArgsParams{}
 	case SpecCapabilitiesInspect.Procedure:
@@ -98,6 +102,8 @@ func newResponseTarget(spec connect.Spec) any {
 		SpecValidate.Procedure,
 		SpecCapabilitiesList.Procedure,
 		SpecCapabilitiesTopic.Procedure,
+		SpecCapabilitiesOptions.Procedure,
+		SpecCapabilitiesProfile.Procedure,
 		SpecCapabilitiesCommonArgs.Procedure,
 		SpecCapabilitiesInspect.Procedure,
 		SpecCapabilitiesBatch.Procedure,

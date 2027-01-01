@@ -12,7 +12,10 @@ import (
 	"github.com/FroyoCatqwq/OneMoreFFmpeg/pkg/rpcclient"
 )
 
-var _ rpcclient.API = (*Client)(nil)
+var (
+	_ rpcclient.API         = (*Client)(nil)
+	_ rpcclient.TypedCaller = (*Client)(nil)
+)
 
 // Client calls a OneMoreFFmpeg Connect-RPC v2 server over local IPC (Named Pipe / UDS),
 // plaintext HTTP/1.1+h2c, or TLS 1.3 with automatic HTTP/3 -> HTTP/2 -> HTTP/1.1 fallback.
@@ -22,21 +25,25 @@ type Client struct {
 
 // ClientConfig configures a Connect-RPC v2 Client.
 type ClientConfig struct {
-	Endpoint           string
-	Timeout            time.Duration
-	Codec              string // "json" (default), "cbor", or "ndjson"
-	TLSConfig          *tls.Config
-	CAFile             string
-	InsecureSkipVerify bool
-	DisableHTTP3       bool
-	DisableHTTP2       bool
-	DisableHTTP1       bool
-	Proxy              rpcclient.ProxyFunc
-	AuthToken          string
-	Headers            map[string]string
-	OnDeprecation      func(proto, warning string)
-	MaxRetries         int
-	RetryDelay         time.Duration
+	Endpoint               string
+	Timeout                time.Duration
+	Codec                  string // "json" (default), "cbor", or "ndjson"
+	TLSConfig              *tls.Config
+	CAFile                 string
+	ExpectedTLSFingerprint string
+	InsecureSkipVerify     bool
+	DisableHTTP3           bool
+	DisableHTTP2           bool
+	DisableHTTP1           bool
+	Proxy                  rpcclient.ProxyFunc
+	AuthToken              string
+	Headers                map[string]string
+	DefaultTarget          rpcclient.DefaultTarget
+	OnDeprecation          func(proto, warning string)
+	OnDeprecatedPrefix     func(prefix, canonicalEndpoint, notice string)
+	MaxRetries             int
+	RetryDelay             time.Duration
+	MaxRetryDelay          time.Duration
 }
 
 // NewClient constructs a Connect-RPC v2 Client.
@@ -50,21 +57,25 @@ func NewClient(cfg ClientConfig) (*Client, error) {
 		timeout = 30 * time.Second
 	}
 	inner, err := rpcclient.New(rpcclient.Config{
-		Endpoint:           ep,
-		Timeout:            timeout,
-		Codec:              cfg.Codec,
-		TLSConfig:          cfg.TLSConfig,
-		CAFile:             cfg.CAFile,
-		InsecureSkipVerify: cfg.InsecureSkipVerify,
-		DisableHTTP3:       cfg.DisableHTTP3,
-		DisableHTTP2:       cfg.DisableHTTP2,
-		DisableHTTP1:       cfg.DisableHTTP1,
-		Proxy:              cfg.Proxy,
-		AuthToken:          cfg.AuthToken,
-		Headers:            cfg.Headers,
-		OnDeprecation:      cfg.OnDeprecation,
-		MaxRetries:         cfg.MaxRetries,
-		RetryDelay:         cfg.RetryDelay,
+		Endpoint:               ep,
+		Timeout:                timeout,
+		Codec:                  cfg.Codec,
+		TLSConfig:              cfg.TLSConfig,
+		CAFile:                 cfg.CAFile,
+		ExpectedTLSFingerprint: cfg.ExpectedTLSFingerprint,
+		InsecureSkipVerify:     cfg.InsecureSkipVerify,
+		DisableHTTP3:           cfg.DisableHTTP3,
+		DisableHTTP2:           cfg.DisableHTTP2,
+		DisableHTTP1:           cfg.DisableHTTP1,
+		Proxy:                  cfg.Proxy,
+		AuthToken:              cfg.AuthToken,
+		Headers:                cfg.Headers,
+		DefaultTarget:          cfg.DefaultTarget,
+		OnDeprecation:          cfg.OnDeprecation,
+		OnDeprecatedPrefix:     cfg.OnDeprecatedPrefix,
+		MaxRetries:             cfg.MaxRetries,
+		RetryDelay:             cfg.RetryDelay,
+		MaxRetryDelay:          cfg.MaxRetryDelay,
 	})
 	if err != nil {
 		return nil, apperrors.New(apperrors.E1001, err.Error())
@@ -93,6 +104,31 @@ func (c *Client) Close() {
 	if c.inner != nil {
 		c.inner.Close()
 	}
+}
+
+func (c *Client) Healthz(ctx context.Context) (*PingResult, error) {
+	res, err := c.inner.Healthz(ctx)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) DiscoverCapabilities(ctx context.Context) (*rpcclient.ServerCapabilities, error) {
+	res, err := c.inner.DiscoverCapabilities(ctx)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) RefreshCapabilities(ctx context.Context) (*rpcclient.ServerCapabilities, error) {
+	res, err := c.inner.RefreshCapabilities(ctx)
+	return res, wrapClientErr(err)
+}
+
+func (c *Client) SupportsMethod(ctx context.Context, nameOrProcedure string) (bool, error) {
+	ok, err := c.inner.SupportsMethod(ctx, nameOrProcedure)
+	return ok, wrapClientErr(err)
+}
+
+func (c *Client) SupportsFeature(ctx context.Context, feature string) (bool, error) {
+	ok, err := c.inner.SupportsFeature(ctx, feature)
+	return ok, wrapClientErr(err)
 }
 
 func (c *Client) Ping(ctx context.Context) (*PingResult, error) {

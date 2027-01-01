@@ -225,3 +225,129 @@ def test_capabilities_check_args_concurrent_and_errors(cli, fake_trio: Path):
 
     # Empty check-args returns OMF-E7001.
     assert_error(cli.run("capabilities", "check-args", "--dir", str(fake_trio), "--output-format", "json", "--detail", "full"), "OMF-E7001", 2)
+
+
+def test_capabilities_ffmpeg8_array_avoption_and_colorspace_probe_e2e(cli, fake_trio: Path, tmp_path: Path):
+    """Verify FFmpeg 8 array AVOption parsing (`[<type>]`), BT.709 synthetic/fallback probe tags,
+    and prioritized `colorspace_mismatch` diagnostics end-to-end."""
+    # 1. `capabilities topic filter=aformat` & `filter=buffersink` parse all bracketed array options with normalized types.
+    aformat = assert_result(
+        cli.run("capabilities", "topic", "filter=aformat", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    aformat_types = {opt["name"]: opt["type"] for opt in aformat["options"]}
+    assert aformat_types == {
+        "sample_fmts": "[<sample_fmt>]",
+        "f": "[<sample_fmt>]",
+        "sample_rates": "[<int>]",
+        "r": "[<int>]",
+        "channel_layouts": "[<channel_layout>]",
+        "cl": "[<channel_layout>]",
+    }
+
+    buffersink = assert_result(
+        cli.run("capabilities", "topic", "filter=buffersink", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    bs_by_name = {opt["name"]: opt for opt in buffersink["options"]}
+    assert bs_by_name["pixel_formats"]["type"] == "[<pix_fmt>]"
+    assert bs_by_name["colorspaces"]["type"] == "[<color_space>]"
+    assert bs_by_name["colorranges"]["type"] == "[<color_range>]"
+    assert bs_by_name["alphamodes"]["type"] == "[<alpha_mode>]"
+    assert [v["name"] for v in bs_by_name["alphamodes"]["values"]] == ["unspecified", "straight", "premultiplied"]
+
+    # Dashed AVCodecContext array option `-view_ids_available [<int>     ]` normalizes to `[<int>]`.
+    view_ids = assert_result(
+        cli.run("capabilities", "common-args", "-view_ids_available", "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full"),
+        "capabilities", "onemoreffmpeg.capability-help/v1",
+    )
+    assert any(opt["name"] == "-view_ids_available" and opt["type"] == "[<int>]" for opt in view_ids["options"])
+
+    # 2. `inspect` and `check-args --static-only` accept `aformat=channel_layouts=...` without false invalid_filter_option.
+    arr_env = cli.env(
+        OMF_FAKE_STDOUT_FILTERS=(
+            "Filters:\n T.. = Timeline support\n"
+            " ..C aformat A->A Convert the input audio to one of the specified formats.\n"
+            " ... zscale V->V Apply resizing, colorspace and bit depth conversion.\n"
+            " ... colorspace V->V Convert between colorspaces.\n"
+        ),
+    )
+    insp = assert_result(
+        cli.run(
+            "capabilities", "inspect",
+            "-af", "aformat=channel_layouts=7.1|5.1|5.0|quad|3.0|stereo|mono",
+            "--dir", str(fake_trio), "--no-cache", "--output-format", "json", "--detail", "full",
+            env=arr_env,
+        ),
+        "capabilities", "onemoreffmpeg.capability-inspect/v1",
+    )
+    assert insp["found"] is True
+    assert not insp.get("warnings")
+    assert insp["items"][0]["filters"][0]["params"][0]["matched"] is True
+
+    chk_arr = assert_result(
+        cli.run(
+            "capabilities", "check-args",
+            "--dir", str(fake_trio), "--no-cache", "--static-only",
+            "--cmd", "ffmpeg -i in.mkv -af 'aformat=channel_layouts=7.1|5.1|5.0|quad|3.0|stereo|mono' -c:a aac out.mkv",
+            "--output-format", "json", "--detail", "full",
+            env=arr_env,
+        ),
+        "capabilities", "onemoreffmpeg.capability-check-args/v1",
+    )
+    assert chk_arr["results"][0]["valid"] is True
+    assert all(d["code"] != "invalid_filter_option" for d in chk_arr["results"][0].get("diagnostics", []))
+
+    # 3. Synthetic `.mkv` build and legacy lavfi fallback both attach frame-level BT.709 setparams (+ output color tags).
+    arg_log = tmp_path / "fake_ffmpeg_args.log"
+    synth_env = dict(arr_env, OMF_FAKE_ARG_LOG=str(arg_log))
+    chk_synth = assert_result(
+        cli.run(
+            "capabilities", "check-args",
+            "--dir", str(fake_trio), "--no-cache",
+            "--cmd", "ffmpeg -i missing.mkv -c:v libx264 out.mkv",
+            "--output-format", "json", "--detail", "full",
+            env=synth_env,
+        ),
+        "capabilities", "onemoreffmpeg.capability-check-args/v1",
+    )
+    assert chk_synth["results"][0]["valid"] is True
+    logged = arg_log.read_text(encoding="utf-8")
+    assert "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv" in logged
+    assert "-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv" in logged
+
+    fallback_env = dict(arr_env, OMF_FAKE_FAIL_CONTAINS="synth-none=forced synth failure")
+    chk_fb = assert_result(
+        cli.run(
+            "capabilities", "check-args",
+            "--dir", str(fake_trio), "--no-cache",
+            "--cmd", "ffmpeg -i missing.mkv -c:v libx264 out.mkv",
+            "--output-format", "json", "--detail", "full",
+            env=fallback_env,
+        ),
+        "capabilities", "onemoreffmpeg.capability-check-args/v1",
+    )
+    assert "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv" in chk_fb["results"][0]["probe_command"]
+
+    # 4. `colorspace_mismatch` takes precedence over `pixel_format_mismatch` and `invalid_filter_option`.
+    cs_env = dict(
+        arr_env,
+        OMF_FAKE_FAIL_CONTAINS=(
+            "-vf zscale=[Parsed_zscale_0] code 3074: no path between colorspaces | Impossible to convert between the formats | Error initializing filter 'zscale';;"
+            "-vf colorspace=[Parsed_colorspace_0] Unsupported input primaries 2 (unknown)"
+        ),
+    )
+    chk_cs = assert_result(
+        cli.run(
+            "capabilities", "check-args",
+            "--dir", str(fake_trio), "--no-cache",
+            "--cmd", "ffmpeg -i in.mkv -vf zscale=t=linear:npl=100 -c:v libx264 out.mkv",
+            "--cmd", "ffmpeg -i in.mkv -vf colorspace=all=bt709 -c:v libx264 out.mkv",
+            "--output-format", "json", "--detail", "full",
+            env=cs_env,
+        ),
+        "capabilities", "onemoreffmpeg.capability-check-args/v1",
+    )
+    for idx in (0, 1):
+        assert chk_cs["results"][idx]["valid"] is False
+        assert chk_cs["results"][idx]["diagnostics"][0]["code"] == "colorspace_mismatch"

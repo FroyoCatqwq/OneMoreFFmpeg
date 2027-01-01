@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
@@ -102,6 +103,121 @@ def test_v147_serve_default_target_pagination_and_codecs_array_e2e(
             )
             assert r_ovr.status_code == 200, r_ovr.text
             assert r_ovr.json()["exit_code"] == 0
+
+            # 4. /healthz and Ping advertise `rpc-header-target`, and 3-tier precedence holds
+            # across Connect unary, Connect server-stream, raw NDJSON, and Exec/ExecStream.
+            hz = hc.get("/healthz")
+            assert hz.status_code == 200, hz.text
+            assert "rpc-header-target" in hz.json()["features"]
+
+            ping_hdr = hc.post(
+                f"{CONNECT_SVC}/Ping",
+                json={},
+                headers={"Content-Type": "application/json", "X-OMF-Default-Dir": str(dir_b)},
+            )
+            assert ping_hdr.status_code == 200, ping_hdr.text
+            assert "rpc-header-target" in ping_hdr.json()["features"]
+
+            det_hdr = hc.post(
+                f"{CONNECT_SVC}/Detect",
+                json={"no_path": True},
+                headers={"Content-Type": "application/json", "X-OMF-Default-Dir": str(dir_b)},
+            )
+            assert det_hdr.status_code == 200, det_hdr.text
+
+            ext = ".exe" if os.name == "nt" else ""
+            ff_b = dir_b / f"ffmpeg{ext}"
+
+            # Resolve distinct installation IDs for dir_a vs dir_b first.
+            r_id_a = hc.post(f"{CONNECT_SVC}/Validate", json={"dir": str(dir_a)}, headers={"Content-Type": "application/json"})
+            r_id_b = hc.post(f"{CONNECT_SVC}/Validate", json={"dir": str(dir_b)}, headers={"Content-Type": "application/json"})
+            assert r_id_a.status_code == 200 and r_id_b.status_code == 200
+            id_a = r_id_a.json()["payload"]["data"]["installation_id"]
+            id_b = r_id_b.json()["payload"]["data"]["installation_id"]
+            assert id_a and id_b and id_a != id_b
+
+            # Tier 3: server --default-dir (dir_a)
+            r_t3 = hc.post(f"{CONNECT_SVC}/Validate", json={}, headers={"Content-Type": "application/json"})
+            assert r_t3.status_code == 200, r_t3.text
+            assert r_t3.json()["payload"]["data"]["installation_id"] == id_a
+
+            # Tier 2: X-OMF-Default-Dir / X-OMF-Default-FFmpeg overrides server --default-dir -> dir_b
+            r_t2_dir = hc.post(
+                f"{CONNECT_SVC}/Validate",
+                json={},
+                headers={"Content-Type": "application/json", "X-OMF-Default-Dir": str(dir_b)},
+            )
+            assert r_t2_dir.status_code == 200, r_t2_dir.text
+            assert r_t2_dir.json()["payload"]["data"]["installation_id"] == id_b
+
+            r_t2_ff = hc.post(
+                f"{CONNECT_SVC}/Validate",
+                json={},
+                headers={"Content-Type": "application/json", "X-OMF-Default-FFmpeg": str(ff_b)},
+            )
+            assert r_t2_ff.status_code == 200, r_t2_ff.text
+            assert r_t2_ff.json()["payload"]["data"]["installation_id"] == id_b
+
+            # Tier 1: explicit request param (dir_a) overrides X-OMF-Default-Dir (dir_b)
+            r_t1 = hc.post(
+                f"{CONNECT_SVC}/Validate",
+                json={"dir": str(dir_a)},
+                headers={"Content-Type": "application/json", "X-OMF-Default-Dir": str(dir_b)},
+            )
+            assert r_t1.status_code == 200, r_t1.text
+            assert r_t1.json()["payload"]["data"]["installation_id"] == id_a
+
+            # Exec and flag-operand `--match --` honor X-OMF-Default-Dir -> dir_b
+            r_exec = hc.post(
+                f"{CONNECT_SVC}/Exec",
+                json={"args": ["validate"]},
+                headers={"Content-Type": "application/json", "X-OMF-Default-Dir": str(dir_b)},
+            )
+            assert r_exec.status_code == 200, r_exec.text
+            assert r_exec.json()["payload"]["data"]["installation_id"] == id_b
+
+            r_match_dd = hc.post(
+                f"{CONNECT_SVC}/Exec",
+                json={"args": ["capabilities", "encoders", "--match", "--"]},
+                headers={"Content-Type": "application/json", "X-OMF-Default-Dir": str(dir_b)},
+            )
+            assert r_match_dd.status_code == 200, r_match_dd.text
+            assert r_match_dd.json()["exit_code"] == 0
+
+            # Connect server-stream (`application/connect+json`) honors X-OMF-Default-Dir -> dir_b
+            stream_payload = json.dumps({"args": ["validate"]}).encode("utf-8")
+            connect_frame = struct.pack(">BI", 0, len(stream_payload)) + stream_payload
+            r_cstream = hc.post(
+                f"{CONNECT_SVC}/ExecStream",
+                content=connect_frame,
+                headers={
+                    "Content-Type": "application/connect+json",
+                    "Connect-Protocol-Version": "1",
+                    "X-OMF-Default-Dir": str(dir_b),
+                },
+            )
+            assert r_cstream.status_code == 200, r_cstream.text
+            assert dir_b.name in r_cstream.text
+            assert dir_a.name not in r_cstream.text
+
+            # Raw NDJSON (`Accept: application/x-ndjson`) honors X-OMF-Default-Dir -> dir_b
+            r_ndjson = hc.post(
+                f"{CONNECT_SVC}/Validate",
+                json={},
+                headers={
+                    "Content-Type": "application/json",
+                    "Accept": "application/x-ndjson",
+                    "X-OMF-Default-Dir": str(dir_b),
+                },
+            )
+            assert r_ndjson.status_code == 200, r_ndjson.text
+            nd_frames = [json.loads(line) for line in r_ndjson.text.splitlines() if line.strip()]
+            assert any(
+                f.get("type") == "item"
+                and (f.get("item") or {}).get("name") == "ffmpeg_exists"
+                and Path(f["item"]["detail"]).parent.resolve() == dir_b.resolve()
+                for f in nd_frames
+            ), nd_frames
 
 
 def test_v147_mcp_stdio_default_target_eliminates_ambiguity_e2e(
@@ -210,5 +326,24 @@ def test_v147_mcp_streamable_http_default_target_e2e(
             assert parsed["ok"] is True
             assert parsed.get("cursor")
             assert parsed["data"]["next_cursor"] == parsed["cursor"]
+
+            r_res = hc.post(
+                mcp_url,
+                headers=headers,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "resources/read",
+                    "params": {"uri": "omf://server/info"},
+                },
+            )
+            assert r_res.status_code == 200, r_res.text
+            info_doc = json.loads(r_res.json()["result"]["contents"][0]["text"])
+            assert info_doc["resource_count"] == 3
+            assert info_doc["header_target_headers"] == [
+                "X-OMF-Default-FFmpeg",
+                "X-OMF-Default-Dir",
+                "X-OMF-Default-Installation-Id",
+            ]
     finally:
         stop_server(proc)

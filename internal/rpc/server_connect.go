@@ -91,6 +91,11 @@ func registerUnary[Req, Resp any](
 		Spec: spec,
 		Handler: func(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 			s.touchActivity()
+			var hdrErr error
+			ctx, hdrErr = withValidatedConnectHeaderTarget(ctx)
+			if hdrErr != nil {
+				return hdrErr
+			}
 			var req Req
 			if err := stream.Receive(&req); err != nil {
 				return err
@@ -118,6 +123,11 @@ func registerServerStream[Req any](
 		Spec: spec,
 		Handler: func(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 			s.touchActivity()
+			var hdrErr error
+			ctx, hdrErr = withValidatedConnectHeaderTarget(ctx)
+			if hdrErr != nil {
+				return hdrErr
+			}
 			var req Req
 			if err := stream.Receive(&req); err != nil {
 				return err
@@ -212,7 +222,7 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 	}
 	if s.cfg.Engine != nil {
 		kind := strings.TrimSpace(p.Kind)
-		target := s.targetSpec(p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities")
+		target := s.targetSpec(ctx, p.InstallationID, p.Dir, p.FFmpeg, true, "capabilities")
 		if kind == "" {
 			return s.executeEngineQuery(ctx, engineRenderParams{
 				Command: "capabilities",
@@ -263,7 +273,7 @@ func (s *Server) invokeCapabilitiesList(ctx context.Context, p CapabilitiesListP
 	if p.Refresh {
 		args = append(args, "--refresh")
 	}
-	args = s.appendEffectiveTargetCLIArgs(args, p.InstallationID, p.Dir, p.FFmpeg)
+	args = s.appendEffectiveTargetCLIArgs(ctx, args, p.InstallationID, p.Dir, p.FFmpeg)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
 	})
@@ -286,16 +296,16 @@ func (s *Server) invokePreflight(ctx context.Context, p PreflightParams) (*ExecR
 			Limit:   p.Limit,
 			Cursor:  p.Cursor,
 		}, func(execCtx context.Context) (any, error) {
-			return s.cfg.Engine.Preflight(execCtx, s.preflightRequestFromParams(p))
+			return s.cfg.Engine.Preflight(execCtx, s.preflightRequestFromParams(execCtx, p))
 		})
 	}
-	args := s.preflightCLIArgs(p)
+	args := s.preflightCLIArgs(ctx, p)
 	return s.executeCommand(ctx, ExecParams{
 		Args: args, OutputFormat: format, Detail: p.Detail, Where: p.Where, Limit: p.Limit, Cursor: p.Cursor, NoCache: p.NoCache,
 	})
 }
 
-func (s *Server) buildCLIArgs(p ExecParams, defaultFormat string) ([]string, string, error) {
+func (s *Server) buildCLIArgs(ctx context.Context, p ExecParams, defaultFormat string) ([]string, string, error) {
 	if err := validateRPCExecArgs(p.Args); err != nil {
 		return nil, "", err
 	}
@@ -349,12 +359,16 @@ func (s *Server) buildCLIArgs(p ExecParams, defaultFormat string) ([]string, str
 	if p.NoCache && !hasFlag("--no-cache") {
 		args = append(args, "--no-cache")
 	}
-	args = append(args, s.applyDefaultTargetToExecArgs(p.Args)...)
+	execArgs := s.applyDefaultTargetToExecArgs(ctx, p.Args)
+	if err := validateRPCExecArgs(execArgs); err != nil {
+		return nil, "", err
+	}
+	args = append(args, execArgs...)
 	return args, format, nil
 }
 
 func (s *Server) executeCommand(ctx context.Context, p ExecParams) (*ExecResult, error) {
-	cliArgs, format, err := s.buildCLIArgs(p, "json")
+	cliArgs, format, err := s.buildCLIArgs(ctx, p, "json")
 	if err != nil {
 		return nil, err
 	}
